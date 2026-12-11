@@ -1882,7 +1882,7 @@ button.token-row .row-sub {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(250px, 0.85fr) 1.15fr 1fr 1fr;
+  grid-template-columns: minmax(300px, 1fr) 1.1fr 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   grid-template-areas:
     'abil act spell inv'
@@ -2048,30 +2048,86 @@ button.token-row .row-sub {
   color: var(--crimson);
   border-color: rgba(139, 30, 26, 0.5);
 }
+/* The left panel: three subpanels. Only Skills scrolls. */
+.cs-abilities > .cs-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.cs-subpanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid rgba(138, 106, 42, 0.55);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255, 250, 235, 0.45), rgba(232, 214, 170, 0.35));
+  box-shadow: inset 0 0 10px rgba(120, 80, 30, 0.15);
+}
+.cs-body .cs-subpanel > h3 {
+  flex: none;
+  margin: 0;
+  padding: 4px 10px 3px;
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 0.12em;
+  color: var(--crimson);
+  border-bottom: 1px solid rgba(138, 106, 42, 0.4);
+  background: rgba(201, 162, 74, 0.12);
+}
+.cs-subbody {
+  min-height: 0;
+  padding: 8px 10px;
+}
+.cs-sp-abil,
+.cs-sp-prof {
+  flex: none;
+}
+.cs-sp-skill {
+  flex: 1 1 auto;
+}
+.cs-sp-skill > .cs-subbody {
+  flex: 1;
+  overflow: auto;
+  padding-top: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(138, 106, 42, 0.6) transparent;
+}
+.cs-sp-prof .cs-profs {
+  margin: 0;
+  line-height: 1.3;
+}
+/* Ability badges keep one size and wrap to fit. */
 .cs-scores {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 8px;
-  margin: 6px 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }
 .cs-score {
+  flex: none;
+  width: 72px;
+  height: 84px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 4px 7px;
+  justify-content: space-between;
+  padding: 5px 2px 6px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(232, 214, 170, 0.6));
   border: 1px solid var(--gilt-dark);
   border-radius: 6px 6px 40% 40% / 6px 6px 22% 22%;
   box-shadow: inset 0 0 8px rgba(120, 80, 30, 0.2);
 }
 .cs-score-name {
-  font-size: 10px;
+  font-size: 9px;
   font-variant: small-caps;
   letter-spacing: 0.08em;
   color: var(--crimson);
 }
 .cs-score b {
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1.1;
 }
 .cs-score-raw {
@@ -2082,8 +2138,7 @@ button.token-row .row-sub {
   background: var(--parch);
 }
 .cs-save {
-  margin-top: 3px;
-  font-size: 11px;
+  font-size: 10px;
   color: var(--ink-soft);
 }
 .cs-save i,
@@ -2234,12 +2289,41 @@ button.token-row .row-sub {
   }
   .cs-grid {
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: none;
+    grid-template-rows: auto;
     grid-auto-rows: minmax(260px, 46vh);
     grid-template-areas:
-      'abil act'
-      'spell feat'
-      'inv story';
+      'abil abil'
+      'act spell'
+      'feat inv'
+      'story story';
+  }
+  /* The left panel goes full width; its subpanels sit side by side and nothing in it scrolls. */
+  .cs-abilities > .cs-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .cs-sp-abil,
+  .cs-sp-prof {
+    flex: 1 1 260px;
+  }
+  .cs-sp-skill {
+    flex: 2 1 380px;
+  }
+  .cs-sp-skill > .cs-subbody {
+    overflow: visible;
+  }
+  .cs-sp-skill .cs-skills {
+    column-count: 2;
+    column-gap: 18px;
+  }
+  .cs-sp-skill .cs-skills li {
+    break-inside: avoid;
+  }
+}
+@media (max-width: 760px) {
+  .cs-sp-skill .cs-skills {
+    column-count: 1;
   }
 }
 

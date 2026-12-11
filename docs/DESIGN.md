@@ -628,13 +628,18 @@ Settled with the project owner (2026-12-11); colours come later.
   sheet", in a new tab). For the character's owner; a draft has no sheet.
 - **Fitted to the screen**: a banner (name, lineage, class, background,
   alignment; medallions for hit points with a ring, AC, initiative, speed,
-  proficiency, hit dice, passive Perception) over six parchment panels that
-  each scroll inside themselves: abilities and skills; actions (attacks,
-  the standard actions, bonus actions, reactions, features with uses);
-  spells (ability, save DC, attack bonus, slots, spells by level); features
-  and feats; inventory (worn armour marked, weapon and armour details);
-  story and proficiencies. Below about 1150 × 640 px the panels stack and
-  the page scrolls.
+  proficiency, hit dice, passive Perception) over six parchment panels:
+  abilities, skills and proficiencies; actions (attacks, the standard
+  actions, bonus actions, reactions, features with uses); spells (ability,
+  save DC, attack bonus, slots, spells by level); features and feats;
+  inventory (worn armour marked, weapon and armour details); story.
+- **The left panel has three subpanels**: ability scores, skills,
+  proficiencies. Scores and proficiencies take the height they need and
+  only Skills scrolls. Ability badges are one fixed size and wrap to fit
+  (three to a row in the full layout).
+- **Below about 1150 × 640 px** the page scrolls instead: the left panel
+  goes full width with its subpanels side by side (skills in two columns),
+  and the other panels stack two by two at their full height.
 - **Tags say where a thing is played**: "on the map" (the engine runs it)
   or "with the GM" (settled at the table). The standard actions' texts are
   Graywatch's own short summaries.

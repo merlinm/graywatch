@@ -51,6 +51,15 @@ function Panel({ title, className, children }: { title: string; className: strin
   );
 }
 
+function Sub({ title, className, children }: { title: string; className: string; children: React.ReactNode }) {
+  return (
+    <section className={`cs-subpanel ${className}`} aria-label={title}>
+      <h3>{title}</h3>
+      <div className="cs-subbody">{children}</div>
+    </section>
+  );
+}
+
 const Tag = ({ map }: { map: boolean }) => (
   <span className={`cs-tag ${map ? 'map' : 'table'}`} title={map ? 'Played on the map' : 'Settled at the table with the GM'}>
     {map ? 'on the map' : 'with the GM'}
@@ -177,29 +186,57 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
       </header>
 
       <main className="cs-grid">
-        <Panel title="Abilities & Skills" className="cs-abilities">
-          <div className="cs-scores">
-            {ABILITIES.map((a) => (
-              <div key={a} className="cs-score" title={ABILITY_NAME[a]}>
-                <span className="cs-score-name">{ABILITY_NAME[a]}</span>
-                <b>{fmt(sheet.mods[a])}</b>
-                <span className="cs-score-raw">{sheet.abilities[a]}</span>
-                <span className={`cs-save ${sheet.saveProfs.includes(a) ? 'prof' : ''}`}>
-                  <i /> save {fmt(sheet.saves[a])}
-                </span>
-              </div>
-            ))}
-          </div>
-          <ul className="cs-skills">
-            {skills.map(([id, s]) => (
-              <li key={id} className={s.proficient ? 'prof' : ''}>
-                <i className={s.expertise ? 'expert' : s.proficient ? 'on' : ''} />
-                <span>{label(id)}</span>
-                <small>{s.ability.toUpperCase()}</small>
-                <b>{fmt(s.bonus)}</b>
-              </li>
-            ))}
-          </ul>
+        <Panel title="Abilities, Skills & Proficiencies" className="cs-abilities">
+          <Sub title="Ability scores" className="cs-sp-abil">
+            <div className="cs-scores">
+              {ABILITIES.map((a) => (
+                <div key={a} className="cs-score" title={ABILITY_NAME[a]}>
+                  <span className="cs-score-name">{ABILITY_NAME[a]}</span>
+                  <b>{fmt(sheet.mods[a])}</b>
+                  <span className="cs-score-raw">{sheet.abilities[a]}</span>
+                  <span className={`cs-save ${sheet.saveProfs.includes(a) ? 'prof' : ''}`}>
+                    <i /> save {fmt(sheet.saves[a])}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Sub>
+          <Sub title="Skills" className="cs-sp-skill">
+            <ul className="cs-skills">
+              {skills.map(([id, s]) => (
+                <li key={id} className={s.proficient ? 'prof' : ''}>
+                  <i className={s.expertise ? 'expert' : s.proficient ? 'on' : ''} />
+                  <span>{label(id)}</span>
+                  <small>{s.ability.toUpperCase()}</small>
+                  <b>{fmt(s.bonus)}</b>
+                </li>
+              ))}
+            </ul>
+          </Sub>
+          <Sub title="Proficiencies" className="cs-sp-prof">
+            <dl className="cs-profs">
+              <dt>Armor</dt>
+              <dd className="cap">{sheet.armorProf.join(', ') || 'none'}</dd>
+              <dt>Weapons</dt>
+              <dd className="cap">{sheet.weaponProf.map(label).join(', ') || 'none'}</dd>
+              <dt>Tools</dt>
+              <dd className="cap">{sheet.tools.map(label).join(', ') || 'none'}</dd>
+              <dt>Languages</dt>
+              <dd className="cap">{sheet.languages.map(label).join(', ') || 'none'}</dd>
+              {sheet.darkvisionFt > 0 && (
+                <>
+                  <dt>Senses</dt>
+                  <dd>Darkvision {sheet.darkvisionFt} ft</dd>
+                </>
+              )}
+              {sheet.resist.length > 0 && (
+                <>
+                  <dt>Resist</dt>
+                  <dd>{sheet.resist.join(', ')}</dd>
+                </>
+              )}
+            </dl>
+          </Sub>
         </Panel>
 
         <Panel title="Actions" className="cs-actions">
@@ -440,7 +477,7 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
           </ul>
         </Panel>
 
-        <Panel title="Story & Proficiencies" className="cs-story">
+        <Panel title="Story" className="cs-story">
           {details.appearance && (
             <>
               <h3>Appearance</h3>
@@ -458,29 +495,6 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
               No story written yet. <a href={`#/character/${characterId}`}>Add appearance and backstory</a>.
             </p>
           )}
-          <h3>Proficiencies</h3>
-          <dl className="cs-profs">
-            <dt>Armor</dt>
-            <dd className="cap">{sheet.armorProf.join(', ') || 'none'}</dd>
-            <dt>Weapons</dt>
-            <dd className="cap">{sheet.weaponProf.map(label).join(', ') || 'none'}</dd>
-            <dt>Tools</dt>
-            <dd className="cap">{sheet.tools.map(label).join(', ') || 'none'}</dd>
-            <dt>Languages</dt>
-            <dd className="cap">{sheet.languages.map(label).join(', ') || 'none'}</dd>
-            {sheet.darkvisionFt > 0 && (
-              <>
-                <dt>Senses</dt>
-                <dd>Darkvision {sheet.darkvisionFt} ft</dd>
-              </>
-            )}
-            {sheet.resist.length > 0 && (
-              <>
-                <dt>Resist</dt>
-                <dd>{sheet.resist.join(', ')}</dd>
-              </>
-            )}
-          </dl>
         </Panel>
       </main>
     </div>
