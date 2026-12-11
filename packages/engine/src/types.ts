@@ -170,6 +170,8 @@ export interface Vitals {
   effects: CreatureEffect[];
   /** The spell this creature is concentrating on, and whom it holds. */
   concentration: Concentration | null;
+  /** Added to the hit point maximum (Aid), or taken from it; 0 or missing when nothing changes it. */
+  maxHpBonus?: number;
 }
 
 /**
@@ -611,7 +613,7 @@ export type LiveEvent =
       failures: number;
     }
   | { type: 'death.outcome'; creatureId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
-  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo'; reason: string | null }
+  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo' | 'owner'; reason: string | null }
   | { type: 'slot.used'; targetId: string; level: number }
   | { type: 'effect.gained'; targetId: string; effect: CreatureEffect }
   | { type: 'effect.lost'; targetId: string; effectId: string; reason: string }

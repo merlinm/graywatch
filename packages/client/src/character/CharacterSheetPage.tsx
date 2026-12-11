@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ABILITIES, SRD_CONTENT, spell, type Ability, type CharacterSheet, type SpellDef } from '@graywatch/engine';
 import { ApiError, api, type CharacterView, type Me } from '../api';
 import { nameOf } from '../home/Home';
+import { HpModal } from './HpModal';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -95,12 +96,14 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
         <a href={`#/character/${characterId}`}>Back to making it</a>
       </div>
     );
-  return <Sheet me={me} view={view} sheet={sheet} characterId={characterId} />;
+  return <Sheet me={me} view={view} sheet={sheet} characterId={characterId} reload={load} />;
 }
 
-function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number }) {
+function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
+  const [hpOpen, setHpOpen] = useState(false);
   const st = view.state;
   const live = st.live;
+  const maxHp = sheet.maxHp + (live?.maxHpBonus ?? 0);
   const details = st.build.details;
   const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spell(id)).filter((s): s is SpellDef => !!s), [sheet]);
   const byLevel = useMemo(() => {
@@ -124,10 +127,20 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
   const sources = [...new Set(traits.map((f) => group(f.source)))];
   const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
   const scene = st.sceneId ? st.sceneId.split('.') : null;
-  const hpFrac = live ? Math.max(0, Math.min(1, live.hp / sheet.maxHp)) : 1;
+  const hpFrac = live ? Math.max(0, Math.min(1, live.hp / maxHp)) : 1;
 
   return (
     <div className="cs-page">
+      {hpOpen && live && (
+        <HpModal
+          me={me}
+          characterId={characterId}
+          name={sheet.name}
+          now={{ hp: live.hp, tempHp: live.tempHp, baseMaxHp: sheet.maxHp, maxHpBonus: live.maxHpBonus ?? 0 }}
+          onClose={() => setHpOpen(false)}
+          onDone={reload}
+        />
+      )}
       <header className="cs-banner">
         <nav className="cs-nav" aria-label="Character">
           <a href={`#/character/${characterId}`}>Edit & level up</a>
@@ -144,17 +157,23 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
           </div>
         </div>
         <div className="cs-medals">
-          <div className="cs-medal hp" title={live ? `${live.hp} of ${sheet.maxHp} hit points` : `${sheet.maxHp} hit points`}>
+          <button
+            type="button"
+            className="cs-medal hp"
+            disabled={!live}
+            onClick={() => setHpOpen(true)}
+            title={live ? `${live.hp} of ${maxHp} hit points: click to take damage, heal or change them` : `${sheet.maxHp} hit points`}
+          >
             <svg viewBox="0 0 36 36" aria-hidden="true">
               <circle cx="18" cy="18" r="15.5" className="track" />
               <circle cx="18" cy="18" r="15.5" className="fill" strokeDasharray={`${hpFrac * 97.4} 97.4`} />
             </svg>
             <b>
               {live ? live.hp : sheet.maxHp}
-              <small>/{sheet.maxHp}</small>
+              <small>/{maxHp}</small>
             </b>
             <span>Hit points{live?.tempHp ? ` +${live.tempHp}` : ''}</span>
-          </div>
+          </button>
           <div className="cs-medal shield" title={sheet.ac.breakdown}>
             <b>{sheet.ac.value}</b>
             <span>Armor class</span>

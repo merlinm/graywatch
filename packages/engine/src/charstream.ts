@@ -69,7 +69,21 @@ export type CharacterIntent =
   /** Change what can change after finalizing: description and what is worn. */
   | { type: 'character.edit'; details?: Partial<CharacterBuild['details']>; equipped?: CharacterBuild['equipped'] }
   /** GM: grant the next level (milestone levelling). */
-  | { type: 'character.grantLevel' };
+  | { type: 'character.grantLevel' }
+  /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
+  | { type: 'character.hp'; op: HpOp; amount: number };
+
+/**
+ * damage: temporary hit points first, then hit points, with falling and
+ * death saves as in play; heal: up to the maximum; temp: temporary hit points
+ * become this; maxBonus: the maximum's bonus becomes this (Aid), current hit
+ * points following a rise; set: current hit points become this.
+ */
+export type HpOp = 'damage' | 'heal' | 'temp' | 'maxBonus' | 'set';
+export const HP_OPS: readonly HpOp[] = ['damage', 'heal', 'temp', 'maxBonus', 'set'];
+
+/** A character's hit point maximum now: the sheet's plus any bonus. */
+export const liveMaxHp = (s: Pick<CharacterState, 'sheet' | 'live'>): number => (s.sheet?.maxHp ?? 0) + (s.live?.maxHpBonus ?? 0);
 
 /** Hit points for a level after 1st: the fixed average, a server roll of the hit die, or a number the player rolled at the table. */
 export type LevelHp = 'average' | 'roll' | { entered: number };
@@ -427,6 +441,15 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'level.granted', campaignId: c!.id });
         break;
       }
+      case 'character.hp': {
+        if (s.status === 'new') fail('wrong_status', 'character does not exist');
+        const c = ctx.campaign;
+        const gm = !!c && !!s.campaign && c.id === s.campaign.id && c.actorRole === 'gm';
+        if (s.ownerId !== ctx.actor.userId && !gm) fail('forbidden', 'only the owner or the GM changes hit points');
+        if (s.status !== 'active' || !s.live) fail('wrong_status', 'finalize the character first');
+        adjustHp(s, intent.op, intent.amount, emit);
+        break;
+      }
       default:
         fail('invalid', `unknown intent "${String((intent as { type?: unknown })?.type)}"`);
     }
@@ -435,6 +458,103 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
     throw err;
   }
   return { ok: true, events, state: s };
+}
+
+/** The events for a change of hit points by hand. */
+function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: CharacterEvent) => void) {
+  if (!HP_OPS.includes(op)) fail('invalid', 'op is damage, heal, temp, maxBonus or set');
+  const live = s.live!;
+  const id = s.id;
+  const max = liveMaxHp(s);
+  const base = s.sheet!.maxHp;
+  const whole = (lo: number, hi: number, what: string) => {
+    if (!Number.isInteger(amount) || amount < lo || amount > hi) fail('invalid', `${what} is a whole number from ${lo} to ${hi}`);
+  };
+  /* Back above 0 hit points: awake again, unless something else holds them asleep. */
+  const wake = (hpBefore: number, hpAfter: number) => {
+    const asleep = (live.effects ?? []).some((fx) => fx.conditions.includes('unconscious'));
+    if (hpBefore === 0 && hpAfter > 0 && live.conditions.includes('unconscious') && !asleep)
+      emit({ type: 'condition.removed', targetId: id, condition: 'unconscious' });
+  };
+  const set = (after: Partial<Vitals>, reason: string) => {
+    const before = Object.fromEntries(
+      Object.keys(after).map((k) => [k, structuredClone((live as unknown as Record<string, unknown>)[k] ?? 0)]),
+    ) as Partial<Vitals>;
+    emit({ type: 'vitals.set', targetId: id, before, after, cause: 'owner', reason });
+  };
+
+  switch (op) {
+    case 'damage': {
+      whole(1, 10000, 'damage');
+      if (live.death.dead) fail('invalid', `${s.sheet!.name} is dead`);
+      const absorbed = Math.min(live.tempHp, amount);
+      const toHp = amount - absorbed;
+      const hpBefore = live.hp;
+      const hpAfter = Math.max(0, hpBefore - toHp);
+      emit({
+        type: 'damage.dealt',
+        sourceId: null,
+        targetId: id,
+        crit: false,
+        parts: [],
+        total: amount,
+        tempHpBefore: live.tempHp,
+        tempHpAfter: live.tempHp - absorbed,
+        hpBefore,
+        hpAfter,
+      });
+      if (toHp <= 0) return;
+      if (hpBefore === 0) {
+        /* Damage while dying: a failed death save, or death outright if it is massive. */
+        if (toHp >= max) return emit({ type: 'death.outcome', creatureId: id, outcome: 'massive-damage' });
+        const failures = Math.min(3, live.death.failures + 1);
+        emit({ type: 'death.save', creatureId: id, cause: 'damage', roll: null, successes: live.death.successes, failures });
+        if (failures >= 3) emit({ type: 'death.outcome', creatureId: id, outcome: 'dead' });
+        return;
+      }
+      if (hpAfter > 0) return;
+      if (toHp - hpBefore >= max) {
+        emit({ type: 'creature.downed', creatureId: id, dying: false });
+        return emit({ type: 'death.outcome', creatureId: id, outcome: 'massive-damage' });
+      }
+      emit({ type: 'creature.downed', creatureId: id, dying: true });
+      for (const condition of ['unconscious', 'prone'] as const)
+        if (!s.live!.conditions.includes(condition)) emit({ type: 'condition.added', targetId: id, condition, sourceId: null });
+      return;
+    }
+    case 'heal': {
+      whole(1, 10000, 'healing');
+      if (live.death.dead) fail('invalid', `${s.sheet!.name} is dead`);
+      const hpAfter = Math.min(max, live.hp + amount);
+      emit({ type: 'hp.healed', targetId: id, amount, hpBefore: live.hp, hpAfter });
+      return wake(live.hp, hpAfter);
+    }
+    case 'temp':
+      whole(0, 10000, 'temporary hit points');
+      if (amount === live.tempHp) fail('invalid', `temporary hit points are already ${amount}`);
+      return set({ tempHp: amount }, amount ? `temporary hit points ${amount}` : 'temporary hit points gone');
+    case 'maxBonus': {
+      whole(1 - base, 1000, 'the bonus to maximum hit points');
+      const old = live.maxHpBonus ?? 0;
+      if (amount === old) fail('invalid', `the bonus is already ${amount}`);
+      const newMax = base + amount;
+      /* A rise lifts current hit points with it (Aid); a fall only caps them. */
+      const hp = amount > old ? live.hp + (amount - old) : Math.min(live.hp, newMax);
+      const hpBefore = live.hp;
+      set(
+        hp === live.hp ? { maxHpBonus: amount } : { maxHpBonus: amount, hp },
+        `hit point maximum ${newMax}${amount ? ` (${amount > 0 ? '+' : ''}${amount})` : ''}`,
+      );
+      return wake(hpBefore, hp);
+    }
+    case 'set': {
+      whole(0, max, 'hit points');
+      if (amount === live.hp) fail('invalid', `hit points are already ${amount}`);
+      const hpBefore = live.hp;
+      set({ hp: amount }, `hit points set to ${amount}`);
+      return wake(hpBefore, amount);
+    }
+  }
 }
 
 /** Checks a finalized character against a campaign's rules. */

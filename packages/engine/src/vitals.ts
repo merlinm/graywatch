@@ -13,7 +13,7 @@ export const freshTurn = (): TurnBudget => ({
 
 export const freshDeath = (): DeathState => ({ successes: 0, failures: 0, stable: false, dead: false });
 
-export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death', 'slotsUsed', 'effects', 'concentration'] as const;
+export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death', 'slotsUsed', 'effects', 'concentration', 'maxHpBonus'] as const;
 
 /** No slots spent: one entry per spell level 0-9. */
 export const freshSlots = (): number[] => Array(10).fill(0);
@@ -27,6 +27,7 @@ export function pickVitals(v: Vitals): Vitals {
     slotsUsed: [...(v.slotsUsed ?? freshSlots())],
     effects: structuredClone(v.effects ?? []),
     concentration: structuredClone(v.concentration ?? null),
+    maxHpBonus: v.maxHpBonus ?? 0,
   };
 }
 
@@ -73,6 +74,7 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       if (after.slotsUsed !== undefined) v.slotsUsed = after.slotsUsed;
       if (after.effects !== undefined) v.effects = after.effects;
       if (after.concentration !== undefined) v.concentration = after.concentration;
+      if (after.maxHpBonus !== undefined) v.maxHpBonus = after.maxHpBonus;
       break;
     }
     case 'effect.gained':

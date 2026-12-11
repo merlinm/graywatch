@@ -35,9 +35,11 @@ export interface SheetProps {
   gm: boolean;
   onAction(a: Action | null): void;
   submit(intent: object): Promise<boolean>;
+  /** Opens the hit point window, for a character this person may change. */
+  onHp?(): void;
 }
 
-export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, submit }: SheetProps) {
+export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, submit, onHp }: SheetProps) {
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   const sheet = character?.sheet ?? null;
   const t = c.turn;
@@ -68,13 +70,23 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
       </div>
 
       <div className="vitals">
-        <div className="stat">
-          <b>
-            {c.hp}/{c.maxHp}
-            {c.tempHp ? <small> +{c.tempHp}</small> : null}
-          </b>
-          <span>HP</span>
-        </div>
+        {onHp ? (
+          <button type="button" className="stat hp-stat" onClick={onHp} title="Take damage, heal, or change hit points">
+            <b>
+              {c.hp}/{c.maxHp}
+              {c.tempHp ? <small> +{c.tempHp}</small> : null}
+            </b>
+            <span>HP ✎</span>
+          </button>
+        ) : (
+          <div className="stat">
+            <b>
+              {c.hp}/{c.maxHp}
+              {c.tempHp ? <small> +{c.tempHp}</small> : null}
+            </b>
+            <span>HP</span>
+          </div>
+        )}
         <div className="stat">
           <b>{c.ac}</b>
           <span>AC</span>

@@ -37,6 +37,7 @@ import { effectiveMode, loadMapView, MapView, saveMapView, type MapViewPrefs } f
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
+import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
 import { Sheet } from './Sheet';
@@ -79,6 +80,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [view, setView] = useState<SceneView | null>(null);
   const [log, setLog] = useState<StoredEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /* The character whose hit points are being changed by hand, if any. */
+  const [hpFor, setHpFor] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('inspect');
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -583,11 +586,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       gm={gm}
       onAction={setAction}
       submit={submit}
+      {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live ? { onHp: () => setHpFor(actor.id) } : {})}
+    />
+  );
+  const hpChar = hpFor ? view.characters[hpFor] : null;
+  const hpModal = hpChar?.sheet && hpChar.live && (
+    <HpModal
+      me={me}
+      characterId={Number(hpChar.id)}
+      name={hpChar.sheet.name}
+      now={{ hp: hpChar.live.hp, tempHp: hpChar.live.tempHp, baseMaxHp: hpChar.sheet.maxHp, maxHpBonus: hpChar.live.maxHpBonus ?? 0 }}
+      onClose={() => setHpFor(null)}
+      onDone={() => undefined}
     />
   );
 
   return (
     <div className="scene-layout">
+      {hpModal}
       <header className="topbar">
         <button
           className="icon"

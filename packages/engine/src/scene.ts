@@ -371,6 +371,7 @@ export function creatureOf(w: World, id: string): Creature | null {
       slotsUsed: vitals.slotsUsed ?? freshSlots(),
       effects: vitals.effects ?? [],
       concentration: vitals.concentration ?? null,
+      maxHp: ch.sheet.maxHp + (vitals.maxHpBonus ?? 0),
       controller: ch.ownerId,
     };
   }

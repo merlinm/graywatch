@@ -644,8 +644,18 @@ Settled with the project owner (2026-12-11); colours come later.
   or "with the GM" (settled at the table). The standard actions' texts are
   Graywatch's own short summaries.
 - It reads the sheet frozen at finalize or level-up and the live hit
-  points, hit dice and slots; it changes nothing (edits stay on the
-  character's page).
+  points, hit dice and slots. The one thing it changes is hit points (below);
+  other edits stay on the character's page.
+- **Hit points by hand**: the hit point medallion, and the HP box on the
+  map's sidebar, open one window: take damage, heal, set temporary hit
+  points, set a bonus to the maximum (Aid), or set current hit points. It is
+  the intent `character.hp {op, amount}` on the character's own stream, for
+  the owner or the campaign's GM, so it works on or off a scene and the
+  table sees it at once. Damage goes through temporary hit points first and
+  falls, fails death saves or kills by massive damage as in play; healing
+  from 0 wakes the character. The engine still keeps hit points through
+  play; this is the override. The bonus is live state (`maxHpBonus`), added
+  to the sheet's maximum wherever the character stands.
 
 ## Map views
 

@@ -5,6 +5,7 @@ import {
   deriveSheet,
   emptyBuild,
   emptyCharacter,
+  liveMaxHp,
   replayCharacter,
   scriptedRng,
   type CampaignContext,
@@ -383,6 +384,54 @@ describe('character stream', () => {
     expect(c.s.build.details.backstory).toBe('Left the mines.');
     expect(c.do({ type: 'character.edit', details: { name: ' ' } })).toMatch(/needs a name/);
     expect(c.do({ type: 'character.edit', details: { name: 'X' } }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('adjusts hit points by hand: damage, healing, temporary hit points, a bonus to the maximum', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    expect(c.do({ type: 'character.hp', op: 'heal', amount: 1 })).toMatch(/finalize the character first/);
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const live = () => c.s.live!;
+    expect(live().hp).toBe(14);
+    expect(c.do({ type: 'character.hp', op: 'heal', amount: 1 }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign() });
+    const gm = { actor: { userId: 'u-gm' }, campaign: campaign({ actorRole: 'gm' }) };
+
+    c.do({ type: 'character.hp', op: 'temp', amount: 5 }, gm);
+    expect(live().tempHp).toBe(5);
+    c.do({ type: 'character.hp', op: 'damage', amount: 8 });
+    expect(live()).toMatchObject({ tempHp: 0, hp: 11 });
+
+    /* Aid: the maximum and current hit points rise together; when it ends, only the cap falls. */
+    c.do({ type: 'character.hp', op: 'maxBonus', amount: 5 });
+    expect([liveMaxHp(c.s), live().hp]).toEqual([19, 16]);
+    c.do({ type: 'character.hp', op: 'heal', amount: 10 });
+    expect(live().hp).toBe(19);
+    c.do({ type: 'character.hp', op: 'maxBonus', amount: 0 });
+    expect([liveMaxHp(c.s), live().hp]).toEqual([14, 14]);
+    expect(c.do({ type: 'character.hp', op: 'maxBonus', amount: -14 })).toMatch(/from -13 to 1000/);
+
+    c.do({ type: 'character.hp', op: 'set', amount: 3 });
+    expect(live().hp).toBe(3);
+    expect(c.do({ type: 'character.hp', op: 'set', amount: 15 })).toMatch(/from 0 to 14/);
+    expect(c.do({ type: 'character.hp', op: 'damage', amount: 0 })).toMatch(/from 1 to 10000/);
+    expect(c.do({ type: 'character.hp', op: 'poison' as never, amount: 1 })).toMatch(/op is damage/);
+
+    /* Down, dying, a failed save from more damage, then back on their feet. */
+    const down = c.do({ type: 'character.hp', op: 'damage', amount: 5 }) as CharacterEvent[];
+    expect(down.map((e) => e.type)).toEqual(['damage.dealt', 'creature.downed', 'condition.added', 'condition.added']);
+    expect(live()).toMatchObject({ hp: 0, conditions: ['unconscious', 'prone'] });
+    c.do({ type: 'character.hp', op: 'damage', amount: 2 });
+    expect(live().death.failures).toBe(1);
+    c.do({ type: 'character.hp', op: 'heal', amount: 4 });
+    expect(live()).toMatchObject({ hp: 4, conditions: ['prone'], death: { failures: 0 } });
+
+    /* Damage left over at 0 that reaches the maximum kills outright. */
+    c.do({ type: 'character.hp', op: 'damage', amount: 18 });
+    expect(live().death.dead).toBe(true);
+    expect(c.do({ type: 'character.hp', op: 'heal', amount: 1 })).toMatch(/is dead/);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
