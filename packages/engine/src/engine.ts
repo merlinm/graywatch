@@ -2,7 +2,7 @@ import { keptRolls, rollD20, rollDice, type D20Roll } from './dice';
 import { checkPath, effectiveSpeed, fits, isAlive, isIncapacitated, movementBudget, occupantsAt, validateMap } from './grid';
 import type { Rng } from './rng';
 import { adjustDamage, attackContext, saveContext } from './rules';
-import { applyRouted, boardOf, creatureOf, type Routed, type World } from './scene';
+import { applyRouted, boardOf, characterStats, creatureOf, type Routed, type World } from './scene';
 import {
   CONDITIONS,
   RuleError,
@@ -76,7 +76,10 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
   try {
     const handler = HANDLERS[intent?.type as SceneIntent['type']] as ((c: Ctx, i: SceneIntent) => void) | undefined;
     if (!handler) fail('invalid', `unknown intent "${String(intent?.type)}"`);
-    if (intent.type !== 'scene.create' && w.scene.status !== 'open') fail('wrong_status', 'the scene has not been set up');
+    if (intent.type !== 'scene.create') {
+      if (w.scene.status !== 'open') fail('wrong_status', 'the scene has not been set up');
+      if (w.map?.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
+    }
     handler!(c, intent);
     if (UNDOABLE.has(intent.type)) checkpoint(c, world, intent.type);
   } catch (err) {
@@ -358,13 +361,13 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged, ignore: asked });
   const left = movementBudget(who);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
-  const k = check.steps.findIndex((s) => s.leaves.length > 0);
-  const upTo = k === -1 ? path.length : k;
-  if (upTo > 0) {
-    const costFt = check.steps.slice(0, upTo).reduce((n, s) => n + s.costFt, 0);
-    scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: check.steps.slice(0, upTo).map((s) => s.cell), costFt });
+  const stop = check.firstLeave;
+  if (!stop) {
+    scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
+    return;
   }
-  if (k !== -1) openReaction(c, moverId, check.steps.slice(k).map((s) => s.cell), check.steps[k]!.leaves, asked);
+  if (stop.travelled.length) scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: stop.travelled, costFt: stop.costFt });
+  openReaction(c, moverId, stop.remaining, stop.leaves, asked);
 }
 
 function standingOrder(c: Ctx, reactorId: string): StandingOrder {
@@ -517,8 +520,7 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
     fail('invalid', 'conditions must be a list of distinct condition names');
   if (has('pos')) {
     const p = set.pos!;
-    if (!num(p?.x, 0) || !num(p?.y, 0) || p.x + who.size > c.w.scene.map.width || p.y + who.size > c.w.scene.map.height)
-      fail('invalid', 'position is off the map');
+    if (!num(p?.x, 0) || !num(p?.y, 0) || p.x > c.w.scene.map.width || p.y > c.w.scene.map.height) fail('invalid', 'position is off the map');
   }
   if (has('hidden') && !bool(set.hidden)) fail('invalid', 'hidden is true or false');
   if (has('side') && !['party', 'foe', 'neutral'].includes(set.side as string)) fail('invalid', 'side is party, foe or neutral');
@@ -591,10 +593,12 @@ const HANDLERS: Handlers = {
   'scene.create'(c, i) {
     gmOnly(c);
     if (c.w.scene.status !== 'new') fail('wrong_status', 'the scene already exists');
-    validateMap(i.map);
+    const map = c.w.map;
+    if (!map || map.id !== i.mapId) fail('invalid', 'unknown map');
+    validateMap(map!);
     const name = String(i.name ?? '').trim().slice(0, 120) || 'Scene';
     const settings: SceneSettings = { reactionTimeoutSec: null, monsterReactions: 'ask', ...(c.create?.settings ?? {}) };
-    scene(c, { type: 'scene.created', id: c.w.scene.id, campaignId: c.create?.campaignId ?? null, name, map: i.map, settings });
+    scene(c, { type: 'scene.created', id: c.w.scene.id, campaignId: c.create?.campaignId ?? null, name, map: { id: map!.id, width: map!.width, height: map!.height }, settings });
   },
 
   'scene.lock'(c, i) {
@@ -612,18 +616,18 @@ const HANDLERS: Handlers = {
     if (!['party', 'foe', 'neutral'].includes(side)) fail('invalid', 'side is party, foe or neutral');
     let monster: Monster | null = null;
     let id: string;
-    let size = 1;
+    let size = 5;
     if (i.monster) {
       const init = i.monster;
       id = init.id;
       if (!id || typeof id !== 'string' || id.length > 64) fail('invalid', 'a monster needs an id');
       if (s.tokens[id] || c.w.characters[id]) fail('invalid', `"${id}" is already on this scene`);
-      if (!Number.isInteger(init.size) || init.size < 1 || init.size > 4) fail('invalid', 'size must be 1-4 squares');
+      if (![5, 10, 15, 20].includes(init.sizeFt)) fail('invalid', 'sizeFt must be 5, 10, 15 or 20');
       const hp = init.hp ?? init.maxHp;
       if (!(init.maxHp > 0) || !Number.isInteger(hp) || hp < 0 || hp > init.maxHp) fail('invalid', 'bad hit points');
       const { hp: _hp, tempHp, conditions, controller, ...stats } = structuredClone(init);
       monster = { ...stats, controller: controller ?? null, hp, tempHp: tempHp ?? 0, conditions: conditions ?? [], death: freshDeath() };
-      size = init.size;
+      size = init.sizeFt;
     } else {
       id = i.characterId!;
       const ch = c.w.characters[id] ?? fail('unknown_creature', 'that character is not available');
@@ -631,8 +635,9 @@ const HANDLERS: Handlers = {
       if (s.campaignId && (ch.campaign?.id !== s.campaignId || ch.campaign.status !== 'approved'))
         fail('forbidden', `${ch.sheet!.name} is not an approved character in this campaign`);
       if (ch.sceneId) fail('invalid', ch.sceneId === s.id ? `${ch.sheet!.name} is already here` : `${ch.sheet!.name} is on another scene`);
+      size = characterStats(ch.sheet!).sizeFt;
     }
-    if (!fits(s.map, i.pos, size)) fail('blocked', 'that space is not open floor');
+    if (!fits(board(c).map, i.pos, size)) fail('blocked', 'that space is not open floor');
     if (occupantsAt(board(c), i.pos, size).length) fail('occupied', 'that space is taken');
     scene(c, { type: 'token.placed', token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true }, monster });
     if (!monster) c.emit({ stream: 'character', id, event: { type: 'character.placed', sceneId: s.id } });
@@ -706,7 +711,7 @@ const HANDLERS: Handlers = {
     if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
     if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
     const check = checkPath(board(c), who, i.path);
-    scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: check.steps.map((s) => s.cell), costFt: check.costFt });
+    scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: i.path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
   },
 
   stand(c, i) {

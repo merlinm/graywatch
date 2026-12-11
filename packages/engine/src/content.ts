@@ -1,5 +1,6 @@
 import monstersJson from './content/srd51/monsters.json';
 import weaponsJson from './content/srd51/weapons.json';
+import { SIZE_FT, type SizeCategory } from './grid';
 import { abilityMod } from './rules';
 import type { Ability, Attack, Condition, DamageType, MonsterInit } from './types';
 
@@ -23,7 +24,7 @@ export interface Trait {
 export interface MonsterDef {
   id: string;
   name: string;
-  size: number;
+  size: SizeCategory;
   type: string;
   cr: string;
   xp: number;
@@ -69,7 +70,7 @@ export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; 
     name: opts.name ?? def.name,
     sourceRef: def.id,
     controller: opts.controller ?? null,
-    size: def.size,
+    sizeFt: SIZE_FT[def.size],
     ac: def.ac,
     hp: opts.hp ?? def.hp,
     maxHp: opts.hp ?? def.hp,

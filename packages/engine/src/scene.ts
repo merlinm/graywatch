@@ -5,11 +5,13 @@ import {
   type Board,
   type Creature,
   type CreatureStats,
+  type GridMap,
   type LiveEvent,
   type SceneLogEvent,
   type SceneState,
 } from './types';
 import { applyLive, freshTurn, liveTarget } from './vitals';
+import { SIZE_FT } from './grid';
 
 /**
  * Everything an intent on a scene can read and change: the scene, and the
@@ -19,6 +21,8 @@ import { applyLive, freshTurn, liveTarget } from './vitals';
 export interface World {
   scene: SceneState;
   characters: Record<string, CharacterState>;
+  /** The scene's map (immutable version, loaded by id), or the map being set up by scene.create. */
+  map: GridMap | null;
 }
 
 /** An event and the stream it belongs to. */
@@ -32,7 +36,7 @@ export function emptyScene(id: string): SceneState {
     campaignId: null,
     name: '',
     status: 'new',
-    map: { width: 1, height: 1, terrain: '.', diagonal: '5e' },
+    map: { id: '', width: 0, height: 0 },
     locked: false,
     mode: 'free',
     tokens: {},
@@ -246,7 +250,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
 export function characterStats(sheet: CharacterSheet): CreatureStats {
   return {
     name: sheet.name,
-    size: 1,
+    sizeFt: SIZE_FT[sheet.size],
     ac: sheet.ac.value,
     maxHp: sheet.maxHp,
     speedFt: sheet.speedFt,
@@ -299,9 +303,10 @@ export function creatureOf(w: World, id: string): Creature | null {
 }
 
 export function boardOf(w: World): Board {
+  if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
-  return { map: w.scene.map, creatures };
+  return { map: w.map, creatures };
 }
 
 /** Character ids standing in the scene: the characters the server must load for an intent. */

@@ -1,5 +1,5 @@
 import { d20Chance, resolveMode, type RollMode } from './dice';
-import { distanceFt, isAlive, isHostile, isIncapacitated } from './grid';
+import { distanceFt, isAlive, isHostile, isIncapacitated, withinFt } from './grid';
 import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord } from './types';
 
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
@@ -49,19 +49,20 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   const attack = a.attacks.find((x) => x.id === attackId);
   if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${attackId}"`);
 
-  const dist = distanceFt(board.map, a, t);
+  const dist = distanceFt(a, t);
+  const near = withinFt(a, t, 5);
   const adv: string[] = [];
   const dis: string[] = [];
 
   if (attack.kind === 'melee') {
     const reach = attack.reachFt ?? 5;
-    if (dist > reach) throw new RuleError('out_of_reach', `${t.name} is ${dist} ft away; reach is ${reach} ft`);
+    if (!withinFt(a, t, reach)) throw new RuleError('out_of_reach', `${t.name} is ${dist} ft away; reach is ${reach} ft`);
   } else {
     const [normal, long] = attack.rangeFt ?? [5, 5];
-    if (dist > long) throw new RuleError('out_of_range', `${t.name} is ${dist} ft away; long range is ${long} ft`);
-    if (dist > normal) dis.push('long range');
+    if (!withinFt(a, t, long)) throw new RuleError('out_of_range', `${t.name} is ${dist} ft away; long range is ${long} ft`);
+    if (!withinFt(a, t, normal)) dis.push('long range');
     const adjacentFoe = Object.values(board.creatures).some(
-      (o) => o.id !== a.id && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && distanceFt(board.map, a, o) <= 5,
+      (o) => o.id !== a.id && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && withinFt(a, o, 5),
     );
     if (adjacentFoe) dis.push('hostile creature within 5 ft');
   }
@@ -80,12 +81,12 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'paralyzed')) adv.push('target paralyzed');
   if (has(t, 'petrified')) adv.push('target petrified');
   if (has(t, 'unconscious')) adv.push('target unconscious');
-  if (has(t, 'prone')) (dist <= 5 ? adv : dis).push(dist <= 5 ? 'target prone, within 5 ft' : 'target prone, at range');
+  if (has(t, 'prone')) (near ? adv : dis).push(near ? 'target prone, within 5 ft' : 'target prone, at range');
   if (has(t, 'invisible')) dis.push('target unseen');
   if (t.turn.dodging && !isIncapacitated(t) && !has(a, 'invisible')) dis.push('target dodging');
 
   const mode = resolveMode(adv.length, dis.length);
-  const autoCrit = dist <= 5 && (has(t, 'paralyzed') || has(t, 'unconscious'));
+  const autoCrit = near && (has(t, 'paralyzed') || has(t, 'unconscious'));
   return { attack, distanceFt: dist, mode, advantage: adv, disadvantage: dis, autoCrit, hitChance: d20Chance(attack.toHit, t.ac, mode) };
 }
 

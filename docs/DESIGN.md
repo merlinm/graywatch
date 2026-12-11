@@ -66,8 +66,9 @@ Campaign (GM + players, house rules in `settings`)
   partial unique index on `campaign_characters`; "one scene at a time" by the
   character's `sceneId`, set and cleared by events on its own stream.
 - **Library items** belong to the GM, not the campaign. Opening a scene from a
-  setup copies the map into the scene's first event and places the monsters,
-  each step as an ordinary engine intent. The GM then places characters.
+  setup copies the map's terrain into an immutable map version, which the
+  scene refers to by id, and places the monsters, each step as an ordinary
+  engine intent. The GM then places characters.
 
 ## Packages
 
@@ -105,6 +106,46 @@ Routed = { stream: 'scene' | 'character', id, event }
   scenes keep `tokenOrder`, initiative rolls follow it, and ids are sorted
   wherever order matters.
 
+### Geometry
+
+The map is a grid of **1 ft cells**, each with a terrain code (floor, wall,
+difficult, water, door, obstacle, hazard). Movement on top of it is
+**gridless**:
+
+- A creature stands at a point in whole feet, the centre of its base. Bases
+  are **circles**: 5 ft across for Tiny, Small and Medium, 10 ft Large, 15 ft
+  Huge, 20 ft Gargantuan. A base stands on the 1 ft cells whose centres it
+  covers (a Medium base covers 4 × 4), so a Medium creature needs a 4 ft
+  opening and a 3 ft gap stops it. Walls are as thick as the picture makes
+  them; 1 ft is the thinnest.
+- A move is a list of waypoints. The creature goes in straight lines between
+  them, and its base is checked one foot at a time along each line. Cost is
+  **Euclidean**: the length of each line, every foot doubled where the centre
+  is in difficult terrain and doubled again when crawling; the total is
+  rounded up to the foot. A diagonal across a 5 ft square costs 7.07 ft, not 5.
+- Bases may touch but not overlap. Allies can be passed through but not
+  stopped on; hostiles block.
+- **Distance between creatures** is the gap between their bases plus half a
+  square (2.5 ft). This keeps the feel of a 5 ft grid: touching bases, and
+  bases sitting diagonally (2.07 ft apart), are both within 5 ft, so 5 ft
+  reach covers every "neighbouring square", and nudging a token by a foot
+  does not break adjacency. Bases two squares apart are 7.5 ft apart: inside
+  10 ft reach, outside 5 ft. The rule is one function (`withinFt`); a strict
+  edge-to-edge ruler is a one-line change if play shows it is wanted.
+- Every check that decides an outcome (fits, overlap, reach, range) uses
+  integer arithmetic on squared distances, so replays never depend on floating
+  point. Costs use square roots, which IEEE 754 rounds the same everywhere.
+- Maps can be up to 400 × 400 ft (`MAP_LIMITS`, adjustable; the database has
+  no limit of its own). The terrain of a big map is 160,000 cells, so scenes
+  don't carry it: they hold a `MapRef` (id, width, height) to an immutable
+  map version, which the server loads (and caches) into `World.map` before
+  calling the engine.
+- `findPath` (A* over whole-foot points, then straightened into as few
+  waypoints as the walls allow) is for client previews and click-to-move. The
+  server never trusts it: it re-checks every path with `checkPath`. Searching
+  across an empty 400 ft map takes about half a second; capping the search at
+  the creature's remaining movement keeps previews instant.
+
 ### Free movement and combat
 
 | | Outside combat | In combat |
@@ -117,7 +158,8 @@ Routed = { stream: 'scene' | 'character', id, event }
 
 ### Reactions
 
-A provoking move halts in the square the mover is leaving and opens a
+A provoking move halts at the last foot still inside the threatening
+creature's reach (the part already travelled is a `moved` event) and opens a
 reaction window (`reaction.pending`). Each reactor answers in one of three ways:
 
 - **In person:** `reaction.respond`, by the player or the GM.
@@ -160,7 +202,7 @@ same window.
 | Dice | `NdS±M`, keep highest/lowest (`4d6kh3`), `d%`, advantage/disadvantage, critical-hit dice doubling |
 | Initiative | d20 + Dex; ties by bonus, then a recorded tiebreak roll; joining mid-fight slots in without changing whose turn it is; surprise |
 | Turn economy | action, bonus action and reaction flags; movement spent; Extra Attack via `attacksPerAction` |
-| Movement | 5 ft squares; difficult terrain and crawling each +5 ft (stacking); 5e or alternating 5/10 diagonals; walls, doors and obstacles block; allies can be passed through but not stopped in; hostiles block; Large+ footprints |
+| Movement | gridless over 1 ft cells (see Geometry); Euclidean cost; difficult terrain and crawling each double the cost (stacking); walls, doors and obstacles block; allies can be passed through but not stopped in; hostiles block; circular bases by size |
 | Actions | Dash, Dodge, Disengage; standing up from prone costs half speed |
 | Attacks | reach and range, long-range disadvantage, ranged attack with a hostile adjacent, condition-based advantage/disadvantage, natural 1/20, auto-crit vs paralyzed/unconscious within 5 ft |
 | Damage | per-type resistance, immunity, vulnerability; temporary HP first |
@@ -212,9 +254,10 @@ and packs. Spellcasting classes wait for the spell and effects system.
 |---|---|
 | `users`, `campaigns`, `campaign_members` | who plays where; role is `gm` or `player`; house rules in `campaigns.settings` |
 | `content_entries` | rules content as JSONB, with `source` and `license` per entry; homebrew later |
-| `maps`, `scene_setups` | the GM's library: grid maps (`terrain`, one code per cell) and prepared scenes (monster placements, start cells) |
+| `maps`, `scene_setups` | the GM's library: maps (`terrain`, one code per 1 ft cell) and prepared scenes (monster placements and start points, in feet) |
+| `map_versions` | immutable copies of a map's terrain, one per opened scene; scenes and their events refer to them by id |
 | `adventures` | a campaign's ordered adventures |
-| `scenes` | a stream: `state` snapshot plus `last_seq`; mode, round and lock copied out for queries; the adventure, map and setup it came from |
+| `scenes` | a stream: `state` snapshot plus `last_seq`; mode, round and lock copied out for queries; the adventure, map, map version and setup it came from |
 | `scene_tokens` | scene read model: what stands where, HP for monsters, initiative |
 | `characters` | a stream owned by a user: `build`, frozen `sheet`, draft `preview`, `state` snapshot, `last_seq`; `scene_id` and `hp` copied out |
 | `campaign_characters` | attachment read model; a partial unique index allows one active campaign per character |
@@ -277,6 +320,7 @@ Settled with the project owner (2026-12-11):
 | Hosting | GCP, later |
 | Next engine work | spell effects |
 | Maps | convert an image to a grid of enterable and non-enterable cells; up to 3 stacked layers on one map (bridge over a passage, balcony over a hall) joined by ramps, stairs and ladders; separate floors and elevations are separate maps or map areas, joined by transitions |
+| Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
 Still open: the content policy (draft, below).
 
@@ -323,23 +367,25 @@ code. Where it comes from matters:
    directly; free movement and the GM lock; surprise; late arrivals; the
    reaction window with standing orders and timeouts; GM edits and undo;
    class levels recorded per level.
-4. **Next: effects system.** Spells and features as data built from engine
+4. **Done:** 1 ft grid with gridless, Euclidean movement and circular bases;
+   immutable map versions referred to by id.
+5. **Next: effects system.** Spells and features as data built from engine
    primitives (attack roll, save, damage, condition, duration, concentration,
-   area template); durations ticking at the start or end of turns; then the
+   area templates measured in feet on the 1 ft grid); durations ticking at the start or end of turns; then the
    spellcasting classes.
-5. **Level-up and rests:** milestone level grants; the level-up step
+6. **Level-up and rests:** milestone level grants; the level-up step
    (features, subclass, ability score increases, HP by campaign setting);
    multiclass prerequisites and proficiencies; short and long rests.
-6. **Real-time server:** WebSocket gateway on top of the submit functions and
+7. **Real-time server:** WebSocket gateway on top of the submit functions and
    `LISTEN`; Google sign-in; per-player redaction (hidden tokens, GM notes,
    descriptive monster HP); a timer that closes expired reaction windows.
-7. **Maps:** grid over an image, automatic first pass at enterable cells, GM
+8. **Maps:** 1 ft grid over an image, automatic first pass at enterable cells, GM
    touch-up; stacked layers with ramps, stairs and ladders (ladders cost
    double, as climbing does); transitions between maps and map areas.
-8. **Vision:** line of sight and cover from terrain, light levels,
+9. **Vision:** line of sight and cover from terrain, light levels,
    darkvision, fog of war per player.
-9. **Client:** React client using the felt-table prototype's look.
-10. **Hosting:** GCP (for example Cloud Run with Cloud SQL for Postgres).
+10. **Client:** React client using the felt-table prototype's look.
+11. **Hosting:** GCP (for example Cloud Run with Cloud SQL for Postgres).
 
 ## Open questions
 

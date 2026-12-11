@@ -98,18 +98,18 @@ describe('campaigns', () => {
   });
 
   it('opens a scene from a library setup and places the party as themselves', async () => {
-    const map = mapFromRows(['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########']);
+    const map = mapFromRows(['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########'], { scale: 5 });
     const mapId = (await pool.query<{ id: string }>(`insert into maps (owner_id, name, width, height, terrain) values ($1, 'Crypt hall', $2, $3, $4) returning id`, [gm, map.width, map.height, map.terrain])).rows[0]!.id;
     const placements = [
-      { ref: 'srd51:monster:goblin', id: 'g1', x: 6, y: 1 },
-      { ref: 'goblin', id: 'g2', x: 7, y: 4, name: 'Goblin archer', hidden: true },
+      { ref: 'srd51:monster:goblin', id: 'g1', x: 32, y: 7 },
+      { ref: 'goblin', id: 'g2', x: 37, y: 22, name: 'Goblin archer', hidden: true },
     ];
     const setupId = (await pool.query<{ id: string }>(`insert into scene_setups (owner_id, map_id, name, placements) values ($1, $2, 'Goblin ambush', $3) returning id`, [gm, mapId, JSON.stringify(placements)])).rows[0]!.id;
     const adventureId = (await pool.query<{ id: string }>(`insert into adventures (campaign_id, title, position) values ($1, 'Into the crypt', 1) returning id`, [campaign])).rows[0]!.id;
 
     await expect(createScene(pool, { campaignId: campaign, userId: alice, setupId })).rejects.toThrow(/only the GM/);
     const { sceneId } = await createScene(pool, { campaignId: campaign, userId: gm, setupId, adventureId, position: 1 });
-    const place = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 1, y: 1 } } });
+    const place = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 7, y: 7 } } });
     expect(place.ok).toBe(true);
 
     const rows = (await pool.query('select id, name, kind, hp, hidden from scene_tokens where scene_id = $1 order by kind, id', [sceneId])).rows;
@@ -120,13 +120,21 @@ describe('campaigns', () => {
     ]);
     const row = (await pool.query('select name, adventure_id, setup_id, map_id, status from scenes where id = $1', [sceneId])).rows[0];
     expect(row).toEqual({ name: 'Goblin ambush', adventure_id: adventureId, setup_id: setupId, map_id: mapId, status: 'open' });
+
+    // The scene points at an immutable copy of the map; editing the library map leaves it alone.
+    const { map_version_id: versionId, state } = (await pool.query('select map_version_id, state from scenes where id = $1', [sceneId])).rows[0];
+    expect(state.map).toEqual({ id: versionId, width: 50, height: 30 });
+    await pool.query(`update maps set terrain = repeat('.', 1500) where id = $1`, [mapId]);
+    expect((await pool.query('select terrain from map_versions where id = $1', [versionId])).rows[0].terrain).toBe(map.terrain);
+    const moved = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'move', creatureId: characterId, path: [{ x: 7, y: 2 }] } });
+    expect(moved).toMatchObject({ ok: false, code: 'blocked' }); // the copy still has the wall
     // The campaign's reaction timeout carries into the scene.
     expect((await loadScene(pool, sceneId))!.settings.reactionTimeoutSec).toBe(60);
     expect((await loadCharacter(pool, characterId))!.sceneId).toBe(sceneId);
 
     // On one scene at a time; and it can't leave the campaign while standing on one.
     const second = await createScene(pool, { campaignId: campaign, userId: gm, mapId });
-    const twice = await submitSceneIntent(pool, { sceneId: second.sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 1, y: 1 } } });
+    const twice = await submitSceneIntent(pool, { sceneId: second.sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 7, y: 7 } } });
     expect(twice).toMatchObject({ ok: false, code: 'invalid' });
     expect(await act(characterId, alice, { type: 'character.detach' })).toMatchObject({ ok: false, code: 'invalid' });
 

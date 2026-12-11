@@ -35,6 +35,9 @@ export const ROOM = [
   '##########',
 ];
 
+/** The centre of 5 ft square (x, y), in feet: tests lay things out on a 5 ft grid. */
+export const sq = (x: number, y: number) => ({ x: x * 5 + 2, y: y * 5 + 2 });
+
 export interface HeroOptions {
   hp?: number;
   maxHp?: number;
@@ -117,9 +120,11 @@ export class Table {
   initial: Record<string, CharacterState> = {};
   now = 1_000_000;
 
-  constructor(opts: { rows?: string[]; diagonal?: '5e' | 'alternating'; campaignId?: string | null; settings?: Partial<SceneSettings> } = {}) {
-    this.w = { scene: emptyScene('sc-1'), characters: {} };
-    this.do({ type: 'scene.create', name: 'Test', map: mapFromRows(opts.rows ?? ROOM, opts.diagonal ?? '5e') }, [], GM, {
+  /** `rows` is laid out in 5 ft squares (each character becomes 5 × 5 one-foot cells). */
+  constructor(opts: { rows?: string[]; campaignId?: string | null; settings?: Partial<SceneSettings> } = {}) {
+    const map = mapFromRows(opts.rows ?? ROOM, { scale: 5, id: 'map-1' });
+    this.w = { scene: emptyScene('sc-1'), characters: {}, map };
+    this.do({ type: 'scene.create', name: 'Test', mapId: map.id }, [], GM, {
       create: { campaignId: opts.campaignId ?? null, ...(opts.settings ? { settings: opts.settings } : {}) },
     });
   }
@@ -141,16 +146,16 @@ export class Table {
     return r.error.code;
   }
 
-  /** Loads a character (as the server would) and places it. */
+  /** Loads a character (as the server would) and places it at the centre of square (x, y). */
   hero(id: string, x: number, y: number, o: HeroOptions = {}, place: { joinCombat?: boolean; side?: Side } = {}) {
     const ch = hero(id, o);
     this.initial[id] = structuredClone(ch);
     this.w.characters[id] = ch;
-    return this.do({ type: 'token.place', characterId: id, pos: { x, y }, ...place });
+    return this.do({ type: 'token.place', characterId: id, pos: sq(x, y), ...place });
   }
 
   monster(init: MonsterInit, x: number, y: number, place: { side?: Side; hidden?: boolean; joinCombat?: boolean } = {}, rolls: number[] = []) {
-    return this.do({ type: 'token.place', monster: init, pos: { x, y }, ...place }, rolls);
+    return this.do({ type: 'token.place', monster: init, pos: sq(x, y), ...place }, rolls);
   }
 
   /** Starts combat with initiative forced: pass d20 results in placement order. */

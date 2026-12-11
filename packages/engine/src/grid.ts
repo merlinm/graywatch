@@ -1,5 +1,15 @@
 import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap } from './types';
 
+/*
+ * Geometry. The map is a grid of 1 ft cells; cell (x, y) covers the square
+ * [x, x+1) × [y, y+1). Movement is gridless: a creature stands at a point in
+ * whole feet (the centre of its base), and its base is a circle whose
+ * diameter follows its size. Distances are Euclidean.
+ *
+ * Every check that decides an outcome uses integer arithmetic (squared
+ * distances, doubled coordinates), so replays never depend on floating point.
+ */
+
 export interface TerrainInfo {
   name: string;
   walkable: boolean;
@@ -8,8 +18,8 @@ export interface TerrainInfo {
 }
 
 /**
- * Terrain codes for GridMap.terrain. Maps imported from images are reduced
- * to these; the image stays only as a background picture.
+ * Terrain codes for GridMap.terrain, one per 1 ft cell. Maps converted from
+ * images are reduced to these; the image stays only as a background picture.
  */
 export const TERRAIN: Record<string, TerrainInfo> = {
   '.': { name: 'floor', walkable: true, difficult: false, blocksSight: false },
@@ -22,20 +32,37 @@ export const TERRAIN: Record<string, TerrainInfo> = {
   '^': { name: 'hazard', walkable: true, difficult: false, blocksSight: false },
 };
 
-export function validateMap(map: GridMap): void {
+/** Map size limits, in feet per side. Adjustable: nothing else depends on the number. */
+export const MAP_LIMITS = { maxFt: 400 };
+
+/** Base diameter in feet by size category. */
+export const SIZE_FT = { tiny: 5, small: 5, medium: 5, large: 10, huge: 15, gargantuan: 20 } as const;
+export type SizeCategory = keyof typeof SIZE_FT;
+
+export function validateMap(map: GridMap, limits = MAP_LIMITS): void {
   const { width, height, terrain } = map;
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 200 || height > 200)
-    throw new RuleError('invalid', 'map must be 1-200 squares per side');
-  if (terrain.length !== width * height) throw new RuleError('invalid', `terrain must have ${width * height} cells`);
-  for (const ch of terrain) if (!TERRAIN[ch]) throw new RuleError('invalid', `unknown terrain code "${ch}"`);
-  if (map.diagonal !== '5e' && map.diagonal !== 'alternating') throw new RuleError('invalid', 'unknown diagonal rule');
+  if (!map.id || typeof map.id !== 'string') throw new RuleError('invalid', 'map needs an id');
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > limits.maxFt || height > limits.maxFt)
+    throw new RuleError('invalid', `map must be 1-${limits.maxFt} ft per side`);
+  if (typeof terrain !== 'string' || terrain.length !== width * height) throw new RuleError('invalid', `terrain must have ${width * height} cells`);
+  for (let i = 0; i < terrain.length; i++) if (!TERRAIN[terrain[i]!]) throw new RuleError('invalid', `unknown terrain code "${terrain[i]}"`);
 }
 
-/** Builds a map from rows of terrain codes, e.g. ['#####', '#..,#', '#####']. */
-export function mapFromRows(rows: string[], diagonal: GridMap['diagonal'] = '5e'): GridMap {
-  const width = rows[0]?.length ?? 0;
-  if (rows.some((r) => r.length !== width)) throw new RuleError('invalid', 'rows must have equal length');
-  return { width, height: rows.length, terrain: rows.join(''), diagonal };
+/**
+ * Builds a map from rows of terrain codes. `scale` blows each character up
+ * into scale × scale cells, so ['#####', '#...#', '#####'] with scale 5 is a
+ * 25 × 15 ft room with 5 ft walls.
+ */
+export function mapFromRows(rows: string[], opts: { scale?: number; id?: string } = {}): GridMap {
+  const scale = opts.scale ?? 1;
+  const w = rows[0]?.length ?? 0;
+  if (rows.some((r) => r.length !== w)) throw new RuleError('invalid', 'rows must have equal length');
+  const out: string[] = [];
+  for (const r of rows) {
+    const line = [...r].map((ch) => ch.repeat(scale)).join('');
+    for (let i = 0; i < scale; i++) out.push(line);
+  }
+  return { id: opts.id ?? 'map', width: w * scale, height: rows.length * scale, terrain: out.join('') };
 }
 
 export function terrainAt(map: GridMap, x: number, y: number): TerrainInfo | null {
@@ -43,19 +70,53 @@ export function terrainAt(map: GridMap, x: number, y: number): TerrainInfo | nul
   return TERRAIN[map.terrain[y * map.width + x]!] ?? null;
 }
 
-export function footprint(pos: Cell, size: number): Cell[] {
+/** The 1 ft cells under a base of diameter `d` centred at `pos`: those whose centres lie inside the circle. */
+export function coveredCells(pos: Cell, d: number): Cell[] {
   const cells: Cell[] = [];
-  for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) cells.push({ x: pos.x + dx, y: pos.y + dy });
+  const r = Math.ceil(d / 2);
+  for (let y = pos.y - r; y < pos.y + r; y++)
+    for (let x = pos.x - r; x < pos.x + r; x++) {
+      const dx = 2 * x + 1 - 2 * pos.x;
+      const dy = 2 * y + 1 - 2 * pos.y;
+      if (dx * dx + dy * dy < d * d) cells.push({ x, y });
+    }
   return cells;
 }
 
-/** Squares between two creatures' nearest cells, then converted to feet. */
-export function distanceFt(map: GridMap, a: Pick<Creature, 'pos' | 'size'>, b: Pick<Creature, 'pos' | 'size'>): number {
-  const gap = (a0: number, as: number, b0: number, bs: number) => Math.max(0, b0 - (a0 + as - 1), a0 - (b0 + bs - 1));
-  const dx = gap(a.pos.x, a.size, b.pos.x, b.size);
-  const dy = gap(a.pos.y, a.size, b.pos.y, b.size);
-  const squares = map.diagonal === 'alternating' ? Math.max(dx, dy) + Math.floor(Math.min(dx, dy) / 2) : Math.max(dx, dy);
-  return squares * 5;
+/** Can a base of diameter `d` stand at `pos`? Every cell under it must be walkable. Ignores creatures. */
+export function fits(map: GridMap, pos: Cell, d: number): boolean {
+  return coveredCells(pos, d).every((p) => terrainAt(map, p.x, p.y)?.walkable === true);
+}
+
+type Body = Pick<Creature, 'pos' | 'sizeFt'>;
+
+const dist2 = (a: Cell, b: Cell) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+
+/** Do two bases overlap? (Touching is not overlapping.) */
+export function overlaps(a: Body, b: Body): boolean {
+  const sum = a.sizeFt + b.sizeFt;
+  return 4 * dist2(a.pos, b.pos) < sum * sum;
+}
+
+/**
+ * Distances between creatures. A creature's distance to another is the gap
+ * between their bases plus half a square (2.5 ft). This keeps the feel of a
+ * 5 ft grid: bases that touch, or that sit diagonally (a 2.07 ft gap), are
+ * within 5 ft, so reach 5 ft covers every "neighbouring square", and a 1 ft
+ * nudge does not break adjacency. A base two squares away (5 ft gap) is 7.5 ft
+ * away: inside 10 ft reach, outside 5 ft.
+ *
+ * Within `ft` ⟺ gap ≤ ft − 2.5 ⟺ 2·dist ≤ 2ft − 5 + dA + dB (integers).
+ */
+export function withinFt(a: Body, b: Body, ft: number): boolean {
+  const limit = 2 * ft - 5 + a.sizeFt + b.sizeFt;
+  return limit >= 0 && 4 * dist2(a.pos, b.pos) <= limit * limit;
+}
+
+/** Distance between two creatures in whole feet (never below 5), for messages: withinFt(a, b, ft) ⟺ distanceFt(a, b) ≤ ft for ft ≥ 5. */
+export function distanceFt(a: Body, b: Body): number {
+  const gap = Math.sqrt(dist2(a.pos, b.pos)) - (a.sizeFt + b.sizeFt) / 2;
+  return Math.max(5, Math.ceil(gap + 2.5 - 1e-9));
 }
 
 export const isAlive = (c: Creature) => !c.death.dead && !(c.kind === 'monster' && c.hp === 0);
@@ -78,66 +139,50 @@ export function meleeReach(c: Creature): number | null {
   return melee.length ? Math.max(...melee.map((a) => a.reachFt ?? 5)) : null;
 }
 
-/** Can `c` stand with its top-left corner at `pos`? Ignores other creatures. */
-export function fits(map: GridMap, pos: Cell, size: number): boolean {
-  return footprint(pos, size).every((p) => terrainAt(map, p.x, p.y)?.walkable === true);
-}
-
-function overlaps(a: Cell, as: number, b: Cell, bs: number): boolean {
-  return a.x < b.x + bs && b.x < a.x + as && a.y < b.y + bs && b.y < a.y + as;
-}
-
-/** Living creatures (other than `self`) whose space overlaps `pos`. */
-export function occupantsAt(board: Board, pos: Cell, size: number, selfId?: string): Creature[] {
+/** Living creatures (other than `self`) whose base would overlap a base of diameter `d` at `pos`. */
+export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string): Creature[] {
   return Object.values(board.creatures)
-    .filter((o) => o.id !== selfId && isAlive(o) && overlaps(pos, size, o.pos, o.size))
+    .filter((o) => o.id !== selfId && isAlive(o) && overlaps({ pos, sizeFt: d }, o))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-interface StepInfo {
-  cost: number;
-  diagonal: boolean;
+/** Can this creature take a reaction right now? */
+export function canReact(o: Creature): boolean {
+  return o.inCombat && !o.surprised && !o.turn.reactionUsed && isAlive(o) && o.hp > 0 && !isIncapacitated(o);
 }
 
-/**
- * Cost to move one square. `diagonalsSoFar` matters only for the alternating
- * rule (every second diagonal costs 10 ft). Difficult terrain and crawling
- * while prone each add 5 ft per square, and stack.
- */
-function stepCost(board: Board, c: Creature, from: Cell, to: Cell, diagonalsSoFar: number): StepInfo | RuleError {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0))
-    return new RuleError('invalid', `path step ${from.x},${from.y} → ${to.x},${to.y} is not to an adjacent square`);
-  const cells = footprint(to, c.size);
-  let difficult = false;
-  for (const p of cells) {
-    const t = terrainAt(board.map, p.x, p.y);
-    if (!t) return new RuleError('blocked', `square ${p.x},${p.y} is off the map`);
-    if (!t.walkable) return new RuleError('blocked', `square ${p.x},${p.y} is ${t.name}`);
-    if (t.difficult) difficult = true;
+/* ------------------------------------------------------------------ */
+/* Paths. A path is a list of waypoints (whole feet); the creature    */
+/* moves in straight lines between them. Each segment is sampled one  */
+/* foot at a time and the base checked at every sample.               */
+/* ------------------------------------------------------------------ */
+
+/** Points along a segment, one per foot of its longer axis, excluding the start. Deterministic. */
+export function samples(a: Cell, b: Cell): Cell[] {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const n = Math.max(Math.abs(dx), Math.abs(dy));
+  const out: Cell[] = [];
+  for (let k = 1; k <= n; k++) out.push({ x: a.x + Math.round((k * dx) / n) || 0, y: a.y + Math.round((k * dy) / n) || 0 });
+  return out;
+}
+
+/** Difficult terrain under the creature's centre (the four cells around the point). */
+function difficultAt(map: GridMap, p: Cell): boolean {
+  for (const [x, y] of [[p.x - 1, p.y - 1], [p.x, p.y - 1], [p.x - 1, p.y], [p.x, p.y]] as const) if (terrainAt(map, x, y)?.difficult) return true;
+  return false;
+}
+
+/** Why the creature can't stand at `p` mid-move, or null if it can. Allies can be passed; hostiles block. */
+function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
+  for (const cell of coveredCells(p, c.sizeFt)) {
+    const t = terrainAt(board.map, cell.x, cell.y);
+    if (!t) return new RuleError('blocked', `${p.x},${p.y} runs off the map`);
+    if (!t.walkable) return new RuleError('blocked', `${t.name} at ${cell.x},${cell.y} is in the way`);
   }
-  const hostile = occupantsAt(board, to, c.size, c.id).find((o) => isHostile(c, o));
+  const hostile = occupantsAt(board, p, c.sizeFt, c.id).find((o) => isHostile(c, o));
   if (hostile) return new RuleError('blocked', `${hostile.name} blocks the way`);
-  const diagonal = dx !== 0 && dy !== 0;
-  let cost = diagonal && board.map.diagonal === 'alternating' && diagonalsSoFar % 2 === 1 ? 10 : 5;
-  if (difficult) cost += 5;
-  if (c.conditions.includes('prone')) cost += 5;
-  return { cost, diagonal };
-}
-
-export interface PathStep {
-  cell: Cell;
-  costFt: number;
-  /** Hostile creatures whose reach this step leaves: each may take an opportunity attack. */
-  leaves: string[];
-}
-
-export interface PathCheck {
-  costFt: number;
-  steps: PathStep[];
-  /** Everyone provoked anywhere along the path. */
-  provokedBy: string[];
+  return null;
 }
 
 export interface PathOptions {
@@ -147,106 +192,200 @@ export interface PathOptions {
   ignore?: string[];
 }
 
-/** Validates a path (squares after the start, in order) and prices it. Throws RuleError. */
+/** Where a move first leaves a hostile's reach: it halts at the last point still inside. */
+export interface LeavePoint {
+  leaves: string[];
+  /** Waypoints travelled before halting (ends at the halt point); empty if it halts where it started. */
+  travelled: Cell[];
+  costFt: number;
+  /** The rest of the move, from the end of the interrupted segment. */
+  remaining: Cell[];
+}
+
+export interface PathCheck {
+  costFt: number;
+  /** Everyone provoked anywhere along the path. */
+  provokedBy: string[];
+  firstLeave: LeavePoint | null;
+}
+
+const isPoint = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
+
+/**
+ * Validates a path and prices it: the length of each straight segment, each
+ * foot costing one more for difficult terrain and one more for crawling
+ * (stacking). Throws RuleError. The total is rounded up to the foot.
+ */
 export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOptions = {}): PathCheck {
   if (!Array.isArray(path) || path.length === 0) throw new RuleError('invalid', 'path is empty');
-  if (path.length > 200) throw new RuleError('invalid', 'path is too long');
-  let from = c.pos;
-  let cost = 0;
-  let diagonals = 0;
-  const steps: PathStep[] = [];
-  const provoked = new Set<string>();
+  if (path.length > 100) throw new RuleError('invalid', 'too many waypoints');
   const ignore = new Set(opts.ignore ?? []);
   const threats = opts.provoke
     ? Object.values(board.creatures)
         .filter((o) => o.id !== c.id && !ignore.has(o.id) && canReact(o) && isHostile(c, o) && meleeReach(o) !== null)
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     : [];
-  for (const to of path) {
-    if (!Number.isInteger(to?.x) || !Number.isInteger(to?.y)) throw new RuleError('invalid', 'path squares need integer x and y');
-    const step = stepCost(board, c, from, to, diagonals);
-    if (step instanceof RuleError) throw step;
-    cost += step.cost;
-    if (step.diagonal) diagonals++;
-    const leaves: string[] = [];
-    for (const o of threats) {
-      const reach = meleeReach(o)!;
-      const before = distanceFt(board.map, { pos: from, size: c.size }, o) <= reach;
-      const after = distanceFt(board.map, { pos: to, size: c.size }, o) <= reach;
-      if (before && !after) {
-        leaves.push(o.id);
-        provoked.add(o.id);
+  const inReach = (p: Cell, o: Creature) => withinFt({ pos: p, sizeFt: c.sizeFt }, o, meleeReach(o)!);
+  const crawl = c.conditions.includes('prone') ? 1 : 0;
+  const provoked = new Set<string>();
+  let firstLeave: LeavePoint | null = null;
+  let from = c.pos;
+  let total = 0;
+  let length = 0;
+  for (let w = 0; w < path.length; w++) {
+    const to = path[w]!;
+    if (!isPoint(to)) throw new RuleError('invalid', 'waypoints need integer x and y (feet)');
+    const pts = samples(from, to);
+    if (!pts.length) throw new RuleError('invalid', 'a waypoint repeats the one before it');
+    const segLen = Math.sqrt(dist2(from, to));
+    length += segLen;
+    if (length > 1000) throw new RuleError('invalid', 'path is too long');
+    let prev = from;
+    let mults = 0;
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k]!;
+      const blocked = blockedAt(board, c, p);
+      if (blocked) throw blocked;
+      mults += 1 + (difficultAt(board.map, p) ? 1 : 0) + crawl;
+      const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);
+      for (const id of leaves) provoked.add(id);
+      if (leaves.length && !firstLeave) {
+        const travelled = [...path.slice(0, w).map((q) => ({ x: q.x, y: q.y }))];
+        if (k > 0) travelled.push({ x: prev.x, y: prev.y });
+        const partial = total + (segLen * (mults - (1 + (difficultAt(board.map, p) ? 1 : 0) + crawl))) / pts.length;
+        firstLeave = {
+          leaves,
+          travelled,
+          costFt: Math.ceil(partial - 1e-9),
+          remaining: path.slice(w).map((q) => ({ x: q.x, y: q.y })),
+        };
       }
+      prev = p;
     }
-    steps.push({ cell: { x: to.x, y: to.y }, costFt: step.cost, leaves });
+    total += (segLen * mults) / pts.length;
     from = to;
   }
-  const blocker = occupantsAt(board, from, c.size, c.id)[0];
+  const blocker = occupantsAt(board, from, c.sizeFt, c.id)[0];
   if (blocker) throw new RuleError('occupied', `cannot end movement in ${blocker.name}'s space`);
-  return { costFt: cost, steps, provokedBy: [...provoked].sort() };
+  return { costFt: Math.ceil(total - 1e-9), provokedBy: [...provoked].sort(), firstLeave };
 }
 
-/** Can this creature take a reaction right now? */
-export function canReact(o: Creature): boolean {
-  return o.inCombat && !o.surprised && !o.turn.reactionUsed && isAlive(o) && o.hp > 0 && !isIncapacitated(o);
+/** Can the creature move straight from a to b? (For smoothing; no costs.) */
+function clearLine(board: Board, c: Creature, a: Cell, b: Cell): boolean {
+  return samples(a, b).every((p) => !blockedAt(board, c, p));
+}
+
+/** Binary min-heap of [priority, key]. */
+class Heap {
+  private h: [number, number][] = [];
+  get size() {
+    return this.h.length;
+  }
+  push(item: [number, number]) {
+    const h = this.h;
+    h.push(item);
+    let i = h.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (h[p]![0] <= h[i]![0]) break;
+      [h[p], h[i]] = [h[i]!, h[p]!];
+      i = p;
+    }
+  }
+  pop(): [number, number] {
+    const h = this.h;
+    const top = h[0]!;
+    const last = h.pop()!;
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < h.length && h[l]![0] < h[m]![0]) m = l;
+        if (r < h.length && h[r]![0] < h[m]![0]) m = r;
+        if (m === i) break;
+        [h[m], h[i]] = [h[i]!, h[m]!];
+        i = m;
+      }
+    }
+    return top;
+  }
 }
 
 /**
- * Cheapest path to `to` for previews and click-to-move. Dijkstra over
- * (square, diagonal parity) so the alternating rule prices correctly.
- * The server never trusts this; it re-checks the path with checkPath.
+ * A short path to `to` for previews and click-to-move: A* over whole-foot
+ * points, then straightened into as few waypoints as the walls allow. The
+ * server never trusts it; it re-checks the path with checkPath.
  */
 export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt = Infinity): { path: Cell[]; costFt: number } | null {
   const c = board.creatures[creatureId];
-  if (!c) return null;
+  if (!c || !isPoint(to)) return null;
+  if (to.x === c.pos.x && to.y === c.pos.y) return null;
+  if (blockedAt(board, c, to) || occupantsAt(board, to, c.sizeFt, c.id).length) return null;
   const { width, height } = board.map;
-  const key = (x: number, y: number, parity: number) => (y * width + x) * 2 + parity;
+  const key = (x: number, y: number) => y * width + x;
+  const ok = new Map<number, boolean>();
+  const passable = (x: number, y: number) => {
+    const k = key(x, y);
+    let v = ok.get(k);
+    if (v === undefined) ok.set(k, (v = !blockedAt(board, c, { x, y })));
+    return v;
+  };
+  const crawl = c.conditions.includes('prone') ? 1 : 0;
   const dist = new Map<number, number>();
   const prev = new Map<number, number>();
-  const startKey = key(c.pos.x, c.pos.y, 0);
-  dist.set(startKey, 0);
-  const open: [number, number][] = [[0, startKey]];
-  const target = (x: number, y: number) => x === to.x && y === to.y;
-  let found: number | null = null;
-  while (open.length) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (open[i]![0] < open[bi]![0]) bi = i;
-    const [d, k] = open.splice(bi, 1)[0]!;
-    if (d > (dist.get(k) ?? Infinity)) continue;
-    const cell = Math.floor(k / 2);
-    const parity = k % 2;
-    const x = cell % width;
-    const y = Math.floor(cell / width);
-    if (target(x, y)) {
-      if (occupantsAt(board, { x, y }, c.size, c.id).length === 0) {
-        found = k;
-        break;
-      }
-      continue;
+  const start = key(c.pos.x, c.pos.y);
+  const goal = key(to.x, to.y);
+  const h = (x: number, y: number) => Math.hypot(x - to.x, y - to.y);
+  dist.set(start, 0);
+  const open = new Heap();
+  open.push([h(c.pos.x, c.pos.y), start]);
+  let found = false;
+  while (open.size) {
+    const [f, k] = open.pop();
+    const x = k % width;
+    const y = (k - x) / width;
+    const d = dist.get(k)!;
+    if (f - h(x, y) > d + 1e-9) continue;
+    if (k === goal) {
+      found = true;
+      break;
     }
+    if (d > maxCostFt) continue;
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
         const nx = x + dx;
         const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        const step = stepCost(board, c, { x, y }, { x: nx, y: ny }, parity);
-        if (step instanceof RuleError) continue;
-        const nd = d + step.cost;
-        if (nd > maxCostFt) continue;
-        const nk = key(nx, ny, step.diagonal ? 1 - parity : parity);
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height || !passable(nx, ny)) continue;
+        const step = (dx && dy ? Math.SQRT2 : 1) * (1 + (difficultAt(board.map, { x: nx, y: ny }) ? 1 : 0) + crawl);
+        const nk = key(nx, ny);
+        const nd = d + step;
         if (nd < (dist.get(nk) ?? Infinity)) {
           dist.set(nk, nd);
           prev.set(nk, k);
-          open.push([nd, nk]);
+          open.push([nd + h(nx, ny), nk]);
         }
       }
   }
-  if (found === null) return null;
+  if (!found) return null;
+  const nodes: Cell[] = [];
+  for (let k: number | undefined = goal; k !== undefined; k = prev.get(k)) nodes.unshift({ x: k % width, y: Math.floor(k / width) });
+  // Straighten: from each anchor, jump to the furthest node in a clear straight line.
   const path: Cell[] = [];
-  for (let k: number | undefined = found; k !== undefined && k !== startKey; k = prev.get(k)) {
-    const cell = Math.floor(k / 2);
-    path.unshift({ x: cell % width, y: Math.floor(cell / width) });
+  let i = 0;
+  while (i < nodes.length - 1) {
+    let j = nodes.length - 1;
+    while (j > i + 1 && !clearLine(board, c, nodes[i]!, nodes[j]!)) j--;
+    path.push(nodes[j]!);
+    i = j;
   }
-  return { path, costFt: dist.get(found)! };
+  try {
+    const { costFt } = checkPath(board, c, path);
+    return costFt <= maxCostFt ? { path, costFt } : null;
+  } catch {
+    return null;
+  }
 }

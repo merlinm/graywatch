@@ -20,6 +20,7 @@ import {
   type CharacterIntent,
   type CharacterState,
   type GridMap,
+  type MapRef,
   type Rng,
   type Routed,
   type SceneIntent,
@@ -238,7 +239,9 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput): Promise<SubmitRes
         )
       ).rows
     : [];
-  const world: World = { scene: row.state, characters: Object.fromEntries(chars.map((r) => [r.id, r.state])) };
+  const mapId = input.intent?.type === 'scene.create' ? input.intent.mapId : row.state.map.id;
+  const map = typeof mapId === 'string' && UUID.test(mapId) ? await loadMap(c, mapId) : null;
+  const world: World = { scene: row.state, characters: Object.fromEntries(chars.map((r) => [r.id, r.state])), map };
 
   let create: { campaignId: string; settings: { reactionTimeoutSec: number | null } } | undefined;
   if (input.intent?.type === 'scene.create') {
@@ -309,19 +312,49 @@ interface Placement {
   hidden?: boolean;
 }
 
+/* Map versions are immutable, so a small in-process cache is always correct. */
+const mapCache = new Map<string, GridMap>();
+const MAP_CACHE_SIZE = 32;
+
+/** A map version by id (the id a scene's state and events carry). */
+export async function loadMap(db: Db, id: string): Promise<GridMap | null> {
+  const hit = mapCache.get(id);
+  if (hit) {
+    mapCache.delete(id);
+    mapCache.set(id, hit); // most recently used last
+    return hit;
+  }
+  const r = (await db.query<{ width: number; height: number; terrain: string }>('select width, height, terrain from map_versions where id = $1', [id])).rows[0];
+  if (!r) return null;
+  const map: GridMap = { id, width: r.width, height: r.height, terrain: r.terrain };
+  mapCache.set(id, map);
+  if (mapCache.size > MAP_CACHE_SIZE) mapCache.delete(mapCache.keys().next().value!);
+  return map;
+}
+
 /**
  * Opens a scene: from a library setup (its map and monster placements), from
- * a library map, or from a map given directly. The map is copied into the
- * first event, so editing it later never rewrites a past scene. Each step goes
- * through the engine like any other intent; the GM places party characters
- * afterwards with `token.place`.
+ * a library map, or from terrain given directly. The terrain is copied into
+ * an immutable map version that the scene refers to, so editing the library
+ * map later never rewrites a past scene. Each step goes through the engine
+ * like any other intent; the GM places party characters afterwards with
+ * `token.place`.
  */
 export async function createScene(
   pool: pg.Pool,
-  input: { campaignId: string; userId: string; name?: string; map?: GridMap; mapId?: string; setupId?: string; adventureId?: string; position?: number },
-): Promise<{ sceneId: string }> {
+  input: {
+    campaignId: string;
+    userId: string;
+    name?: string;
+    map?: Omit<GridMap, 'id'>;
+    mapId?: string;
+    setupId?: string;
+    adventureId?: string;
+    position?: number;
+  },
+): Promise<{ sceneId: string; map: MapRef }> {
   return tx(pool, async (c) => {
-    let map = input.map;
+    let terrain = input.map ? { width: input.map.width, height: input.map.height, terrain: input.map.terrain } : null;
     let mapId = input.mapId ?? null;
     let name = input.name;
     let placements: Placement[] = [];
@@ -333,32 +366,31 @@ export async function createScene(
       name ??= st.name;
     }
     if (mapId) {
-      const m = (await c.query<{ name: string; width: number; height: number; terrain: string; diagonal_rule: GridMap['diagonal'] }>(
-        'select name, width, height, terrain, diagonal_rule from maps where id = $1',
-        [mapId],
-      )).rows[0];
+      const m = (await c.query<{ name: string; width: number; height: number; terrain: string }>('select name, width, height, terrain from maps where id = $1', [mapId])).rows[0];
       if (!m) throw coded('no such map', 'not_found');
-      map = { width: m.width, height: m.height, terrain: m.terrain, diagonal: m.diagonal_rule };
+      terrain = { width: m.width, height: m.height, terrain: m.terrain };
       name ??= m.name;
     }
-    if (!map) throw coded('a scene needs a map', 'invalid');
+    if (!terrain) throw coded('a scene needs a map', 'invalid');
+    const versionId = randomUUID();
+    await c.query('insert into map_versions (id, map_id, width, height, terrain) values ($1, $2, $3, $4, $5)', [versionId, mapId, terrain.width, terrain.height, terrain.terrain]);
     const sceneId = randomUUID();
     await c.query(
-      `insert into scenes (id, campaign_id, adventure_id, position, name, map_id, setup_id, status, state, engine_version)
-       values ($1, $2, $3, $4, $5, $6, $7, 'new', $8, $9)`,
-      [sceneId, input.campaignId, input.adventureId ?? null, input.position ?? null, name ?? 'Scene', mapId, input.setupId ?? null, JSON.stringify(emptyScene(sceneId)), ENGINE_VERSION],
+      `insert into scenes (id, campaign_id, adventure_id, position, name, map_id, map_version_id, setup_id, status, state, engine_version)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, 'new', $9, $10)`,
+      [sceneId, input.campaignId, input.adventureId ?? null, input.position ?? null, name ?? 'Scene', mapId, versionId, input.setupId ?? null, JSON.stringify(emptyScene(sceneId)), ENGINE_VERSION],
     );
     const step = async (intent: SceneIntent) => {
       const r = await sceneInTx(c, { sceneId, intentId: randomUUID(), userId: input.userId, intent });
       if (!r.ok) throw coded(r.message, r.code);
     };
-    await step({ type: 'scene.create', name: name ?? 'Scene', map });
+    await step({ type: 'scene.create', name: name ?? 'Scene', mapId: versionId });
     for (const p of placements) {
       const def = monster(p.ref);
       if (!def) throw coded(`unknown monster ${p.ref}`, 'invalid');
       await step({ type: 'token.place', monster: monsterInit(def, { id: p.id, ...(p.name ? { name: p.name } : {}) }), pos: { x: p.x, y: p.y }, hidden: p.hidden ?? false });
     }
-    return { sceneId };
+    return { sceneId, map: { id: versionId, width: terrain.width, height: terrain.height } };
   });
 }
 
@@ -500,7 +532,8 @@ export async function worldAt(db: Db, sceneId: string, gpos = Number.MAX_SAFE_IN
     ).rows.map((r) => r.payload);
     characters[id] = evs.reduce(applyCharacter, emptyCharacter(id));
   }
-  return { scene: replayScene(sceneId, sceneEvents), characters };
+  const scene = replayScene(sceneId, sceneEvents);
+  return { scene, characters, map: scene.map.id ? await loadMap(db, scene.map.id) : null };
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {

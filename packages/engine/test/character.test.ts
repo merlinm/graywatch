@@ -14,7 +14,7 @@ import {
   type CharacterState,
   type SceneIntent,
 } from '../src';
-import { GM, Table } from './helpers';
+import { GM, sq, Table } from './helpers';
 
 const dwarfFighter = (): CharacterBuild => ({
   race: 'srd51:race:dwarf',
@@ -252,7 +252,7 @@ describe('character stream', () => {
     c.do({ type: 'character.finalize' });
     const t = new Table();
     t.w.characters['ch-1'] = c.s;
-    const place: SceneIntent = { type: 'token.place', characterId: 'ch-1', pos: { x: 2, y: 1 } };
+    const place: SceneIntent = { type: 'token.place', characterId: 'ch-1', pos: sq(2, 1) };
     t.do(place);
     t.start([10]);
     expect(t.c('ch-1')).toMatchObject({ ac: 19, hp: 14, speedFt: 25, initiative: 11, resist: ['poison'], controller: OWNER.userId });

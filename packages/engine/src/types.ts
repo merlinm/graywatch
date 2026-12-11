@@ -1,6 +1,6 @@
 import type { D20Roll } from './dice';
 
-export const ENGINE_VERSION = '0.2.0';
+export const ENGINE_VERSION = '0.3.0';
 
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 export const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -28,15 +28,23 @@ export interface Cell {
 }
 
 /**
- * Simplified grid map. `terrain` holds one character per cell, row-major
- * (index = y * width + x). See TERRAIN in grid.ts for the codes.
+ * Grid map: one terrain code per 1 ft cell, row-major (index = y * width + x).
+ * See TERRAIN in grid.ts for the codes. Maps are immutable versions: editing
+ * a map in the library makes a new version, so a scene's map never changes.
  */
 export interface GridMap {
+  id: string;
+  /** Feet. */
   width: number;
   height: number;
   terrain: string;
-  /** '5e': every square costs 5 ft. 'alternating': the optional 5/10/5 diagonal rule. */
-  diagonal: '5e' | 'alternating';
+}
+
+/** What a scene records about its map; the terrain itself is loaded by id. */
+export interface MapRef {
+  id: string;
+  width: number;
+  height: number;
 }
 
 export interface DamagePart {
@@ -91,8 +99,8 @@ export interface DeathState {
 
 export interface CreatureStats {
   name: string;
-  /** Footprint in squares per side: 1 = Medium/Small, 2 = Large, 3 = Huge, 4 = Gargantuan. */
-  size: number;
+  /** Base diameter in feet: 5 Small/Medium, 10 Large, 15 Huge, 20 Gargantuan (SIZE_FT). */
+  sizeFt: number;
   ac: number;
   maxHp: number;
   speedFt: number;
@@ -135,7 +143,7 @@ export type MonsterInit = CreatureStats & {
   conditions?: Condition[];
 };
 
-/** Where something stands on the scene's map. One per creature in the scene; the id is the creature's id. */
+/** Where something stands on the scene's map: the centre of its base, in whole feet. The id is the creature's id. */
 export interface Token {
   id: string;
   kind: 'character' | 'monster';
@@ -218,7 +226,7 @@ export interface SceneState {
   campaignId: string | null;
   name: string;
   status: 'new' | 'open';
-  map: GridMap;
+  map: MapRef;
   /** Locked: only the GM moves tokens outside combat. */
   locked: boolean;
   mode: 'free' | 'combat';
@@ -286,7 +294,7 @@ export interface GmSetFields {
 }
 
 export type SceneIntent =
-  | { type: 'scene.create'; name: string; map: GridMap }
+  | { type: 'scene.create'; name: string; mapId: string }
   | { type: 'scene.lock'; locked: boolean }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean }
   | { type: 'token.remove'; tokenId: string }
@@ -376,7 +384,7 @@ export interface CombatFields {
 }
 
 export type SceneEvent =
-  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: GridMap; settings: SceneSettings }
+  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings }
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }

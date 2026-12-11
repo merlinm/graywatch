@@ -20,7 +20,7 @@ const url = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:54329/gra
 const pool = new pg.Pool({ connectionString: url, max: 8 });
 
 let gm: string, alice: string, mallory: string, campaign: string;
-const MAP = mapFromRows(['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########']);
+const MAP = mapFromRows(['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########'], { scale: 5 });
 
 /** Hill dwarf fighter: AC 19, 14 HP, initiative +1, battleaxe +4 (1d8+2). */
 export const dwarfFighter = (name = 'Brannoc'): CharacterBuild => ({
@@ -82,8 +82,8 @@ async function duel() {
   const pc = await readyCharacter();
   const { sceneId } = await createScene(pool, { campaignId: campaign, userId: gm, name: 'Crypt', map: MAP });
   for (const intent of [
-    { type: 'token.place', characterId: pc, pos: { x: 2, y: 1 } },
-    { type: 'token.place', monster: monsterInit(monster('goblin')!, { id: 'g', hp: 30 }), pos: { x: 3, y: 1 } },
+    { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } },
+    { type: 'token.place', monster: monsterInit(monster('goblin')!, { id: 'g', hp: 30 }), pos: { x: 17, y: 7 } },
   ] as SceneIntent[]) {
     const r = await scene(sceneId, gm, intent);
     if (!r.ok) throw new Error(`${r.code}: ${r.message}`);

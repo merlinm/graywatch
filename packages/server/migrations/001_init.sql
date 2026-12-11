@@ -37,8 +37,7 @@ create table campaigns (
     "hpPerLevel": "average",
     "multiclassing": true,
     "monsterHp": "descriptive",
-    "reactionTimeoutSec": 60,
-    "diagonalRule": "5e"
+    "reactionTimeoutSec": 60
   }',
   created_by  uuid not null references users(id),
   created_at  timestamptz not null default now()
@@ -86,14 +85,15 @@ create index content_entries_campaign on content_entries(campaign_id) where camp
 /* The GM's library: reusable across campaigns                        */
 /* ------------------------------------------------------------------ */
 
+-- Maps are grids of 1 ft cells (engine grid.ts). The size limit lives in the
+-- engine (MAP_LIMITS), not here, so it can change without a migration.
 create table maps (
   id               uuid primary key default gen_random_uuid(),
   owner_id         uuid not null references users(id) on delete cascade,
   name             text not null,
-  width            int  not null check (width between 1 and 200),
-  height           int  not null check (height between 1 and 200),
-  terrain          text not null,           -- one code per cell, row-major (engine grid.ts)
-  diagonal_rule    text not null default '5e' check (diagonal_rule in ('5e', 'alternating')),
+  width            int  not null check (width >= 1),   -- feet
+  height           int  not null check (height >= 1),  -- feet
+  terrain          text not null,           -- one code per 1 ft cell, row-major
   background_asset text,                    -- a picture only; the engine reads terrain
   version          int  not null default 1,
   created_at       timestamptz not null default now(),
@@ -102,15 +102,30 @@ create table maps (
 );
 create index maps_owner on maps(owner_id);
 
+-- An immutable copy of a map's terrain, taken when a scene opens. Scenes and
+-- their events refer to it by id (a 400 × 400 ft map is 160,000 cells, too
+-- much to repeat in every snapshot), and editing the library map later never
+-- changes a past scene. Never updated or deleted while a scene uses it.
+create table map_versions (
+  id         uuid primary key default gen_random_uuid(),
+  map_id     uuid references maps(id) on delete set null,   -- null: given directly
+  width      int  not null check (width >= 1),
+  height     int  not null check (height >= 1),
+  terrain    text not null,
+  created_at timestamptz not null default now(),
+  check (length(terrain) = width * height)
+);
+
 -- A prepared scene: monsters placed on a map. Opening it creates a live scene.
 create table scene_setups (
   id          uuid primary key default gen_random_uuid(),
   owner_id    uuid not null references users(id) on delete cascade,
   map_id      uuid not null references maps(id) on delete restrict,
   name        text not null,
-  -- [{ "ref": "srd51:monster:goblin", "id": "g1", "x": 4, "y": 2, "name"?: "...", "hidden"?: true }]
+  -- [{ "ref": "srd51:monster:goblin", "id": "g1", "x": 22, "y": 12, "name"?: "...", "hidden"?: true }]
+  -- x, y are the centre of the base, in feet
   placements  jsonb not null default '[]',
-  -- where party members may start: [{ "x": 1, "y": 1 }, ...]
+  -- where party members may start: [{ "x": 7, "y": 7 }, ...] (feet)
   start_cells jsonb not null default '[]',
   notes       text not null default '',
   created_at  timestamptz not null default now(),
@@ -143,6 +158,7 @@ create table scenes (
   position       int,
   name           text not null,
   map_id         uuid references maps(id) on delete set null,
+  map_version_id uuid references map_versions(id) on delete restrict,  -- set when opened
   setup_id       uuid references scene_setups(id) on delete set null,
   gm_notes       text not null default '',
   status         text not null check (status in ('new', 'open')),
@@ -243,7 +259,7 @@ create table scene_tokens (
   kind         text not null check (kind in ('character', 'monster')),
   character_id uuid references characters(id) on delete cascade,
   name         text not null,
-  x            int  not null,
+  x            int  not null,               -- feet, centre of the base
   y            int  not null,
   side         text not null,
   hidden       boolean not null,
