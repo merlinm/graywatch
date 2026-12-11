@@ -136,6 +136,41 @@ describe('event store', () => {
     expect((await worldAt(pool, sceneId)).characters[pc]!.live!.hp).toBe(9);
   });
 
+  it("keeps a player's saving throw waiting across requests (campaign default: players roll)", async () => {
+    const pc = await readyCharacter();
+    const { sceneId } = await createScene(pool, { campaignId: campaign, userId: gm, name: 'Tower', map: MAP });
+    for (const intent of [
+      { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } },
+      { type: 'token.place', monster: monsterInit(monster('mage')!, { id: 'mage' }), pos: { x: 42, y: 7 } },
+    ] as SceneIntent[])
+      expect((await scene(sceneId, gm, intent)).ok).toBe(true);
+    await scene(sceneId, gm, { type: 'combat.start' }, [1, 900, 20, 800]);
+    const cast = await scene(sceneId, gm, { type: 'cast', casterId: 'mage', spellId: 'fireball', point: { x: 12, y: 12 } }, [3, 3, 3, 3, 3, 3, 3, 3]);
+    expect(cast.ok && cast.events.map((e) => [e.stream, e.type])).toEqual([
+      ['scene', 'spell.cast'],
+      ['scene', 'slot.used'],
+      ['scene', 'save.prompted'],
+      ['scene', 'action.checkpoint'],
+    ]);
+    const waiting = (await loadScene(pool, sceneId))!;
+    expect(waiting.prompts).toHaveLength(1);
+    expect(waiting.monsters.mage!.slotsUsed[3]).toBe(1);
+    expect(await scene(sceneId, gm, { type: 'turn.end', creatureId: 'mage' })).toMatchObject({ ok: false, code: 'save_pending' });
+
+    // Later, Alice presses roll: 18 + 1 = 19 vs DC 14, half of 24.
+    const save = await scene(sceneId, alice, { type: 'save.roll', promptId: waiting.prompts[0]!.id }, [18]);
+    expect(save.ok && save.events.map((e) => [e.stream, e.type])).toEqual([
+      ['scene', 'save.closed'],
+      ['scene', 'save.rolled'],
+      ['character', 'damage.dealt'],
+      ['scene', 'action.checkpoint'],
+    ]);
+    expect((await loadCharacter(pool, pc))!.live!.hp).toBe(2);
+    expect(await verifyStream(pool, 'scene', sceneId)).toMatchObject({ ok: true });
+    expect(await verifyStream(pool, 'character', pc)).toMatchObject({ ok: true });
+    expect((await scene(sceneId, gm, { type: 'turn.end', creatureId: 'mage' })).ok).toBe(true);
+  });
+
   it('records rejected intents without writing events', async () => {
     const { sceneId } = await duel();
     const r = await scene(sceneId, alice, { type: 'turn.end', creatureId: 'g' });

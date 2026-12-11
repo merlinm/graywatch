@@ -20,6 +20,7 @@ import {
   type SceneIntent,
   type SceneSettings,
   type Side,
+  type Spellcasting,
   type World,
 } from '../src';
 
@@ -47,7 +48,29 @@ export interface HeroOptions {
   campaign?: CharacterState['campaign'];
   sceneId?: string | null;
   reactionOrders?: CharacterState['reactionOrders'];
+  spellcasting?: Spellcasting | null;
+  slotsUsed?: number[];
 }
+
+/** A 3rd-level cleric's casting, Wis 16: DC 13, +5. Bless, Cure Wounds, Sacred Flame, Hold Person. */
+export const CLERIC: Spellcasting = {
+  ability: 'wis',
+  saveDc: 13,
+  attackBonus: 5,
+  casterLevel: 3,
+  spells: ['srd51:spell:sacred-flame', 'srd51:spell:bless', 'srd51:spell:cure-wounds', 'srd51:spell:hold-person'],
+  slots: [0, 4, 2, 0, 0, 0, 0, 0, 0, 0],
+};
+
+/** A 5th-level wizard's casting, Int 16: DC 13, +5. */
+export const WIZARD: Spellcasting = {
+  ability: 'int',
+  saveDc: 13,
+  attackBonus: 5,
+  casterLevel: 5,
+  spells: ['srd51:spell:fire-bolt', 'srd51:spell:magic-missile', 'srd51:spell:burning-hands', 'srd51:spell:sleep', 'srd51:spell:fireball'],
+  slots: [0, 4, 3, 2, 0, 0, 0, 0, 0, 0],
+};
 
 /**
  * A finished character owned by `u-<id>`: Str 16, Dex 12, Con 14, AC 16,
@@ -94,6 +117,7 @@ export function hero(id: string, o: HeroOptions = {}): CharacterState {
     weaponProf: [],
     resist: [],
     cantrips: [],
+    spellcasting: o.spellcasting ?? null,
     attacks,
     features: [],
     items: [],
@@ -105,7 +129,7 @@ export function hero(id: string, o: HeroOptions = {}): CharacterState {
     sheet,
     campaign: o.campaign ?? null,
     levels: [{ classId: 'srd51:class:fighter', hp: maxHp, hpMethod: 'max' }],
-    live: { hp: o.hp ?? maxHp, tempHp: 0, conditions: o.conditions ?? [], death: freshDeath(), hitDice: 1 },
+    live: { hp: o.hp ?? maxHp, tempHp: 0, conditions: o.conditions ?? [], death: freshDeath(), slotsUsed: o.slotsUsed ?? Array(10).fill(0), hitDice: 1 },
     sceneId: o.sceneId ?? null,
     reactionOrders: o.reactionOrders ?? {},
     version: 3,

@@ -4,6 +4,7 @@ export * from './dice';
 export * from './grid';
 export * from './rules';
 export * from './vitals';
+export * from './spells';
 export * from './scene';
 export * from './engine';
 export * from './content';

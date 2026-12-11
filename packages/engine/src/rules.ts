@@ -39,15 +39,16 @@ export interface AttackContext {
  * Throws RuleError if the attack is not legal right now, ignoring turn order
  * and action economy (those are checked by the intent handler).
  */
-export function attackContext(board: Board, attackerId: string, targetId: string, attackId: string): AttackContext {
+export function attackContext(board: Board, attackerId: string, targetId: string, attackId: string | Attack): AttackContext {
   const a = board.creatures[attackerId];
   const t = board.creatures[targetId];
   if (!a || !t) throw new RuleError('unknown_creature', 'no such creature');
   if (a.id === t.id) throw new RuleError('invalid', 'cannot attack yourself');
   if (!isAlive(t)) throw new RuleError('target_dead', `${t.name} is dead`);
   if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
-  const attack = a.attacks.find((x) => x.id === attackId);
-  if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${attackId}"`);
+  // A spell attack is built by the caller; weapon and natural attacks come from the creature.
+  const attack = typeof attackId === 'string' ? a.attacks.find((x) => x.id === attackId) : attackId;
+  if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${String(attackId)}"`);
 
   const dist = distanceFt(a, t);
   const near = withinFt(a, t, 5);

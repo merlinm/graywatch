@@ -1,6 +1,6 @@
 import type { D20Roll } from './dice';
 
-export const ENGINE_VERSION = '0.3.0';
+export const ENGINE_VERSION = '0.4.0';
 
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 export const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -97,8 +97,26 @@ export interface DeathState {
 /* from the character itself (sheet + live vitals) and is never copied. */
 /* ------------------------------------------------------------------ */
 
+/**
+ * What a creature can cast. Monsters get it from their stat block, characters
+ * from their sheet. Slots are the maximum per level (index = spell level,
+ * index 0 unused); the slots spent are live state (Vitals.slotsUsed).
+ */
+export interface Spellcasting {
+  ability: Ability;
+  saveDc: number;
+  attackBonus: number;
+  /** Character level, or a monster's spellcaster level: scales cantrips. */
+  casterLevel: number;
+  /** Spell ids it can cast (known or prepared). */
+  spells: string[];
+  slots: number[];
+}
+
 export interface CreatureStats {
   name: string;
+  /** Creature type (humanoid, undead, …): some spells care. */
+  creatureType: string;
   /** Base diameter in feet: 5 Small/Medium, 10 Large, 15 Huge, 20 Gargantuan (SIZE_FT). */
   sizeFt: number;
   ac: number;
@@ -115,14 +133,17 @@ export interface CreatureStats {
   immune: DamageType[];
   vulnerable: DamageType[];
   conditionImmune: Condition[];
+  spellcasting: Spellcasting | null;
 }
 
-/** What changes as a creature is hurt, healed and afflicted. */
+/** What changes as a creature is hurt, healed, afflicted and spends its resources. */
 export interface Vitals {
   hp: number;
   tempHp: number;
   conditions: Condition[];
   death: DeathState;
+  /** Spell slots spent, by level (index = spell level). Restored by rests. */
+  slotsUsed: number[];
 }
 
 /** A monster or NPC. Owned by the scene; no life outside it. */
@@ -141,6 +162,7 @@ export type MonsterInit = CreatureStats & {
   hp?: number;
   tempHp?: number;
   conditions?: Condition[];
+  slotsUsed?: number[];
 };
 
 /** Where something stands on the scene's map: the centre of its base, in whole feet. The id is the creature's id. */
@@ -167,6 +189,83 @@ export interface CombatState {
   turns: Record<string, TurnBudget>;
   /** Surprised creatures lose their first turn and cannot react until it has passed. */
   surprised: string[];
+}
+
+/**
+ * A spell (or later, a feature) that lasts: Bless on three allies, Hold Person
+ * on a goblin, Sleep on a pack of wolves. It lives on the scene, names the
+ * creatures it affects, and says what it does to them. Conditions it imposes
+ * are added to the targets' own vitals when they become affected and removed
+ * when they stop being affected (unless something else still imposes them).
+ */
+export interface ActiveEffect {
+  id: string;
+  spellId: string;
+  name: string;
+  casterId: string;
+  /** The caster is concentrating on it: it ends if they lose concentration. */
+  concentration: boolean;
+  /** Creatures currently affected. */
+  targets: string[];
+  conditions: Condition[];
+  /** Dice added to the affected creatures' rolls (Bless: 1d4). */
+  mods: { attackDice?: string; saveDice?: string };
+  /** A target repeats the save at the end of each of its turns; a success frees it. */
+  repeatSave: { ability: Ability; dc: number } | null;
+  /** Taking damage frees a target (Sleep). */
+  endsOnDamage: boolean;
+  /**
+   * In combat: the effect ends when `creatureId`'s turn starts in round `round`
+   * or later. Outside combat time is the GM's: `expires` is null and
+   * `roundsLeft` is what remains (null: until it is ended).
+   */
+  expires: { creatureId: string; round: number } | null;
+  roundsLeft: number | null;
+}
+
+/**
+ * A saving throw waiting for a player to roll it (campaign setting
+ * `saveRolls`). What happens next is spelled out in `then`, with any damage
+ * already rolled, so answering it needs nothing but the d20.
+ */
+export interface SavePrompt {
+  id: string;
+  creatureId: string;
+  ability: Ability;
+  dc: number;
+  /** What the save is for, for people: "Fireball", "concentration on Bless". */
+  label: string;
+  sourceId: string | null;
+  then: SaveOutcome;
+  /** Epoch ms after which anyone may close it; the server then rolls. null = wait. */
+  deadline: number | null;
+}
+
+export type SaveOutcome =
+  /** A spell's save: damage (pre-rolled; halved on a success if `half`) and/or joining an effect on a failure. */
+  | { op: 'spell'; damage: RolledDamage[]; half: boolean; effectId: string | null }
+  /** Keep concentrating, or lose the effect. */
+  | { op: 'concentration'; effectId: string }
+  /** End-of-turn save to shake off an effect. */
+  | { op: 'repeat'; effectId: string }
+  /** An attack's on-hit rider (a wolf's bite knocking prone). */
+  | { op: 'condition'; condition: Condition };
+
+/** Damage dice already rolled, before the target's resistances. */
+export interface RolledDamage {
+  type: DamageType;
+  dice: string;
+  rolls: number[];
+  bonus: number;
+  raw: number;
+}
+
+/** Extra dice an effect adds to a roll (Bless). */
+export interface BonusDie {
+  effectId: string;
+  dice: string;
+  rolls: number[];
+  total: number;
 }
 
 export type ReactionKind = 'opportunity-attack';
@@ -205,6 +304,8 @@ export interface ScenePatch {
   tokenOrder?: string[];
   combat?: CombatState | null;
   pending?: PendingReaction | null;
+  effects?: ActiveEffect[];
+  prompts?: SavePrompt[];
 }
 
 export interface UndoEntry {
@@ -219,6 +320,13 @@ export interface SceneSettings {
   reactionTimeoutSec: number | null;
   /** Standing order for monster reactions; 'ask' prompts the GM. */
   monsterReactions: StandingOrder;
+  /**
+   * Who rolls player characters' saving throws. 'auto': the server, at once.
+   * 'player': the player presses roll (the server rolls the die then).
+   * 'entered': the player rolls real dice and enters the d20.
+   * Monsters' saves are always rolled at once.
+   */
+  saveRolls: 'auto' | 'player' | 'entered';
 }
 
 export interface SceneState {
@@ -236,6 +344,10 @@ export interface SceneState {
   monsters: Record<string, Monster>;
   combat: CombatState | null;
   pending: PendingReaction | null;
+  /** Lasting effects, in the order they started. */
+  effects: ActiveEffect[];
+  /** Saving throws waiting for players to roll. Turn actions wait for them. */
+  prompts: SavePrompt[];
   /** Actions that can be undone, newest last. Cleared when a turn starts and when combat starts or ends. */
   undo: UndoEntry[];
   settings: SceneSettings;
@@ -258,6 +370,11 @@ export interface Creature extends CreatureStats, Vitals {
   initiative: number | null;
   surprised: boolean;
   turn: TurnBudget;
+  /** The effect this creature is concentrating on, if any. */
+  concentratingOn: string | null;
+  /** Dice that effects add to its attack rolls and saves, with the effect giving each. */
+  attackDice: { effectId: string; dice: string }[];
+  saveDice: { effectId: string; dice: string }[];
 }
 
 /** A map and the creatures on it: everything grid and rules functions need. */
@@ -276,6 +393,7 @@ export interface GmSetFields {
   hp?: number;
   tempHp?: number;
   conditions?: Condition[];
+  slotsUsed?: number[];
   // token
   pos?: Cell;
   hidden?: boolean;
@@ -309,6 +427,22 @@ export type SceneIntent =
   | { type: 'reaction.expire'; reactionId: string }
   | { type: 'turn.end'; creatureId: string }
   | { type: 'heal'; targetId: string; amount: number }
+  | {
+      type: 'cast';
+      casterId: string;
+      spellId: string;
+      /** Slot level to cast with (default: the spell's level). Ignored for cantrips. */
+      slot?: number;
+      /** Creatures targeted. Magic Missile: one entry per dart, repeats allowed. */
+      targets?: string[];
+      /** Where an area spell is centred (Fireball, Sleep), in feet. */
+      point?: Cell;
+      /** Which way a cone points (Burning Hands): any point in that direction, in feet. */
+      toward?: Cell;
+    }
+  | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
+  | { type: 'save.expire'; promptId: string }
+  | { type: 'effect.end'; effectId: string; /** Free one creature only (shaking a sleeper awake). */ targetId?: string }
   | { type: 'gm.set'; targetId: string; set: GmSetFields; reason?: string }
   | { type: 'gm.turn'; creatureId: string }
   | { type: 'action.undo' };
@@ -349,7 +483,7 @@ export type LiveEvent =
       hpBefore: number;
       hpAfter: number;
     }
-  | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number }
+  | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number; roll?: { dice: string; rolls: number[]; bonus: number } }
   | { type: 'condition.added'; targetId: string; condition: Condition; sourceId: string | null }
   | { type: 'condition.removed'; targetId: string; condition: Condition }
   | { type: 'creature.downed'; creatureId: string; dying: boolean }
@@ -362,10 +496,11 @@ export type LiveEvent =
       failures: number;
     }
   | { type: 'death.outcome'; creatureId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
-  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo'; reason: string | null };
+  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo'; reason: string | null }
+  | { type: 'slot.used'; targetId: string; level: number };
 
 export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
-  'damage.dealt', 'hp.healed', 'condition.added', 'condition.removed', 'creature.downed', 'death.save', 'death.outcome', 'vitals.set',
+  'damage.dealt', 'hp.healed', 'condition.added', 'condition.removed', 'creature.downed', 'death.save', 'death.outcome', 'vitals.set', 'slot.used',
 ];
 
 export interface InitiativeRoll {
@@ -404,6 +539,9 @@ export type SceneEvent =
       attackId: string;
       /** true: made as a reaction (opportunity attack), using the reaction instead of the action. */
       reaction: boolean;
+      /** A spell attack (Fire Bolt): the cast already paid for it, so it uses no attack of the Attack action. */
+      spellId?: string;
+      bonusDice?: BonusDie[];
       roll: D20Roll;
       toHit: number;
       total: number;
@@ -422,7 +560,33 @@ export type SceneEvent =
       total: number;
       success: boolean;
       autoFail: boolean;
+      /** What the save was for, and who rolled the d20. */
+      label?: string;
+      bonusDice?: BonusDie[];
+      by?: 'server' | 'player' | 'entered' | 'timeout';
     }
+  | {
+      type: 'spell.cast';
+      casterId: string;
+      spellId: string;
+      /** 0 for a cantrip. */
+      slot: number;
+      cost: 'action' | 'bonus' | 'none';
+      targets: string[];
+      point: Cell | null;
+      toward: Cell | null;
+      /** Everyone inside the area, for area spells. */
+      area: string[] | null;
+      /** Sleep's hit point pool. */
+      pool?: { dice: string; rolls: number[]; total: number };
+    }
+  | { type: 'effect.started'; effect: ActiveEffect }
+  | { type: 'effect.joined'; effectId: string; targetId: string }
+  | { type: 'effect.left'; effectId: string; targetId: string; reason: string }
+  | { type: 'effect.ended'; effectId: string; reason: string }
+  | { type: 'effect.timed'; effectId: string; expires: ActiveEffect['expires']; roundsLeft: number | null }
+  | { type: 'save.prompted'; prompt: SavePrompt }
+  | { type: 'save.closed'; promptId: string }
   | { type: 'reaction.pending'; reaction: PendingReaction }
   | { type: 'reaction.answered'; reactionId: string; creatureId: string; answer: ReactionAnswer }
   | { type: 'reaction.resolved'; reactionId: string }
@@ -459,7 +623,10 @@ export type RuleErrorCode =
   | 'blocked'
   | 'occupied'
   | 'not_enough_movement'
-  | 'cannot_move';
+  | 'cannot_move'
+  | 'unknown_spell'
+  | 'no_slot'
+  | 'save_pending';
 
 export class RuleError extends Error {
   constructor(public code: RuleErrorCode, message: string) {

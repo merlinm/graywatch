@@ -13,10 +13,13 @@ export const freshTurn = (): TurnBudget => ({
 
 export const freshDeath = (): DeathState => ({ successes: 0, failures: 0, stable: false, dead: false });
 
-export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death'] as const;
+export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death', 'slotsUsed'] as const;
+
+/** No slots spent: one entry per spell level 0-9. */
+export const freshSlots = (): number[] => Array(10).fill(0);
 
 export function pickVitals(v: Vitals): Vitals {
-  return { hp: v.hp, tempHp: v.tempHp, conditions: [...v.conditions], death: { ...v.death } };
+  return { hp: v.hp, tempHp: v.tempHp, conditions: [...v.conditions], death: { ...v.death }, slotsUsed: [...(v.slotsUsed ?? freshSlots())] };
 }
 
 /**
@@ -59,6 +62,13 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       if (after.conditions !== undefined) v.conditions = after.conditions;
       if (after.death !== undefined) v.death = after.death;
       else if (wasDown && v.hp > 0) v.death = freshDeath();
+      if (after.slotsUsed !== undefined) v.slotsUsed = after.slotsUsed;
+      break;
+    }
+    case 'slot.used': {
+      const used = [...(v.slotsUsed ?? freshSlots())];
+      used[e.level] = (used[e.level] ?? 0) + 1;
+      v.slotsUsed = used;
       break;
     }
     default: {

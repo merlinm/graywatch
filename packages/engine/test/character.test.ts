@@ -153,6 +153,23 @@ describe('deriveSheet', () => {
     expect(r.sheet.features.find((f) => f.id === 'breath-weapon')?.data).toMatchObject({ type: 'cold', shape: 'cone', save: 'con' });
   });
 
+  it("gives a high elf its wizard cantrip, cast with Intelligence", () => {
+    const b = dwarfFighter();
+    b.race = 'srd51:race:elf';
+    b.subrace = 'srd51:subrace:high-elf';
+    delete b.choices['race/tool'];
+    b.choices['subrace/cantrip'] = ['srd51:spell:fire-bolt'];
+    b.choices['subrace/language'] = ['dwarvish'];
+    b.choices['class/skills'] = ['athletics', 'intimidation'];
+    b.choices['background/languages'] = ['giant', 'orc'];
+    b.abilities = { method: 'standard-array', base: { str: 15, dex: 13, con: 14, int: 12, wis: 10, cha: 8 } };
+    const r = deriveSheet(b);
+    expect(r.errors).toEqual([]);
+    // Int 12 + 1 (high elf) = 13, +1; proficiency +2.
+    expect(r.sheet.spellcasting).toEqual({ ability: 'int', saveDc: 11, attackBonus: 3, casterLevel: 1, spells: ['srd51:spell:fire-bolt'], slots: Array(10).fill(0) });
+    expect(deriveSheet(dwarfFighter()).sheet.spellcasting).toBeNull();
+  });
+
   it('reports duplicate proficiencies, bad picks and bad scores', () => {
     const b = dwarfFighter();
     b.race = 'srd51:race:elf';

@@ -98,7 +98,7 @@ Routed = { stream: 'scene' | 'character', id, event }
   character's history is complete on its own stream.
 - Refusals are `RuleError`s with a stable `code` (`not_your_turn`,
   `out_of_reach`, `not_enough_movement`, `wrong_mode`, `locked`,
-  `reaction_pending`, …) for the client to show.
+  `reaction_pending`, `save_pending`, `no_slot`, …) for the client to show.
 - Control: players act for creatures they control (their characters); the GM
   for everything. GM-only: create, lock, place and remove tokens, start, end
   and join combat, heal (for now), `gm.set`, `gm.turn`, `action.undo`.
@@ -178,9 +178,67 @@ the move stops there (`move.stopped`). Every outcome is an event, so replays
 never depend on timing. Shield, Counterspell and Uncanny Dodge will use the
 same window.
 
+### Spells and effects
+
+Spells are data (`content/srd51/spells.json`, types in `spells.ts`): a range,
+a target (creatures, darts, a sphere around a point, a cone from the caster)
+and a list of steps built from a few primitives:
+
+| Step | Does | Used by |
+|---|---|---|
+| `attack` | a spell attack roll per target (`attack.rolled` with `spellId`) | Fire Bolt |
+| `save` | damage rolled once for everyone, then a save per target (half on a success if `half`); optionally an effect that holds whoever fails | Sacred Flame, Burning Hands, Fireball, Hold Person |
+| `damage` | damage that always hits, one roll per entry | Magic Missile (one entry per dart) |
+| `heal` | dice plus the spellcasting modifier, skipping some creature types | Cure Wounds |
+| `apply` | a lasting effect on every target, no save | Bless |
+| `sleep` | an HP pool, lowest current HP first | Sleep |
+
+- **Casting** (`cast`: caster, spell, slot, and targets, a point or a
+  direction) uses the action (or bonus action) in combat and spends a slot
+  for leveled spells. Upcasting adds dice or targets as the data says;
+  cantrips grow at caster levels 5, 11 and 17. Outside combat only harmless
+  spells can be cast (Cure Wounds, Bless); harmful ones need combat, like
+  attacks.
+- **Spellcasting** (ability, save DC, attack bonus, caster level, spells,
+  slots) comes from a monster's stat block (SRD Acolyte and Mage) or a
+  character's sheet. Sheets only get racial cantrips so far (a high elf's,
+  cast with Intelligence); spellcasting classes come with levelling. Slots
+  spent are live state on the creature's own stream (`slot.used`), so they
+  follow a character between scenes and undo gives them back.
+- **Areas** are worked out on the 1 ft cells. A creature is caught if any
+  cell under its base is inside. A sphere needs a point in range with a clear
+  line from the caster; walls and closed doors stop it (low obstacles don't),
+  except that Fireball flows around corners. A cone is as wide as it is long
+  and leaves out the caster. The client can preview any area with the same
+  `spellArea` function.
+- **Lasting effects** (`ActiveEffect` on the scene) name their caster, the
+  creatures they hold, the conditions they impose, dice they add to rolls
+  (Bless), an end-of-turn repeat save (Hold Person), and whether damage ends
+  them (Sleep). A condition an effect imposes is removed when the creature
+  is freed, unless another effect still imposes it or the creature is at
+  0 HP.
+- **Concentration:** one effect at a time; casting another concentration
+  spell ends the first. Damage calls for a Con save (DC 10 or half the
+  damage); dropping to 0 HP or becoming incapacitated ends it at once. The
+  caster can drop it (`effect.end`).
+- **Duration:** in combat an effect ends as the caster's turn starts, the
+  right number of rounds later (1 minute is 10 rounds). Outside combat time
+  is the GM's: the effect keeps its remaining rounds until combat starts (its
+  clock starts then) or the GM ends it.
+- **Saving throws** follow the campaign's `saveRolls`: `auto` (the server
+  rolls at once), `player` (a prompt; the player presses roll and the server
+  rolls the die then; the campaign default) or `entered` (the player types in
+  the real d20). A prompt (`save.prompted`) carries everything needed to
+  finish, damage already rolled included, so it can be answered later, in
+  another request, by `save.roll`. Turn actions wait while saves are pending
+  (`save_pending`). After the reaction timeout anyone may close a prompt and
+  the server rolls (`save.expire`). Monsters always save at once. Attack
+  riders (a wolf's bite knocking prone), concentration and repeat saves use
+  the same prompts.
+
 ### GM edits and undo
 
-- `gm.set` takes any of: vitals (`hp`, `tempHp`, `conditions`), token
+- `gm.set` takes any of: vitals (`hp`, `tempHp`, `conditions`, `slotsUsed`), token
   (`pos`, `hidden`, `side`), monster stats (`name`, `ac`, `maxHp`, `speedFt`;
   a character's come from its sheet), and turn state (`initiative`,
   `movementUsedFt`, `actionUsed`, `bonusUsed`, `reactionUsed`). Each group is
@@ -188,7 +246,7 @@ same window.
   new initiative re-sorts the order without changing whose turn it is.
   `gm.turn` jumps to a creature's turn.
 - `action.undo` takes back the last action (move, stand, action, attack,
-  reaction answer, heal), and can be repeated within the current turn. Each
+  reaction answer, heal, cast, save roll, ending an effect), and can be repeated within the current turn. Each
   undoable action ends with an `action.checkpoint` holding the values it
   changed; undo writes them back (`action.undone` on the scene, `vitals.set`
   with cause `undo` on each character). The dice already rolled stay in the
@@ -208,6 +266,7 @@ same window.
 | Damage | per-type resistance, immunity, vulnerability; temporary HP first |
 | 0 HP | monsters die; characters fall unconscious and prone, roll death saves at turn start (natural 1 = two failures, natural 20 = up with 1 HP), take failures from damage (crit = two), stabilise at three successes, die at three failures or from massive damage |
 | Saves | on-hit saving throw riders (wolf's bite knocks prone); auto-fail Str/Dex saves when paralyzed etc.; condition immunities |
+| Spells | Fire Bolt, Sacred Flame, Magic Missile, Cure Wounds, Bless, Burning Hands, Sleep, Hold Person, Fireball; slots, upcasting, cantrip scaling; concentration; durations; repeat saves; areas with walls |
 | Opportunity attacks | provoked when leaving a hostile's reach (not when disengaged, not by surprised or incapacitated creatures, not with the reaction already used); resolved through the reaction window |
 
 ## Character creation
@@ -319,6 +378,10 @@ Settled with the project owner (2026-12-11):
 | Sign-in | external SSO (OpenID Connect), Google first |
 | Hosting | GCP, later |
 | Next engine work | spell effects |
+| Saving throws | who rolls player characters' saves is a campaign setting: server, player presses roll (default), or player enters a real die |
+| Area spells | the caster gives a point or a direction; the engine finds who is caught (any part of the base); walls block |
+| Spell resources | spell slots only; components are left to the GM |
+| Durations | tick at the start or end of a named creature's turn; 1 minute = 10 rounds in combat |
 | Maps | convert an image to a grid of enterable and non-enterable cells; up to 3 stacked layers on one map (bridge over a passage, balcony over a hall) joined by ramps, stairs and ladders; separate floors and elevations are separate maps or map areas, joined by transitions |
 | Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
@@ -369,16 +432,22 @@ code. Where it comes from matters:
    class levels recorded per level.
 4. **Done:** 1 ft grid with gridless, Euclidean movement and circular bases;
    immutable map versions referred to by id.
-5. **Next: effects system.** Spells and features as data built from engine
-   primitives (attack roll, save, damage, condition, duration, concentration,
-   area templates measured in feet on the 1 ft grid); durations ticking at the start or end of turns; then the
-   spellcasting classes.
-6. **Level-up and rests:** milestone level grants; the level-up step
+5. **Done (first slice):** effects system: spells as data from engine
+   primitives (attack, save, damage, heal, lasting effect, sleep pool), areas
+   on the 1 ft grid, concentration, durations, repeat saves, player-rolled
+   saves; nine SRD spells; SRD Acolyte and Mage.
+6. **Next: spellcasting classes, level-up and rests:** Cleric and Wizard
+   (spells known/prepared, slots by level); more spells and class features
+   on the same primitives (reaction spells such as Shield use the reaction
+   window); milestone level grants; the level-up step
+   (features, subclass, ability score increases, HP by campaign setting);
+   multiclass prerequisites and proficiencies; short and long rests (which
+   restore slots).
    (features, subclass, ability score increases, HP by campaign setting);
    multiclass prerequisites and proficiencies; short and long rests.
 7. **Real-time server:** WebSocket gateway on top of the submit functions and
    `LISTEN`; Google sign-in; per-player redaction (hidden tokens, GM notes,
-   descriptive monster HP); a timer that closes expired reaction windows.
+   descriptive monster HP); a timer that closes expired reaction windows and save prompts.
 8. **Maps:** 1 ft grid over an image, automatic first pass at enterable cells, GM
    touch-up; stacked layers with ramps, stairs and ladders (ladders cost
    double, as climbing does); transitions between maps and map areas.
@@ -388,6 +457,16 @@ code. Where it comes from matters:
 11. **Hosting:** GCP (for example Cloud Run with Cloud SQL for Postgres).
 
 ## Open questions
+
+- Effects stay with the scene: a character who leaves a scene is freed from
+  its effects. Effects that follow a character between scenes (curses, long
+  buffs) need a home on the character stream.
+- A dead creature stays in the effects that held it until they end; it does
+  no harm, but the client may want to hide it.
+- Death saves are still rolled by the server; they could follow `saveRolls`
+  too.
+- Shaking a sleeper awake is a GM action (`effect.end` with a target) for
+  now, not a creature's action.
 
 - Redaction: players can currently read whole scene snapshots. The real-time
   server needs a per-player view (hidden tokens, monster HP as descriptions,

@@ -111,6 +111,7 @@ export async function campaignRules(db: Db, campaignId: string): Promise<Campaig
     multiclassing: pick('multiclassing'),
     monsterHp: pick('monsterHp'),
     reactionTimeoutSec: 'reactionTimeoutSec' in s ? (s.reactionTimeoutSec ?? null) : DEFAULT_RULES.reactionTimeoutSec,
+    saveRolls: pick('saveRolls'),
   };
 }
 
@@ -243,10 +244,10 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput): Promise<SubmitRes
   const map = typeof mapId === 'string' && UUID.test(mapId) ? await loadMap(c, mapId) : null;
   const world: World = { scene: row.state, characters: Object.fromEntries(chars.map((r) => [r.id, r.state])), map };
 
-  let create: { campaignId: string; settings: { reactionTimeoutSec: number | null } } | undefined;
+  let create: { campaignId: string; settings: { reactionTimeoutSec: number | null; saveRolls: CampaignRules['saveRolls'] } } | undefined;
   if (input.intent?.type === 'scene.create') {
     const rules = (await campaignRules(c, row.campaign_id)) ?? DEFAULT_RULES;
-    create = { campaignId: row.campaign_id, settings: { reactionTimeoutSec: rules.reactionTimeoutSec } };
+    create = { campaignId: row.campaign_id, settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls } };
   }
 
   const result = decideScene(world, input.intent, {

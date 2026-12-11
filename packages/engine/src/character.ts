@@ -8,7 +8,7 @@ import { WEAPONS, weaponAttack, type WeaponDef } from './content';
 import { keptRolls, rollDice } from './dice';
 import type { Rng } from './rng';
 import { abilityMod, proficiencyBonus } from './rules';
-import { ABILITIES, type Ability, type Attack, type DamageType } from './types';
+import { ABILITIES, type Ability, type Attack, type DamageType, type Spellcasting } from './types';
 
 /* ================================================================== */
 /* Content shapes. Everything a character gets is a Grant; everything */
@@ -191,8 +191,10 @@ export interface CampaignRules {
   multiclassing: boolean;
   /** What players see of monster HP: 'descriptive' ("bloodied") or 'exact'. */
   monsterHp: 'descriptive' | 'exact';
-  /** Reaction prompt timeout in seconds; null waits for an answer. */
+  /** Reaction and save prompt timeout in seconds; null waits for an answer. */
   reactionTimeoutSec: number | null;
+  /** Who rolls player characters' saving throws: the server at once, the player pressing roll, or the player entering a real die. */
+  saveRolls: 'auto' | 'player' | 'entered';
 }
 
 export const DEFAULT_RULES: CampaignRules = {
@@ -206,6 +208,7 @@ export const DEFAULT_RULES: CampaignRules = {
   multiclassing: true,
   monsterHp: 'descriptive',
   reactionTimeoutSec: 60,
+  saveRolls: 'player',
 };
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
@@ -264,6 +267,8 @@ export interface CharacterSheet {
   weaponProf: string[];
   resist: DamageType[];
   cantrips: string[];
+  /** What the character can cast; null for none. For now only racial cantrips (high elf); classes add to it. */
+  spellcasting: Spellcasting | null;
   attacks: (Attack & { source: string })[];
   features: SheetFeature[];
   items: { id: string; name: string; qty: number }[];
@@ -578,6 +583,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     weaponProf: [...acc.weaponProf].sort(),
     resist: [...acc.resist].sort(),
     cantrips: acc.cantrips,
+    // A high elf's cantrip uses Intelligence. Spellcasting classes will extend this.
+    spellcasting: acc.cantrips.length
+      ? { ability: 'int', saveDc: 8 + prof + mods.int, attackBonus: prof + mods.int, casterLevel: level, spells: [...acc.cantrips], slots: Array(10).fill(0) }
+      : null,
     attacks,
     features: acc.features,
     items,

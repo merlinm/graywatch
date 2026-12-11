@@ -10,7 +10,7 @@ import {
   type SceneLogEvent,
   type SceneState,
 } from './types';
-import { applyLive, freshTurn, liveTarget } from './vitals';
+import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
 import { SIZE_FT } from './grid';
 
 /**
@@ -44,8 +44,10 @@ export function emptyScene(id: string): SceneState {
     monsters: {},
     combat: null,
     pending: null,
+    effects: [],
+    prompts: [],
     undo: [],
-    settings: { reactionTimeoutSec: null, monsterReactions: 'ask' },
+    settings: { reactionTimeoutSec: null, monsterReactions: 'ask', saveRolls: 'auto' },
     version: 0,
   };
 }
@@ -146,6 +148,44 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.pending = null;
       s.undo = [];
       break;
+    case 'spell.cast': {
+      const turn = s.combat?.turns[e.casterId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
+    case 'effect.started':
+      s.effects = [...s.effects, structuredClone(e.effect)];
+      break;
+    case 'effect.joined': {
+      const fx = s.effects.find((x) => x.id === e.effectId);
+      if (!fx) throw new Error(`effect.joined: unknown effect ${e.effectId}`);
+      if (!fx.targets.includes(e.targetId)) fx.targets = [...fx.targets, e.targetId];
+      break;
+    }
+    case 'effect.left': {
+      const fx = s.effects.find((x) => x.id === e.effectId);
+      if (!fx) throw new Error(`effect.left: unknown effect ${e.effectId}`);
+      fx.targets = fx.targets.filter((id) => id !== e.targetId);
+      break;
+    }
+    case 'effect.ended':
+      s.effects = s.effects.filter((x) => x.id !== e.effectId);
+      s.prompts = s.prompts.filter((p) => !('effectId' in p.then && p.then.effectId === e.effectId));
+      break;
+    case 'effect.timed': {
+      const fx = s.effects.find((x) => x.id === e.effectId);
+      if (!fx) throw new Error(`effect.timed: unknown effect ${e.effectId}`);
+      fx.expires = e.expires ? { ...e.expires } : null;
+      fx.roundsLeft = e.roundsLeft;
+      break;
+    }
+    case 'save.prompted':
+      s.prompts = [...s.prompts, structuredClone(e.prompt)];
+      break;
+    case 'save.closed':
+      s.prompts = s.prompts.filter((p) => p.id !== e.promptId);
+      break;
     case 'turn.started': {
       const c = combat();
       c.round = e.round;
@@ -181,6 +221,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'attack.rolled': {
+      if (e.spellId) break;
       const turn = combat().turns[e.attackerId]!;
       if (e.reaction) turn.reactionUsed = true;
       else {
@@ -231,6 +272,8 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (r.tokenOrder) s.tokenOrder = [...r.tokenOrder];
       if ('combat' in r) s.combat = structuredClone(r.combat ?? null);
       if ('pending' in r) s.pending = structuredClone(r.pending ?? null);
+      if (r.effects) s.effects = structuredClone(r.effects);
+      if (r.prompts) s.prompts = structuredClone(r.prompts);
       s.undo = s.undo.slice(0, -1);
       break;
     }
@@ -250,6 +293,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
 export function characterStats(sheet: CharacterSheet): CreatureStats {
   return {
     name: sheet.name,
+    creatureType: 'humanoid',
     sizeFt: SIZE_FT[sheet.size],
     ac: sheet.ac.value,
     maxHp: sheet.maxHp,
@@ -264,6 +308,7 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     immune: [],
     vulnerable: [],
     conditionImmune: [],
+    spellcasting: sheet.spellcasting ? structuredClone(sheet.spellcasting) : null,
   };
 }
 
@@ -274,17 +319,17 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
 export function creatureOf(w: World, id: string): Creature | null {
   const t = w.scene.tokens[id];
   if (!t) return null;
-  let body: Omit<Creature, 'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'inCombat' | 'initiative' | 'surprised' | 'turn'>;
+  let body: Omit<Creature, 'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'inCombat' | 'initiative' | 'surprised' | 'turn' | 'concentratingOn' | 'attackDice' | 'saveDice'>;
   if (t.kind === 'monster') {
     const m = w.scene.monsters[id];
     if (!m) throw new Error(`token ${id} has no monster`);
     const { id: _id, sourceRef: _ref, ...rest } = m;
-    body = rest;
+    body = { ...rest, slotsUsed: rest.slotsUsed ?? freshSlots() };
   } else {
     const ch = w.characters[id];
     if (!ch?.sheet || !ch.live) throw new Error(`character ${id} is on the scene but not loaded`);
     const { hitDice: _hd, ...vitals } = ch.live;
-    body = { ...characterStats(ch.sheet), ...vitals, controller: ch.ownerId };
+    body = { ...characterStats(ch.sheet), ...vitals, slotsUsed: vitals.slotsUsed ?? freshSlots(), controller: ch.ownerId };
   }
   const c = w.scene.combat;
   const inCombat = !!c && c.order.includes(id);
@@ -299,6 +344,9 @@ export function creatureOf(w: World, id: string): Creature | null {
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,
     turn: (inCombat && c!.turns[id]) || freshTurn(),
+    concentratingOn: w.scene.effects.find((fx) => fx.concentration && fx.casterId === id)?.id ?? null,
+    attackDice: w.scene.effects.filter((fx) => fx.mods.attackDice && fx.targets.includes(id)).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })),
+    saveDice: w.scene.effects.filter((fx) => fx.mods.saveDice && fx.targets.includes(id)).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })),
   };
 }
 

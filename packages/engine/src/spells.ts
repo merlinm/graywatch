@@ -1,0 +1,281 @@
+import spellsJson from './content/srd51/spells.json';
+import { coveredCells, terrainAt, withinFt } from './grid';
+import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type GridMap } from './types';
+
+/*
+ * Spells as data. A spell names who or what it targets and a list of steps
+ * built from a few engine primitives; the engine (engine.ts, "spells")
+ * resolves them. Nothing here rolls dice or changes state.
+ */
+
+export interface DamageSpec {
+  dice: string;
+  bonus?: number;
+  type: DamageType;
+  /** Extra dice per slot level above the spell's level. Same die size as `dice`. */
+  perSlot?: string;
+}
+
+/** What a lasting effect does to the creatures it holds. */
+export interface EffectSpec {
+  conditions?: Condition[];
+  mods?: { attackDice?: string; saveDice?: string };
+  /** The target repeats the spell's save at the end of each of its turns. */
+  repeatSave?: boolean;
+  endsOnDamage?: boolean;
+}
+
+export type SpellStep =
+  /** A spell attack roll against each target. */
+  | { op: 'attack'; kind: 'melee' | 'ranged'; damage: DamageSpec[] }
+  /** Each target saves. Damage is rolled once for everyone; `effect` holds those who fail. */
+  | { op: 'save'; ability: Ability; half: boolean; damage?: DamageSpec[]; effect?: EffectSpec }
+  /** Damage that always hits (one roll per target entry: Magic Missile's darts). */
+  | { op: 'damage'; damage: DamageSpec[] }
+  | { op: 'heal'; dice: string; addMod: boolean; perSlot?: string; notTypes?: string[] }
+  /** A lasting effect on every target, no save (Bless). */
+  | ({ op: 'apply' } & EffectSpec)
+  /** Sleep: an HP pool puts creatures to sleep, lowest current HP first. */
+  | { op: 'sleep'; pool: string; perSlot: string };
+
+export type TargetSpec =
+  | {
+      kind: 'creatures';
+      count: number;
+      perSlot?: number;
+      /** Fewer targets are fine (Bless "up to three"). */
+      upTo?: boolean;
+      /** Only these creature types (Hold Person: humanoids). */
+      types?: string[];
+      /** Every target within this many feet of every other. */
+      withinFtOfEachOther?: number;
+    }
+  /** One entry per dart; a creature may be named more than once. */
+  | { kind: 'darts'; count: number; perSlot: number }
+  /** A sphere around a point in range. `spreads`: it flows around corners (Fireball). */
+  | { kind: 'sphere'; radiusFt: number; spreads?: boolean }
+  /** A cone from the caster. */
+  | { kind: 'cone'; lengthFt: number };
+
+export interface SpellDef {
+  id: string;
+  name: string;
+  /** 0 = cantrip. */
+  level: number;
+  school: string;
+  castingTime: 'action' | 'bonus';
+  rangeFt: number | 'touch' | 'self';
+  concentration: boolean;
+  /** null = instantaneous. One minute = 10 rounds. */
+  durationRounds: number | null;
+  target: TargetSpec;
+  steps: SpellStep[];
+  /** Cantrip damage dice grow at caster levels 5, 11 and 17. */
+  cantripScaling?: boolean;
+  summary: string;
+}
+
+export const SPELLS: readonly SpellDef[] = spellsJson as SpellDef[];
+
+export const spell = (id: string) => SPELLS.find((s) => s.id === id || s.id === `srd51:spell:${id}`);
+
+/** A spell does harm (attack, damage, save, sleep): only cast in combat, at creatures, like an attack. */
+export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply');
+
+/** Cantrip dice multiplier by caster level. */
+export const cantripTier = (casterLevel: number) => (casterLevel >= 17 ? 4 : casterLevel >= 11 ? 3 : casterLevel >= 5 ? 2 : 1);
+
+/**
+ * `NdS` with its count multiplied by `times` and `extra` (`MdS`) added
+ * `extraTimes` times: scaleDice('3d6', 1, '1d6', 2) = '5d6'.
+ */
+export function scaleDice(dice: string, times: number, extra?: string, extraTimes = 0): string {
+  const m = /^(\d+)d(\d+)$/.exec(dice);
+  if (!m) throw new Error(`spell dice must be NdS, got ${dice}`);
+  let count = Number(m[1]) * times;
+  if (extra && extraTimes > 0) {
+    const e = /^(\d+)d(\d+)$/.exec(extra);
+    if (!e || e[2] !== m[2]) throw new Error(`extra dice ${extra} must match ${dice}`);
+    count += Number(e[1]) * extraTimes;
+  }
+  return `${count}d${m[2]}`;
+}
+
+/** How many creatures (or darts) a cast at `slot` may target. */
+export function targetCount(s: SpellDef, slot: number): number {
+  const t = s.target;
+  if (t.kind === 'creatures' || t.kind === 'darts') return t.count + (t.perSlot ?? 0) * Math.max(0, slot - s.level);
+  return 0;
+}
+
+/** Range in feet: touch is 5 ft (reach), self is 0. */
+export const rangeOf = (s: SpellDef) => (s.rangeFt === 'touch' ? 5 : s.rangeFt === 'self' ? 0 : s.rangeFt);
+
+/* ------------------------------------------------------------------ */
+/* Areas. Everything is decided on the 1 ft cells with integer maths.  */
+/* A creature is in an area if any cell under its base is.             */
+/* ------------------------------------------------------------------ */
+
+/** Terrain that stops spells: walls and closed doors. Low obstacles (crates, rubble) don't. */
+const stopsSpells = (map: GridMap, x: number, y: number) => {
+  const t = terrainAt(map, x, y);
+  return !t || (!t.walkable && t.blocksSight);
+};
+
+/**
+ * Is there a clear line from `from` (a point, in feet) to the centre of cell
+ * `to`? Walked in half-foot steps; a step is stopped only if every cell
+ * touching it stops spells, so a line grazing a wall face or slipping past a
+ * corner gets through.
+ */
+export function lineOfEffect(map: GridMap, from: Cell, to: Cell): boolean {
+  const ax = 2 * from.x;
+  const ay = 2 * from.y;
+  const bx = 2 * to.x + 1;
+  const by = 2 * to.y + 1;
+  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+  for (let k = 1; k < n; k++) {
+    const sx = ax + Math.round((k * (bx - ax)) / n);
+    const sy = ay + Math.round((k * (by - ay)) / n);
+    const xs = sx % 2 === 0 ? [sx / 2 - 1, sx / 2] : [(sx - 1) / 2];
+    const ys = sy % 2 === 0 ? [sy / 2 - 1, sy / 2] : [(sy - 1) / 2];
+    if (xs.every((x) => ys.every((y) => stopsSpells(map, x, y)))) return false;
+  }
+  return true;
+}
+
+/** Cells within `radiusFt` of point `p` with a clear line from it. */
+function sphereCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
+  const out = new Set<number>();
+  const r2 = 4 * radiusFt * radiusFt;
+  for (let y = Math.max(0, p.y - radiusFt); y < Math.min(map.height, p.y + radiusFt); y++)
+    for (let x = Math.max(0, p.x - radiusFt); x < Math.min(map.width, p.x + radiusFt); x++) {
+      const dx = 2 * x + 1 - 2 * p.x;
+      const dy = 2 * y + 1 - 2 * p.y;
+      if (dx * dx + dy * dy <= r2 && !stopsSpells(map, x, y) && lineOfEffect(map, p, { x, y })) out.add(y * map.width + x);
+    }
+  return out;
+}
+
+/**
+ * Cells a spreading sphere reaches: everything in plain sight of the point
+ * (as sphereCells), plus cells reached around corners within the radius,
+ * walking open cells with steps of 1 ft straight and 1.5 ft diagonally.
+ */
+function spreadingCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
+  const out = sphereCells(map, p, radiusFt);
+  const w = map.width;
+  // Half-feet: 2 per straight step, 3 per diagonal step. Start from the cells around the point.
+  const limit = 2 * radiusFt;
+  const best = new Map<number, number>();
+  const queue: [number, number][] = [];
+  for (const [x, y] of [[p.x - 1, p.y - 1], [p.x, p.y - 1], [p.x - 1, p.y], [p.x, p.y]] as const)
+    if (!stopsSpells(map, x, y)) {
+      best.set(y * w + x, 1);
+      queue.push([1, y * w + x]);
+    }
+  while (queue.length) {
+    queue.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const [d, k] = queue.shift()!;
+    if (d > (best.get(k) ?? Infinity)) continue;
+    out.add(k);
+    const x = k % w;
+    const y = (k - x) / w;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (stopsSpells(map, nx, ny)) continue;
+        if (dx && dy && (stopsSpells(map, x + dx, y) || stopsSpells(map, x, y + dy))) continue; // no squeezing through a corner
+        const nd = d + (dx && dy ? 3 : 2);
+        const nk = ny * w + nx;
+        if (nd <= limit && nd < (best.get(nk) ?? Infinity)) {
+          best.set(nk, nd);
+          queue.push([nd, nk]);
+        }
+      }
+  }
+  return out;
+}
+
+/**
+ * A cone from the caster's centre toward `toward`: a cell is inside if its
+ * centre is ahead of the caster, no further off the axis than half its
+ * distance along it (the 5e cone: as wide as it is far), and no further
+ * along the axis than the cone's length beyond the edge of the caster's base.
+ */
+function coneCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, lengthFt: number): Set<number> {
+  const out = new Set<number>();
+  const dx = toward.x - caster.x;
+  const dy = toward.y - caster.y;
+  const d2 = dx * dx + dy * dy;
+  const reach = lengthFt + Math.ceil(sizeFt / 2);
+  const max = 2 * lengthFt + sizeFt; // doubled axis length
+  for (let y = Math.max(0, caster.y - reach); y < Math.min(map.height, caster.y + reach); y++)
+    for (let x = Math.max(0, caster.x - reach); x < Math.min(map.width, caster.x + reach); x++) {
+      const qx = 2 * x + 1 - 2 * caster.x;
+      const qy = 2 * y + 1 - 2 * caster.y;
+      const along = qx * dx + qy * dy; // |q|·|D|·cos
+      if (along <= 0) continue;
+      const across = Math.abs(qx * dy - qy * dx); // |q|·|D|·sin
+      if (2 * across > along) continue;
+      if (along * along > max * max * d2) continue;
+      if (stopsSpells(map, x, y) || !lineOfEffect(map, caster, { x, y })) continue;
+      out.add(y * map.width + x);
+    }
+  return out;
+}
+
+/** The creatures (ids, in board order) whose bases touch any of the cells. */
+function creaturesIn(board: Board, cells: Set<number>, exclude: string | null): string[] {
+  const w = board.map.width;
+  return Object.values(board.creatures)
+    .filter((c) => c.id !== exclude && coveredCells(c.pos, c.sizeFt).some((p) => cells.has(p.y * w + p.x)))
+    .map((c) => c.id);
+}
+
+export interface AreaResult {
+  cells: Set<number>;
+  creatures: string[];
+}
+
+/**
+ * Who an area spell catches. Validates the point or direction (RuleError).
+ * Spheres are centred on `point` (in range, with a clear line from the
+ * caster); cones start at the caster and leave the caster out.
+ */
+export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: Cell | null, toward?: Cell | null): AreaResult {
+  const t = s.target;
+  const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
+  if (t.kind === 'sphere') {
+    if (!isPt(point)) throw new RuleError('invalid', `${s.name} needs a point (x, y in feet)`);
+    if (point.x < 0 || point.y < 0 || point.x > board.map.width || point.y > board.map.height) throw new RuleError('invalid', 'that point is off the map');
+    const range = rangeOf(s);
+    const dx = point.x - caster.pos.x;
+    const dy = point.y - caster.pos.y;
+    const lim = 2 * range + caster.sizeFt; // measured from the edge of the caster's base
+    if (4 * (dx * dx + dy * dy) > lim * lim) throw new RuleError('out_of_range', `that point is beyond ${s.name}'s ${range} ft range`);
+    const cell = { x: Math.min(point.x, board.map.width - 1), y: Math.min(point.y, board.map.height - 1) };
+    if (!lineOfEffect(board.map, caster.pos, cell)) throw new RuleError('blocked', 'something solid is in the way');
+    const cells = t.spreads ? spreadingCells(board.map, point, t.radiusFt) : sphereCells(board.map, point, t.radiusFt);
+    return { cells, creatures: creaturesIn(board, cells, null) };
+  }
+  if (t.kind === 'cone') {
+    if (!isPt(toward) || (toward.x === caster.pos.x && toward.y === caster.pos.y)) throw new RuleError('invalid', `${s.name} needs a direction (a point to aim at)`);
+    const cells = coneCells(board.map, caster.pos, caster.sizeFt, toward, t.lengthFt);
+    return { cells, creatures: creaturesIn(board, cells, caster.id) };
+  }
+  throw new Error(`${s.id} has no area`);
+}
+
+/** Is the creature a legal target by range (from the caster's edge to the target's) and line of effect? */
+export function checkSpellTarget(board: Board, s: SpellDef, caster: Creature, target: Creature): void {
+  const range = rangeOf(s);
+  if (target.id !== caster.id && !withinFt(caster, target, Math.max(5, range)))
+    throw new RuleError('out_of_range', `${target.name} is out of ${s.name}'s range (${s.rangeFt === 'touch' ? 'touch' : `${range} ft`})`);
+  if (target.id !== caster.id) {
+    const cells = coveredCells(target.pos, target.sizeFt);
+    if (!cells.some((c) => lineOfEffect(board.map, caster.pos, c))) throw new RuleError('blocked', `something solid is between you and ${target.name}`);
+  }
+}

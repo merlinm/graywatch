@@ -2,7 +2,7 @@ import monstersJson from './content/srd51/monsters.json';
 import weaponsJson from './content/srd51/weapons.json';
 import { SIZE_FT, type SizeCategory } from './grid';
 import { abilityMod } from './rules';
-import type { Ability, Attack, Condition, DamageType, MonsterInit } from './types';
+import type { Ability, Attack, Condition, DamageType, MonsterInit, Spellcasting } from './types';
 
 /**
  * Rules content comes only from the System Reference Document 5.1, used under
@@ -42,6 +42,7 @@ export interface MonsterDef {
   conditionImmune: Condition[];
   attacksPerAction: number;
   attacks: Attack[];
+  spellcasting?: Spellcasting;
   traits: Trait[];
 }
 
@@ -71,6 +72,7 @@ export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; 
     sourceRef: def.id,
     controller: opts.controller ?? null,
     sizeFt: SIZE_FT[def.size],
+    creatureType: def.type.split(' ')[0]!,
     ac: def.ac,
     hp: opts.hp ?? def.hp,
     maxHp: opts.hp ?? def.hp,
@@ -85,6 +87,7 @@ export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; 
     immune: [...def.immune],
     vulnerable: [...def.vulnerable],
     conditionImmune: [...def.conditionImmune],
+    spellcasting: def.spellcasting ? structuredClone(def.spellcasting) : null,
   };
 }
 

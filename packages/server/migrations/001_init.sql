@@ -37,7 +37,8 @@ create table campaigns (
     "hpPerLevel": "average",
     "multiclassing": true,
     "monsterHp": "descriptive",
-    "reactionTimeoutSec": 60
+    "reactionTimeoutSec": 60,
+    "saveRolls": "player"
   }',
   created_by  uuid not null references users(id),
   created_at  timestamptz not null default now()

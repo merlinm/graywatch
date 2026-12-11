@@ -12,7 +12,7 @@ import {
 } from './character';
 import type { Rng } from './rng';
 import { LIVE_EVENT_TYPES, REACTION_KINDS, RuleError, type LiveEvent, type ReactionKind, type StandingOrder, type Vitals } from './types';
-import { applyLive, freshDeath } from './vitals';
+import { applyLive, freshDeath, freshSlots } from './vitals';
 
 /** One class level taken: which class, and the HP it gave. Multiclassing adds levels of other classes. */
 export interface CharacterLevel {
@@ -276,7 +276,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
           type: 'character.finalized',
           sheet: r.sheet,
           levels: [{ classId: r.sheet.classId!, hp: r.sheet.maxHp, hpMethod: 'max' }],
-          live: { hp: r.sheet.maxHp, tempHp: 0, conditions: [], death: freshDeath(), hitDice: r.sheet.level },
+          live: { hp: r.sheet.maxHp, tempHp: 0, conditions: [], death: freshDeath(), slotsUsed: freshSlots(), hitDice: r.sheet.level },
         });
         break;
       }

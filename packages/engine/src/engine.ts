@@ -1,13 +1,31 @@
 import { keptRolls, rollD20, rollDice, type D20Roll } from './dice';
-import { checkPath, effectiveSpeed, fits, isAlive, isIncapacitated, movementBudget, occupantsAt, validateMap } from './grid';
+import { checkPath, effectiveSpeed, fits, isAlive, isIncapacitated, movementBudget, occupantsAt, validateMap, withinFt } from './grid';
 import type { Rng } from './rng';
-import { adjustDamage, attackContext, saveContext } from './rules';
+import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
+import {
+  cantripTier,
+  checkSpellTarget,
+  isHostileSpell,
+  rangeOf,
+  scaleDice,
+  spell,
+  spellArea,
+  targetCount,
+  type DamageSpec,
+  type EffectSpec,
+  type SpellDef,
+  type SpellStep,
+} from './spells';
 import { applyRouted, boardOf, characterStats, creatureOf, type Routed, type World } from './scene';
 import {
   CONDITIONS,
+  INCAPACITATING,
   RuleError,
   type Ability,
+  type ActiveEffect,
   type Actor,
+  type Attack,
+  type BonusDie,
   type Board,
   type Cell,
   type CombatFields,
@@ -22,6 +40,9 @@ import {
   type MonsterFields,
   type PendingReaction,
   type ReactionAnswer,
+  type RolledDamage,
+  type SaveOutcome,
+  type SavePrompt,
   type SceneEvent,
   type SceneIntent,
   type ScenePatch,
@@ -31,7 +52,7 @@ import {
   type UndoEntry,
   type Vitals,
 } from './types';
-import { freshDeath, pickVitals } from './vitals';
+import { freshDeath, freshSlots, pickVitals } from './vitals';
 
 /* ================================================================== */
 /* decide: validate an intent against the rules and produce events.   */
@@ -59,7 +80,9 @@ interface Ctx extends SceneDecideContext {
 }
 
 /** Actions the GM can take back (within the current turn). */
-const UNDOABLE = new Set<SceneIntent['type']>(['move', 'stand', 'action', 'attack', 'reaction.respond', 'reaction.expire', 'heal']);
+const UNDOABLE = new Set<SceneIntent['type']>([
+  'move', 'stand', 'action', 'attack', 'reaction.respond', 'reaction.expire', 'heal', 'cast', 'save.roll', 'save.expire', 'effect.end',
+]);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
   const w = structuredClone(world);
@@ -120,6 +143,8 @@ function inMode(c: Ctx, mode: 'free' | 'combat') {
 
 function noPending(c: Ctx) {
   if (c.w.scene.pending) fail('reaction_pending', 'waiting for a reaction');
+  const p = c.w.scene.prompts[0];
+  if (p) fail('save_pending', `waiting for ${view(c, p.creatureId).name} to roll a ${p.ability} save (${p.label})`);
 }
 
 function board(c: Ctx): Board {
@@ -163,6 +188,9 @@ function sortOrder(entries: { id: string; total: number; bonus: number; tiebreak
 function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: string | null) {
   if (target.conditionImmune.includes(condition)) return;
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
+  // Incapacitated creatures can't concentrate.
+  const conc = view(c, target.id).concentratingOn;
+  if (conc && INCAPACITATING.includes(condition)) endEffect(c, conc, `${target.name} is ${condition}`);
 }
 
 function removeCondition(c: Ctx, target: Creature, condition: Condition) {
@@ -177,8 +205,25 @@ function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean
   });
 }
 
-/** Applies damage, then handles dropping to 0 HP, dying, death and massive damage. */
+/**
+ * Applies damage, then everything that follows from it: dropping to 0 HP,
+ * dying, death, concentration checks, waking sleepers.
+ */
 function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
+  dealDamageToHp(c, sourceId, targetId, parts, crit);
+  const total = parts.reduce((n, p) => n + p.applied, 0);
+  if (total <= 0) return;
+  const t = creatureOf(c.w, targetId);
+  if (!t) return;
+  for (const fx of [...c.w.scene.effects]) if (fx.endsOnDamage && fx.targets.includes(targetId)) leaveEffect(c, fx.id, targetId, 'took damage');
+  const conc = view(c, targetId).concentratingOn;
+  if (!conc) return;
+  const fx = effect(c, conc)!;
+  if (t.hp === 0 || t.death.dead) endEffect(c, conc, `${t.name} dropped to 0 HP`);
+  else requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${fx.name}`, sourceId, { op: 'concentration', effectId: conc });
+}
+
+function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
   const t = view(c, targetId);
   const total = parts.reduce((n, p) => n + p.applied, 0);
   const absorbed = Math.min(t.tempHp, total);
@@ -232,33 +277,132 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
   }
 }
 
-function heal(c: Ctx, target: Creature, amount: number) {
+function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; rolls: number[]; bonus: number }) {
   if (!isAlive(target) || target.death.dead) fail('target_dead', `${target.name} is dead`);
   const hpAfter = Math.min(target.maxHp, target.hp + amount);
-  live(c, target.id, { type: 'hp.healed', targetId: target.id, amount, hpBefore: target.hp, hpAfter });
-  if (hpAfter > 0) removeCondition(c, target, 'unconscious');
+  live(c, target.id, { type: 'hp.healed', targetId: target.id, amount, hpBefore: target.hp, hpAfter, ...(roll ? { roll } : {}) });
+  // Coming back from 0 HP wakes a dying creature, but not one an effect holds asleep.
+  if (target.hp === 0 && hpAfter > 0 && !imposedByEffect(c, target.id, 'unconscious', null)) removeCondition(c, target, 'unconscious');
 }
 
-function savingThrow(c: Ctx, target: Creature, ability: Ability, dc: number): boolean {
+/** Rolls the extra dice effects add to a roll (Bless). */
+function rollBonusDice(c: Ctx, dice: { effectId: string; dice: string }[]): BonusDie[] {
+  return dice.map((d) => {
+    const r = rollDice(d.dice, c.rng);
+    return { effectId: d.effectId, dice: d.dice, rolls: keptRolls(r), total: r.total };
+  });
+}
+
+/**
+ * Rolls a saving throw now. `natural` is a d20 the player rolled at the table
+ * (saveRolls 'entered'): one die, or two with advantage or disadvantage.
+ */
+function rollSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, by: 'server' | 'player' | 'entered' | 'timeout', natural?: number[]): boolean {
   const sc = saveContext(target, ability);
   let roll: D20Roll | null = null;
   let total = 0;
   let success = false;
+  let bonusDice: BonusDie[] = [];
   if (!sc.autoFail) {
-    roll = rollD20(c.rng, sc.mode);
-    total = roll.natural + sc.bonus;
+    if (natural) {
+      const need = sc.mode === 'normal' ? 1 : 2;
+      if (!Array.isArray(natural) || natural.length !== need || natural.some((n) => !Number.isInteger(n) || n < 1 || n > 20))
+        fail('invalid', `enter ${need === 1 ? 'one d20' : `two d20s (${sc.mode})`}, each 1-20`);
+      const pick = sc.mode === 'advantage' ? Math.max(...natural) : Math.min(...natural);
+      roll = { mode: sc.mode, rolls: [...natural], natural: pick };
+    } else roll = rollD20(c.rng, sc.mode);
+    bonusDice = rollBonusDice(c, target.saveDice);
+    total = roll.natural + sc.bonus + bonusDice.reduce((n, b) => n + b.total, 0);
     success = total >= dc;
   }
-  scene(c, { type: 'save.rolled', targetId: target.id, ability, dc, roll, bonus: sc.bonus, total, success, autoFail: sc.autoFail });
+  scene(c, {
+    type: 'save.rolled',
+    targetId: target.id,
+    ability,
+    dc,
+    roll,
+    bonus: sc.bonus,
+    total,
+    success,
+    autoFail: sc.autoFail,
+    label,
+    ...(bonusDice.length ? { bonusDice } : {}),
+    by,
+  });
   return success;
 }
 
+/**
+ * Asks for a saving throw. Monsters, and everyone when the campaign has the
+ * server roll, save at once; a player's creature otherwise gets a prompt and
+ * the outcome waits for their roll.
+ */
+function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
+  const mode = c.w.scene.settings.saveRolls ?? 'auto';
+  if (mode === 'auto' || target.controller === null || saveContext(target, ability).autoFail) {
+    const success = rollSave(c, target, ability, dc, label, 'server');
+    saveOutcome(c, target.id, success, then, sourceId);
+    return;
+  }
+  const timeout = c.w.scene.settings.reactionTimeoutSec;
+  const prompt: SavePrompt = {
+    id: `s${c.w.scene.version + 1}`,
+    creatureId: target.id,
+    ability,
+    dc,
+    label,
+    sourceId,
+    then,
+    deadline: timeout === null ? null : c.now + timeout * 1000,
+  };
+  scene(c, { type: 'save.prompted', prompt });
+}
+
+/** Answers a prompt: rolls (or takes the entered die) and carries out what it was for. */
+function answerPrompt(c: Ctx, p: SavePrompt, by: 'player' | 'entered' | 'timeout' | 'server', natural?: number[]) {
+  const target = view(c, p.creatureId);
+  scene(c, { type: 'save.closed', promptId: p.id });
+  const success = rollSave(c, target, p.ability, p.dc, p.label, by, natural);
+  saveOutcome(c, target.id, success, p.then, p.sourceId);
+}
+
+function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutcome, sourceId: string | null) {
+  const t = creatureOf(c.w, targetId);
+  if (!t) return;
+  switch (then.op) {
+    case 'spell': {
+      if (then.damage.length && isAlive(t) && !t.death.dead && !(success && !then.half)) {
+        const parts = then.damage.map((d) => {
+          const raw = success ? Math.floor(d.raw / 2) : d.raw;
+          return { ...d, raw, ...adjustDamage(t, { dice: d.dice, bonus: d.bonus, type: d.type }, raw) };
+        });
+        dealDamage(c, sourceId, targetId, parts, false);
+      }
+      if (then.effectId) {
+        if (!success && effect(c, then.effectId) && creatureOf(c.w, targetId)) joinEffect(c, then.effectId, targetId);
+        settleEffect(c, then.effectId);
+      }
+      return;
+    }
+    case 'concentration':
+      if (!success && effect(c, then.effectId)) endEffect(c, then.effectId, `${t.name} lost concentration`);
+      return;
+    case 'repeat':
+      if (success && effect(c, then.effectId)?.targets.includes(targetId)) leaveEffect(c, then.effectId, targetId, 'saved');
+      return;
+    case 'condition':
+      if (!success && isAlive(t) && !t.death.dead) addCondition(c, t, then.condition, sourceId);
+      return;
+  }
+}
+
 /** Rolls one attack and its consequences. Turn order and action economy are the caller's business. */
-function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: string, reaction: boolean) {
+function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: string | Attack, reaction: boolean, spellId?: string) {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
   const t = view(c, targetId);
   const roll = rollD20(c.rng, ctx.mode);
-  const total = roll.natural + ctx.attack.toHit;
+  const bonusDice = rollBonusDice(c, view(c, attackerId).attackDice);
+  const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
   let outcome: 'hit' | 'crit' | 'miss' = roll.natural === 20 ? 'crit' : roll.natural === 1 ? 'miss' : total >= t.ac ? 'hit' : 'miss';
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
   scene(c, {
@@ -267,6 +411,8 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
     targetId,
     attackId: ctx.attack.id,
     reaction,
+    ...(spellId ? { spellId } : {}),
+    ...(bonusDice.length ? { bonusDice } : {}),
     roll,
     toHit: ctx.attack.toHit,
     total,
@@ -280,9 +426,8 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
   dealDamage(c, attackerId, targetId, rollDamage(c, t, ctx.attack.damage, crit), crit);
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
-  if (rider && isAlive(after) && !after.death.dead && !after.conditions.includes(rider.condition) && !after.conditionImmune.includes(rider.condition)) {
-    if (!savingThrow(c, after, rider.save.ability, rider.save.dc)) addCondition(c, after, rider.condition, attackerId);
-  }
+  if (rider && isAlive(after) && !after.death.dead && !after.conditions.includes(rider.condition) && !after.conditionImmune.includes(rider.condition))
+    requestSave(c, after, rider.save.ability, rider.save.dc, `${ctx.attack.name}: ${rider.condition}`, attackerId, { op: 'condition', condition: rider.condition });
 }
 
 /**
@@ -300,6 +445,8 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
       r += 1;
     }
     const id = c.w.scene.combat!.order[i]!;
+    // Effects timed to this creature's turn end as it comes round, even if the turn itself is skipped.
+    for (const fx of [...c.w.scene.effects]) if (fx.expires && fx.expires.creatureId === id && r >= fx.expires.round) endEffect(c, fx.id, 'duration');
     const who = creatureOf(c.w, id);
     if (!who || who.death.dead || !isAlive(who)) {
       i += 1;
@@ -346,6 +493,284 @@ function joinCombat(c: Ctx, who: Creature) {
   ];
   const order = sortOrder(entries);
   scene(c, { type: 'combat.joined', ...r, order, turnIndex: current ? order.indexOf(current) : 0 });
+}
+
+/* ---------------- lasting effects ---------------- */
+
+function effect(c: Ctx, id: string): ActiveEffect | undefined {
+  return c.w.scene.effects.find((fx) => fx.id === id);
+}
+
+/** Does any effect other than `except` impose this condition on the creature? */
+function imposedByEffect(c: Ctx, creatureId: string, condition: Condition, except: string | null): boolean {
+  return c.w.scene.effects.some((fx) => fx.id !== except && fx.targets.includes(creatureId) && fx.conditions.includes(condition));
+}
+
+/** Takes away a condition an effect imposed, unless something else still imposes it (another effect, or lying at 0 HP). */
+function liftCondition(c: Ctx, creatureId: string, condition: Condition, effectId: string) {
+  const t = creatureOf(c.w, creatureId);
+  if (!t || imposedByEffect(c, creatureId, condition, effectId)) return;
+  if (condition === 'unconscious' && t.hp === 0) return;
+  removeCondition(c, t, condition);
+}
+
+function joinEffect(c: Ctx, effectId: string, targetId: string) {
+  const fx = effect(c, effectId)!;
+  if (fx.targets.includes(targetId)) return;
+  scene(c, { type: 'effect.joined', effectId, targetId });
+  for (const k of fx.conditions) addCondition(c, view(c, targetId), k, fx.casterId);
+}
+
+function leaveEffect(c: Ctx, effectId: string, targetId: string, reason: string) {
+  const fx = effect(c, effectId);
+  if (!fx?.targets.includes(targetId)) return;
+  scene(c, { type: 'effect.left', effectId, targetId, reason });
+  for (const k of fx.conditions) liftCondition(c, targetId, k, effectId);
+  settleEffect(c, effectId);
+}
+
+function endEffect(c: Ctx, effectId: string, reason: string) {
+  const fx = effect(c, effectId);
+  if (!fx) return;
+  scene(c, { type: 'effect.ended', effectId, reason });
+  for (const id of fx.targets) for (const k of fx.conditions) liftCondition(c, id, k, effectId);
+}
+
+/** An effect holding nobody, with no saves still to come, is over. */
+function settleEffect(c: Ctx, effectId: string) {
+  const fx = effect(c, effectId);
+  if (!fx || fx.targets.length) return;
+  if (c.w.scene.prompts.some((p) => 'effectId' in p.then && p.then.effectId === effectId)) return;
+  endEffect(c, effectId, 'no one is affected');
+}
+
+function startEffect(c: Ctx, sp: SpellDef, caster: Creature, spec: EffectSpec, repeat: { ability: Ability; dc: number } | null): string {
+  const id = `fx${c.w.scene.version + 1}`;
+  const cb = c.w.scene.combat;
+  const timed = sp.durationRounds !== null && cb && caster.inCombat;
+  const fx: ActiveEffect = {
+    id,
+    spellId: sp.id,
+    name: sp.name,
+    casterId: caster.id,
+    concentration: sp.concentration,
+    targets: [],
+    conditions: [...(spec.conditions ?? [])],
+    mods: { ...(spec.mods ?? {}) },
+    repeatSave: spec.repeatSave ? repeat : null,
+    endsOnDamage: spec.endsOnDamage ?? false,
+    expires: timed ? { creatureId: caster.id, round: cb!.round + sp.durationRounds! } : null,
+    roundsLeft: timed ? null : sp.durationRounds,
+  };
+  scene(c, { type: 'effect.started', effect: fx });
+  return id;
+}
+
+/* ---------------- spells ---------------- */
+
+function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): RolledDamage[] {
+  const tier = sp.cantripScaling ? cantripTier(caster.spellcasting!.casterLevel) : 1;
+  return specs.map((d) => {
+    const dice = scaleDice(d.dice, tier, d.perSlot, slot - sp.level);
+    const r = rollDice(dice, c.rng);
+    const bonus = d.bonus ?? 0;
+    return { type: d.type, dice, rolls: keptRolls(r), bonus, raw: Math.max(0, r.total + bonus) };
+  });
+}
+
+function toRecords(t: Creature, rolled: RolledDamage[]): DamageRecord[] {
+  return rolled.map((d) => ({ ...d, ...adjustDamage(t, { dice: d.dice, bonus: d.bonus, type: d.type }, d.raw) }));
+}
+
+interface CastPlan {
+  sp: SpellDef;
+  caster: Creature;
+  slot: number;
+  cost: 'action' | 'bonus' | 'none';
+  targets: string[];
+  area: string[] | null;
+  point: Cell | null;
+  toward: Cell | null;
+}
+
+/** Checks everything about a cast before anything happens. */
+function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
+  const sp = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
+  const who = view(c, i.casterId);
+  const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+  if (inFight) acting(c, who.id);
+  else {
+    noPending(c);
+    control(c, who);
+    if (isHostileSpell(sp)) fail('wrong_mode', `${sp.name} is cast in combat; ask the GM to start it`);
+  }
+  if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot cast right now`);
+  const sc = who.spellcasting;
+  if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
+  const cost = inFight ? sp.castingTime : 'none';
+  if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+  if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+
+  let slot = 0;
+  if (sp.level > 0) {
+    slot = i.slot ?? sp.level;
+    if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
+    const left = (sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0);
+    if (left <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
+  }
+
+  const b = board(c);
+  const t = sp.target;
+  let targets: string[] = [];
+  let area: string[] | null = null;
+  if (t.kind === 'sphere' || t.kind === 'cone') {
+    area = spellArea(b, sp, who, i.point, i.toward).creatures;
+    targets = area;
+  } else {
+    const ids = Array.isArray(i.targets) && i.targets.length ? i.targets : fail('invalid', `${sp.name} needs a target`);
+    const n = targetCount(sp, slot);
+    if (t.kind === 'darts') {
+      if (ids.length !== n) fail('invalid', `${sp.name} has ${n} darts: name a target for each`);
+    } else {
+      if (new Set(ids).size !== ids.length) fail('invalid', 'a target is named twice');
+      if (ids.length > n || (!t.upTo && ids.length !== n)) fail('invalid', `${sp.name} takes ${t.upTo ? 'up to ' : ''}${n} target${n === 1 ? '' : 's'}`);
+    }
+    for (const id of new Set(ids)) {
+      const x = view(c, id);
+      if (!isAlive(x) || x.death.dead) fail('target_dead', `${x.name} is dead`);
+      if (t.kind === 'creatures' && t.types && !t.types.includes(x.creatureType)) fail('invalid', `${sp.name} only affects ${t.types.join(' or ')}s`);
+      if (isHostileSpell(sp) && x.id === who.id) fail('invalid', `${who.name} cannot target themselves with ${sp.name}`);
+      checkSpellTarget(b, sp, who, x);
+    }
+    if (t.kind === 'creatures' && t.withinFtOfEachOther) {
+      const xs = ids.map((id) => view(c, id));
+      for (const a of xs) for (const z of xs) if (a.id < z.id && !withinFt(a, z, t.withinFtOfEachOther)) fail('out_of_range', `${a.name} and ${z.name} must be within ${t.withinFtOfEachOther} ft of each other`);
+    }
+    targets = [...ids];
+  }
+  const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
+  return { sp, caster: who, slot, cost, targets, area, point: t.kind === 'sphere' && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null, toward: t.kind === 'cone' && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null };
+}
+
+function castSpell(c: Ctx, plan: CastPlan) {
+  const { sp, caster, slot } = plan;
+  const sc = caster.spellcasting!;
+  const sleep = sp.steps.find((st): st is Extract<SpellStep, { op: 'sleep' }> => st.op === 'sleep');
+  let pool: { dice: string; rolls: number[]; total: number } | undefined;
+  if (sleep) {
+    const dice = scaleDice(sleep.pool, 1, sleep.perSlot, slot - sp.level);
+    const r = rollDice(dice, c.rng);
+    pool = { dice, rolls: keptRolls(r), total: r.total };
+  }
+  scene(c, {
+    type: 'spell.cast',
+    casterId: caster.id,
+    spellId: sp.id,
+    slot,
+    cost: plan.cost,
+    targets: plan.area ? [] : plan.targets,
+    point: plan.point,
+    toward: plan.toward,
+    area: plan.area,
+    ...(pool ? { pool } : {}),
+  });
+  if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  // One concentration spell at a time: casting another ends the first.
+  if (sp.concentration && caster.concentratingOn) endEffect(c, caster.concentratingOn, `${caster.name} cast ${sp.name}`);
+
+  const unique = [...new Set(plan.targets)];
+  for (const st of sp.steps) {
+    switch (st.op) {
+      case 'attack': {
+        const range = rangeOf(sp);
+        const attack: Attack = {
+          id: sp.id,
+          name: sp.name,
+          kind: st.kind,
+          toHit: sc.attackBonus,
+          damage: [],
+          ...(st.kind === 'melee' ? { reachFt: Math.max(5, range) } : { rangeFt: [range, range] as [number, number] }),
+        };
+        for (const id of unique) {
+          if (!creatureOf(c.w, id)) continue;
+          const tier = sp.cantripScaling ? cantripTier(sc.casterLevel) : 1;
+          attack.damage = st.damage.map((d) => ({ dice: scaleDice(d.dice, tier, d.perSlot, slot - sp.level), bonus: d.bonus ?? 0, type: d.type }));
+          resolveAttack(c, caster.id, id, attack, false, sp.id);
+        }
+        break;
+      }
+      case 'save': {
+        const damage = st.damage ? spellDamage(c, st.damage, sp, slot, caster) : [];
+        const fxId = st.effect ? startEffect(c, sp, caster, st.effect, { ability: st.ability, dc: sc.saveDc }) : null;
+        for (const id of unique) {
+          const x = creatureOf(c.w, id);
+          if (!x || !isAlive(x) || x.death.dead) continue;
+          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half: st.half, effectId: fxId });
+        }
+        if (fxId) settleEffect(c, fxId);
+        break;
+      }
+      case 'damage':
+        for (const id of plan.targets) {
+          const x = creatureOf(c.w, id);
+          if (!x || !isAlive(x) || x.death.dead) continue;
+          dealDamage(c, caster.id, id, toRecords(x, spellDamage(c, st.damage, sp, slot, caster)), false);
+        }
+        break;
+      case 'heal':
+        for (const id of unique) {
+          const x = view(c, id);
+          if (st.notTypes?.includes(x.creatureType)) continue;
+          const dice = scaleDice(st.dice, 1, st.perSlot, slot - sp.level);
+          const r = rollDice(dice, c.rng);
+          const bonus = st.addMod ? abilityMod(caster.abilities[sc.ability]) : 0;
+          heal(c, x, Math.max(0, r.total + bonus), { dice, rolls: keptRolls(r), bonus });
+        }
+        break;
+      case 'apply': {
+        const { op: _op, ...spec } = st;
+        const fxId = startEffect(c, sp, caster, spec, null);
+        for (const id of unique) if (creatureOf(c.w, id)) joinEffect(c, fxId, id);
+        settleEffect(c, fxId);
+        break;
+      }
+      case 'sleep': {
+        const fxId = startEffect(c, sp, caster, { conditions: ['unconscious'], endsOnDamage: true }, null);
+        const order = c.w.scene.tokenOrder;
+        const sleepers = unique
+          .map((id) => view(c, id))
+          .filter((x) => isAlive(x) && !x.death.dead && x.hp > 0 && !x.conditions.includes('unconscious') && x.creatureType !== 'undead' && !x.conditionImmune.includes('charmed'))
+          .sort((a, z) => a.hp - z.hp || order.indexOf(a.id) - order.indexOf(z.id));
+        let left = pool!.total;
+        for (const x of sleepers) {
+          if (x.hp > left) break;
+          left -= x.hp;
+          joinEffect(c, fxId, x.id);
+        }
+        settleEffect(c, fxId);
+        break;
+      }
+    }
+  }
+}
+
+/** Time in combat: effects cast outside it start counting rounds from the first one. */
+function timeEffectsForCombat(c: Ctx) {
+  const cb = c.w.scene.combat!;
+  for (const fx of [...c.w.scene.effects]) {
+    if (fx.expires || fx.roundsLeft === null) continue;
+    const who = cb.order.includes(fx.casterId) ? fx.casterId : cb.order[0]!;
+    scene(c, { type: 'effect.timed', effectId: fx.id, expires: { creatureId: who, round: cb.round + fx.roundsLeft }, roundsLeft: null });
+  }
+}
+
+/** Leaving combat: whatever is left of each effect's rounds waits for the GM (or the next fight). */
+function untimeEffects(c: Ctx) {
+  const round = c.w.scene.combat?.round ?? 0;
+  for (const fx of [...c.w.scene.effects]) {
+    if (!fx.expires) continue;
+    scene(c, { type: 'effect.timed', effectId: fx.id, expires: null, roundsLeft: Math.max(1, fx.expires.round - round) });
+  }
 }
 
 /* ---------------- movement and reactions ---------------- */
@@ -485,6 +910,14 @@ function checkpoint(c: Ctx, before: World, label: string) {
     restore.pending = structuredClone(b.pending);
     changed = true;
   }
+  if (!deepEqual(b.effects, a.effects)) {
+    restore.effects = structuredClone(b.effects);
+    changed = true;
+  }
+  if (!deepEqual(b.prompts, a.prompts)) {
+    restore.prompts = structuredClone(b.prompts);
+    changed = true;
+  }
   const characters: Record<string, Vitals> = {};
   for (const id of sortIds(Object.keys(c.w.characters))) {
     const was = before.characters[id]?.live;
@@ -501,7 +934,7 @@ function checkpoint(c: Ctx, before: World, label: string) {
 
 /* ---------------- GM edits ---------------- */
 
-const VITAL_KEYS = ['hp', 'tempHp', 'conditions'] as const;
+const VITAL_KEYS = ['hp', 'tempHp', 'conditions', 'slotsUsed'] as const;
 const TOKEN_KEYS = ['pos', 'hidden', 'side'] as const;
 const MONSTER_KEYS = ['name', 'ac', 'maxHp', 'speedFt'] as const;
 const TURN_KEYS = ['movementUsedFt', 'actionUsed', 'bonusUsed', 'reactionUsed'] as const;
@@ -518,6 +951,8 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
   if (has('tempHp') && !num(set.tempHp, 0)) fail('invalid', 'tempHp must be ≥ 0');
   if (has('conditions') && (!Array.isArray(set.conditions) || set.conditions.some((k) => !CONDITIONS.includes(k)) || new Set(set.conditions).size !== set.conditions.length))
     fail('invalid', 'conditions must be a list of distinct condition names');
+  if (has('slotsUsed') && (!Array.isArray(set.slotsUsed) || set.slotsUsed.length !== 10 || set.slotsUsed.some((n) => !num(n, 0))))
+    fail('invalid', 'slotsUsed is ten whole numbers ≥ 0, one per spell level 0-9');
   if (has('pos')) {
     const p = set.pos!;
     if (!num(p?.x, 0) || !num(p?.y, 0) || p.x > c.w.scene.map.width || p.y > c.w.scene.map.height) fail('invalid', 'position is off the map');
@@ -597,7 +1032,7 @@ const HANDLERS: Handlers = {
     if (!map || map.id !== i.mapId) fail('invalid', 'unknown map');
     validateMap(map!);
     const name = String(i.name ?? '').trim().slice(0, 120) || 'Scene';
-    const settings: SceneSettings = { reactionTimeoutSec: null, monsterReactions: 'ask', ...(c.create?.settings ?? {}) };
+    const settings: SceneSettings = { reactionTimeoutSec: null, monsterReactions: 'ask', saveRolls: 'auto', ...(c.create?.settings ?? {}) };
     scene(c, { type: 'scene.created', id: c.w.scene.id, campaignId: c.create?.campaignId ?? null, name, map: { id: map!.id, width: map!.width, height: map!.height }, settings });
   },
 
@@ -625,8 +1060,18 @@ const HANDLERS: Handlers = {
       if (![5, 10, 15, 20].includes(init.sizeFt)) fail('invalid', 'sizeFt must be 5, 10, 15 or 20');
       const hp = init.hp ?? init.maxHp;
       if (!(init.maxHp > 0) || !Number.isInteger(hp) || hp < 0 || hp > init.maxHp) fail('invalid', 'bad hit points');
-      const { hp: _hp, tempHp, conditions, controller, ...stats } = structuredClone(init);
-      monster = { ...stats, controller: controller ?? null, hp, tempHp: tempHp ?? 0, conditions: conditions ?? [], death: freshDeath() };
+      const { hp: _hp, tempHp, conditions, controller, slotsUsed, ...stats } = structuredClone(init);
+      monster = {
+        ...stats,
+        creatureType: stats.creatureType ?? 'humanoid',
+        spellcasting: stats.spellcasting ?? null,
+        controller: controller ?? null,
+        hp,
+        tempHp: tempHp ?? 0,
+        conditions: conditions ?? [],
+        death: freshDeath(),
+        slotsUsed: slotsUsed ?? freshSlots(),
+      };
       size = init.sizeFt;
     } else {
       id = i.characterId!;
@@ -660,6 +1105,12 @@ const HANDLERS: Handlers = {
       if (turnIndex >= order.length) turnIndex = 0;
       patch = { order, turnIndex };
     }
+    // Whatever it was part of ends or lets go of it first.
+    for (const p of [...c.w.scene.prompts]) if (p.creatureId === who.id) scene(c, { type: 'save.closed', promptId: p.id });
+    for (const fx of [...c.w.scene.effects]) {
+      if (fx.casterId === who.id) endEffect(c, fx.id, `${who.name} left`);
+      else if (fx.targets.includes(who.id)) leaveEffect(c, fx.id, who.id, 'left the scene');
+    }
     scene(c, { type: 'token.removed', tokenId: who.id, combat: patch });
     if (who.kind === 'character') c.emit({ stream: 'character', id: who.id, event: { type: 'character.left', sceneId: c.w.scene.id } });
     if (wasCurrent && patch?.order.length) startTurnFrom(c, patch.turnIndex, cb!.round);
@@ -683,6 +1134,7 @@ const HANDLERS: Handlers = {
     const rolls = who.map((x) => rollInitiative(c, x));
     const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
     scene(c, { type: 'combat.started', rolls, order, surprised: sortIds(new Set(surprised)) });
+    timeEffectsForCombat(c);
     startTurnFrom(c, 0, 1);
   },
 
@@ -695,6 +1147,7 @@ const HANDLERS: Handlers = {
   'combat.end'(c) {
     gmOnly(c);
     inMode(c, 'combat');
+    untimeEffects(c);
     scene(c, { type: 'combat.ended' });
   },
 
@@ -776,9 +1229,47 @@ const HANDLERS: Handlers = {
   },
 
   'turn.end'(c, i) {
-    acting(c, i.creatureId);
+    const who = acting(c, i.creatureId);
+    // End-of-turn saves against effects holding this creature (Hold Person).
+    for (const fx of [...c.w.scene.effects])
+      if (fx.repeatSave && fx.targets.includes(who.id))
+        requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.casterId, { op: 'repeat', effectId: fx.id });
     const cb = c.w.scene.combat!;
     startTurnFrom(c, cb.turnIndex + 1, cb.round);
+  },
+
+  cast(c, i) {
+    castSpell(c, planCast(c, i));
+  },
+
+  'save.roll'(c, i) {
+    const p = c.w.scene.prompts.find((x) => x.id === i.promptId) ?? fail('invalid', 'that save is not waiting');
+    control(c, view(c, p.creatureId));
+    const mode = c.w.scene.settings.saveRolls;
+    if (i.natural !== undefined && mode !== 'entered') fail('invalid', 'this campaign rolls dice on the server');
+    if (i.natural === undefined && mode === 'entered' && c.actor.role !== 'gm') fail('invalid', 'enter the d20 you rolled');
+    answerPrompt(c, p, i.natural !== undefined ? 'entered' : c.actor.role === 'gm' && view(c, p.creatureId).controller !== c.actor.userId ? 'server' : 'player', i.natural);
+  },
+
+  'save.expire'(c, i) {
+    const p = c.w.scene.prompts.find((x) => x.id === i.promptId) ?? fail('invalid', 'that save is not waiting');
+    if (c.actor.role !== 'gm' && (p.deadline === null || c.now < p.deadline)) fail('invalid', 'the save has not timed out yet');
+    answerPrompt(c, p, 'timeout');
+  },
+
+  'effect.end'(c, i) {
+    const fx = effect(c, i.effectId) ?? fail('invalid', 'no such effect');
+    if (i.targetId !== undefined) {
+      // Freeing one creature (shaking a sleeper awake, a ruling): the GM, for now.
+      if (!fx.targets.includes(i.targetId)) fail('invalid', `${view(c, i.targetId).name} is not affected`);
+      if (c.actor.role !== 'gm') fail('forbidden', 'only the GM can do that');
+      leaveEffect(c, fx.id, i.targetId, 'ended by the GM');
+      return;
+    }
+    // Whole effect: the GM, or the caster dropping their own concentration.
+    const caster = creatureOf(c.w, fx.casterId);
+    if (c.actor.role !== 'gm' && !(fx.concentration && caster && controls(c, caster))) fail('forbidden', 'only the GM, or the caster ending their own concentration');
+    endEffect(c, fx.id, c.actor.role === 'gm' ? 'ended by the GM' : 'concentration dropped');
   },
 
   heal(c, i) {
