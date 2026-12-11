@@ -15,16 +15,16 @@ describe('bases are circles on a 1 ft grid', () => {
   it('bases overlap only when the circles do; touching is fine', () => {
     expect(overlaps(at(0, 0), at(5, 0))).toBe(false);
     expect(overlaps(at(0, 0), at(4, 0))).toBe(true);
-    expect(overlaps(at(0, 0), at(3, 3))).toBe(true); // 4.24 ft apart
-    expect(overlaps(at(0, 0), at(4, 3))).toBe(false); // exactly 5 ft
-    expect(overlaps(at(0, 0, 10), at(7, 0))).toBe(true); // a Large ogre (radius 5) and a Medium creature (2.5)
+    expect(overlaps(at(0, 0), at(3, 3))).toBe(true); /* 4.24 ft apart */
+    expect(overlaps(at(0, 0), at(4, 3))).toBe(false); /* exactly 5 ft */
+    expect(overlaps(at(0, 0, 10), at(7, 0))).toBe(true); /* a Large ogre (radius 5) and a Medium creature (2.5) */
     expect(overlaps(at(0, 0, 10), at(8, 0))).toBe(false);
   });
 
   it('a Medium creature needs a 4 ft opening; 3 ft stops it', () => {
     const wall = (gap: number) =>
       mapFromRows(Array.from({ length: 12 }, (_, y) => '.'.repeat(10) + (y >= 4 && y < 4 + gap ? '.' : '#') + '.'.repeat(10)));
-    // A wall down column 10 with an opening of `gap` cells starting at row 4.
+    /* A wall down column 10 with an opening of `gap` cells starting at row 4. */
     expect(fits(wall(3), { x: 11, y: 6 }, 5)).toBe(false);
     expect(fits(wall(4), { x: 11, y: 6 }, 5)).toBe(true);
   });
@@ -32,19 +32,19 @@ describe('bases are circles on a 1 ft grid', () => {
 
 describe('distance between creatures', () => {
   it('counts the gap between bases plus half a square, so neighbours on a grid are within 5 ft', () => {
-    expect(withinFt(at(0, 0), at(5, 0), 5)).toBe(true); // touching
-    expect(withinFt(at(0, 0), at(5, 5), 5)).toBe(true); // "diagonal square": 2.07 ft gap
-    expect(withinFt(at(0, 0), at(7, 0), 5)).toBe(true); // 2 ft gap
-    expect(withinFt(at(0, 0), at(8, 0), 5)).toBe(false); // 3 ft gap
-    expect(withinFt(at(0, 0), at(10, 0), 5)).toBe(false); // two squares away
+    expect(withinFt(at(0, 0), at(5, 0), 5)).toBe(true); /* touching */
+    expect(withinFt(at(0, 0), at(5, 5), 5)).toBe(true); /* "diagonal square": 2.07 ft gap */
+    expect(withinFt(at(0, 0), at(7, 0), 5)).toBe(true); /* 2 ft gap */
+    expect(withinFt(at(0, 0), at(8, 0), 5)).toBe(false); /* 3 ft gap */
+    expect(withinFt(at(0, 0), at(10, 0), 5)).toBe(false); /* two squares away */
     expect(withinFt(at(0, 0), at(10, 0), 10)).toBe(true);
     expect(distanceFt(at(0, 0), at(5, 5))).toBe(5);
-    expect(distanceFt(at(0, 0), at(10, 0))).toBe(8); // 5 ft gap + 2.5, rounded up
+    expect(distanceFt(at(0, 0), at(10, 0))).toBe(8); /* 5 ft gap + 2.5, rounded up */
     expect(distanceFt(at(0, 0), at(30, 40))).toBe(48);
   });
 
   it('measures from the edge of large bases', () => {
-    expect(withinFt(at(0, 0, 10), at(10, 0), 5)).toBe(true); // 2.5 ft gap
+    expect(withinFt(at(0, 0, 10), at(10, 0), 5)).toBe(true); /* 2.5 ft gap */
     expect(withinFt(at(0, 0, 10), at(11, 0), 5)).toBe(false);
     expect(distanceFt(at(0, 0, 10), at(20, 0))).toBe(15);
   });
@@ -62,9 +62,9 @@ describe('movement paths', () => {
     t.hero('ana', 1, 1);
     const ana = t.c('ana');
     expect(checkPath(t.board, ana, [sq(2, 1)]).costFt).toBe(5);
-    expect(checkPath(t.board, ana, [sq(2, 2)]).costFt).toBe(8); // 7.07
-    expect(checkPath(t.board, ana, [sq(2, 2), sq(1, 3)]).costFt).toBe(15); // 14.14
-    expect(checkPath(t.board, ana, [{ x: 10, y: 9 }, { x: 13, y: 9 }]).costFt).toBe(7); // from (7, 7): 3.61 + 3
+    expect(checkPath(t.board, ana, [sq(2, 2)]).costFt).toBe(8); /* 7.07 */
+    expect(checkPath(t.board, ana, [sq(2, 2), sq(1, 3)]).costFt).toBe(15); /* 14.14 */
+    expect(checkPath(t.board, ana, [{ x: 10, y: 9 }, { x: 13, y: 9 }]).costFt).toBe(7); /* from (7, 7): 3.61 + 3 */
   });
 
   it('doubles the cost of every foot the centre spends in difficult terrain', () => {
@@ -72,7 +72,7 @@ describe('movement paths', () => {
     t.hero('ana', 1, 2);
     const ana = t.c('ana');
     expect(checkPath(t.board, ana, [sq(2, 2)]).costFt).toBe(5);
-    // sq(2,2) → sq(3,2): the centre crosses into the difficult squares after 2 ft, so 2 + 3 × 2.
+    /* sq(2,2) → sq(3,2): the centre crosses into the difficult squares after 2 ft, so 2 + 3 × 2. */
     expect(checkPath(t.board, ana, [sq(2, 2), sq(3, 2)]).costFt).toBe(13);
     expect(() => checkPath(t.board, ana, [sq(0, 2)])).toThrow(/wall/);
     expect(() => checkPath(t.board, ana, [sq(2, 2), sq(2, 2)])).toThrow(/repeats/);
@@ -93,7 +93,7 @@ describe('movement paths', () => {
     const ana = t.c('ana');
     expect(checkPath(t.board, ana, [sq(3, 1)]).costFt).toBe(10);
     expect(() => checkPath(t.board, ana, [sq(2, 1)])).toThrow(/space/);
-    expect(() => checkPath(t.board, ana, [{ x: 13, y: 7 }])).toThrow(/space/); // 1 ft into bo's base
+    expect(() => checkPath(t.board, ana, [{ x: 13, y: 7 }])).toThrow(/space/); /* 1 ft into bo's base */
     expect(() => checkPath(t.board, ana, [sq(1, 4), sq(3, 4)])).toThrow(/blocks/);
     expect(() => checkPath(t.board, t.c('g'), [sq(3, 3)])).toThrow(/wall/);
   });
@@ -102,13 +102,13 @@ describe('movement paths', () => {
     const t = new Table();
     t.hero('ana', 5, 1);
     t.monster(monsterInit(monster('goblin')!, { id: 'g' }), 6, 1);
-    expect(checkPath(t.board, t.c('ana'), [sq(4, 1)], { provoke: true }).firstLeave).toBeNull(); // not in a fight
+    expect(checkPath(t.board, t.c('ana'), [sq(4, 1)], { provoke: true }).firstLeave).toBeNull(); /* not in a fight */
     t.start([10, 5]);
     const r = checkPath(t.board, t.c('ana'), [sq(4, 1), sq(3, 1)], { provoke: true });
     expect(r.provokedBy).toEqual(['g']);
     expect(r.costFt).toBe(10);
     expect(r.firstLeave).toEqual({ leaves: ['g'], travelled: [{ x: 25, y: 7 }], costFt: 2, remaining: [sq(4, 1), sq(3, 1)] });
-    // Stepping to the "diagonal square" stays within reach.
+    /* Stepping to the "diagonal square" stays within reach. */
     expect(checkPath(t.board, t.c('ana'), [sq(5, 2)], { provoke: true }).firstLeave).toBeNull();
     expect(checkPath(t.board, t.c('ana'), [sq(4, 1)], { provoke: true, ignore: ['g'] }).firstLeave).toBeNull();
   });
@@ -120,7 +120,7 @@ describe('movement paths', () => {
     expect(found).not.toBeNull();
     expect(checkPath(t.board, t.c('ana'), found.path).costFt).toBe(found.costFt);
     expect(found.path.length).toBeLessThanOrEqual(3);
-    expect(found.costFt).toBeLessThanOrEqual(25); // around the wall: 15 east and a 10 ft climb, give or take a corner
+    expect(found.costFt).toBeLessThanOrEqual(25); /* around the wall: 15 east and a 10 ft climb, give or take a corner */
     expect(findPath(t.board, 'ana', sq(5, 2), 10)).toBeNull();
     expect(findPath(t.board, 'ana', sq(0, 0))).toBeNull();
   });

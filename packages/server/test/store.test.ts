@@ -130,7 +130,7 @@ describe('event store', () => {
     expect(await verifyStream(pool, 'character', pc)).toMatchObject({ ok: true });
     expect(await verifyStream(pool, 'scene', sceneId)).toMatchObject({ ok: true });
 
-    // Rewind: the world just before the hit.
+    /* Rewind: the world just before the hit. */
     const before = await worldAt(pool, sceneId, gpos[0]! - 1);
     expect(before.characters[pc]!.live!.hp).toBe(14);
     expect((await worldAt(pool, sceneId)).characters[pc]!.live!.hp).toBe(9);
@@ -157,7 +157,7 @@ describe('event store', () => {
     expect(waiting.monsters.mage!.slotsUsed[3]).toBe(1);
     expect(await scene(sceneId, gm, { type: 'turn.end', creatureId: 'mage' })).toMatchObject({ ok: false, code: 'save_pending' });
 
-    // Later, Alice presses roll: 18 + 1 = 19 vs DC 14, half of 24.
+    /* Later, Alice presses roll: 18 + 1 = 19 vs DC 14, half of 24. */
     const save = await scene(sceneId, alice, { type: 'save.roll', promptId: waiting.prompts[0]!.id }, [18]);
     expect(save.ok && save.events.map((e) => [e.stream, e.type])).toEqual([
       ['scene', 'save.closed'],
@@ -169,6 +169,40 @@ describe('event store', () => {
     expect(await verifyStream(pool, 'scene', sceneId)).toMatchObject({ ok: true });
     expect(await verifyStream(pool, 'character', pc)).toMatchObject({ ok: true });
     expect((await scene(sceneId, gm, { type: 'turn.end', creatureId: 'mage' })).ok).toBe(true);
+  });
+
+  it('reaches a character on another scene through an effect, and keeps the campaign clock', async () => {
+    const pc = await readyCharacter();
+    const start = Number((await pool.query<{ clock: string }>('select clock from campaigns where id = $1', [campaign])).rows[0]!.clock);
+    const a = (await createScene(pool, { campaignId: campaign, userId: gm, name: 'Chapel', map: MAP })).sceneId;
+    for (const intent of [
+      { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } },
+      { type: 'token.place', monster: monsterInit(monster('acolyte')!, { id: 'priest' }), pos: { x: 17, y: 7 } },
+      { type: 'cast', casterId: 'priest', spellId: 'bless', targets: [pc] },
+      { type: 'token.remove', tokenId: pc },
+    ] as SceneIntent[])
+      expect(await scene(a, gm, intent)).toMatchObject({ ok: true });
+    /* Brannoc walks into another scene, still blessed by the priest back in the chapel. */
+    const b = (await createScene(pool, { campaignId: campaign, userId: gm, name: 'Road', map: MAP })).sceneId;
+    expect(await scene(b, gm, { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } })).toMatchObject({ ok: true });
+    expect((await loadCharacter(pool, pc))!.live!.effects.map((x) => x.name)).toEqual(['Bless']);
+
+    /* A minute passes in the chapel: the priest's concentration runs out, and reaches Brannoc on the road. */
+    const r = await scene(a, gm, { type: 'time.advance', seconds: 60 });
+    expect(r.ok && r.events.map((e) => [e.stream, e.streamId === pc ? 'pc' : 'chapel', e.type])).toEqual([
+      ['scene', 'chapel', 'time.advanced'],
+      ['scene', 'chapel', 'concentration.ended'],
+      ['character', 'pc', 'effect.lost'],
+    ]);
+    expect((await loadCharacter(pool, pc))!.live!.effects).toEqual([]);
+    expect(await verifyStream(pool, 'character', pc)).toMatchObject({ ok: true });
+    expect(await verifyStream(pool, 'scene', a)).toMatchObject({ ok: true });
+
+    /* The campaign clock is where the chapel got to; a new scene starts there. */
+    const clock = Number((await pool.query<{ clock: string }>('select clock from campaigns where id = $1', [campaign])).rows[0]!.clock);
+    expect(clock).toBe(start + 60);
+    const c = (await createScene(pool, { campaignId: campaign, userId: gm, name: 'Inn', map: MAP })).sceneId;
+    expect((await loadScene(pool, c))!.clock).toBe(start + 60);
   });
 
   it('records rejected intents without writing events', async () => {

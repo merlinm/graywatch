@@ -165,7 +165,7 @@ function sphereCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
 function spreadingCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
   const out = sphereCells(map, p, radiusFt);
   const w = map.width;
-  // Half-feet: 2 per straight step, 3 per diagonal step. Start from the cells around the point.
+  /* Half-feet: 2 per straight step, 3 per diagonal step. Start from the cells around the point. */
   const limit = 2 * radiusFt;
   const best = new Map<number, number>();
   const queue: [number, number][] = [];
@@ -187,7 +187,7 @@ function spreadingCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
         const nx = x + dx;
         const ny = y + dy;
         if (stopsSpells(map, nx, ny)) continue;
-        if (dx && dy && (stopsSpells(map, x + dx, y) || stopsSpells(map, x, y + dy))) continue; // no squeezing through a corner
+        if (dx && dy && (stopsSpells(map, x + dx, y) || stopsSpells(map, x, y + dy))) continue; /* no squeezing through a corner */
         const nd = d + (dx && dy ? 3 : 2);
         const nk = ny * w + nx;
         if (nd <= limit && nd < (best.get(nk) ?? Infinity)) {
@@ -211,14 +211,14 @@ function coneCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, len
   const dy = toward.y - caster.y;
   const d2 = dx * dx + dy * dy;
   const reach = lengthFt + Math.ceil(sizeFt / 2);
-  const max = 2 * lengthFt + sizeFt; // doubled axis length
+  const max = 2 * lengthFt + sizeFt; /* doubled axis length */
   for (let y = Math.max(0, caster.y - reach); y < Math.min(map.height, caster.y + reach); y++)
     for (let x = Math.max(0, caster.x - reach); x < Math.min(map.width, caster.x + reach); x++) {
       const qx = 2 * x + 1 - 2 * caster.x;
       const qy = 2 * y + 1 - 2 * caster.y;
-      const along = qx * dx + qy * dy; // |q|·|D|·cos
+      const along = qx * dx + qy * dy; /* |q|·|D|·cos */
       if (along <= 0) continue;
-      const across = Math.abs(qx * dy - qy * dx); // |q|·|D|·sin
+      const across = Math.abs(qx * dy - qy * dx); /* |q|·|D|·sin */
       if (2 * across > along) continue;
       if (along * along > max * max * d2) continue;
       if (stopsSpells(map, x, y) || !lineOfEffect(map, caster, { x, y })) continue;
@@ -254,7 +254,7 @@ export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: C
     const range = rangeOf(s);
     const dx = point.x - caster.pos.x;
     const dy = point.y - caster.pos.y;
-    const lim = 2 * range + caster.sizeFt; // measured from the edge of the caster's base
+    const lim = 2 * range + caster.sizeFt; /* measured from the edge of the caster's base */
     if (4 * (dx * dx + dy * dy) > lim * lim) throw new RuleError('out_of_range', `that point is beyond ${s.name}'s ${range} ft range`);
     const cell = { x: Math.min(point.x, board.map.width - 1), y: Math.min(point.y, board.map.height - 1) };
     if (!lineOfEffect(board.map, caster.pos, cell)) throw new RuleError('blocked', 'something solid is in the way');

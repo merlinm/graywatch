@@ -405,7 +405,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const top = (kind: PendingChoice['kind'], text: string, list: Named[]) =>
     pending.push({ id: kind, label: text, kind, count: 1, options: list.map((x) => ({ id: x.id, label: x.name })), picked: [] });
 
-  // Race and subrace
+  /* Race and subrace */
   const race = content.races.find((r) => r.id === build.race);
   if (!build.race) top('race', 'Race', content.races);
   else if (!race) errors.push({ path: 'race', message: `unknown race "${build.race}"` });
@@ -425,7 +425,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
-  // Class (level 1 for now; levels[] arrives with level-up)
+  /* Class (level 1 for now; levels[] arrives with level-up) */
   const cls = content.classes.find((c) => c.id === build.classId);
   if (!build.classId) top('class', 'Class', content.classes);
   else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
@@ -438,7 +438,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
-  // Background
+  /* Background */
   const bg = content.backgrounds.find((b) => b.id === build.background);
   if (!build.background) top('background', 'Background', content.backgrounds);
   else if (!bg) errors.push({ path: 'background', message: `unknown background "${build.background}"` });
@@ -454,13 +454,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   for (const d of deferred) resolveChoice(d.def, d.path);
 
-  // Duplicate proficiencies from two sources: the player should pick something else.
+  /* Duplicate proficiencies from two sources: the player should pick something else. */
   for (const [kind, map] of [['skill', acc.skills], ['language', acc.languages], ['tool', acc.tools]] as const)
     for (const [id, sources] of map)
       if (sources.length > 1)
         errors.push({ path: sources[sources.length - 1]!, message: `${label(id)} ${kind} proficiency comes from both ${sources.join(' and ')}; choose a different one` });
 
-  // Ability scores
+  /* Ability scores */
   const base = build.abilities?.base;
   if (!build.abilities) pending.push({ id: 'abilities', label: 'Ability scores', kind: 'abilities', count: 6, options: [], picked: [] });
   else errors.push(...checkAbilities(build.abilities, opts.rolled ?? null, rules));
@@ -471,7 +471,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   if (!build.details.name?.trim()) pending.push({ id: 'name', label: 'Name', kind: 'name', count: 1, options: [], picked: [] });
 
-  // Derived numbers
+  /* Derived numbers */
   const level = 1;
   const prof = proficiencyBonus(level);
   const saves = {} as Record<Ability, number>;
@@ -485,13 +485,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const hitDie = cls?.hitDie ?? 8;
   const maxHp = Math.max(1, hitDie + mods.con + acc.hpPerLevel);
 
-  // Inventory
+  /* Inventory */
   const itemName = (id: string) => content.weapons.find((w) => w.id === id)?.name ?? content.armor.find((a) => a.id === id)?.name ?? content.items.find((i) => i.id === id)?.name ?? id;
   const inv = new Map<string, number>();
   for (const it of acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
   const items = [...inv].map(([id, qty]) => ({ id, name: itemName(id), qty }));
 
-  // Armor class
+  /* Armor class */
   const has = (fid: string) => acc.features.some((f) => f.id === fid);
   const proficientArmor = (a: ArmorDef) => acc.armorProf.has(a.category);
   const ownedArmor = content.armor.filter((a) => inv.has(a.id) && a.category !== 'shield');
@@ -527,11 +527,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     parts.push('Defense 1');
   }
 
-  // Speed: heavy armor without the Strength for it costs 10 ft, except for dwarves.
+  /* Speed: heavy armor without the Strength for it costs 10 ft, except for dwarves. */
   let speedFt = race?.speedFt ?? 30;
   if (worn && worn.strength > abilities.str && !has('dwarf-speed')) speedFt -= 10;
 
-  // Attacks
+  /* Attacks */
   const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
   const attacks: CharacterSheet['attacks'] = [];
   for (const w of content.weapons.filter((x) => inv.has(x.id))) {
@@ -583,7 +583,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     weaponProf: [...acc.weaponProf].sort(),
     resist: [...acc.resist].sort(),
     cantrips: acc.cantrips,
-    // A high elf's cantrip uses Intelligence. Spellcasting classes will extend this.
+    /* A high elf's cantrip uses Intelligence. Spellcasting classes will extend this. */
     spellcasting: acc.cantrips.length
       ? { ability: 'int', saveDc: 8 + prof + mods.int, attackBonus: prof + mods.int, casterLevel: level, spells: [...acc.cantrips], slots: Array(10).fill(0) }
       : null,

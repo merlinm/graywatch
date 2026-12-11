@@ -373,7 +373,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   if (!found) return null;
   const nodes: Cell[] = [];
   for (let k: number | undefined = goal; k !== undefined; k = prev.get(k)) nodes.unshift({ x: k % width, y: Math.floor(k / width) });
-  // Straighten: from each anchor, jump to the furthest node in a clear straight line.
+  /* Straighten: from each anchor, jump to the furthest node in a clear straight line. */
   const path: Cell[] = [];
   let i = 0;
   while (i < nodes.length - 1) {

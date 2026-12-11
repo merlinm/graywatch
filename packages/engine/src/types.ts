@@ -144,6 +144,55 @@ export interface Vitals {
   death: DeathState;
   /** Spell slots spent, by level (index = spell level). Restored by rests. */
   slotsUsed: number[];
+  /** Lasting effects on this creature (Bless, Hold Person, Sleep). They go where the creature goes. */
+  effects: CreatureEffect[];
+  /** The spell this creature is concentrating on, and whom it holds. */
+  concentration: Concentration | null;
+}
+
+/**
+ * Who someone is, from anywhere: characters by id; monsters by id within the
+ * scene they belong to (monster ids are only unique per scene).
+ */
+export interface CreatureRef {
+  id: string;
+  /** Set for monsters: the scene they belong to. null for characters. */
+  sceneId: string | null;
+}
+
+/**
+ * A lasting effect, held by the creature it affects, on that creature's own
+ * state. A spell on three creatures is three of these with the same id.
+ * Conditions it imposes are in the creature's conditions while it holds it.
+ */
+export interface CreatureEffect {
+  /** Unique across scenes: `<sceneId>/<n>`. */
+  id: string;
+  spellId: string;
+  name: string;
+  caster: CreatureRef;
+  /** Ends when the caster loses concentration. */
+  concentration: boolean;
+  conditions: Condition[];
+  /** Dice added to the holder's rolls (Bless: 1d4). */
+  mods: { attackDice?: string; saveDice?: string };
+  /** The holder repeats the save at the end of each of its turns; a success frees it. */
+  repeatSave: { ability: Ability; dc: number } | null;
+  /** Taking damage frees the holder (Sleep). */
+  endsOnDamage: boolean;
+  /** Game clock second at which it runs out; null = until ended. */
+  endsAt: number | null;
+  /** In combat it runs out as this creature's turn starts (the caster's: "until the start of your next turn"). */
+  tickOn: string | null;
+}
+
+export interface Concentration {
+  effectId: string;
+  spellId: string;
+  name: string;
+  /** Who holds the effect now. */
+  targets: CreatureRef[];
+  endsAt: number | null;
 }
 
 /** A monster or NPC. Owned by the scene; no life outside it. */
@@ -163,6 +212,8 @@ export type MonsterInit = CreatureStats & {
   tempHp?: number;
   conditions?: Condition[];
   slotsUsed?: number[];
+  effects?: CreatureEffect[];
+  concentration?: Concentration | null;
 };
 
 /** Where something stands on the scene's map: the centre of its base, in whole feet. The id is the creature's id. */
@@ -192,38 +243,6 @@ export interface CombatState {
 }
 
 /**
- * A spell (or later, a feature) that lasts: Bless on three allies, Hold Person
- * on a goblin, Sleep on a pack of wolves. It lives on the scene, names the
- * creatures it affects, and says what it does to them. Conditions it imposes
- * are added to the targets' own vitals when they become affected and removed
- * when they stop being affected (unless something else still imposes them).
- */
-export interface ActiveEffect {
-  id: string;
-  spellId: string;
-  name: string;
-  casterId: string;
-  /** The caster is concentrating on it: it ends if they lose concentration. */
-  concentration: boolean;
-  /** Creatures currently affected. */
-  targets: string[];
-  conditions: Condition[];
-  /** Dice added to the affected creatures' rolls (Bless: 1d4). */
-  mods: { attackDice?: string; saveDice?: string };
-  /** A target repeats the save at the end of each of its turns; a success frees it. */
-  repeatSave: { ability: Ability; dc: number } | null;
-  /** Taking damage frees a target (Sleep). */
-  endsOnDamage: boolean;
-  /**
-   * In combat: the effect ends when `creatureId`'s turn starts in round `round`
-   * or later. Outside combat time is the GM's: `expires` is null and
-   * `roundsLeft` is what remains (null: until it is ended).
-   */
-  expires: { creatureId: string; round: number } | null;
-  roundsLeft: number | null;
-}
-
-/**
  * A saving throw waiting for a player to roll it (campaign setting
  * `saveRolls`). What happens next is spelled out in `then`, with any damage
  * already rolled, so answering it needs nothing but the d20.
@@ -242,8 +261,8 @@ export interface SavePrompt {
 }
 
 export type SaveOutcome =
-  /** A spell's save: damage (pre-rolled; halved on a success if `half`) and/or joining an effect on a failure. */
-  | { op: 'spell'; damage: RolledDamage[]; half: boolean; effectId: string | null }
+  /** A spell's save: damage (pre-rolled; halved on a success if `half`) and/or an effect taken on a failure. */
+  | { op: 'spell'; damage: RolledDamage[]; half: boolean; effect: CreatureEffect | null }
   /** Keep concentrating, or lose the effect. */
   | { op: 'concentration'; effectId: string }
   /** End-of-turn save to shake off an effect. */
@@ -304,7 +323,6 @@ export interface ScenePatch {
   tokenOrder?: string[];
   combat?: CombatState | null;
   pending?: PendingReaction | null;
-  effects?: ActiveEffect[];
   prompts?: SavePrompt[];
 }
 
@@ -344,8 +362,11 @@ export interface SceneState {
   monsters: Record<string, Monster>;
   combat: CombatState | null;
   pending: PendingReaction | null;
-  /** Lasting effects, in the order they started. */
-  effects: ActiveEffect[];
+  /**
+   * The game clock, in seconds. Copied from the campaign when the scene
+   * opens; moves 6 s per combat round and when the GM lets time pass.
+   */
+  clock: number;
   /** Saving throws waiting for players to roll. Turn actions wait for them. */
   prompts: SavePrompt[];
   /** Actions that can be undone, newest last. Cleared when a turn starts and when combat starts or ends. */
@@ -389,21 +410,21 @@ export interface Board {
 
 /** Everything the GM can set directly. Each group is written to the stream that owns it. */
 export interface GmSetFields {
-  // vitals: the character's stream for a character, the scene for a monster
+  /* vitals: the character's stream for a character, the scene for a monster */
   hp?: number;
   tempHp?: number;
   conditions?: Condition[];
   slotsUsed?: number[];
-  // token
+  /* token */
   pos?: Cell;
   hidden?: boolean;
   side?: Side;
-  // monster stats (a character's come from its sheet)
+  /* monster stats (a character's come from its sheet) */
   name?: string;
   ac?: number;
   maxHp?: number;
   speedFt?: number;
-  // combat
+  /* combat */
   initiative?: number;
   movementUsedFt?: number;
   actionUsed?: boolean;
@@ -443,6 +464,7 @@ export type SceneIntent =
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }
   | { type: 'effect.end'; effectId: string; /** Free one creature only (shaking a sleeper awake). */ targetId?: string }
+  | { type: 'time.advance'; seconds: number }
   | { type: 'gm.set'; targetId: string; set: GmSetFields; reason?: string }
   | { type: 'gm.turn'; creatureId: string }
   | { type: 'action.undo' };
@@ -497,10 +519,16 @@ export type LiveEvent =
     }
   | { type: 'death.outcome'; creatureId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
   | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo'; reason: string | null }
-  | { type: 'slot.used'; targetId: string; level: number };
+  | { type: 'slot.used'; targetId: string; level: number }
+  | { type: 'effect.gained'; targetId: string; effect: CreatureEffect }
+  | { type: 'effect.lost'; targetId: string; effectId: string; reason: string }
+  | { type: 'concentration.started'; targetId: string; concentration: Concentration }
+  | { type: 'concentration.changed'; targetId: string; targets: CreatureRef[] }
+  | { type: 'concentration.ended'; targetId: string; effectId: string; reason: string };
 
 export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'damage.dealt', 'hp.healed', 'condition.added', 'condition.removed', 'creature.downed', 'death.save', 'death.outcome', 'vitals.set', 'slot.used',
+  'effect.gained', 'effect.lost', 'concentration.started', 'concentration.changed', 'concentration.ended',
 ];
 
 export interface InitiativeRoll {
@@ -519,7 +547,8 @@ export interface CombatFields {
 }
 
 export type SceneEvent =
-  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings }
+  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings; clock: number }
+  | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
@@ -580,11 +609,6 @@ export type SceneEvent =
       /** Sleep's hit point pool. */
       pool?: { dice: string; rolls: number[]; total: number };
     }
-  | { type: 'effect.started'; effect: ActiveEffect }
-  | { type: 'effect.joined'; effectId: string; targetId: string }
-  | { type: 'effect.left'; effectId: string; targetId: string; reason: string }
-  | { type: 'effect.ended'; effectId: string; reason: string }
-  | { type: 'effect.timed'; effectId: string; expires: ActiveEffect['expires']; roundsLeft: number | null }
   | { type: 'save.prompted'; prompt: SavePrompt }
   | { type: 'save.closed'; promptId: string }
   | { type: 'reaction.pending'; reaction: PendingReaction }

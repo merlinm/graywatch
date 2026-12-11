@@ -276,7 +276,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
           type: 'character.finalized',
           sheet: r.sheet,
           levels: [{ classId: r.sheet.classId!, hp: r.sheet.maxHp, hpMethod: 'max' }],
-          live: { hp: r.sheet.maxHp, tempHp: 0, conditions: [], death: freshDeath(), slotsUsed: freshSlots(), hitDice: r.sheet.level },
+          live: { hp: r.sheet.maxHp, tempHp: 0, conditions: [], death: freshDeath(), slotsUsed: freshSlots(), effects: [], concentration: null, hitDice: r.sheet.level },
         });
         break;
       }

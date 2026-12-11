@@ -93,7 +93,7 @@ describe('campaigns', () => {
     expect(await act(characterId, gm, { type: 'character.approve' })).toMatchObject({ ok: true });
     expect(await status()).toEqual([{ campaign_id: campaign, status: 'approved' }]);
 
-    // The database enforces it too, whatever the application does.
+    /* The database enforces it too, whatever the application does. */
     await expect(pool.query(`insert into campaign_characters (campaign_id, character_id, status) values ($1, $2, 'approved')`, [other, characterId])).rejects.toThrow(/campaign_characters_one_active/);
   });
 
@@ -121,18 +121,18 @@ describe('campaigns', () => {
     const row = (await pool.query('select name, adventure_id, setup_id, map_id, status from scenes where id = $1', [sceneId])).rows[0];
     expect(row).toEqual({ name: 'Goblin ambush', adventure_id: adventureId, setup_id: setupId, map_id: mapId, status: 'open' });
 
-    // The scene points at an immutable copy of the map; editing the library map leaves it alone.
+    /* The scene points at an immutable copy of the map; editing the library map leaves it alone. */
     const { map_version_id: versionId, state } = (await pool.query('select map_version_id, state from scenes where id = $1', [sceneId])).rows[0];
     expect(state.map).toEqual({ id: versionId, width: 50, height: 30 });
     await pool.query(`update maps set terrain = repeat('.', 1500) where id = $1`, [mapId]);
     expect((await pool.query('select terrain from map_versions where id = $1', [versionId])).rows[0].terrain).toBe(map.terrain);
     const moved = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'move', creatureId: characterId, path: [{ x: 7, y: 2 }] } });
-    expect(moved).toMatchObject({ ok: false, code: 'blocked' }); // the copy still has the wall
-    // The campaign's reaction timeout carries into the scene.
+    expect(moved).toMatchObject({ ok: false, code: 'blocked' }); /* the copy still has the wall */
+    /* The campaign's reaction timeout carries into the scene. */
     expect((await loadScene(pool, sceneId))!.settings.reactionTimeoutSec).toBe(60);
     expect((await loadCharacter(pool, characterId))!.sceneId).toBe(sceneId);
 
-    // On one scene at a time; and it can't leave the campaign while standing on one.
+    /* On one scene at a time; and it can't leave the campaign while standing on one. */
     const second = await createScene(pool, { campaignId: campaign, userId: gm, mapId });
     const twice = await submitSceneIntent(pool, { sceneId: second.sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 7, y: 7 } } });
     expect(twice).toMatchObject({ ok: false, code: 'invalid' });

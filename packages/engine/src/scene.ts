@@ -4,6 +4,8 @@ import {
   LIVE_EVENT_TYPES,
   type Board,
   type Creature,
+  type CreatureRef,
+  type Vitals,
   type CreatureStats,
   type GridMap,
   type LiveEvent,
@@ -44,7 +46,7 @@ export function emptyScene(id: string): SceneState {
     monsters: {},
     combat: null,
     pending: null,
-    effects: [],
+    clock: 0,
     prompts: [],
     undo: [],
     settings: { reactionTimeoutSec: null, monsterReactions: 'ask', saveRolls: 'auto' },
@@ -100,7 +102,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.name = e.name;
       s.map = structuredClone(e.map);
       s.settings = structuredClone(e.settings);
+      s.clock = e.clock;
       s.status = 'open';
+      break;
+    case 'time.advanced':
+      s.clock = e.clock;
       break;
     case 'scene.locked':
       s.locked = e.locked;
@@ -152,32 +158,6 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
-      break;
-    }
-    case 'effect.started':
-      s.effects = [...s.effects, structuredClone(e.effect)];
-      break;
-    case 'effect.joined': {
-      const fx = s.effects.find((x) => x.id === e.effectId);
-      if (!fx) throw new Error(`effect.joined: unknown effect ${e.effectId}`);
-      if (!fx.targets.includes(e.targetId)) fx.targets = [...fx.targets, e.targetId];
-      break;
-    }
-    case 'effect.left': {
-      const fx = s.effects.find((x) => x.id === e.effectId);
-      if (!fx) throw new Error(`effect.left: unknown effect ${e.effectId}`);
-      fx.targets = fx.targets.filter((id) => id !== e.targetId);
-      break;
-    }
-    case 'effect.ended':
-      s.effects = s.effects.filter((x) => x.id !== e.effectId);
-      s.prompts = s.prompts.filter((p) => !('effectId' in p.then && p.then.effectId === e.effectId));
-      break;
-    case 'effect.timed': {
-      const fx = s.effects.find((x) => x.id === e.effectId);
-      if (!fx) throw new Error(`effect.timed: unknown effect ${e.effectId}`);
-      fx.expires = e.expires ? { ...e.expires } : null;
-      fx.roundsLeft = e.roundsLeft;
       break;
     }
     case 'save.prompted':
@@ -272,7 +252,6 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (r.tokenOrder) s.tokenOrder = [...r.tokenOrder];
       if ('combat' in r) s.combat = structuredClone(r.combat ?? null);
       if ('pending' in r) s.pending = structuredClone(r.pending ?? null);
-      if (r.effects) s.effects = structuredClone(r.effects);
       if (r.prompts) s.prompts = structuredClone(r.prompts);
       s.undo = s.undo.slice(0, -1);
       break;
@@ -324,15 +303,24 @@ export function creatureOf(w: World, id: string): Creature | null {
     const m = w.scene.monsters[id];
     if (!m) throw new Error(`token ${id} has no monster`);
     const { id: _id, sourceRef: _ref, ...rest } = m;
-    body = { ...rest, slotsUsed: rest.slotsUsed ?? freshSlots() };
+    body = { ...rest, slotsUsed: rest.slotsUsed ?? freshSlots(), effects: rest.effects ?? [], concentration: rest.concentration ?? null };
   } else {
     const ch = w.characters[id];
     if (!ch?.sheet || !ch.live) throw new Error(`character ${id} is on the scene but not loaded`);
     const { hitDice: _hd, ...vitals } = ch.live;
-    body = { ...characterStats(ch.sheet), ...vitals, slotsUsed: vitals.slotsUsed ?? freshSlots(), controller: ch.ownerId };
+    body = {
+      ...characterStats(ch.sheet),
+      ...vitals,
+      slotsUsed: vitals.slotsUsed ?? freshSlots(),
+      effects: vitals.effects ?? [],
+      concentration: vitals.concentration ?? null,
+      controller: ch.ownerId,
+    };
   }
   const c = w.scene.combat;
   const inCombat = !!c && c.order.includes(id);
+  /* Effects that have run out but not yet been taken away (the creature was elsewhere when time passed) no longer count. */
+  const active = body.effects.filter((fx) => fx.endsAt === null || fx.endsAt > w.scene.clock);
   return {
     ...body,
     id,
@@ -344,9 +332,9 @@ export function creatureOf(w: World, id: string): Creature | null {
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,
     turn: (inCombat && c!.turns[id]) || freshTurn(),
-    concentratingOn: w.scene.effects.find((fx) => fx.concentration && fx.casterId === id)?.id ?? null,
-    attackDice: w.scene.effects.filter((fx) => fx.mods.attackDice && fx.targets.includes(id)).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })),
-    saveDice: w.scene.effects.filter((fx) => fx.mods.saveDice && fx.targets.includes(id)).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })),
+    concentratingOn: body.concentration?.effectId ?? null,
+    attackDice: active.filter((fx) => fx.mods.attackDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })),
+    saveDice: active.filter((fx) => fx.mods.saveDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })),
   };
 }
 
@@ -357,7 +345,33 @@ export function boardOf(w: World): Board {
   return { map: w.map, creatures };
 }
 
-/** Character ids standing in the scene: the characters the server must load for an intent. */
+/** Character ids standing in the scene. */
 export function sceneCharacterIds(s: SceneState): string[] {
   return s.tokenOrder.filter((id) => s.tokens[id]?.kind === 'character');
+}
+
+/**
+ * Characters off this scene that an effect links to it: targets of a
+ * concentration held here, casters of effects held here, and so on through
+ * the characters already given (those not given cannot be followed yet). A
+ * command can reach any of them, so the server loads them with the scene,
+ * repeating until the set stops growing.
+ */
+export function linkedCharacterIds(s: SceneState, characters: Record<string, CharacterState>): string[] {
+  const here = new Set(sceneCharacterIds(s));
+  const out = new Set<string>();
+  const queue: Vitals[] = [...Object.values(s.monsters)];
+  for (const id of here) if (characters[id]?.live) queue.push(characters[id]!.live!);
+  const add = (r: CreatureRef) => {
+    if (r.sceneId !== null || here.has(r.id) || out.has(r.id)) return;
+    out.add(r.id);
+    const v = characters[r.id]?.live;
+    if (v) queue.push(v);
+  };
+  while (queue.length) {
+    const v = queue.pop()!;
+    for (const t of v.concentration?.targets ?? []) add(t);
+    for (const fx of v.effects ?? []) if (fx.concentration) add(fx.caster);
+  }
+  return [...out].sort();
 }

@@ -13,13 +13,21 @@ export const freshTurn = (): TurnBudget => ({
 
 export const freshDeath = (): DeathState => ({ successes: 0, failures: 0, stable: false, dead: false });
 
-export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death', 'slotsUsed'] as const;
+export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death', 'slotsUsed', 'effects', 'concentration'] as const;
 
 /** No slots spent: one entry per spell level 0-9. */
 export const freshSlots = (): number[] => Array(10).fill(0);
 
 export function pickVitals(v: Vitals): Vitals {
-  return { hp: v.hp, tempHp: v.tempHp, conditions: [...v.conditions], death: { ...v.death }, slotsUsed: [...(v.slotsUsed ?? freshSlots())] };
+  return {
+    hp: v.hp,
+    tempHp: v.tempHp,
+    conditions: [...v.conditions],
+    death: { ...v.death },
+    slotsUsed: [...(v.slotsUsed ?? freshSlots())],
+    effects: structuredClone(v.effects ?? []),
+    concentration: structuredClone(v.concentration ?? null),
+  };
 }
 
 /**
@@ -63,8 +71,25 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       if (after.death !== undefined) v.death = after.death;
       else if (wasDown && v.hp > 0) v.death = freshDeath();
       if (after.slotsUsed !== undefined) v.slotsUsed = after.slotsUsed;
+      if (after.effects !== undefined) v.effects = after.effects;
+      if (after.concentration !== undefined) v.concentration = after.concentration;
       break;
     }
+    case 'effect.gained':
+      v.effects = [...(v.effects ?? []).filter((x) => x.id !== e.effect.id), structuredClone(e.effect)];
+      break;
+    case 'effect.lost':
+      v.effects = (v.effects ?? []).filter((x) => x.id !== e.effectId);
+      break;
+    case 'concentration.started':
+      v.concentration = structuredClone(e.concentration);
+      break;
+    case 'concentration.changed':
+      if (v.concentration) v.concentration.targets = structuredClone(e.targets);
+      break;
+    case 'concentration.ended':
+      v.concentration = null;
+      break;
     case 'slot.used': {
       const used = [...(v.slotsUsed ?? freshSlots())];
       used[e.level] = (used[e.level] ?? 0) + 1;

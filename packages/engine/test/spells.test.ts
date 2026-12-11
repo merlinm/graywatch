@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCharacter,
+  linkedCharacterIds,
   monster,
   monsterInit,
   replayScene,
@@ -47,7 +48,7 @@ describe('casting', () => {
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });
     t.monster(mob('goblin', 'g'), 6, 1);
     t.start([15, 10]);
-    // d20 14 (+5 = 19 vs AC 15), then 2d10 at caster level 5.
+    /* d20 14 (+5 = 19 vs AC 15), then 2d10 at caster level 5. */
     const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, [14, 6, 7], wiz);
     expect(t.types(r)).toEqual(['spell.cast', 'attack.rolled', 'damage.dealt', 'creature.downed', 'death.outcome']);
     expect(ev(r, 'attack.rolled')).toMatchObject({ attackerId: 'wiz', spellId: 'srd51:spell:fire-bolt', total: 19, outcome: 'hit' });
@@ -94,12 +95,12 @@ describe('casting', () => {
       ['w', 4],
     ]);
     expect(t.c('wiz').slotsUsed[1]).toBe(4);
-    expect(t.w.characters.wiz!.live!.slotsUsed[1]).toBe(4); // on the character, not the scene
+    expect(t.w.characters.wiz!.live!.slotsUsed[1]).toBe(4); /* on the character, not the scene */
     t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
     t.do({ type: 'turn.end', creatureId: 'g' });
     t.do({ type: 'turn.end', creatureId: 'w' });
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', targets: ['g', 'g', 'g'] }, wiz)).toBe('no_slot');
-    // The goblin has 4 HP left: two darts kill it, and the other three are wasted (no dice rolled for them).
+    /* The goblin has 4 HP left: two darts kill it, and the other three are wasted (no dice rolled for them). */
     const up = t.do({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', slot: 3, targets: ['g', 'g', 'g', 'g', 'g'] }, [1, 1], wiz);
     expect(up.filter((e) => e.event.type === 'damage.dealt')).toHaveLength(2);
     replays(t);
@@ -110,10 +111,10 @@ describe('casting', () => {
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });
     t.monster(mob('goblin', 'g1'), 2, 1);
     t.monster(mob('goblin', 'g2'), 4, 1);
-    t.monster(mob('goblin', 'g3'), 6, 1); // beyond 15 ft
-    t.monster(mob('goblin', 'g4'), 2, 3); // 27° off the axis: outside a cone as wide as it is long
+    t.monster(mob('goblin', 'g3'), 6, 1); /* beyond 15 ft */
+    t.monster(mob('goblin', 'g4'), 2, 3); /* 27° off the axis: outside a cone as wide as it is long */
     t.start([15, 1, 1, 1, 1]);
-    // 3d6 = 12, then Dex saves (+2 vs DC 13): g1 rolls 5 (fails), g2 rolls 15 (saves).
+    /* 3d6 = 12, then Dex saves (+2 vs DC 13): g1 rolls 5 (fails), g2 rolls 15 (saves). */
     const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'burning-hands', toward: sq(8, 1) }, [4, 4, 4, 5, 15], wiz);
     expect(ev(r, 'spell.cast')).toMatchObject({ area: ['g1', 'g2'], slot: 1, toward: sq(8, 1) });
     expect(t.c('g1').hp).toBe(0);
@@ -127,7 +128,7 @@ describe('casting', () => {
     t.hero('ana', 2, 1, { hp: 5 });
     t.monster(mob('acolyte', 'priest'), 3, 1, { side: 'party' });
     t.monster(mob('skeleton', 'bones'), 3, 2, { side: 'party' });
-    // Acolyte: Wis 14 (+2). 1d8 = 6.
+    /* Acolyte: Wis 14 (+2). 1d8 = 6. */
     const r = t.do({ type: 'cast', casterId: 'priest', spellId: 'cure-wounds', targets: ['ana'] }, [6]);
     expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'hp.healed']);
     expect(ev(r, 'hp.healed')).toMatchObject({ amount: 8, hpBefore: 5, hpAfter: 13, roll: { dice: '1d8', rolls: [6], bonus: 2 } });
@@ -146,25 +147,25 @@ describe('areas on the 1 ft grid', () => {
     const t = new Table({ rows: ROWS });
     t.hero('wiz', 1, 3, { spellcasting: WIZARD });
     t.monster(mob('goblin', 'near'), 2, 1);
-    t.monster(mob('goblin', 'behind'), 6, 1); // the wall stub at column 5 hides it from the point
+    t.monster(mob('goblin', 'behind'), 6, 1); /* the wall stub at column 5 hides it from the point */
     t.monster(mob('goblin', 'far'), 8, 3);
     const c = t.c('wiz');
     const point = sq(3, 1);
-    expect(spellArea(t.board, spell('sleep')!, c, point).creatures).toEqual(['wiz', 'near']); // a sphere can catch its own caster
+    expect(spellArea(t.board, spell('sleep')!, c, point).creatures).toEqual(['wiz', 'near']); /* a sphere can catch its own caster */
     expect(spellArea(t.board, spell('fireball')!, c, point).creatures).toEqual(['wiz', 'near', 'behind']);
-    expect(() => spellArea(t.board, spell('fireball')!, c, { x: 2, y: 2 })).toThrow(/solid/); // a point inside the wall
+    expect(() => spellArea(t.board, spell('fireball')!, c, { x: 2, y: 2 })).toThrow(/solid/); /* a point inside the wall */
     expect(() => spellArea(t.board, spell('sleep')!, c, { x: 500, y: 5 })).toThrow(/off the map/);
   });
 
   it('a sphere catches a creature if any part of its base is inside; range is measured from the caster', () => {
     const t = new Table({ rows: ['#'.repeat(42), ...Array(8).fill('#' + '.'.repeat(40) + '#'), '#'.repeat(42)] });
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });
-    t.monster(mob('ogre', 'ogre'), 9, 4); // Large: 10 ft base, centre (47, 22)
+    t.monster(mob('ogre', 'ogre'), 9, 4); /* Large: 10 ft base, centre (47, 22) */
     const c = t.c('wiz');
-    // Point 24 ft from the ogre's centre: outside 20 ft, but its 5 ft radius reaches in.
+    /* Point 24 ft from the ogre's centre: outside 20 ft, but its 5 ft radius reaches in. */
     expect(spellArea(t.board, spell('sleep')!, c, { x: 47, y: 46 - 24 }).creatures).toContain('ogre');
-    expect(spellArea(t.board, spell('sleep')!, c, { x: 77, y: 22 }).creatures).not.toContain('ogre'); // 30 ft away
-    expect(() => spellArea(t.board, spell('sleep')!, c, { x: 7 + 95, y: 7 })).toThrow(/range/); // Sleep: 90 ft
+    expect(spellArea(t.board, spell('sleep')!, c, { x: 77, y: 22 }).creatures).not.toContain('ogre'); /* 30 ft away */
+    expect(() => spellArea(t.board, spell('sleep')!, c, { x: 7 + 95, y: 7 })).toThrow(/range/); /* Sleep: 90 ft */
   });
 });
 
@@ -185,7 +186,7 @@ describe('saving throws: rolled by the server, or by the player', () => {
     expect(t.w.scene.prompts[0]!.then).toMatchObject({ op: 'spell', half: true, damage: [{ dice: '8d6', raw: 24 }] });
     expect(t.refuse({ type: 'turn.end', creatureId: 'mage' })).toBe('save_pending');
 
-    // Ana rolls (the server rolls the die when she presses the button): 18 + 1 saves, half damage.
+    /* Ana rolls (the server rolls the die when she presses the button): 18 + 1 saves, half damage. */
     const id = t.w.scene.prompts[0]!.id;
     expect(t.refuse({ type: 'save.roll', promptId: id }, player('bo'))).toBe('forbidden');
     const a = t.do({ type: 'save.roll', promptId: id }, [18], ana);
@@ -193,7 +194,7 @@ describe('saving throws: rolled by the server, or by the player', () => {
     expect(ev(a, 'save.rolled')).toMatchObject({ targetId: 'ana', success: true, by: 'player', label: 'Fireball' });
     expect(t.c('ana').hp).toBe(8);
 
-    // Bo never answers: after the timeout anyone may close it and the server rolls.
+    /* Bo never answers: after the timeout anyone may close it and the server rolls. */
     const bo = t.w.scene.prompts[0]!.id;
     expect(t.refuse({ type: 'save.expire', promptId: bo }, ana)).toBe('invalid');
     t.now += 30_000;
@@ -205,7 +206,7 @@ describe('saving throws: rolled by the server, or by the player', () => {
   });
 
   it("with saveRolls 'entered', the player types in the d20 they rolled; monsters still save at once", () => {
-    // A wolf's bite: Strength save or knocked prone.
+    /* A wolf's bite: Strength save or knocked prone. */
     const fb = new Table({ settings: { saveRolls: 'entered' } });
     fb.hero('ana', 2, 1);
     fb.monster(mob('wolf', 'w'), 3, 1);
@@ -213,13 +214,13 @@ describe('saving throws: rolled by the server, or by the player', () => {
     const bite = fb.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
     expect(fb.types(bite)).toEqual(['attack.rolled', 'damage.dealt', 'save.prompted']);
     const id = fb.w.scene.prompts[0]!.id;
-    expect(fb.refuse({ type: 'save.roll', promptId: id }, ana)).toBe('invalid'); // needs the die
+    expect(fb.refuse({ type: 'save.roll', promptId: id }, ana)).toBe('invalid'); /* needs the die */
     expect(fb.refuse({ type: 'save.roll', promptId: id, natural: [21] }, ana)).toBe('invalid');
     const s = fb.do({ type: 'save.roll', promptId: id, natural: [4] }, [], ana);
     expect(ev(s, 'save.rolled')).toMatchObject({ roll: { rolls: [4], natural: 4 }, success: false, by: 'entered' });
     expect(fb.c('ana').conditions).toEqual(['prone']);
 
-    // Monster saves are never prompted: Ana's cleric friend holds the wolf... it's a beast, so Sacred Flame instead.
+    /* Monster saves are never prompted: Ana's cleric friend holds the wolf... it's a beast, so Sacred Flame instead. */
     fb.do({ type: 'turn.end', creatureId: 'w' });
     const t = new Table({ settings: { saveRolls: 'entered' } });
     t.hero('cleric', 1, 1, { spellcasting: CLERIC });
@@ -248,24 +249,29 @@ describe('lasting effects', () => {
     t.monster(mob('goblin', 'g'), 3, 1);
     t.start([15, 10, 1]);
     const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['cleric', 'ana'] }, [], cleric);
-    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'effect.started', 'effect.joined', 'effect.joined']);
-    const fx = t.w.scene.effects[0]!;
-    expect(fx).toMatchObject({ name: 'Bless', casterId: 'cleric', concentration: true, targets: ['cleric', 'ana'], expires: { creatureId: 'cleric', round: 11 } });
+    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'concentration.started', 'effect.gained', 'concentration.changed', 'effect.gained', 'concentration.changed']);
+    /* Each target holds the effect on its own stream; the caster holds the concentration. */
+    const fx = t.c('ana').effects[0]!;
+    expect(fx).toMatchObject({ name: 'Bless', caster: { id: 'cleric', sceneId: null }, concentration: true, endsAt: 60, tickOn: 'cleric' });
+    expect(t.c('cleric').effects.map((x) => x.id)).toEqual([fx.id]);
+    expect(t.c('cleric').concentration).toMatchObject({ effectId: fx.id, targets: [{ id: 'cleric', sceneId: null }, { id: 'ana', sceneId: null }], endsAt: 60 });
+    expect(r.every((x) => x.stream === 'scene' || x.id === (x.event as { targetId?: string }).targetId)).toBe(true);
     expect(t.c('ana').attackDice).toEqual([{ effectId: fx.id, dice: '1d4' }]);
     expect(t.c('cleric').concentratingOn).toBe(fx.id);
     t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
 
-    // Ana's attack: d20 9 + 5 + 1d4 (2) = 16 vs AC 15.
+    /* Ana's attack: d20 9 + 5 + 1d4 (2) = 16 vs AC 15. */
     const atk = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [9, 2, 1], ana);
     expect(ev(atk, 'attack.rolled')).toMatchObject({ total: 16, outcome: 'hit', bonusDice: [{ effectId: fx.id, dice: '1d4', rolls: [2], total: 2 }] });
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
 
-    // The goblin hits the cleric for 5: Con save DC 10, d20 3 + 4 + Bless 1d4 (1) = 8: concentration lost.
+    /* The goblin hits the cleric for 5: Con save DC 10, d20 3 + 4 + Bless 1d4 (1) = 8: concentration lost. */
     const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'cleric', attackId: 'scimitar' }, [15, 3, 3, 1]);
-    expect(t.types(hit)).toEqual(['attack.rolled', 'damage.dealt', 'save.rolled', 'effect.ended']);
+    expect(t.types(hit)).toEqual(['attack.rolled', 'damage.dealt', 'save.rolled', 'concentration.ended', 'effect.lost', 'effect.lost']);
     expect(ev(hit, 'save.rolled')).toMatchObject({ ability: 'con', dc: 10, total: 8, label: 'concentration on Bless' });
-    expect(ev(hit, 'effect.ended')).toMatchObject({ reason: 'cleric lost concentration' });
+    expect(ev(hit, 'concentration.ended')).toMatchObject({ reason: 'cleric lost concentration' });
     expect(t.c('ana').attackDice).toEqual([]);
+    expect(t.c('ana').effects).toEqual([]);
     replays(t);
   });
 
@@ -275,20 +281,23 @@ describe('lasting effects', () => {
     t.monster(mob('goblin', 'g'), 3, 1);
     t.monster(mob('wolf', 'w'), 5, 1);
     t.start([15, 10, 1]);
-    expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'hold-person', targets: ['w'] }, cleric)).toBe('invalid'); // beasts aren't people
-    // Goblin Wis save: d20 4 - 1 = 3 vs DC 13.
+    expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'hold-person', targets: ['w'] }, cleric)).toBe('invalid'); /* beasts aren't people */
+    /* Goblin Wis save: d20 4 - 1 = 3 vs DC 13. */
     const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'hold-person', targets: ['g'] }, [4], cleric);
-    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'effect.started', 'save.rolled', 'effect.joined', 'condition.added']);
+    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'concentration.started', 'save.rolled', 'effect.gained', 'concentration.changed', 'condition.added']);
     expect(t.c('cleric').slotsUsed[2]).toBe(1);
     expect(t.c('g').conditions).toEqual(['paralyzed']);
+    /* A monster's effect lives on the scene stream with the monster. */
+    expect(t.w.scene.monsters['g']!.effects.map((x) => x.name)).toEqual(['Hold Person']);
     t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
-    // Paralysed: no action. At the end of its turn it saves again: 19 - 1 = 18, free.
+    /* Paralysed: no action. At the end of its turn it saves again: 19 - 1 = 18, free. */
     expect(t.refuse({ type: 'attack', attackerId: 'g', targetId: 'cleric', attackId: 'scimitar' })).toBe('incapacitated');
     const end = t.do({ type: 'turn.end', creatureId: 'g' }, [19]);
-    expect(t.types(end)).toEqual(['save.rolled', 'effect.left', 'condition.removed', 'effect.ended', 'turn.started']);
+    expect(t.types(end)).toEqual(['save.rolled', 'effect.lost', 'condition.removed', 'concentration.changed', 'concentration.ended', 'turn.started']);
     expect(t.c('g').conditions).toEqual([]);
-    expect(t.w.scene.effects).toEqual([]);
+    expect(t.c('g').effects).toEqual([]);
     expect(t.c('cleric').concentratingOn).toBeNull();
+    replays(t);
   });
 
   it('a new concentration spell ends the old one; the caster can also drop it', () => {
@@ -300,11 +309,13 @@ describe('lasting effects', () => {
     t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
     t.do({ type: 'turn.end', creatureId: 'g' });
     const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'hold-person', targets: ['g'] }, [2], cleric);
-    expect(ev(r, 'effect.ended')).toMatchObject({ reason: 'cleric cast Hold Person' });
-    expect(t.w.scene.effects.map((x) => x.name)).toEqual(['Hold Person']);
-    expect(t.refuse({ type: 'effect.end', effectId: t.w.scene.effects[0]!.id }, ana)).toBe('forbidden');
-    const drop = t.do({ type: 'effect.end', effectId: t.w.scene.effects[0]!.id }, [], cleric);
-    expect(t.types(drop)).toEqual(['effect.ended', 'condition.removed']);
+    expect(ev(r, 'concentration.ended')).toMatchObject({ reason: 'cleric cast Hold Person' });
+    expect(t.c('cleric').effects).toEqual([]);
+    expect(t.c('cleric').concentration?.name).toBe('Hold Person');
+    const id = t.c('cleric').concentration!.effectId;
+    expect(t.refuse({ type: 'effect.end', effectId: id }, ana)).toBe('forbidden');
+    const drop = t.do({ type: 'effect.end', effectId: id }, [], cleric);
+    expect(t.types(drop)).toEqual(['concentration.ended', 'effect.lost', 'condition.removed']);
   });
 
   it('Sleep: lowest HP first while the pool lasts; damage wakes a sleeper; healing does not', () => {
@@ -313,21 +324,22 @@ describe('lasting effects', () => {
     t.monster(mob('goblin', 'g1', 6), 6, 1);
     t.monster(mob('goblin', 'g2'), 7, 1);
     t.monster(mob('wolf', 'w'), 7, 3);
-    t.monster(mob('skeleton', 'sk', 1), 6, 3); // undead: unaffected however few HP it has
+    t.monster(mob('skeleton', 'sk', 1), 6, 3); /* undead: unaffected however few HP it has */
     t.start([15, 1, 1, 1, 1]);
-    // 5d8 = 15: g1 (6) and g2 (7) sleep, 2 left is not enough for the wolf (11).
+    /* 5d8 = 15: g1 (6) and g2 (7) sleep, 2 left is not enough for the wolf (11). */
     const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'sleep', point: sq(7, 2) }, [3, 3, 3, 3, 3], wiz);
     expect(ev(r, 'spell.cast')).toMatchObject({ area: ['g1', 'g2', 'w', 'sk'], pool: { dice: '5d8', total: 15 } });
     expect(['g1', 'g2', 'w', 'sk'].map((id) => t.c(id).conditions)).toEqual([['unconscious'], ['unconscious'], [], []]);
-    const fx = t.w.scene.effects[0]!;
-    expect(fx).toMatchObject({ concentration: false, endsOnDamage: true, targets: ['g1', 'g2'] });
+    expect(['g1', 'g2', 'w', 'sk'].map((id) => t.c(id).effects.length)).toEqual([1, 1, 0, 0]);
+    expect(t.c('g1').effects[0]).toMatchObject({ concentration: false, endsOnDamage: true });
+    expect(t.c('wiz').concentration).toBeNull();
 
     t.do({ type: 'heal', targetId: 'g2', amount: 1 });
     expect(t.c('g2').conditions).toEqual(['unconscious']);
-    // Next round the wizard sends a Magic Missile dart at g1: it wakes.
+    /* Next round the wizard sends a Magic Missile dart at g1: it wakes. */
     for (const id of ['wiz', 'g1', 'g2', 'w', 'sk']) t.do({ type: 'turn.end', creatureId: id }, [], id === 'wiz' ? wiz : GM);
     const hit = t.do({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', targets: ['g1', 'w', 'w'] }, [1, 1, 1], wiz);
-    expect(t.types(hit)).toContain('effect.left');
+    expect(t.types(hit)).toContain('effect.lost');
     expect(t.c('g1').conditions).toEqual([]);
     expect(t.c('g2').conditions).toEqual(['unconscious']);
   });
@@ -338,58 +350,99 @@ describe('lasting effects', () => {
     t.hero('ana', 5, 1, { hp: 3 });
     t.monster(mob('goblin', 'g'), 6, 1);
     t.start([15, 1, 10]);
-    // 5d8 = 5: only Ana (3 HP) falls asleep.
+    /* 5d8 = 5: only Ana (3 HP) falls asleep. */
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'sleep', point: sq(5, 1) }, [1, 1, 1, 1, 1], wiz);
-    expect(t.w.scene.effects[0]!.targets).toEqual(['ana']);
+    expect(t.c('ana').effects.map((x) => x.name)).toEqual(['Sleep']);
     t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
-    // The goblin stabs the sleeping Ana: a critical hit (unconscious, within 5 ft) drops her to 0.
-    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 15, 3, 3]); // advantage: two d20s
-    expect(t.types(hit)).toEqual(['attack.rolled', 'damage.dealt', 'creature.downed', 'condition.added', 'effect.left', 'effect.ended']);
+    /* The goblin stabs the sleeping Ana: a critical hit (unconscious, within 5 ft) drops her to 0. */
+    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 15, 3, 3]); /* advantage: two d20s */
+    expect(t.types(hit)).toEqual(['attack.rolled', 'damage.dealt', 'creature.downed', 'condition.added', 'effect.lost']);
     expect(t.c('ana')).toMatchObject({ hp: 0, conditions: ['unconscious', 'prone'] });
   });
 
-  it('effects last their rounds in combat, ending as the timed turn comes round', () => {
+  it('effects last their rounds in combat: each round is 6 s on the clock, and they end as the timed turn comes round', () => {
     const t = new Table();
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });
     t.monster(mob('goblin', 'g'), 7, 1);
     t.start([15, 1]);
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'sleep', point: sq(7, 1) }, [8, 8, 8, 8, 8], wiz);
-    expect(t.w.scene.effects[0]!.expires).toEqual({ creatureId: 'wiz', round: 11 });
+    expect(t.c('g').effects[0]).toMatchObject({ endsAt: 60, tickOn: 'wiz' });
     for (let round = 1; round <= 10; round++) {
       t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
       expect(t.c('g').conditions).toEqual(['unconscious']);
       const next = t.do({ type: 'turn.end', creatureId: 'g' });
-      if (round < 10) expect(t.types(next)).toEqual(['turn.started']);
-      else expect(t.types(next)).toEqual(['effect.ended', 'condition.removed', 'turn.started']);
+      if (round < 10) expect(t.types(next)).toEqual(['time.advanced', 'turn.started']);
+      else expect(t.types(next)).toEqual(['time.advanced', 'effect.lost', 'condition.removed', 'turn.started']);
+      expect(t.w.scene.clock).toBe(6 * round);
     }
     expect(t.c('g').conditions).toEqual([]);
+    replays(t);
   });
 
-  it('outside combat, effects wait for the GM; starting combat starts their clock, ending it stops it', () => {
+  it('a round starting ends effects timed to a creature with no turn coming', () => {
     const t = new Table();
     t.hero('cleric', 1, 1, { spellcasting: CLERIC });
     t.hero('ana', 2, 1);
     t.monster(mob('goblin', 'g'), 6, 1);
-    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['ana'] }, [], cleric); // harmless: allowed outside combat
-    expect(t.w.scene.effects[0]).toMatchObject({ expires: null, roundsLeft: 10 });
-    const start = t.start([15, 10, 1]);
-    expect(ev(start, 'effect.timed')).toMatchObject({ expires: { creatureId: 'cleric', round: 11 }, roundsLeft: null });
-    t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['ana'] }, [], cleric);
+    t.do({ type: 'time.advance', seconds: 54 });
+    /* The cleric stays out of the fight, so has no turn for Bless to end on. */
+    t.do({ type: 'combat.start', participants: ['ana', 'g'] }, [15, 999, 10, 998]);
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
-    t.do({ type: 'turn.end', creatureId: 'g' });
-    const end = t.do({ type: 'combat.end' });
-    expect(ev(end, 'effect.timed')).toMatchObject({ expires: null, roundsLeft: 9 });
+    expect(t.c('ana').effects).toHaveLength(1);
+    const r = t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.types(r)).toEqual(['time.advanced', 'concentration.ended', 'effect.lost', 'turn.started']);
+    expect(t.c('ana').effects).toEqual([]);
+    replays(t);
   });
 
-  it('removing the caster ends their effects; removing a target lets it go', () => {
+  it('outside combat, time passes when the GM says so', () => {
     const t = new Table();
     t.hero('cleric', 1, 1, { spellcasting: CLERIC });
     t.hero('ana', 2, 1);
-    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['cleric', 'ana'] }, [], cleric);
-    const r = t.do({ type: 'token.remove', tokenId: 'ana' });
-    expect(t.types(r)).toEqual(['effect.left', 'token.removed', 'character.left']);
-    const r2 = t.do({ type: 'token.remove', tokenId: 'cleric' });
-    expect(t.types(r2)).toEqual(['effect.ended', 'token.removed', 'character.left']);
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['ana'] }, [], cleric); /* harmless: allowed outside combat */
+    expect(t.c('ana').effects[0]).toMatchObject({ endsAt: 60 });
+    expect(t.refuse({ type: 'time.advance', seconds: 30 }, cleric)).toBe('forbidden');
+    expect(t.refuse({ type: 'time.advance', seconds: 0 })).toBe('invalid');
+    expect(t.types(t.do({ type: 'time.advance', seconds: 30 }))).toEqual(['time.advanced']);
+    expect(t.c('ana').effects).toHaveLength(1);
+    const r = t.do({ type: 'time.advance', seconds: 30 });
+    expect(t.types(r)).toEqual(['time.advanced', 'concentration.ended', 'effect.lost']);
+    expect(ev(r, 'time.advanced')).toMatchObject({ seconds: 30, clock: 60, reason: 'gm' });
+    t.start([15, 10, 1]);
+    expect(t.refuse({ type: 'time.advance', seconds: 60 })).toBe('wrong_mode');
+    replays(t);
+  });
+
+  it('removing the caster ends their concentration; removing a target keeps its effect with it', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CLERIC });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['cleric', 'ana', 'g'] }, [], cleric);
+    const r = t.do({ type: 'token.remove', tokenId: 'g' });
+    expect(t.types(r)).toEqual(['effect.lost', 'concentration.changed', 'token.removed']);
+    const r2 = t.do({ type: 'token.remove', tokenId: 'ana' });
+    expect(t.types(r2)).toEqual(['token.removed', 'character.left']);
+    expect(t.c('cleric').concentration!.targets.map((x) => x.id)).toEqual(['cleric', 'ana']);
+    const r3 = t.do({ type: 'token.remove', tokenId: 'cleric' });
+    expect(t.types(r3)).toEqual(['concentration.ended', 'effect.lost', 'effect.lost', 'token.removed', 'character.left']);
+  });
+
+  it('a character elsewhere, held by an effect, is still reached when it ends', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CLERIC });
+    t.hero('ana', 2, 1);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['ana'] }, [], cleric);
+    t.do({ type: 'token.remove', tokenId: 'ana' });
+    /* Ana left the scene but is still blessed; the server keeps loading her because of the link. */
+    expect(linkedCharacterIds(t.w.scene, t.w.characters)).toEqual(['ana']);
+    expect(t.w.characters['ana']!.live!.effects).toHaveLength(1);
+    const r = t.do({ type: 'effect.end', effectId: t.c('cleric').concentration!.effectId }, [], cleric);
+    expect(r.map((x) => `${x.stream}:${x.id}:${x.event.type}`)).toEqual(['character:cleric:concentration.ended', 'character:ana:effect.lost', 'scene:sc-1:action.checkpoint']);
+    expect(linkedCharacterIds(t.w.scene, t.w.characters)).toEqual([]);
+    replays(t);
   });
 });
 
@@ -405,7 +458,8 @@ describe('undo and GM edits', () => {
     expect(t.types(u)).toEqual(['action.undone', 'vitals.set']);
     expect(t.c('cleric').slotsUsed[2]).toBe(0);
     expect(t.c('g').conditions).toEqual([]);
-    expect(t.w.scene.effects).toEqual([]);
+    expect(t.c('g').effects).toEqual([]);
+    expect(t.c('cleric').concentration).toBeNull();
     expect(t.c('cleric').turn.actionUsed).toBe(false);
     replays(t);
   });

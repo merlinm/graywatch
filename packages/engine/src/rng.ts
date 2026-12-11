@@ -14,7 +14,7 @@ export interface Rng {
 export const cryptoRng: Rng = {
   int(sides) {
     if (!Number.isInteger(sides) || sides < 1) throw new RangeError(`bad die size ${sides}`);
-    // Rejection sampling avoids modulo bias.
+    /* Rejection sampling avoids modulo bias. */
     const limit = Math.floor(0x1_0000_0000 / sides) * sides;
     const buf = new Uint32Array(1);
     for (;;) {

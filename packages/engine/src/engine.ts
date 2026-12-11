@@ -22,7 +22,6 @@ import {
   INCAPACITATING,
   RuleError,
   type Ability,
-  type ActiveEffect,
   type Actor,
   type Attack,
   type BonusDie,
@@ -31,6 +30,8 @@ import {
   type CombatFields,
   type Condition,
   type Creature,
+  type CreatureEffect,
+  type CreatureRef,
   type DamagePart,
   type DamageRecord,
   type GmSetFields,
@@ -66,7 +67,7 @@ export interface SceneDecideContext {
   /** Epoch ms, for reaction deadlines. The server passes the clock; recorded in events, so replay never reads it. */
   now?: number;
   /** For scene.create: set by the server from the campaign, never by the client. */
-  create?: { campaignId: string | null; settings?: Partial<SceneSettings> };
+  create?: { campaignId: string | null; settings?: Partial<SceneSettings>; clock?: number };
 }
 
 export type SceneDecideResult =
@@ -118,11 +119,15 @@ function scene(c: Ctx, e: SceneEvent) {
   c.emit({ stream: 'scene', id: c.w.scene.id, event: e });
 }
 
-/** A vitals event goes to whoever owns the creature: its character stream, or the scene for a monster. */
+/**
+ * A vitals event goes to whoever owns the creature: its character stream
+ * (on this scene or linked to it), or the scene for a monster.
+ */
 function live(c: Ctx, creatureId: string, e: LiveEvent) {
   const t = c.w.scene.tokens[creatureId];
-  if (t?.kind === 'character') c.emit({ stream: 'character', id: creatureId, event: e });
-  else c.emit({ stream: 'scene', id: c.w.scene.id, event: e });
+  if (t?.kind === 'monster') c.emit({ stream: 'scene', id: c.w.scene.id, event: e });
+  else if (c.w.characters[creatureId]) c.emit({ stream: 'character', id: creatureId, event: e });
+  else throw new Error(`no creature ${creatureId} is loaded`);
 }
 
 /* ---------------- guards ---------------- */
@@ -188,9 +193,8 @@ function sortOrder(entries: { id: string; total: number; bonus: number; tiebreak
 function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: string | null) {
   if (target.conditionImmune.includes(condition)) return;
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
-  // Incapacitated creatures can't concentrate.
-  const conc = view(c, target.id).concentratingOn;
-  if (conc && INCAPACITATING.includes(condition)) endEffect(c, conc, `${target.name} is ${condition}`);
+  /* Incapacitated creatures can't concentrate. */
+  if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`);
 }
 
 function removeCondition(c: Ctx, target: Creature, condition: Condition) {
@@ -215,12 +219,11 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
   if (total <= 0) return;
   const t = creatureOf(c.w, targetId);
   if (!t) return;
-  for (const fx of [...c.w.scene.effects]) if (fx.endsOnDamage && fx.targets.includes(targetId)) leaveEffect(c, fx.id, targetId, 'took damage');
-  const conc = view(c, targetId).concentratingOn;
+  for (const fx of [...t.effects]) if (fx.endsOnDamage) loseEffect(c, targetId, fx.id, 'took damage');
+  const conc = view(c, targetId).concentration;
   if (!conc) return;
-  const fx = effect(c, conc)!;
-  if (t.hp === 0 || t.death.dead) endEffect(c, conc, `${t.name} dropped to 0 HP`);
-  else requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${fx.name}`, sourceId, { op: 'concentration', effectId: conc });
+  if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`);
+  else requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${conc.name}`, sourceId, { op: 'concentration', effectId: conc.effectId });
 }
 
 function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
@@ -255,7 +258,7 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
 
   if (t.death.dead) return;
   if (hpBefore === 0) {
-    // Damage while dying: a failed death save (two on a critical hit), or instant death.
+    /* Damage while dying: a failed death save (two on a critical hit), or instant death. */
     if (toHp >= t.maxHp) {
       live(c, t.id, { type: 'death.outcome', creatureId: t.id, outcome: 'massive-damage' });
       return;
@@ -281,7 +284,7 @@ function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; r
   if (!isAlive(target) || target.death.dead) fail('target_dead', `${target.name} is dead`);
   const hpAfter = Math.min(target.maxHp, target.hp + amount);
   live(c, target.id, { type: 'hp.healed', targetId: target.id, amount, hpBefore: target.hp, hpAfter, ...(roll ? { roll } : {}) });
-  // Coming back from 0 HP wakes a dying creature, but not one an effect holds asleep.
+  /* Coming back from 0 HP wakes a dying creature, but not one an effect holds asleep. */
   if (target.hp === 0 && hpAfter > 0 && !imposedByEffect(c, target.id, 'unconscious', null)) removeCondition(c, target, 'unconscious');
 }
 
@@ -378,17 +381,19 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
         });
         dealDamage(c, sourceId, targetId, parts, false);
       }
-      if (then.effectId) {
-        if (!success && effect(c, then.effectId) && creatureOf(c.w, targetId)) joinEffect(c, then.effectId, targetId);
-        settleEffect(c, then.effectId);
+      const fx = then.effect;
+      if (fx) {
+        if (!success && isAlive(t) && !t.death.dead) gainEffect(c, targetId, fx);
+        const caster = fx.concentration ? local(c, fx.caster) : null;
+        if (caster) settleConcentration(c, caster);
       }
       return;
     }
     case 'concentration':
-      if (!success && effect(c, then.effectId)) endEffect(c, then.effectId, `${t.name} lost concentration`);
+      if (!success && t.concentration?.effectId === then.effectId) endConcentration(c, targetId, `${t.name} lost concentration`);
       return;
     case 'repeat':
-      if (success && effect(c, then.effectId)?.targets.includes(targetId)) leaveEffect(c, then.effectId, targetId, 'saved');
+      if (success) loseEffect(c, targetId, then.effectId, 'saved');
       return;
     case 'condition':
       if (!success && isAlive(t) && !t.death.dead) addCondition(c, t, then.condition, sourceId);
@@ -443,10 +448,17 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     if (i >= n) {
       i = 0;
       r += 1;
+      /* A round is six seconds. Effects timed to someone with no turn coming run out now. */
+      scene(c, { type: 'time.advanced', seconds: 6, clock: c.w.scene.clock + 6, reason: 'round' });
+      const turns = new Set(c.w.scene.combat!.order.filter((x) => {
+        const cr = creatureOf(c.w, x);
+        return cr && isAlive(cr) && !cr.death.dead;
+      }));
+      expire(c, null, turns);
     }
     const id = c.w.scene.combat!.order[i]!;
-    // Effects timed to this creature's turn end as it comes round, even if the turn itself is skipped.
-    for (const fx of [...c.w.scene.effects]) if (fx.expires && fx.expires.creatureId === id && r >= fx.expires.round) endEffect(c, fx.id, 'duration');
+    /* Effects timed to this creature's turn run out as it comes round, even if the turn itself is skipped. */
+    expire(c, id);
     const who = creatureOf(c.w, id);
     if (!who || who.death.dead || !isAlive(who)) {
       i += 1;
@@ -495,75 +507,146 @@ function joinCombat(c: Ctx, who: Creature) {
   scene(c, { type: 'combat.joined', ...r, order, turnIndex: current ? order.indexOf(current) : 0 });
 }
 
-/* ---------------- lasting effects ---------------- */
+/* ---------------- lasting effects ----------------
+ * An effect is held by each creature it affects, on that creature's own
+ * state, and the caster holds the concentration. Creatures linked by an
+ * effect can be on different scenes: characters elsewhere are loaded by the
+ * server because of the link (linkedCharacterIds), and reached by id.
+ */
 
-function effect(c: Ctx, id: string): ActiveEffect | undefined {
-  return c.w.scene.effects.find((fx) => fx.id === id);
+/** Live state of a loaded creature: anyone on the board, or a linked character elsewhere. */
+function vitalsOf(c: Ctx, id: string): Vitals | null {
+  const t = c.w.scene.tokens[id];
+  if (t?.kind === 'monster') return c.w.scene.monsters[id] ?? null;
+  return c.w.characters[id]?.live ?? null;
+}
+
+/** Everyone loaded, in a fixed order: the board, then linked characters. */
+function loadedIds(c: Ctx): string[] {
+  const ids = [...c.w.scene.tokenOrder];
+  for (const id of sortIds(Object.keys(c.w.characters))) if (!ids.includes(id) && c.w.characters[id]?.live) ids.push(id);
+  return ids;
+}
+
+function refOf(c: Ctx, id: string): CreatureRef {
+  return c.w.scene.tokens[id]?.kind === 'monster' ? { id, sceneId: c.w.scene.id } : { id, sceneId: null };
+}
+
+/** The loaded creature a reference names, if it is loaded. */
+function local(c: Ctx, r: CreatureRef): string | null {
+  if (r.sceneId === null) return c.w.characters[r.id]?.live ? r.id : null;
+  return r.sceneId === c.w.scene.id && c.w.scene.monsters[r.id] ? r.id : null;
 }
 
 /** Does any effect other than `except` impose this condition on the creature? */
-function imposedByEffect(c: Ctx, creatureId: string, condition: Condition, except: string | null): boolean {
-  return c.w.scene.effects.some((fx) => fx.id !== except && fx.targets.includes(creatureId) && fx.conditions.includes(condition));
+function imposedByEffect(c: Ctx, id: string, condition: Condition, except: string | null): boolean {
+  return (vitalsOf(c, id)?.effects ?? []).some((fx) => fx.id !== except && fx.conditions.includes(condition));
 }
 
 /** Takes away a condition an effect imposed, unless something else still imposes it (another effect, or lying at 0 HP). */
-function liftCondition(c: Ctx, creatureId: string, condition: Condition, effectId: string) {
-  const t = creatureOf(c.w, creatureId);
-  if (!t || imposedByEffect(c, creatureId, condition, effectId)) return;
-  if (condition === 'unconscious' && t.hp === 0) return;
-  removeCondition(c, t, condition);
+function liftCondition(c: Ctx, id: string, condition: Condition, effectId: string) {
+  const v = vitalsOf(c, id);
+  if (!v?.conditions.includes(condition) || imposedByEffect(c, id, condition, effectId)) return;
+  if (condition === 'unconscious' && v.hp === 0) return;
+  live(c, id, { type: 'condition.removed', targetId: id, condition });
 }
 
-function joinEffect(c: Ctx, effectId: string, targetId: string) {
-  const fx = effect(c, effectId)!;
-  if (fx.targets.includes(targetId)) return;
-  scene(c, { type: 'effect.joined', effectId, targetId });
-  for (const k of fx.conditions) addCondition(c, view(c, targetId), k, fx.casterId);
-}
-
-function leaveEffect(c: Ctx, effectId: string, targetId: string, reason: string) {
-  const fx = effect(c, effectId);
-  if (!fx?.targets.includes(targetId)) return;
-  scene(c, { type: 'effect.left', effectId, targetId, reason });
-  for (const k of fx.conditions) liftCondition(c, targetId, k, effectId);
-  settleEffect(c, effectId);
-}
-
-function endEffect(c: Ctx, effectId: string, reason: string) {
-  const fx = effect(c, effectId);
-  if (!fx) return;
-  scene(c, { type: 'effect.ended', effectId, reason });
-  for (const id of fx.targets) for (const k of fx.conditions) liftCondition(c, id, k, effectId);
-}
-
-/** An effect holding nobody, with no saves still to come, is over. */
-function settleEffect(c: Ctx, effectId: string) {
-  const fx = effect(c, effectId);
-  if (!fx || fx.targets.length) return;
-  if (c.w.scene.prompts.some((p) => 'effectId' in p.then && p.then.effectId === effectId)) return;
-  endEffect(c, effectId, 'no one is affected');
-}
-
-function startEffect(c: Ctx, sp: SpellDef, caster: Creature, spec: EffectSpec, repeat: { ability: Ability; dc: number } | null): string {
-  const id = `fx${c.w.scene.version + 1}`;
-  const cb = c.w.scene.combat;
-  const timed = sp.durationRounds !== null && cb && caster.inCombat;
-  const fx: ActiveEffect = {
-    id,
+/** A new effect from a spell, not yet held by anyone. Starts the caster's concentration if it needs it. */
+function makeEffect(c: Ctx, sp: SpellDef, caster: Creature, spec: EffectSpec, repeat: { ability: Ability; dc: number } | null): CreatureEffect {
+  const fx: CreatureEffect = {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}`,
     spellId: sp.id,
     name: sp.name,
-    casterId: caster.id,
+    caster: refOf(c, caster.id),
     concentration: sp.concentration,
-    targets: [],
     conditions: [...(spec.conditions ?? [])],
     mods: { ...(spec.mods ?? {}) },
     repeatSave: spec.repeatSave ? repeat : null,
     endsOnDamage: spec.endsOnDamage ?? false,
-    expires: timed ? { creatureId: caster.id, round: cb!.round + sp.durationRounds! } : null,
-    roundsLeft: timed ? null : sp.durationRounds,
+    endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
+    tickOn: sp.durationRounds === null ? null : caster.id,
   };
-  scene(c, { type: 'effect.started', effect: fx });
-  return id;
+  if (fx.concentration)
+    live(c, caster.id, {
+      type: 'concentration.started',
+      targetId: caster.id,
+      concentration: { effectId: fx.id, spellId: sp.id, name: sp.name, targets: [], endsAt: fx.endsAt },
+    });
+  return fx;
+}
+
+function gainEffect(c: Ctx, targetId: string, fx: CreatureEffect) {
+  if (vitalsOf(c, targetId)?.effects.some((x) => x.id === fx.id)) return;
+  live(c, targetId, { type: 'effect.gained', targetId, effect: structuredClone(fx) });
+  if (fx.concentration) {
+    const caster = local(c, fx.caster);
+    const conc = caster ? vitalsOf(c, caster)!.concentration : null;
+    if (caster && conc?.effectId === fx.id) live(c, caster, { type: 'concentration.changed', targetId: caster, targets: [...conc.targets, refOf(c, targetId)] });
+  }
+  for (const k of fx.conditions) addCondition(c, view(c, targetId), k, fx.caster.id);
+}
+
+function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, fromCaster = false) {
+  const fx = vitalsOf(c, holderId)?.effects.find((x) => x.id === effectId);
+  if (!fx) return;
+  live(c, holderId, { type: 'effect.lost', targetId: holderId, effectId, reason });
+  for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
+  if (!fx.concentration || fromCaster) return;
+  const caster = local(c, fx.caster);
+  const conc = caster ? vitalsOf(c, caster)!.concentration : null;
+  if (!caster || conc?.effectId !== effectId) return;
+  const me = refOf(c, holderId);
+  live(c, caster, { type: 'concentration.changed', targetId: caster, targets: conc.targets.filter((t) => t.id !== me.id || t.sceneId !== me.sceneId) });
+  settleConcentration(c, caster);
+}
+
+const promptFor = (p: SavePrompt, effectId: string) =>
+  (p.then.op === 'spell' && p.then.effect?.id === effectId) || ((p.then.op === 'repeat' || p.then.op === 'concentration') && p.then.effectId === effectId);
+
+/** A concentration holding nobody, with no saves still to come, is over. */
+function settleConcentration(c: Ctx, casterId: string) {
+  const conc = vitalsOf(c, casterId)?.concentration;
+  if (!conc || conc.targets.length || c.w.scene.prompts.some((p) => promptFor(p, conc.effectId))) return;
+  endConcentration(c, casterId, 'no one is affected');
+}
+
+function endConcentration(c: Ctx, casterId: string, reason: string) {
+  const conc = vitalsOf(c, casterId)?.concentration;
+  if (!conc) return;
+  live(c, casterId, { type: 'concentration.ended', targetId: casterId, effectId: conc.effectId, reason });
+  for (const p of [...c.w.scene.prompts]) if (promptFor(p, conc.effectId)) scene(c, { type: 'save.closed', promptId: p.id });
+  for (const t of conc.targets) {
+    const id = local(c, t);
+    if (id) loseEffect(c, id, conc.effectId, reason, true);
+  }
+}
+
+/** Ends an effect everywhere it can be reached: the caster's concentration, and every holder loaded. */
+function endEffect(c: Ctx, effectId: string, reason: string) {
+  for (const id of loadedIds(c)) if (vitalsOf(c, id)?.concentration?.effectId === effectId) endConcentration(c, id, reason);
+  for (const id of loadedIds(c)) loseEffect(c, id, effectId, reason);
+}
+
+/**
+ * Takes away effects that have run out by the clock. In combat they run out
+ * as their creature's turn starts (`onTurnOf`), so a one-minute spell lasts
+ * ten full rounds. When a round starts, those timed to a creature with no
+ * turn coming (not in `withTurns`) run out at once; when the GM lets time
+ * pass, everything due does.
+ */
+function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
+  const now = c.w.scene.clock;
+  const due = (ticker: string | null) => (onTurnOf !== null ? ticker === onTurnOf : !withTurns || ticker === null || !withTurns.has(ticker));
+  for (const id of loadedIds(c)) {
+    for (const fx of [...(vitalsOf(c, id)?.effects ?? [])]) {
+      if (fx.endsAt === null || fx.endsAt > now || !due(fx.tickOn)) continue;
+      const caster = fx.concentration ? local(c, fx.caster) : null;
+      if (caster && vitalsOf(c, caster)?.concentration?.effectId === fx.id) endConcentration(c, caster, 'duration');
+      else loseEffect(c, id, fx.id, 'duration');
+    }
+    const conc = vitalsOf(c, id)?.concentration;
+    if (conc && conc.endsAt !== null && conc.endsAt <= now && due(id)) endConcentration(c, id, 'duration');
+  }
 }
 
 /* ---------------- spells ---------------- */
@@ -675,8 +758,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(pool ? { pool } : {}),
   });
   if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
-  // One concentration spell at a time: casting another ends the first.
-  if (sp.concentration && caster.concentratingOn) endEffect(c, caster.concentratingOn, `${caster.name} cast ${sp.name}`);
+  /* One concentration spell at a time: casting another ends the first. */
+  if (sp.concentration && caster.concentratingOn) endConcentration(c, caster.id, `${caster.name} cast ${sp.name}`);
 
   const unique = [...new Set(plan.targets)];
   for (const st of sp.steps) {
@@ -701,13 +784,13 @@ function castSpell(c: Ctx, plan: CastPlan) {
       }
       case 'save': {
         const damage = st.damage ? spellDamage(c, st.damage, sp, slot, caster) : [];
-        const fxId = st.effect ? startEffect(c, sp, caster, st.effect, { ability: st.ability, dc: sc.saveDc }) : null;
+        const fx = st.effect ? makeEffect(c, sp, caster, st.effect, { ability: st.ability, dc: sc.saveDc }) : null;
         for (const id of unique) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
-          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half: st.half, effectId: fxId });
+          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half: st.half, effect: fx });
         }
-        if (fxId) settleEffect(c, fxId);
+        if (fx?.concentration) settleConcentration(c, caster.id);
         break;
       }
       case 'damage':
@@ -729,13 +812,13 @@ function castSpell(c: Ctx, plan: CastPlan) {
         break;
       case 'apply': {
         const { op: _op, ...spec } = st;
-        const fxId = startEffect(c, sp, caster, spec, null);
-        for (const id of unique) if (creatureOf(c.w, id)) joinEffect(c, fxId, id);
-        settleEffect(c, fxId);
+        const fx = makeEffect(c, sp, caster, spec, null);
+        for (const id of unique) if (creatureOf(c.w, id)) gainEffect(c, id, fx);
+        if (fx.concentration) settleConcentration(c, caster.id);
         break;
       }
       case 'sleep': {
-        const fxId = startEffect(c, sp, caster, { conditions: ['unconscious'], endsOnDamage: true }, null);
+        const fx = makeEffect(c, sp, caster, { conditions: ['unconscious'], endsOnDamage: true }, null);
         const order = c.w.scene.tokenOrder;
         const sleepers = unique
           .map((id) => view(c, id))
@@ -745,31 +828,11 @@ function castSpell(c: Ctx, plan: CastPlan) {
         for (const x of sleepers) {
           if (x.hp > left) break;
           left -= x.hp;
-          joinEffect(c, fxId, x.id);
+          gainEffect(c, x.id, fx);
         }
-        settleEffect(c, fxId);
         break;
       }
     }
-  }
-}
-
-/** Time in combat: effects cast outside it start counting rounds from the first one. */
-function timeEffectsForCombat(c: Ctx) {
-  const cb = c.w.scene.combat!;
-  for (const fx of [...c.w.scene.effects]) {
-    if (fx.expires || fx.roundsLeft === null) continue;
-    const who = cb.order.includes(fx.casterId) ? fx.casterId : cb.order[0]!;
-    scene(c, { type: 'effect.timed', effectId: fx.id, expires: { creatureId: who, round: cb.round + fx.roundsLeft }, roundsLeft: null });
-  }
-}
-
-/** Leaving combat: whatever is left of each effect's rounds waits for the GM (or the next fight). */
-function untimeEffects(c: Ctx) {
-  const round = c.w.scene.combat?.round ?? 0;
-  for (const fx of [...c.w.scene.effects]) {
-    if (!fx.expires) continue;
-    scene(c, { type: 'effect.timed', effectId: fx.id, expires: null, roundsLeft: Math.max(1, fx.expires.round - round) });
   }
 }
 
@@ -910,10 +973,6 @@ function checkpoint(c: Ctx, before: World, label: string) {
     restore.pending = structuredClone(b.pending);
     changed = true;
   }
-  if (!deepEqual(b.effects, a.effects)) {
-    restore.effects = structuredClone(b.effects);
-    changed = true;
-  }
   if (!deepEqual(b.prompts, a.prompts)) {
     restore.prompts = structuredClone(b.prompts);
     changed = true;
@@ -1005,7 +1064,7 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
       before.turn = pick(TURN_KEYS, cb.turns[who.id] as unknown as Record<string, unknown>);
       after.turn = pick(TURN_KEYS, set as Record<string, unknown>);
     }
-    // A new initiative re-sorts the order; ties keep their current relative order. Whose turn it is stays put.
+    /* A new initiative re-sorts the order; ties keep their current relative order. Whose turn it is stays put. */
     const current = cb.order[cb.turnIndex];
     const init = { ...cb.initiative, ...(has('initiative') ? { [who.id]: set.initiative! } : {}) };
     const order = has('initiative')
@@ -1033,7 +1092,8 @@ const HANDLERS: Handlers = {
     validateMap(map!);
     const name = String(i.name ?? '').trim().slice(0, 120) || 'Scene';
     const settings: SceneSettings = { reactionTimeoutSec: null, monsterReactions: 'ask', saveRolls: 'auto', ...(c.create?.settings ?? {}) };
-    scene(c, { type: 'scene.created', id: c.w.scene.id, campaignId: c.create?.campaignId ?? null, name, map: { id: map!.id, width: map!.width, height: map!.height }, settings });
+    const clock = c.create?.clock ?? 0;
+    scene(c, { type: 'scene.created', id: c.w.scene.id, campaignId: c.create?.campaignId ?? null, name, map: { id: map!.id, width: map!.width, height: map!.height }, settings, clock });
   },
 
   'scene.lock'(c, i) {
@@ -1060,7 +1120,7 @@ const HANDLERS: Handlers = {
       if (![5, 10, 15, 20].includes(init.sizeFt)) fail('invalid', 'sizeFt must be 5, 10, 15 or 20');
       const hp = init.hp ?? init.maxHp;
       if (!(init.maxHp > 0) || !Number.isInteger(hp) || hp < 0 || hp > init.maxHp) fail('invalid', 'bad hit points');
-      const { hp: _hp, tempHp, conditions, controller, slotsUsed, ...stats } = structuredClone(init);
+      const { hp: _hp, tempHp, conditions, controller, slotsUsed, effects: _fx, concentration: _conc, ...stats } = structuredClone(init);
       monster = {
         ...stats,
         creatureType: stats.creatureType ?? 'humanoid',
@@ -1071,6 +1131,8 @@ const HANDLERS: Handlers = {
         conditions: conditions ?? [],
         death: freshDeath(),
         slotsUsed: slotsUsed ?? freshSlots(),
+        effects: [],
+        concentration: null,
       };
       size = init.sizeFt;
     } else {
@@ -1105,12 +1167,14 @@ const HANDLERS: Handlers = {
       if (turnIndex >= order.length) turnIndex = 0;
       patch = { order, turnIndex };
     }
-    // Whatever it was part of ends or lets go of it first.
+    /*
+     * Leaving the scene ends the creature's concentration and its waiting
+     * saves. A character keeps the effects on it (they are its own); a
+     * monster's are gone with it.
+     */
     for (const p of [...c.w.scene.prompts]) if (p.creatureId === who.id) scene(c, { type: 'save.closed', promptId: p.id });
-    for (const fx of [...c.w.scene.effects]) {
-      if (fx.casterId === who.id) endEffect(c, fx.id, `${who.name} left`);
-      else if (fx.targets.includes(who.id)) leaveEffect(c, fx.id, who.id, 'left the scene');
-    }
+    endConcentration(c, who.id, `${who.name} left`);
+    if (who.kind === 'monster') for (const fx of [...view(c, who.id).effects]) loseEffect(c, who.id, fx.id, 'left the scene');
     scene(c, { type: 'token.removed', tokenId: who.id, combat: patch });
     if (who.kind === 'character') c.emit({ stream: 'character', id: who.id, event: { type: 'character.left', sceneId: c.w.scene.id } });
     if (wasCurrent && patch?.order.length) startTurnFrom(c, patch.turnIndex, cb!.round);
@@ -1119,9 +1183,11 @@ const HANDLERS: Handlers = {
   'combat.start'(c, i) {
     gmOnly(c);
     inMode(c, 'free');
-    // Roll in a fixed order (the given list, else placement order), never
-    // object-key order: JSONB storage reorders keys, and replays must hand
-    // out dice identically.
+    /*
+     * Roll in a fixed order (the given list, else placement order), never
+     * object-key order: JSONB storage reorders keys, and replays must hand
+     * out dice identically.
+     */
     const ids = i.participants ?? c.w.scene.tokenOrder.filter((id) => {
       const x = view(c, id);
       return isAlive(x) && !x.death.dead;
@@ -1134,7 +1200,6 @@ const HANDLERS: Handlers = {
     const rolls = who.map((x) => rollInitiative(c, x));
     const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
     scene(c, { type: 'combat.started', rolls, order, surprised: sortIds(new Set(surprised)) });
-    timeEffectsForCombat(c);
     startTurnFrom(c, 0, 1);
   },
 
@@ -1147,7 +1212,6 @@ const HANDLERS: Handlers = {
   'combat.end'(c) {
     gmOnly(c);
     inMode(c, 'combat');
-    untimeEffects(c);
     scene(c, { type: 'combat.ended' });
   },
 
@@ -1158,7 +1222,7 @@ const HANDLERS: Handlers = {
       combatMove(c, who.id, i.path, []);
       return;
     }
-    // Free movement: no turn order, no speed limit; walls and creatures still block.
+    /* Free movement: no turn order, no speed limit; walls and creatures still block. */
     noPending(c);
     control(c, who);
     if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
@@ -1230,10 +1294,9 @@ const HANDLERS: Handlers = {
 
   'turn.end'(c, i) {
     const who = acting(c, i.creatureId);
-    // End-of-turn saves against effects holding this creature (Hold Person).
-    for (const fx of [...c.w.scene.effects])
-      if (fx.repeatSave && fx.targets.includes(who.id))
-        requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.casterId, { op: 'repeat', effectId: fx.id });
+    /* End-of-turn saves against effects holding this creature (Hold Person). */
+    for (const fx of [...who.effects])
+      if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });
     const cb = c.w.scene.combat!;
     startTurnFrom(c, cb.turnIndex + 1, cb.round);
   },
@@ -1258,18 +1321,34 @@ const HANDLERS: Handlers = {
   },
 
   'effect.end'(c, i) {
-    const fx = effect(c, i.effectId) ?? fail('invalid', 'no such effect');
+    const id = typeof i.effectId === 'string' ? i.effectId : fail('invalid', 'which effect?');
+    const holders = loadedIds(c).filter((x) => vitalsOf(c, x)?.effects.some((fx) => fx.id === id));
+    const caster = loadedIds(c).find((x) => vitalsOf(c, x)?.concentration?.effectId === id);
+    if (!holders.length && !caster) fail('invalid', 'no such effect');
     if (i.targetId !== undefined) {
-      // Freeing one creature (shaking a sleeper awake, a ruling): the GM, for now.
-      if (!fx.targets.includes(i.targetId)) fail('invalid', `${view(c, i.targetId).name} is not affected`);
-      if (c.actor.role !== 'gm') fail('forbidden', 'only the GM can do that');
-      leaveEffect(c, fx.id, i.targetId, 'ended by the GM');
+      /* Freeing one creature (shaking a sleeper awake, a ruling): the GM, for now. */
+      if (!holders.includes(i.targetId)) fail('invalid', 'that creature is not affected');
+      gmOnly(c);
+      loseEffect(c, i.targetId, id, 'ended by the GM');
       return;
     }
-    // Whole effect: the GM, or the caster dropping their own concentration.
-    const caster = creatureOf(c.w, fx.casterId);
-    if (c.actor.role !== 'gm' && !(fx.concentration && caster && controls(c, caster))) fail('forbidden', 'only the GM, or the caster ending their own concentration');
-    endEffect(c, fx.id, c.actor.role === 'gm' ? 'ended by the GM' : 'concentration dropped');
+    if (c.actor.role === 'gm') {
+      endEffect(c, id, 'ended by the GM');
+      return;
+    }
+    /* A caster can drop their own concentration. */
+    const who = caster ? creatureOf(c.w, caster) : null;
+    if (!who || !controls(c, who)) fail('forbidden', 'only the GM, or the caster ending their own concentration');
+    endConcentration(c, who!.id, 'concentration dropped');
+  },
+
+  'time.advance'(c, i) {
+    gmOnly(c);
+    inMode(c, 'free');
+    noPending(c);
+    if (!Number.isInteger(i.seconds) || i.seconds < 1 || i.seconds > 10 * 365 * 86400) fail('invalid', 'seconds must be a whole number from 1');
+    scene(c, { type: 'time.advanced', seconds: i.seconds, clock: c.w.scene.clock + i.seconds, reason: 'gm' });
+    expire(c, null);
   },
 
   heal(c, i) {

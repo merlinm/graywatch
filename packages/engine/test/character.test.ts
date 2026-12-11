@@ -165,7 +165,7 @@ describe('deriveSheet', () => {
     b.abilities = { method: 'standard-array', base: { str: 15, dex: 13, con: 14, int: 12, wis: 10, cha: 8 } };
     const r = deriveSheet(b);
     expect(r.errors).toEqual([]);
-    // Int 12 + 1 (high elf) = 13, +1; proficiency +2.
+    /* Int 12 + 1 (high elf) = 13, +1; proficiency +2. */
     expect(r.sheet.spellcasting).toEqual({ ability: 'int', saveDc: 11, attackBonus: 3, casterLevel: 1, spells: ['srd51:spell:fire-bolt'], slots: Array(10).fill(0) });
     expect(deriveSheet(dwarfFighter()).sheet.spellcasting).toBeNull();
   });
@@ -221,7 +221,7 @@ describe('character stream', () => {
   it('rolls once, assigns rolled scores, finalizes and joins a campaign', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });
-    // Six sets of 4d6: totals 15, 14, 13, 12, 10, 8 after dropping the lowest die.
+    /* Six sets of 4d6: totals 15, 14, 13, 12, 10, 8 after dropping the lowest die. */
     const rolls = [6, 5, 4, 1, 5, 5, 4, 2, 6, 4, 3, 1, 4, 4, 4, 1, 3, 3, 4, 2, 2, 3, 3, 1];
     const rolled = c.do({ type: 'character.rollAbilities' }, { rolls }) as CharacterEvent[];
     expect(rolled[0]).toMatchObject({ type: 'abilities.rolled' });
@@ -273,7 +273,7 @@ describe('character stream', () => {
     t.do(place);
     t.start([10]);
     expect(t.c('ch-1')).toMatchObject({ ac: 19, hp: 14, speedFt: 25, initiative: 11, resist: ['poison'], controller: OWNER.userId });
-    expect(t.types(t.do({ type: 'turn.end', creatureId: 'ch-1' }, [], GM))).toEqual(['turn.started']);
+    expect(t.types(t.do({ type: 'turn.end', creatureId: 'ch-1' }, [], GM))).toEqual(['time.advanced', 'turn.started']);
     expect(t.w.characters['ch-1']!.sceneId).toBe('sc-1');
   });
 

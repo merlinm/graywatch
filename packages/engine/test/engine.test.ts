@@ -113,7 +113,10 @@ describe('combat is a mode of the scene', () => {
     expect(ev(events, 'damage.dealt')).toMatchObject({ total: 9, hpBefore: 7, hpAfter: 0 });
     expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('no_attacks_left');
     const next = t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
-    expect(next.map((r) => r.event)).toEqual([{ type: 'turn.started', creatureId: 'ana', round: 2, turnIndex: 0 }]);
+    expect(next.map((r) => r.event)).toEqual([
+      { type: 'time.advanced', seconds: 6, clock: 6, reason: 'round' },
+      { type: 'turn.started', creatureId: 'ana', round: 2, turnIndex: 0 },
+    ]);
   });
 
   it('a creature arriving mid-fight rolls initiative and slots in without changing whose turn it is', () => {
@@ -161,6 +164,7 @@ describe('combat is a mode of the scene', () => {
     expect(next.map((r) => r.event)).toEqual([
       { type: 'turn.started', creatureId: 'g', round: 1, turnIndex: 1 },
       { type: 'surprise.ended', creatureId: 'g' },
+      { type: 'time.advanced', seconds: 6, clock: 6, reason: 'round' },
       { type: 'turn.started', creatureId: 'ana', round: 2, turnIndex: 0 },
     ]);
     expect(t.c('g').surprised).toBe(false);
@@ -304,7 +308,7 @@ describe('reactions: pause and ask, or standing orders', () => {
   it('a provoking move halts where it leaves reach and waits for the answer', () => {
     const t = duel({ settings: { settings: { reactionTimeoutSec: 30 } } });
     const move = t.do({ type: 'move', creatureId: 'ana', path: [sq(1, 1), sq(1, 2)] }, [], ana);
-    // Reach reaches 2.5 ft past touching, so Ana gets 2 ft west before she leaves it.
+    /* Reach reaches 2.5 ft past touching, so Ana gets 2 ft west before she leaves it. */
     expect(t.types(move)).toEqual(['moved', 'reaction.pending']);
     expect(ev(move, 'moved')).toMatchObject({ path: [{ x: 10, y: 7 }], costFt: 2 });
     expect(t.c('ana').pos).toEqual({ x: 10, y: 7 });
@@ -312,7 +316,7 @@ describe('reactions: pause and ask, or standing orders', () => {
 
     expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('reaction_pending');
     expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('reaction_pending');
-    // The goblin is GM-controlled: Alice can't answer for it.
+    /* The goblin is GM-controlled: Alice can't answer for it. */
     const id = t.w.scene.pending!.id;
     expect(t.refuse({ type: 'reaction.respond', reactionId: id, creatureId: 'g', take: true }, ana)).toBe('forbidden');
 
@@ -400,7 +404,7 @@ describe('dropping to 0 hit points', () => {
     expect(ev(save, 'death.save')).toMatchObject({ cause: 'roll', successes: 1, failures: 0 });
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
 
-    // Unconscious and adjacent: advantage, and any hit is a critical hit (two failures).
+    /* Unconscious and adjacent: advantage, and any hit is a critical hit (two failures). */
     const crit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [4, 14, 1, 1]);
     expect(ev(crit, 'attack.rolled').outcome).toBe('crit');
     expect(ev(crit, 'death.save')).toMatchObject({ cause: 'damage', failures: 2 });

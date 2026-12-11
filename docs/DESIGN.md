@@ -211,20 +211,43 @@ and a list of steps built from a few primitives:
   except that Fireball flows around corners. A cone is as wide as it is long
   and leaves out the caster. The client can preview any area with the same
   `spellArea` function.
-- **Lasting effects** (`ActiveEffect` on the scene) name their caster, the
-  creatures they hold, the conditions they impose, dice they add to rolls
-  (Bless), an end-of-turn repeat save (Hold Person), and whether damage ends
-  them (Sleep). A condition an effect imposes is removed when the creature
-  is freed, unless another effect still imposes it or the creature is at
-  0 HP.
-- **Concentration:** one effect at a time; casting another concentration
-  spell ends the first. Damage calls for a Con save (DC 10 or half the
-  damage); dropping to 0 HP or becoming incapacitated ends it at once. The
-  caster can drop it (`effect.end`).
-- **Duration:** in combat an effect ends as the caster's turn starts, the
-  right number of rounds later (1 minute is 10 rounds). Outside combat time
-  is the GM's: the effect keeps its remaining rounds until combat starts (its
-  clock starts then) or the GM ends it.
+- **Lasting effects belong to the creature they affect.** Each target holds
+  its own copy (`CreatureEffect` in its vitals: a character's on its own
+  stream, a monster's on the scene with the monster), naming the caster, the
+  conditions it imposes, dice it adds to rolls (Bless), an end-of-turn repeat
+  save (Hold Person), whether damage ends it (Sleep) and when it runs out. An
+  effect id is `<scene id>/<scene version>` of the command that made it. A
+  character keeps its effects when it leaves a scene, and Mage Armor (when it
+  comes) lasts between scenes. A condition an effect imposes is removed when
+  the effect goes, unless another effect still imposes it or the creature is
+  at 0 HP. Events: `effect.gained`, `effect.lost`.
+- **Concentration belongs to the caster** (`Concentration` in its vitals):
+  the effect, and references (`{id, sceneId}`; `sceneId` set for monsters)
+  to everyone holding it. One at a time; casting another concentration spell
+  ends the first. Damage calls for a Con save (DC 10 or half the damage);
+  dropping to 0 HP, becoming incapacitated or leaving the scene ends it at
+  once. The caster can drop it (`effect.end`). When it ends, every holder
+  loses the effect in the same command, on their own streams; when the last
+  holder is freed, it ends. Events: `concentration.started`,
+  `concentration.changed`, `concentration.ended`.
+- **Linked characters.** A caster and the creatures their effect holds can be
+  on different scenes (a blessed character walks on). The engine finds the
+  characters elsewhere that a scene's effects link to it
+  (`linkedCharacterIds`, following links through characters already loaded)
+  and the server loads and locks them with the scene's own: scene first,
+  then characters by id. The links are read once without locks, then checked
+  again under lock; a link that appeared in between is locked too, and a
+  deadlock that this can cause is retried. A command can reach any loaded
+  character; the events go to that character's stream in the same
+  transaction.
+- **The clock.** Each scene has a clock in seconds of game time, started from
+  the campaign's clock when the scene is made; the campaign's clock is the
+  furthest any of its scenes has got to. A combat round adds 6 s
+  (`time.advanced`, reason `round`); outside combat the GM lets time pass
+  (`time.advance`, free mode only). An effect runs out at `endsAt` on the
+  clock: in combat as its caster's turn starts, so a one-minute spell lasts
+  ten full rounds (at once at a round's start if the caster has no turn);
+  when the GM lets time pass, everything due runs out together.
 - **Saving throws** follow the campaign's `saveRolls`: `auto` (the server
   rolls at once), `player` (a prompt; the player presses roll and the server
   rolls the die then; the campaign default) or `entered` (the player types in
@@ -377,11 +400,12 @@ Settled with the project owner (2026-12-11):
 | GM undo | undo within the current turn, plus GM edits of most values |
 | Sign-in | external SSO (OpenID Connect), Google first |
 | Hosting | GCP, later |
-| Next engine work | spell effects |
+| Next engine work | spellcasting classes, level-up and rests |
 | Saving throws | who rolls player characters' saves is a campaign setting: server, player presses roll (default), or player enters a real die |
 | Area spells | the caster gives a point or a direction; the engine finds who is caught (any part of the base); walls block |
 | Spell resources | spell slots only; components are left to the GM |
-| Durations | tick at the start or end of a named creature's turn; 1 minute = 10 rounds in combat |
+| Durations | a game clock in seconds per scene, from the campaign's; a round is 6 s; effects end at a clock time, in combat as the caster's turn starts; the GM advances time outside combat |
+| Where effects live | on the creature they affect (its own stream); concentration on the caster, ending every holder's copy at once |
 | Maps | convert an image to a grid of enterable and non-enterable cells; up to 3 stacked layers on one map (bridge over a passage, balcony over a hall) joined by ramps, stairs and ladders; separate floors and elevations are separate maps or map areas, joined by transitions |
 | Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
@@ -442,9 +466,7 @@ code. Where it comes from matters:
    window); milestone level grants; the level-up step
    (features, subclass, ability score increases, HP by campaign setting);
    multiclass prerequisites and proficiencies; short and long rests (which
-   restore slots).
-   (features, subclass, ability score increases, HP by campaign setting);
-   multiclass prerequisites and proficiencies; short and long rests.
+   restore slots and take time on the clock).
 7. **Real-time server:** WebSocket gateway on top of the submit functions and
    `LISTEN`; Google sign-in; per-player redaction (hidden tokens, GM notes,
    descriptive monster HP); a timer that closes expired reaction windows and save prompts.
@@ -458,11 +480,12 @@ code. Where it comes from matters:
 
 ## Open questions
 
-- Effects stay with the scene: a character who leaves a scene is freed from
-  its effects. Effects that follow a character between scenes (curses, long
-  buffs) need a home on the character stream.
-- A dead creature stays in the effects that held it until they end; it does
-  no harm, but the client may want to hide it.
+- Scenes keep separate clocks, so a character can be in two scenes' time.
+  For now the campaign clock is the furthest any scene has reached and new
+  scenes start there; how (and whether) to keep scenes in step, and what a
+  character's effects do when it walks into a scene that is behind, is open.
+- A dead creature keeps the effects that held it until they end; it does no
+  harm, but the client may want to hide it.
 - Death saves are still rolled by the server; they could follow `saveRolls`
   too.
 - Shaking a sleeper awake is a GM action (`effect.end` with a target) for

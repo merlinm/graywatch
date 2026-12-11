@@ -14,6 +14,7 @@ import {
   replayCharacter,
   replayScene,
   sceneCharacterIds,
+  linkedCharacterIds,
   type CampaignContext,
   type CampaignRules,
   type CharacterEvent,
@@ -73,18 +74,26 @@ type Db = pg.Pool | pg.PoolClient;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const coded = (message: string, code: string) => Object.assign(new Error(message), { code });
 
+/*
+ * Runs fn in one transaction. A deadlock (two scenes linked by effects can
+ * lock the same characters in different order, rarely) rolls back and runs
+ * again: fn reads everything it uses inside the transaction, so a rerun is
+ * safe.
+ */
 export async function tx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('begin');
-    const out = await fn(client);
-    await client.query('commit');
-    return out;
-  } catch (err) {
-    await client.query('rollback').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
+  for (let attempt = 1; ; attempt++) {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const out = await fn(client);
+      await client.query('commit');
+      return out;
+    } catch (err) {
+      await client.query('rollback').catch(() => {});
+      if ((err as { code?: string }).code !== '40P01' || attempt >= 3) throw err;
+    } finally {
+      client.release();
+    }
   }
 }
 
@@ -227,27 +236,16 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput): Promise<SubmitRes
   const role = await roleOf(c, row.campaign_id, input.userId);
   if (!role) return refuse(c, x, 'forbidden', 'not a member of this campaign');
 
-  // Load and lock the characters the intent can touch: everyone on the
-  // scene, plus a character being placed. Always after the scene, by id.
-  const ids = new Set(sceneCharacterIds(row.state));
-  const placing = input.intent?.type === 'token.place' ? input.intent.characterId : undefined;
-  if (typeof placing === 'string' && UUID.test(placing)) ids.add(placing);
-  const chars = ids.size
-    ? (
-        await c.query<{ id: string; state: CharacterState; last_seq: string }>(
-          'select id, state, last_seq from characters where id = any($1::uuid[]) order by id for update',
-          [[...ids]],
-        )
-      ).rows
-    : [];
+  const chars = await lockCharacters(c, row.state, input.intent);
   const mapId = input.intent?.type === 'scene.create' ? input.intent.mapId : row.state.map.id;
   const map = typeof mapId === 'string' && UUID.test(mapId) ? await loadMap(c, mapId) : null;
   const world: World = { scene: row.state, characters: Object.fromEntries(chars.map((r) => [r.id, r.state])), map };
 
-  let create: { campaignId: string; settings: { reactionTimeoutSec: number | null; saveRolls: CampaignRules['saveRolls'] } } | undefined;
+  let create: { campaignId: string; settings: { reactionTimeoutSec: number | null; saveRolls: CampaignRules['saveRolls'] }; clock: number } | undefined;
   if (input.intent?.type === 'scene.create') {
     const rules = (await campaignRules(c, row.campaign_id)) ?? DEFAULT_RULES;
-    create = { campaignId: row.campaign_id, settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls } };
+    const clock = Number((await c.query<{ clock: string }>('select clock from campaigns where id = $1', [row.campaign_id])).rows[0]?.clock ?? 0);
+    create = { campaignId: row.campaign_id, settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls }, clock };
   }
 
   const result = decideScene(world, input.intent, {
@@ -263,6 +261,9 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput): Promise<SubmitRes
   const stored = await commit(c, x, result.events, bases);
 
   await saveScene(c, input.sceneId, result.world);
+  /* The campaign's clock is the furthest any of its scenes has got to. */
+  if (result.events.some((r) => r.event.type === 'time.advanced'))
+    await c.query('update campaigns set clock = greatest(clock, $2) where id = $1', [row.campaign_id, result.world.scene.clock]);
   const touched = new Set(result.events.filter((r) => r.stream === 'character').map((r) => r.id));
   for (const id of touched) {
     const events = result.events.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
@@ -271,13 +272,49 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput): Promise<SubmitRes
   return { ok: true, events: stored, replayed: false };
 }
 
+type CharRow = { id: string; state: CharacterState; last_seq: string };
+
+/*
+ * Loads and locks the characters an intent on this scene can touch: everyone
+ * on it, a character being placed, and characters elsewhere linked to it by
+ * an effect (linkedCharacterIds). The scene is already locked; characters
+ * are locked after it, in id order. Links are found from a plain read first
+ * and checked again under lock: one that appeared in between is locked too,
+ * out of order, which can deadlock (tx retries).
+ */
+async function lockCharacters(c: pg.PoolClient, s: SceneState, intent: SceneIntent | undefined): Promise<CharRow[]> {
+  const base = new Set(sceneCharacterIds(s));
+  const placing = intent?.type === 'token.place' ? intent.characterId : undefined;
+  if (typeof placing === 'string' && UUID.test(placing)) base.add(placing);
+
+  const read = async (ids: string[], lock: boolean) =>
+    ids.length
+      ? (await c.query<CharRow>(`select id, state, last_seq from characters where id = any($1::uuid[]) order by id${lock ? ' for update' : ''}`, [ids])).rows
+      : [];
+  const closure = async (rows: CharRow[], lock: boolean) => {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const tried = new Set(byId.keys());
+    for (;;) {
+      const states = Object.fromEntries([...byId].map(([id, r]) => [id, r.state]));
+      const more = linkedCharacterIds(s, states).filter((id) => !tried.has(id) && UUID.test(id));
+      if (!more.length) return [...byId.values()];
+      for (const id of more) tried.add(id);
+      for (const r of await read(more, lock)) byId.set(r.id, r);
+    }
+  };
+
+  const guess = (await closure(await read([...base], false), false)).map((r) => r.id);
+  const locked = await read([...new Set([...base, ...guess])].sort(), true);
+  return (await closure(locked, true)).sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
 async function saveScene(c: pg.PoolClient, id: string, w: World) {
   const s = w.scene;
   await c.query(
     `update scenes set state = $2, last_seq = $3, status = $4, mode = $5, locked = $6, round = $7, name = $8, engine_version = $9, updated_at = now() where id = $1`,
     [id, JSON.stringify(s), s.version, s.status, s.mode, s.locked, s.combat?.round ?? 0, s.name || 'Scene', ENGINE_VERSION],
   );
-  // Small per scene, so rewrite it whole.
+  /* Small per scene, so rewrite it whole. */
   await c.query('delete from scene_tokens where scene_id = $1', [id]);
   const rows = Object.values(boardOf(w).creatures).map((x) => ({
     id: x.id,
@@ -322,7 +359,7 @@ export async function loadMap(db: Db, id: string): Promise<GridMap | null> {
   const hit = mapCache.get(id);
   if (hit) {
     mapCache.delete(id);
-    mapCache.set(id, hit); // most recently used last
+    mapCache.set(id, hit); /* most recently used last */
     return hit;
   }
   const r = (await db.query<{ width: number; height: number; terrain: string }>('select width, height, terrain from map_versions where id = $1', [id])).rows[0];
@@ -412,7 +449,7 @@ async function characterInTx(c: pg.PoolClient, input: CharacterInput): Promise<S
   const prior = await priorOutcome(c, x);
   if (prior) return prior;
 
-  // The campaign context is looked up here, never taken from the client.
+  /* The campaign context is looked up here, never taken from the client. */
   let campaign: CampaignContext | undefined;
   const campaignId = input.intent?.type === 'character.attach' ? input.intent.campaignId : row.state.campaign?.id;
   if (campaignId && typeof campaignId === 'string') {

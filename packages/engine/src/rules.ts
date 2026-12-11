@@ -46,7 +46,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (a.id === t.id) throw new RuleError('invalid', 'cannot attack yourself');
   if (!isAlive(t)) throw new RuleError('target_dead', `${t.name} is dead`);
   if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
-  // A spell attack is built by the caller; weapon and natural attacks come from the creature.
+  /* A spell attack is built by the caller; weapon and natural attacks come from the creature. */
   const attack = typeof attackId === 'string' ? a.attacks.find((x) => x.id === attackId) : attackId;
   if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${String(attackId)}"`);
 
