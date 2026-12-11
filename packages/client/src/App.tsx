@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/campaign/N, #/invite/CODE, #/scene/C/S. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/invite/CODE, #/scene/C/S. */
 
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
@@ -6,6 +6,7 @@ import { CampaignPage, InvitePage } from './campaign/CampaignPage';
 import { CharacterPage } from './character/CharacterPage';
 import { Home } from './home/Home';
 import { ScenePage } from './scene/ScenePage';
+import { CharacterSheetPage } from './character/CharacterSheetPage';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -40,6 +41,8 @@ export function App() {
 
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
   if (scene) return <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />;
+  const fullSheet = /^#\/character\/(\d+)\/sheet$/.exec(hash);
+  if (fullSheet) return <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />;
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);

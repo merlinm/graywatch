@@ -323,6 +323,9 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
         <span className="muted">
           Level {sheet.level} {nameOf(sheet.race)} {nameOf(sheet.classId)}
         </span>
+        <a className="button primary" href={`#/character/${view.characterId}/sheet`}>
+          Open character sheet
+        </a>
       </div>
       {error && <p className="error">{error}</p>}
       <div className="editor-grid">

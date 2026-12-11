@@ -60,6 +60,11 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
       <div className="sheet-head">
         <h2>{c.name}</h2>
         <div className="muted">{subtitle}</div>
+        {character && canAct && !gm && (
+          <a className="sheet-full" href={`#/character/${character.id}/sheet`} target="_blank" rel="noreferrer" title="The whole sheet, in a new tab">
+            Full sheet ↗
+          </a>
+        )}
       </div>
 
       <div className="vitals">

@@ -602,6 +602,27 @@ Settled with the project owner (2026-12-11); colours come later.
   picture, picture for all like it, copy, remove from map; on an empty
   spot, paste. Delete removes the selected token after asking.
 
+## The character sheet page
+
+- **`#/character/N/sheet`**, opened from the character's page ("Open
+  character sheet") and, for a player, from their sheet on the map ("Full
+  sheet", in a new tab). For the character's owner; a draft has no sheet.
+- **Fitted to the screen**: a banner (name, lineage, class, background,
+  alignment; medallions for hit points with a ring, AC, initiative, speed,
+  proficiency, hit dice, passive Perception) over six parchment panels that
+  each scroll inside themselves: abilities and skills; actions (attacks,
+  the standard actions, bonus actions, reactions, features with uses);
+  spells (ability, save DC, attack bonus, slots, spells by level); features
+  and feats; inventory (worn armour marked, weapon and armour details);
+  story and proficiencies. Below about 1150 × 640 px the panels stack and
+  the page scrolls.
+- **Tags say where a thing is played**: "on the map" (the engine runs it)
+  or "with the GM" (settled at the table). The standard actions' texts are
+  Graywatch's own short summaries.
+- It reads the sheet frozen at finalize or level-up and the live hit
+  points, hit dice and slots; it changes nothing (edits stay on the
+  character's page).
+
 ## Map views
 
 - **Each viewer picks how the map looks** (kept in their browser):

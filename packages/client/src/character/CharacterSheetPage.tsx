@@ -1,0 +1,472 @@
+/*
+ * The character sheet as a page of its own, fitted to the screen: a banner
+ * with the vitals, then panels for abilities and skills, actions, spells,
+ * features and feats, inventory, and the character's story. Each panel
+ * scrolls inside itself, so the page never does (on a large enough screen).
+ * It reads the sheet frozen at finalize or level-up, and the live hit
+ * points, hit dice and spell slots.
+ */
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ABILITIES, SRD_CONTENT, spell, type Ability, type CharacterSheet, type SpellDef } from '@graywatch/engine';
+import { ApiError, api, type CharacterView, type Me } from '../api';
+import { nameOf } from '../home/Home';
+
+const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const words = (id: string) => id.replace(/^[\w-]+:\w+:/, '').replace(/-/g, ' ');
+const label = (id: string) =>
+  SRD_CONTENT.skills.find((s) => s.id === id)?.name ??
+  SRD_CONTENT.languages.find((s) => s.id === id)?.name ??
+  SRD_CONTENT.tools.find((s) => s.id === id)?.name ??
+  SRD_CONTENT.weapons.find((s) => s.id === id)?.name ??
+  words(id);
+const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+const range = (s: SpellDef) => (typeof s.rangeFt === 'number' ? `${s.rangeFt} ft` : s.rangeFt);
+const duration = (s: SpellDef) =>
+  s.durationRounds === null ? 'instant' : s.durationRounds >= 10 ? `${Math.round(s.durationRounds / 10)} min` : `${s.durationRounds} rounds`;
+
+/** The actions anyone can take in combat; "map" ones are played on the map, the rest are settled with the GM. */
+const STANDARD_ACTIONS: { name: string; text: string; map: boolean; needs?: 'spells' }[] = [
+  { name: 'Attack', text: 'Make a weapon attack, or more than one if a feature says so.', map: true },
+  { name: 'Cast a Spell', text: 'Cast a spell whose casting time is one action.', map: true, needs: 'spells' },
+  { name: 'Dash', text: 'Gain extra movement equal to your speed for this turn.', map: true },
+  { name: 'Disengage', text: 'Your movement provokes no opportunity attacks for the rest of the turn.', map: true },
+  { name: 'Dodge', text: 'Until your next turn, attacks against you that you can see have disadvantage, and your Dexterity saves have advantage.', map: true },
+  { name: 'Help', text: 'Give an ally advantage on their next check, or on their next attack against a creature within 5 ft of you.', map: false },
+  { name: 'Hide', text: 'Try to hide, with a Dexterity (Stealth) check.', map: false },
+  { name: 'Ready', text: 'Pick a trigger and an action; when the trigger happens, take the action as your reaction.', map: false },
+  { name: 'Search', text: 'Look for something, with a Wisdom (Perception) or Intelligence (Investigation) check.', map: false },
+  { name: 'Use an Object', text: 'Use an object that takes an action, or handle a second object this turn.', map: false },
+];
+
+function Panel({ title, className, children }: { title: string; className: string; children: React.ReactNode }) {
+  return (
+    <section className={`cs-panel ${className}`} aria-label={title}>
+      <h2 className="cs-title">
+        <span>{title}</span>
+      </h2>
+      <div className="cs-body">{children}</div>
+    </section>
+  );
+}
+
+const Tag = ({ map }: { map: boolean }) => (
+  <span className={`cs-tag ${map ? 'map' : 'table'}`} title={map ? 'Played on the map' : 'Settled at the table with the GM'}>
+    {map ? 'on the map' : 'with the GM'}
+  </span>
+);
+
+export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: number }) {
+  const [view, setView] = useState<CharacterView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setView(await api<CharacterView>('GET', `/characters/${characterId}`));
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 404 ? 'No such character, or it is not yours.' : (err as Error).message);
+    }
+  }, [characterId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!view)
+    return (
+      <div className="cs-page cs-message">
+        <p>{error ?? 'Opening the sheet…'}</p>
+        {error && <a href="#/">Home</a>}
+      </div>
+    );
+  const sheet = view.state.sheet;
+  if (!sheet)
+    return (
+      <div className="cs-page cs-message">
+        <p>This character is not finished yet, so it has no sheet.</p>
+        <a href={`#/character/${characterId}`}>Back to making it</a>
+      </div>
+    );
+  return <Sheet me={me} view={view} sheet={sheet} characterId={characterId} />;
+}
+
+function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number }) {
+  const st = view.state;
+  const live = st.live;
+  const details = st.build.details;
+  const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spell(id)).filter((s): s is SpellDef => !!s), [sheet]);
+  const byLevel = useMemo(() => {
+    const m = new Map<number, SpellDef[]>();
+    for (const s of [...spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))) m.set(s.level, [...(m.get(s.level) ?? []), s]);
+    return [...m.entries()];
+  }, [spells]);
+  const slotLevels = (sheet.spellcasting?.slots ?? []).map((n, l) => [l, n] as const).filter(([l, n]) => l > 0 && n > 0);
+  const bonusSpells = spells.filter((s) => s.castingTime === 'bonus');
+  /* Features whose text says how they are used: "Bonus action, …" or "Reaction: …". */
+  const bonusFeatures = sheet.features.filter((f) => /^bonus action\b/i.test(f.summary));
+  const reactionFeatures = sheet.features.filter((f) => /^reaction\b/i.test(f.summary));
+  const usable = sheet.features.filter((f) => f.uses);
+  /* Features grouped by where they come from; race and subrace are one lineage. */
+  const group = (source: string) => {
+    const g = source.split('/')[0]!.replace(/@.*/, '');
+    return g === 'subrace' ? 'race' : g;
+  };
+  const sources = [...new Set(sheet.features.map((f) => group(f.source)))];
+  const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
+  const scene = st.sceneId ? st.sceneId.split('.') : null;
+  const hpFrac = live ? Math.max(0, Math.min(1, live.hp / sheet.maxHp)) : 1;
+
+  return (
+    <div className="cs-page">
+      <header className="cs-banner">
+        <nav className="cs-nav">
+          <a href="#/">Home</a>
+          <a href={`#/character/${characterId}`}>Edit & level up</a>
+          {view.campaign && <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>}
+          {scene && <a href={`#/scene/${scene[0]}/${scene[1]}`}>To the table</a>}
+        </nav>
+        <div className="cs-identity">
+          <h1>{sheet.name}</h1>
+          <div className="cs-lineage">
+            Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {nameOf(sheet.classId)}
+            {sheet.backgroundName && <> · {sheet.backgroundName}</>}
+            {details.alignment && <> · {details.alignment}</>}
+          </div>
+        </div>
+        <div className="cs-medals">
+          <div className="cs-medal hp" title={live ? `${live.hp} of ${sheet.maxHp} hit points` : `${sheet.maxHp} hit points`}>
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <circle cx="18" cy="18" r="15.5" className="track" />
+              <circle cx="18" cy="18" r="15.5" className="fill" strokeDasharray={`${hpFrac * 97.4} 97.4`} />
+            </svg>
+            <b>
+              {live ? live.hp : sheet.maxHp}
+              <small>/{sheet.maxHp}</small>
+            </b>
+            <span>Hit points{live?.tempHp ? ` +${live.tempHp}` : ''}</span>
+          </div>
+          <div className="cs-medal shield" title={sheet.ac.breakdown}>
+            <b>{sheet.ac.value}</b>
+            <span>Armor class</span>
+          </div>
+          <div className="cs-medal">
+            <b>{fmt(sheet.initiative)}</b>
+            <span>Initiative</span>
+          </div>
+          <div className="cs-medal">
+            <b>{sheet.speedFt}</b>
+            <span>Speed ft</span>
+          </div>
+          <div className="cs-medal">
+            <b>{fmt(sheet.profBonus)}</b>
+            <span>Proficiency</span>
+          </div>
+          <div className="cs-medal" title={`Hit dice: d${sheet.hitDie}`}>
+            <b>
+              {live ? live.hitDice : sheet.level}
+              <small>d{sheet.hitDie}</small>
+            </b>
+            <span>Hit dice</span>
+          </div>
+          <div className="cs-medal">
+            <b>{sheet.passivePerception}</b>
+            <span>Passive Perc.</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="cs-grid">
+        <Panel title="Abilities & Skills" className="cs-abilities">
+          <div className="cs-scores">
+            {ABILITIES.map((a) => (
+              <div key={a} className="cs-score" title={ABILITY_NAME[a]}>
+                <span className="cs-score-name">{ABILITY_NAME[a]}</span>
+                <b>{fmt(sheet.mods[a])}</b>
+                <span className="cs-score-raw">{sheet.abilities[a]}</span>
+                <span className={`cs-save ${sheet.saveProfs.includes(a) ? 'prof' : ''}`}>
+                  <i /> save {fmt(sheet.saves[a])}
+                </span>
+              </div>
+            ))}
+          </div>
+          <ul className="cs-skills">
+            {skills.map(([id, s]) => (
+              <li key={id} className={s.proficient ? 'prof' : ''}>
+                <i className={s.expertise ? 'expert' : s.proficient ? 'on' : ''} />
+                <span>{label(id)}</span>
+                <small>{s.ability.toUpperCase()}</small>
+                <b>{fmt(s.bonus)}</b>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel title="Actions" className="cs-actions">
+          <h3>Attacks{(sheet.attacksPerAction ?? 1) > 1 ? ` · ${sheet.attacksPerAction} per Attack action` : ''}</h3>
+          <ul className="cs-list">
+            {sheet.attacks.map((a) => (
+              <li key={a.id}>
+                <div className="cs-row">
+                  <b>{a.name}</b>
+                  <span className="cs-hit">{fmt(a.toHit)}</span>
+                </div>
+                <div className="cs-sub">
+                  {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
+                  {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
+                </div>
+              </li>
+            ))}
+            {sheet.attacks.length === 0 && <li className="cs-none">No attacks.</li>}
+          </ul>
+          <h3>Actions</h3>
+          <ul className="cs-list">
+            {STANDARD_ACTIONS.filter((x) => x.needs !== 'spells' || spells.length > 0).map((x) => (
+              <li key={x.name}>
+                <div className="cs-row">
+                  <b>{x.name}</b>
+                  <Tag map={x.map} />
+                </div>
+                <div className="cs-sub">{x.text}</div>
+              </li>
+            ))}
+          </ul>
+          {bonusSpells.length + bonusFeatures.length > 0 && (
+            <>
+              <h3>Bonus actions</h3>
+              <ul className="cs-list">
+                {bonusFeatures.map((f) => (
+                  <li key={f.id}>
+                    <div className="cs-row">
+                      <b>{f.name}</b>
+                      <Tag map={f.automated} />
+                    </div>
+                    <div className="cs-sub">{f.summary}</div>
+                  </li>
+                ))}
+                {bonusSpells.map((s) => (
+                  <li key={s.id}>
+                    <div className="cs-row">
+                      <b>{s.name}</b>
+                      <Tag map />
+                    </div>
+                    <div className="cs-sub">Cast as a bonus action. {s.summary}</div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <h3>Reactions</h3>
+          <ul className="cs-list">
+            <li>
+              <div className="cs-row">
+                <b>Opportunity attack</b>
+                <Tag map />
+              </div>
+              <div className="cs-sub">When a creature you can see leaves your reach, make one melee attack against it.</div>
+            </li>
+            {reactionFeatures.map((f) => (
+              <li key={f.id}>
+                <div className="cs-row">
+                  <b>{f.name}</b>
+                  <Tag map={f.automated} />
+                </div>
+                <div className="cs-sub">{f.summary}</div>
+              </li>
+            ))}
+          </ul>
+          {usable.length > 0 && (
+            <>
+              <h3>Features you spend</h3>
+              <ul className="cs-list">
+                {usable.map((f) => (
+                  <li key={f.id}>
+                    <div className="cs-row">
+                      <b>{f.name}</b>
+                      <span className="cs-uses" title={`${f.uses!.max} per ${f.uses!.per} rest`}>
+                        {Array.from({ length: f.uses!.max }, (_, i) => (
+                          <i key={i} />
+                        ))}
+                        <small>/{f.uses!.per} rest</small>
+                      </span>
+                    </div>
+                    <div className="cs-sub">{f.summary}</div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Panel>
+
+        <Panel title="Spells" className="cs-spells">
+          {!sheet.spellcasting || spells.length === 0 ? (
+            <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
+          ) : (
+            <>
+              <div className="cs-casting">
+                <div>
+                  <b>{ABILITY_NAME[sheet.spellcasting.ability]}</b>
+                  <span>ability</span>
+                </div>
+                <div>
+                  <b>{sheet.spellcasting.saveDc}</b>
+                  <span>save DC</span>
+                </div>
+                <div>
+                  <b>{fmt(sheet.spellcasting.attackBonus)}</b>
+                  <span>spell attack</span>
+                </div>
+              </div>
+              {slotLevels.length > 0 && (
+                <div className="cs-slots">
+                  {slotLevels.map(([l, n]) => {
+                    const used = live?.slotsUsed[l] ?? 0;
+                    return (
+                      <span key={l} title={`${n - used} of ${n} ${ordinal(l)}-level slots left`}>
+                        {ordinal(l)}{' '}
+                        {Array.from({ length: n }, (_, i) => (
+                          <i key={i} className={i < n - used ? 'full' : ''} />
+                        ))}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {byLevel.map(([lvl, list]) => (
+                <div key={lvl}>
+                  <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
+                  <ul className="cs-list">
+                    {list.map((s) => (
+                      <li key={s.id}>
+                        <div className="cs-row">
+                          <b>{s.name}</b>
+                          <span className="cs-school">{s.school}</span>
+                        </div>
+                        <div className="cs-meta">
+                          {s.castingTime === 'bonus' ? 'bonus action' : '1 action'} · {range(s)} · {duration(s)}
+                          {s.concentration ? ' · concentration' : ''}
+                        </div>
+                        <div className="cs-sub">{s.summary}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </>
+          )}
+        </Panel>
+
+        <Panel title="Features & Feats" className="cs-features">
+          {sources.map((src) => (
+            <div key={src}>
+              <h3>
+                {src === 'race' || src === 'subrace'
+                  ? 'Lineage'
+                  : src === 'class'
+                    ? nameOf(sheet.classId) || 'Class'
+                    : src === 'background'
+                      ? 'Background'
+                      : words(src)}
+              </h3>
+              <ul className="cs-list">
+                {sheet.features
+                  .filter((f) => group(f.source) === src)
+                  .map((f) => (
+                    <li key={f.id}>
+                      <div className="cs-row">
+                        <b>{f.name}</b>
+                        {!f.automated && (
+                          <span className="cs-tag table" title="Shown on the sheet; the GM rules on it">
+                            with the GM
+                          </span>
+                        )}
+                      </div>
+                      <div className="cs-sub">{f.summary}</div>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+          {sheet.features.length === 0 && <p className="cs-none">No features.</p>}
+          <h3>Feats</h3>
+          <p className="cs-none">None taken.</p>
+        </Panel>
+
+        <Panel title="Inventory" className="cs-inventory">
+          <ul className="cs-list cs-items">
+            {sheet.items.map((i) => {
+              const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
+              const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
+              const worn = !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield));
+              return (
+                <li key={i.id}>
+                  <div className="cs-row">
+                    <b>
+                      {i.name}
+                      {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
+                    </b>
+                    {worn && <span className="cs-tag worn">worn</span>}
+                  </div>
+                  {w && (
+                    <div className="cs-sub">
+                      {w.damage} {w.type}
+                      {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
+                    </div>
+                  )}
+                  {a && (
+                    <div className="cs-sub">
+                      {a.category === 'shield' ? `+${a.base} AC` : `AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`} · {a.category}
+                      {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+            {sheet.items.length === 0 && <li className="cs-none">Nothing carried.</li>}
+          </ul>
+        </Panel>
+
+        <Panel title="Story & Proficiencies" className="cs-story">
+          {details.appearance && (
+            <>
+              <h3>Appearance</h3>
+              <p>{details.appearance}</p>
+            </>
+          )}
+          {details.backstory && (
+            <>
+              <h3>Backstory</h3>
+              <p className="cs-backstory">{details.backstory}</p>
+            </>
+          )}
+          {!details.appearance && !details.backstory && (
+            <p className="cs-none">
+              No story written yet. <a href={`#/character/${characterId}`}>Add appearance and backstory</a>.
+            </p>
+          )}
+          <h3>Proficiencies</h3>
+          <dl className="cs-profs">
+            <dt>Armor</dt>
+            <dd className="cap">{sheet.armorProf.join(', ') || 'none'}</dd>
+            <dt>Weapons</dt>
+            <dd className="cap">{sheet.weaponProf.map(label).join(', ') || 'none'}</dd>
+            <dt>Tools</dt>
+            <dd className="cap">{sheet.tools.map(label).join(', ') || 'none'}</dd>
+            <dt>Languages</dt>
+            <dd className="cap">{sheet.languages.map(label).join(', ') || 'none'}</dd>
+            {sheet.darkvisionFt > 0 && (
+              <>
+                <dt>Senses</dt>
+                <dd>Darkvision {sheet.darkvisionFt} ft</dd>
+              </>
+            )}
+            {sheet.resist.length > 0 && (
+              <>
+                <dt>Resist</dt>
+                <dd>{sheet.resist.join(', ')}</dd>
+              </>
+            )}
+          </dl>
+        </Panel>
+      </main>
+    </div>
+  );
+}
