@@ -1,7 +1,8 @@
 /*
  * A demo table for local testing: a GM and two players, a campaign, a
- * character each, and a crypt scene with goblins and a priest. Runs only on
- * an empty database (no accounts yet).
+ * character each, and two maps with pictures: the crypt hall (goblins and a
+ * priest, where the party stands) and the flooded ossuary (the undead).
+ * Runs only on an empty database (no accounts yet).
  */
 
 import { mapFromRows, monster, monsterInit, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
@@ -17,20 +18,7 @@ import {
   submitSceneIntent,
   type Actor,
 } from './store';
-
-/* Squares are 5 ft: 16 x 10 squares, 80 x 50 ft. */
-const CRYPT = [
-  '################',
-  '#......#.......#',
-  '#......#..,,...#',
-  '#..o...+..,,...#',
-  '#......#.......#',
-  '###/####...o...#',
-  '#..............#',
-  '#..~~~.........#',
-  '#..~~~......o..#',
-  '################',
-];
+import { CRYPT, OSSUARY } from './demoMaps';
 
 const dwarfFighter = (name: string): CharacterBuild => ({
   race: 'srd51:race:dwarf',
@@ -102,7 +90,13 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   const brannoc = await makeCharacter(alice, dwarfFighter('Brannoc'));
   const sylvaine = await makeCharacter(bob, highElfFighter('Sylvaine'));
 
-  const { sceneId } = await createScene(pool, { campaignId, ...gm.actor(), name: 'The crypt hall', map: mapFromRows(CRYPT, { scale: 5 }) });
+  const { sceneId } = await createScene(pool, {
+    campaignId,
+    ...gm.actor(),
+    name: CRYPT.name,
+    map: mapFromRows(CRYPT.rows, { scale: 5 }),
+    background: `builtin/${CRYPT.picture}`,
+  });
   const sq = (x: number, y: number) => ({ x: 5 * x + 2, y: 5 * y + 2 });
   const mob = (kind: string, id: string, name?: string) => monsterInit(monster(kind)!, { id, ...(name ? { name } : {}) });
   const steps: SceneIntent[] = [
@@ -115,5 +109,22 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
     { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(4, 2), hidden: true },
   ];
   for (const intent of steps) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId, intent }), intent.type);
+
+  /* The second map: no party yet, the dead waiting. */
+  const ossuary = await createScene(pool, {
+    campaignId,
+    ...gm.actor(),
+    name: OSSUARY.name,
+    map: mapFromRows(OSSUARY.rows, { scale: 5 }),
+    background: `builtin/${OSSUARY.picture}`,
+  });
+  const undead: SceneIntent[] = [
+    { type: 'token.place', monster: mob('zombie', 'z1'), pos: sq(6, 7) },
+    { type: 'token.place', monster: mob('zombie', 'z2'), pos: sq(13, 9) },
+    { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(3, 2) },
+    { type: 'token.place', monster: mob('skeleton', 'sk2'), pos: sq(16, 3) },
+    { type: 'token.place', monster: mob('zombie', 'z3', 'Drowned keeper'), pos: sq(16, 11), hidden: true },
+  ];
+  for (const intent of undead) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId: ossuary.sceneId, intent }), intent.type);
   return true;
 }
