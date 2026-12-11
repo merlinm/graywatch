@@ -1,0 +1,173 @@
+/* The HTTP and WebSocket gateway, against the seeded demo table. */
+
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { createGateway } from '../src/gateway';
+import { seedDemo } from '../src/seed';
+import { newPool, resetDb } from './db';
+
+const pool = newPool();
+let gateway: ReturnType<typeof createGateway>;
+let base = '';
+
+beforeAll(async () => {
+  await resetDb(pool);
+  expect(await seedDemo(pool)).toBe(true);
+  expect(await seedDemo(pool)).toBe(false);
+  gateway = createGateway({ pool, devSignIn: true });
+  await new Promise<void>((r) => gateway.server.listen(0, '127.0.0.1', r));
+  base = `127.0.0.1:${(gateway.server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  await gateway.close();
+  await pool.end();
+});
+
+/** A browser: keeps its sign-in cookie. */
+class Browser {
+  cookie = '';
+  async call(method: string, path: string, body?: unknown) {
+    const res = await fetch(`http://${base}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', cookie: this.cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) this.cookie = set.split(';')[0]!;
+    return { status: res.status, body: (await res.json()) as any };
+  }
+  async signIn(name: string) {
+    const accounts = (await this.call('GET', '/api/dev/accounts')).body as { accountId: number; displayName: string }[];
+    const a = accounts.find((x) => x.displayName === name)!;
+    expect((await this.call('POST', '/api/dev/signin', { accountId: a.accountId })).status).toBe(200);
+    return a.accountId;
+  }
+  socket(): Promise<{ ws: WebSocket; next: (op: string) => Promise<any> }> {
+    const ws = new WebSocket(`ws://${base}/ws`, { headers: { cookie: this.cookie } });
+    const queue: any[] = [];
+    const waiting: { op: string; resolve: (m: any) => void }[] = [];
+    ws.on('message', (data) => {
+      const m = JSON.parse(String(data));
+      const i = waiting.findIndex((w) => w.op === m.op);
+      if (i >= 0) waiting.splice(i, 1)[0]!.resolve(m);
+      else queue.push(m);
+    });
+    const next = (op: string) =>
+      new Promise<any>((resolve, reject) => {
+        const i = queue.findIndex((m) => m.op === op);
+        if (i >= 0) return resolve(queue.splice(i, 1)[0]);
+        waiting.push({ op, resolve });
+        setTimeout(() => reject(new Error(`no ${op} message`)), 3000);
+      });
+    return new Promise((resolve, reject) => {
+      ws.on('open', () => resolve({ ws, next }));
+      ws.on('error', reject);
+    });
+  }
+}
+
+describe('gateway', () => {
+  it('needs a sign-in, and signs out', async () => {
+    const b = new Browser();
+    expect((await b.call('GET', '/api/me')).status).toBe(401);
+    expect((await b.call('GET', '/api/health')).body).toEqual({ ok: true });
+    await b.signIn('Alice');
+    const me = (await b.call('GET', '/api/me')).body;
+    expect(me.displayName).toBe('Alice');
+    expect(me.campaigns[0].name).toBe('The Sunken Crypt');
+    expect(me.campaigns[0].role).toBe('player');
+    await b.call('POST', '/api/signout');
+    expect((await b.call('GET', '/api/me')).status).toBe(401);
+  });
+
+  it('hides hidden tokens from players, not from the GM', async () => {
+    const gm = new Browser();
+    await gm.signIn('Game Master');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const full = (await gm.call('GET', '/api/scenes/1/1')).body;
+    const seen = (await alice.call('GET', '/api/scenes/1/1')).body;
+    expect(full.role).toBe('gm');
+    expect(full.scene.tokens.sk1).toBeDefined();
+    expect(seen.role).toBe('player');
+    expect(seen.scene.tokens.sk1).toBeUndefined();
+    expect(seen.scene.monsters.sk1).toBeUndefined();
+    expect(seen.scene.tokens.g1).toBeDefined();
+    const gmLog = (await gm.call('GET', '/api/scenes/1/1/events?after=0')).body as { payload: unknown }[];
+    const playerLog = (await alice.call('GET', '/api/scenes/1/1/events?after=0')).body as { payload: unknown }[];
+    expect(JSON.stringify(gmLog)).toContain('"sk1"');
+    expect(JSON.stringify(playerLog)).not.toContain('"sk1"');
+    expect(playerLog.length).toBe(gmLog.length - 1);
+  });
+
+  it('keeps out those who are not in the campaign', async () => {
+    const b = new Browser();
+    const r = await b.call('POST', '/api/dev/signin', { accountId: 999 });
+    expect(r.status).toBe(404);
+  });
+
+  it('takes intents by session and number, and pushes the events', async () => {
+    const gm = new Browser();
+    await gm.signIn('Game Master');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+
+    const { ws, next } = await alice.socket();
+    expect((await next('hello')).op).toBe('hello');
+    ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    await next('watching');
+
+    const s = (await alice.call('POST', '/api/sessions')).body;
+    expect(s.nextIntentNo).toBe(1);
+    const brannoc = (await alice.call('GET', '/api/me')).body.characters[0].characterId as number;
+    const move = {
+      sessionId: s.sessionId,
+      intentNo: 1,
+      target: { campaignId: 1, sceneId: 1 },
+      intent: {
+        type: 'move',
+        creatureId: String(brannoc),
+        path: [
+          { x: 12, y: 32 },
+          { x: 17, y: 32 },
+        ],
+      },
+    };
+    const r = (await alice.call('POST', '/api/intents', move)).body;
+    expect(r.ok).toBe(true);
+    const pushed = await next('events');
+    expect(pushed.stream).toBe('scene');
+    expect(pushed.events.map((e: { type: string }) => e.type)).toContain('moved');
+
+    /* A retry of the same number is answered from the record, with no new events. */
+    const again = (await alice.call('POST', '/api/intents', move)).body;
+    expect(again).toEqual({ ...r, replayed: true });
+    expect((await alice.call('GET', `/api/sessions/${s.sessionId}`)).body.nextIntentNo).toBe(2);
+
+    /* Moving the hidden skeleton reaches the GM's socket, not Alice's. */
+    const g = await gm.socket();
+    g.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    await g.next('watching');
+    const gs = (await gm.call('POST', '/api/sessions')).body;
+    const sneak = {
+      sessionId: gs.sessionId,
+      intentNo: 1,
+      target: { campaignId: 1, sceneId: 1 },
+      intent: { type: 'move', creatureId: 'sk1', path: [{ x: 27, y: 12 }] },
+    };
+    expect((await gm.call('POST', '/api/intents', sneak)).body.ok).toBe(true);
+    expect((await g.next('events')).events.length).toBeGreaterThan(0);
+    expect((await next('events')).events).toEqual([]);
+
+    /* Bob cannot use Alice's session: to him it does not exist. */
+    const bob = new Browser();
+    await bob.signIn('Bob');
+    const theft = await bob.call('POST', '/api/intents', { ...move, intentNo: 2 });
+    expect(theft.status).toBe(404);
+
+    ws.close();
+    g.ws.close();
+  });
+});

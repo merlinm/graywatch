@@ -39,15 +39,21 @@ CREATE TABLE gw.account (
 );
 
 /*
- * A signed-in client. It numbers its intents 1, 2, 3... within the session;
- * (account_id, session_id, intent_no) makes a retry idempotent.
+ * A client of a signed-in account. It numbers its intents 1, 2, 3...
+ * within the session; (account_id, session_id, intent_no) makes a retry
+ * idempotent. A sign-in is a session with a token (only its SHA-256 is
+ * kept); each browser tab then opens a session of its own, without one.
  */
 CREATE TABLE gw.session (
   account_id BIGINT REFERENCES gw.account ON DELETE CASCADE,
   session_id INT,
+  token_hash BYTEA,
   created TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended TIMESTAMPTZ,
   PRIMARY KEY (account_id, session_id)
 );
+CREATE UNIQUE INDEX session_token ON gw.session (token_hash)
+WHERE token_hash IS NOT NULL;
 
 /* ------------------------------------------------------------------ */
 /* Campaigns                                                          */
@@ -475,9 +481,13 @@ $$
   RETURNING account_id;
 $$ LANGUAGE SQL;
 
-/* A new session for a signed-in client; it numbers its intents from 1. */
+/*
+ * A new session for an account; it numbers its intents from 1. Give a
+ * token's hash for a sign-in, NULL for a client of one.
+ */
 CREATE OR REPLACE FUNCTION gw.session_open(
   _account_id BIGINT,
+  _token_hash BYTEA,
   session_id OUT INT) AS
 $$
 BEGIN
@@ -490,10 +500,36 @@ BEGIN
     RAISE EXCEPTION 'no such account' USING ERRCODE = 'no_data_found';
   END IF;
 
-  INSERT INTO gw.session (account_id, session_id)
-  VALUES (_account_id, session_open.session_id);
+  INSERT INTO gw.session (account_id, session_id, token_hash)
+  VALUES (_account_id, session_open.session_id, _token_hash);
 END;
 $$ LANGUAGE PLPGSQL;
+
+/* The account a sign-in token belongs to, while the sign-in lasts. */
+CREATE OR REPLACE FUNCTION gw.session_account(
+  _token_hash BYTEA) RETURNS BIGINT AS
+$$
+  SELECT account_id
+  FROM gw.session
+  WHERE token_hash = _token_hash AND ended IS NULL;
+$$ LANGUAGE SQL STABLE;
+
+CREATE OR REPLACE FUNCTION gw.session_end(
+  _token_hash BYTEA) RETURNS VOID AS
+$$
+  UPDATE gw.session SET ended = now()
+  WHERE token_hash = _token_hash AND ended IS NULL;
+$$ LANGUAGE SQL;
+
+/* The next intent number a session should use: one past the highest seen. */
+CREATE OR REPLACE FUNCTION gw.session_next_intent(
+  _account_id BIGINT,
+  _session_id INT) RETURNS BIGINT AS
+$$
+  SELECT coalesce(max(intent_no), 0) + 1
+  FROM gw.intent
+  WHERE account_id = _account_id AND session_id = _session_id;
+$$ LANGUAGE SQL STABLE;
 
 /* A campaign, with the account that makes it as its GM. */
 CREATE OR REPLACE FUNCTION gw.campaign_create(

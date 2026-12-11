@@ -133,9 +133,23 @@ export async function createAccount(db: Db, displayName: string): Promise<number
   return (await db.query<{ a: number }>('SELECT gw.account_create($1) AS a', [displayName])).rows[0]!.a;
 }
 
-/** A new session for a signed-in client; it numbers its intents from 1. */
-export async function openSession(db: Db, accountId: number): Promise<number> {
-  return (await db.query<{ s: number }>('SELECT gw.session_open($1) AS s', [accountId])).rows[0]!.s;
+/** A new session for an account, numbering its intents from 1. A sign-in gives its token's hash. */
+export async function openSession(db: Db, accountId: number, tokenHash: Buffer | null = null): Promise<number> {
+  return (await db.query<{ s: number }>('SELECT gw.session_open($1, $2) AS s', [accountId, tokenHash])).rows[0]!.s;
+}
+
+/** The account a sign-in token's hash belongs to, while it lasts. */
+export async function sessionAccount(db: Db, tokenHash: Buffer): Promise<number | null> {
+  return (await db.query<{ a: number | null }>('SELECT gw.session_account($1) AS a', [tokenHash])).rows[0]?.a ?? null;
+}
+
+export async function endSession(db: Db, tokenHash: Buffer): Promise<void> {
+  await db.query('SELECT gw.session_end($1)', [tokenHash]);
+}
+
+/** The number a session's next intent should use. */
+export async function nextIntentNo(db: Db, accountId: number, sessionId: number): Promise<number> {
+  return (await db.query<{ n: number }>('SELECT gw.session_next_intent($1, $2) AS n', [accountId, sessionId])).rows[0]!.n;
 }
 
 /** A campaign with its maker as GM. */

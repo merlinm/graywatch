@@ -1,0 +1,391 @@
+/*
+ * The gateway: HTTP for reads and intents, a WebSocket for live events.
+ *
+ * Signing in sets an HttpOnly cookie holding a random token; the database
+ * keeps only its SHA-256 (gw.session.token_hash). Each browser tab then
+ * opens a session of its own (POST /api/sessions) and numbers its intents
+ * within it, so a retried request is answered from the first outcome.
+ *
+ * Live events: one connection LISTENs on graywatch_events. A client
+ * watches a scene over the WebSocket and is sent that scene's events, and
+ * those of characters standing on it, as they are written.
+ *
+ * Sign-in for now is the development sign-in (pick an account), enabled by
+ * GRAYWATCH_DEV_SIGNIN=1. Google sign-in replaces it for real use.
+ */
+
+import { createHash, randomBytes } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import http from 'node:http';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import type { CharacterIntent, SceneIntent } from '@graywatch/engine';
+import type pg from 'pg';
+import { WebSocket, WebSocketServer } from 'ws';
+import {
+  EVENTS_CHANNEL,
+  endSession,
+  nextIntentNo,
+  loadScene,
+  openSession,
+  readEvents,
+  roleOf,
+  sessionAccount,
+  submitCharacterIntent,
+  submitSceneIntent,
+  type StoredEvent,
+} from './store';
+import { hiddenIds, home, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
+
+export interface GatewayOptions {
+  pool: pg.Pool;
+  /** Allow picking an account without a password. Never in production. */
+  devSignIn: boolean;
+  /** Built client files to serve at /, if any. */
+  staticDir?: string | null;
+  /** Mark the sign-in cookie Secure (behind HTTPS). */
+  secureCookies?: boolean;
+}
+
+export interface Gateway {
+  server: http.Server;
+  close(): Promise<void>;
+}
+
+const COOKIE = 'gw_signin';
+const MAX_BODY = 1 << 20;
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest();
+
+function cookieToken(req: http.IncomingMessage): string | null {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === COOKIE) return v.join('=') || null;
+  }
+  return null;
+}
+
+async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, 'too_large', 'request body too large');
+    chunks.push(chunk as Buffer);
+  }
+  if (!size) return {};
+  try {
+    const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+  } catch {
+    /* fall through */
+  }
+  throw new HttpError(400, 'invalid', 'body must be a JSON object');
+}
+
+function send(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
+  res.end(JSON.stringify(body));
+}
+
+const posInt = (v: unknown, what: string): number => {
+  const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+  if (!Number.isSafeInteger(n) || (n as number) < 1) throw new HttpError(400, 'invalid', `${what} must be a whole number from 1`);
+  return n as number;
+};
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+export function createGateway(opts: GatewayOptions): Gateway {
+  const { pool } = opts;
+  const staticRoot = opts.staticDir && existsSync(opts.staticDir) ? resolve(opts.staticDir) : null;
+  const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`;
+
+  async function accountOf(req: http.IncomingMessage): Promise<number | null> {
+    const token = cookieToken(req);
+    return token ? sessionAccount(pool, hashToken(token)) : null;
+  }
+
+  async function requireAccount(req: http.IncomingMessage): Promise<number> {
+    const a = await accountOf(req);
+    if (a === null) throw new HttpError(401, 'signed_out', 'sign in first');
+    return a;
+  }
+
+  async function requireMember(accountId: number, campaignId: number) {
+    const role = await roleOf(pool, campaignId, accountId);
+    if (!role) throw new HttpError(404, 'not_found', 'no such campaign');
+    return role;
+  }
+
+  async function signIn(res: http.ServerResponse, accountId: number) {
+    const token = randomBytes(32).toString('base64url');
+    await openSession(pool, accountId, hashToken(token));
+    send(res, 200, { accountId }, { 'set-cookie': `${COOKIE}=${token}; ${cookieFlags}; Max-Age=${30 * 86400}` });
+  }
+
+  /* ---------------- routes ---------------- */
+
+  async function api(req: http.IncomingMessage, res: http.ServerResponse, path: string[]) {
+    const method = req.method ?? 'GET';
+    const route = `${method} /${path.join('/')}`;
+
+    if (route === 'GET /health') return send(res, 200, { ok: true });
+
+    if (path[0] === 'dev') {
+      if (!opts.devSignIn) throw new HttpError(404, 'not_found', 'no such route');
+      if (route === 'GET /dev/accounts') {
+        const r = await pool.query<{ account_id: number; display_name: string }>('SELECT account_id, display_name FROM gw.account ORDER BY account_id');
+        return send(
+          res,
+          200,
+          r.rows.map((x) => ({ accountId: x.account_id, displayName: x.display_name })),
+        );
+      }
+      if (route === 'POST /dev/signin') {
+        const body = await readJson(req);
+        const accountId = posInt(body.accountId, 'accountId');
+        const ok = await pool.query('SELECT 1 FROM gw.account WHERE account_id = $1', [accountId]);
+        if (!ok.rowCount) throw new HttpError(404, 'not_found', 'no such account');
+        return signIn(res, accountId);
+      }
+    }
+
+    if (route === 'POST /signout') {
+      const token = cookieToken(req);
+      if (token) await endSession(pool, hashToken(token));
+      return send(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; ${cookieFlags}; Max-Age=0` });
+    }
+
+    const accountId = await requireAccount(req);
+
+    if (route === 'GET /me') return send(res, 200, await home(pool, accountId));
+
+    /* A session for one browser tab: it numbers its intents from 1. */
+    if (route === 'POST /sessions') {
+      const sessionId = await openSession(pool, accountId);
+      return send(res, 200, { sessionId, nextIntentNo: 1 });
+    }
+    if (method === 'GET' && path[0] === 'sessions' && path.length === 2) {
+      const sessionId = posInt(path[1], 'session');
+      if (!(await sessionActive(pool, accountId, sessionId))) throw new HttpError(404, 'not_found', 'no such session');
+      return send(res, 200, { sessionId, nextIntentNo: await nextIntentNo(pool, accountId, sessionId) });
+    }
+
+    if (route === 'POST /intents') {
+      const body = await readJson(req);
+      const sessionId = posInt(body.sessionId, 'sessionId');
+      const intentNo = posInt(body.intentNo, 'intentNo');
+      if (!(await sessionActive(pool, accountId, sessionId))) throw new HttpError(404, 'not_found', 'no such session');
+      const target = (body.target ?? {}) as Record<string, unknown>;
+      const intent = body.intent;
+      if (!intent || typeof intent !== 'object') throw new HttpError(400, 'invalid', 'intent must be an object');
+      const actor = { accountId, sessionId, intentNo };
+      if (target.characterId !== undefined) {
+        const r = await submitCharacterIntent(pool, { ...actor, characterId: posInt(target.characterId, 'characterId'), intent: intent as CharacterIntent });
+        return send(res, 200, r);
+      }
+      const r = await submitSceneIntent(pool, {
+        ...actor,
+        campaignId: posInt(target.campaignId, 'campaignId'),
+        sceneId: posInt(target.sceneId, 'sceneId'),
+        intent: intent as SceneIntent,
+      });
+      return send(res, 200, r);
+    }
+
+    if (method === 'GET' && path[0] === 'scenes' && (path.length === 3 || (path.length === 4 && path[3] === 'events'))) {
+      const campaignId = posInt(path[1], 'campaign');
+      const sceneId = posInt(path[2], 'scene');
+      const role = await requireMember(accountId, campaignId);
+      const view = await sceneView(pool, campaignId, sceneId);
+      if (!view) throw new HttpError(404, 'not_found', 'no such scene');
+      const gm = role === 'gm';
+      if (path.length === 3) return send(res, 200, { ...view, scene: gm ? view.scene : redactScene(view.scene), role });
+      const url = new URL(req.url ?? '/', 'http://x');
+      const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : Math.max(0, view.scene.version - 200);
+      if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, 'invalid', 'after must be a whole number');
+      const events = await readEvents(pool, { stream: 'scene', campaignId, sceneId }, after);
+      return send(res, 200, gm ? events : visibleEvents(events, hiddenIds(view.scene)));
+    }
+
+    throw new HttpError(404, 'not_found', 'no such route');
+  }
+
+  function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
+    if (!staticRoot || (req.method !== 'GET' && req.method !== 'HEAD')) return send(res, 404, { code: 'not_found' });
+    let file = resolve(staticRoot, '.' + normalize(decodeURIComponent(pathname)));
+    if (file !== staticRoot && !file.startsWith(staticRoot + sep)) return send(res, 404, { code: 'not_found' });
+    if (!existsSync(file) || statSync(file).isDirectory()) file = join(staticRoot, 'index.html'); /* client-side routes */
+    if (!existsSync(file)) return send(res, 404, { code: 'not_found' });
+    const hashed = /\/assets\//.test(file);
+    res.writeHead(200, {
+      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+    });
+    if (req.method === 'HEAD') return res.end();
+    createReadStream(file).pipe(res);
+  }
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://x');
+    if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
+    const path = url.pathname.slice(5).split('/').filter(Boolean);
+    api(req, res, path).catch((err: unknown) => {
+      if (err instanceof HttpError) return send(res, err.status, { ok: false, code: err.code, message: err.message });
+      const coded = err as { code?: string; message?: string };
+      if (coded.code === 'forbidden' || coded.code === 'not_found' || coded.code === 'invalid')
+        return send(res, coded.code === 'invalid' ? 400 : coded.code === 'forbidden' ? 403 : 404, { ok: false, code: coded.code, message: coded.message });
+      console.error(err);
+      send(res, 500, { ok: false, code: 'internal', message: 'something went wrong' });
+    });
+  });
+
+  /* ---------------- live events ---------------- */
+
+  interface Watcher {
+    ws: WebSocket;
+    accountId: number;
+    /* Watched scenes ('campaign.scene') and the watcher's role in each. */
+    scenes: Map<string, string>;
+  }
+  const watchers = new Set<Watcher>();
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (req, socket, head) => {
+    if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return socket.destroy();
+    accountOf(req)
+      .then((accountId) => {
+        if (accountId === null) {
+          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+          return socket.destroy();
+        }
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          const w: Watcher = { ws, accountId, scenes: new Map() };
+          watchers.add(w);
+          ws.on('close', () => watchers.delete(w));
+          ws.on('message', (data) => {
+            onMessage(w, String(data)).catch((err) => {
+              ws.send(JSON.stringify({ op: 'error', message: err instanceof HttpError ? err.message : 'something went wrong' }));
+            });
+          });
+          ws.send(JSON.stringify({ op: 'hello', accountId }));
+        });
+      })
+      .catch(() => socket.destroy());
+  });
+
+  async function onMessage(w: Watcher, text: string) {
+    let m: Record<string, unknown>;
+    try {
+      m = JSON.parse(text);
+    } catch {
+      throw new HttpError(400, 'invalid', 'messages are JSON');
+    }
+    if (m.op === 'watch') {
+      const campaignId = posInt(m.campaignId, 'campaignId');
+      const sceneId = posInt(m.sceneId, 'sceneId');
+      w.scenes.set(`${campaignId}.${sceneId}`, await requireMember(w.accountId, campaignId));
+      w.ws.send(JSON.stringify({ op: 'watching', campaignId, sceneId }));
+    } else if (m.op === 'unwatch') {
+      w.scenes.delete(`${m.campaignId}.${m.sceneId}`);
+    } else if (m.op === 'ping') {
+      w.ws.send(JSON.stringify({ op: 'pong' }));
+    } else throw new HttpError(400, 'invalid', 'unknown op');
+  }
+
+  /* One connection listens for every stream; events go to whoever watches the scene. */
+  let listener: pg.PoolClient | null = null;
+  let closed = false;
+  const listen = async () => {
+    listener = await pool.connect();
+    listener.on('notification', (n) => {
+      if (n.channel !== EVENTS_CHANNEL || !n.payload) return;
+      forward(JSON.parse(n.payload)).catch((err) => console.error('forwarding events', err));
+    });
+    listener.on('error', (err) => {
+      console.error('event listener', err);
+      listener?.release(err);
+      listener = null;
+      if (!closed) setTimeout(() => listen().catch((e) => console.error(e)), 1000);
+    });
+    await listener.query(`LISTEN ${EVENTS_CHANNEL}`);
+  };
+  const ready = listen();
+
+  async function forward(n: { stream: 'scene' | 'character'; streamId: string; fromSeq: number; toSeq: number }) {
+    if (!watchers.size) return;
+    let scenes: string[];
+    let events: StoredEvent[];
+    if (n.stream === 'scene') {
+      const [c, s] = n.streamId.split('.').map(Number) as [number, number];
+      scenes = [n.streamId];
+      if (![...watchers].some((w) => w.scenes.has(n.streamId))) return;
+      events = await readEvents(pool, { stream: 'scene', campaignId: c, sceneId: s }, n.fromSeq - 1, n.toSeq);
+    } else {
+      const id = Number(n.streamId);
+      scenes = await scenesOfCharacter(pool, id);
+      if (![...watchers].some((w) => scenes.some((s) => w.scenes.has(s)))) return;
+      events = await readEvents(pool, { stream: 'character', characterId: id }, n.fromSeq - 1, n.toSeq);
+    }
+    /* GMs get every event; players get those that name no hidden token, per scene. */
+    const msg = (evs: StoredEvent[]) => JSON.stringify({ op: 'events', stream: n.stream, streamId: n.streamId, events: evs });
+    const full = msg(events);
+    const forPlayers = new Map<string, string>();
+    for (const w of watchers) {
+      if (w.ws.readyState !== WebSocket.OPEN) continue;
+      const watched = scenes.filter((s) => w.scenes.has(s));
+      if (!watched.length) continue;
+      if (watched.some((s) => w.scenes.get(s) === 'gm')) {
+        w.ws.send(full);
+        continue;
+      }
+      const s = watched[0]!;
+      if (!forPlayers.has(s)) {
+        const [c, id] = s.split('.').map(Number) as [number, number];
+        const scene = await loadScene(pool, c, id);
+        forPlayers.set(s, msg(scene ? visibleEvents(events, hiddenIds(scene)) : []));
+      }
+      w.ws.send(forPlayers.get(s)!);
+    }
+  }
+
+  /* Keep connections alive through proxies that drop idle ones. */
+  const heartbeat = setInterval(() => {
+    for (const w of watchers) if (w.ws.readyState === WebSocket.OPEN) w.ws.ping();
+  }, 30_000);
+
+  return {
+    server,
+    async close() {
+      closed = true;
+      clearInterval(heartbeat);
+      for (const w of watchers) w.ws.terminate();
+      wss.close();
+      await ready.catch(() => {});
+      if (listener) {
+        await listener.query(`UNLISTEN ${EVENTS_CHANNEL}`).catch(() => {});
+        listener.release();
+      }
+      await new Promise<void>((r) => server.close(() => r()));
+    },
+  };
+}

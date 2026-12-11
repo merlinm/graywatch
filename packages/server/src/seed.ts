@@ -1,0 +1,118 @@
+/*
+ * A demo table for local testing: a GM and two players, a campaign, a
+ * character each, and a crypt scene with goblins and a priest. Runs only on
+ * an empty database (no accounts yet).
+ */
+
+import { mapFromRows, monster, monsterInit, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
+import type pg from 'pg';
+import {
+  createAccount,
+  createCampaign,
+  createCharacter,
+  createScene,
+  joinCampaign,
+  openSession,
+  submitCharacterIntent,
+  submitSceneIntent,
+  type Actor,
+} from './store';
+
+/* Squares are 5 ft: 16 x 10 squares, 80 x 50 ft. */
+const CRYPT = [
+  '################',
+  '#......#.......#',
+  '#......#..,,...#',
+  '#..o...+..,,...#',
+  '#......#.......#',
+  '###/####...o...#',
+  '#..............#',
+  '#..~~~.........#',
+  '#..~~~......o..#',
+  '################',
+];
+
+const dwarfFighter = (name: string): CharacterBuild => ({
+  race: 'srd51:race:dwarf',
+  subrace: 'srd51:subrace:hill-dwarf',
+  classId: 'srd51:class:fighter',
+  background: 'srd51:background:acolyte',
+  abilities: { method: 'standard-array', base: { str: 15, dex: 12, con: 14, int: 8, wis: 13, cha: 10 } },
+  choices: {
+    'race/tool': ['smiths-tools'],
+    'class/skills': ['athletics', 'perception'],
+    'class/style': ['defense'],
+    'class/equip-1': ['chain'],
+    'class/equip-2': ['weapon-shield'],
+    'class/equip-2=weapon-shield/weapon': ['srd51:weapon:battleaxe'],
+    'class/equip-3': ['handaxes'],
+    'class/equip-4': ['explorers'],
+    'background/languages': ['elvish', 'giant'],
+  },
+  details: { name },
+});
+
+/* A high elf fighter: Fire Bolt from the high elf's cantrip. */
+const highElfFighter = (name: string): CharacterBuild => {
+  const b = dwarfFighter(name);
+  b.race = 'srd51:race:elf';
+  b.subrace = 'srd51:subrace:high-elf';
+  delete b.choices['race/tool'];
+  b.choices['subrace/cantrip'] = ['srd51:spell:fire-bolt'];
+  b.choices['subrace/language'] = ['dwarvish'];
+  b.choices['class/skills'] = ['athletics', 'intimidation'];
+  b.choices['background/languages'] = ['giant', 'orc'];
+  b.abilities = { method: 'standard-array', base: { str: 15, dex: 13, con: 14, int: 12, wis: 10, cha: 8 } };
+  return b;
+};
+
+/** Seeds the demo if the database has no accounts. Returns whether it did. */
+export async function seedDemo(pool: pg.Pool): Promise<boolean> {
+  const n = (await pool.query<{ n: number }>('SELECT count(*)::INT AS n FROM gw.account')).rows[0]!.n;
+  if (n > 0) return false;
+
+  const client = async (name: string) => {
+    const accountId = await createAccount(pool, name);
+    const sessionId = await openSession(pool, accountId);
+    let next = 0;
+    return { accountId, sessionId, actor: (): Actor => ({ accountId, sessionId, intentNo: ++next }) };
+  };
+  const gm = await client('Game Master');
+  const alice = await client('Alice');
+  const bob = await client('Bob');
+
+  const campaignId = await createCampaign(pool, gm.accountId, 'The Sunken Crypt');
+  await joinCampaign(pool, campaignId, alice.accountId, 'player');
+  await joinCampaign(pool, campaignId, bob.accountId, 'player');
+
+  const ok = (r: { ok: boolean; code?: string; message?: string }, what: string) => {
+    if (!r.ok) throw new Error(`seeding ${what}: ${r.code}: ${r.message}`);
+  };
+
+  const makeCharacter = async (who: typeof alice, build: CharacterBuild) => {
+    const { characterId } = await createCharacter(pool, { ...who.actor(), name: build.details.name ?? '' });
+    const act = async (by: typeof alice, intent: CharacterIntent) => ok(await submitCharacterIntent(pool, { ...by.actor(), characterId, intent }), intent.type);
+    await act(who, { type: 'character.saveDraft', build });
+    await act(who, { type: 'character.finalize' });
+    await act(who, { type: 'character.attach', campaignId: String(campaignId) });
+    await act(gm, { type: 'character.approve' });
+    return String(characterId);
+  };
+  const brannoc = await makeCharacter(alice, dwarfFighter('Brannoc'));
+  const sylvaine = await makeCharacter(bob, highElfFighter('Sylvaine'));
+
+  const { sceneId } = await createScene(pool, { campaignId, ...gm.actor(), name: 'The crypt hall', map: mapFromRows(CRYPT, { scale: 5 }) });
+  const sq = (x: number, y: number) => ({ x: 5 * x + 2, y: 5 * y + 2 });
+  const mob = (kind: string, id: string, name?: string) => monsterInit(monster(kind)!, { id, ...(name ? { name } : {}) });
+  const steps: SceneIntent[] = [
+    { type: 'token.place', characterId: brannoc, pos: sq(2, 7) },
+    { type: 'token.place', characterId: sylvaine, pos: sq(3, 8) },
+    { type: 'token.place', monster: mob('goblin', 'g1'), pos: sq(10, 2) },
+    { type: 'token.place', monster: mob('goblin', 'g2'), pos: sq(12, 4) },
+    { type: 'token.place', monster: mob('goblin', 'g3', 'Goblin archer'), pos: sq(13, 1) },
+    { type: 'token.place', monster: mob('acolyte', 'priest', 'Crypt priest'), pos: sq(13, 7) },
+    { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(4, 2), hidden: true },
+  ];
+  for (const intent of steps) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId, intent }), intent.type);
+  return true;
+}

@@ -8,7 +8,10 @@ const url = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:54329/gra
 
 export const newPool = () => new pg.Pool({ connectionString: url, max: 8 });
 
+/* The tests drop and recreate the schema, so they refuse any database not named *_test. */
 export async function resetDb(pool: pg.Pool) {
+  const db = (await pool.query<{ d: string }>('SELECT current_database() AS d')).rows[0]!.d;
+  if (!db.endsWith('_test')) throw new Error(`refusing to reset database "${db}": test databases are named *_test`);
   await pool.query('DROP SCHEMA IF EXISTS gw CASCADE');
   await migrate(pool);
 }
