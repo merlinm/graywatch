@@ -1214,3 +1214,96 @@ table.pointbuy td.bonus-choice button {
   gap: 12px;
   margin-bottom: 8px;
 }
+
+/* Combat effects on the map */
+.fx-fly {
+  animation-name: fx-fly;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes fx-fly {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(var(--len));
+    opacity: 0;
+  }
+}
+.fx-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-spin 220ms linear infinite;
+}
+@keyframes fx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fx-float {
+  font-weight: 800;
+  font-size: 18px;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  animation-name: fx-rise;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.fx-damage {
+  fill: #c0201a;
+}
+.fx-crit {
+  fill: #c0201a;
+  font-size: 24px;
+}
+.fx-heal {
+  fill: #2c8a3a;
+}
+.fx-miss {
+  fill: #6b6253;
+  font-size: 14px;
+  font-style: italic;
+}
+@keyframes fx-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-fly {
+    display: none;
+  }
+  .fx-float {
+    animation-name: fx-fade;
+  }
+  @keyframes fx-fade {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

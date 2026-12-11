@@ -8,6 +8,7 @@
 import type { Board as RulesBoard, Cell, Creature, GridMap } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
+import { FLOAT_MS, type Fx } from './effects';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -50,6 +51,8 @@ export interface BoardProps {
   warn: Cell | null;
   area: Set<number> | null;
   marks: (Mark & { color: string })[];
+  /** Projectiles and floating numbers, while they play. */
+  fx: Fx[];
   exactHp(c: Creature): boolean;
   canDrag(id: string): boolean;
   planPath(id: string, to: Cell): { path: Cell[]; warn: Cell | null } | null;
@@ -63,6 +66,62 @@ export interface BoardProps {
 }
 
 /** Crossed swords: a move that provokes an opportunity attack. */
+const cpx = (v: number) => (v + 0.5) * PX;
+
+/** A projectile from one point to another; drawn pointing along +x, then turned and slid along its line by CSS. */
+function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
+  const x1 = cpx(fx.from.x);
+  const y1 = cpx(fx.from.y);
+  const dx = cpx(fx.to.x) - x1;
+  const dy = cpx(fx.to.y) - y1;
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  /* Drawn at 1.5×, so the slide is in those units. */
+  const style = { '--len': `${Math.hypot(dx, dy) / 1.5}px`, animationDuration: `${fx.duration}ms`, animationDelay: `${fx.delay}ms` } as React.CSSProperties;
+  return (
+    <g transform={`translate(${x1} ${y1}) rotate(${angle}) scale(1.5)`} pointerEvents="none">
+      <g className={`fx-fly fx-${fx.style}`} style={style}>
+        {fx.style === 'arrow' && (
+          <>
+            <line x1={-22} y1={0} x2={-2} y2={0} stroke="#5a3d1e" strokeWidth={2} />
+            <path d="M0 0 L-7 -4 L-7 4 Z" fill="#444" />
+            <path d="M-22 0 L-27 -4 M-22 0 L-27 4 M-18 0 L-23 -4 M-18 0 L-23 4" stroke="#c23b3b" strokeWidth={1.5} />
+          </>
+        )}
+        {fx.style === 'thrown' && <path d="M2 0 L-6 -4 L-12 0 L-6 4 Z" fill="#8a8f98" stroke="#333" strokeWidth={1} className="fx-spin" />}
+        {fx.style === 'bolt' && (
+          <>
+            <circle r={9} fill="#ff9a1f" opacity={0.35} />
+            <path d="M6 0 L-14 -4 L-10 0 L-14 4 Z" fill="#ff7a00" opacity={0.7} />
+            <circle r={5} fill="#ffd25e" />
+          </>
+        )}
+        {fx.style === 'dart' && (
+          <>
+            <line x1={-16} y1={0} x2={2} y2={0} stroke="#b48cff" strokeWidth={5} strokeLinecap="round" opacity={0.4} />
+            <line x1={-12} y1={0} x2={2} y2={0} stroke="#f3e9ff" strokeWidth={2} strokeLinecap="round" />
+          </>
+        )}
+      </g>
+    </g>
+  );
+}
+
+/** A number rising from a creature: damage, healing or a miss. */
+function Floater({ fx }: { fx: Extract<Fx, { kind: 'float' }> }) {
+  return (
+    <text
+      x={cpx(fx.at.x)}
+      y={cpx(fx.at.y) - 16 - fx.rise}
+      textAnchor="middle"
+      className={`fx-float fx-${fx.tone}`}
+      style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}
+      pointerEvents="none"
+    >
+      {fx.text}
+    </text>
+  );
+}
+
 function Swords({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x - 11} ${y - 11})`} pointerEvents="none">
@@ -308,6 +367,7 @@ export function Board(props: BoardProps) {
               );
             })()}
           {swords && <Swords x={swords.x} y={swords.y} />}
+          {props.fx.map((f) => (f.kind === 'shot' ? <Shot key={f.id} fx={f} /> : <Floater key={f.id} fx={f} />))}
           {ruler && (
             <g pointerEvents="none">
               <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />

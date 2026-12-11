@@ -14,6 +14,7 @@ import {
   spellArea,
   targetCount as spellTargets,
   type Actor,
+  type Board as RulesBoard,
   type Cell,
   type Creature,
   type SceneIntent,
@@ -26,6 +27,7 @@ import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
 import { Board, hpBand, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
+import { effectsFor, lifetime, type Fx } from './effects';
 import { Encounter } from './Encounter';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
@@ -63,10 +65,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const seen = useRef(new Set<number>());
   const feed = useRef<Feed | null>(null);
 
-  const addLog = useCallback((events: StoredEvent[]) => {
+  const [fx, setFx] = useState<Fx[]>([]);
+  const boardRef = useRef<RulesBoard | null>(null);
+  /* live: the events just happened (not history), so they get effects on the map. */
+  const addLog = useCallback((events: StoredEvent[], live = false) => {
     const fresh = events.filter((e) => !seen.current.has(e.gpos));
     for (const e of fresh) seen.current.add(e.gpos);
     if (fresh.length) setLog((l) => [...l, ...fresh].sort((a, b) => a.gpos - b.gpos).slice(-400));
+    if (live && fresh.length && boardRef.current) {
+      const made = effectsFor(
+        [...fresh].sort((a, b) => a.gpos - b.gpos),
+        boardRef.current,
+      );
+      if (made.length) {
+        setFx((f) => [...f, ...made]);
+        for (const m of made) setTimeout(() => setFx((f) => f.filter((x) => x.id !== m.id)), lifetime(m));
+      }
+    }
   }, []);
 
   const reload = useCallback(async () => {
@@ -87,7 +102,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     };
     feed.current = watchScene(campaignId, sceneId, {
       events(events) {
-        addLog(events);
+        addLog(events, true);
         later();
       },
       reconnect: later,
@@ -104,6 +119,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, [marks]);
 
   const board = useMemo(() => (view?.map ? boardOf({ scene: view.scene, characters: view.characters, map: view.map }) : null), [view]);
+  boardRef.current = board;
   const gm = view?.role === 'gm';
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
@@ -144,7 +160,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         const r = await session.submit(me.accountId, { campaignId, sceneId }, intent as SceneIntent);
         if (!r.ok) setError(r.message);
         else {
-          addLog(r.events);
+          addLog(r.events, true);
           await reload();
         }
         return r.ok;
@@ -491,6 +507,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             path={preview.path}
             warn={preview.warn}
             area={menuArea ?? preview.area}
+            fx={fx}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
             canDrag={(id) => mine(id) && !action}

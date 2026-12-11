@@ -528,6 +528,13 @@ Settled with the project owner (2026-12-11); colours come later.
   and the server never disagree. Allies can be attacked.
 - **Players do not see monster AC.** Not in menus, not in the inspect
   card, not in the log's attack lines; no hit chances are shown.
+- **Combat effects follow the log.** When an attack or spell arrives live,
+  the map flies a projectile from attacker to target (arrow, thrown weapon,
+  spell bolt, magic dart) and floats the hit points lost (`−7`, `−7!` on a
+  critical, `+N` for healing, "miss"). They come from the same events the
+  log shows, so the numbers never disagree, and only from live events:
+  loading a scene does not replay its history. Reduced motion skips the
+  projectiles and fades the numbers in place.
 - **Laptop and desktop first.** Phones and tablets come later.
 - **Interruptions are the only windows.** A prompt that stops play (a
   reaction such as an opportunity attack, a saving throw to roll) opens as
