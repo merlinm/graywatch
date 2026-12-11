@@ -263,7 +263,11 @@ export function Board(props: BoardProps) {
               strokeDasharray="6 4"
             />
           )}
-          {drag && !drag.plan && <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={12} fill="none" stroke="#c23b3b" strokeWidth={3} />}
+          {drag && !drag.plan && board.creatures[drag.id] && (
+            <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={(board.creatures[drag.id]!.sizeFt / 2) * PX + 3} fill="none" stroke="#c23b3b" strokeWidth={3}>
+              <title>No way there within reach</title>
+            </circle>
+          )}
           {Object.values(board.creatures).map((cr) => {
             const r = (cr.sizeFt / 2) * PX - 2;
             const cx = c(cr.pos.x);
@@ -271,12 +275,7 @@ export function Board(props: BoardProps) {
             const exact = props.exactHp(cr);
             const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
             return (
-              <g
-                key={cr.id}
-                data-token={cr.id}
-                opacity={cr.hidden ? 0.45 : drag?.id === cr.id ? 0.6 : 1}
-                style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}
-              >
+              <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
                 {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
                 {(props.selectedId === cr.id || props.inspectId === cr.id) && <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#111" strokeWidth={2} />}
                 <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
@@ -293,6 +292,21 @@ export function Board(props: BoardProps) {
               </g>
             );
           })}
+          {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
+          {drag &&
+            board.creatures[drag.id] &&
+            (() => {
+              const cr = board.creatures[drag.id]!;
+              const r = (cr.sizeFt / 2) * PX - 2;
+              return (
+                <g className="drag-ghost" opacity={0.55} pointerEvents="none">
+                  <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
+                  <text x={c(drag.to.x)} y={c(drag.to.y) + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700}>
+                    {cr.name.slice(0, 2)}
+                  </text>
+                </g>
+              );
+            })()}
           {swords && <Swords x={swords.x} y={swords.y} />}
           {ruler && (
             <g pointerEvents="none">
