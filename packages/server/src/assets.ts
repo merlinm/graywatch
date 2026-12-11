@@ -13,6 +13,9 @@ import sharp from 'sharp';
 type Db = pg.Pool | pg.PoolClient;
 
 export const MAX_UPLOAD = 8 << 20;
+/** Map pictures are bigger: up to 20 MB in, at most 4096 px on the long side out. */
+export const MAX_MAP_UPLOAD = 20 << 20;
+const MAP_SIDE = 4096;
 const SIZE = 256;
 const FORMATS = new Set(['png', 'jpeg', 'webp', 'gif']);
 
@@ -32,6 +35,21 @@ export async function tokenImage(upload: Buffer): Promise<Image> {
     const meta = await img.metadata();
     if (!meta.format || !FORMATS.has(meta.format)) throw new ImageError('send a PNG, JPEG, WebP or GIF picture');
     bytes = await img.rotate().resize(SIZE, SIZE, { fit: 'cover' }).webp({ quality: 85 }).toBuffer();
+  } catch (err) {
+    if (err instanceof ImageError) throw err;
+    throw new ImageError('that is not a picture this server can read');
+  }
+  return { mime: 'image/webp', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
+}
+
+/** Turns an upload into a map picture: its own shape, shrunk to fit 4096 px if larger. Throws ImageError. */
+export async function mapImage(upload: Buffer): Promise<Image> {
+  let bytes: Buffer;
+  try {
+    const img = sharp(upload, { limitInputPixels: 200_000_000, animated: false });
+    const meta = await img.metadata();
+    if (!meta.format || !FORMATS.has(meta.format)) throw new ImageError('send a PNG, JPEG, WebP or GIF picture');
+    bytes = await img.rotate().resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
   } catch (err) {
     if (err instanceof ImageError) throw err;
     throw new ImageError('that is not a picture this server can read');

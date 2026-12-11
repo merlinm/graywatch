@@ -1289,6 +1289,13 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'scene.locked', locked: i.locked });
   },
 
+  'scene.background'(c, i) {
+    gmOnly(c);
+    const art = artRef(i.art);
+    if (art === (c.w.scene.background ?? null)) fail('invalid', art ? 'the map already has that picture' : 'the map has no picture');
+    scene(c, { type: 'scene.backgrounded', art });
+  },
+
   'token.place'(c, i) {
     gmOnly(c);
     if (!isCell(i.pos)) fail('invalid', 'pos needs integer x and y');

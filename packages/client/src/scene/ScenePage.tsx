@@ -32,6 +32,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
+import { effectiveMode, loadMapView, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
@@ -89,6 +90,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
   const [dragging, setDragging] = useState<LibraryEntry | null>(null);
   const [placeHidden, setPlaceHidden] = useState(false);
+  /* How this viewer shows the map: picture, terrain or both. */
+  const [mapView, setMapView] = useState<MapViewPrefs>(() => loadMapView());
+  const changeMapView = (p: MapViewPrefs) => {
+    setMapView(p);
+    saveMapView(p);
+  };
   const [clip, setClip] = useState<Clip | null>(() => readClip());
   const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null }>({ remove: null, copy: null, paste: null });
   /* The monster whose stats the GM is editing. */
@@ -261,6 +268,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   if (error && !view) return <p className="error">{error}</p>;
   if (!view || !board || !view.map || !scene) return <p className="loading">Loading…</p>;
+  const viewMode = effectiveMode(mapView, !!scene.background);
 
   const targetCount = () => {
     const t = castSpell?.target;
@@ -366,6 +374,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const paste = (p: Cell) => {
     /* Pictures belong to their campaign: a copy taken elsewhere comes without its picture. */
     if (clip) void place(clip.stats, clip.campaignId === campaignId || clip.art?.startsWith('builtin/') ? clip.art : null, p, clip.hidden, clip.side);
+  };
+  /* The map's picture (GM): uploaded into the campaign at its own shape, then set on the scene. */
+  const setMapPicture = async () => {
+    const file = await pickImage();
+    if (!file) return;
+    try {
+      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, file);
+      await submit({ type: 'scene.background', art });
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
   const removeToken = (id: string) => {
     const t = board?.creatures[id];
@@ -697,6 +716,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onHover={setHover}
             onPoint={onPoint}
             ghost={ghost}
+            background={scene.background && viewMode !== 'terrain' ? artUrl(scene.background, campaignId) : null}
+            terrainOpacity={viewMode === 'picture' ? 0 : viewMode === 'terrain' ? 1 : mapView.opacity}
             onDropToken={gm ? dropToken : undefined}
             dropType={TOKEN_DRAG}
             artUrl={(a: string) => artUrl(a, campaignId)}
@@ -708,6 +729,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               setMenu({ ...at, p, tokenId });
             }}
           />
+
+          {
+            <MapView
+              map={view.map}
+              prefs={mapView}
+              hasPicture={!!scene.background}
+              gm={gm}
+              onPrefs={changeMapView}
+              onPicture={() => void setMapPicture()}
+              onClearPicture={() => void submit({ type: 'scene.background', art: null })}
+            />
+          }
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
             {TOOLS.map((t) => (

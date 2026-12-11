@@ -115,6 +115,9 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.locked':
       s.locked = e.locked;
       break;
+    case 'scene.backgrounded':
+      s.background = e.art;
+      break;
     case 'token.placed':
       s.tokens[e.token.id] = structuredClone(e.token);
       s.tokenOrder = [...s.tokenOrder, e.token.id];

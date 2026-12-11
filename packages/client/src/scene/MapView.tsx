@@ -1,0 +1,136 @@
+/*
+ * How the map is shown, chosen by each viewer (kept in this browser):
+ * the picture only, the terrain by colour with its legend, or the picture
+ * with the terrain over it at an opacity of the viewer's choice (the
+ * legend stays solid). The GM also sets or removes the map's picture here.
+ */
+
+import { TERRAIN, type GridMap } from '@graywatch/engine';
+import { useMemo, useState } from 'react';
+import { TERRAIN_COLORS } from './Board';
+
+export type MapMode = 'picture' | 'terrain' | 'overlay';
+
+export interface MapViewPrefs {
+  mode: MapMode | null;
+  /** Terrain opacity in overlay mode, 0 to 1. */
+  opacity: number;
+}
+
+const KEY = 'gw.mapView';
+
+export function loadMapView(): MapViewPrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<MapViewPrefs> | null;
+    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25 };
+  } catch {
+    return { mode: null, opacity: 0.25 };
+  }
+}
+
+export function saveMapView(p: MapViewPrefs) {
+  localStorage.setItem(KEY, JSON.stringify(p));
+}
+
+/** With no choice made, a map with a picture opens in overlay, one without in terrain. */
+export const effectiveMode = (p: MapViewPrefs, hasPicture: boolean): MapMode => p.mode ?? (hasPicture ? 'overlay' : 'terrain');
+
+/** How the legend describes a kind of terrain. */
+function rule(code: string): string {
+  const t = TERRAIN[code]!;
+  if (!t.walkable) return t.blocksSight ? 'impassable, blocks sight' : 'impassable';
+  if (t.difficult) return 'passable, difficult (double cost)';
+  if (t.name === 'hazard') return 'passable, hazard';
+  return 'passable';
+}
+
+export function MapView({
+  map,
+  prefs,
+  hasPicture,
+  gm,
+  onPrefs,
+  onPicture,
+  onClearPicture,
+}: {
+  map: GridMap;
+  prefs: MapViewPrefs;
+  hasPicture: boolean;
+  gm: boolean;
+  onPrefs(p: MapViewPrefs): void;
+  onPicture(): void;
+  onClearPicture(): void;
+}) {
+  const [open, setOpen] = useState(true);
+  const mode = effectiveMode(prefs, hasPicture);
+  /* Only the kinds this map has, passable first. */
+  const present = useMemo(() => {
+    const seen = new Set(map.terrain);
+    return Object.keys(TERRAIN)
+      .filter((k) => seen.has(k))
+      .sort((a, b) => Number(TERRAIN[b]!.walkable) - Number(TERRAIN[a]!.walkable));
+  }, [map]);
+  const modes: [MapMode, string][] = [
+    ['picture', 'Picture'],
+    ['terrain', 'Terrain'],
+    ['overlay', 'Overlay'],
+  ];
+  return (
+    <div className="mapview" aria-label="Map view">
+      <div className="seg" role="radiogroup" aria-label="Map view">
+        {modes.map(([m, label]) => (
+          <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => onPrefs({ ...prefs, mode: m })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === 'overlay' && (
+        <label className="mapview-opacity">
+          Terrain
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={Math.round(prefs.opacity * 100)}
+            aria-label="Terrain overlay opacity"
+            onChange={(e) => onPrefs({ ...prefs, opacity: Number(e.currentTarget.value) / 100 })}
+          />
+          <span>{Math.round(prefs.opacity * 100)}%</span>
+        </label>
+      )}
+      {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? '' : ' yet'}.</p>}
+      {mode !== 'picture' && (
+        <div className="legend">
+          <button className="legend-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+            Legend {open ? '▾' : '▸'}
+          </button>
+          {open && (
+            <ul>
+              {present.map((k) => (
+                <li key={k}>
+                  <i style={{ background: TERRAIN_COLORS[k] }} />
+                  <span>
+                    <b>{TERRAIN[k]!.name}</b> {rule(k)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {gm && (
+        <div className="mapview-gm">
+          <button className="link" onClick={onPicture}>
+            {hasPicture ? 'Change map picture…' : 'Add map picture…'}
+          </button>
+          {hasPicture && (
+            <button className="link" onClick={onClearPicture}>
+              remove
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

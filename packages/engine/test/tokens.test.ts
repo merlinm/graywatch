@@ -49,3 +49,18 @@ describe('placing tokens', () => {
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
 });
+
+describe('map picture', () => {
+  it('is set and cleared by the GM, and replays', () => {
+    const t = new Table();
+    expect(t.refuse({ type: 'scene.background', art: 'c3' }, player('ana'))).toBe('forbidden');
+    t.do({ type: 'scene.background', art: 'c3' });
+    expect(t.w.scene.background).toBe('c3');
+    expect(t.refuse({ type: 'scene.background', art: 'c3' })).toBe('invalid');
+    expect(t.refuse({ type: 'scene.background', art: 'http://x/y.png' })).toBe('invalid');
+    t.do({ type: 'scene.background', art: null });
+    expect(t.w.scene.background).toBeNull();
+    const events = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+});

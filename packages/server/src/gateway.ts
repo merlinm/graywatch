@@ -36,7 +36,7 @@ import {
   submitSceneIntent,
   type StoredEvent,
 } from './store';
-import { campaignAsset, ImageError, MAX_UPLOAD, putCampaignAsset, tokenImage, type Image } from './assets';
+import { campaignAsset, ImageError, MAX_MAP_UPLOAD, MAX_UPLOAD, mapImage, putCampaignAsset, tokenImage, type Image } from './assets';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
@@ -96,17 +96,18 @@ async function readJson(req: http.IncomingMessage): Promise<Record<string, unkno
 }
 
 /** An uploaded picture, as a token image. */
-async function readImage(req: http.IncomingMessage): Promise<Image> {
+async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'token'): Promise<Image> {
   const chunks: Buffer[] = [];
   let size = 0;
+  const max = use === 'map' ? MAX_MAP_UPLOAD : MAX_UPLOAD;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_UPLOAD) throw new HttpError(413, 'too_large', 'pictures can be at most 8 MB');
+    if (size > max) throw new HttpError(413, 'too_large', `pictures can be at most ${max >> 20} MB`);
     chunks.push(chunk as Buffer);
   }
   if (!size) throw new HttpError(400, 'invalid', 'send the picture as the request body');
   try {
-    return await tokenImage(Buffer.concat(chunks));
+    return await (use === 'map' ? mapImage : tokenImage)(Buffer.concat(chunks));
   } catch (err) {
     if (err instanceof ImageError) throw new HttpError(400, 'invalid', err.message);
     throw err;
@@ -271,9 +272,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (path[2] === 'assets') {
         const role = await requireMember(accountId, campaignId);
         if (method === 'GET' && path.length === 4) return sendImage(res, await campaignAsset(pool, campaignId, posInt(path[3], 'asset')));
-        if (method === 'POST' && path.length === 3) {
+        /* POST .../assets: a token picture (256 px square); POST .../assets/map: a map picture (its own shape). */
+        if (method === 'POST' && (path.length === 3 || (path.length === 4 && path[3] === 'map'))) {
           if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds pictures');
-          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req))}` });
+          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req, path.length === 4 ? 'map' : 'token'))}` });
         }
       }
       if (method === 'GET' && path.length === 2) {

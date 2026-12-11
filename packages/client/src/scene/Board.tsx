@@ -16,7 +16,8 @@ export const PX = 10;
 
 export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan';
 
-const COLORS: Record<string, string> = {
+/** Terrain colours, shared with the map legend. */
+export const TERRAIN_COLORS: Record<string, string> = {
   '.': '#d9d2c3',
   '#': '#3b3a40',
   ',': '#b9a77e',
@@ -65,6 +66,10 @@ export interface BoardProps {
   /** The GM placing a token: a see-through one where it would go. */
   ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
   artUrl(art: string): string;
+  /** The map's picture (a URL), drawn under the terrain. */
+  background: string | null;
+  /** How much of the terrain colouring shows over the picture, 0 to 1. */
+  terrainOpacity: number;
   /** A token dragged in from the token browser (GM), and the drag data type that marks one. */
   onDropToken?(key: string, p: Cell): void;
   dropType?: string;
@@ -171,6 +176,7 @@ export function Board(props: BoardProps) {
   const { map, board } = props;
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const gridCanvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -184,15 +190,19 @@ export function Board(props: BoardProps) {
     if (!ctx) return;
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++) {
-        ctx.fillStyle = COLORS[map.terrain[y * map.width + x]!] ?? '#f0f';
+        ctx.fillStyle = TERRAIN_COLORS[map.terrain[y * map.width + x]!] ?? '#f0f';
         ctx.fillRect(x * PX, y * PX, PX, PX);
       }
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x <= map.width; x += 5) (ctx.moveTo(x * PX + 0.5, 0), ctx.lineTo(x * PX + 0.5, map.height * PX));
-    for (let y = 0; y <= map.height; y += 5) (ctx.moveTo(0, y * PX + 0.5), ctx.lineTo(map.width * PX, y * PX + 0.5));
-    ctx.stroke();
+    /* The 5 ft grid on its own layer, so it shows in every view. */
+    const g = gridCanvas.current?.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, map.width * PX, map.height * PX);
+    g.strokeStyle = 'rgba(0,0,0,0.18)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0; x <= map.width; x += 5) (g.moveTo(x * PX + 0.5, 0), g.lineTo(x * PX + 0.5, map.height * PX));
+    for (let y = 0; y <= map.height; y += 5) (g.moveTo(0, y * PX + 0.5), g.lineTo(map.width * PX, y * PX + 0.5));
+    g.stroke();
   }, [map]);
 
   /* Fit the map to the viewport once; again on "fit". */
@@ -351,7 +361,9 @@ export function Board(props: BoardProps) {
       }}
     >
       <div className="zoomer" style={{ width: w, height: h, transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}>
-        <canvas ref={canvas} width={w} height={h} />
+        {props.background && <img className="map-picture" src={props.background} alt="" draggable={false} width={w} height={h} />}
+        <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
+        <canvas ref={gridCanvas} width={w} height={h} />
         <svg ref={svg} width={w} height={h} data-testid="board">
           {areaRects.map((r) => (
             <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />

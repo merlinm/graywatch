@@ -592,6 +592,21 @@ Settled with the project owner (2026-12-11); colours come later.
   picture, picture for all like it, copy, remove from map; on an empty
   spot, paste. Delete removes the selected token after asking.
 
+## Map views
+
+- **Each viewer picks how the map looks** (kept in their browser):
+  **Picture** (the map's picture only), **Terrain** (each kind of terrain
+  by colour, with a legend saying what is passable, difficult or
+  impassable), or **Overlay** (the picture with the terrain colours over
+  it, opacity on a slider, 25% at first; the legend stays solid). The 5 ft
+  grid shows in all three. With no choice made, a map with a picture opens
+  in Overlay and one without in Terrain.
+- **The map's picture belongs to the scene** (`scene.background`, GM
+  only): a campaign picture (`c<n>`, uploaded at its own shape and shrunk
+  only past 4096 px) or shipped art, stretched over the map's extent.
+- Height levels and ramps join the legend when the terrain model has them;
+  today it has one level.
+
 ## Client/server split
 
 The client may compute anything for display: pathfinding (`findPath`),

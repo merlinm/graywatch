@@ -73,6 +73,17 @@ describe('token pictures', () => {
     expect((await gm.raw('POST', '/api/campaigns/1/assets', Buffer.from('<svg/>'), 'image/svg+xml')).status).toBe(400);
   });
 
+  it('keeps a map picture’s shape, shrinking only what is larger than 4096 px', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const { art } = (await (await gm.raw('POST', '/api/campaigns/1/assets/map', await png('#456', 1600, 1000), 'image/png')).json()) as { art: string };
+    const meta = await sharp(Buffer.from(await (await gm.raw('GET', `/api/campaigns/1/assets/${art.slice(1)}`)).arrayBuffer())).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['webp', 1600, 1000]);
+    const big = (await (await gm.raw('POST', '/api/campaigns/1/assets/map', await png('#654', 6000, 3000), 'image/png')).json()) as { art: string };
+    const m2 = await sharp(Buffer.from(await (await gm.raw('GET', `/api/campaigns/1/assets/${big.art.slice(1)}`)).arrayBuffer())).metadata();
+    expect([m2.width, m2.height]).toEqual([4096, 2048]);
+  });
+
   it('drops a campaign’s pictures with the campaign', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

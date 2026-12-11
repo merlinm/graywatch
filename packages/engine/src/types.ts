@@ -413,6 +413,8 @@ export interface SceneState {
   map: MapRef;
   /** Locked: only the GM moves tokens outside combat. */
   locked: boolean;
+  /** The picture under the map (`c<n>`, a campaign picture, or `builtin/<file>`), stretched over its whole extent. None: terrain only. */
+  background?: string | null;
   mode: 'free' | 'combat';
   tokens: Record<string, Token>;
   /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
@@ -502,6 +504,7 @@ export interface GmSetFields {
 export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string }
   | { type: 'scene.lock'; locked: boolean }
+  | { type: 'scene.background'; art: string | null }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
   | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
   | { type: 'token.remove'; tokenId: string }
@@ -652,6 +655,7 @@ export type SceneEvent =
   | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings; clock: number }
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean }
+  | { type: 'scene.backgrounded'; art: string | null }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }
