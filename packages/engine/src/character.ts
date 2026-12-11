@@ -425,7 +425,16 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const resolveChoice = (def: ChoiceDef, path: string) => {
     const options = optionsFor(def);
     const picked = build.choices[path] ?? [];
-    choices.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked, allowDuplicates: !!def.allowDuplicates, amount: def.amount ?? 1 });
+    choices.push({
+      id: path,
+      label: def.label,
+      kind: def.kind,
+      count: def.count,
+      options,
+      picked,
+      allowDuplicates: !!def.allowDuplicates,
+      amount: def.amount ?? 1,
+    });
     if (picked.length < def.count) {
       pending.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked });
     }
