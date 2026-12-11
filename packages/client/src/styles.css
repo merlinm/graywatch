@@ -2863,3 +2863,45 @@ button.cs-medal:disabled {
 .hp-buttons button {
   padding: 5px 16px;
 }
+
+/* Badge labels sit under the badges, on the leather, so they never spill out of them. */
+.cs-medal-wrap {
+  margin: 0;
+  width: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.cs-medal-wrap:first-child {
+  width: 90px;
+}
+.cs-medal-wrap figcaption {
+  font-size: 11px;
+  line-height: 1.1;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--on-leather);
+  text-shadow: 0 1px 0 #000;
+}
+.cs-medal b {
+  font-size: 24px;
+}
+.cs-medal > small {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+.cs-medal.hp > small {
+  margin-top: 1px;
+}
+.cs-medal.hp > em {
+  font-size: 9px;
+  font-style: normal;
+  line-height: 1;
+  color: #2f5a8a;
+}
+.cs-medals {
+  align-items: flex-start;
+}

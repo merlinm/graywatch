@@ -157,50 +157,62 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           </div>
         </div>
         <div className="cs-medals">
-          <button
-            type="button"
-            className="cs-medal hp"
-            disabled={!live}
-            onClick={() => setHpOpen(true)}
-            title={live ? `${live.hp} of ${maxHp} hit points: click to take damage, heal or change them` : `${sheet.maxHp} hit points`}
-          >
-            <svg viewBox="0 0 36 36" aria-hidden="true">
-              <circle cx="18" cy="18" r="15.5" className="track" />
-              <circle cx="18" cy="18" r="15.5" className="fill" strokeDasharray={`${hpFrac * 97.4} 97.4`} />
-            </svg>
-            <b>
-              {live ? live.hp : sheet.maxHp}
-              <small>/{maxHp}</small>
-            </b>
-            <span>Hit points{live?.tempHp ? ` +${live.tempHp}` : ''}</span>
-          </button>
-          <div className="cs-medal shield" title={sheet.ac.breakdown}>
-            <b>{sheet.ac.value}</b>
-            <span>Armor class</span>
-          </div>
-          <div className="cs-medal">
-            <b>{fmt(sheet.initiative)}</b>
-            <span>Initiative</span>
-          </div>
-          <div className="cs-medal">
-            <b>{sheet.speedFt}</b>
-            <span>Speed ft</span>
-          </div>
-          <div className="cs-medal">
-            <b>{fmt(sheet.profBonus)}</b>
-            <span>Proficiency</span>
-          </div>
-          <div className="cs-medal" title={`Hit dice: d${sheet.hitDie}`}>
-            <b>
-              {live ? live.hitDice : sheet.level}
+          <figure className="cs-medal-wrap">
+            <button
+              type="button"
+              className="cs-medal hp"
+              disabled={!live}
+              onClick={() => setHpOpen(true)}
+              title={live ? `${live.hp} of ${maxHp} hit points: click to take damage, heal or change them` : `${sheet.maxHp} hit points`}
+            >
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="15.5" className="track" />
+                <circle cx="18" cy="18" r="15.5" className="fill" strokeDasharray={`${hpFrac * 97.4} 97.4`} />
+              </svg>
+              <b>{live ? live.hp : sheet.maxHp}</b>
+              <small>of {maxHp}</small>
+              {live?.tempHp ? <em>+{live.tempHp} temp</em> : null}
+            </button>
+            <figcaption>Hit points</figcaption>
+          </figure>
+          <figure className="cs-medal-wrap" title={sheet.ac.breakdown}>
+            <div className="cs-medal shield">
+              <b>{sheet.ac.value}</b>
+            </div>
+            <figcaption>Armor class</figcaption>
+          </figure>
+          <figure className="cs-medal-wrap">
+            <div className="cs-medal">
+              <b>{fmt(sheet.initiative)}</b>
+            </div>
+            <figcaption>Initiative</figcaption>
+          </figure>
+          <figure className="cs-medal-wrap">
+            <div className="cs-medal">
+              <b>{sheet.speedFt}</b>
+              <small>feet</small>
+            </div>
+            <figcaption>Speed</figcaption>
+          </figure>
+          <figure className="cs-medal-wrap">
+            <div className="cs-medal">
+              <b>{fmt(sheet.profBonus)}</b>
+            </div>
+            <figcaption>Proficiency</figcaption>
+          </figure>
+          <figure className="cs-medal-wrap" title={`${live ? live.hitDice : sheet.level} of ${sheet.level} hit dice left (d${sheet.hitDie})`}>
+            <div className="cs-medal">
+              <b>{live ? live.hitDice : sheet.level}</b>
               <small>d{sheet.hitDie}</small>
-            </b>
-            <span>Hit dice</span>
-          </div>
-          <div className="cs-medal">
-            <b>{sheet.passivePerception}</b>
-            <span>Passive Perc.</span>
-          </div>
+            </div>
+            <figcaption>Hit dice</figcaption>
+          </figure>
+          <figure className="cs-medal-wrap" title="10 + Perception: what you notice without rolling">
+            <div className="cs-medal">
+              <b>{sheet.passivePerception}</b>
+            </div>
+            <figcaption>Passive Perception</figcaption>
+          </figure>
         </div>
       </header>
 
