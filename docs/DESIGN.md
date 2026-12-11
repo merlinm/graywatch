@@ -458,6 +458,13 @@ Settled with the project owner (2026-12-11); colours come later.
   player's character sheet, and a monster's stat block, which opens when the
   GM clicks the monster and is played the same way as a sheet. GM rolls in
   the dice roller are secret by default and can be revealed.
+- **The map's left click follows a mode**, picked from a small toolbar:
+  inspect (the default: click a creature to see it), ping, ruler, drag the
+  map, and similar tools. An action chosen on the sheet takes over the
+  click until it is done or cancelled (choose a target, a point, a
+  destination). Moving works both ways: drag your token, or choose Move
+  and click where to go; the path shows before it is committed.
+- **Laptop and desktop first.** Phones and tablets come later.
 - **Interruptions are the only windows.** A prompt that stops play (a
   reaction such as an opportunity attack, a saving throw to roll) opens as
   a modal over the map that can be dragged aside. Everything else lives in
@@ -501,7 +508,7 @@ Settled with the project owner (2026-12-11):
 | Database keys | composite, no GUIDs: account, campaign and character are roots; everything else is numbered under its owner; client intents numbered per session |
 | Write path | every write is a PL/pgSQL or SQL function in schema `gw`; the engine stays in TypeScript |
 | Code style | follow pg_lens: SQL formatted by `pglens format`; block comments everywhere; TypeScript with 2 spaces, formatted by Prettier |
-| Client layout | map between collapsible left and right panels; left: the condensed character sheet you act from (GM: tabs for the encounter, sheets, stat blocks); right: tabs for log/chat and dice; initiative strip over the map; only interruptions (reactions, saves) open as movable modals; GM rolls secret by default |
+| Client layout | map between collapsible left and right panels; left: the condensed character sheet you act from (GM: tabs for the encounter, sheets, stat blocks); right: tabs for log/chat and dice; initiative strip over the map; only interruptions (reactions, saves) open as movable modals; GM rolls secret by default; the map's left click follows a mode (inspect by default, ping, ruler, pan); move by dragging or by clicking; laptop and desktop first |
 | Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
 Still open: the content policy (draft, below).
