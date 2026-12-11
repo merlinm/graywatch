@@ -1,7 +1,7 @@
 import monstersJson from './content/srd51/monsters.json';
 import weaponsJson from './content/srd51/weapons.json';
 import { abilityMod } from './rules';
-import type { Ability, Attack, Cell, CombatantInit, Condition, DamageType, Side } from './types';
+import type { Ability, Attack, Condition, DamageType, MonsterInit } from './types';
 
 /**
  * Rules content comes only from the System Reference Document 5.1, used under
@@ -62,18 +62,13 @@ export const WEAPONS: readonly WeaponDef[] = weaponsJson as WeaponDef[];
 export const monster = (id: string) => MONSTERS.find((m) => m.id === id || m.id === `srd51:monster:${id}`);
 export const weapon = (id: string) => WEAPONS.find((w) => w.id === id || w.id === `srd51:weapon:${id}`);
 
-export function monsterCombatant(
-  def: MonsterDef,
-  opts: { id: string; pos: Cell; name?: string; side?: Side; controller?: string | null; hp?: number },
-): CombatantInit {
+/** A monster ready to place in a scene (with `token.place`). */
+export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; controller?: string | null; hp?: number }): MonsterInit {
   return {
     id: opts.id,
     name: opts.name ?? def.name,
-    kind: 'monster',
     sourceRef: def.id,
-    side: opts.side ?? 'foe',
     controller: opts.controller ?? null,
-    pos: opts.pos,
     size: def.size,
     ac: def.ac,
     hp: opts.hp ?? def.hp,

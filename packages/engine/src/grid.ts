@@ -1,4 +1,4 @@
-import { INCAPACITATING, RuleError, type Cell, type Combatant, type EncounterState, type GridMap } from './types';
+import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap } from './types';
 
 export interface TerrainInfo {
   name: string;
@@ -50,7 +50,7 @@ export function footprint(pos: Cell, size: number): Cell[] {
 }
 
 /** Squares between two creatures' nearest cells, then converted to feet. */
-export function distanceFt(map: GridMap, a: Pick<Combatant, 'pos' | 'size'>, b: Pick<Combatant, 'pos' | 'size'>): number {
+export function distanceFt(map: GridMap, a: Pick<Creature, 'pos' | 'size'>, b: Pick<Creature, 'pos' | 'size'>): number {
   const gap = (a0: number, as: number, b0: number, bs: number) => Math.max(0, b0 - (a0 + as - 1), a0 - (b0 + bs - 1));
   const dx = gap(a.pos.x, a.size, b.pos.x, b.size);
   const dy = gap(a.pos.y, a.size, b.pos.y, b.size);
@@ -58,22 +58,22 @@ export function distanceFt(map: GridMap, a: Pick<Combatant, 'pos' | 'size'>, b: 
   return squares * 5;
 }
 
-export const isAlive = (c: Combatant) => !c.death.dead && !(c.kind === 'monster' && c.hp === 0);
-export const isIncapacitated = (c: Combatant) => c.conditions.some((k) => INCAPACITATING.includes(k));
-export const isHostile = (a: Combatant, b: Combatant) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
+export const isAlive = (c: Creature) => !c.death.dead && !(c.kind === 'monster' && c.hp === 0);
+export const isIncapacitated = (c: Creature) => c.conditions.some((k) => INCAPACITATING.includes(k));
+export const isHostile = (a: Creature, b: Creature) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
 
 /** Walking speed after conditions. */
-export function effectiveSpeed(c: Combatant): number {
+export function effectiveSpeed(c: Creature): number {
   if (!isAlive(c) || c.hp === 0) return 0;
   if (isIncapacitated(c) || c.conditions.includes('grappled') || c.conditions.includes('restrained')) return 0;
   return c.speedFt;
 }
 
-export function movementBudget(c: Combatant): number {
+export function movementBudget(c: Creature): number {
   return Math.max(0, effectiveSpeed(c) * (c.turn.dashed ? 2 : 1) - c.turn.movementUsedFt);
 }
 
-export function meleeReach(c: Combatant): number | null {
+export function meleeReach(c: Creature): number | null {
   const melee = c.attacks.filter((a) => a.kind === 'melee');
   return melee.length ? Math.max(...melee.map((a) => a.reachFt ?? 5)) : null;
 }
@@ -88,8 +88,8 @@ function overlaps(a: Cell, as: number, b: Cell, bs: number): boolean {
 }
 
 /** Living creatures (other than `self`) whose space overlaps `pos`. */
-export function occupantsAt(state: EncounterState, pos: Cell, size: number, selfId?: string): Combatant[] {
-  return Object.values(state.combatants)
+export function occupantsAt(board: Board, pos: Cell, size: number, selfId?: string): Creature[] {
+  return Object.values(board.creatures)
     .filter((o) => o.id !== selfId && isAlive(o) && overlaps(pos, size, o.pos, o.size))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -104,7 +104,7 @@ interface StepInfo {
  * rule (every second diagonal costs 10 ft). Difficult terrain and crawling
  * while prone each add 5 ft per square, and stack.
  */
-function stepCost(state: EncounterState, c: Combatant, from: Cell, to: Cell, diagonalsSoFar: number): StepInfo | RuleError {
+function stepCost(board: Board, c: Creature, from: Cell, to: Cell, diagonalsSoFar: number): StepInfo | RuleError {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0))
@@ -112,56 +112,83 @@ function stepCost(state: EncounterState, c: Combatant, from: Cell, to: Cell, dia
   const cells = footprint(to, c.size);
   let difficult = false;
   for (const p of cells) {
-    const t = terrainAt(state.map, p.x, p.y);
+    const t = terrainAt(board.map, p.x, p.y);
     if (!t) return new RuleError('blocked', `square ${p.x},${p.y} is off the map`);
     if (!t.walkable) return new RuleError('blocked', `square ${p.x},${p.y} is ${t.name}`);
     if (t.difficult) difficult = true;
   }
-  const hostile = occupantsAt(state, to, c.size, c.id).find((o) => isHostile(c, o));
+  const hostile = occupantsAt(board, to, c.size, c.id).find((o) => isHostile(c, o));
   if (hostile) return new RuleError('blocked', `${hostile.name} blocks the way`);
   const diagonal = dx !== 0 && dy !== 0;
-  let cost = diagonal && state.map.diagonal === 'alternating' && diagonalsSoFar % 2 === 1 ? 10 : 5;
+  let cost = diagonal && board.map.diagonal === 'alternating' && diagonalsSoFar % 2 === 1 ? 10 : 5;
   if (difficult) cost += 5;
   if (c.conditions.includes('prone')) cost += 5;
   return { cost, diagonal };
 }
 
+export interface PathStep {
+  cell: Cell;
+  costFt: number;
+  /** Hostile creatures whose reach this step leaves: each may take an opportunity attack. */
+  leaves: string[];
+}
+
 export interface PathCheck {
   costFt: number;
-  /** Hostile creatures whose reach the mover leaves (would provoke an opportunity attack). */
+  steps: PathStep[];
+  /** Everyone provoked anywhere along the path. */
   provokedBy: string[];
 }
 
+export interface PathOptions {
+  /** Look for opportunity attacks (combat, mover in the fight, not disengaged). */
+  provoke?: boolean;
+  /** Creatures already asked about this move; leaving their reach again is not a new trigger. */
+  ignore?: string[];
+}
+
 /** Validates a path (squares after the start, in order) and prices it. Throws RuleError. */
-export function checkPath(state: EncounterState, c: Combatant, path: Cell[]): PathCheck {
+export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOptions = {}): PathCheck {
   if (!Array.isArray(path) || path.length === 0) throw new RuleError('invalid', 'path is empty');
   if (path.length > 200) throw new RuleError('invalid', 'path is too long');
   let from = c.pos;
   let cost = 0;
   let diagonals = 0;
+  const steps: PathStep[] = [];
   const provoked = new Set<string>();
-  const threats = Object.values(state.combatants).filter(
-    (o) => o.id !== c.id && isHostile(c, o) && isAlive(o) && !isIncapacitated(o) && !o.turn.reactionUsed && meleeReach(o) !== null,
-  );
+  const ignore = new Set(opts.ignore ?? []);
+  const threats = opts.provoke
+    ? Object.values(board.creatures)
+        .filter((o) => o.id !== c.id && !ignore.has(o.id) && canReact(o) && isHostile(c, o) && meleeReach(o) !== null)
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    : [];
   for (const to of path) {
     if (!Number.isInteger(to?.x) || !Number.isInteger(to?.y)) throw new RuleError('invalid', 'path squares need integer x and y');
-    const step = stepCost(state, c, from, to, diagonals);
+    const step = stepCost(board, c, from, to, diagonals);
     if (step instanceof RuleError) throw step;
     cost += step.cost;
     if (step.diagonal) diagonals++;
-    if (!c.turn.disengaged) {
-      for (const o of threats) {
-        const reach = meleeReach(o)!;
-        const before = distanceFt(state.map, { pos: from, size: c.size }, o) <= reach;
-        const after = distanceFt(state.map, { pos: to, size: c.size }, o) <= reach;
-        if (before && !after) provoked.add(o.id);
+    const leaves: string[] = [];
+    for (const o of threats) {
+      const reach = meleeReach(o)!;
+      const before = distanceFt(board.map, { pos: from, size: c.size }, o) <= reach;
+      const after = distanceFt(board.map, { pos: to, size: c.size }, o) <= reach;
+      if (before && !after) {
+        leaves.push(o.id);
+        provoked.add(o.id);
       }
     }
+    steps.push({ cell: { x: to.x, y: to.y }, costFt: step.cost, leaves });
     from = to;
   }
-  const blocker = occupantsAt(state, from, c.size, c.id)[0];
+  const blocker = occupantsAt(board, from, c.size, c.id)[0];
   if (blocker) throw new RuleError('occupied', `cannot end movement in ${blocker.name}'s space`);
-  return { costFt: cost, provokedBy: [...provoked].sort() };
+  return { costFt: cost, steps, provokedBy: [...provoked].sort() };
+}
+
+/** Can this creature take a reaction right now? */
+export function canReact(o: Creature): boolean {
+  return o.inCombat && !o.surprised && !o.turn.reactionUsed && isAlive(o) && o.hp > 0 && !isIncapacitated(o);
 }
 
 /**
@@ -169,10 +196,10 @@ export function checkPath(state: EncounterState, c: Combatant, path: Cell[]): Pa
  * (square, diagonal parity) so the alternating rule prices correctly.
  * The server never trusts this; it re-checks the path with checkPath.
  */
-export function findPath(state: EncounterState, combatantId: string, to: Cell, maxCostFt = Infinity): { path: Cell[]; costFt: number } | null {
-  const c = state.combatants[combatantId];
+export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt = Infinity): { path: Cell[]; costFt: number } | null {
+  const c = board.creatures[creatureId];
   if (!c) return null;
-  const { width, height } = state.map;
+  const { width, height } = board.map;
   const key = (x: number, y: number, parity: number) => (y * width + x) * 2 + parity;
   const dist = new Map<number, number>();
   const prev = new Map<number, number>();
@@ -191,7 +218,7 @@ export function findPath(state: EncounterState, combatantId: string, to: Cell, m
     const x = cell % width;
     const y = Math.floor(cell / width);
     if (target(x, y)) {
-      if (occupantsAt(state, { x, y }, c.size, c.id).length === 0) {
+      if (occupantsAt(board, { x, y }, c.size, c.id).length === 0) {
         found = k;
         break;
       }
@@ -203,7 +230,7 @@ export function findPath(state: EncounterState, combatantId: string, to: Cell, m
         const nx = x + dx;
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        const step = stepCost(state, c, { x, y }, { x: nx, y: ny }, parity);
+        const step = stepCost(board, c, { x, y }, { x: nx, y: ny }, parity);
         if (step instanceof RuleError) continue;
         const nd = d + step.cost;
         if (nd > maxCostFt) continue;

@@ -1,9 +1,20 @@
-import { mapFromRows, monster, monsterCombatant, scriptedRng, weapon, weaponAttack, type CombatantInit, type Intent } from '@graywatch/engine';
+import { mapFromRows, monster, monsterInit, scriptedRng, type CharacterBuild, type SceneIntent } from '@graywatch/engine';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../src/migrate';
-import { createEncounter, EVENTS_CHANNEL, loadEncounter, readEvents, submitIntent, verifyEncounter } from '../src/store';
+import {
+  createCharacter,
+  createScene,
+  EVENTS_CHANNEL,
+  loadCharacter,
+  loadScene,
+  readEvents,
+  submitCharacterIntent,
+  submitSceneIntent,
+  verifyStream,
+  worldAt,
+} from '../src/store';
 
 const url = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:54329/graywatch_test?host=/tmp';
 const pool = new pg.Pool({ connectionString: url, max: 8 });
@@ -11,19 +22,46 @@ const pool = new pg.Pool({ connectionString: url, max: 8 });
 let gm: string, alice: string, mallory: string, campaign: string;
 const MAP = mapFromRows(['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########']);
 
-const hero = (controller: string): CombatantInit => {
-  const abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 };
-  return {
-    id: 'ana', name: 'Ana', kind: 'character', sourceRef: null, side: 'party', controller,
-    pos: { x: 2, y: 1 }, size: 1, ac: 16, hp: 20, maxHp: 20, speedFt: 30, abilities, profBonus: 2,
-    saveProfs: ['str', 'con'], initiativeBonus: 1, attacksPerAction: 1,
-    attacks: [weaponAttack(weapon('longsword')!, { abilities, profBonus: 2, proficient: true })],
-    resist: [], immune: [], vulnerable: [], conditionImmune: [],
-  };
-};
+/** Hill dwarf fighter: AC 19, 14 HP, initiative +1, battleaxe +4 (1d8+2). */
+export const dwarfFighter = (name = 'Brannoc'): CharacterBuild => ({
+  race: 'srd51:race:dwarf',
+  subrace: 'srd51:subrace:hill-dwarf',
+  classId: 'srd51:class:fighter',
+  background: 'srd51:background:acolyte',
+  abilities: { method: 'standard-array', base: { str: 15, dex: 12, con: 14, int: 8, wis: 13, cha: 10 } },
+  choices: {
+    'race/tool': ['smiths-tools'],
+    'class/skills': ['athletics', 'perception'],
+    'class/style': ['defense'],
+    'class/equip-1': ['chain'],
+    'class/equip-2': ['weapon-shield'],
+    'class/equip-2=weapon-shield/weapon': ['srd51:weapon:battleaxe'],
+    'class/equip-3': ['handaxes'],
+    'class/equip-4': ['explorers'],
+    'background/languages': ['elvish', 'giant'],
+  },
+  details: { name },
+});
 
-const submit = (encounterId: string, userId: string, intent: Intent, rolls?: number[], intentId = randomUUID()) =>
-  submitIntent(pool, { encounterId, intentId, userId, intent, ...(rolls ? { rng: scriptedRng(rolls) } : {}) });
+const scene = (sceneId: string, userId: string, intent: SceneIntent, rolls?: number[], intentId = randomUUID()) =>
+  submitSceneIntent(pool, { sceneId, intentId, userId, intent, ...(rolls ? { rng: scriptedRng(rolls) } : {}) });
+
+/** A finished character of Alice's, approved in the campaign. */
+async function readyCharacter() {
+  const { characterId } = await createCharacter(pool, { userId: alice, name: 'Brannoc' });
+  const act = (userId: string, intent: Parameters<typeof submitCharacterIntent>[1]['intent']) =>
+    submitCharacterIntent(pool, { characterId, userId, intent, intentId: randomUUID() });
+  for (const [who, intent] of [
+    [alice, { type: 'character.saveDraft', build: dwarfFighter() }],
+    [alice, { type: 'character.finalize' }],
+    [alice, { type: 'character.attach', campaignId: campaign }],
+    [gm, { type: 'character.approve' }],
+  ] as const) {
+    const r = await act(who, intent as never);
+    if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+  }
+  return characterId;
+}
 
 beforeAll(async () => {
   await pool.query('drop schema public cascade; create schema public');
@@ -36,81 +74,136 @@ beforeAll(async () => {
 
 afterAll(() => pool.end());
 
-/** Encounter with Ana (Alice) next to a goblin; Ana acts first. */
+/**
+ * Brannoc (Alice's) at 2,1 next to a 30 HP goblin; Brannoc acts first.
+ * Scene events 1-5: created, Brannoc placed, goblin placed, combat started, turn started.
+ */
 async function duel() {
-  const { encounterId } = await createEncounter(pool, { campaignId: campaign, userId: gm, name: 'Crypt', map: MAP });
-  await submit(encounterId, gm, { type: 'combatant.add', combatant: hero(alice) });
-  await submit(encounterId, gm, { type: 'combatant.add', combatant: monsterCombatant(monster('goblin')!, { id: 'g', pos: { x: 3, y: 1 }, hp: 30 }) });
-  const start = await submit(encounterId, gm, { type: 'encounter.start' }, [15, 900, 10, 800]);
+  const pc = await readyCharacter();
+  const { sceneId } = await createScene(pool, { campaignId: campaign, userId: gm, name: 'Crypt', map: MAP });
+  for (const intent of [
+    { type: 'token.place', characterId: pc, pos: { x: 2, y: 1 } },
+    { type: 'token.place', monster: monsterInit(monster('goblin')!, { id: 'g', hp: 30 }), pos: { x: 3, y: 1 } },
+  ] as SceneIntent[]) {
+    const r = await scene(sceneId, gm, intent);
+    if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+  }
+  const start = await scene(sceneId, gm, { type: 'combat.start' }, [15, 900, 10, 800]);
   expect(start.ok).toBe(true);
-  return encounterId;
+  return { sceneId, pc };
 }
 
 describe('event store', () => {
-  it('writes events, snapshot and read model in one go', async () => {
-    const id = await duel();
-    const r = await submit(id, alice, { type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [14, 5]);
-    expect(r.ok && r.events.map((e) => [e.seq, e.type])).toEqual([
-      [7, 'attack.rolled'],
-      [8, 'damage.dealt'],
+  it('writes events, snapshot and read models in one go', async () => {
+    const { sceneId, pc } = await duel();
+    const r = await scene(sceneId, alice, { type: 'attack', attackerId: pc, targetId: 'g', attackId: 'battleaxe' }, [14, 5]);
+    expect(r.ok && r.events.map((e) => [e.stream, e.seq, e.type])).toEqual([
+      ['scene', 6, 'attack.rolled'],
+      ['scene', 7, 'damage.dealt'],
+      ['scene', 8, 'action.checkpoint'],
     ]);
-    const seqs = (await pool.query<{ seq: string }>("select seq from events where stream_type = 'encounter' and stream_id = $1 order by seq", [id])).rows.map((x) => Number(x.seq));
+    const seqs = (await pool.query<{ seq: string }>("select seq from events where stream_type = 'scene' and stream_id = $1 order by seq", [sceneId])).rows.map((x) => Number(x.seq));
     expect(seqs).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    const g = (await pool.query('select hp, max_hp, initiative, is_dead from combatants where encounter_id = $1 and id = $2', [id, 'g'])).rows[0];
-    expect(g).toEqual({ hp: 22, max_hp: 30, initiative: 12, is_dead: false });
-    const enc = (await pool.query('select status, round, turn_index, last_seq from encounters where id = $1', [id])).rows[0];
-    expect(enc).toEqual({ status: 'active', round: 1, turn_index: 0, last_seq: '8' });
-    expect(await verifyEncounter(pool, id)).toEqual({ ok: true, events: 8 });
+    const g = (await pool.query('select hp, max_hp, initiative, in_combat, is_dead from scene_tokens where scene_id = $1 and id = $2', [sceneId, 'g'])).rows[0];
+    expect(g).toEqual({ hp: 23, max_hp: 30, initiative: 12, in_combat: true, is_dead: false });
+    const pcRow = (await pool.query('select kind, character_id, hp, initiative from scene_tokens where scene_id = $1 and id = $2', [sceneId, pc])).rows[0];
+    expect(pcRow).toEqual({ kind: 'character', character_id: pc, hp: null, initiative: 16 });
+    const row = (await pool.query('select status, mode, round, last_seq from scenes where id = $1', [sceneId])).rows[0];
+    expect(row).toEqual({ status: 'open', mode: 'combat', round: 1, last_seq: '8' });
+    expect(await verifyStream(pool, 'scene', sceneId)).toEqual({ ok: true, events: 8 });
+  });
+
+  it('writes a hit on a character to the character, in the same transaction and global order', async () => {
+    const { sceneId, pc } = await duel();
+    await scene(sceneId, alice, { type: 'turn.end', creatureId: pc });
+    const r = await scene(sceneId, gm, { type: 'attack', attackerId: 'g', targetId: pc, attackId: 'scimitar' }, [15, 3]);
+    expect(r.ok && r.events.map((e) => [e.stream, e.type])).toEqual([
+      ['scene', 'attack.rolled'],
+      ['character', 'damage.dealt'],
+      ['scene', 'action.checkpoint'],
+    ]);
+    const gpos = r.ok ? r.events.map((e) => e.gpos) : [];
+    expect([...gpos].sort((a, b) => a - b)).toEqual(gpos);
+    expect((await pool.query('select hp, max_hp, scene_id from characters where id = $1', [pc])).rows[0]).toEqual({ hp: 9, max_hp: 14, scene_id: sceneId });
+    expect((await loadCharacter(pool, pc))!.live!.hp).toBe(9);
+    expect(JSON.stringify((await loadScene(pool, sceneId))!.tokens[pc])).not.toMatch(/hp/);
+    expect(await verifyStream(pool, 'character', pc)).toMatchObject({ ok: true });
+    expect(await verifyStream(pool, 'scene', sceneId)).toMatchObject({ ok: true });
+
+    // Rewind: the world just before the hit.
+    const before = await worldAt(pool, sceneId, gpos[0]! - 1);
+    expect(before.characters[pc]!.live!.hp).toBe(14);
+    expect((await worldAt(pool, sceneId)).characters[pc]!.live!.hp).toBe(9);
   });
 
   it('records rejected intents without writing events', async () => {
-    const id = await duel();
-    const r = await submit(id, alice, { type: 'turn.end', combatantId: 'g' });
+    const { sceneId } = await duel();
+    const r = await scene(sceneId, alice, { type: 'turn.end', creatureId: 'g' });
     expect(r).toMatchObject({ ok: false, code: 'not_your_turn' });
-    const rows = (await pool.query('select accepted, error_code from intents where stream_id = $1 and accepted = false', [id])).rows;
+    const rows = (await pool.query('select accepted, error_code from intents where stream_id = $1 and accepted = false', [sceneId])).rows;
     expect(rows).toEqual([{ accepted: false, error_code: 'not_your_turn' }]);
-    expect((await loadEncounter(pool, id))!.version).toBe(6);
+    expect((await loadScene(pool, sceneId))!.version).toBe(5);
   });
 
   it('refuses people outside the campaign', async () => {
-    const id = await duel();
-    expect(await submit(id, mallory, { type: 'turn.end', combatantId: 'ana' })).toMatchObject({ ok: false, code: 'forbidden' });
+    const { sceneId, pc } = await duel();
+    expect(await scene(sceneId, mallory, { type: 'turn.end', creatureId: pc })).toMatchObject({ ok: false, code: 'forbidden' });
   });
 
   it('is idempotent: a retried intent id returns the original events and rolls nothing', async () => {
-    const id = await duel();
+    const { sceneId, pc } = await duel();
     const intentId = randomUUID();
-    const intent: Intent = { type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' };
-    const first = await submit(id, alice, intent, [14, 5], intentId);
-    const again = await submit(id, alice, intent, [], intentId);
+    const intent: SceneIntent = { type: 'attack', attackerId: pc, targetId: 'g', attackId: 'battleaxe' };
+    const first = await scene(sceneId, alice, intent, [14, 5], intentId);
+    const again = await scene(sceneId, alice, intent, [], intentId);
     expect(again).toMatchObject({ ok: true, replayed: true });
-    expect(again.ok && again.events.map((e) => e.seq)).toEqual(first.ok && first.events.map((e) => e.seq));
-    expect((await loadEncounter(pool, id))!.version).toBe(8);
+    expect(again.ok && again.events.map((e) => e.gpos)).toEqual(first.ok && first.events.map((e) => e.gpos));
+    expect((await loadScene(pool, sceneId))!.version).toBe(8);
   });
 
   it('serialises concurrent intents into a gap-free sequence', async () => {
-    const id = await duel();
-    const results = await Promise.all(
-      Array.from({ length: 6 }, (_, i) => submit(id, gm, { type: 'gm.override', combatantId: 'g', set: { hp: 10 + i } })),
-    );
+    const { sceneId } = await duel();
+    const results = await Promise.all(Array.from({ length: 6 }, (_, i) => scene(sceneId, gm, { type: 'gm.set', targetId: 'g', set: { hp: 10 + i } })));
     expect(results.every((r) => r.ok)).toBe(true);
     const seqs = results.flatMap((r) => (r.ok ? r.events.map((e) => e.seq) : [])).sort((a, b) => a - b);
-    expect(seqs).toEqual([7, 8, 9, 10, 11, 12]);
-    expect(await verifyEncounter(pool, id)).toEqual({ ok: true, events: 12 });
+    expect(seqs).toEqual([6, 7, 8, 9, 10, 11]);
+    expect(await verifyStream(pool, 'scene', sceneId)).toEqual({ ok: true, events: 11 });
   });
 
-  it('notifies listeners with the new seq range, and clients can catch up from any seq', async () => {
-    const id = await duel();
+  it('keeps a character consistent when its own intents race scene intents that hurt it', async () => {
+    const { sceneId, pc } = await duel();
+    const results = await Promise.all([
+      ...Array.from({ length: 4 }, (_, i) => scene(sceneId, gm, { type: 'gm.set', targetId: pc, set: { hp: 10 - i } })),
+      ...Array.from({ length: 3 }, (_, i) =>
+        submitCharacterIntent(pool, {
+          characterId: pc,
+          userId: alice,
+          intentId: randomUUID(),
+          intent: { type: 'character.setReactionOrders', orders: { 'opportunity-attack': i % 2 ? 'never' : 'always' } },
+        }),
+      ),
+    ]);
+    expect(results.every((r) => r.ok)).toBe(true);
+    const seqs = (await pool.query<{ seq: string }>("select seq from events where stream_type = 'character' and stream_id = $1 order by seq", [pc])).rows.map((x) => Number(x.seq));
+    expect(seqs).toEqual(Array.from({ length: seqs.length }, (_, i) => i + 1));
+    expect(await verifyStream(pool, 'character', pc)).toMatchObject({ ok: true });
+  });
+
+  it('notifies listeners per stream with the new seq range, and clients can catch up from any seq', async () => {
+    const { sceneId, pc } = await duel();
     const listener = await pool.connect();
     const heard: string[] = [];
     listener.on('notification', (n) => n.payload && heard.push(n.payload));
     await listener.query(`listen ${EVENTS_CHANNEL}`);
-    await submit(id, alice, { type: 'turn.end', combatantId: 'ana' });
+    await scene(sceneId, alice, { type: 'turn.end', creatureId: pc });
+    await scene(sceneId, gm, { type: 'gm.set', targetId: pc, set: { hp: 5 } });
     await new Promise((r) => setTimeout(r, 100));
     await listener.query(`unlisten ${EVENTS_CHANNEL}`);
     listener.release();
-    expect(heard.map((h) => JSON.parse(h))).toContainEqual({ streamType: 'encounter', streamId: id, fromSeq: 7, toSeq: 7 });
-    const tail = await readEvents(pool, 'encounter', id, 5);
+    const msgs = heard.map((h) => JSON.parse(h));
+    expect(msgs).toContainEqual({ streamType: 'scene', streamId: sceneId, fromSeq: 6, toSeq: 6 });
+    expect(msgs.find((m) => m.streamType === 'character' && m.streamId === pc)).toBeTruthy();
+    const tail = await readEvents(pool, 'scene', sceneId, 4);
     expect(tail.map((e) => e.type)).toEqual(['turn.started', 'turn.started']);
   });
 });

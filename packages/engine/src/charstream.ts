@@ -11,12 +11,25 @@ import {
   type Content,
 } from './character';
 import type { Rng } from './rng';
-import { RuleError, type Condition } from './types';
+import { LIVE_EVENT_TYPES, REACTION_KINDS, RuleError, type LiveEvent, type ReactionKind, type StandingOrder, type Vitals } from './types';
+import { applyLive, freshDeath } from './vitals';
+
+/** One class level taken: which class, and the HP it gave. Multiclassing adds levels of other classes. */
+export interface CharacterLevel {
+  classId: string;
+  hp: number;
+  /** 'max' at 1st level; later levels follow the campaign's hpPerLevel setting. */
+  hpMethod: 'max' | 'rolled' | 'average' | 'entered';
+}
 
 /**
  * A character is its own event stream, owned by a user account. Choices are
  * edited freely as a draft; finalizing freezes the derived sheet into an event.
- * A character is in at most one campaign at a time.
+ * A character is in at most one campaign at a time, and on at most one scene.
+ *
+ * The character owns its live state: HP, conditions, death saves. Whatever
+ * happens to it, in a fight or out of one, is an event on this stream. Scenes
+ * never hold a copy; the engine reads the character directly.
  */
 export interface CharacterState {
   id: string;
@@ -27,8 +40,13 @@ export interface CharacterState {
   /** Frozen at finalize (and later at level-up). */
   sheet: CharacterSheet | null;
   campaign: { id: string; status: 'pending' | 'approved' } | null;
-  /** Play state that changes between sessions; written back from encounters. */
-  live: { hp: number; tempHp: number; hitDice: number; conditions: Condition[]; xp: number } | null;
+  levels: CharacterLevel[];
+  /** Current vitals plus resources that refresh on rests. Starts at finalize. */
+  live: (Vitals & { hitDice: number }) | null;
+  /** The scene the character stands in, if any. */
+  sceneId: string | null;
+  /** Standing orders that answer reaction prompts without asking; missing = ask. */
+  reactionOrders: Partial<Record<ReactionKind, StandingOrder>>;
   version: number;
 }
 
@@ -39,16 +57,21 @@ export type CharacterIntent =
   | { type: 'character.finalize' }
   | { type: 'character.attach'; campaignId: string }
   | { type: 'character.approve' }
-  | { type: 'character.detach'; reason?: string };
+  | { type: 'character.detach'; reason?: string }
+  | { type: 'character.setReactionOrders'; orders: Partial<Record<ReactionKind, StandingOrder>> };
 
 export type CharacterEvent =
   | { type: 'character.created'; id: string; ownerId: string; name: string }
   | { type: 'abilities.rolled'; roll: AbilityRoll }
   | { type: 'draft.saved'; build: CharacterBuild; pending: number; errors: number }
-  | { type: 'character.finalized'; sheet: CharacterSheet; live: NonNullable<CharacterState['live']> }
+  | { type: 'character.finalized'; sheet: CharacterSheet; levels: CharacterLevel[]; live: NonNullable<CharacterState['live']> }
   | { type: 'character.attached'; campaignId: string; status: 'pending' | 'approved' }
   | { type: 'character.approved'; campaignId: string }
-  | { type: 'character.detached'; campaignId: string; by: 'owner' | 'gm'; reason: string | null };
+  | { type: 'character.detached'; campaignId: string; by: 'owner' | 'gm'; reason: string | null }
+  | { type: 'character.placed'; sceneId: string }
+  | { type: 'character.left'; sceneId: string }
+  | { type: 'reactions.set'; orders: Partial<Record<ReactionKind, StandingOrder>> }
+  | LiveEvent;
 
 /**
  * The campaign the intent concerns, looked up by the server (never sent by
@@ -73,11 +96,38 @@ export type CharacterDecideResult =
   | { ok: false; error: { code: RuleError['code']; message: string } };
 
 export function emptyCharacter(id: string): CharacterState {
-  return { id, ownerId: '', status: 'new', build: emptyBuild(), rolled: null, sheet: null, campaign: null, live: null, version: 0 };
+  return {
+    id,
+    ownerId: '',
+    status: 'new',
+    build: emptyBuild(),
+    rolled: null,
+    sheet: null,
+    campaign: null,
+    levels: [],
+    live: null,
+    sceneId: null,
+    reactionOrders: {},
+    version: 0,
+  };
 }
 
 export function applyCharacter(s: CharacterState, e: CharacterEvent): CharacterState {
   const n = structuredClone(s);
+  applyCharacterInPlace(n, e);
+  return n;
+}
+
+const LIVE = new Set<string>(LIVE_EVENT_TYPES);
+const isLive = (e: CharacterEvent): e is LiveEvent => LIVE.has(e.type);
+
+export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): void {
+  if (isLive(e)) {
+    if (!n.live) throw new Error(`character ${n.id} has no live state`);
+    applyLive(n.live, e);
+    n.version += 1;
+    return;
+  }
   switch (e.type) {
     case 'character.created':
       n.id = e.id;
@@ -94,6 +144,7 @@ export function applyCharacter(s: CharacterState, e: CharacterEvent): CharacterS
     case 'character.finalized':
       n.status = 'active';
       n.sheet = structuredClone(e.sheet);
+      n.levels = structuredClone(e.levels);
       n.live = structuredClone(e.live);
       break;
     case 'character.attached':
@@ -105,13 +156,21 @@ export function applyCharacter(s: CharacterState, e: CharacterEvent): CharacterS
     case 'character.detached':
       n.campaign = null;
       break;
+    case 'character.placed':
+      n.sceneId = e.sceneId;
+      break;
+    case 'character.left':
+      n.sceneId = null;
+      break;
+    case 'reactions.set':
+      n.reactionOrders = structuredClone(e.orders);
+      break;
     default: {
       const never: never = e;
       throw new Error(`unknown character event ${(never as CharacterEvent).type}`);
     }
   }
   n.version += 1;
-  return n;
 }
 
 export function replayCharacter(id: string, events: CharacterEvent[]): CharacterState {
@@ -213,7 +272,12 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
           const first = r.errors[0]?.message ?? `still to choose: ${r.pending.map((p) => p.label).join(', ')}`;
           fail('invalid', `not ready to finalize: ${first}`);
         }
-        emit({ type: 'character.finalized', sheet: r.sheet, live: { hp: r.sheet.maxHp, tempHp: 0, hitDice: r.sheet.level, conditions: [], xp: 0 } });
+        emit({
+          type: 'character.finalized',
+          sheet: r.sheet,
+          levels: [{ classId: r.sheet.classId!, hp: r.sheet.maxHp, hpMethod: 'max' }],
+          live: { hp: r.sheet.maxHp, tempHp: 0, conditions: [], death: freshDeath(), hitDice: r.sheet.level },
+        });
         break;
       }
       case 'character.attach': {
@@ -241,7 +305,20 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const isOwner = s.ownerId === ctx.actor.userId;
         const isGm = ctx.campaign?.id === s.campaign!.id && ctx.campaign.actorRole === 'gm';
         if (!isOwner && !isGm) fail('forbidden', 'only the owner or the GM can remove a character');
+        if (s.sceneId) fail('invalid', 'the character is on a scene; the GM must remove it first');
         emit({ type: 'character.detached', campaignId: s.campaign!.id, by: isOwner ? 'owner' : 'gm', reason: intent.reason?.slice(0, 500) ?? null });
+        break;
+      }
+      case 'character.setReactionOrders': {
+        owner();
+        const orders: Partial<Record<ReactionKind, StandingOrder>> = {};
+        const given = intent.orders && typeof intent.orders === 'object' ? intent.orders : fail('invalid', 'orders must be an object');
+        for (const [k, v] of Object.entries(given)) {
+          if (!REACTION_KINDS.includes(k as ReactionKind)) fail('invalid', `unknown reaction "${k.slice(0, 40)}"`);
+          if (v !== 'ask' && v !== 'always' && v !== 'never') fail('invalid', 'a standing order is ask, always or never');
+          if (v !== 'ask') orders[k as ReactionKind] = v;
+        }
+        emit({ type: 'reactions.set', orders });
         break;
       }
       default:

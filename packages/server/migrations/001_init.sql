@@ -1,14 +1,16 @@
 -- Graywatch schema.
 --
 -- Ownership:
---   users own characters and a library (maps, encounter templates);
+--   users own characters and a library (maps, scene setups);
 --   campaigns are run by a GM, have members, house rules, adventures and scenes;
---   a character is attached to at most one campaign at a time.
+--   a character is attached to at most one campaign at a time, and stands on
+--   at most one scene.
 --
--- Game state is event-sourced. `events` holds every stream: one per encounter
--- and one per character. Every accepted intent is written in one transaction
--- with the stream's snapshot and read models; everything except `events`
--- can be rebuilt by replaying it.
+-- Game state is event-sourced. `events` holds every stream: one per scene and
+-- one per character. A scene is a map and everything on it; combat is a mode
+-- of the scene. Characters are never copied into scenes: what happens to a
+-- character is written to the character's own stream, in the same transaction
+-- as the scene's events. Everything except `events` can be rebuilt from it.
 
 create table users (
   id           uuid primary key default gen_random_uuid(),
@@ -24,13 +26,18 @@ create table campaigns (
   id          uuid primary key default gen_random_uuid(),
   name        text not null check (length(name) between 1 and 120),
   ruleset     text not null default 'srd-5.1',
-  -- House rules, read by the engine (CampaignRules) and the encounter map defaults.
+  -- House rules, read by the engine (CampaignRules) and scene defaults.
   settings    jsonb not null default '{
     "abilityMethods": ["standard-array", "point-buy", "rolled"],
     "startingLevel": 1,
     "approvalRequired": true,
     "allowedSources": ["srd-5.1", "graywatch"],
     "allowCustomBackground": true,
+    "levelling": "milestone",
+    "hpPerLevel": "average",
+    "multiclassing": true,
+    "monsterHp": "descriptive",
+    "reactionTimeoutSec": 60,
     "diagonalRule": "5e"
   }',
   created_by  uuid not null references users(id),
@@ -95,8 +102,8 @@ create table maps (
 );
 create index maps_owner on maps(owner_id);
 
--- A prepared fight: monsters placed on a map. Playing it creates an encounter.
-create table encounter_templates (
+-- A prepared scene: monsters placed on a map. Opening it creates a live scene.
+create table scene_setups (
   id          uuid primary key default gen_random_uuid(),
   owner_id    uuid not null references users(id) on delete cascade,
   map_id      uuid not null references maps(id) on delete restrict,
@@ -109,7 +116,7 @@ create table encounter_templates (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
-create index encounter_templates_owner on encounter_templates(owner_id);
+create index scene_setups_owner on scene_setups(owner_id);
 
 /* ------------------------------------------------------------------ */
 /* Adventures: a campaign is an ordered series of adventures, each an */
@@ -126,37 +133,30 @@ create table adventures (
   unique (campaign_id, position) deferrable initially deferred
 );
 
+-- A scene is a map and everything on it, and its own event stream. It may be
+-- prepared inside an adventure before it is opened (status 'new', no events).
+-- Combat is a mode of the scene: `mode` and `round` are copied out for queries.
 create table scenes (
-  id           uuid primary key default gen_random_uuid(),
-  adventure_id uuid not null references adventures(id) on delete cascade,
-  title        text not null,
-  position     int  not null,
-  map_id       uuid references maps(id) on delete set null,
-  template_id  uuid references encounter_templates(id) on delete set null,
-  gm_notes     text not null default '',
-  unique (adventure_id, position) deferrable initially deferred
-);
-
-/* ------------------------------------------------------------------ */
-/* Streams: encounters and characters                                 */
-/* ------------------------------------------------------------------ */
-
-create table encounters (
   id             uuid primary key default gen_random_uuid(),
   campaign_id    uuid not null references campaigns(id) on delete cascade,
-  scene_id       uuid references scenes(id) on delete set null,
-  template_id    uuid references encounter_templates(id) on delete set null,
+  adventure_id   uuid references adventures(id) on delete set null,
+  position       int,
   name           text not null,
-  status         text not null check (status in ('new', 'setup', 'active', 'ended')),
+  map_id         uuid references maps(id) on delete set null,
+  setup_id       uuid references scene_setups(id) on delete set null,
+  gm_notes       text not null default '',
+  status         text not null check (status in ('new', 'open')),
+  mode           text not null default 'free' check (mode in ('free', 'combat')),
+  locked         boolean not null default false,
   round          int  not null default 0,
-  turn_index     int  not null default 0,
   state          jsonb not null,             -- snapshot after last_seq events
   last_seq       bigint not null default 0,
   engine_version text not null,
   created_at     timestamptz not null default now(),
-  updated_at     timestamptz not null default now()
+  updated_at     timestamptz not null default now(),
+  unique (adventure_id, position) deferrable initially deferred
 );
-create index encounters_campaign on encounters(campaign_id);
+create index scenes_campaign on scenes(campaign_id);
 
 -- Characters belong to the account. `build` is the player's choices,
 -- `sheet` is frozen by the engine at finalize, `preview` is the derived
@@ -170,6 +170,10 @@ create table characters (
   build          jsonb not null,
   sheet          jsonb,
   preview        jsonb,
+  -- Copied out of `state` for queries; the character's stream is the truth.
+  scene_id       uuid references scenes(id) on delete set null,
+  hp             int,
+  max_hp         int,
   state          jsonb not null,             -- snapshot after last_seq events
   last_seq       bigint not null default 0,
   engine_version text not null,
@@ -177,6 +181,7 @@ create table characters (
   updated_at     timestamptz not null default now()
 );
 create index characters_owner on characters(owner_id);
+create index characters_scene on characters(scene_id) where scene_id is not null;
 
 -- Read model of attachments, maintained from character events. The partial
 -- unique index enforces "one campaign at a time" in the database as well.
@@ -193,25 +198,30 @@ create index campaign_characters_campaign on campaign_characters(campaign_id) wh
 
 -- Every intent submitted, accepted or not. The client picks the id, which
 -- makes retries idempotent: resubmitting the same id returns the first outcome.
+-- An intent is sent to one stream but its events may land on several (a hit
+-- on a character), so it records the range of global positions it wrote.
 create table intents (
   id            uuid primary key,
-  stream_type   text not null check (stream_type in ('encounter', 'character')),
+  stream_type   text not null check (stream_type in ('scene', 'character')),
   stream_id     uuid not null,
   actor_user_id uuid not null references users(id),
   intent        jsonb not null,
   accepted      boolean not null,
   error_code    text,
   error_message text,
-  first_seq     bigint,
-  last_seq      bigint,
+  first_gpos    bigint,
+  last_gpos     bigint,
   created_at    timestamptz not null default now()
 );
 create index intents_stream on intents(stream_type, stream_id, created_at);
 
 -- The event log for all streams. Append-only: grant the app role INSERT and
 -- SELECT only. stream_id is not a foreign key so one table serves every stream.
+-- `seq` orders a stream; `gpos` orders everything, so a scene and the
+-- characters in it can be replayed together exactly as it happened.
 create table events (
-  stream_type    text   not null check (stream_type in ('encounter', 'character')),
+  gpos           bigint generated always as identity unique,
+  stream_type    text   not null check (stream_type in ('scene', 'character')),
   stream_id      uuid   not null,
   seq            bigint not null check (seq > 0),
   type           text   not null,
@@ -225,24 +235,22 @@ create table events (
 create index events_intent on events(intent_id);
 create index events_type on events(stream_type, type);
 
--- Read model of an encounter's combatants, rebuilt on each accepted intent.
-create table combatants (
-  encounter_id uuid not null references encounters(id) on delete cascade,
+-- Read model of what stands on each scene, rebuilt on each accepted intent.
+-- HP is filled in for monsters only: a character's HP is on `characters`.
+create table scene_tokens (
+  scene_id     uuid not null references scenes(id) on delete cascade,
   id           text not null,
-  name         text not null,
   kind         text not null check (kind in ('character', 'monster')),
-  source_ref   text,
-  side         text not null,
-  controller   text,
+  character_id uuid references characters(id) on delete cascade,
+  name         text not null,
   x            int  not null,
   y            int  not null,
-  size         int  not null,
-  ac           int  not null,
-  hp           int  not null,
-  max_hp       int  not null,
-  temp_hp      int  not null,
+  side         text not null,
+  hidden       boolean not null,
+  hp           int,
+  max_hp       int,
   initiative   int,
-  conditions   text[] not null default '{}',
-  is_dead      boolean not null default false,
-  primary key (encounter_id, id)
+  in_combat    boolean not null,
+  is_dead      boolean not null,
+  primary key (scene_id, id)
 );

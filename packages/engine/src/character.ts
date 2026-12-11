@@ -8,7 +8,7 @@ import { WEAPONS, weaponAttack, type WeaponDef } from './content';
 import { keptRolls, rollDice } from './dice';
 import type { Rng } from './rng';
 import { abilityMod, proficiencyBonus } from './rules';
-import { ABILITIES, type Ability, type Attack, type Cell, type CombatantInit, type DamageType } from './types';
+import { ABILITIES, type Ability, type Attack, type DamageType } from './types';
 
 /* ================================================================== */
 /* Content shapes. Everything a character gets is a Grant; everything */
@@ -184,6 +184,15 @@ export interface CampaignRules {
   /** Content sources allowed, e.g. ['srd-5.1', 'graywatch']. */
   allowedSources: string[];
   allowCustomBackground: boolean;
+  /** Milestone only for now: the GM grants levels. An XP variant may come later. */
+  levelling: 'milestone';
+  /** HP gained per level after 1st: rolled once by the server, the fixed average, or entered by the player. */
+  hpPerLevel: 'rolled' | 'average' | 'entered';
+  multiclassing: boolean;
+  /** What players see of monster HP: 'descriptive' ("bloodied") or 'exact'. */
+  monsterHp: 'descriptive' | 'exact';
+  /** Reaction prompt timeout in seconds; null waits for an answer. */
+  reactionTimeoutSec: number | null;
 }
 
 export const DEFAULT_RULES: CampaignRules = {
@@ -192,6 +201,11 @@ export const DEFAULT_RULES: CampaignRules = {
   approvalRequired: true,
   allowedSources: ['srd-5.1', 'graywatch'],
   allowCustomBackground: true,
+  levelling: 'milestone',
+  hpPerLevel: 'average',
+  multiclassing: true,
+  monsterHp: 'descriptive',
+  reactionTimeoutSec: 60,
 };
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
@@ -601,35 +615,4 @@ function labeller(content: Content) {
     for (const x of list) names.set(x.id, x.name);
   for (const a of ABILITIES) names.set(a, ABILITY_NAMES[a]);
   return (id: string) => names.get(id) ?? id;
-}
-
-/** Character → combatant for an encounter. Current HP comes from the character's live state. */
-export function characterCombatant(
-  sheet: CharacterSheet,
-  opts: { id: string; pos: Cell; controller: string; hp?: number; characterId?: string },
-): CombatantInit {
-  return {
-    id: opts.id,
-    name: sheet.name,
-    kind: 'character',
-    sourceRef: opts.characterId ?? null,
-    side: 'party',
-    controller: opts.controller,
-    pos: opts.pos,
-    size: 1,
-    ac: sheet.ac.value,
-    hp: opts.hp ?? sheet.maxHp,
-    maxHp: sheet.maxHp,
-    speedFt: sheet.speedFt,
-    abilities: { ...sheet.abilities },
-    profBonus: sheet.profBonus,
-    saveProfs: [...sheet.saveProfs],
-    initiativeBonus: sheet.initiative,
-    attacksPerAction: 1,
-    attacks: sheet.attacks.map(({ source: _source, ...a }) => structuredClone(a)),
-    resist: [...sheet.resist],
-    immune: [],
-    vulnerable: [],
-    conditionImmune: [],
-  };
 }

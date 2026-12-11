@@ -1,28 +1,31 @@
 import {
   applyCharacter,
-  characterCombatant,
+  boardOf,
   cryptoRng,
-  decide,
   decideCharacter,
+  decideScene,
   DEFAULT_RULES,
   deriveSheet,
   emptyCharacter,
-  emptyEncounter,
+  emptyScene,
   ENGINE_VERSION,
   monster,
-  monsterCombatant,
-  replay,
+  monsterInit,
   replayCharacter,
+  replayScene,
+  sceneCharacterIds,
   type CampaignContext,
   type CampaignRules,
   type CharacterEvent,
   type CharacterIntent,
   type CharacterState,
-  type EncounterState,
-  type GameEvent,
   type GridMap,
-  type Intent,
   type Rng,
+  type Routed,
+  type SceneIntent,
+  type SceneLogEvent,
+  type SceneState,
+  type World,
 } from '@graywatch/engine';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
@@ -30,17 +33,21 @@ import type pg from 'pg';
 /** NOTIFY channel; payload is {streamType, streamId, fromSeq, toSeq}. Clients then read events by seq. */
 export const EVENTS_CHANNEL = 'graywatch_events';
 
-export type StreamType = 'encounter' | 'character';
-type AnyEvent = GameEvent | CharacterEvent;
+export type StreamType = 'scene' | 'character';
+type AnyEvent = SceneLogEvent | CharacterEvent;
 
 export interface StoredEvent<E = AnyEvent> {
+  stream: StreamType;
+  streamId: string;
   seq: number;
+  /** Global position: orders events across all streams. */
+  gpos: number;
   type: string;
   payload: E;
 }
 
-export type SubmitResult<E = AnyEvent> =
-  | { ok: true; events: StoredEvent<E>[]; version: number; replayed: boolean }
+export type SubmitResult =
+  | { ok: true; events: StoredEvent[]; replayed: boolean }
   | { ok: false; code: string; message: string; replayed: boolean };
 
 interface BaseInput {
@@ -50,9 +57,11 @@ interface BaseInput {
   /** Injected for tests; the server always uses crypto randomness. */
   rng?: Rng;
 }
-export interface EncounterInput extends BaseInput {
-  encounterId: string;
-  intent: Intent;
+export interface SceneInput extends BaseInput {
+  sceneId: string;
+  intent: SceneIntent;
+  /** Injected for tests; defaults to the clock. */
+  now?: number;
 }
 export interface CharacterInput extends BaseInput {
   characterId: string;
@@ -61,6 +70,7 @@ export interface CharacterInput extends BaseInput {
 
 type Db = pg.Pool | pg.PoolClient;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const coded = (message: string, code: string) => Object.assign(new Error(message), { code });
 
 export async function tx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
@@ -88,142 +98,206 @@ export async function campaignRules(db: Db, campaignId: string): Promise<Campaig
   const r = await db.query<{ settings: Partial<CampaignRules> }>('select settings from campaigns where id = $1', [campaignId]);
   const s = r.rows[0]?.settings;
   if (!s) return null;
+  const pick = <K extends keyof CampaignRules>(k: K): CampaignRules[K] => (s[k] ?? DEFAULT_RULES[k]) as CampaignRules[K];
   return {
-    abilityMethods: s.abilityMethods ?? DEFAULT_RULES.abilityMethods,
-    startingLevel: s.startingLevel ?? DEFAULT_RULES.startingLevel,
-    approvalRequired: s.approvalRequired ?? DEFAULT_RULES.approvalRequired,
-    allowedSources: s.allowedSources ?? DEFAULT_RULES.allowedSources,
-    allowCustomBackground: s.allowCustomBackground ?? DEFAULT_RULES.allowCustomBackground,
+    abilityMethods: pick('abilityMethods'),
+    startingLevel: pick('startingLevel'),
+    approvalRequired: pick('approvalRequired'),
+    allowedSources: pick('allowedSources'),
+    allowCustomBackground: pick('allowCustomBackground'),
+    levelling: pick('levelling'),
+    hpPerLevel: pick('hpPerLevel'),
+    multiclassing: pick('multiclassing'),
+    monsterHp: pick('monsterHp'),
+    reactionTimeoutSec: 'reactionTimeoutSec' in s ? (s.reactionTimeoutSec ?? null) : DEFAULT_RULES.reactionTimeoutSec,
   };
 }
 
 /* ================================================================== */
-/* The generic write path, shared by every stream:                    */
-/*   lock the stream's row → idempotency → decide → append events →   */
-/*   save snapshot + read models → record intent → NOTIFY.            */
-/* The row lock serialises intents per stream, so seq is gap-free.    */
+/* The write path, shared by every stream:                            */
+/*   lock rows → idempotency → decide → record intent → append events */
+/*   (to every stream they belong to) → save snapshots → NOTIFY.      */
+/* Row locks serialise intents per stream, so each seq is gap-free.   */
+/* Lock order is always scene first, then characters by id, so two    */
+/* intents can't deadlock.                                            */
 /* ================================================================== */
 
-type Decision<S, E> = { ok: true; events: E[]; state: S } | { ok: false; error: { code: string; message: string } };
-
-interface Stream<S, E, I> {
-  type: StreamType;
-  table: 'encounters' | 'characters';
-  decide(c: pg.PoolClient, state: S, intent: I, input: BaseInput): Promise<Decision<S, E>>;
-  save(c: pg.PoolClient, id: string, state: S, lastSeq: number, events: E[]): Promise<void>;
+interface Intended {
+  intentId: string;
+  userId: string;
+  streamType: StreamType;
+  streamId: string;
+  intent: unknown;
 }
 
-async function submitInTx<S, E extends { type: string }, I>(
-  c: pg.PoolClient,
-  stream: Stream<S, E, I>,
-  streamId: string,
-  intent: I,
-  input: BaseInput,
-): Promise<SubmitResult<E>> {
-  if (!UUID.test(streamId)) return { ok: false, code: 'not_found', message: `no such ${stream.type}`, replayed: false };
-  const row = (await c.query<{ state: S; last_seq: string }>(`select state, last_seq from ${stream.table} where id = $1 for update`, [streamId])).rows[0];
-  if (!row) return { ok: false, code: 'not_found', message: `no such ${stream.type}`, replayed: false };
-
+/** If this intent id was seen before, the original outcome. */
+async function priorOutcome(c: pg.PoolClient, x: Intended): Promise<SubmitResult | null> {
   const prior = (
-    await c.query<{ stream_id: string; accepted: boolean; error_code: string | null; error_message: string | null; first_seq: string | null; last_seq: string | null }>(
-      'select stream_id, accepted, error_code, error_message, first_seq, last_seq from intents where id = $1',
-      [input.intentId],
+    await c.query<{ stream_id: string; accepted: boolean; error_code: string | null; error_message: string | null; first_gpos: string | null; last_gpos: string | null }>(
+      'select stream_id, accepted, error_code, error_message, first_gpos, last_gpos from intents where id = $1',
+      [x.intentId],
     )
   ).rows[0];
-  if (prior) {
-    if (prior.stream_id !== streamId) return { ok: false, code: 'invalid', message: 'intent id already used', replayed: true };
-    if (!prior.accepted) return { ok: false, code: prior.error_code ?? 'invalid', message: prior.error_message ?? '', replayed: true };
-    const events = await readEvents<E>(c, stream.type, streamId, Number(prior.first_seq) - 1, Number(prior.last_seq));
-    return { ok: true, events, version: Number(row.last_seq), replayed: true };
-  }
-
-  const record = (accepted: boolean, code: string | null, message: string | null, first: number | null, last: number | null) =>
-    c.query(
-      `insert into intents (id, stream_type, stream_id, actor_user_id, intent, accepted, error_code, error_message, first_seq, last_seq)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [input.intentId, stream.type, streamId, input.userId, JSON.stringify(intent), accepted, code, message, first, last],
-    );
-
-  const result = await stream.decide(c, row.state, intent, input);
-  if (!result.ok) {
-    await record(false, result.error.code, result.error.message, null, null);
-    return { ok: false, code: result.error.code, message: result.error.message, replayed: false };
-  }
-
-  const base = Number(row.last_seq);
-  const last = base + result.events.length;
-  await record(true, null, null, base + 1, last);
-  if (result.events.length) {
-    await c.query(
-      `insert into events (stream_type, stream_id, seq, type, payload, intent_id, actor_user_id, engine_version)
-       select $1, $2, $7::bigint + x.n, x.e->>'type', x.e, $4, $5, $6
-         from jsonb_array_elements($3::jsonb) with ordinality as x(e, n)`,
-      [stream.type, streamId, JSON.stringify(result.events), input.intentId, input.userId, ENGINE_VERSION, base],
-    );
-  }
-  await stream.save(c, streamId, result.state, last, result.events);
-  if (result.events.length)
-    await c.query('select pg_notify($1, $2)', [EVENTS_CHANNEL, JSON.stringify({ streamType: stream.type, streamId, fromSeq: base + 1, toSeq: last })]);
-
-  return { ok: true, events: result.events.map((payload, i) => ({ seq: base + i + 1, type: payload.type, payload })), version: last, replayed: false };
+  if (!prior) return null;
+  if (prior.stream_id !== x.streamId) return { ok: false, code: 'invalid', message: 'intent id already used', replayed: true };
+  if (!prior.accepted) return { ok: false, code: prior.error_code ?? 'invalid', message: prior.error_message ?? '', replayed: true };
+  const events = prior.first_gpos === null ? [] : await eventsBetween(c, Number(prior.first_gpos), Number(prior.last_gpos));
+  return { ok: true, events, replayed: true };
 }
 
-/* ================================================================== */
-/* Encounter stream                                                   */
-/* ================================================================== */
-
-const encounterStream: Stream<EncounterState, GameEvent, Intent> = {
-  type: 'encounter',
-  table: 'encounters',
-  async decide(c, state, intent, input) {
-    const campaignId = (await c.query<{ campaign_id: string }>('select campaign_id from encounters where id = $1', [state.id])).rows[0]!.campaign_id;
-    const role = await roleOf(c, campaignId, input.userId);
-    if (!role) return { ok: false, error: { code: 'forbidden', message: 'not a member of this campaign' } };
-    return decide(state, intent, { actor: { userId: input.userId, role }, rng: input.rng ?? cryptoRng });
-  },
-  async save(c, id, s, lastSeq) {
-    await c.query(
-      `update encounters set state = $2, last_seq = $3, status = $4, round = $5, turn_index = $6, name = $7, engine_version = $8, updated_at = now() where id = $1`,
-      [id, JSON.stringify(s), lastSeq, s.status, s.round, s.turnIndex, s.name || 'Encounter', ENGINE_VERSION],
-    );
-    // Small per encounter, so rewrite it whole.
-    await c.query('delete from combatants where encounter_id = $1', [id]);
-    const list = Object.values(s.combatants);
-    if (list.length)
-      await c.query(
-        `insert into combatants (encounter_id, id, name, kind, source_ref, side, controller, x, y, size, ac, hp, max_hp, temp_hp, initiative, conditions, is_dead)
-         select $1, c->>'id', c->>'name', c->>'kind', c->>'sourceRef', c->>'side', c->>'controller',
-                (c->'pos'->>'x')::int, (c->'pos'->>'y')::int, (c->>'size')::int, (c->>'ac')::int, (c->>'hp')::int,
-                (c->>'maxHp')::int, (c->>'tempHp')::int, (c->>'initiative')::int,
-                array(select jsonb_array_elements_text(c->'conditions')),
-                coalesce((c->'death'->>'dead')::boolean, false)
-           from jsonb_array_elements($2::jsonb) as c`,
-        [id, JSON.stringify(list)],
-      );
-  },
-};
-
-export function submitIntent(pool: pg.Pool, input: EncounterInput): Promise<SubmitResult<GameEvent>> {
-  return tx(pool, (c) => submitInTx(c, encounterStream, input.encounterId, input.intent, input));
-}
-
-/** Creates an encounter on a map (copied into the first event, so later map edits never rewrite history). */
-export async function createEncounter(
-  pool: pg.Pool,
-  input: { campaignId: string; userId: string; name: string; map: GridMap; sceneId?: string; templateId?: string },
-): Promise<{ encounterId: string; result: SubmitResult<GameEvent> }> {
-  return tx(pool, (c) => createEncounterInTx(c, input));
-}
-
-async function createEncounterInTx(c: pg.PoolClient, input: { campaignId: string; userId: string; name: string; map: GridMap; sceneId?: string; templateId?: string }) {
-  const encounterId = randomUUID();
+async function refuse(c: pg.PoolClient, x: Intended, code: string, message: string): Promise<SubmitResult> {
   await c.query(
-    `insert into encounters (id, campaign_id, scene_id, template_id, name, status, state, engine_version) values ($1, $2, $3, $4, $5, 'new', $6, $7)`,
-    [encounterId, input.campaignId, input.sceneId ?? null, input.templateId ?? null, input.name, JSON.stringify(emptyEncounter(encounterId)), ENGINE_VERSION],
+    `insert into intents (id, stream_type, stream_id, actor_user_id, intent, accepted, error_code, error_message)
+     values ($1, $2, $3, $4, $5, false, $6, $7)`,
+    [x.intentId, x.streamType, x.streamId, x.userId, JSON.stringify(x.intent), code, message],
   );
-  const result = await submitInTx(c, encounterStream, encounterId, { type: 'encounter.create', name: input.name, map: input.map }, { intentId: randomUUID(), userId: input.userId });
-  if (!result.ok) throw Object.assign(new Error(result.message), { code: result.code });
-  return { encounterId, result };
+  return { ok: false, code, message, replayed: false };
+}
+
+/**
+ * Records the accepted intent and appends its events, each to its own
+ * stream, numbering each stream on from `bases` (its current last seq).
+ * One insert, in emission order, so global positions follow the order
+ * things happened. Sends one NOTIFY per stream touched.
+ */
+async function commit(c: pg.PoolClient, x: Intended, routed: Routed[], bases: Map<string, number>): Promise<StoredEvent[]> {
+  await c.query(
+    `insert into intents (id, stream_type, stream_id, actor_user_id, intent, accepted) values ($1, $2, $3, $4, $5, true)`,
+    [x.intentId, x.streamType, x.streamId, x.userId, JSON.stringify(x.intent)],
+  );
+  if (!routed.length) return [];
+  const next = new Map(bases);
+  const rows = routed.map((r) => {
+    const key = `${r.stream}:${r.id}`;
+    const seq = (next.get(key) ?? 0) + 1;
+    next.set(key, seq);
+    return { st: r.stream, sid: r.id, seq, p: r.event };
+  });
+  const inserted = (
+    await c.query<{ gpos: string; stream_type: StreamType; stream_id: string; seq: string }>(
+      `insert into events (stream_type, stream_id, seq, type, payload, intent_id, actor_user_id, engine_version)
+       select x.e->>'st', (x.e->>'sid')::uuid, (x.e->>'seq')::bigint, x.e->'p'->>'type', x.e->'p', $2, $3, $4
+         from jsonb_array_elements($1::jsonb) with ordinality as x(e, n)
+        order by x.n
+       returning gpos, stream_type, stream_id, seq`,
+      [JSON.stringify(rows), x.intentId, x.userId, ENGINE_VERSION],
+    )
+  ).rows;
+  const gposOf = new Map(inserted.map((r) => [`${r.stream_type}:${r.stream_id}:${r.seq}`, Number(r.gpos)]));
+  const stored: StoredEvent[] = rows.map((r) => ({
+    stream: r.st,
+    streamId: r.sid,
+    seq: r.seq,
+    gpos: gposOf.get(`${r.st}:${r.sid}:${r.seq}`)!,
+    type: r.p.type,
+    payload: r.p,
+  }));
+  const gposes = stored.map((e) => e.gpos);
+  await c.query('update intents set first_gpos = $2, last_gpos = $3 where id = $1', [x.intentId, Math.min(...gposes), Math.max(...gposes)]);
+  for (const [key, last] of next) {
+    const first = (bases.get(key) ?? 0) + 1;
+    if (last < first) continue;
+    const [streamType, streamId] = key.split(':') as [StreamType, string];
+    await c.query('select pg_notify($1, $2)', [EVENTS_CHANNEL, JSON.stringify({ streamType, streamId, fromSeq: first, toSeq: last })]);
+  }
+  return stored;
+}
+
+/* ================================================================== */
+/* Scenes                                                             */
+/* ================================================================== */
+
+export function submitSceneIntent(pool: pg.Pool, input: SceneInput): Promise<SubmitResult> {
+  return tx(pool, (c) => sceneInTx(c, input));
+}
+
+async function sceneInTx(c: pg.PoolClient, input: SceneInput): Promise<SubmitResult> {
+  const x: Intended = { intentId: input.intentId, userId: input.userId, streamType: 'scene', streamId: input.sceneId, intent: input.intent };
+  if (!UUID.test(input.sceneId)) return { ok: false, code: 'not_found', message: 'no such scene', replayed: false };
+  const row = (
+    await c.query<{ campaign_id: string; state: SceneState; last_seq: string }>('select campaign_id, state, last_seq from scenes where id = $1 for update', [input.sceneId])
+  ).rows[0];
+  if (!row) return { ok: false, code: 'not_found', message: 'no such scene', replayed: false };
+
+  const prior = await priorOutcome(c, x);
+  if (prior) return prior;
+
+  const role = await roleOf(c, row.campaign_id, input.userId);
+  if (!role) return refuse(c, x, 'forbidden', 'not a member of this campaign');
+
+  // Load and lock the characters the intent can touch: everyone on the
+  // scene, plus a character being placed. Always after the scene, by id.
+  const ids = new Set(sceneCharacterIds(row.state));
+  const placing = input.intent?.type === 'token.place' ? input.intent.characterId : undefined;
+  if (typeof placing === 'string' && UUID.test(placing)) ids.add(placing);
+  const chars = ids.size
+    ? (
+        await c.query<{ id: string; state: CharacterState; last_seq: string }>(
+          'select id, state, last_seq from characters where id = any($1::uuid[]) order by id for update',
+          [[...ids]],
+        )
+      ).rows
+    : [];
+  const world: World = { scene: row.state, characters: Object.fromEntries(chars.map((r) => [r.id, r.state])) };
+
+  let create: { campaignId: string; settings: { reactionTimeoutSec: number | null } } | undefined;
+  if (input.intent?.type === 'scene.create') {
+    const rules = (await campaignRules(c, row.campaign_id)) ?? DEFAULT_RULES;
+    create = { campaignId: row.campaign_id, settings: { reactionTimeoutSec: rules.reactionTimeoutSec } };
+  }
+
+  const result = decideScene(world, input.intent, {
+    actor: { userId: input.userId, role },
+    rng: input.rng ?? cryptoRng,
+    now: input.now ?? Date.now(),
+    ...(create ? { create } : {}),
+  });
+  if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
+
+  const bases = new Map<string, number>([[`scene:${input.sceneId}`, Number(row.last_seq)]]);
+  for (const r of chars) bases.set(`character:${r.id}`, Number(r.last_seq));
+  const stored = await commit(c, x, result.events, bases);
+
+  await saveScene(c, input.sceneId, result.world);
+  const touched = new Set(result.events.filter((r) => r.stream === 'character').map((r) => r.id));
+  for (const id of touched) {
+    const events = result.events.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
+    await saveCharacter(c, id, result.world.characters[id]!, events);
+  }
+  return { ok: true, events: stored, replayed: false };
+}
+
+async function saveScene(c: pg.PoolClient, id: string, w: World) {
+  const s = w.scene;
+  await c.query(
+    `update scenes set state = $2, last_seq = $3, status = $4, mode = $5, locked = $6, round = $7, name = $8, engine_version = $9, updated_at = now() where id = $1`,
+    [id, JSON.stringify(s), s.version, s.status, s.mode, s.locked, s.combat?.round ?? 0, s.name || 'Scene', ENGINE_VERSION],
+  );
+  // Small per scene, so rewrite it whole.
+  await c.query('delete from scene_tokens where scene_id = $1', [id]);
+  const rows = Object.values(boardOf(w).creatures).map((x) => ({
+    id: x.id,
+    kind: x.kind,
+    character_id: x.kind === 'character' ? x.id : null,
+    name: x.name,
+    x: x.pos.x,
+    y: x.pos.y,
+    side: x.side,
+    hidden: x.hidden,
+    hp: x.kind === 'monster' ? x.hp : null,
+    max_hp: x.kind === 'monster' ? x.maxHp : null,
+    initiative: x.initiative,
+    in_combat: x.inCombat,
+    is_dead: x.death.dead,
+  }));
+  if (rows.length)
+    await c.query(
+      `insert into scene_tokens (scene_id, id, kind, character_id, name, x, y, side, hidden, hp, max_hp, initiative, in_combat, is_dead)
+       select $1, r.id, r.kind, r.character_id, r.name, r.x, r.y, r.side, r.hidden, r.hp, r.max_hp, r.initiative, r.in_combat, r.is_dead
+         from jsonb_to_recordset($2::jsonb) as r(id text, kind text, character_id uuid, name text, x int, y int, side text, hidden boolean,
+                                                  hp int, max_hp int, initiative int, in_combat boolean, is_dead boolean)`,
+      [id, JSON.stringify(rows)],
+    );
 }
 
 interface Placement {
@@ -236,106 +310,120 @@ interface Placement {
 }
 
 /**
- * Plays a prepared encounter from the GM's library: copies the map, places
- * the monsters, and brings in party characters at their current HP.
- * Each step goes through the engine like any other intent.
+ * Opens a scene: from a library setup (its map and monster placements), from
+ * a library map, or from a map given directly. The map is copied into the
+ * first event, so editing it later never rewrites a past scene. Each step goes
+ * through the engine like any other intent; the GM places party characters
+ * afterwards with `token.place`.
  */
-export async function runTemplate(
+export async function createScene(
   pool: pg.Pool,
-  input: { campaignId: string; userId: string; templateId: string; sceneId?: string; party: { characterId: string; x: number; y: number }[] },
-): Promise<{ encounterId: string }> {
+  input: { campaignId: string; userId: string; name?: string; map?: GridMap; mapId?: string; setupId?: string; adventureId?: string; position?: number },
+): Promise<{ sceneId: string }> {
   return tx(pool, async (c) => {
-    const t = (
-      await c.query<{ name: string; placements: Placement[]; width: number; height: number; terrain: string; diagonal_rule: GridMap['diagonal'] }>(
-        `select t.name, t.placements, m.width, m.height, m.terrain, m.diagonal_rule
-           from encounter_templates t join maps m on m.id = t.map_id where t.id = $1`,
-        [input.templateId],
-      )
-    ).rows[0];
-    if (!t) throw Object.assign(new Error('no such encounter template'), { code: 'not_found' });
-    const map: GridMap = { width: t.width, height: t.height, terrain: t.terrain, diagonal: t.diagonal_rule };
-    const { encounterId } = await createEncounterInTx(c, { ...input, name: t.name, map });
-    const add = async (intent: Intent) => {
-      const r = await submitInTx(c, encounterStream, encounterId, intent, { intentId: randomUUID(), userId: input.userId });
-      if (!r.ok) throw Object.assign(new Error(r.message), { code: r.code });
+    let map = input.map;
+    let mapId = input.mapId ?? null;
+    let name = input.name;
+    let placements: Placement[] = [];
+    if (input.setupId) {
+      const st = (await c.query<{ name: string; placements: Placement[]; map_id: string }>('select name, placements, map_id from scene_setups where id = $1', [input.setupId])).rows[0];
+      if (!st) throw coded('no such scene setup', 'not_found');
+      placements = st.placements;
+      mapId = st.map_id;
+      name ??= st.name;
+    }
+    if (mapId) {
+      const m = (await c.query<{ name: string; width: number; height: number; terrain: string; diagonal_rule: GridMap['diagonal'] }>(
+        'select name, width, height, terrain, diagonal_rule from maps where id = $1',
+        [mapId],
+      )).rows[0];
+      if (!m) throw coded('no such map', 'not_found');
+      map = { width: m.width, height: m.height, terrain: m.terrain, diagonal: m.diagonal_rule };
+      name ??= m.name;
+    }
+    if (!map) throw coded('a scene needs a map', 'invalid');
+    const sceneId = randomUUID();
+    await c.query(
+      `insert into scenes (id, campaign_id, adventure_id, position, name, map_id, setup_id, status, state, engine_version)
+       values ($1, $2, $3, $4, $5, $6, $7, 'new', $8, $9)`,
+      [sceneId, input.campaignId, input.adventureId ?? null, input.position ?? null, name ?? 'Scene', mapId, input.setupId ?? null, JSON.stringify(emptyScene(sceneId)), ENGINE_VERSION],
+    );
+    const step = async (intent: SceneIntent) => {
+      const r = await sceneInTx(c, { sceneId, intentId: randomUUID(), userId: input.userId, intent });
+      if (!r.ok) throw coded(r.message, r.code);
     };
-    for (const p of t.placements) {
+    await step({ type: 'scene.create', name: name ?? 'Scene', map });
+    for (const p of placements) {
       const def = monster(p.ref);
-      if (!def) throw Object.assign(new Error(`unknown monster ${p.ref}`), { code: 'invalid' });
-      const m = monsterCombatant(def, { id: p.id, pos: { x: p.x, y: p.y }, ...(p.name ? { name: p.name } : {}) });
-      await add({ type: 'combatant.add', combatant: { ...m, hidden: p.hidden ?? false } });
+      if (!def) throw coded(`unknown monster ${p.ref}`, 'invalid');
+      await step({ type: 'token.place', monster: monsterInit(def, { id: p.id, ...(p.name ? { name: p.name } : {}) }), pos: { x: p.x, y: p.y }, hidden: p.hidden ?? false });
     }
-    for (const member of input.party) {
-      const ch = (
-        await c.query<{ owner_id: string; state: CharacterState }>(
-          `select ch.owner_id, ch.state from characters ch
-             join campaign_characters cc on cc.character_id = ch.id and cc.status = 'approved'
-            where ch.id = $1 and cc.campaign_id = $2`,
-          [member.characterId, input.campaignId],
-        )
-      ).rows[0];
-      if (!ch?.state.sheet) throw Object.assign(new Error('character is not approved in this campaign'), { code: 'invalid' });
-      const combatant = characterCombatant(ch.state.sheet, {
-        id: `pc-${member.characterId.slice(0, 8)}`,
-        pos: { x: member.x, y: member.y },
-        controller: ch.owner_id,
-        characterId: member.characterId,
-        hp: ch.state.live?.hp ?? ch.state.sheet.maxHp,
-      });
-      await add({ type: 'combatant.add', combatant });
-    }
-    return { encounterId };
+    return { sceneId };
   });
 }
 
 /* ================================================================== */
-/* Character stream                                                   */
+/* Characters                                                         */
 /* ================================================================== */
 
-const characterStream: Stream<CharacterState, CharacterEvent, CharacterIntent> = {
-  type: 'character',
-  table: 'characters',
-  async decide(c, state, intent, input) {
-    // The campaign context is looked up here, never taken from the client.
-    let campaign: CampaignContext | undefined;
-    const campaignId = intent?.type === 'character.attach' ? intent.campaignId : state.campaign?.id;
-    if (campaignId && typeof campaignId === 'string') {
-      const rules = await campaignRules(c, campaignId);
-      if (rules) campaign = { id: campaignId, rules, actorRole: await roleOf(c, campaignId, input.userId) };
-    }
-    return decideCharacter(state, intent, { actor: { userId: input.userId }, rng: input.rng ?? cryptoRng, ...(campaign ? { campaign } : {}) });
-  },
-  async save(c, id, s, lastSeq, events) {
-    const preview = s.status === 'draft' ? deriveSheet(s.build, { rolled: s.rolled }) : null;
-    await c.query(
-      `update characters set name = $2, status = $3, level = $4, build = $5, sheet = $6, preview = $7, state = $8,
-              last_seq = $9, engine_version = $10, updated_at = now() where id = $1`,
-      [
-        id,
-        s.sheet?.name ?? s.build.details.name ?? '',
-        s.status,
-        s.sheet?.level ?? 1,
-        JSON.stringify(s.build),
-        s.sheet ? JSON.stringify(s.sheet) : null,
-        preview ? JSON.stringify({ sheet: preview.sheet, pending: preview.pending, errors: preview.errors, complete: preview.complete }) : null,
-        JSON.stringify(s),
-        lastSeq,
-        ENGINE_VERSION,
-      ],
-    );
-    for (const e of events) {
-      if (e.type === 'character.attached')
-        await c.query(`insert into campaign_characters (campaign_id, character_id, status) values ($1, $2, $3)`, [e.campaignId, id, e.status]);
-      if (e.type === 'character.approved')
-        await c.query(`update campaign_characters set status = 'approved' where character_id = $1 and campaign_id = $2 and status = 'pending'`, [id, e.campaignId]);
-      if (e.type === 'character.detached')
-        await c.query(`update campaign_characters set status = 'left', left_at = now() where character_id = $1 and status in ('pending', 'approved')`, [id]);
-    }
-  },
-};
+export function submitCharacterIntent(pool: pg.Pool, input: CharacterInput): Promise<SubmitResult> {
+  return tx(pool, (c) => characterInTx(c, input));
+}
 
-export function submitCharacterIntent(pool: pg.Pool, input: CharacterInput): Promise<SubmitResult<CharacterEvent>> {
-  return tx(pool, (c) => submitInTx(c, characterStream, input.characterId, input.intent, input));
+async function characterInTx(c: pg.PoolClient, input: CharacterInput): Promise<SubmitResult> {
+  const x: Intended = { intentId: input.intentId, userId: input.userId, streamType: 'character', streamId: input.characterId, intent: input.intent };
+  if (!UUID.test(input.characterId)) return { ok: false, code: 'not_found', message: 'no such character', replayed: false };
+  const row = (await c.query<{ state: CharacterState; last_seq: string }>('select state, last_seq from characters where id = $1 for update', [input.characterId])).rows[0];
+  if (!row) return { ok: false, code: 'not_found', message: 'no such character', replayed: false };
+
+  const prior = await priorOutcome(c, x);
+  if (prior) return prior;
+
+  // The campaign context is looked up here, never taken from the client.
+  let campaign: CampaignContext | undefined;
+  const campaignId = input.intent?.type === 'character.attach' ? input.intent.campaignId : row.state.campaign?.id;
+  if (campaignId && typeof campaignId === 'string') {
+    const rules = await campaignRules(c, campaignId);
+    if (rules) campaign = { id: campaignId, rules, actorRole: await roleOf(c, campaignId, input.userId) };
+  }
+  const result = decideCharacter(row.state, input.intent, { actor: { userId: input.userId }, rng: input.rng ?? cryptoRng, ...(campaign ? { campaign } : {}) });
+  if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
+
+  const routed: Routed[] = result.events.map((event) => ({ stream: 'character', id: input.characterId, event }));
+  const stored = await commit(c, x, routed, new Map([[`character:${input.characterId}`, Number(row.last_seq)]]));
+  await saveCharacter(c, input.characterId, result.state, result.events);
+  return { ok: true, events: stored, replayed: false };
+}
+
+async function saveCharacter(c: pg.PoolClient, id: string, s: CharacterState, events: CharacterEvent[]) {
+  const preview = s.status === 'draft' ? deriveSheet(s.build, { rolled: s.rolled }) : null;
+  await c.query(
+    `update characters set name = $2, status = $3, level = $4, build = $5, sheet = $6, preview = $7, state = $8,
+            last_seq = $9, scene_id = $10, hp = $11, max_hp = $12, engine_version = $13, updated_at = now() where id = $1`,
+    [
+      id,
+      s.sheet?.name ?? s.build.details.name ?? '',
+      s.status,
+      s.levels.length || 1,
+      JSON.stringify(s.build),
+      s.sheet ? JSON.stringify(s.sheet) : null,
+      preview ? JSON.stringify({ sheet: preview.sheet, pending: preview.pending, errors: preview.errors, complete: preview.complete }) : null,
+      JSON.stringify(s),
+      s.version,
+      s.sceneId,
+      s.live?.hp ?? null,
+      s.sheet?.maxHp ?? null,
+      ENGINE_VERSION,
+    ],
+  );
+  for (const e of events) {
+    if (e.type === 'character.attached')
+      await c.query(`insert into campaign_characters (campaign_id, character_id, status) values ($1, $2, $3)`, [e.campaignId, id, e.status]);
+    if (e.type === 'character.approved')
+      await c.query(`update campaign_characters set status = 'approved' where character_id = $1 and campaign_id = $2 and status = 'pending'`, [id, e.campaignId]);
+    if (e.type === 'character.detached')
+      await c.query(`update campaign_characters set status = 'left', left_at = now() where character_id = $1 and status in ('pending', 'approved')`, [id]);
+  }
 }
 
 export async function createCharacter(pool: pg.Pool, input: { userId: string; name: string }): Promise<{ characterId: string }> {
@@ -347,8 +435,8 @@ export async function createCharacter(pool: pg.Pool, input: { userId: string; na
       JSON.stringify(emptyCharacter(characterId)),
       ENGINE_VERSION,
     ]);
-    const r = await submitInTx(c, characterStream, characterId, { type: 'character.create', name: input.name }, { intentId: randomUUID(), userId: input.userId });
-    if (!r.ok) throw Object.assign(new Error(r.message), { code: r.code });
+    const r = await characterInTx(c, { characterId, intentId: randomUUID(), userId: input.userId, intent: { type: 'character.create', name: input.name } });
+    if (!r.ok) throw coded(r.message, r.code);
     return { characterId };
   });
 }
@@ -357,17 +445,26 @@ export async function createCharacter(pool: pg.Pool, input: { userId: string; na
 /* Reads and checks                                                   */
 /* ================================================================== */
 
-/** Events after `afterSeq` (up to `toSeq`), for clients catching up after a reconnect. */
-export async function readEvents<E = AnyEvent>(db: Db, streamType: StreamType, streamId: string, afterSeq: number, toSeq = Number.MAX_SAFE_INTEGER): Promise<StoredEvent<E>[]> {
-  const r = await db.query<{ seq: string; type: string; payload: E }>(
-    'select seq, type, payload from events where stream_type = $1 and stream_id = $2 and seq > $3 and seq <= $4 order by seq',
-    [streamType, streamId, afterSeq, toSeq],
-  );
-  return r.rows.map((x) => ({ seq: Number(x.seq), type: x.type, payload: x.payload }));
+type EventRow = { stream_type: StreamType; stream_id: string; seq: string; gpos: string; type: string; payload: AnyEvent };
+const toStored = (x: EventRow): StoredEvent => ({ stream: x.stream_type, streamId: x.stream_id, seq: Number(x.seq), gpos: Number(x.gpos), type: x.type, payload: x.payload });
+const COLS = 'stream_type, stream_id, seq, gpos, type, payload';
+
+async function eventsBetween(db: Db, firstGpos: number, lastGpos: number): Promise<StoredEvent[]> {
+  const r = await db.query<EventRow>(`select ${COLS} from events where gpos between $1 and $2 order by gpos`, [firstGpos, lastGpos]);
+  return r.rows.map(toStored);
 }
 
-export async function loadEncounter(db: Db, id: string): Promise<EncounterState | null> {
-  return (await db.query<{ state: EncounterState }>('select state from encounters where id = $1', [id])).rows[0]?.state ?? null;
+/** A stream's events after `afterSeq` (up to `toSeq`), for clients catching up after a reconnect. */
+export async function readEvents(db: Db, streamType: StreamType, streamId: string, afterSeq: number, toSeq = Number.MAX_SAFE_INTEGER): Promise<StoredEvent[]> {
+  const r = await db.query<EventRow>(
+    `select ${COLS} from events where stream_type = $1 and stream_id = $2 and seq > $3 and seq <= $4 order by seq`,
+    [streamType, streamId, afterSeq, toSeq],
+  );
+  return r.rows.map(toStored);
+}
+
+export async function loadScene(db: Db, id: string): Promise<SceneState | null> {
+  return (await db.query<{ state: SceneState }>('select state from scenes where id = $1', [id])).rows[0]?.state ?? null;
 }
 
 export async function loadCharacter(db: Db, id: string): Promise<CharacterState | null> {
@@ -378,14 +475,33 @@ export async function loadCharacter(db: Db, id: string): Promise<CharacterState 
 export async function verifyStream(db: Db, streamType: StreamType, id: string): Promise<{ ok: boolean; events: number }> {
   const events = await readEvents(db, streamType, id, 0);
   const rebuilt =
-    streamType === 'encounter'
-      ? replay(id, events.map((e) => e.payload as GameEvent))
+    streamType === 'scene'
+      ? replayScene(id, events.map((e) => e.payload as SceneLogEvent))
       : replayCharacter(id, events.map((e) => e.payload as CharacterEvent));
-  const stored = streamType === 'encounter' ? await loadEncounter(db, id) : await loadCharacter(db, id);
+  const stored = streamType === 'scene' ? await loadScene(db, id) : await loadCharacter(db, id);
   return { ok: deepEqual(rebuilt, stored), events: events.length };
 }
 
-export const verifyEncounter = (db: Db, id: string) => verifyStream(db, 'encounter', id);
+/**
+ * The scene and every character that has stood on it, as they were at global
+ * position `gpos` (default: now). Each stream replays on its own up to that
+ * point; the global order makes the cut consistent across them.
+ */
+export async function worldAt(db: Db, sceneId: string, gpos = Number.MAX_SAFE_INTEGER): Promise<World> {
+  const sceneEvents = (
+    await db.query<{ payload: SceneLogEvent }>(`select payload from events where stream_type = 'scene' and stream_id = $1 and gpos <= $2 order by seq`, [sceneId, gpos])
+  ).rows.map((r) => r.payload);
+  const charIds = new Set<string>();
+  for (const e of sceneEvents) if (e.type === 'token.placed' && e.token.kind === 'character') charIds.add(e.token.id);
+  const characters: Record<string, CharacterState> = {};
+  for (const id of [...charIds].sort()) {
+    const evs = (
+      await db.query<{ payload: CharacterEvent }>(`select payload from events where stream_type = 'character' and stream_id = $1 and gpos <= $2 order by seq`, [id, gpos])
+    ).rows.map((r) => r.payload);
+    characters[id] = evs.reduce(applyCharacter, emptyCharacter(id));
+  }
+  return { scene: replayScene(sceneId, sceneEvents), characters };
+}
 
 function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -396,6 +512,3 @@ function deepEqual(a: unknown, b: unknown): boolean {
   if (ka.length !== kb.length) return false;
   return ka.every((k) => deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
-
-// Re-exported so callers can apply character events client-side.
-export { applyCharacter };

@@ -1,15 +1,26 @@
 import {
-  decide,
-  emptyEncounter,
+  boardOf,
+  creatureOf,
+  decideScene,
+  emptyCharacter,
+  emptyScene,
+  freshDeath,
   mapFromRows,
   scriptedRng,
   weapon,
   weaponAttack,
   type Actor,
-  type CombatantInit,
-  type EncounterState,
-  type GameEvent,
-  type Intent,
+  type Attack,
+  type CharacterSheet,
+  type CharacterState,
+  type Condition,
+  type MonsterInit,
+  type Routed,
+  type SceneDecideContext,
+  type SceneIntent,
+  type SceneSettings,
+  type Side,
+  type World,
 } from '../src';
 
 export const GM: Actor = { userId: 'gm', role: 'gm' };
@@ -24,84 +35,150 @@ export const ROOM = [
   '##########',
 ];
 
-export function pc(id: string, x: number, y: number, over: Partial<CombatantInit> = {}): CombatantInit {
+export interface HeroOptions {
+  hp?: number;
+  maxHp?: number;
+  ac?: number;
+  conditions?: Condition[];
+  attacks?: Attack[];
+  campaign?: CharacterState['campaign'];
+  sceneId?: string | null;
+  reactionOrders?: CharacterState['reactionOrders'];
+}
+
+/**
+ * A finished character owned by `u-<id>`: Str 16, Dex 12, Con 14, AC 16,
+ * 20 HP, speed 30, initiative +1, saves Str/Con.
+ * Longsword: +5 to hit, 1d8+3 slashing. Shortbow: +3, 1d6+1.
+ */
+export function hero(id: string, o: HeroOptions = {}): CharacterState {
   const abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 };
-  return {
-    id,
-    name: id,
-    kind: 'character',
-    sourceRef: null,
-    side: 'party',
-    controller: `u-${id}`,
-    pos: { x, y },
-    size: 1,
-    ac: 16,
-    hp: 20,
-    maxHp: 20,
-    speedFt: 30,
-    abilities,
-    profBonus: 2,
-    saveProfs: ['str', 'con'],
-    initiativeBonus: 1,
-    attacksPerAction: 1,
-    // Longsword: +5 to hit, 1d8+3 slashing. Shortbow: +3, 1d6+1.
-    attacks: [
+  const attacks = (
+    o.attacks ?? [
       weaponAttack(weapon('longsword')!, { abilities, profBonus: 2, proficient: true }),
       weaponAttack(weapon('shortbow')!, { abilities, profBonus: 2, proficient: true }),
-    ],
+    ]
+  ).map((a) => ({ ...a, source: 'test' }));
+  const maxHp = o.maxHp ?? 20;
+  const sheet: CharacterSheet = {
+    name: id,
+    level: 1,
+    race: null,
+    subrace: null,
+    classId: 'srd51:class:fighter',
+    background: null,
+    backgroundName: null,
+    size: 'medium',
+    speedFt: 30,
+    darkvisionFt: 0,
+    abilities,
+    mods: { str: 3, dex: 1, con: 2, int: 0, wis: 0, cha: 0 },
+    profBonus: 2,
+    saveProfs: ['str', 'con'],
+    saves: { str: 5, dex: 1, con: 4, int: 0, wis: 0, cha: 0 },
+    skills: {},
+    passivePerception: 10,
+    initiative: 1,
+    hitDie: 10,
+    maxHp,
+    ac: { value: o.ac ?? 16, breakdown: 'test' },
+    armorWorn: null,
+    shield: false,
+    languages: [],
+    tools: [],
+    toolExpertise: [],
+    armorProf: [],
+    weaponProf: [],
     resist: [],
-    immune: [],
-    vulnerable: [],
-    conditionImmune: [],
-    ...over,
+    cantrips: [],
+    attacks,
+    features: [],
+    items: [],
+  };
+  return {
+    ...emptyCharacter(id),
+    ownerId: `u-${id}`,
+    status: 'active',
+    sheet,
+    campaign: o.campaign ?? null,
+    levels: [{ classId: 'srd51:class:fighter', hp: maxHp, hpMethod: 'max' }],
+    live: { hp: o.hp ?? maxHp, tempHp: 0, conditions: o.conditions ?? [], death: freshDeath(), hitDice: 1 },
+    sceneId: o.sceneId ?? null,
+    reactionOrders: o.reactionOrders ?? {},
+    version: 3,
   };
 }
 
-/** Drives an encounter through decide() with forced dice, keeping every event. */
+/** Drives a scene through decideScene() with forced dice, keeping every routed event. */
 export class Table {
-  s: EncounterState = emptyEncounter('enc-1');
-  log: GameEvent[] = [];
+  w: World;
+  log: Routed[] = [];
+  /** Characters as they were loaded, for replay checks. */
+  initial: Record<string, CharacterState> = {};
+  now = 1_000_000;
 
-  constructor(rows: string[] = ROOM, diagonal: '5e' | 'alternating' = '5e') {
-    this.do({ type: 'encounter.create', name: 'Test', map: mapFromRows(rows, diagonal) });
+  constructor(opts: { rows?: string[]; diagonal?: '5e' | 'alternating'; campaignId?: string | null; settings?: Partial<SceneSettings> } = {}) {
+    this.w = { scene: emptyScene('sc-1'), characters: {} };
+    this.do({ type: 'scene.create', name: 'Test', map: mapFromRows(opts.rows ?? ROOM, opts.diagonal ?? '5e') }, [], GM, {
+      create: { campaignId: opts.campaignId ?? null, ...(opts.settings ? { settings: opts.settings } : {}) },
+    });
   }
 
-  do(intent: Intent, rolls: number[] = [], actor: Actor = GM): GameEvent[] {
+  do(intent: SceneIntent, rolls: number[] = [], actor: Actor = GM, extra: Partial<SceneDecideContext> = {}): Routed[] {
     const rng = scriptedRng(rolls);
-    const r = decide(this.s, intent, { actor, rng });
+    const r = decideScene(this.w, intent, { actor, rng, now: this.now, ...extra });
     if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
     if (rng.remaining()) throw new Error(`${rng.remaining()} scripted rolls unused`);
-    this.s = r.state;
+    this.w = r.world;
     this.log.push(...r.events);
     return r.events;
   }
 
-  /** Expects the intent to be refused; returns the error code. State is unchanged. */
-  refuse(intent: Intent, actor: Actor = GM, rolls: number[] = []): string {
-    const r = decide(this.s, intent, { actor, rng: scriptedRng(rolls) });
-    if (r.ok) throw new Error(`expected refusal, got ${r.events.map((e) => e.type).join(', ')}`);
+  /** Expects the intent to be refused; returns the error code. The world is unchanged. */
+  refuse(intent: SceneIntent, actor: Actor = GM, rolls: number[] = []): string {
+    const r = decideScene(this.w, intent, { actor, rng: scriptedRng(rolls), now: this.now });
+    if (r.ok) throw new Error(`expected refusal, got ${r.events.map((e) => e.event.type).join(', ')}`);
     return r.error.code;
   }
 
-  add(...cs: CombatantInit[]) {
-    for (const c of cs) this.do({ type: 'combatant.add', combatant: c });
+  /** Loads a character (as the server would) and places it. */
+  hero(id: string, x: number, y: number, o: HeroOptions = {}, place: { joinCombat?: boolean; side?: Side } = {}) {
+    const ch = hero(id, o);
+    this.initial[id] = structuredClone(ch);
+    this.w.characters[id] = ch;
+    return this.do({ type: 'token.place', characterId: id, pos: { x, y }, ...place });
   }
 
-  /** Starts with initiative forced: pass d20 results in the order combatants were added. */
-  start(d20s: number[]) {
+  monster(init: MonsterInit, x: number, y: number, place: { side?: Side; hidden?: boolean; joinCombat?: boolean } = {}, rolls: number[] = []) {
+    return this.do({ type: 'token.place', monster: init, pos: { x, y }, ...place }, rolls);
+  }
+
+  /** Starts combat with initiative forced: pass d20 results in placement order. */
+  start(d20s: number[], surprised?: string[]) {
     const rolls = d20s.flatMap((d, i) => [d, 1000 - i]);
-    return this.do({ type: 'encounter.start' }, rolls);
+    return this.do({ type: 'combat.start', ...(surprised ? { surprised } : {}) }, rolls);
   }
 
   c(id: string) {
-    return this.s.combatants[id]!;
+    return creatureOf(this.w, id)!;
+  }
+
+  get board() {
+    return boardOf(this.w);
   }
 
   get current() {
-    return this.s.order[this.s.turnIndex];
+    const cb = this.w.scene.combat;
+    return cb ? cb.order[cb.turnIndex] : undefined;
   }
 
-  types(events: GameEvent[]) {
-    return events.map((e) => e.type);
+  /** Event types, without the undo checkpoint every undoable action ends with. */
+  types(events: Routed[]) {
+    return events.map((e) => e.event.type).filter((t) => t !== 'action.checkpoint');
   }
+}
+
+/** The first event of a type, typed. */
+export function ev<T extends Routed['event']['type']>(events: Routed[], type: T) {
+  return events.find((e) => e.event.type === type)?.event as Extract<Routed['event'], { type: T }>;
 }

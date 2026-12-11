@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  characterCombatant,
   decideCharacter,
   DEFAULT_RULES,
   deriveSheet,
@@ -13,6 +12,7 @@ import {
   type CharacterEvent,
   type CharacterIntent,
   type CharacterState,
+  type SceneIntent,
 } from '../src';
 import { GM, Table } from './helpers';
 
@@ -216,7 +216,8 @@ describe('character stream', () => {
     expect(c.do({ type: 'character.saveDraft', build }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
     c.do({ type: 'character.saveDraft', build });
     c.do({ type: 'character.finalize' });
-    expect(c.s).toMatchObject({ status: 'active', live: { hp: 14, xp: 0 } });
+    expect(c.s).toMatchObject({ status: 'active', live: { hp: 14, tempHp: 0, conditions: [], hitDice: 1 } });
+    expect(c.s.levels).toEqual([{ classId: 'srd51:class:fighter', hp: 14, hpMethod: 'max' }]);
     expect(c.do({ type: 'character.saveDraft', build })).toMatch(/wrong_status/);
 
     const noRolls = campaign({ rules: { ...DEFAULT_RULES, abilityMethods: ['point-buy'] } });
@@ -244,12 +245,32 @@ describe('character stream', () => {
     expect(Object.keys(c.s.build)).not.toContain('hack');
   });
 
-  it('turns a finalized sheet into a combatant the encounter engine accepts', () => {
-    const sheet = deriveSheet(dwarfFighter()).sheet;
+  it('stands on a scene as itself: stats from the sheet, vitals from the character', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
     const t = new Table();
-    t.add(characterCombatant(sheet, { id: 'brannoc', pos: { x: 2, y: 1 }, controller: 'u-owner', characterId: 'ch-1' }));
+    t.w.characters['ch-1'] = c.s;
+    const place: SceneIntent = { type: 'token.place', characterId: 'ch-1', pos: { x: 2, y: 1 } };
+    t.do(place);
     t.start([10]);
-    expect(t.c('brannoc')).toMatchObject({ ac: 19, hp: 14, speedFt: 25, initiative: 11, resist: ['poison'] });
-    expect(t.do({ type: 'turn.end', combatantId: 'brannoc' }, [], GM)[0]).toMatchObject({ type: 'turn.started', round: 2 });
+    expect(t.c('ch-1')).toMatchObject({ ac: 19, hp: 14, speedFt: 25, initiative: 11, resist: ['poison'], controller: OWNER.userId });
+    expect(t.types(t.do({ type: 'turn.end', creatureId: 'ch-1' }, [], GM))).toEqual(['turn.started']);
+    expect(t.w.characters['ch-1']!.sceneId).toBe('sc-1');
+  });
+
+  it('sets standing orders for reactions, and cannot leave a campaign while on a scene', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.setReactionOrders', orders: { 'opportunity-attack': 'always' } });
+    expect(c.s.reactionOrders).toEqual({ 'opportunity-attack': 'always' });
+    expect(c.do({ type: 'character.setReactionOrders', orders: { 'opportunity-attack': 'sometimes' } as never })).toMatch(/invalid/);
+    expect(c.do({ type: 'character.setReactionOrders', orders: { shield: 'always' } as never })).toMatch(/unknown reaction/);
+    c.do({ type: 'character.setReactionOrders', orders: { 'opportunity-attack': 'ask' } });
+    expect(c.s.reactionOrders).toEqual({});
+
+    c.s = { ...c.s, campaign: { id: 'camp-1', status: 'approved' }, sceneId: 'sc-1' };
+    expect(c.do({ type: 'character.detach' })).toMatch(/remove it first/);
   });
 });

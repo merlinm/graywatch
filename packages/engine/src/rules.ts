@@ -1,11 +1,11 @@
 import { d20Chance, resolveMode, type RollMode } from './dice';
 import { distanceFt, isAlive, isHostile, isIncapacitated } from './grid';
-import { RuleError, type Ability, type Attack, type Combatant, type DamagePart, type DamageRecord, type EncounterState } from './types';
+import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord } from './types';
 
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
 export const proficiencyBonus = (level: number) => Math.ceil(level / 4) + 1;
 
-export function saveBonus(c: Combatant, ability: Ability): number {
+export function saveBonus(c: Creature, ability: Ability): number {
   return abilityMod(c.abilities[ability]) + (c.saveProfs.includes(ability) ? c.profBonus : 0);
 }
 
@@ -15,7 +15,7 @@ export interface SaveContext {
   autoFail: boolean;
 }
 
-export function saveContext(c: Combatant, ability: Ability): SaveContext {
+export function saveContext(c: Creature, ability: Ability): SaveContext {
   const out = ['paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
   const autoFail = out && (ability === 'str' || ability === 'dex');
   const dis = ability === 'dex' && c.conditions.includes('restrained');
@@ -39,17 +39,17 @@ export interface AttackContext {
  * Throws RuleError if the attack is not legal right now, ignoring turn order
  * and action economy (those are checked by the intent handler).
  */
-export function attackContext(state: EncounterState, attackerId: string, targetId: string, attackId: string): AttackContext {
-  const a = state.combatants[attackerId];
-  const t = state.combatants[targetId];
-  if (!a || !t) throw new RuleError('unknown_combatant', 'no such combatant');
+export function attackContext(board: Board, attackerId: string, targetId: string, attackId: string): AttackContext {
+  const a = board.creatures[attackerId];
+  const t = board.creatures[targetId];
+  if (!a || !t) throw new RuleError('unknown_creature', 'no such creature');
   if (a.id === t.id) throw new RuleError('invalid', 'cannot attack yourself');
   if (!isAlive(t)) throw new RuleError('target_dead', `${t.name} is dead`);
   if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
   const attack = a.attacks.find((x) => x.id === attackId);
   if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${attackId}"`);
 
-  const dist = distanceFt(state.map, a, t);
+  const dist = distanceFt(board.map, a, t);
   const adv: string[] = [];
   const dis: string[] = [];
 
@@ -60,13 +60,13 @@ export function attackContext(state: EncounterState, attackerId: string, targetI
     const [normal, long] = attack.rangeFt ?? [5, 5];
     if (dist > long) throw new RuleError('out_of_range', `${t.name} is ${dist} ft away; long range is ${long} ft`);
     if (dist > normal) dis.push('long range');
-    const adjacentFoe = Object.values(state.combatants).some(
-      (o) => o.id !== a.id && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && distanceFt(state.map, a, o) <= 5,
+    const adjacentFoe = Object.values(board.creatures).some(
+      (o) => o.id !== a.id && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && distanceFt(board.map, a, o) <= 5,
     );
     if (adjacentFoe) dis.push('hostile creature within 5 ft');
   }
 
-  const has = (c: Combatant, k: string) => c.conditions.includes(k as never);
+  const has = (c: Creature, k: string) => c.conditions.includes(k as never);
   if (has(a, 'blinded')) dis.push('attacker blinded');
   if (has(a, 'poisoned')) dis.push('attacker poisoned');
   if (has(a, 'prone')) dis.push('attacker prone');
@@ -90,7 +90,7 @@ export function attackContext(state: EncounterState, attackerId: string, targetI
 }
 
 /** Applies resistance, immunity and vulnerability to already-rolled damage. */
-export function adjustDamage(target: Combatant, part: DamagePart, raw: number): Pick<DamageRecord, 'applied' | 'modifier'> {
+export function adjustDamage(target: Creature, part: DamagePart, raw: number): Pick<DamageRecord, 'applied' | 'modifier'> {
   if (target.immune.includes(part.type)) return { applied: 0, modifier: 'immune' };
   if (target.resist.includes(part.type) && target.vulnerable.includes(part.type)) return { applied: Math.floor(raw / 2) * 2, modifier: 'none' };
   if (target.resist.includes(part.type)) return { applied: Math.floor(raw / 2), modifier: 'resisted' };

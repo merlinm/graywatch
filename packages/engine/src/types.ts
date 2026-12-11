@@ -1,6 +1,6 @@
 import type { D20Roll } from './dice';
 
-export const ENGINE_VERSION = '0.1.0';
+export const ENGINE_VERSION = '0.2.0';
 
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 export const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -16,6 +16,11 @@ export type Condition =
 
 /** Conditions that include "incapacitated": no actions or reactions. */
 export const INCAPACITATING: readonly Condition[] = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
+
+export const CONDITIONS: readonly Condition[] = [
+  'blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'invisible',
+  'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious',
+];
 
 export interface Cell {
   x: number;
@@ -78,28 +83,23 @@ export interface DeathState {
   dead: boolean;
 }
 
-export interface Combatant {
-  id: string;
+/* ------------------------------------------------------------------ */
+/* Creatures. A creature's body is its stats plus its vitals. Monsters */
+/* belong to the scene they were placed in; a character's body comes   */
+/* from the character itself (sheet + live vitals) and is never copied. */
+/* ------------------------------------------------------------------ */
+
+export interface CreatureStats {
   name: string;
-  kind: 'character' | 'monster';
-  /** Content id (e.g. srd51:monster:goblin) or character id this was built from. */
-  sourceRef: string | null;
-  side: Side;
-  /** User who controls this combatant; null means GM-controlled. */
-  controller: string | null;
-  pos: Cell;
   /** Footprint in squares per side: 1 = Medium/Small, 2 = Large, 3 = Huge, 4 = Gargantuan. */
   size: number;
   ac: number;
-  hp: number;
   maxHp: number;
-  tempHp: number;
   speedFt: number;
   abilities: Record<Ability, number>;
   profBonus: number;
   saveProfs: Ability[];
   initiativeBonus: number;
-  initiative: number | null;
   /** Attacks per Attack action (Extra Attack, simple Multiattack). */
   attacksPerAction: number;
   attacks: Attack[];
@@ -107,54 +107,205 @@ export interface Combatant {
   immune: DamageType[];
   vulnerable: DamageType[];
   conditionImmune: Condition[];
+}
+
+/** What changes as a creature is hurt, healed and afflicted. */
+export interface Vitals {
+  hp: number;
+  tempHp: number;
   conditions: Condition[];
-  hidden: boolean;
-  turn: TurnBudget;
   death: DeathState;
 }
 
-export type EncounterStatus = 'new' | 'setup' | 'active' | 'ended';
-
-export interface EncounterState {
+/** A monster or NPC. Owned by the scene; no life outside it. */
+export interface Monster extends CreatureStats, Vitals {
   id: string;
-  name: string;
-  status: EncounterStatus;
+  /** Content id it was built from, e.g. srd51:monster:goblin. */
+  sourceRef: string | null;
+  /** User who controls it; null means the GM. */
+  controller: string | null;
+}
+
+export type MonsterInit = CreatureStats & {
+  id: string;
+  sourceRef: string | null;
+  controller?: string | null;
+  hp?: number;
+  tempHp?: number;
+  conditions?: Condition[];
+};
+
+/** Where something stands on the scene's map. One per creature in the scene; the id is the creature's id. */
+export interface Token {
+  id: string;
+  kind: 'character' | 'monster';
+  pos: Cell;
+  side: Side;
+  hidden: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/* The scene: a map and everything on it. Combat is a mode of the      */
+/* scene, not a container: starting it rolls initiative and switches   */
+/* on strict turn order; ending it switches that off again.            */
+/* ------------------------------------------------------------------ */
+
+export interface CombatState {
   round: number;
-  /** Index into `order` of the combatant whose turn it is. */
+  /** Index into `order` of the creature whose turn it is. */
   turnIndex: number;
   order: string[];
-  combatants: Record<string, Combatant>;
+  initiative: Record<string, number>;
+  turns: Record<string, TurnBudget>;
+  /** Surprised creatures lose their first turn and cannot react until it has passed. */
+  surprised: string[];
+}
+
+export type ReactionKind = 'opportunity-attack';
+export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack'];
+export type StandingOrder = 'ask' | 'always' | 'never';
+
+export interface ReactionAnswer {
+  take: boolean;
+  attackId: string | null;
+  by: 'controller' | 'gm' | 'order' | 'timeout';
+}
+
+/**
+ * A reaction window. The triggering action stops where the trigger happens
+ * (a provoking move halts in the square the mover is leaving) and waits for
+ * every reactor to answer: in person, by standing order, or by timeout.
+ */
+export interface PendingReaction {
+  id: string;
+  kind: ReactionKind;
+  moverId: string;
+  /** The rest of the interrupted move, continued once the reactions resolve. */
+  remaining: Cell[];
+  reactors: string[];
+  /** Everyone already asked during this move; they are not asked again for it. */
+  asked: string[];
+  answers: Record<string, ReactionAnswer>;
+  /** Epoch ms after which anyone may close the window (unanswered = declined); null = no timeout. */
+  deadline: number | null;
+}
+
+/** The parts of a scene an undo puts back. A null token or monster means "did not exist". */
+export interface ScenePatch {
+  tokens: Record<string, Token | null>;
+  monsters: Record<string, Monster | null>;
+  tokenOrder?: string[];
+  combat?: CombatState | null;
+  pending?: PendingReaction | null;
+}
+
+export interface UndoEntry {
+  label: string;
+  restore: ScenePatch;
+  /** Character vitals before the action, written back to each character on undo. */
+  characters: Record<string, Vitals>;
+}
+
+export interface SceneSettings {
+  /** Seconds a reaction prompt waits before it may be closed as declined; null = wait for an answer. */
+  reactionTimeoutSec: number | null;
+  /** Standing order for monster reactions; 'ask' prompts the GM. */
+  monsterReactions: StandingOrder;
+}
+
+export interface SceneState {
+  id: string;
+  campaignId: string | null;
+  name: string;
+  status: 'new' | 'open';
   map: GridMap;
+  /** Locked: only the GM moves tokens outside combat. */
+  locked: boolean;
+  mode: 'free' | 'combat';
+  tokens: Record<string, Token>;
+  /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
+  tokenOrder: string[];
+  monsters: Record<string, Monster>;
+  combat: CombatState | null;
+  pending: PendingReaction | null;
+  /** Actions that can be undone, newest last. Cleared when a turn starts and when combat starts or ends. */
+  undo: UndoEntry[];
+  settings: SceneSettings;
   /** Number of events applied; equals the last event seq in the store. */
   version: number;
+}
+
+/**
+ * What the rules see: a token joined with its monster or character, plus its
+ * turn state if it is in combat. Built on demand, never stored.
+ */
+export interface Creature extends CreatureStats, Vitals {
+  id: string;
+  kind: 'character' | 'monster';
+  side: Side;
+  controller: string | null;
+  pos: Cell;
+  hidden: boolean;
+  inCombat: boolean;
+  initiative: number | null;
+  surprised: boolean;
+  turn: TurnBudget;
+}
+
+/** A map and the creatures on it: everything grid and rules functions need. */
+export interface Board {
+  map: GridMap;
+  creatures: Record<string, Creature>;
 }
 
 /* ------------------------------------------------------------------ */
 /* Intents: what a client asks for. The engine decides what happens.  */
 /* ------------------------------------------------------------------ */
 
-export type CombatantInit = Omit<Combatant, 'turn' | 'death' | 'initiative' | 'tempHp' | 'conditions' | 'hidden'> &
-  Partial<Pick<Combatant, 'tempHp' | 'conditions' | 'hidden'>>;
+/** Everything the GM can set directly. Each group is written to the stream that owns it. */
+export interface GmSetFields {
+  // vitals: the character's stream for a character, the scene for a monster
+  hp?: number;
+  tempHp?: number;
+  conditions?: Condition[];
+  // token
+  pos?: Cell;
+  hidden?: boolean;
+  side?: Side;
+  // monster stats (a character's come from its sheet)
+  name?: string;
+  ac?: number;
+  maxHp?: number;
+  speedFt?: number;
+  // combat
+  initiative?: number;
+  movementUsedFt?: number;
+  actionUsed?: boolean;
+  bonusUsed?: boolean;
+  reactionUsed?: boolean;
+}
 
-export type OverrideFields = Partial<
-  Pick<Combatant, 'name' | 'hp' | 'maxHp' | 'tempHp' | 'ac' | 'pos' | 'conditions' | 'speedFt' | 'hidden' | 'controller' | 'side'>
->;
-
-export type Intent =
-  | { type: 'encounter.create'; name: string; map: GridMap }
-  | { type: 'combatant.add'; combatant: CombatantInit }
-  | { type: 'combatant.remove'; combatantId: string }
-  | { type: 'encounter.start' }
-  | { type: 'encounter.end' }
-  | { type: 'move'; combatantId: string; path: Cell[] }
-  | { type: 'stand'; combatantId: string }
-  | { type: 'action'; combatantId: string; action: 'dash' | 'dodge' | 'disengage' }
+export type SceneIntent =
+  | { type: 'scene.create'; name: string; map: GridMap }
+  | { type: 'scene.lock'; locked: boolean }
+  | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean }
+  | { type: 'token.remove'; tokenId: string }
+  | { type: 'combat.start'; participants?: string[]; surprised?: string[] }
+  | { type: 'combat.join'; creatureId: string }
+  | { type: 'combat.end' }
+  | { type: 'move'; creatureId: string; path: Cell[] }
+  | { type: 'stand'; creatureId: string }
+  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
   | { type: 'attack'; attackerId: string; targetId: string; attackId: string }
-  | { type: 'turn.end'; combatantId: string }
+  | { type: 'reaction.respond'; reactionId: string; creatureId: string; take: boolean; attackId?: string }
+  | { type: 'reaction.expire'; reactionId: string }
+  | { type: 'turn.end'; creatureId: string }
   | { type: 'heal'; targetId: string; amount: number }
-  | { type: 'gm.override'; combatantId: string; set: OverrideFields; reason?: string };
+  | { type: 'gm.set'; targetId: string; set: GmSetFields; reason?: string }
+  | { type: 'gm.turn'; creatureId: string }
+  | { type: 'action.undo' };
 
-export type IntentType = Intent['type'];
+export type SceneIntentType = SceneIntent['type'];
 
 /* ------------------------------------------------------------------ */
 /* Events: facts. Every random result and derived value is recorded   */
@@ -172,34 +323,12 @@ export interface DamageRecord {
   modifier: 'none' | 'resisted' | 'immune' | 'vulnerable';
 }
 
-export type GameEvent =
-  | { type: 'encounter.created'; id: string; name: string; map: GridMap }
-  | { type: 'combatant.added'; combatant: Combatant; order: string[]; turnIndex: number }
-  | { type: 'combatant.removed'; combatantId: string; order: string[]; turnIndex: number }
-  | {
-      type: 'initiative.rolled';
-      rolls: { combatantId: string; roll: D20Roll; bonus: number; total: number; tiebreak: number }[];
-      order: string[];
-    }
-  | { type: 'encounter.started' }
-  | { type: 'encounter.ended' }
-  | { type: 'turn.started'; combatantId: string; round: number; turnIndex: number }
-  | { type: 'moved'; combatantId: string; from: Cell; path: Cell[]; costFt: number; provokedBy: string[] }
-  | { type: 'stood'; combatantId: string; costFt: number }
-  | { type: 'action.taken'; combatantId: string; action: 'dash' | 'dodge' | 'disengage' }
-  | {
-      type: 'attack.rolled';
-      attackerId: string;
-      targetId: string;
-      attackId: string;
-      roll: D20Roll;
-      toHit: number;
-      total: number;
-      targetAc: number;
-      outcome: 'hit' | 'crit' | 'miss';
-      advantage: string[];
-      disadvantage: string[];
-    }
+/**
+ * Events that change a creature's vitals. They are written to the stream
+ * that owns the creature: the character's own stream for a character, the
+ * scene's stream for a monster.
+ */
+export type LiveEvent =
   | {
       type: 'damage.dealt';
       sourceId: string | null;
@@ -212,6 +341,69 @@ export type GameEvent =
       hpBefore: number;
       hpAfter: number;
     }
+  | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number }
+  | { type: 'condition.added'; targetId: string; condition: Condition; sourceId: string | null }
+  | { type: 'condition.removed'; targetId: string; condition: Condition }
+  | { type: 'creature.downed'; creatureId: string; dying: boolean }
+  | {
+      type: 'death.save';
+      creatureId: string;
+      cause: 'roll' | 'damage';
+      roll: D20Roll | null;
+      successes: number;
+      failures: number;
+    }
+  | { type: 'death.outcome'; creatureId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
+  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo'; reason: string | null };
+
+export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
+  'damage.dealt', 'hp.healed', 'condition.added', 'condition.removed', 'creature.downed', 'death.save', 'death.outcome', 'vitals.set',
+];
+
+export interface InitiativeRoll {
+  creatureId: string;
+  roll: D20Roll;
+  bonus: number;
+  total: number;
+  tiebreak: number;
+}
+
+export type TokenFields = Partial<Pick<Token, 'pos' | 'hidden' | 'side'>>;
+export type MonsterFields = Partial<Pick<Monster, 'name' | 'ac' | 'maxHp' | 'speedFt'>>;
+export interface CombatFields {
+  initiative?: number;
+  turn?: Partial<Pick<TurnBudget, 'movementUsedFt' | 'actionUsed' | 'bonusUsed' | 'reactionUsed'>>;
+}
+
+export type SceneEvent =
+  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: GridMap; settings: SceneSettings }
+  | { type: 'scene.locked'; locked: boolean }
+  | { type: 'token.placed'; token: Token; monster: Monster | null }
+  | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
+  | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[] }
+  | ({ type: 'combat.joined'; order: string[]; turnIndex: number } & InitiativeRoll)
+  | { type: 'combat.ended' }
+  | { type: 'turn.started'; creatureId: string; round: number; turnIndex: number }
+  | { type: 'surprise.ended'; creatureId: string }
+  | { type: 'moved'; creatureId: string; from: Cell; path: Cell[]; costFt: number }
+  | { type: 'move.stopped'; creatureId: string; reason: string }
+  | { type: 'stood'; creatureId: string; costFt: number }
+  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
+  | {
+      type: 'attack.rolled';
+      attackerId: string;
+      targetId: string;
+      attackId: string;
+      /** true: made as a reaction (opportunity attack), using the reaction instead of the action. */
+      reaction: boolean;
+      roll: D20Roll;
+      toHit: number;
+      total: number;
+      targetAc: number;
+      outcome: 'hit' | 'crit' | 'miss';
+      advantage: string[];
+      disadvantage: string[];
+    }
   | {
       type: 'save.rolled';
       targetId: string;
@@ -223,22 +415,17 @@ export type GameEvent =
       success: boolean;
       autoFail: boolean;
     }
-  | { type: 'condition.added'; targetId: string; condition: Condition; sourceId: string | null }
-  | { type: 'condition.removed'; targetId: string; condition: Condition }
-  | { type: 'combatant.downed'; combatantId: string; dying: boolean }
-  | {
-      type: 'death.save';
-      combatantId: string;
-      cause: 'roll' | 'damage';
-      roll: D20Roll | null;
-      successes: number;
-      failures: number;
-    }
-  | { type: 'death.outcome'; combatantId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
-  | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number }
-  | { type: 'gm.override'; combatantId: string; before: OverrideFields; after: OverrideFields; reason: string | null };
+  | { type: 'reaction.pending'; reaction: PendingReaction }
+  | { type: 'reaction.answered'; reactionId: string; creatureId: string; answer: ReactionAnswer }
+  | { type: 'reaction.resolved'; reactionId: string }
+  | { type: 'token.set'; targetId: string; before: TokenFields; after: TokenFields; reason: string | null }
+  | { type: 'monster.set'; targetId: string; before: MonsterFields; after: MonsterFields; reason: string | null }
+  | { type: 'combat.set'; targetId: string; before: CombatFields; after: CombatFields; order: string[]; turnIndex: number; reason: string | null }
+  | { type: 'action.checkpoint'; entry: UndoEntry }
+  | { type: 'action.undone'; label: string; restore: ScenePatch };
 
-export type EventType = GameEvent['type'];
+/** Everything that can appear in a scene's stream: scene events, plus vitals events for its monsters. */
+export type SceneLogEvent = SceneEvent | LiveEvent;
 
 export interface Actor {
   userId: string;
@@ -250,7 +437,10 @@ export type RuleErrorCode =
   | 'invalid'
   | 'wrong_status'
   | 'not_your_turn'
-  | 'unknown_combatant'
+  | 'wrong_mode'
+  | 'locked'
+  | 'reaction_pending'
+  | 'unknown_creature'
   | 'unknown_attack'
   | 'no_action'
   | 'no_attacks_left'

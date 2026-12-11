@@ -1,8 +1,8 @@
 # Graywatch design
 
 A virtual tabletop for fifth-edition-compatible play. The rules engine resolves
-everything during normal play; the GM can override any result. Postgres holds
-the complete game state.
+everything during normal play; the GM can adjust anything. Postgres holds the
+complete game state.
 
 ## Principles
 
@@ -17,63 +17,148 @@ the complete game state.
    I/O. The client runs it for previews (path cost, reach, hit chance,
    advantage reasons); the server runs it to decide. The server never trusts a
    client result: a client-computed path is re-checked by `checkPath`.
-4. **The GM can always override.** `gm.override` sets fields directly and logs
-   before and after, so rulings are audited instead of hidden.
-5. **Rules content is data.** Monsters, weapons and later spells and class
+4. **Things just are; nothing is copied.** A character is one record, on the
+   account. When it stands on a map the engine reads it directly, and whatever
+   happens to it, in a fight or out of one, is written to the character
+   itself.
+5. **The GM can always step in.** `gm.set` changes vitals, positions, monster
+   stats and turn state, logging before and after; `action.undo` takes back
+   actions within the current turn. Rulings are audited, never hidden.
+6. **Rules content is data.** Monsters, weapons and later spells and class
    features come from SRD 5.1 as data records with their source and licence.
 
-## Ownership model
+## The model
 
 ```
 User
- ├─ Characters (owned by the account; in at most one campaign at a time)
- └─ Library: maps, encounter templates (reusable across campaigns)
+ ├─ Characters (owned by the account; in at most one campaign, on at most one scene)
+ └─ Library: maps, scene setups (reusable across campaigns)
 
 Campaign (GM + players, house rules in `settings`)
  ├─ Members (gm | player)
  ├─ Attached characters (pending → approved → left)
  └─ Adventures (ordered)
-     └─ Scenes (ordered): library map + encounter template + GM notes
-         └─ Encounters: event-sourced runs of a template
+     └─ Scenes: a map and everything on it
+          ├─ tokens: where each creature stands
+          ├─ monsters: owned by the scene
+          ├─ characters: referenced, never copied
+          └─ mode: free | combat
 ```
 
+- **A scene is a place.** A map plus everything on it, each with a position.
+  Positions persist: the party walks into a room in free movement, and the
+  fight starts where everyone is standing. Scenes can be prepared inside an
+  adventure and opened when play reaches them.
+- **Everything on the map just is.** A token is a creature's position. The
+  creature is either a monster the GM placed (its stats and vitals live in the
+  scene) or a character (stats from its sheet, vitals from its own stream).
+  The rules work on a `Creature` view built on demand from those pieces and
+  never stored.
+- **Combat is a mode of the scene, not a container.** `combat.start` rolls
+  initiative and switches on strict turn order: movement budgets, the action
+  economy, opportunity attacks. `combat.end` switches it off. Initiative,
+  round and turn state exist only while combat is on. "Encounter" survives
+  only as history: the stretch of the log between `combat.started` and
+  `combat.ended`.
 - **Characters** are their own event stream. Attaching to a campaign checks
   the character against the campaign's rules; if the campaign requires it the
   GM approves. "One campaign at a time" is enforced by the engine and by a
-  partial unique index on `campaign_characters`.
-- **Library items** belong to the GM, not the campaign. Running a template
-  copies the map into the encounter's first event and brings in approved party
-  characters at their current HP, each step as an ordinary engine intent.
+  partial unique index on `campaign_characters`; "one scene at a time" by the
+  character's `sceneId`, set and cleared by events on its own stream.
+- **Library items** belong to the GM, not the campaign. Opening a scene from a
+  setup copies the map into the scene's first event and places the monsters,
+  each step as an ordinary engine intent. The GM then places characters.
 
 ## Packages
 
 ```
-packages/engine   pure rules engine (dice, grid, rules, decide/apply, SRD content)
+packages/engine   pure rules engine (dice, grid, rules, scenes, characters, SRD content)
 packages/server   Postgres schema, migrations, the command pipeline
 ```
 
 ## Engine contract
 
 ```ts
-decide(state, intent, { actor, rng }) → { ok, events, state } | { ok: false, error }
-apply(state, event)                   → state     // pure, no rules, no dice
-replay(id, events)                    → state
+decideScene(world, intent, { actor, rng, now }) → { ok, events: Routed[], world } | { ok: false, error }
+applyScene(scene, event)   → scene       // pure, no rules, no dice
+applyCharacter(ch, event)  → character
+replayScene(id, events)    → scene       // each stream replays on its own
+world  = { scene, characters }           // the characters standing on the scene
+Routed = { stream: 'scene' | 'character', id, event }
 ```
 
-- `decide` works on a copy and applies each event as it is emitted, so later
-  steps see earlier results (damage → drops to 0 HP → unconscious + prone).
+- `decideScene` works on a copy and applies each event as it is emitted, so
+  later steps see earlier results (damage → drops to 0 HP → unconscious + prone).
+- **Events go where they belong.** Movement, attack rolls, initiative and turn
+  state are scene events. Vitals events (damage, healing, conditions, death
+  saves, `vitals.set`) go to the stream that owns the creature: the
+  character's own stream for a character, the scene's for a monster.
+- Each stream replays alone: every value an event needs is in the event, so a
+  character's history is complete on its own stream.
 - Refusals are `RuleError`s with a stable `code` (`not_your_turn`,
-  `out_of_reach`, `not_enough_movement`, …) for the client to show.
-- Turn order and control: only the combatant whose turn it is may act, and only
-  its controller or the GM may act for it. GM-only intents: create, add/remove
-  combatants, start/end, heal (for now), override.
+  `out_of_reach`, `not_enough_movement`, `wrong_mode`, `locked`,
+  `reaction_pending`, …) for the client to show.
+- Control: players act for creatures they control (their characters); the GM
+  for everything. GM-only: create, lock, place and remove tokens, start, end
+  and join combat, heal (for now), `gm.set`, `gm.turn`, `action.undo`.
+- JSONB reorders object keys, so nothing iterates objects to hand out dice:
+  scenes keep `tokenOrder`, initiative rolls follow it, and ids are sorted
+  wherever order matters.
+
+### Free movement and combat
+
+| | Outside combat | In combat |
+|---|---|---|
+| Who moves | each player their own tokens; when the GM locks the scene, only the GM | the creature whose turn it is (its controller or the GM) |
+| Limits | walls, doors and creatures block; no speed limit | speed budget, Dash, difficult terrain, standing up, opportunity attacks |
+| Attacks | refused (`wrong_mode`): the GM starts combat | normal |
+| Late arrivals | — | a creature placed (or `combat.join`ed) mid-fight rolls initiative and slots in without changing whose turn it is |
+| Surprise | — | the GM marks creatures surprised at `combat.start`; they lose their first turn and can't react until it has passed |
+
+### Reactions
+
+A provoking move halts in the square the mover is leaving and opens a
+reaction window (`reaction.pending`). Each reactor answers in one of three ways:
+
+- **In person:** `reaction.respond`, by the player or the GM.
+- **By standing order:** set per character (`character.setReactionOrders`:
+  `always` or `never` per reaction kind) or per scene for monsters
+  (`monsterReactions`). Answered instantly, with no prompt.
+- **By timeout:** the campaign's `reactionTimeoutSec` sets a deadline. After
+  it anyone may close the window, and unanswered reactions count as declined.
+
+While a window is open, turn actions wait (`reaction_pending`). Once everyone
+has answered, attacks taken are rolled (using the reaction, not the action),
+the window closes, and the move continues along the rest of its path. It may
+open another window further on; creatures already asked aren't asked again
+for the same move. If the mover can no longer go on (down, or now too slow),
+the move stops there (`move.stopped`). Every outcome is an event, so replays
+never depend on timing. Shield, Counterspell and Uncanny Dodge will use the
+same window.
+
+### GM edits and undo
+
+- `gm.set` takes any of: vitals (`hp`, `tempHp`, `conditions`), token
+  (`pos`, `hidden`, `side`), monster stats (`name`, `ac`, `maxHp`, `speedFt`;
+  a character's come from its sheet), and turn state (`initiative`,
+  `movementUsedFt`, `actionUsed`, `bonusUsed`, `reactionUsed`). Each group is
+  one event on the stream that owns it, with before, after and the reason. A
+  new initiative re-sorts the order without changing whose turn it is.
+  `gm.turn` jumps to a creature's turn.
+- `action.undo` takes back the last action (move, stand, action, attack,
+  reaction answer, heal), and can be repeated within the current turn. Each
+  undoable action ends with an `action.checkpoint` holding the values it
+  changed; undo writes them back (`action.undone` on the scene, `vitals.set`
+  with cause `undo` on each character). The dice already rolled stay in the
+  log. The undo history clears when a turn starts and when combat starts or
+  ends.
 
 ### Implemented rules (SRD 5.1)
 
 | Area | What the engine does |
 |---|---|
 | Dice | `NdS±M`, keep highest/lowest (`4d6kh3`), `d%`, advantage/disadvantage, critical-hit dice doubling |
-| Initiative | d20 + Dex; ties by bonus, then a recorded tiebreak roll; joining mid-fight slots in without changing whose turn it is |
+| Initiative | d20 + Dex; ties by bonus, then a recorded tiebreak roll; joining mid-fight slots in without changing whose turn it is; surprise |
 | Turn economy | action, bonus action and reaction flags; movement spent; Extra Attack via `attacksPerAction` |
 | Movement | 5 ft squares; difficult terrain and crawling each +5 ft (stacking); 5e or alternating 5/10 diagonals; walls, doors and obstacles block; allies can be passed through but not stopped in; hostiles block; Large+ footprints |
 | Actions | Dash, Dodge, Disengage; standing up from prone costs half speed |
@@ -81,7 +166,7 @@ replay(id, events)                    → state
 | Damage | per-type resistance, immunity, vulnerability; temporary HP first |
 | 0 HP | monsters die; characters fall unconscious and prone, roll death saves at turn start (natural 1 = two failures, natural 20 = up with 1 HP), take failures from damage (crit = two), stabilise at three successes, die at three failures or from massive damage |
 | Saves | on-hit saving throw riders (wolf's bite knocks prone); auto-fail Str/Dex saves when paralyzed etc.; condition immunities |
-| Opportunity attacks | detected: a `moved` event lists who was provoked (`provokedBy`). Resolving them needs the reaction prompt below |
+| Opportunity attacks | provoked when leaving a hostile's reach (not when disengaged, not by surprised or incapacitated creatures, not with the reaction already used); resolved through the reaction window |
 
 ## Character creation
 
@@ -109,11 +194,17 @@ sheet is always derived.
 - Lifecycle: `create → saveDraft* → finalize → attach → approve → detach`.
   Drafts are edited freely and stored with a derived `preview`; finalizing
   freezes the sheet into an event and starts the character's live state (HP,
-  hit dice, XP).
+  conditions, death saves, hit dice) and its class levels.
+- Class levels: `levels` records each level taken (which class, and the HP
+  it gave), so multiclassing and level-up slot in without reshaping the data.
+  1st level is maximum HP; later levels follow the campaign's `hpPerLevel`
+  (rolled once by the server, fixed average, or entered by the player and
+  checked against the hit die). Levelling is milestone: the GM grants levels.
 
 Content so far: all nine SRD races and their subraces; Barbarian, Fighter
 and Rogue at level 1; Acolyte and the custom background; SRD armor, weapons
 and packs. Spellcasting classes wait for the spell and effects system.
+
 
 ## Data model (Postgres)
 
@@ -121,46 +212,73 @@ and packs. Spellcasting classes wait for the spell and effects system.
 |---|---|
 | `users`, `campaigns`, `campaign_members` | who plays where; role is `gm` or `player`; house rules in `campaigns.settings` |
 | `content_entries` | rules content as JSONB, with `source` and `license` per entry; homebrew later |
-| `maps`, `encounter_templates` | the GM's library: grid maps (`terrain`, one code per cell) and prepared fights (monster placements, start cells) |
-| `adventures`, `scenes` | a campaign's ordered adventures; each scene points at a library map and template |
-| `characters` | owned by a user: `build`, frozen `sheet`, draft `preview`, `state` snapshot, `last_seq` |
+| `maps`, `scene_setups` | the GM's library: grid maps (`terrain`, one code per cell) and prepared scenes (monster placements, start cells) |
+| `adventures` | a campaign's ordered adventures |
+| `scenes` | a stream: `state` snapshot plus `last_seq`; mode, round and lock copied out for queries; the adventure, map and setup it came from |
+| `scene_tokens` | scene read model: what stands where, HP for monsters, initiative |
+| `characters` | a stream owned by a user: `build`, frozen `sheet`, draft `preview`, `state` snapshot, `last_seq`; `scene_id` and `hp` copied out |
 | `campaign_characters` | attachment read model; a partial unique index allows one active campaign per character |
-| `encounters` | `state` snapshot plus `last_seq`; status, round, turn copied out for queries; scene and template it came from |
-| `intents` | every submitted intent for any stream, accepted or refused, with the client-chosen id |
-| `events` | append-only log for every stream, keyed by `(stream_type, stream_id, seq)`; the source of truth |
-| `combatants` | encounter read model, for queries ("who is below half HP?") |
+| `intents` | every submitted intent, accepted or refused, with the client-chosen id and the range of events it wrote |
+| `events` | append-only log for every stream: `(stream_type, stream_id, seq)` orders a stream, `gpos` orders everything |
 
 ### The write path
 
-Encounters (`submitIntent`) and characters (`submitCharacterIntent`) share one
+Scenes (`submitSceneIntent`) and characters (`submitCharacterIntent`) share one
 pipeline. One transaction per intent:
 
-1. `select … for update` the stream's row. This serialises intents per
-   encounter, so `seq` is gap-free and two players can't act on stale state.
+1. Lock the stream's row (`select … for update`). A scene intent then locks
+   every character on the scene (plus one being placed), by id. Locks are
+   always taken scene first, then characters, and a character intent locks
+   only its character, so intents can't deadlock and nobody acts on stale state.
 2. If the intent id was seen before, return the original outcome (retries are
    safe and roll nothing new).
-3. Look up the actor's role (and for characters, the campaign the intent
+3. Look up the actor's role (for characters, also the campaign the intent
    concerns: its rules and the actor's role there, never taken from the
-   client), run the engine with crypto randomness.
-4. Refused: record the intent with its error code. Accepted: record it, append
-   the events, write the snapshot and the stream's read models.
-5. `pg_notify('graywatch_events', {streamType, streamId, fromSeq, toSeq})`. Real-time
-   servers forward events to clients; a reconnecting client asks for
-   everything after the last `seq` it saw.
+   client) and run the engine with crypto randomness and the clock.
+4. Refused: record the intent with its error code. Accepted: record it and
+   append its events in one insert, each numbered on its own stream, in the
+   order they happened (so `gpos` follows play). Save each touched stream's
+   snapshot and read models.
+5. `pg_notify('graywatch_events', {streamType, streamId, fromSeq, toSeq})`
+   once per stream touched. Real-time servers forward events to clients; a
+   reconnecting client asks for everything after the last `seq` it saw.
 
-`verifyStream` replays a stream's log and compares it with the snapshot; the tests
-run it, and it can run as a periodic ops check.
-
-The map is copied into the first event (`encounter.created`), so editing a map
-later never rewrites a past encounter.
+`verifyStream` replays a stream's log and compares it with the snapshot.
+`worldAt(sceneId, gpos)` replays a scene and every character that stood on it
+up to a global position: the table exactly as it was at that moment.
 
 ## Client/server split
 
 The client may compute anything for display: pathfinding (`findPath`),
 movement cost, reach, ranges, area templates, hit chance and advantage reasons
-(`attackContext`). Those are the same functions the server uses, so previews
+(`attackContext`), all on the same `Board` view the server uses, so previews
 match outcomes. The server re-validates every intent and is the only place
 dice are rolled for real.
+
+## Decisions
+
+Settled with the project owner (2026-12-11):
+
+| Topic | Decision |
+|---|---|
+| Rules | SRD 5.1 (2014 rules), CC-BY-4.0 |
+| Engine authority | the engine resolves everything in normal play; the GM can adjust |
+| Characters | owned by the account; one campaign at a time; one state, never copied into scenes |
+| Encounters | not a layer: combat is a mode of the scene that bookends battle |
+| Starting combat | GM only |
+| Surprise | left to the GM (marked at combat start) |
+| Late arrivals | roll initiative and join the order |
+| Movement outside combat | free; the GM can lock it so only the GM moves tokens |
+| Levelling | milestone for now (an XP variant may come later); HP per level is a campaign setting (rolled, average or player-entered); multiclassing allowed (campaign setting, on by default) |
+| Reactions | pause and ask with a GM-set timeout, plus optional standing orders |
+| What players see | campaign setting; descriptive monster HP ("bloodied") by default |
+| GM undo | undo within the current turn, plus GM edits of most values |
+| Sign-in | external SSO (OpenID Connect), Google first |
+| Hosting | GCP, later |
+| Next engine work | spell effects |
+| Maps | convert an image to a grid of enterable and non-enterable cells; up to 3 stacked layers on one map (bridge over a passage, balcony over a hall) joined by ramps, stairs and ladders; separate floors and elevations are separate maps or map areas, joined by transitions |
+
+Still open: the content policy (draft, below).
 
 ## Copyright
 
@@ -198,32 +316,39 @@ code. Where it comes from matters:
 ## Roadmap
 
 1. **Done:** engine core, event store, schema, tests.
-2. **Done (level 1):** ownership model, library, adventures and scenes;
-   character creation for all SRD races, Barbarian, Fighter, Rogue, Acolyte and
-   custom backgrounds; character → combatant; running a template.
-   **Next here:** write encounter results back to the character stream (HP,
-   resources, conditions, XP) when an encounter ends; rests; level-up through
-   level 5; remaining classes once spells exist.
-3. **Reactions:** a pending-reaction step. A move that provokes pauses until
-   each provoked creature's controller chooses to attack or not (with a GM
-   timeout); same mechanism later for Shield, Counterspell, Uncanny Dodge.
-4. **Effects system:** spells and features as data built from engine
+2. **Done:** ownership model, library, adventures; character creation at
+   level 1 (all SRD races, Barbarian, Fighter, Rogue, Acolyte, custom
+   background).
+3. **Done:** scenes with combat as a mode; characters read and written
+   directly; free movement and the GM lock; surprise; late arrivals; the
+   reaction window with standing orders and timeouts; GM edits and undo;
+   class levels recorded per level.
+4. **Next: effects system.** Spells and features as data built from engine
    primitives (attack roll, save, damage, condition, duration, concentration,
-   area template); durations ticking at start/end of turns.
-5. **Vision:** line of sight and cover from terrain, light levels,
+   area template); durations ticking at the start or end of turns; then the
+   spellcasting classes.
+5. **Level-up and rests:** milestone level grants; the level-up step
+   (features, subclass, ability score increases, HP by campaign setting);
+   multiclass prerequisites and proficiencies; short and long rests.
+6. **Real-time server:** WebSocket gateway on top of the submit functions and
+   `LISTEN`; Google sign-in; per-player redaction (hidden tokens, GM notes,
+   descriptive monster HP); a timer that closes expired reaction windows.
+7. **Maps:** grid over an image, automatic first pass at enterable cells, GM
+   touch-up; stacked layers with ramps, stairs and ladders (ladders cost
+   double, as climbing does); transitions between maps and map areas.
+8. **Vision:** line of sight and cover from terrain, light levels,
    darkvision, fog of war per player.
-6. **Real-time server:** WebSocket gateway on top of `submitIntent` and
-   `LISTEN`; auth; per-player redaction (hidden monsters, GM notes).
-7. **Map import:** lay a grid over an image, paint terrain, optional
-   colour-based first pass.
-8. **Client:** React client using the felt-table prototype's look.
+9. **Client:** React client using the felt-table prototype's look.
+10. **Hosting:** GCP (for example Cloud Run with Cloud SQL for Postgres).
 
 ## Open questions
 
-- Hidden information: players can currently read the full encounter state.
-  The real-time server needs to redact hidden combatants and HP for each
-  player's view.
-- Should the GM be able to undo (rewind to a seq) as well as override? Event
-  sourcing makes this possible; the question is the table etiquette.
-- Snapshot size: fine for encounters of tens of combatants; long encounters
+- Redaction: players can currently read whole scene snapshots. The real-time
+  server needs a per-player view (hidden tokens, monster HP as descriptions,
+  GM notes).
+- Can creatures cross map transitions during combat, and does the GM approve
+  each crossing?
+- Falling and jumping between map layers; does height give cover or block
+  line of sight?
+- Snapshot size: fine for scenes with tens of creatures; long-running scenes
   may want periodic snapshot rows instead of rewriting one.

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../src/migrate';
-import { createCharacter, loadCharacter, loadEncounter, runTemplate, submitCharacterIntent, submitIntent, verifyStream } from '../src/store';
+import { createCharacter, createScene, loadCharacter, loadScene, submitCharacterIntent, submitSceneIntent, verifyStream } from '../src/store';
 
 const url = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:54329/graywatch_test?host=/tmp';
 const pool = new pg.Pool({ connectionString: url, max: 8 });
@@ -97,33 +97,45 @@ describe('campaigns', () => {
     await expect(pool.query(`insert into campaign_characters (campaign_id, character_id, status) values ($1, $2, 'approved')`, [other, characterId])).rejects.toThrow(/campaign_characters_one_active/);
   });
 
-  it('runs a library encounter template with the party at their current HP', async () => {
+  it('opens a scene from a library setup and places the party as themselves', async () => {
     const map = mapFromRows(['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########']);
     const mapId = (await pool.query<{ id: string }>(`insert into maps (owner_id, name, width, height, terrain) values ($1, 'Crypt hall', $2, $3, $4) returning id`, [gm, map.width, map.height, map.terrain])).rows[0]!.id;
     const placements = [
       { ref: 'srd51:monster:goblin', id: 'g1', x: 6, y: 1 },
       { ref: 'goblin', id: 'g2', x: 7, y: 4, name: 'Goblin archer', hidden: true },
     ];
-    const templateId = (await pool.query<{ id: string }>(`insert into encounter_templates (owner_id, map_id, name, placements) values ($1, $2, 'Goblin ambush', $3) returning id`, [gm, mapId, JSON.stringify(placements)])).rows[0]!.id;
+    const setupId = (await pool.query<{ id: string }>(`insert into scene_setups (owner_id, map_id, name, placements) values ($1, $2, 'Goblin ambush', $3) returning id`, [gm, mapId, JSON.stringify(placements)])).rows[0]!.id;
     const adventureId = (await pool.query<{ id: string }>(`insert into adventures (campaign_id, title, position) values ($1, 'Into the crypt', 1) returning id`, [campaign])).rows[0]!.id;
-    const sceneId = (await pool.query<{ id: string }>(`insert into scenes (adventure_id, title, position, map_id, template_id) values ($1, 'The hall', 1, $2, $3) returning id`, [adventureId, mapId, templateId])).rows[0]!.id;
 
-    await expect(runTemplate(pool, { campaignId: campaign, userId: alice, templateId, sceneId, party: [] })).rejects.toThrow(/only the GM/);
-    const { encounterId } = await runTemplate(pool, { campaignId: campaign, userId: gm, templateId, sceneId, party: [{ characterId, x: 1, y: 1 }] });
+    await expect(createScene(pool, { campaignId: campaign, userId: alice, setupId })).rejects.toThrow(/only the GM/);
+    const { sceneId } = await createScene(pool, { campaignId: campaign, userId: gm, setupId, adventureId, position: 1 });
+    const place = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 1, y: 1 } } });
+    expect(place.ok).toBe(true);
 
-    const rows = (await pool.query('select id, name, kind, controller, hp, ac from combatants where encounter_id = $1 order by id', [encounterId])).rows;
+    const rows = (await pool.query('select id, name, kind, hp, hidden from scene_tokens where scene_id = $1 order by kind, id', [sceneId])).rows;
     expect(rows).toEqual([
-      { id: 'g1', name: 'Goblin', kind: 'monster', controller: null, hp: 7, ac: 15 },
-      { id: 'g2', name: 'Goblin archer', kind: 'monster', controller: null, hp: 7, ac: 15 },
-      { id: `pc-${characterId.slice(0, 8)}`, name: 'Brannoc', kind: 'character', controller: alice, hp: 14, ac: 19 },
+      { id: characterId, name: 'Brannoc', kind: 'character', hp: null, hidden: false },
+      { id: 'g1', name: 'Goblin', kind: 'monster', hp: 7, hidden: false },
+      { id: 'g2', name: 'Goblin archer', kind: 'monster', hp: 7, hidden: true },
     ]);
-    const enc = (await pool.query('select scene_id, template_id from encounters where id = $1', [encounterId])).rows[0];
-    expect(enc).toEqual({ scene_id: sceneId, template_id: templateId });
-    expect((await loadEncounter(pool, encounterId))!.combatants.g2!.hidden).toBe(true);
+    const row = (await pool.query('select name, adventure_id, setup_id, map_id, status from scenes where id = $1', [sceneId])).rows[0];
+    expect(row).toEqual({ name: 'Goblin ambush', adventure_id: adventureId, setup_id: setupId, map_id: mapId, status: 'open' });
+    // The campaign's reaction timeout carries into the scene.
+    expect((await loadScene(pool, sceneId))!.settings.reactionTimeoutSec).toBe(60);
+    expect((await loadCharacter(pool, characterId))!.sceneId).toBe(sceneId);
 
-    const start = await submitIntent(pool, { encounterId, intentId: randomUUID(), userId: gm, intent: { type: 'encounter.start' } });
+    // On one scene at a time; and it can't leave the campaign while standing on one.
+    const second = await createScene(pool, { campaignId: campaign, userId: gm, mapId });
+    const twice = await submitSceneIntent(pool, { sceneId: second.sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.place', characterId, pos: { x: 1, y: 1 } } });
+    expect(twice).toMatchObject({ ok: false, code: 'invalid' });
+    expect(await act(characterId, alice, { type: 'character.detach' })).toMatchObject({ ok: false, code: 'invalid' });
+
+    const start = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'combat.start' } });
     expect(start.ok).toBe(true);
-    expect(await verifyStream(pool, 'encounter', encounterId)).toMatchObject({ ok: true });
+    const removed = await submitSceneIntent(pool, { sceneId, intentId: randomUUID(), userId: gm, intent: { type: 'token.remove', tokenId: characterId } });
+    expect(removed.ok).toBe(true);
+    expect(await verifyStream(pool, 'scene', sceneId)).toMatchObject({ ok: true });
+    expect(await verifyStream(pool, 'character', characterId)).toMatchObject({ ok: true });
   });
 
   it('players can leave, and then join another campaign', async () => {

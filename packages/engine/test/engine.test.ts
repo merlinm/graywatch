@@ -1,72 +1,199 @@
 import { describe, expect, it } from 'vitest';
-import { attackContext, decide, monster, monsterCombatant, replay, scriptedRng, type Attack, type GameEvent } from '../src';
-import { GM, pc, player, Table } from './helpers';
+import {
+  applyCharacter,
+  attackContext,
+  decideScene,
+  monster,
+  monsterInit,
+  replayScene,
+  scriptedRng,
+  type Attack,
+  type SceneLogEvent,
+  type World,
+} from '../src';
+import { ev, GM, player, Table, type HeroOptions } from './helpers';
 
-const goblin = (id: string, x: number, y: number, hp?: number) =>
-  monsterCombatant(monster('goblin')!, { id, pos: { x, y }, ...(hp ? { hp } : {}) });
-const ev = <T extends GameEvent['type']>(events: GameEvent[], type: T) =>
-  events.find((e) => e.type === type) as Extract<GameEvent, { type: T }>;
+const goblin = (id: string, hp?: number) => monsterInit(monster('goblin')!, { id, ...(hp ? { hp } : {}) });
 
-/** ana (party) at 2,1 next to goblin g at 3,1; ana goes first. */
-function duel(g = goblin('g', 3, 1)) {
-  const t = new Table();
-  t.add(pc('ana', 2, 1), g);
+/** ana (party, Alice's) at 2,1 next to goblin g at 3,1; ana goes first. */
+function duel(o: { hp?: number; ana?: HeroOptions; settings?: ConstructorParameters<typeof Table>[0] } = {}) {
+  const t = new Table(o.settings);
+  t.hero('ana', 2, 1, o.ana);
+  t.monster(goblin('g', o.hp), 3, 1);
   t.start([15, 10]);
   return t;
 }
 
-describe('encounter flow', () => {
+const ana = player('ana');
+
+describe('the scene: everything on the map just is', () => {
+  it('places characters by reference, never copying their vitals', () => {
+    const t = new Table();
+    const placed = t.hero('ana', 2, 1);
+    expect(placed.map((r) => [r.stream, r.event.type])).toEqual([
+      ['scene', 'token.placed'],
+      ['character', 'character.placed'],
+    ]);
+    expect(t.w.scene.tokens.ana).toEqual({ id: 'ana', kind: 'character', pos: { x: 2, y: 1 }, side: 'party', hidden: false });
+    expect(t.w.scene.monsters.ana).toBeUndefined();
+    expect(t.w.characters.ana!.sceneId).toBe('sc-1');
+    expect(t.c('ana')).toMatchObject({ hp: 20, ac: 16, controller: 'u-ana', inCombat: false });
+  });
+
+  it('checks the campaign and that a character stands on one scene at a time', () => {
+    const t = new Table({ campaignId: 'camp-1' });
+    expect(() => t.hero('ana', 2, 1, { campaign: { id: 'camp-1', status: 'pending' } })).toThrow(/forbidden/);
+    expect(() => t.hero('bo', 2, 1, { campaign: { id: 'camp-1', status: 'approved' }, sceneId: 'elsewhere' })).toThrow(/another scene/);
+    t.hero('cy', 2, 1, { campaign: { id: 'camp-1', status: 'approved' } });
+    expect(t.refuse({ type: 'token.place', characterId: 'cy', pos: { x: 5, y: 1 } })).toBe('invalid');
+    expect(t.refuse({ type: 'token.place', monster: goblin('g'), pos: { x: 2, y: 1 } })).toBe('occupied');
+    expect(t.refuse({ type: 'token.place', monster: goblin('g'), pos: { x: 5, y: 1 } }, ana)).toBe('forbidden');
+  });
+
+  it('removing a character from the scene tells the character', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1);
+    const r = t.do({ type: 'token.remove', tokenId: 'ana' });
+    expect(r.map((x) => [x.stream, x.event.type])).toEqual([
+      ['scene', 'token.removed'],
+      ['character', 'character.left'],
+    ]);
+    expect(t.w.characters.ana!.sceneId).toBeNull();
+  });
+});
+
+describe('free movement (outside combat)', () => {
+  it('players move their own tokens with no speed limit; walls and creatures still block', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.hero('bo', 1, 4);
+    const far = [2, 3, 4, 5, 6, 7, 8].map((x) => ({ x, y: 1 }));
+    t.do({ type: 'move', creatureId: 'ana', path: far }, [], ana);
+    expect(t.c('ana').pos).toEqual({ x: 8, y: 1 });
+    expect(t.refuse({ type: 'move', creatureId: 'bo', path: [{ x: 2, y: 4 }] }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [{ x: 9, y: 1 }] }, ana)).toBe('blocked');
+  });
+
+  it('the GM lock stops players, not the GM', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.do({ type: 'scene.lock', locked: true });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 1 }] }, ana)).toBe('locked');
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 1 }] }, [], GM);
+    expect(t.refuse({ type: 'scene.lock', locked: false }, ana)).toBe('forbidden');
+  });
+
+  it('attacks need combat, and only the GM starts it', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1);
+    t.monster(goblin('g'), 3, 1);
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('wrong_mode');
+    expect(t.refuse({ type: 'combat.start' }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('wrong_mode');
+  });
+});
+
+describe('combat is a mode of the scene', () => {
   it('orders initiative and enforces turns and control', () => {
     const t = duel();
-    expect(t.s.order).toEqual(['ana', 'g']);
+    expect(t.w.scene.mode).toBe('combat');
+    expect(t.w.scene.combat!.order).toEqual(['ana', 'g']);
     expect(t.current).toBe('ana');
     expect(t.c('ana').initiative).toBe(16);
-    expect(t.refuse({ type: 'move', combatantId: 'g', path: [{ x: 4, y: 1 }] })).toBe('not_your_turn');
-    expect(t.refuse({ type: 'turn.end', combatantId: 'ana' }, player('bo'))).toBe('forbidden');
-    expect(t.refuse({ type: 'combatant.remove', combatantId: 'g' }, player('ana'))).toBe('forbidden');
+    expect(t.refuse({ type: 'move', creatureId: 'g', path: [{ x: 4, y: 1 }] })).toBe('not_your_turn');
+    expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, player('bo'))).toBe('forbidden');
+    expect(t.refuse({ type: 'token.remove', tokenId: 'g' }, ana)).toBe('forbidden');
   });
 
   it('kills a monster and skips it in the turn order', () => {
     const t = duel();
-    const events = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [12, 6], player('ana'));
-    expect(t.types(events)).toEqual(['attack.rolled', 'damage.dealt', 'combatant.downed', 'death.outcome']);
-    expect(ev(events, 'attack.rolled')).toMatchObject({ total: 17, targetAc: 15, outcome: 'hit' });
+    const events = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [12, 6], ana);
+    expect(t.types(events)).toEqual(['attack.rolled', 'damage.dealt', 'creature.downed', 'death.outcome']);
+    expect(ev(events, 'attack.rolled')).toMatchObject({ total: 17, targetAc: 15, outcome: 'hit', reaction: false });
     expect(ev(events, 'damage.dealt')).toMatchObject({ total: 9, hpBefore: 7, hpAfter: 0 });
-    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, player('ana'))).toBe('no_attacks_left');
-    const next = t.do({ type: 'turn.end', combatantId: 'ana' }, [], player('ana'));
-    expect(next).toEqual([{ type: 'turn.started', combatantId: 'ana', round: 2, turnIndex: 0 }]);
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('no_attacks_left');
+    const next = t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    expect(next.map((r) => r.event)).toEqual([{ type: 'turn.started', creatureId: 'ana', round: 2, turnIndex: 0 }]);
   });
 
-  it('adds a combatant mid-fight without changing whose turn it is', () => {
+  it('a creature arriving mid-fight rolls initiative and slots in without changing whose turn it is', () => {
     const t = duel();
-    t.do({ type: 'turn.end', combatantId: 'ana' });
+    t.do({ type: 'turn.end', creatureId: 'ana' });
     expect(t.current).toBe('g');
-    t.do({ type: 'combatant.add', combatant: goblin('g2', 6, 1) }, [19, 500]);
-    expect(t.s.order).toEqual(['g2', 'ana', 'g']);
+    t.monster(goblin('g2'), 6, 1, {}, [19, 500]);
+    expect(t.w.scene.combat!.order).toEqual(['g2', 'ana', 'g']);
+    expect(t.current).toBe('g');
+    t.monster(goblin('g3'), 6, 4, { joinCombat: false });
+    expect(t.c('g3').inCombat).toBe(false);
+    t.do({ type: 'combat.join', creatureId: 'g3' }, [1, 7]);
+    expect(t.w.scene.combat!.order).toEqual(['g2', 'ana', 'g', 'g3']);
+  });
+
+  it('removing the current creature starts the next turn', () => {
+    const t = duel();
+    const events = t.do({ type: 'token.remove', tokenId: 'ana' });
+    expect(t.types(events)).toEqual(['token.removed', 'character.left', 'turn.started']);
     expect(t.current).toBe('g');
   });
 
-  it('removing the current combatant starts the next turn', () => {
+  it('ending combat keeps positions and the characters as they are', () => {
     const t = duel();
-    const events = t.do({ type: 'combatant.remove', combatantId: 'ana' });
-    expect(t.types(events)).toEqual(['combatant.removed', 'turn.started']);
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 3]);
+    t.do({ type: 'combat.end' });
+    expect(t.w.scene).toMatchObject({ mode: 'free', combat: null });
+    expect(t.c('ana')).toMatchObject({ hp: 15, pos: { x: 2, y: 1 }, inCombat: false });
+    expect(t.w.characters.ana!.live!.hp).toBe(15);
+    t.start([3, 18]);
+    expect(t.c('ana').hp).toBe(15);
     expect(t.current).toBe('g');
+  });
+
+  it('surprised creatures lose their first turn and cannot react until it passes', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1);
+    t.monster(goblin('g'), 3, 1);
+    t.start([15, 10], ['g']);
+    expect(t.c('g').surprised).toBe(true);
+    const moved = t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }] }, [], ana);
+    expect(t.types(moved)).toEqual(['moved']);
+    const next = t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    expect(next.map((r) => r.event)).toEqual([
+      { type: 'turn.started', creatureId: 'g', round: 1, turnIndex: 1 },
+      { type: 'surprise.ended', creatureId: 'g' },
+      { type: 'turn.started', creatureId: 'ana', round: 2, turnIndex: 0 },
+    ]);
+    expect(t.c('g').surprised).toBe(false);
+  });
+});
+
+describe('characters own their vitals', () => {
+  it('damage to a character is written to the character, not the scene', () => {
+    const t = duel();
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 3]);
+    expect(hit.filter((r) => r.event.type !== 'action.checkpoint').map((r) => [r.stream, r.event.type])).toEqual([
+      ['scene', 'attack.rolled'],
+      ['character', 'damage.dealt'],
+    ]);
+    expect(t.w.characters.ana!.live!.hp).toBe(15);
+    expect(JSON.stringify(t.w.scene.tokens.ana)).not.toMatch(/hp/);
   });
 });
 
 describe('attacks', () => {
   it('natural 1 misses and natural 20 doubles damage dice', () => {
-    const t = duel(goblin('g', 3, 1, 30));
+    const t = duel({ hp: 30 });
     expect(ev(t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [1]), 'attack.rolled').outcome).toBe('miss');
-    t.do({ type: 'turn.end', combatantId: 'ana' });
-    t.do({ type: 'turn.end', combatantId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    t.do({ type: 'turn.end', creatureId: 'g' });
     const crit = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [20, 3, 4]);
     expect(ev(crit, 'damage.dealt')).toMatchObject({ crit: true, total: 10, hpAfter: 20 });
   });
 
   it('gives advantage against a prone target within 5 ft', () => {
-    const t = duel(goblin('g', 3, 1, 30));
-    t.do({ type: 'gm.override', combatantId: 'g', set: { conditions: ['prone'] } });
+    const t = duel({ hp: 30 });
+    t.do({ type: 'gm.set', targetId: 'g', set: { conditions: ['prone'] } });
     const e = ev(t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [3, 18, 2]), 'attack.rolled');
     expect(e.roll).toEqual({ mode: 'advantage', rolls: [3, 18], natural: 18 });
     expect(e.advantage).toEqual(['target prone, within 5 ft']);
@@ -74,7 +201,7 @@ describe('attacks', () => {
 
   it('gives disadvantage to ranged attacks with a hostile adjacent', () => {
     const t = duel();
-    const ctx = attackContext(t.s, 'ana', 'g', 'shortbow');
+    const ctx = attackContext(t.board, 'ana', 'g', 'shortbow');
     expect(ctx.mode).toBe('disadvantage');
     expect(ctx.disadvantage).toContain('hostile creature within 5 ft');
     expect(ctx.hitChance).toBeCloseTo(0.45 ** 2);
@@ -84,10 +211,11 @@ describe('attacks', () => {
 
   it('checks reach and range', () => {
     const t = new Table();
-    t.add(pc('ana', 1, 1), goblin('g', 5, 1));
+    t.hero('ana', 1, 1);
+    t.monster(goblin('g'), 5, 1);
     t.start([15, 10]);
     expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' })).toBe('out_of_reach');
-    expect(attackContext(t.s, 'ana', 'g', 'shortbow').mode).toBe('normal');
+    expect(attackContext(t.board, 'ana', 'g', 'shortbow').mode).toBe('normal');
   });
 
   it('applies vulnerability and immunity per damage type', () => {
@@ -102,7 +230,8 @@ describe('attacks', () => {
       ],
     };
     const t = new Table();
-    t.add(pc('ana', 2, 1, { attacks: [mace] }), monsterCombatant(monster('skeleton')!, { id: 'sk', pos: { x: 3, y: 1 } }));
+    t.hero('ana', 2, 1, { attacks: [mace] });
+    t.monster(monsterInit(monster('skeleton')!, { id: 'sk' }), 3, 1);
     t.start([15, 10]);
     const d = ev(t.do({ type: 'attack', attackerId: 'ana', targetId: 'sk', attackId: 'venom-mace' }, [15, 4, 3]), 'damage.dealt');
     expect(d.parts.map((p) => [p.raw, p.applied, p.modifier])).toEqual([
@@ -114,66 +243,146 @@ describe('attacks', () => {
 
   it('runs on-hit saving throws (wolf knocks prone)', () => {
     const t = new Table();
-    t.add(pc('ana', 2, 1), monsterCombatant(monster('wolf')!, { id: 'w', pos: { x: 3, y: 1 } }));
+    t.hero('ana', 2, 1);
+    t.monster(monsterInit(monster('wolf')!, { id: 'w' }), 3, 1);
     t.start([2, 18]);
     const events = t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2, 3]);
     expect(t.types(events)).toEqual(['attack.rolled', 'damage.dealt', 'save.rolled', 'condition.added']);
     expect(ev(events, 'save.rolled')).toMatchObject({ ability: 'str', dc: 11, bonus: 5, total: 8, success: false });
-    expect(t.c('ana').conditions).toEqual(['prone']);
-    expect(t.c('ana').hp).toBe(14);
+    expect(t.c('ana')).toMatchObject({ conditions: ['prone'], hp: 14 });
   });
 
   it('skips riders the target is immune to', () => {
     const t = new Table();
-    t.add(pc('ana', 2, 1, { conditionImmune: ['prone'] }), monsterCombatant(monster('wolf')!, { id: 'w', pos: { x: 3, y: 1 } }));
+    t.monster({ ...goblin('ally'), conditionImmune: ['prone'] }, 2, 1, { side: 'party' });
+    t.monster(monsterInit(monster('wolf')!, { id: 'w' }), 3, 1);
     t.start([2, 18]);
-    const events = t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
+    const events = t.do({ type: 'attack', attackerId: 'w', targetId: 'ally', attackId: 'bite' }, [15, 2, 2]);
     expect(t.types(events)).toEqual(['attack.rolled', 'damage.dealt']);
   });
 });
 
-describe('movement and actions', () => {
+describe('movement and actions in combat', () => {
   it('spends movement, dashes, and blocks overspending', () => {
     const t = new Table();
-    t.add(pc('ana', 1, 1), goblin('g', 8, 4));
+    t.hero('ana', 1, 1);
+    t.monster(goblin('g'), 8, 4);
     t.start([15, 10]);
     const east = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ x: from + i + 1, y: 1 }));
-    t.do({ type: 'move', combatantId: 'ana', path: east(1, 6) });
+    t.do({ type: 'move', creatureId: 'ana', path: east(1, 6) });
     expect(t.c('ana').pos).toEqual({ x: 7, y: 1 });
-    expect(t.refuse({ type: 'move', combatantId: 'ana', path: [{ x: 8, y: 1 }] })).toBe('not_enough_movement');
-    t.do({ type: 'action', combatantId: 'ana', action: 'dash' });
-    t.do({ type: 'move', combatantId: 'ana', path: [{ x: 8, y: 1 }] });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [{ x: 8, y: 1 }] })).toBe('not_enough_movement');
+    t.do({ type: 'action', creatureId: 'ana', action: 'dash' });
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 8, y: 1 }] });
     expect(t.c('ana').turn.movementUsedFt).toBe(35);
     expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortbow' })).toBe('no_action');
   });
 
-  it('records opportunity attacks provoked, unless disengaged', () => {
-    const t = duel();
-    const moved = ev(t.do({ type: 'move', combatantId: 'ana', path: [{ x: 1, y: 1 }] }), 'moved');
-    expect(moved.provokedBy).toEqual(['g']);
-    t.do({ type: 'turn.end', combatantId: 'ana' });
-    t.do({ type: 'turn.end', combatantId: 'g' });
-    t.do({ type: 'move', combatantId: 'ana', path: [{ x: 2, y: 1 }] });
-    t.do({ type: 'action', combatantId: 'ana', action: 'disengage' });
-    expect(ev(t.do({ type: 'move', combatantId: 'ana', path: [{ x: 1, y: 1 }] }), 'moved').provokedBy).toEqual([]);
+  it('standing up costs half speed, and the prone condition comes off the character', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, { conditions: ['prone'] });
+    t.start([10]);
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 }] })).toBe('not_enough_movement');
+    const stood = t.do({ type: 'stand', creatureId: 'ana' });
+    expect(stood.filter((r) => r.event.type !== 'action.checkpoint').map((r) => [r.stream, r.event.type])).toEqual([
+      ['scene', 'stood'],
+      ['character', 'condition.removed'],
+    ]);
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }] });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [{ x: 5, y: 1 }] })).toBe('not_enough_movement');
   });
 
-  it('standing up costs half speed', () => {
+  it('a creature outside the fight moves freely while combat goes on', () => {
+    const t = duel();
+    t.monster(goblin('bystander'), 6, 4, { joinCombat: false, side: 'neutral' });
+    t.do({ type: 'move', creatureId: 'bystander', path: [{ x: 7, y: 4 }, { x: 8, y: 4 }] });
+    expect(t.c('bystander').pos).toEqual({ x: 8, y: 4 });
+  });
+});
+
+describe('reactions: pause and ask, or standing orders', () => {
+  it('a provoking move halts where it leaves reach and waits for the answer', () => {
+    const t = duel({ settings: { settings: { reactionTimeoutSec: 30 } } });
+    const move = t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }, { x: 1, y: 2 }] }, [], ana);
+    expect(t.types(move)).toEqual(['reaction.pending']);
+    expect(t.c('ana').pos).toEqual({ x: 2, y: 1 });
+    expect(t.w.scene.pending).toMatchObject({ moverId: 'ana', reactors: ['g'], remaining: [{ x: 1, y: 1 }, { x: 1, y: 2 }], deadline: 1_030_000 });
+
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('reaction_pending');
+    expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('reaction_pending');
+    // The goblin is GM-controlled: Alice can't answer for it.
+    const id = t.w.scene.pending!.id;
+    expect(t.refuse({ type: 'reaction.respond', reactionId: id, creatureId: 'g', take: true }, ana)).toBe('forbidden');
+
+    const r = t.do({ type: 'reaction.respond', reactionId: id, creatureId: 'g', take: true }, [16, 4]);
+    expect(t.types(r)).toEqual(['reaction.answered', 'attack.rolled', 'damage.dealt', 'reaction.resolved', 'moved']);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ attackerId: 'g', targetId: 'ana', reaction: true, outcome: 'hit' });
+    expect(t.c('ana')).toMatchObject({ pos: { x: 1, y: 2 }, hp: 14 });
+    expect(t.c('ana').turn.movementUsedFt).toBe(10);
+    expect(t.c('g').turn).toMatchObject({ reactionUsed: true, actionUsed: false });
+  });
+
+  it('declining lets the move go on; disengaging provokes nothing', () => {
+    const t = duel();
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }] }, [], ana);
+    const r = t.do({ type: 'reaction.respond', reactionId: t.w.scene.pending!.id, creatureId: 'g', take: false });
+    expect(t.types(r)).toEqual(['reaction.answered', 'reaction.resolved', 'moved']);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 1 }] }, [], ana);
+    t.do({ type: 'action', creatureId: 'ana', action: 'disengage' }, [], ana);
+    expect(t.types(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }] }, [], ana))).toEqual(['moved']);
+  });
+
+  it("a character's standing order answers without asking", () => {
     const t = new Table();
-    t.add(pc('ana', 1, 1, { conditions: ['prone'] }));
-    t.start([10]);
-    expect(t.refuse({ type: 'move', combatantId: 'ana', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 }] })).toBe('not_enough_movement');
-    t.do({ type: 'stand', combatantId: 'ana' });
-    t.do({ type: 'move', combatantId: 'ana', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }] });
-    expect(t.refuse({ type: 'move', combatantId: 'ana', path: [{ x: 5, y: 1 }] })).toBe('not_enough_movement');
+    t.hero('ana', 2, 1, { reactionOrders: { 'opportunity-attack': 'always' } });
+    t.monster(goblin('g'), 3, 1);
+    t.start([5, 15]);
+    expect(t.current).toBe('g');
+    const r = t.do({ type: 'move', creatureId: 'g', path: [{ x: 4, y: 1 }, { x: 5, y: 1 }] }, [12, 6]);
+    expect(t.types(r)).toEqual([
+      'reaction.pending',
+      'reaction.answered',
+      'attack.rolled',
+      'damage.dealt',
+      'creature.downed',
+      'death.outcome',
+      'reaction.resolved',
+      'move.stopped',
+    ]);
+    expect(ev(r, 'reaction.answered').answer).toEqual({ take: true, attackId: 'longsword', by: 'order' });
+    expect(t.w.scene.pending).toBeNull();
+  });
+
+  it("'never' declines, and monsters follow the scene's standing order", () => {
+    const t = new Table({ settings: { monsterReactions: 'never' } });
+    t.hero('ana', 2, 1);
+    t.monster(goblin('g'), 3, 1);
+    t.start([15, 10]);
+    const r = t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }] }, [], ana);
+    expect(t.types(r)).toEqual(['reaction.pending', 'reaction.answered', 'reaction.resolved', 'moved']);
+    expect(ev(r, 'reaction.answered').answer.by).toBe('order');
+  });
+
+  it('after the timeout anyone may close the prompt; unanswered counts as declined', () => {
+    const t = duel({ settings: { settings: { reactionTimeoutSec: 30 } } });
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }] }, [], ana);
+    const id = t.w.scene.pending!.id;
+    expect(t.refuse({ type: 'reaction.expire', reactionId: id }, ana)).toBe('invalid');
+    t.now += 30_000;
+    const r = t.do({ type: 'reaction.expire', reactionId: id }, [], ana);
+    expect(t.types(r)).toEqual(['reaction.answered', 'reaction.resolved', 'moved']);
+    expect(ev(r, 'reaction.answered').answer).toEqual({ take: false, attackId: null, by: 'timeout' });
   });
 });
 
 describe('dropping to 0 hit points', () => {
   /** Goblin g at 3,1 acts first against ana (5 hp) at 2,1. */
-  function ambush(over = {}) {
+  function ambush(over: HeroOptions = {}) {
     const t = new Table();
-    t.add(pc('ana', 2, 1, { hp: 5, ...over }), goblin('g', 3, 1));
+    t.hero('ana', 2, 1, { hp: 5, ...over });
+    t.monster(goblin('g'), 3, 1);
     t.start([5, 15]);
     return t;
   }
@@ -181,27 +390,27 @@ describe('dropping to 0 hit points', () => {
   it('falls unconscious, rolls death saves, and dies', () => {
     const t = ambush();
     const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 6]);
-    expect(t.types(hit)).toEqual(['attack.rolled', 'damage.dealt', 'combatant.downed', 'condition.added', 'condition.added']);
+    expect(t.types(hit)).toEqual(['attack.rolled', 'damage.dealt', 'creature.downed', 'condition.added', 'condition.added']);
     expect(t.c('ana').conditions).toEqual(['unconscious', 'prone']);
 
-    const save = t.do({ type: 'turn.end', combatantId: 'g' }, [12]);
+    const save = t.do({ type: 'turn.end', creatureId: 'g' }, [12]);
     expect(ev(save, 'death.save')).toMatchObject({ cause: 'roll', successes: 1, failures: 0 });
-    t.do({ type: 'turn.end', combatantId: 'ana' }, [], player('ana'));
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
 
     // Unconscious and adjacent: advantage, and any hit is a critical hit (two failures).
     const crit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [4, 14, 1, 1]);
     expect(ev(crit, 'attack.rolled').outcome).toBe('crit');
     expect(ev(crit, 'death.save')).toMatchObject({ cause: 'damage', failures: 2 });
 
-    const last = t.do({ type: 'turn.end', combatantId: 'g' }, [9]);
+    const last = t.do({ type: 'turn.end', creatureId: 'g' }, [9]);
     expect(t.types(last)).toEqual(['turn.started', 'death.save', 'death.outcome']);
-    expect(t.c('ana').death.dead).toBe(true);
+    expect(t.w.characters.ana!.live!.death.dead).toBe(true);
   });
 
   it('a natural 20 death save brings them back with 1 hp', () => {
     const t = ambush();
     t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 6]);
-    const back = t.do({ type: 'turn.end', combatantId: 'g' }, [20]);
+    const back = t.do({ type: 'turn.end', creatureId: 'g' }, [20]);
     expect(t.types(back)).toEqual(['turn.started', 'death.save', 'hp.healed', 'condition.removed']);
     expect(t.c('ana')).toMatchObject({ hp: 1, conditions: ['prone'] });
   });
@@ -210,13 +419,13 @@ describe('dropping to 0 hit points', () => {
     const t = ambush();
     t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 6]);
     for (const r of [10, 15]) {
-      t.do({ type: 'turn.end', combatantId: 'g' }, [r]);
-      t.do({ type: 'turn.end', combatantId: 'ana' });
+      t.do({ type: 'turn.end', creatureId: 'g' }, [r]);
+      t.do({ type: 'turn.end', creatureId: 'ana' });
     }
-    const last = t.do({ type: 'turn.end', combatantId: 'g' }, [11]);
+    const last = t.do({ type: 'turn.end', creatureId: 'g' }, [11]);
     expect(ev(last, 'death.outcome').outcome).toBe('stable');
-    t.do({ type: 'turn.end', combatantId: 'ana' });
-    expect(t.types(t.do({ type: 'turn.end', combatantId: 'g' }))).toEqual(['turn.started']);
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    expect(t.types(t.do({ type: 'turn.end', creatureId: 'g' }))).toEqual(['turn.started']);
   });
 
   it('massive damage kills outright', () => {
@@ -233,45 +442,126 @@ describe('dropping to 0 hit points', () => {
   });
 });
 
-describe('GM override', () => {
-  it('records before and after, and only the GM may use it', () => {
+describe('GM edits', () => {
+  it('writes each change to the stream that owns it, with before and after', () => {
     const t = duel();
-    const e = t.do({ type: 'gm.override', combatantId: 'g', set: { hp: 3, pos: { x: 5, y: 4 } }, reason: 'ruling' });
-    expect(e[0]).toEqual({
-      type: 'gm.override',
-      combatantId: 'g',
-      before: { hp: 7, pos: { x: 3, y: 1 } },
-      after: { hp: 3, pos: { x: 5, y: 4 } },
-      reason: 'ruling',
-    });
-    expect(t.refuse({ type: 'gm.override', combatantId: 'g', set: { hp: 1 } }, player('ana'))).toBe('forbidden');
-    expect(t.refuse({ type: 'gm.override', combatantId: 'g', set: { initiative: 3 } as never })).toBe('invalid');
+    const e = t.do({ type: 'gm.set', targetId: 'g', set: { hp: 3, pos: { x: 5, y: 4 } }, reason: 'ruling' });
+    expect(e.map((r) => [r.stream, r.event])).toEqual([
+      ['scene', { type: 'vitals.set', targetId: 'g', before: { hp: 7 }, after: { hp: 3 }, cause: 'gm', reason: 'ruling' }],
+      ['scene', { type: 'token.set', targetId: 'g', before: { pos: { x: 3, y: 1 } }, after: { pos: { x: 5, y: 4 } }, reason: 'ruling' }],
+    ]);
+    const c = t.do({ type: 'gm.set', targetId: 'ana', set: { hp: 12, conditions: ['poisoned'] } });
+    expect(c.map((r) => [r.stream, r.event.type])).toEqual([['character', 'vitals.set']]);
+    expect(t.w.characters.ana!.live).toMatchObject({ hp: 12, conditions: ['poisoned'] });
+  });
+
+  it('sets monster stats and turn state, but not a character sheet', () => {
+    const t = duel();
+    t.do({ type: 'gm.set', targetId: 'g', set: { ac: 18, name: 'Goblin boss' } });
+    expect(t.c('g')).toMatchObject({ ac: 18, name: 'Goblin boss' });
+    expect(t.refuse({ type: 'gm.set', targetId: 'ana', set: { ac: 20 } })).toBe('invalid');
+    t.do({ type: 'gm.set', targetId: 'ana', set: { movementUsedFt: 25, actionUsed: true } });
+    expect(t.c('ana').turn).toMatchObject({ movementUsedFt: 25, actionUsed: true });
+    expect(t.refuse({ type: 'gm.set', targetId: 'g', set: { hp: 1 } }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'gm.set', targetId: 'g', set: { wings: 2 } as never })).toBe('invalid');
+    expect(t.refuse({ type: 'gm.set', targetId: 'g', set: { hp: 99 } })).toBe('invalid');
+  });
+
+  it('a new initiative re-sorts the order without changing whose turn it is', () => {
+    const t = duel();
+    t.do({ type: 'gm.set', targetId: 'g', set: { initiative: 20 } });
+    expect(t.w.scene.combat!.order).toEqual(['g', 'ana']);
+    expect(t.current).toBe('ana');
+    t.do({ type: 'gm.turn', creatureId: 'g' });
+    expect(t.current).toBe('g');
+  });
+});
+
+describe('GM undo', () => {
+  it('takes back the last action, including a kill', () => {
+    const t = duel();
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [12, 6], ana);
+    expect(t.c('g').death.dead).toBe(true);
+    expect(t.refuse({ type: 'action.undo' }, ana)).toBe('forbidden');
+    const u = t.do({ type: 'action.undo' });
+    expect(t.types(u)).toEqual(['action.undone']);
+    expect(t.c('g')).toMatchObject({ hp: 7, death: { dead: false } });
+    expect(t.c('ana').turn).toMatchObject({ actionUsed: false, attacksMade: 0 });
+    expect(t.refuse({ type: 'action.undo' })).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [2], ana);
+  });
+
+  it("puts a character's vitals back on the character's own stream", () => {
+    const t = duel();
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 3]);
+    const u = t.do({ type: 'action.undo' });
+    expect(u.map((r) => [r.stream, r.event.type])).toEqual([
+      ['scene', 'action.undone'],
+      ['character', 'vitals.set'],
+    ]);
+    expect(ev(u, 'vitals.set')).toMatchObject({ cause: 'undo', after: { hp: 20 } });
+    expect(t.c('ana').hp).toBe(20);
+  });
+
+  it('undoes several actions within a turn, but not across turns', () => {
+    const t = duel();
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 2 }] }, [], ana);
+    t.do({ type: 'action', creatureId: 'ana', action: 'dodge' }, [], ana);
+    t.do({ type: 'action.undo' });
+    t.do({ type: 'action.undo' });
+    expect(t.c('ana')).toMatchObject({ pos: { x: 2, y: 1 }, turn: { movementUsedFt: 0, dodging: false } });
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 2, y: 2 }] }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    expect(t.refuse({ type: 'action.undo' })).toBe('invalid');
+  });
+
+  it('undoing a provoking move closes its reaction prompt', () => {
+    const t = duel();
+    t.do({ type: 'move', creatureId: 'ana', path: [{ x: 1, y: 1 }] }, [], ana);
+    expect(t.w.scene.pending).not.toBeNull();
+    t.do({ type: 'action.undo' });
+    expect(t.w.scene.pending).toBeNull();
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
   });
 });
 
 describe('event sourcing', () => {
-  it('replaying the event log rebuilds exactly the same state', () => {
+  it('each stream replays on its own to exactly the same state', () => {
     const t = new Table();
-    t.add(pc('ana', 2, 1, { hp: 5 }), goblin('g', 3, 1), monsterCombatant(monster('wolf')!, { id: 'w', pos: { x: 6, y: 4 } }));
+    t.hero('ana', 2, 1, { hp: 5 });
+    t.monster(goblin('g'), 3, 1);
+    t.monster(monsterInit(monster('wolf')!, { id: 'w' }), 6, 4);
     t.start([5, 15, 12]);
     t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 6]);
-    t.do({ type: 'turn.end', combatantId: 'g' });
-    t.do({ type: 'move', combatantId: 'w', path: [{ x: 5, y: 3 }, { x: 4, y: 2 }] });
-    t.do({ type: 'turn.end', combatantId: 'w' }, [14]);
-    t.do({ type: 'heal', targetId: 'ana', amount: 4 }, [], GM);
-    t.do({ type: 'gm.override', combatantId: 'w', set: { hp: 5 } });
-    expect(t.s.version).toBe(t.log.length);
-    expect(replay(t.s.id, t.log)).toEqual(t.s);
-  });
-});
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'move', creatureId: 'w', path: [{ x: 5, y: 3 }, { x: 4, y: 2 }] });
+    t.do({ type: 'turn.end', creatureId: 'w' }, [14]);
+    t.do({ type: 'heal', targetId: 'ana', amount: 4 });
+    t.do({ type: 'gm.set', targetId: 'w', set: { hp: 5 } });
+    t.do({ type: 'action.undo' });
+    t.do({ type: 'combat.end' });
 
-describe('determinism', () => {
+    const sceneEvents = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(t.w.scene.version).toBe(sceneEvents.length);
+    expect(replayScene('sc-1', sceneEvents)).toEqual(t.w.scene);
+
+    const charEvents = t.log.filter((r) => r.stream === 'character' && r.id === 'ana').map((r) => r.event);
+    const rebuilt = charEvents.reduce((s, e) => applyCharacter(s, e as never), t.initial.ana!);
+    expect(rebuilt).toEqual(t.w.characters.ana);
+  });
+
   it('does not depend on the key order of stored state (JSONB reorders keys)', () => {
     const t = new Table();
-    t.add(pc('ana', 2, 1), goblin('g', 3, 1));
-    const reordered = { ...t.s, combatants: Object.fromEntries(Object.entries(t.s.combatants).reverse()) };
+    t.hero('ana', 2, 1);
+    t.monster(goblin('g'), 3, 1);
+    const s = t.w.scene;
+    const reordered: World = {
+      characters: t.w.characters,
+      scene: { ...s, tokens: Object.fromEntries(Object.entries(s.tokens).reverse()), monsters: Object.fromEntries(Object.entries(s.monsters).reverse()) },
+    };
     t.start([15, 10]);
-    const other = decide(reordered, { type: 'encounter.start' }, { actor: GM, rng: scriptedRng([15, 1000, 10, 999]) });
-    expect(other.ok && other.state.order).toEqual(t.s.order);
+    const other = decideScene(reordered, { type: 'combat.start' }, { actor: GM, rng: scriptedRng([15, 1000, 10, 999]) });
+    expect(other.ok && other.world.scene.combat!.order).toEqual(t.w.scene.combat!.order);
   });
 });
