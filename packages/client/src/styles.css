@@ -1195,3 +1195,20 @@ table.pointbuy th.bonus-choice small {
 table.pointbuy td.bonus-choice button {
   padding: 0 8px;
 }
+.option-grid > button.clash {
+  background: #fde8e8;
+  border-color: #c23b3b;
+  color: #a11;
+  text-decoration: line-through;
+}
+.clash-note {
+  color: #a11;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.radio-row.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+}

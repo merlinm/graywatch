@@ -260,6 +260,7 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     choices,
     details,
   };
+  if (x.racialBonuses === 'choose' || x.racialBonuses === 'standard') out.racialBonuses = x.racialBonuses;
   if (x.equipped && typeof x.equipped === 'object') {
     const e = x.equipped as Record<string, unknown>;
     out.equipped = {};

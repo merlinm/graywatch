@@ -314,6 +314,17 @@ sheet is always derived.
   scores are rolled once by the server (`abilities.rolled` event) and the
   build must assign exactly those values; a retried roll request returns the
   original roll.
+- **Racial bonuses where you like** (a house rule, not the SRD's; on by
+  default for new characters, `build.racialBonuses: 'choose'`): the race's
+  and subrace's +2 and +1s, fixed or chosen (the half-elf's), become choices
+  over all six abilities, each on a different one. A human's +1 to every
+  ability leaves nothing to choose. `'standard'` keeps the race's own; builds
+  made before the rule read as standard, so finished characters re-derive
+  unchanged. Ability choices carry an `amount` (what each pick adds).
+- A proficiency picked in a choice that the character also has from
+  elsewhere is an error naming that option ("you already have Elvish from
+  your race: pick a different language"); the editor strikes the pick
+  through and asks to change it.
 - Custom background (fills the SRD's one-background gap): two skills, two
   tools or languages in any mix, a player-written name and feature.
 - Lifecycle: `create → saveDraft* → finalize → attach → approve → detach`.

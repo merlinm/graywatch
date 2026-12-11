@@ -189,8 +189,8 @@ describe('deriveSheet', () => {
     const msgs = deriveSheet(b).errors.map((e) => e.message);
     expect(msgs).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/Perception skill proficiency comes from both race and class\/skills/),
-        expect.stringMatching(/Elvish language proficiency comes from both race and subrace\/language/),
+        expect.stringMatching(/you already have Perception from your race: pick a different skill/),
+        expect.stringMatching(/you already have Elvish from your race.*: pick a different language/),
         expect.stringMatching(/"berserk" is not an option/),
       ]),
     );
@@ -204,6 +204,36 @@ describe('deriveSheet', () => {
     expect(deriveSheet(b).errors[0]!.message).toMatch(/standard array/);
     b.abilities = { method: 'rolled', base: { str: 15, dex: 15, con: 13, int: 12, wis: 10, cha: 8 } };
     expect(deriveSheet(b).errors[0]!.message).toBe('roll your ability scores first');
+  });
+});
+
+describe('chosen racial bonuses', () => {
+  it("puts the race's +2 and +1 on any abilities, each on a different one", () => {
+    const b = { ...dwarfFighter(), racialBonuses: 'choose' as const };
+    let r = deriveSheet(b);
+    expect(r.choices.filter((c) => c.kind === 'ability').map((c) => [c.id, c.count, c.amount])).toEqual([
+      ['race/bonus-2', 1, 2],
+      ['race/bonus-1', 1, 1],
+    ]);
+    expect(r.pending.map((p) => p.id)).toEqual(['race/bonus-2', 'race/bonus-1']);
+    const con = deriveSheet(dwarfFighter()).sheet.abilities.con;
+    b.choices = { ...b.choices, 'race/bonus-2': ['str'], 'race/bonus-1': ['str'] };
+    expect(deriveSheet(b).errors.map((e) => e.message)).toContain('each racial bonus goes on a different ability');
+    b.choices['race/bonus-1'] = ['dex'];
+    r = deriveSheet(b);
+    expect(r.complete).toBe(true);
+    expect(r.sheet.abilities).toMatchObject({ str: 17, dex: 13, con: con - 2, wis: 13 - 0 });
+  });
+
+  it("folds a half-elf's own choice in, and leaves a human's +1s alone", () => {
+    const half = deriveSheet({ ...dwarfFighter(), race: 'srd51:race:half-elf', subrace: null, racialBonuses: 'choose' });
+    expect(half.choices.filter((c) => c.kind === 'ability').map((c) => [c.id, c.count])).toEqual([
+      ['race/bonus-2', 1],
+      ['race/bonus-1', 2],
+    ]);
+    const human = deriveSheet({ ...dwarfFighter(), race: 'srd51:race:human', subrace: null, racialBonuses: 'choose' });
+    expect(human.choices.some((c) => c.kind === 'ability')).toBe(false);
+    expect(human.sheet.abilities.str).toBe(16);
   });
 });
 

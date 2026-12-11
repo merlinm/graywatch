@@ -24,6 +24,7 @@ import {
   type CharacterIntent,
   type CharacterSheet,
   type ChoicePoint,
+  type Problem,
   type LevelHp,
 } from '@graywatch/engine';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
@@ -238,7 +239,13 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
           <Section id="choices" title="Choices">
             {derived.choices.length === 0 && <p className="muted">Pick a race, class and background first; their choices appear here.</p>}
             {/* Ability score choices (a half-elf's +1s) sit in the point buy table instead. */}
-            <ChoiceList choices={derived.choices.filter((c) => c.kind !== 'ability')} build={build} sheet={derived.sheet} change={change} />
+            <ChoiceList
+              choices={derived.choices.filter((c) => c.kind !== 'ability')}
+              build={build}
+              sheet={derived.sheet}
+              errors={derived.errors}
+              change={change}
+            />
           </Section>
 
           <Section id="details" title="Details">
@@ -368,6 +375,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                   choices={newChoices}
                   build={levelBuild}
                   sheet={preview!.sheet}
+                  errors={preview!.errors}
                   change={(f) => {
                     const b = f(structuredClone(levelBuild));
                     setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => k.startsWith(levelChoicePrefix(next)))));
@@ -578,7 +586,10 @@ function PointBuy({
   change: (f: (b: CharacterBuild) => CharacterBuild) => void;
 }) {
   const picks = (c: ChoicePoint) => build.choices[c.id] ?? [];
-  const chosen = (a: Ability) => choices.reduce((n, c) => n + picks(c).filter((p) => p === a).length, 0);
+  /* Each bonus goes on a different ability: one picked in another column is not offered here. */
+  const elsewhere = (c: ChoicePoint, a: Ability) => !c.allowDuplicates && choices.some((o) => o.id !== c.id && !o.allowDuplicates && picks(o).includes(a));
+  const move = (c: ChoicePoint, a: Ability) => change((b) => ((b.choices[c.id] = [a]), b));
+  const chosen = (a: Ability) => choices.reduce((n, c) => n + picks(c).filter((p) => p === a).length * c.amount, 0);
   const toggle = (c: ChoicePoint, a: Ability, add: boolean) =>
     change((b) => {
       const cur = b.choices[c.id] ?? [];
@@ -601,6 +612,14 @@ function PointBuy({
         </button>
       </>
     );
+  const race = SRD_CONTENT.races.find((r) => r.id === build.race);
+  const fixedAll = race && Object.keys(race.grants.abilityBonus ?? {}).length === ABILITIES.length;
+  const mode = build.racialBonuses ?? 'standard';
+  const setMode = (m: 'standard' | 'choose') =>
+    change((b) => {
+      for (const k of Object.keys(b.choices)) if (k.startsWith('race/bonus-')) delete b.choices[k];
+      return { ...b, racialBonuses: m };
+    });
   const spent = ABILITIES.reduce((n, a) => n + (POINT_BUY_COST[base[a]] ?? 99), 0);
   const left = POINT_BUY_BUDGET - spent;
   const set = (a: Ability, v: number) => change((b) => ((b.abilities!.base[a] = v), b));
@@ -609,6 +628,17 @@ function PointBuy({
       <p className={left < 0 ? 'error' : ''}>
         <b>{left}</b> of {POINT_BUY_BUDGET} points left
       </p>
+      {race && !fixedAll && (
+        <div className="radio-row inline" role="radiogroup" aria-label="Racial bonuses">
+          <span>Racial bonuses:</span>
+          <label>
+            <input type="radio" checked={mode === 'choose'} onChange={() => setMode('choose')} /> put them where you like
+          </label>
+          <label>
+            <input type="radio" checked={mode === 'standard'} onChange={() => setMode('standard')} /> the {race.name.toLowerCase()}'s own
+          </label>
+        </div>
+      )}
       <table className="pointbuy">
         <thead>
           <tr>
@@ -664,14 +694,15 @@ function PointBuy({
                         </span>
                       ) : (
                         <button
-                          role="checkbox"
+                          role={c.count === 1 ? 'radio' : 'checkbox'}
                           aria-checked={n > 0}
-                          aria-label={`+1 ${ABILITY_NAME[a]}`}
+                          aria-label={`+${c.amount} ${ABILITY_NAME[a]}`}
                           className={n ? 'on' : ''}
-                          disabled={!n && full}
-                          onClick={() => toggle(c, a, !n)}
+                          title={elsewhere(c, a) ? 'Already has another racial bonus' : undefined}
+                          disabled={!n && (elsewhere(c, a) || (full && c.count > 1))}
+                          onClick={() => (c.count === 1 && !n ? move(c, a) : toggle(c, a, !n))}
                         >
-                          +1
+                          +{c.amount}
                         </button>
                       )}
                     </td>
@@ -684,7 +715,10 @@ function PointBuy({
           })}
         </tbody>
       </table>
-      <p className="muted small">Costs: 9 is 1 point, each step to 13 one more, 14 is 7, 15 is 9. Bonuses come from your race and later levels.</p>
+      <p className="muted small">
+        Costs: 9 is 1 point, each step to 13 one more, 14 is 7, 15 is 9. Racial bonuses go on different abilities; putting them where you like is a house rule,
+        not the SRD's.
+      </p>
     </>
   );
 }
@@ -702,11 +736,14 @@ function ChoiceList({
   choices,
   build,
   sheet,
+  errors,
   change,
 }: {
   choices: ChoicePoint[];
   build: CharacterBuild;
   sheet: CharacterSheet;
+  /** The engine's problems: a picked option it names (a language you already have) is marked. */
+  errors: Problem[];
   change: (f: (b: CharacterBuild) => CharacterBuild) => void;
 }) {
   /* A proficiency the character already has from elsewhere is greyed: taking it twice is wasted. */
@@ -733,13 +770,20 @@ function ChoiceList({
         const showHead = head !== last;
         last = head;
         const picked = build.choices[c.id] ?? [];
+        const clashes = errors.filter((e) => e.path === c.id && e.option);
+        const clash = (id: string) => clashes.find((e) => e.option === id);
+        const status = clashes.length ? `change ${clashes.length}` : picked.length === c.count ? '✓' : `choose ${c.count - picked.length} more`;
         return (
           <div key={c.id} className="choice">
             {showHead && <h4>{head}</h4>}
             <div className="choice-label">
-              {c.label}{' '}
-              <span className={picked.length === c.count ? 'muted' : 'need'}>{picked.length === c.count ? '✓' : `choose ${c.count - picked.length} more`}</span>
+              {c.label} <span className={status === '✓' ? 'muted' : 'need'}>{status}</span>
             </div>
+            {clashes.map((e) => (
+              <div key={e.option} className="clash-note">
+                {e.message.replace(/^you/, 'You')}
+              </div>
+            ))}
             {c.allowDuplicates ? (
               <div className="option-grid">
                 {c.options.map((o) => {
@@ -771,8 +815,8 @@ function ChoiceList({
                       key={o.id}
                       role={c.count === 1 ? 'radio' : 'checkbox'}
                       aria-checked={on}
-                      className={on ? 'on' : ''}
-                      title={already ? 'You already have this' : undefined}
+                      className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''}`}
+                      title={clash(o.id)?.message ?? (already ? 'You already have this' : undefined)}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
                     >

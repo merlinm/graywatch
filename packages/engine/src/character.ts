@@ -59,6 +59,8 @@ export interface ChoiceDef {
   from?: string[] | string;
   options?: OptionDef[];
   allowDuplicates?: boolean;
+  /** For ability choices: what each pick adds (default 1). */
+  amount?: number;
 }
 export interface RaceDef {
   id: string;
@@ -142,6 +144,12 @@ export interface CharacterBuild {
   classId: string | null;
   background: string | null;
   abilities: { method: AbilityMethod; base: Record<Ability, number> } | null;
+  /**
+   * Racial ability bonuses: 'choose' puts the race's +2 and +1s on any
+   * abilities, each on a different one (a house rule, not the SRD's);
+   * 'standard' (or missing, as in builds made before it) uses the race's own.
+   */
+  racialBonuses?: 'standard' | 'choose';
   /** Answers keyed by choice path, e.g. "class/skills" or "class/equip-2=weapon-shield/weapon". */
   choices: Record<string, string[]>;
   /** Optional: which body armor to wear and whether to carry the shield. Default: best proficient. */
@@ -163,6 +171,7 @@ export const emptyBuild = (name = ''): CharacterBuild => ({
   classId: null,
   background: null,
   abilities: null,
+  racialBonuses: 'choose',
   choices: {},
   details: { name },
 });
@@ -235,10 +244,14 @@ export interface PendingChoice {
 /** A choice point with what it allows: for an editor to show and change. */
 export interface ChoicePoint extends PendingChoice {
   allowDuplicates: boolean;
+  /** Ability choices: what each pick adds. */
+  amount: number;
 }
 export interface Problem {
   path: string;
   message: string;
+  /** The picked option the problem is about, when it is one (a language you already have). */
+  option?: string;
 }
 
 export interface SheetFeature extends FeatureGrant {
@@ -317,6 +330,12 @@ export interface DeriveResult {
   errors: Problem[];
   /** True when nothing is pending and there are no errors: ready to finalize. */
   complete: boolean;
+}
+
+/** "race", "subrace/language", "class level 3"... as a player would say it. */
+function sourceWords(source: string): string {
+  const what = source.startsWith('class@') ? `class level ${source.slice(6).split('/')[0]}` : source.split(/[/=]/)[0]!;
+  return source.includes('/') ? `another ${what} choice` : `your ${what}`;
 }
 
 const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -406,7 +425,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const resolveChoice = (def: ChoiceDef, path: string) => {
     const options = optionsFor(def);
     const picked = build.choices[path] ?? [];
-    choices.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked, allowDuplicates: !!def.allowDuplicates });
+    choices.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked, allowDuplicates: !!def.allowDuplicates, amount: def.amount ?? 1 });
     if (picked.length < def.count) {
       pending.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked });
     }
@@ -433,7 +452,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
           else note(acc.languages, id, path);
           break;
         case 'ability':
-          acc.bonus[id as Ability] = (acc.bonus[id as Ability] ?? 0) + 1;
+          acc.bonus[id as Ability] = (acc.bonus[id as Ability] ?? 0) + (def.amount ?? 1);
           break;
         case 'weapon':
           acc.items.push({ id });
@@ -463,17 +482,38 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   else if (!race) errors.push({ path: 'race', message: `unknown race "${build.race}"` });
   let subraceName: string | null = null;
   if (race) {
-    grant(race.grants, 'race');
-    for (const c of race.choices) choose(c, `race/${c.id}`);
+    const sub = race.subraces.find((s) => s.id === build.subrace);
+    /*
+     * Chosen racial bonuses: the race's and subrace's +2 and +1s (fixed or
+     * chosen, as the half-elf's) become choices over all six abilities, each
+     * on a different one. A human's +1 to everything leaves nothing to choose.
+     */
+    const amounts = [race.grants, sub?.grants].flatMap((g) => Object.values(g?.abilityBonus ?? {}) as number[]);
+    for (const c of [...race.choices, ...(sub?.choices ?? [])]) if (c.kind === 'ability') amounts.push(...Array<number>(c.count).fill(c.amount ?? 1));
+    const flexible = build.racialBonuses === 'choose' && amounts.length < ABILITIES.length;
+    const noBonus = (g: Grants): Grants => (flexible ? { ...g, abilityBonus: {} } : g);
+    const keep = (c: ChoiceDef) => !flexible || c.kind !== 'ability';
+    grant(noBonus(race.grants), 'race');
+    for (const c of race.choices.filter(keep)) choose(c, `race/${c.id}`);
     if (race.subraces.length) {
-      const sub = race.subraces.find((s) => s.id === build.subrace);
       if (!build.subrace) top('subrace', `${race.name} subrace`, race.subraces);
       else if (!sub) errors.push({ path: 'subrace', message: `"${build.subrace}" is not a ${race.name} subrace` });
       if (sub) {
         subraceName = sub.name;
-        grant(sub.grants, 'subrace');
-        for (const c of sub.choices ?? []) choose(c, `subrace/${c.id}`);
+        grant(noBonus(sub.grants), 'subrace');
+        for (const c of (sub.choices ?? []).filter(keep)) choose(c, `subrace/${c.id}`);
       }
+    }
+    if (flexible && (!race.subraces.length || sub)) {
+      const picked: string[] = [];
+      for (const amount of [...new Set(amounts)].sort((a, b) => b - a)) {
+        const count = amounts.filter((x) => x === amount).length;
+        const path = `race/bonus-${amount}`;
+        const text = count === 1 ? `+${amount} to one ability` : `+${amount} to ${count} abilities`;
+        choose({ id: `bonus-${amount}`, label: text, kind: 'ability', count, from: [...ABILITIES], amount }, path);
+        picked.push(...(build.choices[path] ?? []));
+      }
+      if (new Set(picked).size !== picked.length) errors.push({ path: 'race/bonus', message: 'each racial bonus goes on a different ability' });
     }
   }
 
@@ -520,11 +560,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     ['tool', acc.tools],
   ] as const)
     for (const [id, sources] of map)
-      if (sources.length > 1)
-        errors.push({
-          path: sources[sources.length - 1]!,
-          message: `${label(id)} ${kind} proficiency comes from both ${sources.join(' and ')}; choose a different one`,
-        });
+      if (sources.length > 1) {
+        /* Point at a choice (that is what can change), and say where the other one comes from in words. */
+        const path = [...sources].reverse().find((x) => x.includes('/')) ?? sources[sources.length - 1]!;
+        const others = sources.filter((x) => x !== path).map(sourceWords);
+        errors.push({ path, option: id, message: `you already have ${label(id)} from ${others.join(' and ')}: pick a different ${kind}` });
+      }
 
   /* Ability scores */
   const base = build.abilities?.base;
