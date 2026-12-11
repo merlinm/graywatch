@@ -602,6 +602,9 @@ Settled with the project owner (2026-12-11); colours come later.
   grid shows in all three. With no choice made, a map with a picture opens
   in Overlay and one without in Terrain. The panel folds to one small
   button; that is kept too.
+- **The demo campaign** has two maps with pictures (`src/demoMaps.ts`); with
+  `GRAYWATCH_SEED=1` a demo seeded earlier is topped up on start (missing
+  maps added, missing demo pictures set), nothing else changed.
 - **Maps are managed on the campaign page** (GM): *Add a map* takes a
   picture, a name and its size in squares (from the picture's shape, 20
   squares on the long side, at most 80), uploads the picture and opens the

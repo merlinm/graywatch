@@ -2,7 +2,8 @@
  * A demo table for local testing: a GM and two players, a campaign, a
  * character each, and two maps with pictures: the crypt hall (goblins and a
  * priest, where the party stands) and the flooded ossuary (the undead).
- * Runs only on an empty database (no accounts yet).
+ * Runs only on an empty database (no accounts yet); topUpDemo brings a demo
+ * seeded before a map was added up to date.
  */
 
 import { mapFromRows, monster, monsterInit, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
@@ -19,6 +20,84 @@ import {
   type Actor,
 } from './store';
 import { CRYPT, OSSUARY } from './demoMaps';
+
+const DEMO_CAMPAIGN = 'The Sunken Crypt';
+const sq = (x: number, y: number) => ({ x: 5 * x + 2, y: 5 * y + 2 });
+const mob = (kind: string, id: string, name?: string) => monsterInit(monster(kind)!, { id, ...(name ? { name } : {}) });
+const ok = (r: { ok: boolean; code?: string; message?: string }, what: string) => {
+  if (!r.ok) throw new Error(`seeding ${what}: ${r.code}: ${r.message}`);
+};
+
+/* The second map: no party yet, the dead waiting. */
+async function addOssuary(pool: pg.Pool, campaignId: number, actor: () => Actor) {
+  const { sceneId } = await createScene(pool, {
+    campaignId,
+    ...actor(),
+    name: OSSUARY.name,
+    map: mapFromRows(OSSUARY.rows, { scale: 5 }),
+    background: `builtin/${OSSUARY.picture}`,
+  });
+  const undead: SceneIntent[] = [
+    { type: 'token.place', monster: mob('zombie', 'z1'), pos: sq(6, 7) },
+    { type: 'token.place', monster: mob('zombie', 'z2'), pos: sq(13, 9) },
+    { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(3, 2) },
+    { type: 'token.place', monster: mob('skeleton', 'sk2'), pos: sq(16, 3) },
+    { type: 'token.place', monster: mob('zombie', 'z3', 'Drowned keeper'), pos: sq(16, 11), hidden: true },
+  ];
+  for (const intent of undead) ok(await submitSceneIntent(pool, { ...actor(), campaignId, sceneId, intent }), intent.type);
+}
+
+/**
+ * Brings an already seeded demo campaign up to date: adds the maps it lacks
+ * and the demo maps' pictures where none is set. Leaves everything else as
+ * it is. Returns what it changed.
+ */
+export async function topUpDemo(pool: pg.Pool): Promise<string[]> {
+  const found = await pool.query<{ campaign_id: number; account_id: number }>(
+    `SELECT c.campaign_id, m.account_id
+       FROM gw.campaign c
+       JOIN gw.campaign_member m ON m.campaign_id = c.campaign_id AND m.role = 'gm'
+       JOIN gw.account a ON a.account_id = m.account_id
+      WHERE c.name = $1 AND a.display_name = 'Morgan'
+      ORDER BY c.campaign_id
+      LIMIT 1`,
+    [DEMO_CAMPAIGN],
+  );
+  const demo = found.rows[0];
+  if (!demo) return [];
+  const campaignId = Number(demo.campaign_id);
+  const scenes = (
+    await pool.query<{ scene_id: number; name: string; background: string | null }>(
+      `SELECT scene_id, name, state->>'background' AS background FROM gw.scene WHERE campaign_id = $1`,
+      [campaignId],
+    )
+  ).rows;
+  const changed: string[] = [];
+  let actor: (() => Actor) | null = null;
+  const gm = async () => {
+    if (!actor) {
+      const accountId = Number(demo.account_id);
+      const sessionId = await openSession(pool, accountId);
+      let next = 0;
+      actor = () => ({ accountId, sessionId, intentNo: ++next });
+    }
+    return actor;
+  };
+  for (const map of [CRYPT, OSSUARY]) {
+    const scene = scenes.find((s) => s.name === map.name);
+    if (!scene) {
+      if (map === OSSUARY) {
+        await addOssuary(pool, campaignId, await gm());
+        changed.push(`added ${map.name}`);
+      }
+    } else if (!scene.background) {
+      const intent: SceneIntent = { type: 'scene.background', art: `builtin/${map.picture}` };
+      ok(await submitSceneIntent(pool, { ...(await gm())(), campaignId, sceneId: Number(scene.scene_id), intent }), intent.type);
+      changed.push(`picture for ${map.name}`);
+    }
+  }
+  return changed;
+}
 
 const dwarfFighter = (name: string): CharacterBuild => ({
   race: 'srd51:race:dwarf',
@@ -70,13 +149,9 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   const alice = await client('Alice');
   const bob = await client('Bob');
 
-  const campaignId = await createCampaign(pool, gm.accountId, 'The Sunken Crypt');
+  const campaignId = await createCampaign(pool, gm.accountId, DEMO_CAMPAIGN);
   await joinCampaign(pool, campaignId, alice.accountId, 'player');
   await joinCampaign(pool, campaignId, bob.accountId, 'player');
-
-  const ok = (r: { ok: boolean; code?: string; message?: string }, what: string) => {
-    if (!r.ok) throw new Error(`seeding ${what}: ${r.code}: ${r.message}`);
-  };
 
   const makeCharacter = async (who: typeof alice, build: CharacterBuild) => {
     const { characterId } = await createCharacter(pool, { ...who.actor(), name: build.details.name ?? '' });
@@ -97,8 +172,6 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
     map: mapFromRows(CRYPT.rows, { scale: 5 }),
     background: `builtin/${CRYPT.picture}`,
   });
-  const sq = (x: number, y: number) => ({ x: 5 * x + 2, y: 5 * y + 2 });
-  const mob = (kind: string, id: string, name?: string) => monsterInit(monster(kind)!, { id, ...(name ? { name } : {}) });
   const steps: SceneIntent[] = [
     { type: 'token.place', characterId: brannoc, pos: sq(2, 7) },
     { type: 'token.place', characterId: sylvaine, pos: sq(3, 8) },
@@ -110,21 +183,6 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   ];
   for (const intent of steps) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId, intent }), intent.type);
 
-  /* The second map: no party yet, the dead waiting. */
-  const ossuary = await createScene(pool, {
-    campaignId,
-    ...gm.actor(),
-    name: OSSUARY.name,
-    map: mapFromRows(OSSUARY.rows, { scale: 5 }),
-    background: `builtin/${OSSUARY.picture}`,
-  });
-  const undead: SceneIntent[] = [
-    { type: 'token.place', monster: mob('zombie', 'z1'), pos: sq(6, 7) },
-    { type: 'token.place', monster: mob('zombie', 'z2'), pos: sq(13, 9) },
-    { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(3, 2) },
-    { type: 'token.place', monster: mob('skeleton', 'sk2'), pos: sq(16, 3) },
-    { type: 'token.place', monster: mob('zombie', 'z3', 'Drowned keeper'), pos: sq(16, 11), hidden: true },
-  ];
-  for (const intent of undead) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId: ossuary.sceneId, intent }), intent.type);
+  await addOssuary(pool, campaignId, gm.actor);
   return true;
 }

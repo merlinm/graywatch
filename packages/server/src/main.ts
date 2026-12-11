@@ -13,7 +13,7 @@
 import pg from 'pg';
 import { createGateway } from './gateway';
 import { migrate } from './migrate';
-import { seedDemo } from './seed';
+import { seedDemo, topUpDemo } from './seed';
 
 const env = process.env;
 if (!env.DATABASE_URL) {
@@ -37,7 +37,10 @@ for (let attempt = 1; ; attempt++) {
 
 const applied = await migrate(pool);
 if (applied.length) console.log(`applied ${applied.join(', ')}`);
-if (env.GRAYWATCH_SEED === '1' && (await seedDemo(pool))) console.log('seeded the demo table');
+if (env.GRAYWATCH_SEED === '1') {
+  if (await seedDemo(pool)) console.log('seeded the demo table');
+  else for (const c of await topUpDemo(pool)) console.log(`demo: ${c}`);
+}
 
 const devSignIn = env.GRAYWATCH_DEV_SIGNIN === '1';
 if (devSignIn) console.warn('development sign-in is ON: anyone who can reach this server can sign in as anyone');
