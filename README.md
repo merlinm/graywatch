@@ -19,8 +19,11 @@ docker compose up --build
 ```
 
 Then open http://localhost:8080. The first start seeds a demo table: a GM,
-two players (Alice and Bob) with a fighter each, and a crypt scene with
-goblins, a priest and a hidden skeleton. Sign in as anyone with the
+two players (Alice and Bob) with a fighter each, and two maps with
+pictures: the crypt hall (goblins, a priest and a hidden skeleton) and the
+flooded ossuary (the undead). A demo seeded by an older version gets the
+maps and pictures it lacks on the next start, so after pulling, rebuild:
+`docker compose up --build`. Sign in as anyone with the
 development sign-in (it lets anyone who can reach the port sign in as
 anyone, so the compose file binds to 127.0.0.1 only). Open a second browser
 or a private window to play another account; each tab is its own session.
@@ -57,7 +60,7 @@ pnpm --filter @graywatch/client dev
 
 Server settings (environment): `DATABASE_URL`, `PORT` (8080),
 `GRAYWATCH_STATIC_DIR` (built client to serve), `GRAYWATCH_DEV_SIGNIN=1`,
-`GRAYWATCH_SEED=1` (demo table, empty database only), `GRAYWATCH_SECURE=1`
+`GRAYWATCH_SEED=1` (demo table into an empty database; tops up an older demo), `GRAYWATCH_SECURE=1`
 (Secure cookies, behind HTTPS).
 
 Apply migrations to a database:
