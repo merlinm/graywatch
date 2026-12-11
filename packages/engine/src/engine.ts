@@ -36,6 +36,7 @@ import {
   type CreatureRef,
   type DamagePart,
   type DamageRecord,
+  type Encounter,
   type GmSetFields,
   type InitiativeRoll,
   type LiveEvent,
@@ -550,6 +551,89 @@ function joinCombat(c: Ctx, who: Creature) {
   ];
   const order = sortOrder(entries);
   scene(c, { type: 'combat.joined', ...r, order, turnIndex: current ? order.indexOf(current) : 0 });
+}
+
+/** Takes a creature out of the running fight; it stays on the map. If it was its turn, the next one starts. */
+function leaveCombat(c: Ctx, who: Creature) {
+  const cb = c.w.scene.combat!;
+  const idx = cb.order.indexOf(who.id);
+  if (idx < 0) return;
+  if (cb.order.length === 1) fail('invalid', `${who.name} is the last one in the fight: end combat instead`);
+  const order = cb.order.filter((id) => id !== who.id);
+  const wasCurrent = idx === cb.turnIndex;
+  const turnIndex = wasCurrent ? Math.min(idx, order.length - 1) : idx < cb.turnIndex ? cb.turnIndex - 1 : cb.turnIndex;
+  scene(c, { type: 'combat.left', creatureId: who.id, order, turnIndex });
+  /* Starting at its old place runs on to the next creature, and into the next round if it was last. */
+  if (wasCurrent) startTurnFrom(c, idx, cb.round);
+}
+
+/* ---------------- encounters ----------------
+ * The GM prepares encounters on a scene: rosters of monsters (each in at
+ * most one) and characters (all of them unless the GM says otherwise). One
+ * runs at a time, as the scene's combat; changing its roster while it runs
+ * brings creatures into the fight or takes them out.
+ */
+
+const encountersOf = (c: Ctx) => c.w.scene.encounters ?? [];
+
+function encounterOf(c: Ctx, id: string): Encounter {
+  return encountersOf(c).find((e) => e.id === id) ?? fail('invalid', `no encounter "${String(id).slice(0, 30)}" on this scene`);
+}
+
+const runningId = (c: Ctx) => (c.w.scene.mode === 'combat' ? (c.w.scene.combat?.encounterId ?? null) : null);
+
+/** Who the encounter takes in, in placement order. */
+function membersOf(c: Ctx, e: Encounter): string[] {
+  return c.w.scene.tokenOrder.filter((id) => {
+    const t = c.w.scene.tokens[id]!;
+    if (t.kind === 'monster') return e.monsters.includes(id);
+    return e.allCharacters !== e.characters.includes(id);
+  });
+}
+
+/** Records the encounter's new roster; if it is the one being fought, brings the newcomers in and takes the dropped out. */
+function updateEncounter(c: Ctx, before: Encounter, after: Encounter) {
+  const live = runningId(c) === before.id;
+  const was = live ? membersOf(c, before) : [];
+  scene(c, { type: 'encounter.updated', encounter: after });
+  if (!live) return;
+  const now = membersOf(c, after);
+  for (const id of was) if (!now.includes(id)) leaveCombat(c, view(c, id));
+  for (const id of now) {
+    const who = view(c, id);
+    if (!was.includes(id) && !c.w.scene.combat!.order.includes(id) && isAlive(who) && !who.death.dead) joinCombat(c, who);
+  }
+}
+
+/** Puts a creature in an encounter, taking a monster out of any other one first. */
+function addToEncounter(c: Ctx, e: Encounter, who: Creature) {
+  if (who.kind === 'monster') {
+    if (e.monsters.includes(who.id)) fail('invalid', `${who.name} is already in ${e.name}`);
+    const other = encountersOf(c).find((x) => x.id !== e.id && x.monsters.includes(who.id));
+    if (other) updateEncounter(c, other, { ...other, monsters: other.monsters.filter((id) => id !== who.id) });
+    const fresh = encounterOf(c, e.id);
+    updateEncounter(c, fresh, { ...fresh, monsters: [...fresh.monsters, who.id] });
+    return;
+  }
+  const listed = e.characters.includes(who.id);
+  if (e.allCharacters !== listed) fail('invalid', `${who.name} is already in ${e.name}`);
+  updateEncounter(c, e, { ...e, characters: listed ? e.characters.filter((id) => id !== who.id) : [...e.characters, who.id] });
+}
+
+function removeFromEncounter(c: Ctx, e: Encounter, who: Creature) {
+  if (who.kind === 'monster') {
+    if (!e.monsters.includes(who.id)) fail('invalid', `${who.name} is not in ${e.name}`);
+    updateEncounter(c, e, { ...e, monsters: e.monsters.filter((id) => id !== who.id) });
+    return;
+  }
+  const listed = e.characters.includes(who.id);
+  if (e.allCharacters === listed) fail('invalid', `${who.name} is not in ${e.name}`);
+  updateEncounter(c, e, { ...e, characters: listed ? e.characters.filter((id) => id !== who.id) : [...e.characters, who.id] });
+}
+
+function encounterName(n: unknown): string {
+  if (typeof n !== 'string' || !n.trim() || n.trim().length > 60) fail('invalid', 'an encounter name is 1 to 60 characters');
+  return (n as string).trim();
 }
 
 /* ---------------- lasting effects ----------------
@@ -1233,7 +1317,14 @@ const HANDLERS: Handlers = {
       monster,
     });
     if (!monster) c.emit({ stream: 'character', id, event: { type: 'character.placed', sceneId: s.id } });
-    if (s.mode === 'combat' && i.joinCombat !== false) joinCombat(c, view(c, id));
+    if (s.mode === 'combat' && i.joinCombat !== false) {
+      const running = runningId(c);
+      if (running) {
+        const e = encounterOf(c, running);
+        if (membersOf(c, e).includes(id)) joinCombat(c, view(c, id));
+        else addToEncounter(c, e, view(c, id));
+      } else joinCombat(c, view(c, id));
+    }
   },
 
   'token.remove'(c, i) {
@@ -1268,38 +1359,103 @@ const HANDLERS: Handlers = {
   'combat.start'(c, i) {
     gmOnly(c);
     inMode(c, 'free');
+    if (i.encounterId !== undefined && i.participants !== undefined) fail('invalid', 'start an encounter or list participants, not both');
+    const enc = i.encounterId !== undefined ? encounterOf(c, i.encounterId) : null;
     /*
      * Roll in a fixed order (the given list, else placement order), never
      * object-key order: JSONB storage reorders keys, and replays must hand
      * out dice identically.
      */
-    const ids =
-      i.participants ??
-      c.w.scene.tokenOrder.filter((id) => {
-        const x = view(c, id);
-        return isAlive(x) && !x.death.dead;
-      });
-    if (!Array.isArray(ids) || !ids.length) fail('invalid', 'nobody to fight');
+    const alive = (id: string) => {
+      const x = view(c, id);
+      return isAlive(x) && !x.death.dead;
+    };
+    const ids = i.participants ?? (enc ? membersOf(c, enc) : c.w.scene.tokenOrder).filter(alive);
+    if (!Array.isArray(ids) || !ids.length) fail('invalid', enc ? `nobody to fight in ${enc.name}` : 'nobody to fight');
     if (new Set(ids).size !== ids.length) fail('invalid', 'participants listed twice');
     const who = ids.map((id) => view(c, id));
     const surprised = i.surprised ?? [];
     if (!Array.isArray(surprised) || surprised.some((id) => !ids.includes(id))) fail('invalid', 'only participants can be surprised');
     const rolls = who.map((x) => rollInitiative(c, x));
     const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
-    scene(c, { type: 'combat.started', rolls, order, surprised: sortIds(new Set(surprised)) });
+    scene(c, { type: 'combat.started', rolls, order, surprised: sortIds(new Set(surprised)), encounterId: enc?.id ?? null });
     startTurnFrom(c, 0, 1);
   },
 
   'combat.join'(c, i) {
     gmOnly(c);
     inMode(c, 'combat');
-    joinCombat(c, view(c, i.creatureId));
+    const who = view(c, i.creatureId);
+    const running = runningId(c);
+    if (running && !c.w.scene.combat!.order.includes(who.id)) {
+      const e = encounterOf(c, running);
+      if (!membersOf(c, e).includes(who.id)) return addToEncounter(c, e, who);
+    }
+    joinCombat(c, who);
+  },
+
+  'combat.leave'(c, i) {
+    gmOnly(c);
+    inMode(c, 'combat');
+    noPending(c);
+    const who = view(c, i.creatureId);
+    if (!c.w.scene.combat!.order.includes(who.id)) fail('invalid', `${who.name} is not in the fight`);
+    const running = runningId(c);
+    if (running) {
+      const e = encounterOf(c, running);
+      if (membersOf(c, e).includes(who.id)) return removeFromEncounter(c, e, who);
+    }
+    leaveCombat(c, who);
   },
 
   'combat.end'(c) {
     gmOnly(c);
     inMode(c, 'combat');
     scene(c, { type: 'combat.ended' });
+  },
+
+  'encounter.create'(c, i) {
+    gmOnly(c);
+    const n = (c.w.scene.encounterSeq ?? 0) + 1;
+    const name = i.name === undefined ? `Encounter ${n}` : encounterName(i.name);
+    const monsters = i.monsters ?? [];
+    if (!Array.isArray(monsters) || new Set(monsters).size !== monsters.length) fail('invalid', 'monsters is a list of different monsters');
+    for (const id of monsters) if (view(c, id).kind !== 'monster') fail('invalid', 'characters join every encounter unless left out');
+    scene(c, { type: 'encounter.created', encounter: { id: `e${n}`, name, monsters: [], allCharacters: true, characters: [] } });
+    for (const id of monsters) addToEncounter(c, encounterOf(c, `e${n}`), view(c, id));
+  },
+
+  'encounter.rename'(c, i) {
+    gmOnly(c);
+    const e = encounterOf(c, i.encounterId);
+    scene(c, { type: 'encounter.updated', encounter: { ...e, name: encounterName(i.name) } });
+  },
+
+  'encounter.delete'(c, i) {
+    gmOnly(c);
+    const e = encounterOf(c, i.encounterId);
+    if (runningId(c) === e.id) fail('wrong_mode', `${e.name} is being fought: end combat first`);
+    scene(c, { type: 'encounter.deleted', encounterId: e.id });
+  },
+
+  'encounter.add'(c, i) {
+    gmOnly(c);
+    if (runningId(c) === i.encounterId) noPending(c);
+    addToEncounter(c, encounterOf(c, i.encounterId), view(c, i.creatureId));
+  },
+
+  'encounter.remove'(c, i) {
+    gmOnly(c);
+    if (runningId(c) === i.encounterId) noPending(c);
+    removeFromEncounter(c, encounterOf(c, i.encounterId), view(c, i.creatureId));
+  },
+
+  'encounter.characters'(c, i) {
+    gmOnly(c);
+    if (typeof i.all !== 'boolean') fail('invalid', 'all is true or false');
+    const e = encounterOf(c, i.encounterId);
+    if (runningId(c) === e.id) noPending(c);
+    updateEncounter(c, e, { ...e, allCharacters: i.all, characters: [] });
   },
 
   move(c, i) {

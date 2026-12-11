@@ -102,6 +102,25 @@ describe('gateway', () => {
     expect(playerLog.length).toBe(gmLog.length - 1);
   });
 
+  it('keeps encounter rosters to the GM', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const gs = (await gm.call('POST', '/api/sessions')).body;
+    const create = {
+      sessionId: gs.sessionId,
+      intentNo: 1,
+      target: { campaignId: 1, sceneId: 1 },
+      intent: { type: 'encounter.create', name: 'Ambush', monsters: ['g1'] },
+    };
+    expect((await gm.call('POST', '/api/intents', create)).body.ok).toBe(true);
+    expect((await gm.call('GET', '/api/scenes/1/1')).body.scene.encounters).toMatchObject([{ name: 'Ambush', monsters: ['g1'] }]);
+    expect((await alice.call('GET', '/api/scenes/1/1')).body.scene.encounters).toEqual([]);
+    const playerLog = (await alice.call('GET', '/api/scenes/1/1/events?after=0')).body as { type: string }[];
+    expect(playerLog.some((e) => e.type.startsWith('encounter.'))).toBe(false);
+  });
+
   it('keeps out those who are not in the campaign', async () => {
     const b = new Browser();
     const r = await b.call('POST', '/api/dev/signin', { accountId: 999 });

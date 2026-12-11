@@ -28,11 +28,11 @@ import type { Action } from './actions';
 import { Board, hpBand, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
-import { Encounter } from './Encounter';
+import { Encounter, inEncounter } from './Encounter';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
 import { Sheet } from './Sheet';
-import { attackOptions, attackTargets, provocation, spellOptions, type Option } from './targeting';
+import { attackOptions, attackTargets, dryRun, provocation, spellOptions, type Option } from './targeting';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
 const TOOLS: { tool: Tool; label: string; key: string; icon: string }[] = [
@@ -302,6 +302,33 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         setMenuArea(null);
       }
     };
+    /* The GM's roster controls: which encounter it is in, and in or out of the fight. */
+    const encounterItems = (t: Creature): MenuItem[] => {
+      const encs = world.scene.encounters ?? [];
+      const opts: Option[] = encs.map((e) => {
+        const inIt = inEncounter(e, t.id, t.kind);
+        const intent = { type: inIt ? 'encounter.remove' : 'encounter.add', encounterId: e.id, creatureId: t.id } as SceneIntent;
+        const from = t.kind === 'monster' && !inIt ? encs.find((x) => x.monsters.includes(t.id)) : undefined;
+        const fight = combat?.encounterId === e.id ? (inIt ? 'takes it out of the fight' : 'brings it into the fight') : '';
+        return {
+          label: `${inIt ? 'Remove from' : 'Add to'} ${e.name}`,
+          note: [from && `moves it from ${from.name}`, fight].filter(Boolean).join('; '),
+          reason: dryRun(world, me_, intent),
+          intent,
+        };
+      });
+      if (t.kind === 'monster') {
+        const intent: SceneIntent = { type: 'encounter.create', monsters: [t.id] };
+        opts.push({ label: 'New encounter with it', note: '', reason: dryRun(world, me_, intent), intent });
+      }
+      const out: MenuItem[] = [];
+      if (opts.length) out.push({ label: 'Encounters', sub: opts, pick: (o) => submit(o.intent) });
+      if (combat) {
+        const intent: SceneIntent = { type: t.inCombat ? 'combat.leave' : 'combat.join', creatureId: t.id };
+        out.push({ label: t.inCombat ? 'Take out of the fight' : 'Bring into the fight', reason: dryRun(world, me_, intent), run: run(intent) });
+      }
+      return out;
+    };
     const noActor = who ? null : gm ? 'Open a creature first (click it)' : 'You have no character here';
     if (t) {
       const items: MenuItem[] = [];
@@ -325,6 +352,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         items.push({ label: 'Cast on yourself', sub: spellOptions(world, me_, who, { creature: t }), pick: castPick, hover: castHover });
       if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
       else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
+      if (gm) items.push(...encounterItems(t));
       items.push({ label: 'Ping it', run: () => feed.current?.mark(t.pos) });
       const dist = who && !self ? `${distanceFt(who, t)} ft from ${who.name}` : undefined;
       return { title: t.name, subtitle: [gm || t.kind !== 'monster' ? null : hpBand(t).label, dist].filter(Boolean).join(' · ') || undefined, items };
@@ -458,7 +486,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                         <button onClick={() => submit({ type: 'gm.set', targetId: actor.id, set: { hidden: !actor.hidden } })}>
                           {actor.hidden ? 'Reveal' : 'Hide'}
                         </button>
-                        {combat && !actor.inCombat && <button onClick={() => submit({ type: 'combat.join', creatureId: actor.id })}>Join combat</button>}
+                        {combat && !actor.inCombat && (
+                          <button onClick={() => submit({ type: 'combat.join', creatureId: actor.id })}>Bring into the fight</button>
+                        )}
+                        {combat && actor.inCombat && combat.order.length > 1 && (
+                          <button onClick={() => submit({ type: 'combat.leave', creatureId: actor.id })}>Take out of the fight</button>
+                        )}
                         {combat && actor.inCombat && activeId !== actor.id && (
                           <button onClick={() => submit({ type: 'gm.turn', creatureId: actor.id })}>Give the turn</button>
                         )}

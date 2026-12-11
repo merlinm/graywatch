@@ -253,7 +253,24 @@ export interface Token {
 /* on strict turn order; ending it switches that off again.            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * An encounter the GM prepares on a scene: which monsters fight, and which
+ * characters. Several can be prepared, one runs at a time (as `combat`). A
+ * monster is in at most one encounter. Characters default to all of them:
+ * with `allCharacters`, `characters` lists the ones left out; without it,
+ * the ones taken in.
+ */
+export interface Encounter {
+  id: string;
+  name: string;
+  monsters: string[];
+  allCharacters: boolean;
+  characters: string[];
+}
+
 export interface CombatState {
+  /** The encounter being fought; null for combat started without one. */
+  encounterId?: string | null;
   round: number;
   /** Index into `order` of the creature whose turn it is. */
   turnIndex: number;
@@ -396,6 +413,10 @@ export interface SceneState {
   tokenOrder: string[];
   monsters: Record<string, Monster>;
   combat: CombatState | null;
+  /** Prepared encounters, in the order made. Missing on scenes saved before encounters existed. */
+  encounters?: Encounter[];
+  /** The last encounter number handed out (ids are e1, e2, …). */
+  encounterSeq?: number;
   pending: PendingReaction | null;
   /**
    * The game clock, in seconds. Copied from the campaign when the scene
@@ -474,8 +495,15 @@ export type SceneIntent =
   | { type: 'scene.lock'; locked: boolean }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean }
   | { type: 'token.remove'; tokenId: string }
-  | { type: 'combat.start'; participants?: string[]; surprised?: string[] }
+  | { type: 'combat.start'; encounterId?: string; participants?: string[]; surprised?: string[] }
   | { type: 'combat.join'; creatureId: string }
+  | { type: 'combat.leave'; creatureId: string }
+  | { type: 'encounter.create'; name?: string; monsters?: string[] }
+  | { type: 'encounter.rename'; encounterId: string; name: string }
+  | { type: 'encounter.delete'; encounterId: string }
+  | { type: 'encounter.add'; encounterId: string; creatureId: string }
+  | { type: 'encounter.remove'; encounterId: string; creatureId: string }
+  | { type: 'encounter.characters'; encounterId: string; all: boolean }
   | { type: 'combat.end' }
   | { type: 'move'; creatureId: string; path: Cell[] }
   | { type: 'stand'; creatureId: string }
@@ -615,8 +643,12 @@ export type SceneEvent =
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
-  | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[] }
+  | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }
   | ({ type: 'combat.joined'; order: string[]; turnIndex: number } & InitiativeRoll)
+  | { type: 'combat.left'; creatureId: string; order: string[]; turnIndex: number }
+  | { type: 'encounter.created'; encounter: Encounter }
+  | { type: 'encounter.updated'; encounter: Encounter }
+  | { type: 'encounter.deleted'; encounterId: string }
   | { type: 'combat.ended' }
   | { type: 'turn.started'; creatureId: string; round: number; turnIndex: number }
   | { type: 'surprise.ended'; creatureId: string }

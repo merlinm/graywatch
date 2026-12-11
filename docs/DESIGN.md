@@ -42,6 +42,7 @@ Campaign (GM + players, house rules in `settings`)
           ├─ tokens: where each creature stands
           ├─ monsters: owned by the scene
           ├─ characters: referenced, never copied
+          ├─ encounters: rosters the GM prepares (one fought at a time)
           └─ mode: free | combat
 ```
 
@@ -57,9 +58,18 @@ Campaign (GM + players, house rules in `settings`)
 - **Combat is a mode of the scene, not a container.** `combat.start` rolls
   initiative and switches on strict turn order: movement budgets, the action
   economy, opportunity attacks. `combat.end` switches it off. Initiative,
-  round and turn state exist only while combat is on. "Encounter" survives
-  only as history: the stretch of the log between `combat.started` and
-  `combat.ended`.
+  round and turn state exist only while combat is on.
+- **Encounters are rosters, not copies.** The GM prepares any number of
+  encounters on a scene, each a list of monsters (a monster is in at most
+  one: adding it to another moves it) and of characters (all players by
+  default; the GM can leave some out, or switch "all players" off and pick
+  them). One runs at a time: `combat.start` with an `encounterId` rolls
+  initiative for its roster, and everyone else stays in free movement.
+  Changing the running encounter's roster brings creatures into the fight
+  (they roll initiative and slot in) or takes them out (they stay on the
+  map; if it was their turn, the next one starts). `combat.join` and
+  `combat.leave` do the same and keep the roster in step. Encounters are
+  the GM's preparation: players see neither the rosters nor their events.
 - **Characters** are their own event stream. Attaching to a campaign checks
   the character against the campaign's rules; if the campaign requires it the
   GM approves. "One campaign at a time" is enforced by the engine and by a
@@ -102,7 +112,7 @@ Routed = { stream: 'scene' | 'character', id, event }
   `reaction_pending`, `save_pending`, `no_slot`, …) for the client to show.
 - Control: players act for creatures they control (their characters); the GM
   for everything. GM-only: create, lock, place and remove tokens, start, end
-  and join combat, heal (for now), `gm.set`, `gm.turn`, `action.undo`.
+  join and leave combat, prepare encounters, heal (for now), `gm.set`, `gm.turn`, `action.undo`.
 - JSONB reorders object keys, so nothing iterates objects to hand out dice:
   scenes keep `tokenOrder`, initiative rolls follow it, and ids are sorted
   wherever order matters.
@@ -154,7 +164,8 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
 | Who moves | each player their own tokens; when the GM locks the scene, only the GM | the creature whose turn it is (its controller or the GM) |
 | Limits | walls, doors and creatures block; no speed limit | speed budget, Dash, difficult terrain, standing up, opportunity attacks |
 | Attacks | refused (`wrong_mode`): the GM starts combat | normal |
-| Late arrivals | — | a creature placed (or `combat.join`ed) mid-fight rolls initiative and slots in without changing whose turn it is |
+| Late arrivals | — | a creature placed (or `combat.join`ed, or added to the running encounter) mid-fight rolls initiative and slots in without changing whose turn it is; one placed mid-fight also joins the running encounter's roster |
+| Leaving | — | `combat.leave` (or removing it from the running encounter) takes a creature out of the order; it stays on the map; the last one left cannot leave (end combat instead) |
 | Surprise | — | the GM marks creatures surprised at `combat.start`; they lose their first turn and can't react until it has passed |
 
 ### Reactions
@@ -558,7 +569,7 @@ Settled with the project owner (2026-12-11):
 | Rules | SRD 5.1 (2014 rules), CC-BY-4.0 |
 | Engine authority | the engine resolves everything in normal play; the GM can adjust |
 | Characters | owned by the account; one campaign at a time; one state, never copied into scenes |
-| Encounters | not a layer: combat is a mode of the scene that bookends battle |
+| Encounters | not a layer: combat is a mode of the scene that bookends battle; the GM prepares rosters on a scene (several, one fought at a time; a monster in at most one; all players by default) and adds or removes creatures before and during the fight |
 | Starting combat | GM only |
 | Surprise | left to the GM (marked at combat start) |
 | Late arrivals | roll initiative and join the order |

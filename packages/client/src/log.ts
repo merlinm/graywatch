@@ -48,6 +48,13 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
         .join(', ')}`;
     case 'combat.joined':
       return `${name(p.creatureId)} joins combat (initiative ${p.total})`;
+    case 'combat.left':
+      return `${name(p.creatureId)} leaves combat`;
+    case 'encounter.created':
+      return `Encounter "${p.encounter.name}" prepared`;
+    case 'encounter.deleted':
+    case 'encounter.updated':
+      return null;
     case 'combat.ended':
       return 'Combat ends';
     case 'turn.started':

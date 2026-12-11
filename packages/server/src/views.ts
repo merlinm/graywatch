@@ -170,7 +170,8 @@ const omit = <T>(rec: Record<string, T>, hidden: Set<string>) => Object.fromEntr
  */
 export function redactScene(scene: SceneState): SceneState {
   const hidden = hiddenIds(scene);
-  if (!hidden.size) return { ...scene, undo: [], secretRolls: [] };
+  /* Encounters are the GM's preparation: players see a fight once it starts. */
+  if (!hidden.size) return { ...scene, encounters: [], undo: [], secretRolls: [] };
   const combat = scene.combat && {
     ...scene.combat,
     order: scene.combat.order.filter((id) => !hidden.has(id)),
@@ -190,6 +191,7 @@ export function redactScene(scene: SceneState): SceneState {
     combat,
     pending,
     prompts: scene.prompts.filter((p) => !hidden.has(p.creatureId)),
+    encounters: [],
     undo: [],
     secretRolls: [],
   };
@@ -214,6 +216,8 @@ export function visibleEvents<E extends { type: string; payload: unknown }>(even
   for (const e of events) {
     /* The GM's secret rolls: players see them only once revealed (roll.revealed). */
     if (e.type === 'dice.rolled' && (e.payload as { secret?: boolean }).secret) continue;
+    /* The GM's encounter rosters. */
+    if (e.type.startsWith('encounter.')) continue;
     const p = scrub(e.type, e.payload as Record<string, unknown>, hidden);
     if (p && !mentions(p, hidden)) out.push(p === e.payload ? e : { ...e, payload: p });
   }
@@ -232,6 +236,7 @@ function scrub(type: string, p: Record<string, unknown>, hidden: Set<string>): R
     case 'combat.started':
       return { ...p, rolls: (p.rolls as { creatureId: string }[]).filter((r) => !hidden.has(r.creatureId)), order: ids(p.order), surprised: ids(p.surprised) };
     case 'combat.joined':
+    case 'combat.left':
       return hidden.has(p.creatureId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
     case 'combat.set':
       return hidden.has(p.targetId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };

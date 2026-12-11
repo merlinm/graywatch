@@ -1,6 +1,15 @@
-/* The GM's view of everyone on the scene: initiative order in combat, and the scene's controls. */
+/*
+ * The GM's view of everyone on the scene: the initiative order in combat,
+ * the encounters prepared on the scene (one is fought at a time), and the
+ * scene's controls.
+ */
 
-import type { Board, SceneState } from '@graywatch/engine';
+import type { Board, Encounter as EncounterRoster, SceneState } from '@graywatch/engine';
+
+/** Who an encounter takes in: its monsters, and the characters (all of them unless the GM left some out). */
+export function inEncounter(e: EncounterRoster, id: string, kind: 'monster' | 'character'): boolean {
+  return kind === 'monster' ? e.monsters.includes(id) : e.allCharacters !== e.characters.includes(id);
+}
 
 export function Encounter({
   scene,
@@ -16,11 +25,16 @@ export function Encounter({
   submit(intent: object): Promise<boolean>;
 }) {
   const combat = scene.combat;
+  const encounters = scene.encounters ?? [];
+  const running = combat?.encounterId ? encounters.find((e) => e.id === combat.encounterId) : undefined;
   const ids = combat ? combat.order : scene.tokenOrder;
   const outside = combat ? scene.tokenOrder.filter((id) => !combat.order.includes(id)) : [];
+  const rosterOf = (id: string) => encounters.find((e) => e.monsters.includes(id));
   const row = (id: string) => {
     const c = board.creatures[id];
     if (!c) return null;
+    const fighting = !!combat && combat.order.includes(id);
+    const roster = c.kind === 'monster' ? rosterOf(id) : undefined;
     return (
       <li key={id} className={id === activeId ? 'active' : ''}>
         <button className="row" onClick={() => onOpen(id)}>
@@ -33,12 +47,27 @@ export function Encounter({
           <span className="row-sub">
             {c.hp}/{c.maxHp} HP · AC {c.ac}
             {c.conditions.length ? ` · ${c.conditions.join(', ')}` : ''}
+            {!combat && roster ? ` · ${roster.name}` : ''}
           </span>
         </button>
-        {combat && c.inCombat && id !== activeId && (
-          <button className="link" onClick={() => submit({ type: 'gm.turn', creatureId: id })}>
-            give turn
-          </button>
+        {combat && (
+          <span className="row-links">
+            {fighting && id !== activeId && (
+              <button className="link" onClick={() => submit({ type: 'gm.turn', creatureId: id })}>
+                give turn
+              </button>
+            )}
+            {fighting && combat.order.length > 1 && (
+              <button className="link" title="Take it out of the fight; it stays on the map" onClick={() => submit({ type: 'combat.leave', creatureId: id })}>
+                take out
+              </button>
+            )}
+            {!fighting && (
+              <button className="link" title="Roll its initiative and bring it into the fight" onClick={() => submit({ type: 'combat.join', creatureId: id })}>
+                bring in
+              </button>
+            )}
+          </span>
         )}
       </li>
     );
@@ -46,13 +75,7 @@ export function Encounter({
   return (
     <div className="encounter">
       <div className="buttons">
-        {combat ? (
-          <button onClick={() => submit({ type: 'combat.end' })}>End combat</button>
-        ) : (
-          <button className="primary" onClick={() => submit({ type: 'combat.start' })}>
-            Start combat
-          </button>
-        )}
+        {combat && <button onClick={() => submit({ type: 'combat.end' })}>End combat</button>}
         <button disabled={!scene.undo.length} onClick={() => submit({ type: 'action.undo' })} title={scene.undo.at(-1)?.label}>
           Undo
         </button>
@@ -60,7 +83,7 @@ export function Encounter({
         {!combat && <button onClick={() => submit({ type: 'time.advance', seconds: 60 })}>+1 min</button>}
         {!combat && <button onClick={() => submit({ type: 'time.advance', seconds: 600 })}>+10 min</button>}
       </div>
-      <h3>{combat ? `Round ${combat.round}` : 'On the scene'}</h3>
+      <h3>{combat ? `Round ${combat.round}${running ? ` · ${running.name}` : ''}` : 'On the scene'}</h3>
       <ul className="rows">{ids.map(row)}</ul>
       {outside.length > 0 && (
         <>
@@ -68,6 +91,26 @@ export function Encounter({
           <ul className="rows">{outside.map(row)}</ul>
         </>
       )}
+      <h3 className="enc-title">
+        Encounters
+        <button className="link" onClick={() => submit({ type: 'encounter.create' })}>
+          new
+        </button>
+      </h3>
+      {encounters.length === 0 && (
+        <p className="muted">
+          None yet. Make one to choose who fights
+          {combat ? '.' : ', or '}
+          {!combat && (
+            <button className="link" onClick={() => submit({ type: 'combat.start' })}>
+              start combat with everyone
+            </button>
+          )}
+        </p>
+      )}
+      {encounters.map((e) => (
+        <Roster key={e.id} scene={scene} board={board} e={e} running={running?.id === e.id} submit={submit} />
+      ))}
       {(scene.prompts.length > 0 || scene.pending) && (
         <>
           <h3>Waiting</h3>
@@ -91,6 +134,126 @@ export function Encounter({
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+/* One prepared encounter: its name, its monsters and its characters. */
+function Roster({
+  scene,
+  board,
+  e,
+  running,
+  submit,
+}: {
+  scene: SceneState;
+  board: Board;
+  e: EncounterRoster;
+  running: boolean;
+  submit(intent: object): Promise<boolean>;
+}) {
+  const encounters = scene.encounters ?? [];
+  const on = scene.tokenOrder.map((id) => board.creatures[id]).filter((c) => !!c);
+  const monsters = on.filter((c) => c.kind === 'monster');
+  const characters = on.filter((c) => c.kind === 'character');
+  const addable = monsters.filter((c) => !e.monsters.includes(c.id));
+  const rename = (name: string) => {
+    if (name.trim() && name.trim() !== e.name) void submit({ type: 'encounter.rename', encounterId: e.id, name });
+  };
+  return (
+    <div className={`enc-card ${running ? 'running' : ''}`}>
+      <div className="enc-head">
+        <input
+          key={e.name}
+          className="enc-name"
+          aria-label="Encounter name"
+          defaultValue={e.name}
+          maxLength={60}
+          onBlur={(ev) => rename(ev.currentTarget.value)}
+          onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
+        />
+        {running ? (
+          <span className="pill">fighting</span>
+        ) : (
+          <>
+            <button
+              className="primary"
+              disabled={!!scene.combat}
+              title={scene.combat ? 'Another fight is on' : 'Roll initiative for this roster'}
+              onClick={() => submit({ type: 'combat.start', encounterId: e.id })}
+            >
+              Start
+            </button>
+            <button className="link" onClick={() => submit({ type: 'encounter.delete', encounterId: e.id })}>
+              delete
+            </button>
+          </>
+        )}
+      </div>
+      <div className="enc-label">Monsters</div>
+      <div className="chips">
+        {e.monsters.length === 0 && <span className="muted">none yet</span>}
+        {e.monsters.map((id) => (
+          <span key={id} className="chip">
+            {board.creatures[id]?.name ?? id}
+            <button
+              className="chip-x"
+              aria-label={`Remove ${board.creatures[id]?.name ?? id}`}
+              onClick={() => submit({ type: 'encounter.remove', encounterId: e.id, creatureId: id })}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+      {addable.length > 0 && (
+        <select
+          className="enc-add"
+          aria-label={`Add a monster to ${e.name}`}
+          value=""
+          onChange={(ev) => ev.currentTarget.value && submit({ type: 'encounter.add', encounterId: e.id, creatureId: ev.currentTarget.value })}
+        >
+          <option value="">Add a monster…</option>
+          {addable.map((c) => {
+            const other = encounters.find((x) => x.monsters.includes(c.id));
+            return (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.hidden ? ' (hidden)' : ''}
+                {other ? ` (from ${other.name})` : ''}
+              </option>
+            );
+          })}
+        </select>
+      )}
+      <div className="enc-label">
+        Characters
+        <label className="enc-all">
+          <input
+            type="checkbox"
+            checked={e.allCharacters}
+            onChange={(ev) => submit({ type: 'encounter.characters', encounterId: e.id, all: ev.currentTarget.checked })}
+          />
+          all players
+        </label>
+      </div>
+      <div className="chips">
+        {characters.length === 0 && <span className="muted">no characters on the map</span>}
+        {characters.map((c) => {
+          const inIt = inEncounter(e, c.id, 'character');
+          return (
+            <button
+              key={c.id}
+              className={`chip toggle ${inIt ? '' : 'out'}`}
+              aria-pressed={inIt}
+              title={inIt ? 'Leave out of this encounter' : 'Take into this encounter'}
+              onClick={() => submit({ type: inIt ? 'encounter.remove' : 'encounter.add', encounterId: e.id, creatureId: c.id })}
+            >
+              {c.name} {inIt ? '×' : '+'}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

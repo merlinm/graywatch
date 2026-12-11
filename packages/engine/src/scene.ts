@@ -125,10 +125,17 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
         delete s.combat.turns[e.tokenId];
         s.combat.surprised = s.combat.surprised.filter((id) => id !== e.tokenId);
       }
+      if (s.encounters)
+        s.encounters = s.encounters.map((x) => ({
+          ...x,
+          monsters: x.monsters.filter((id) => id !== e.tokenId),
+          characters: x.characters.filter((id) => id !== e.tokenId),
+        }));
       break;
     case 'combat.started':
       s.mode = 'combat';
       s.combat = {
+        encounterId: e.encounterId ?? null,
         round: 1,
         turnIndex: 0,
         order: [...e.order],
@@ -146,6 +153,25 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       c.turns[e.creatureId] = freshTurn();
       break;
     }
+    case 'combat.left': {
+      const c = combat();
+      c.order = [...e.order];
+      c.turnIndex = e.turnIndex;
+      delete c.initiative[e.creatureId];
+      delete c.turns[e.creatureId];
+      c.surprised = c.surprised.filter((id) => id !== e.creatureId);
+      break;
+    }
+    case 'encounter.created':
+      s.encounters = [...(s.encounters ?? []), structuredClone(e.encounter)];
+      s.encounterSeq = Math.max(s.encounterSeq ?? 0, Number(e.encounter.id.slice(1)) || 0);
+      break;
+    case 'encounter.updated':
+      s.encounters = (s.encounters ?? []).map((x) => (x.id === e.encounter.id ? structuredClone(e.encounter) : x));
+      break;
+    case 'encounter.deleted':
+      s.encounters = (s.encounters ?? []).filter((x) => x.id !== e.encounterId);
+      break;
     case 'combat.ended':
       s.mode = 'free';
       s.combat = null;
