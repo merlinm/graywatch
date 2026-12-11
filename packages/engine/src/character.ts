@@ -2,6 +2,7 @@ import armorJson from './content/srd51/armor.json';
 import backgroundsJson from './content/srd51/backgrounds.json';
 import classLevelsJson from './content/srd51/class-levels.json';
 import classesJson from './content/srd51/classes.json';
+import featsJson from './content/srd51/feats.json';
 import itemsJson from './content/srd51/items.json';
 import listsJson from './content/srd51/lists.json';
 import racesJson from './content/srd51/races.json';
@@ -43,12 +44,15 @@ export interface Grants {
   items?: ItemGrant[];
   features?: FeatureGrant[];
 }
-export type ChoiceKind = 'skill' | 'language' | 'tool' | 'tool-or-language' | 'ability' | 'option' | 'weapon' | 'cantrip' | 'expertise';
+/** asi: an ability score improvement or a feat (the engine lays out the options, feats from Content.feats). */
+export type ChoiceKind = 'skill' | 'language' | 'tool' | 'tool-or-language' | 'ability' | 'option' | 'weapon' | 'cantrip' | 'expertise' | 'asi';
 export interface OptionDef {
   id: string;
   label: string;
   grants?: Grants;
   choices?: ChoiceDef[];
+  /** Minimum ability scores to take it (a feat's prerequisite), checked against the finished scores. */
+  requires?: Partial<Record<Ability, number>>;
 }
 export interface ChoiceDef {
   id: string;
@@ -61,6 +65,8 @@ export interface ChoiceDef {
   allowDuplicates?: boolean;
   /** For ability choices: what each pick adds (default 1). */
   amount?: number;
+  /** This choice picks the subclass: later levels' bySubclass grants follow it. */
+  subclass?: boolean;
 }
 export interface RaceDef {
   id: string;
@@ -79,7 +85,19 @@ export interface ClassDef {
   armorProf: string[];
   weaponProf: string[];
   tools: string[];
-  levels: Record<string, { grants: Grants; choices: ChoiceDef[] }>;
+  levels: Record<string, ClassLevelDef>;
+}
+export interface ClassLevelDef {
+  grants: Grants;
+  choices: ChoiceDef[];
+  /** What the level adds for each subclass, by the subclass option's id. */
+  bySubclass?: Record<string, { grants?: Grants; choices?: ChoiceDef[] }>;
+}
+export interface FeatDef {
+  id: string;
+  name: string;
+  requires?: Partial<Record<Ability, number>>;
+  grants: Grants;
 }
 export interface BackgroundDef {
   id: string;
@@ -113,6 +131,7 @@ export interface Content {
   languages: (Named & { exotic: boolean })[];
   tools: (Named & { group: string })[];
   lists: Record<string, Named[]>;
+  feats: FeatDef[];
 }
 
 export const SRD_CONTENT: Content = {
@@ -130,6 +149,7 @@ export const SRD_CONTENT: Content = {
   languages: listsJson.languages,
   tools: listsJson.tools,
   lists: { wizardCantrips: listsJson.wizardCantrips },
+  feats: featsJson as FeatDef[],
 };
 
 /* ================================================================== */
@@ -264,6 +284,8 @@ export interface CharacterSheet {
   race: string | null;
   subrace: string | null;
   classId: string | null;
+  /** The subclass picked (Champion, Path of the Berserker); missing on sheets frozen before subclasses were tracked. */
+  subclass?: string | null;
   background: string | null;
   backgroundName: string | null;
   size: 'small' | 'medium';
@@ -366,6 +388,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     expertise: [] as string[],
   };
   const deferred: { def: ChoiceDef; path: string }[] = [];
+  /* Options taken that need minimum scores (feats), checked once the scores are known. */
+  const requirements: { path: string; label: string; requires: Partial<Record<Ability, number>> }[] = [];
 
   const note = (map: Map<string, string[]>, id: string, source: string) => map.set(id, [...(map.get(id) ?? []), source]);
   const grant = (g: Grants | undefined, source: string) => {
@@ -419,7 +443,44 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       deferred.push({ def, path });
       return;
     }
+    if (def.kind === 'asi') {
+      resolveChoice(asiChoice(def, path), path);
+      return;
+    }
     resolveChoice(def, path);
+  };
+
+  /*
+   * An ability score improvement or a feat. Picks made before feats existed
+   * were the two abilities themselves: those still read as the improvement.
+   */
+  const asiChoice = (def: ChoiceDef, path: string): ChoiceDef => {
+    const scores: ChoiceDef = {
+      id: 'scores',
+      label: 'Ability score improvement (+2 to one, or +1 to two)',
+      kind: 'ability',
+      count: 2,
+      allowDuplicates: true,
+      from: [...ABILITIES],
+    };
+    const picked = build.choices[path] ?? [];
+    if (picked.length && picked.every((p) => (ABILITIES as readonly string[]).includes(p))) return { ...scores, id: def.id };
+    const feats: OptionDef[] = content.feats.map((f) => {
+      const req = Object.entries(f.requires ?? {}).map(([a, n]) => `${ABILITY_NAMES[a as Ability]} ${n}`);
+      return {
+        id: f.id,
+        label: `Feat: ${f.name}${req.length ? ` (needs ${req.join(', ')})` : ''}`,
+        requires: f.requires,
+        grants: { ...f.grants, features: (f.grants.features ?? []).map((x) => ({ ...x, data: { ...x.data, feat: true } })) },
+      };
+    });
+    return {
+      id: def.id,
+      label: def.label || 'Ability score improvement or a feat',
+      kind: 'option',
+      count: 1,
+      options: [{ id: 'abilities', label: 'Ability score improvement: +2 to one score, or +1 to two', choices: [scores] }, ...feats],
+    };
   };
 
   const resolveChoice = (def: ChoiceDef, path: string) => {
@@ -474,6 +535,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
           break;
         case 'option': {
           const opt = def.options!.find((o) => o.id === id)!;
+          if (opt.requires) requirements.push({ path, label: opt.label.replace(/ \(needs.*\)$/, ''), requires: opt.requires });
           grant(opt.grants, `${path}=${id}`);
           for (const child of opt.choices ?? []) choose(child, `${path}=${id}/${child.id}`);
           break;
@@ -528,11 +590,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   /* Class: 1st level, then each level taken since. Multiclassing is not supported yet. */
   const level = Math.max(1, opts.levels?.length ?? 1);
+  let subclassName: string | null = null;
   const cls = content.classes.find((c) => c.id === build.classId);
   if (!build.classId) top('class', 'Class', content.classes);
   else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
   if (cls) {
     grant({ saveProfs: cls.saveProfs, armorProf: cls.armorProf, weaponProf: cls.weaponProf, tools: cls.tools }, 'class');
+    let subclassId: string | null = null;
     for (let n = 1; n <= level; n++) {
       const l = cls.levels[String(n)];
       if (!l) {
@@ -541,8 +605,22 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       }
       const taken = opts.levels?.[n - 1];
       if (taken && taken.classId !== cls.id) errors.push({ path: 'class', message: 'multiclassing is not supported yet' });
-      grant(l.grants, n === 1 ? 'class' : `class level ${n}`);
-      for (const c of l.choices) choose(c, `${levelChoicePrefix(n)}${c.id}`);
+      const source = n === 1 ? 'class' : `class level ${n}`;
+      const extra = subclassId ? l.bySubclass?.[subclassId] : undefined;
+      grant(l.grants, source);
+      grant(extra?.grants, source);
+      for (const c of l.choices) {
+        choose(c, `${levelChoicePrefix(n)}${c.id}`);
+        if (c.subclass) {
+          const id = build.choices[`${levelChoicePrefix(n)}${c.id}`]?.[0] ?? null;
+          const opt = c.options?.find((o) => o.id === id);
+          if (opt) {
+            subclassId = opt.id;
+            subclassName = opt.label;
+          }
+        }
+      }
+      for (const c of extra?.choices ?? []) choose(c, `${levelChoicePrefix(n)}${subclassId}-${c.id}`);
     }
   }
 
@@ -584,6 +662,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   for (const a of ABILITIES) abilities[a] = Math.min(20, (base?.[a] ?? 10) + (acc.bonus[a] ?? 0));
   const mods = {} as Record<Ability, number>;
   for (const a of ABILITIES) mods[a] = abilityMod(abilities[a]);
+  for (const r of requirements)
+    for (const [a, min] of Object.entries(r.requires) as [Ability, number][])
+      if (abilities[a] < min) errors.push({ path: r.path, message: `${r.label} needs ${ABILITY_NAMES[a]} ${min} (you have ${abilities[a]})` });
 
   if (!build.details.name?.trim()) pending.push({ id: 'name', label: 'Name', kind: 'name', count: 1, options: [], picked: [] });
 
@@ -632,6 +713,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   } else if (has('unarmored-defense-barbarian')) {
     acValue = 10 + mods.dex + mods.con;
     parts.push(`10 + Dex ${mods.dex} + Con ${mods.con} (Unarmored Defense)`);
+  } else if (has('unarmored-defense-monk') && !shield) {
+    acValue = 10 + mods.dex + mods.wis;
+    parts.push(`10 + Dex ${mods.dex} + Wis ${mods.wis} (Unarmored Defense)`);
   } else {
     acValue = 10 + mods.dex;
     parts.push(`10 + Dex ${mods.dex}`);
@@ -648,14 +732,33 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   /* Speed: heavy armor without the Strength for it costs 10 ft, except for dwarves. */
   let speedFt = race?.speedFt ?? 30;
   if (worn && worn.strength > abilities.str && !has('dwarf-speed')) speedFt -= 10;
+  /* Speed from features: Fast Movement (not in heavy armor), Unarmored Movement (no armor, no shield). */
+  for (const f of acc.features) {
+    const bonus = f.data?.speedBonus;
+    if (typeof bonus !== 'number') continue;
+    const when = f.data?.speedWhen;
+    if (when === 'unarmored' ? !worn && !shield : when === 'not-heavy' ? worn?.category !== 'heavy' : true) speedFt += bonus;
+  }
 
-  /* Attacks */
+  /* Attacks. Martial Arts: Dexterity if better, and its die if bigger, for unarmed strikes and monk weapons. */
+  const martialDie = acc.features.find((f) => f.id === 'martial-arts')?.data?.die as string | undefined;
+  const dieSize = (d: string) => Number(d.split('d')[1] ?? 1);
+  const monkWeapon = (w: WeaponDef) =>
+    w.id === 'srd51:weapon:shortsword' ||
+    (w.category === 'simple' && w.kind === 'melee' && !w.properties.includes('two-handed') && !w.properties.includes('heavy'));
   const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
   const attacks: CharacterSheet['attacks'] = [];
   for (const w of content.weapons.filter((x) => inv.has(x.id))) {
     const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
     const main = weaponAttack(w, who);
     if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
+    if (martialDie && monkWeapon(w)) {
+      const lift = w.properties.includes('finesse') ? 0 : Math.max(0, mods.dex - mods.str);
+      main.toHit += lift;
+      main.damage = main.damage.map((d, i) =>
+        i === 0 ? { ...d, bonus: d.bonus + lift, dice: dieSize(martialDie) > dieSize(d.dice) ? martialDie : d.dice } : d,
+      );
+    }
     if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
       main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
     attacks.push({ ...main, source: w.id });
@@ -673,9 +776,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     id: 'unarmed',
     name: 'Unarmed strike',
     kind: 'melee',
-    toHit: mods.str + prof,
+    toHit: (martialDie ? Math.max(mods.str, mods.dex) : mods.str) + prof,
     reachFt: 5,
-    damage: [{ dice: '1', bonus: mods.str, type: 'bludgeoning' }],
+    damage: [{ dice: martialDie ?? '1', bonus: martialDie ? Math.max(mods.str, mods.dex) : mods.str, type: 'bludgeoning' }],
     source: 'basic',
   });
 
@@ -685,6 +788,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     race: race?.id ?? null,
     subrace: subraceName,
     classId: cls?.id ?? null,
+    subclass: subclassName,
     background: bg?.id ?? null,
     backgroundName: bg?.id === 'graywatch:background:custom' ? build.details.backgroundName?.trim() || null : (bg?.name ?? null),
     size: race?.size ?? 'medium',

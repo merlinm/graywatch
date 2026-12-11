@@ -110,7 +110,9 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
     const g = source.split('/')[0]!.replace(/@.*/, '');
     return g === 'subrace' ? 'race' : g;
   };
-  const sources = [...new Set(sheet.features.map((f) => group(f.source)))];
+  const feats = sheet.features.filter((f) => f.data?.feat);
+  const traits = sheet.features.filter((f) => !f.data?.feat);
+  const sources = [...new Set(traits.map((f) => group(f.source)))];
   const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
   const scene = st.sceneId ? st.sceneId.split('.') : null;
   const hpFrac = live ? Math.max(0, Math.min(1, live.hp / sheet.maxHp)) : 1;
@@ -128,6 +130,7 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
           <h1>{sheet.name}</h1>
           <div className="cs-lineage">
             Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {nameOf(sheet.classId)}
+            {sheet.subclass && <> ({sheet.subclass})</>}
             {sheet.backgroundName && <> · {sheet.backgroundName}</>}
             {details.alignment && <> · {details.alignment}</>}
           </div>
@@ -367,7 +370,7 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
                       : words(src)}
               </h3>
               <ul className="cs-list">
-                {sheet.features
+                {traits
                   .filter((f) => group(f.source) === src)
                   .map((f) => (
                     <li key={f.id}>
@@ -387,7 +390,21 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
           ))}
           {sheet.features.length === 0 && <p className="cs-none">No features.</p>}
           <h3>Feats</h3>
-          <p className="cs-none">None taken.</p>
+          {feats.length ? (
+            <ul className="cs-list">
+              {feats.map((f) => (
+                <li key={f.id}>
+                  <div className="cs-row">
+                    <b>{f.name}</b>
+                    {!f.automated && <span className="cs-tag table">with the GM</span>}
+                  </div>
+                  <div className="cs-sub">{f.summary}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="cs-none">None taken. A feat can be taken instead of an ability score improvement.</p>
+          )}
         </Panel>
 
         <Panel title="Inventory" className="cs-inventory">

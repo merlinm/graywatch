@@ -380,9 +380,28 @@ sheet is always derived.
   finished character's page offers level-up (with a preview of the new
   sheet), description and armor edits, and joining or leaving a campaign.
 
-Content so far: all nine SRD races and their subraces; Barbarian, Fighter
-and Rogue at levels 1 to 5 (one SRD subclass each: Berserker, Champion,
-Thief); Acolyte and the custom background; SRD armor, weapons and packs. Spellcasting classes wait for the spell and effects system.
+Content so far: all nine SRD races and their subraces; Barbarian, Fighter,
+Rogue and Monk at levels 1 to 12, each with its SRD subclass (Berserker,
+Champion, Thief, Way of the Open Hand); the Grappler feat; Acolyte and the
+custom background; SRD armor, weapons and packs. The cap is level 12. The
+spellcasting classes come next, with spells up to 6th level.
+
+- **Subclasses**: the choice that picks one is marked `subclass`; a later
+  level's `bySubclass` grants and choices follow the pick (the Champion's
+  Remarkable Athlete at 7th, a second fighting style at 10th). The sheet
+  records the subclass's name.
+- **Ability score improvement or a feat**: a level's `asi` choice is laid
+  out by the engine as two options, the improvement (two picks, +2 to one
+  or +1 to two) or any feat in `feats.json`; a feat's prerequisite (Grappler:
+  Strength 13) is checked against the finished scores. Picks made before
+  feats existed (two ability ids) still read as the improvement. Feat
+  features carry `data.feat` and show under Feats on the sheet.
+- **Automated class numbers**: Unarmored Defense (Barbarian, Monk), Martial
+  Arts (Dexterity and its die for unarmed strikes and monk weapons), speed
+  from Fast Movement and Unarmored Movement, attacks per action (two, three
+  at Fighter 11). Most other features are listed for the GM to rule on.
+- Content JSON is kept short-objects-on-one-line;
+  `packages/engine/scripts/format-content.py` writes it that way.
 
 
 ## Data model (Postgres)

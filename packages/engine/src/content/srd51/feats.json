@@ -1,0 +1,12 @@
+[
+  {
+    "id": "srd51:feat:grappler",
+    "name": "Grappler",
+    "requires": { "str": 13 },
+    "grants": {
+      "features": [
+        { "id": "grappler", "name": "Grappler", "summary": "Advantage on attack rolls against a creature you are grappling, and you can use your action to try to pin one: on a success you and it are both restrained until the grapple ends.", "automated": false }
+      ]
+    }
+  }
+]

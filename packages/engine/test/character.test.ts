@@ -329,7 +329,28 @@ describe('character stream', () => {
     expect(c.s.sheet!.abilities.str).toBe(Math.min(20, str + 2));
     c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
     expect(c.s.sheet).toMatchObject({ level: 5, profBonus: 3, attacksPerAction: 2 });
-    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/level 6 is not available yet/);
+
+    /* 6th: the improvement, picked the new way (4th above used the old one). 7th: the Champion's Remarkable Athlete. */
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/still to choose: Ability score improvement or a feat/);
+    const con = c.s.sheet!.abilities.con;
+    c.do({ type: 'character.levelUp', choices: { 'class@6/asi': ['abilities'], 'class@6/asi=abilities/scores': ['con', 'con'] }, hp: 'average' });
+    expect(c.s.sheet!.abilities.con).toBe(Math.min(20, con + 2));
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet!.features.map((f) => f.id)).toContain('remarkable-athlete');
+    /* 8th: the Grappler feat (Strength 13 or more). 9th: Indomitable. */
+    c.do({ type: 'character.levelUp', choices: { 'class@8/asi': ['srd51:feat:grappler'] }, hp: 'average' });
+    expect(c.s.sheet!.features.find((f) => f.id === 'grappler')?.data).toMatchObject({ feat: true });
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet!.features.find((f) => f.id === 'indomitable')?.uses).toEqual({ max: 1, per: 'long' });
+    /* 10th: the Champion's second fighting style. 11th: three attacks. 12th: another improvement. */
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/still to choose: Additional fighting style/);
+    c.do({ type: 'character.levelUp', choices: { 'class@10/champion-style': ['archery'] }, hp: 'average' });
+    expect(c.s.sheet!.features.map((f) => f.id)).toEqual(expect.arrayContaining(['style-defense', 'style-archery']));
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet).toMatchObject({ level: 11, attacksPerAction: 3, subclass: 'Champion' });
+    c.do({ type: 'character.levelUp', choices: { 'class@12/asi': ['abilities'], 'class@12/asi=abilities/scores': ['dex', 'wis'] }, hp: 'average' });
+    expect(c.s.sheet!.level).toBe(12);
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/level 13 is not available yet/);
 
     /* In a campaign the GM grants each level first. */
     const d = new Sheet();

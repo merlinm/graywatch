@@ -1,100 +1,403 @@
 [
   {
-    "id": "srd51:class:barbarian", "name": "Barbarian", "hitDie": 12, "saveProfs": ["str", "con"],
-    "armorProf": ["light", "medium", "shield"], "weaponProf": ["simple", "martial"], "tools": [],
+    "id": "srd51:class:barbarian",
+    "name": "Barbarian",
+    "hitDie": 12,
+    "saveProfs": ["str", "con"],
+    "armorProf": ["light", "medium", "shield"],
+    "weaponProf": ["simple", "martial"],
+    "tools": [],
     "levels": {
       "1": {
         "grants": {
-          "items": [{ "id": "srd51:pack:explorers" }, { "id": "srd51:weapon:javelin", "qty": 4 }],
+          "items": [{"id": "srd51:pack:explorers"}, {"id": "srd51:weapon:javelin", "qty": 4}],
           "features": [
-            { "id": "rage", "name": "Rage", "summary": "Bonus action, 2 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves.", "automated": false, "uses": { "max": 2, "per": "long" } },
-            { "id": "unarmored-defense-barbarian", "name": "Unarmored Defense", "summary": "Without armor, AC is 10 + Dex + Con (a shield still counts).", "automated": true }
+            {
+              "id": "rage",
+              "name": "Rage",
+              "summary": "Bonus action, 2 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves.",
+              "automated": false,
+              "uses": {"max": 2, "per": "long"}
+            },
+            {
+              "id": "unarmored-defense-barbarian",
+              "name": "Unarmored Defense",
+              "summary": "Without armor, AC is 10 + Dex + Con (a shield still counts).",
+              "automated": true
+            }
           ]
         },
         "choices": [
-          { "id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["animal-handling", "athletics", "intimidation", "nature", "perception", "survival"] },
-          { "id": "equip-1", "label": "Weapon", "kind": "option", "count": 1, "options": [
-            { "id": "greataxe", "label": "Greataxe", "grants": { "items": [{ "id": "srd51:weapon:greataxe" }] } },
-            { "id": "martial", "label": "Any martial melee weapon", "choices": [{ "id": "weapon", "label": "Martial melee weapon", "kind": "weapon", "count": 1, "from": "weapons:martial-melee" }] }
-          ] },
-          { "id": "equip-2", "label": "Second weapon", "kind": "option", "count": 1, "options": [
-            { "id": "handaxes", "label": "Two handaxes", "grants": { "items": [{ "id": "srd51:weapon:handaxe", "qty": 2 }] } },
-            { "id": "simple", "label": "Any simple weapon", "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }] }
-          ] }
+          {
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["animal-handling", "athletics", "intimidation", "nature", "perception", "survival"]
+          },
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "greataxe", "label": "Greataxe", "grants": {"items": [{"id": "srd51:weapon:greataxe"}]}},
+              {
+                "id": "martial",
+                "label": "Any martial melee weapon",
+                "choices": [{"id": "weapon", "label": "Martial melee weapon", "kind": "weapon", "count": 1, "from": "weapons:martial-melee"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Second weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "handaxes", "label": "Two handaxes", "grants": {"items": [{"id": "srd51:weapon:handaxe", "qty": 2}]}},
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          }
         ]
       }
     }
   },
   {
-    "id": "srd51:class:fighter", "name": "Fighter", "hitDie": 10, "saveProfs": ["str", "con"],
-    "armorProf": ["light", "medium", "heavy", "shield"], "weaponProf": ["simple", "martial"], "tools": [],
+    "id": "srd51:class:fighter",
+    "name": "Fighter",
+    "hitDie": 10,
+    "saveProfs": ["str", "con"],
+    "armorProf": ["light", "medium", "heavy", "shield"],
+    "weaponProf": ["simple", "martial"],
+    "tools": [],
     "levels": {
       "1": {
         "grants": {
           "features": [
-            { "id": "second-wind", "name": "Second Wind", "summary": "Bonus action, once per short or long rest: regain 1d10 + fighter level hit points.", "automated": false, "uses": { "max": 1, "per": "short" } }
+            {
+              "id": "second-wind",
+              "name": "Second Wind",
+              "summary": "Bonus action, once per short or long rest: regain 1d10 + fighter level hit points.",
+              "automated": false,
+              "uses": {"max": 1, "per": "short"}
+            }
           ]
         },
         "choices": [
-          { "id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["acrobatics", "animal-handling", "athletics", "history", "insight", "intimidation", "perception", "survival"] },
-          { "id": "style", "label": "Fighting style", "kind": "option", "count": 1, "options": [
-            { "id": "archery", "label": "Archery", "grants": { "features": [{ "id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true }] } },
-            { "id": "defense", "label": "Defense", "grants": { "features": [{ "id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true }] } },
-            { "id": "dueling", "label": "Dueling", "grants": { "features": [{ "id": "style-dueling", "name": "Dueling", "summary": "+2 damage with a melee weapon held in one hand and no other weapon.", "automated": true }] } },
-            { "id": "great-weapon", "label": "Great Weapon Fighting", "grants": { "features": [{ "id": "style-great-weapon", "name": "Great Weapon Fighting", "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.", "automated": false }] } },
-            { "id": "protection", "label": "Protection", "grants": { "features": [{ "id": "style-protection", "name": "Protection", "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.", "automated": false }] } },
-            { "id": "two-weapon", "label": "Two-Weapon Fighting", "grants": { "features": [{ "id": "style-two-weapon", "name": "Two-Weapon Fighting", "summary": "Add your ability modifier to the damage of your off-hand attack.", "automated": false }] } }
-          ] },
-          { "id": "equip-1", "label": "Armor", "kind": "option", "count": 1, "options": [
-            { "id": "chain", "label": "Chain mail", "grants": { "items": [{ "id": "srd51:armor:chain-mail" }] } },
-            { "id": "leather-bow", "label": "Leather armor, longbow and 20 arrows", "grants": { "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:weapon:longbow" }, { "id": "srd51:item:arrows", "qty": 20 }] } }
-          ] },
-          { "id": "equip-2", "label": "Weapons", "kind": "option", "count": 1, "options": [
-            { "id": "weapon-shield", "label": "A martial weapon and a shield", "grants": { "items": [{ "id": "srd51:armor:shield" }] },
-              "choices": [{ "id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial" }] },
-            { "id": "two-weapons", "label": "Two martial weapons", "choices": [{ "id": "weapons", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true }] }
-          ] },
-          { "id": "equip-3", "label": "Ranged", "kind": "option", "count": 1, "options": [
-            { "id": "crossbow", "label": "Light crossbow and 20 bolts", "grants": { "items": [{ "id": "srd51:weapon:light-crossbow" }, { "id": "srd51:item:crossbow-bolts", "qty": 20 }] } },
-            { "id": "handaxes", "label": "Two handaxes", "grants": { "items": [{ "id": "srd51:weapon:handaxe", "qty": 2 }] } }
-          ] },
-          { "id": "equip-4", "label": "Pack", "kind": "option", "count": 1, "options": [
-            { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
-            { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
-          ] }
+          {
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["acrobatics", "animal-handling", "athletics", "history", "insight", "intimidation", "perception", "survival"]
+          },
+          {
+            "id": "style",
+            "label": "Fighting style",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "archery",
+                "label": "Archery",
+                "grants": {"features": [{"id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true}]}
+              },
+              {
+                "id": "defense",
+                "label": "Defense",
+                "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+              },
+              {
+                "id": "dueling",
+                "label": "Dueling",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "style-dueling",
+                      "name": "Dueling",
+                      "summary": "+2 damage with a melee weapon held in one hand and no other weapon.",
+                      "automated": true
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "great-weapon",
+                "label": "Great Weapon Fighting",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "style-great-weapon",
+                      "name": "Great Weapon Fighting",
+                      "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "protection",
+                "label": "Protection",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "style-protection",
+                      "name": "Protection",
+                      "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "two-weapon",
+                "label": "Two-Weapon Fighting",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "style-two-weapon",
+                      "name": "Two-Weapon Fighting",
+                      "summary": "Add your ability modifier to the damage of your off-hand attack.",
+                      "automated": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "equip-1",
+            "label": "Armor",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "chain", "label": "Chain mail", "grants": {"items": [{"id": "srd51:armor:chain-mail"}]}},
+              {
+                "id": "leather-bow",
+                "label": "Leather armor, longbow and 20 arrows",
+                "grants": {"items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:longbow"}, {"id": "srd51:item:arrows", "qty": 20}]}
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Weapons",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "weapon-shield",
+                "label": "A martial weapon and a shield",
+                "grants": {"items": [{"id": "srd51:armor:shield"}]},
+                "choices": [{"id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial"}]
+              },
+              {
+                "id": "two-weapons",
+                "label": "Two martial weapons",
+                "choices": [{"id": "weapons", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true}]
+              }
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Ranged",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "crossbow",
+                "label": "Light crossbow and 20 bolts",
+                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+              },
+              {"id": "handaxes", "label": "Two handaxes", "grants": {"items": [{"id": "srd51:weapon:handaxe", "qty": 2}]}}
+            ]
+          },
+          {
+            "id": "equip-4",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
         ]
       }
     }
   },
   {
-    "id": "srd51:class:rogue", "name": "Rogue", "hitDie": 8, "saveProfs": ["dex", "int"],
-    "armorProf": ["light"], "weaponProf": ["simple", "srd51:weapon:hand-crossbow", "srd51:weapon:longsword", "srd51:weapon:rapier", "srd51:weapon:shortsword"], "tools": ["thieves-tools"],
+    "id": "srd51:class:rogue",
+    "name": "Rogue",
+    "hitDie": 8,
+    "saveProfs": ["dex", "int"],
+    "armorProf": ["light"],
+    "weaponProf": ["simple", "srd51:weapon:hand-crossbow", "srd51:weapon:longsword", "srd51:weapon:rapier", "srd51:weapon:shortsword"],
+    "tools": ["thieves-tools"],
     "levels": {
       "1": {
         "grants": {
-          "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:weapon:dagger", "qty": 2 }, { "id": "srd51:item:thieves-tools" }],
+          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:dagger", "qty": 2}, {"id": "srd51:item:thieves-tools"}],
           "languages": [],
           "features": [
-            { "id": "sneak-attack", "name": "Sneak Attack", "summary": "Once per turn, +1d6 damage with a finesse or ranged weapon when you have advantage or an ally is next to the target.", "automated": false, "data": { "dice": "1d6" } },
-            { "id": "thieves-cant", "name": "Thieves' Cant", "summary": "A secret mix of dialect, jargon and code known to rogues.", "automated": false }
+            {
+              "id": "sneak-attack",
+              "name": "Sneak Attack",
+              "summary": "Once per turn, +1d6 damage with a finesse or ranged weapon when you have advantage or an ally is next to the target.",
+              "automated": false,
+              "data": {"dice": "1d6"}
+            },
+            {"id": "thieves-cant", "name": "Thieves' Cant", "summary": "A secret mix of dialect, jargon and code known to rogues.", "automated": false}
           ]
         },
         "choices": [
-          { "id": "skills", "label": "Four skills", "kind": "skill", "count": 4, "from": ["acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "performance", "persuasion", "sleight-of-hand", "stealth"] },
-          { "id": "expertise", "label": "Expertise: two of your skill proficiencies, or one and thieves' tools", "kind": "expertise", "count": 2, "from": "proficient+thieves-tools" },
-          { "id": "equip-1", "label": "Weapon", "kind": "option", "count": 1, "options": [
-            { "id": "rapier", "label": "Rapier", "grants": { "items": [{ "id": "srd51:weapon:rapier" }] } },
-            { "id": "shortsword", "label": "Shortsword", "grants": { "items": [{ "id": "srd51:weapon:shortsword" }] } }
-          ] },
-          { "id": "equip-2", "label": "Second weapon", "kind": "option", "count": 1, "options": [
-            { "id": "shortbow", "label": "Shortbow, quiver and 20 arrows", "grants": { "items": [{ "id": "srd51:weapon:shortbow" }, { "id": "srd51:item:quiver" }, { "id": "srd51:item:arrows", "qty": 20 }] } },
-            { "id": "shortsword", "label": "Shortsword", "grants": { "items": [{ "id": "srd51:weapon:shortsword" }] } }
-          ] },
-          { "id": "equip-3", "label": "Pack", "kind": "option", "count": 1, "options": [
-            { "id": "burglars", "label": "Burglar's pack", "grants": { "items": [{ "id": "srd51:pack:burglars" }] } },
-            { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
-            { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
-          ] }
+          {
+            "id": "skills",
+            "label": "Four skills",
+            "kind": "skill",
+            "count": 4,
+            "from": [
+              "acrobatics",
+              "athletics",
+              "deception",
+              "insight",
+              "intimidation",
+              "investigation",
+              "perception",
+              "performance",
+              "persuasion",
+              "sleight-of-hand",
+              "stealth"
+            ]
+          },
+          {
+            "id": "expertise",
+            "label": "Expertise: two of your skill proficiencies, or one and thieves' tools",
+            "kind": "expertise",
+            "count": 2,
+            "from": "proficient+thieves-tools"
+          },
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "rapier", "label": "Rapier", "grants": {"items": [{"id": "srd51:weapon:rapier"}]}},
+              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}}
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Second weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "shortbow",
+                "label": "Shortbow, quiver and 20 arrows",
+                "grants": {"items": [{"id": "srd51:weapon:shortbow"}, {"id": "srd51:item:quiver"}, {"id": "srd51:item:arrows", "qty": 20}]}
+              },
+              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}}
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "burglars", "label": "Burglar's pack", "grants": {"items": [{"id": "srd51:pack:burglars"}]}},
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "srd51:class:monk",
+    "name": "Monk",
+    "hitDie": 8,
+    "saveProfs": ["str", "dex"],
+    "armorProf": [],
+    "weaponProf": ["simple", "srd51:weapon:shortsword"],
+    "tools": [],
+    "levels": {
+      "1": {
+        "grants": {
+          "items": [{"id": "srd51:weapon:dart", "qty": 10}],
+          "features": [
+            {"id": "unarmored-defense-monk", "name": "Unarmored Defense", "summary": "Without armor or a shield, AC is 10 + Dex + Wis.", "automated": true},
+            {
+              "id": "martial-arts",
+              "name": "Martial Arts",
+              "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d4 if that is more; after the Attack action, one unarmed strike as a bonus action.",
+              "automated": true,
+              "data": {"die": "1d4"}
+            }
+          ]
+        },
+        "choices": [
+          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]},
+          {
+            "id": "tool",
+            "label": "One artisan's tool or musical instrument",
+            "kind": "tool",
+            "count": 1,
+            "from": [
+              "alchemists-supplies",
+              "brewers-supplies",
+              "calligraphers-supplies",
+              "carpenters-tools",
+              "cartographers-tools",
+              "cobblers-tools",
+              "cooks-utensils",
+              "glassblowers-tools",
+              "jewelers-tools",
+              "leatherworkers-tools",
+              "masons-tools",
+              "painters-supplies",
+              "potters-tools",
+              "smiths-tools",
+              "tinkers-tools",
+              "weavers-tools",
+              "woodcarvers-tools",
+              "lute",
+              "flute",
+              "drum"
+            ]
+          },
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}},
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
         ]
       }
     }

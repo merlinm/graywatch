@@ -3,8 +3,18 @@
     "2": {
       "grants": {
         "features": [
-          { "id": "reckless-attack", "name": "Reckless Attack", "summary": "On your first attack in a turn you can attack recklessly: advantage on Strength melee attacks this turn, but attacks against you have advantage until your next turn.", "automated": false },
-          { "id": "danger-sense", "name": "Danger Sense", "summary": "Advantage on Dexterity saves against effects you can see, unless blinded, deafened or incapacitated.", "automated": false }
+          {
+            "id": "reckless-attack",
+            "name": "Reckless Attack",
+            "summary": "On your first attack in a turn you can attack recklessly: advantage on Strength melee attacks this turn, but attacks against you have advantage until your next turn.",
+            "automated": false
+          },
+          {
+            "id": "danger-sense",
+            "name": "Danger Sense",
+            "summary": "Advantage on Dexterity saves against effects you can see, unless blinded, deafened or incapacitated.",
+            "automated": false
+          }
         ]
       },
       "choices": []
@@ -12,46 +22,182 @@
     "3": {
       "grants": {
         "features": [
-          { "id": "rage", "name": "Rage", "summary": "Bonus action, 3 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.", "automated": false, "uses": { "max": 3, "per": "long" } }
+          {
+            "id": "rage",
+            "name": "Rage",
+            "summary": "Bonus action, 3 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
+            "automated": false,
+            "uses": {"max": 3, "per": "long"}
+          }
         ]
       },
       "choices": [
         {
-          "id": "path", "label": "Primal path", "kind": "option", "count": 1,
+          "id": "path",
+          "label": "Primal path",
+          "kind": "option",
+          "count": 1,
           "options": [
             {
-              "id": "berserker", "label": "Path of the Berserker",
+              "id": "berserker",
+              "label": "Path of the Berserker",
               "grants": {
                 "features": [
-                  { "id": "frenzy", "name": "Frenzy", "summary": "While raging you can go into a frenzy: a melee attack as a bonus action on each of your turns; when the rage ends you gain a level of exhaustion.", "automated": false }
+                  {
+                    "id": "frenzy",
+                    "name": "Frenzy",
+                    "summary": "While raging you can go into a frenzy: a melee attack as a bonus action on each of your turns; when the rage ends you gain a level of exhaustion.",
+                    "automated": false
+                  }
                 ]
               }
             }
-          ]
+          ],
+          "subclass": true
         }
       ]
     },
-    "4": {
-      "grants": {},
-      "choices": [
-        { "id": "asi", "label": "Ability score improvement (+2 to one, or +1 to two)", "kind": "ability", "count": 2, "allowDuplicates": true, "from": ["str", "dex", "con", "int", "wis", "cha"] }
-      ]
-    },
+    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
     "5": {
       "grants": {
         "features": [
-          { "id": "extra-attack", "name": "Extra Attack", "summary": "Attack twice when you take the Attack action.", "automated": true, "data": { "attacksPerAction": 2 } },
-          { "id": "fast-movement", "name": "Fast Movement", "summary": "+10 ft speed while not wearing heavy armor.", "automated": false }
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack",
+            "summary": "Attack twice when you take the Attack action.",
+            "automated": true,
+            "data": {"attacksPerAction": 2}
+          },
+          {
+            "id": "fast-movement",
+            "name": "Fast Movement",
+            "summary": "+10 ft speed while not wearing heavy armor.",
+            "automated": true,
+            "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+          }
         ]
       },
       "choices": []
+    },
+    "6": {
+      "grants": {
+        "features": [
+          {
+            "id": "rage",
+            "name": "Rage",
+            "summary": "Bonus action, 4 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
+            "automated": false,
+            "uses": {"max": 4, "per": "long"}
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "berserker": {
+          "grants": {
+            "features": [
+              {
+                "id": "mindless-rage",
+                "name": "Mindless Rage",
+                "summary": "While raging you can't be charmed or frightened; such effects on you are suspended for the rage.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "7": {
+      "grants": {
+        "features": [
+          {
+            "id": "feral-instinct",
+            "name": "Feral Instinct",
+            "summary": "Advantage on initiative rolls; if surprised, you can still act on your first turn by entering a rage.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "rage",
+            "name": "Rage",
+            "summary": "Bonus action, 4 per long rest: +3 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
+            "automated": false,
+            "uses": {"max": 4, "per": "long"}
+          },
+          {
+            "id": "brutal-critical",
+            "name": "Brutal Critical",
+            "summary": "Roll one extra weapon damage die on a critical hit with a melee attack.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "10": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "berserker": {
+          "grants": {
+            "features": [
+              {
+                "id": "intimidating-presence",
+                "name": "Intimidating Presence",
+                "summary": "Action: frighten a creature within 30 ft that can see or hear you (Wisdom save against 8 + proficiency + Charisma) until the end of your next turn; you can extend it each turn with your action.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "relentless-rage",
+            "name": "Relentless Rage",
+            "summary": "While raging, dropping to 0 hit points lets you make a DC 10 Constitution save to drop to 1 instead; the DC rises by 5 each time until you rest.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "12": {
+      "grants": {
+        "features": [
+          {
+            "id": "rage",
+            "name": "Rage",
+            "summary": "Bonus action, 5 per long rest: +3 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
+            "automated": false,
+            "uses": {"max": 5, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
     }
   },
   "srd51:class:fighter": {
     "2": {
       "grants": {
         "features": [
-          { "id": "action-surge", "name": "Action Surge", "summary": "Once per short or long rest, take one additional action on your turn.", "automated": false, "uses": { "max": 1, "per": "short" } }
+          {
+            "id": "action-surge",
+            "name": "Action Surge",
+            "summary": "Once per short or long rest, take one additional action on your turn.",
+            "automated": false,
+            "uses": {"max": 1, "per": "short"}
+          }
         ]
       },
       "choices": []
@@ -60,40 +206,346 @@
       "grants": {},
       "choices": [
         {
-          "id": "archetype", "label": "Martial archetype", "kind": "option", "count": 1,
+          "id": "archetype",
+          "label": "Martial archetype",
+          "kind": "option",
+          "count": 1,
           "options": [
             {
-              "id": "champion", "label": "Champion",
+              "id": "champion",
+              "label": "Champion",
               "grants": {
                 "features": [
-                  { "id": "improved-critical", "name": "Improved Critical", "summary": "Your weapon attacks score a critical hit on a roll of 19 or 20.", "automated": false }
+                  {
+                    "id": "improved-critical",
+                    "name": "Improved Critical",
+                    "summary": "Your weapon attacks score a critical hit on a roll of 19 or 20.",
+                    "automated": false
+                  }
                 ]
               }
             }
-          ]
+          ],
+          "subclass": true
         }
       ]
     },
-    "4": {
-      "grants": {},
-      "choices": [
-        { "id": "asi", "label": "Ability score improvement (+2 to one, or +1 to two)", "kind": "ability", "count": 2, "allowDuplicates": true, "from": ["str", "dex", "con", "int", "wis", "cha"] }
-      ]
-    },
+    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
     "5": {
       "grants": {
         "features": [
-          { "id": "extra-attack", "name": "Extra Attack", "summary": "Attack twice when you take the Attack action.", "automated": true, "data": { "attacksPerAction": 2 } }
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack",
+            "summary": "Attack twice when you take the Attack action.",
+            "automated": true,
+            "data": {"attacksPerAction": 2}
+          }
         ]
       },
       "choices": []
-    }
+    },
+    "6": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "7": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "champion": {
+          "grants": {
+            "features": [
+              {
+                "id": "remarkable-athlete",
+                "name": "Remarkable Athlete",
+                "summary": "Add half your proficiency bonus (rounded up) to Strength, Dexterity and Constitution checks you aren't proficient in; running long jumps go farther by your Strength modifier in feet.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "indomitable",
+            "name": "Indomitable",
+            "summary": "Reroll a saving throw you fail; you must use the new roll.",
+            "automated": false,
+            "uses": {"max": 1, "per": "long"}
+          }
+        ]
+      },
+      "choices": []
+    },
+    "10": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "champion": {
+          "choices": [
+            {
+              "id": "style",
+              "label": "Additional fighting style",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "archery",
+                  "label": "Archery",
+                  "grants": {"features": [{"id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true}]}
+                },
+                {
+                  "id": "defense",
+                  "label": "Defense",
+                  "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+                },
+                {
+                  "id": "dueling",
+                  "label": "Dueling",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-dueling",
+                        "name": "Dueling",
+                        "summary": "+2 damage with a melee weapon held in one hand and no other weapon.",
+                        "automated": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "great-weapon",
+                  "label": "Great Weapon Fighting",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-great-weapon",
+                        "name": "Great Weapon Fighting",
+                        "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "protection",
+                  "label": "Protection",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-protection",
+                        "name": "Protection",
+                        "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "two-weapon",
+                  "label": "Two-Weapon Fighting",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-two-weapon",
+                        "name": "Two-Weapon Fighting",
+                        "summary": "Add your ability modifier to the damage of your off-hand attack.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack",
+            "summary": "Attack three times when you take the Attack action.",
+            "automated": true,
+            "data": {"attacksPerAction": 3}
+          }
+        ]
+      },
+      "choices": []
+    },
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
   },
   "srd51:class:rogue": {
     "2": {
+      "grants": {"features": [{"id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false}]},
+      "choices": []
+    },
+    "3": {
       "grants": {
         "features": [
-          { "id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false }
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [
+        {
+          "id": "archetype",
+          "label": "Roguish archetype",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "thief",
+              "label": "Thief",
+              "grants": {
+                "features": [
+                  {
+                    "id": "fast-hands",
+                    "name": "Fast Hands",
+                    "summary": "Cunning Action can also make a Sleight of Hand check, use thieves' tools, or take the Use an Object action.",
+                    "automated": false
+                  },
+                  {
+                    "id": "second-story-work",
+                    "name": "Second-Story Work",
+                    "summary": "Climbing costs no extra movement, and running jumps go farther by your Dexterity modifier in feet.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ],
+          "subclass": true
+        }
+      ]
+    },
+    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "5": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          },
+          {
+            "id": "uncanny-dodge",
+            "name": "Uncanny Dodge",
+            "summary": "When an attacker you can see hits you, use your reaction to halve the damage.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "6": {
+      "grants": {},
+      "choices": [
+        {
+          "id": "expertise",
+          "label": "Expertise: two more of your skill proficiencies, or one and thieves' tools",
+          "kind": "expertise",
+          "count": 2,
+          "from": "proficient+thieves-tools"
+        }
+      ]
+    },
+    "7": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          },
+          {
+            "id": "evasion",
+            "name": "Evasion",
+            "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "thief": {
+          "grants": {
+            "features": [
+              {
+                "id": "supreme-sneak",
+                "name": "Supreme Sneak",
+                "summary": "Advantage on Stealth checks if you move no more than half your speed on the turn.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "10": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          },
+          {
+            "id": "reliable-talent",
+            "name": "Reliable Talent",
+            "summary": "On an ability check that uses a skill you are proficient in, treat a d20 roll of 9 or lower as a 10.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
+  "srd51:class:monk": {
+    "2": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "2 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 2, "per": "short"}
+          },
+          {
+            "id": "unarmored-movement",
+            "name": "Unarmored Movement",
+            "summary": "+10 ft speed while wearing no armor and carrying no shield.",
+            "automated": true,
+            "data": {"speedBonus": 10, "speedWhen": "unarmored"}
+          }
         ]
       },
       "choices": []
@@ -101,19 +553,40 @@
     "3": {
       "grants": {
         "features": [
-          { "id": "sneak-attack", "name": "Sneak Attack", "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.", "automated": false }
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "3 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 3, "per": "short"}
+          },
+          {
+            "id": "deflect-missiles",
+            "name": "Deflect Missiles",
+            "summary": "Reaction when hit by a ranged weapon attack: reduce the damage by 1d10 + Dex + monk level; at 0, catch it and throw it back for 1 ki.",
+            "automated": false
+          }
         ]
       },
       "choices": [
         {
-          "id": "archetype", "label": "Roguish archetype", "kind": "option", "count": 1,
+          "id": "tradition",
+          "label": "Monastic tradition",
+          "kind": "option",
+          "count": 1,
+          "subclass": true,
           "options": [
             {
-              "id": "thief", "label": "Thief",
+              "id": "open-hand",
+              "label": "Way of the Open Hand",
               "grants": {
                 "features": [
-                  { "id": "fast-hands", "name": "Fast Hands", "summary": "Cunning Action can also make a Sleight of Hand check, use thieves' tools, or take the Use an Object action.", "automated": false },
-                  { "id": "second-story-work", "name": "Second-Story Work", "summary": "Climbing costs no extra movement, and running jumps go farther by your Dexterity modifier in feet.", "automated": false }
+                  {
+                    "id": "open-hand-technique",
+                    "name": "Open Hand Technique",
+                    "summary": "When Flurry of Blows hits, impose one: a Dexterity save or fall prone; a Strength save or be pushed 15 ft; or no reactions until the end of your next turn.",
+                    "automated": false
+                  }
                 ]
               }
             }
@@ -122,19 +595,231 @@
       ]
     },
     "4": {
-      "grants": {},
-      "choices": [
-        { "id": "asi", "label": "Ability score improvement (+2 to one, or +1 to two)", "kind": "ability", "count": 2, "allowDuplicates": true, "from": ["str", "dex", "con", "int", "wis", "cha"] }
-      ]
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "4 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 4, "per": "short"}
+          },
+          {
+            "id": "slow-fall",
+            "name": "Slow Fall",
+            "summary": "Reaction when you fall: reduce the falling damage by five times your monk level.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
     },
     "5": {
       "grants": {
         "features": [
-          { "id": "sneak-attack", "name": "Sneak Attack", "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.", "automated": false },
-          { "id": "uncanny-dodge", "name": "Uncanny Dodge", "summary": "When an attacker you can see hits you, use your reaction to halve the damage.", "automated": false }
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "5 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 5, "per": "short"}
+          },
+          {
+            "id": "martial-arts",
+            "name": "Martial Arts",
+            "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d6 if that is more; after the Attack action, one unarmed strike as a bonus action.",
+            "automated": true,
+            "data": {"die": "1d6"}
+          },
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack",
+            "summary": "Attack twice when you take the Attack action.",
+            "automated": true,
+            "data": {"attacksPerAction": 2}
+          },
+          {
+            "id": "stunning-strike",
+            "name": "Stunning Strike",
+            "summary": "When you hit with a melee weapon attack, spend 1 ki: the target makes a Constitution save (8 + proficiency + Wis) or is stunned until the end of your next turn.",
+            "automated": false
+          }
         ]
       },
       "choices": []
+    },
+    "6": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "6 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 6, "per": "short"}
+          },
+          {
+            "id": "unarmored-movement",
+            "name": "Unarmored Movement",
+            "summary": "+15 ft speed while wearing no armor and carrying no shield.",
+            "automated": true,
+            "data": {"speedBonus": 15, "speedWhen": "unarmored"}
+          },
+          {
+            "id": "ki-empowered-strikes",
+            "name": "Ki-Empowered Strikes",
+            "summary": "Your unarmed strikes count as magical for overcoming resistance and immunity.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "open-hand": {
+          "grants": {
+            "features": [
+              {
+                "id": "wholeness-of-body",
+                "name": "Wholeness of Body",
+                "summary": "Action: regain hit points equal to three times your monk level.",
+                "automated": false,
+                "uses": {"max": 1, "per": "long"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    "7": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "7 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 7, "per": "short"}
+          },
+          {
+            "id": "evasion",
+            "name": "Evasion",
+            "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
+            "automated": false
+          },
+          {
+            "id": "stillness-of-mind",
+            "name": "Stillness of Mind",
+            "summary": "Action: end one effect on yourself that charms or frightens you.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "8": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "8 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 8, "per": "short"}
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+    },
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "9 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 9, "per": "short"}
+          },
+          {
+            "id": "unarmored-movement-2",
+            "name": "Unarmored Movement (walls and water)",
+            "summary": "Move along vertical surfaces and across liquids on your turn without falling.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "10": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "10 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 10, "per": "short"}
+          },
+          {
+            "id": "unarmored-movement",
+            "name": "Unarmored Movement",
+            "summary": "+20 ft speed while wearing no armor and carrying no shield.",
+            "automated": true,
+            "data": {"speedBonus": 20, "speedWhen": "unarmored"}
+          },
+          {"id": "purity-of-body", "name": "Purity of Body", "summary": "Immune to disease and poison.", "automated": false}
+        ]
+      },
+      "choices": []
+    },
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "11 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 11, "per": "short"}
+          },
+          {
+            "id": "martial-arts",
+            "name": "Martial Arts",
+            "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d8 if that is more; after the Attack action, one unarmed strike as a bonus action.",
+            "automated": true,
+            "data": {"die": "1d8"}
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "open-hand": {
+          "grants": {
+            "features": [
+              {
+                "id": "tranquility",
+                "name": "Tranquility",
+                "summary": "After a long rest you have the effect of a sanctuary spell (Wisdom save, DC 8 + proficiency + Wis) until your next long rest.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "12": {
+      "grants": {
+        "features": [
+          {
+            "id": "ki",
+            "name": "Ki",
+            "summary": "12 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
+            "automated": false,
+            "uses": {"max": 12, "per": "short"}
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
     }
   }
 }

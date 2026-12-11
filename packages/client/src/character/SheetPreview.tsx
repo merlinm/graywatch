@@ -24,6 +24,7 @@ export function SheetPreview({ sheet, caption }: { sheet: CharacterSheet; captio
       <h2>{sheet.name || 'Unnamed character'}</h2>
       <div className="muted">
         Level {sheet.level} {[sheet.subrace ?? nameOf(sheet.race), nameOf(sheet.classId)].filter(Boolean).join(' ') || '—'}
+        {sheet.subclass && ` (${sheet.subclass})`}
         {sheet.backgroundName && ` · ${sheet.backgroundName}`}
       </div>
       <div className="vitals">
