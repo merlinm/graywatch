@@ -173,6 +173,28 @@ dice are rolled for real.
   `automated: false` and shown to the table as reminders.
 - Not legal advice; have the licence reviewed before any commercial release.
 
+## Content policy (draft, not decided)
+
+Rules content is data, so new races, classes and subclasses need no engine
+code. Where it comes from matters:
+
+| Source | Visibility | Rule |
+|---|---|---|
+| SRD 5.1 | built in | CC-BY-4.0, attribution shown in the app |
+| Lanternhold's own (e.g. the custom background) | built in | our own work |
+| User homebrew | private, or shared with one campaign | mechanics in the author's own words; the author is responsible for what they enter |
+| Community-shared homebrew | public | original work under an open licence (CC-BY, CC0, ORC), reportable and removable |
+
+- Imported non-SRD material is limited to mechanics, written in our own words
+  under our own names ("fungal druid", not the original subclass's name or
+  text). No trademarks, no art, no copied text.
+- The schema enforces the shape: `content_entries.visibility`, `license`,
+  `attribution`, `moderation`; public entries must carry an open licence.
+- Homebrew features show on sheets as `automated: false` reminders until the
+  effects system can express them; that system is what makes user content
+  first-class.
+- Not legal advice; review before opening public sharing.
+
 ## Roadmap
 
 1. **Done:** engine core, event store, schema, tests.

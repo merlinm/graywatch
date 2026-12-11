@@ -50,17 +50,30 @@ create index campaign_members_user on campaign_members(user_id);
 /* Rules content                                                      */
 /* ------------------------------------------------------------------ */
 
+-- Built-in content (SRD 5.1, Lanternhold's own) and user homebrew share one
+-- table. Homebrew is mechanics in the author's own words: no trademarks, no
+-- art or text copied from non-open sources (see docs/DESIGN.md, Content policy).
 create table content_entries (
-  id          text primary key,              -- e.g. srd51:monster:goblin
-  kind        text not null check (kind in ('monster','weapon','armor','item','spell','class','race','background','feat','condition')),
+  id          text primary key,              -- e.g. srd51:monster:goblin, hb:<uuid>
+  kind        text not null check (kind in ('monster','weapon','armor','item','spell','class','subclass','race','subrace','background','feat','condition')),
   name        text not null,
   source      text not null,                 -- 'srd-5.1', 'lanternhold', 'homebrew'
-  license     text not null,                 -- 'CC-BY-4.0', ...
+  license     text not null,                 -- 'CC-BY-4.0', 'ORC', 'all-rights-reserved' (private homebrew), ...
+  attribution text,                          -- notice to display, required by CC-BY and similar
   data        jsonb not null,
-  owner_id    uuid references users(id) on delete cascade,  -- homebrew author; null = built in
-  updated_at  timestamptz not null default now()
+  owner_id    uuid references users(id) on delete cascade,      -- homebrew author; null = built in
+  visibility  text not null default 'private' check (visibility in ('builtin', 'private', 'campaign', 'public')),
+  campaign_id uuid references campaigns(id) on delete cascade,  -- set when visibility = 'campaign'
+  -- Public sharing needs an open licence and can be taken down after review.
+  moderation  text not null default 'none' check (moderation in ('none', 'reported', 'removed')),
+  updated_at  timestamptz not null default now(),
+  check ((visibility = 'builtin') = (owner_id is null)),
+  check ((visibility = 'campaign') = (campaign_id is not null)),
+  check (visibility <> 'public' or license in ('CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0', 'ORC'))
 );
 create index content_entries_kind on content_entries(kind);
+create index content_entries_owner on content_entries(owner_id) where owner_id is not null;
+create index content_entries_campaign on content_entries(campaign_id) where campaign_id is not null;
 
 /* ------------------------------------------------------------------ */
 /* The GM's library: reusable across campaigns                        */
