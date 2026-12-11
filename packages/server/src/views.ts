@@ -192,6 +192,39 @@ const mentions = (v: unknown, hidden: Set<string>): boolean =>
  * out whole. Coarse (a reveal does not bring back the events before it), but
  * it never leaks; clients rebuild the board from the redacted view anyway.
  */
-export function visibleEvents<E extends { payload: unknown }>(events: E[], hidden: Set<string>): E[] {
-  return hidden.size ? events.filter((e) => !mentions(e.payload, hidden)) : events;
+export function visibleEvents<E extends { type: string; payload: unknown }>(events: E[], hidden: Set<string>): E[] {
+  if (!hidden.size) return events;
+  const out: E[] = [];
+  for (const e of events) {
+    const p = scrub(e.type, e.payload as Record<string, unknown>, hidden);
+    if (p && !mentions(p, hidden)) out.push(p === e.payload ? e : { ...e, payload: p });
+  }
+  return out;
+}
+
+/* Combat events list every combatant: take the hidden ones out of the lists rather than lose the event. */
+function scrub(type: string, p: Record<string, unknown>, hidden: Set<string>): Record<string, unknown> | null {
+  const ids = (v: unknown) => (v as string[]).filter((id) => !hidden.has(id));
+  const order = (o: unknown, turnIndex: unknown) => {
+    const list = o as string[];
+    const current = list[turnIndex as number] ?? '';
+    return { order: ids(list), turnIndex: hidden.has(current) ? -1 : ids(list).indexOf(current) };
+  };
+  switch (type) {
+    case 'combat.started':
+      return { ...p, rolls: (p.rolls as { creatureId: string }[]).filter((r) => !hidden.has(r.creatureId)), order: ids(p.order), surprised: ids(p.surprised) };
+    case 'combat.joined':
+      return hidden.has(p.creatureId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
+    case 'combat.set':
+      return hidden.has(p.targetId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
+    case 'token.removed':
+      return hidden.has(p.tokenId as string)
+        ? null
+        : {
+            ...p,
+            combat: p.combat && { ...(p.combat as object), ...order((p.combat as { order: unknown }).order, (p.combat as { turnIndex: unknown }).turnIndex) },
+          };
+    default:
+      return p;
+  }
 }

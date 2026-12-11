@@ -1,0 +1,128 @@
+/*
+ * The server's HTTP API, and this tab's session: each tab opens its own
+ * session and numbers its intents 1, 2, 3... A failed request is retried
+ * with the same number, so the server never applies an intent twice.
+ */
+
+import type { CharacterIntent, CharacterState, GridMap, SceneIntent, SceneState } from '@graywatch/engine';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.code ?? 'error', data.message ?? res.statusText);
+  return data as T;
+}
+
+export interface Me {
+  accountId: number;
+  displayName: string;
+  campaigns: {
+    campaignId: number;
+    name: string;
+    role: 'gm' | 'player';
+    clock: number;
+    scenes: { sceneId: number; name: string; status: string; mode: string }[];
+  }[];
+  characters: {
+    characterId: number;
+    name: string;
+    status: string;
+    level: number;
+    campaignId: number | null;
+    sceneId: number | null;
+    hp: number | null;
+    maxHp: number | null;
+  }[];
+}
+
+export interface SceneView {
+  scene: SceneState;
+  characters: Record<string, CharacterState>;
+  map: GridMap | null;
+  role: 'gm' | 'player';
+}
+
+export interface StoredEvent {
+  stream: 'scene' | 'character';
+  streamId: string;
+  seq: number;
+  gpos: number;
+  type: string;
+  payload: Record<string, any>;
+}
+
+export type SubmitResult = { ok: true; events: StoredEvent[]; replayed: boolean } | { ok: false; code: string; message: string; replayed: boolean };
+
+export type Target = { campaignId: number; sceneId: number } | { characterId: number };
+
+const KEY = 'graywatch.session';
+
+/** This tab's session. Survives a reload (sessionStorage); a new tab gets a new one. */
+class Session {
+  private state: { accountId: number; sessionId: number; next: number } | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private async ensure(accountId: number) {
+    if (this.state?.accountId === accountId) return this.state;
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as typeof this.state;
+    if (saved?.accountId === accountId) {
+      try {
+        const s = await api<{ nextIntentNo: number }>('GET', `/sessions/${saved.sessionId}`);
+        this.state = { ...saved, next: s.nextIntentNo };
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 404) throw err;
+      }
+    }
+    if (this.state?.accountId !== accountId) {
+      const s = await api<{ sessionId: number; nextIntentNo: number }>('POST', '/sessions');
+      this.state = { accountId, sessionId: s.sessionId, next: s.nextIntentNo };
+    }
+    sessionStorage.setItem(KEY, JSON.stringify(this.state));
+    return this.state;
+  }
+
+  /** Submits intents one at a time, in order. */
+  submit(accountId: number, target: Target, intent: SceneIntent | CharacterIntent): Promise<SubmitResult> {
+    const run = async () => {
+      const s = await this.ensure(accountId);
+      const body = { sessionId: s.sessionId, intentNo: s.next, target, intent };
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const r = await api<SubmitResult>('POST', '/intents', body);
+          s.next++;
+          sessionStorage.setItem(KEY, JSON.stringify(s));
+          return r;
+        } catch (err) {
+          /* Network trouble or a server restart: the same number again is safe. */
+          if (attempt >= 3 || (err instanceof ApiError && err.status < 500)) throw err;
+          await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+        }
+      }
+    };
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => undefined);
+    return p;
+  }
+
+  forget() {
+    this.state = null;
+    sessionStorage.removeItem(KEY);
+  }
+}
+
+export const session = new Session();

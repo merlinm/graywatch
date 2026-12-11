@@ -1,0 +1,97 @@
+/* Events as lines of the table's log. */
+
+import { spell } from '@graywatch/engine';
+import type { StoredEvent } from './api';
+
+export type Names = (id: string) => string;
+
+const fmtClock = (s: number) => {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+const roll = (r: { rolls: number[]; mode: string } | null) =>
+  r ? (r.rolls.length > 1 ? `${r.mode === 'advantage' ? 'adv' : 'dis'} ${r.rolls.join('/')}` : `${r.rolls[0]}`) : '—';
+const spellName = (id: string) => spell(id)?.name ?? id;
+
+/** One line, or null for bookkeeping events that people need not read. */
+export function describe(e: StoredEvent, name: Names): string | null {
+  const p = e.payload;
+  switch (e.type) {
+    case 'scene.created':
+      return `Scene "${p.name}" created`;
+    case 'time.advanced':
+      return p.reason === 'gm' ? `${p.seconds} s pass (clock ${fmtClock(p.clock)})` : null;
+    case 'scene.locked':
+      return p.locked ? 'The GM locked the scene' : 'The GM unlocked the scene';
+    case 'token.placed':
+      return `${p.monster?.name ?? name(p.token.id)} appears`;
+    case 'token.removed':
+      return `${name(p.tokenId)} is removed`;
+    case 'combat.started':
+      return `Combat! Initiative: ${(p.rolls as { creatureId: string; total: number }[])
+        .sort((a, b) => b.total - a.total)
+        .map((r) => `${name(r.creatureId)} ${r.total}`)
+        .join(', ')}`;
+    case 'combat.joined':
+      return `${name(p.creatureId)} joins combat (initiative ${p.total})`;
+    case 'combat.ended':
+      return 'Combat ends';
+    case 'turn.started':
+      return `Round ${p.round}: ${name(p.creatureId)}'s turn`;
+    case 'moved':
+      return `${name(p.creatureId)} moves ${p.costFt} ft`;
+    case 'move.stopped':
+      return `${name(p.creatureId)} stops: ${p.reason}`;
+    case 'stood':
+      return `${name(p.creatureId)} stands up`;
+    case 'action.taken':
+      return `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
+    case 'attack.rolled': {
+      const what = p.spellId ? spellName(p.spellId) : p.attackId;
+      const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : ''}${what} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total} vs AC ${p.targetAc}, ${outcome}`;
+    }
+    case 'save.rolled':
+      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
+    case 'spell.cast':
+      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}`;
+    case 'save.prompted':
+      return `${name(p.prompt.creatureId)} must make a ${p.prompt.ability.toUpperCase()} save (${p.prompt.label})`;
+    case 'reaction.pending':
+      return `${p.reaction.reactors.map(name).join(', ')} may react to ${name(p.reaction.moverId)}`;
+    case 'reaction.answered':
+      return p.answer.take ? null : `${name(p.creatureId)} lets it go`;
+    case 'damage.dealt':
+      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}: ${p.hpAfter} HP left`;
+    case 'hp.healed':
+      return `${name(p.targetId)} heals ${p.amount}: ${p.hpAfter} HP`;
+    case 'condition.added':
+      return `${name(p.targetId)} is ${p.condition}`;
+    case 'condition.removed':
+      return `${name(p.targetId)} is no longer ${p.condition}`;
+    case 'creature.downed':
+      return p.dying ? `${name(p.creatureId)} falls, dying` : `${name(p.creatureId)} is down`;
+    case 'death.save':
+      return `${name(p.creatureId)} death save: ${p.roll ? roll(p.roll) : p.cause} (${p.successes} successes, ${p.failures} failures)`;
+    case 'death.outcome':
+      return p.outcome === 'stable' ? `${name(p.creatureId)} is stable` : `${name(p.creatureId)} dies`;
+    case 'vitals.set':
+    case 'token.set':
+    case 'monster.set':
+    case 'combat.set':
+      return `${p.cause === 'undo' ? 'Undo' : 'GM'}: ${name(p.targetId)} ${Object.entries(p.after)
+        .map(([k, v]) => `${k} ${JSON.stringify(v)}`)
+        .join(', ')}${p.reason ? ` (${p.reason})` : ''}`;
+    case 'effect.gained':
+      return `${name(p.targetId)} is under ${p.effect.name}`;
+    case 'effect.lost':
+      return `${name(p.targetId)} is free of an effect (${p.reason})`;
+    case 'concentration.ended':
+      return `${name(p.targetId)} stops concentrating (${p.reason})`;
+    case 'action.undone':
+      return `Undone: ${p.label}`;
+    default:
+      return null;
+  }
+}

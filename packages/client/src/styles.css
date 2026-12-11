@@ -1,0 +1,146 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  color: #222;
+  background: #f4f1ea;
+}
+a {
+  color: #1b4fa8;
+}
+button {
+  font: inherit;
+  padding: 4px 10px;
+  border: 1px solid #998f7c;
+  border-radius: 4px;
+  background: #fffdf8;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.on {
+  background: #1b4fa8;
+  color: #fff;
+}
+button.link {
+  border: none;
+  background: none;
+  color: #1b4fa8;
+  text-decoration: underline;
+  padding: 0 4px;
+}
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.signin {
+  text-align: center;
+  margin-top: 10vh;
+}
+.signin .buttons {
+  justify-content: center;
+}
+.bar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 0;
+  flex-wrap: wrap;
+}
+.tag {
+  background: #e1d9c6;
+  border-radius: 3px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #ddd4c0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  margin: 12px 0;
+}
+.error {
+  color: #a11;
+  background: #fde8e8;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.scene {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+  align-items: flex-start;
+}
+.main {
+  flex: none;
+}
+.board {
+  position: relative;
+  border: 1px solid #555;
+}
+.board canvas,
+.board svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.hint {
+  color: #555;
+  padding: 6px 0;
+  min-height: 2em;
+}
+.side {
+  flex: 1;
+  min-width: 300px;
+  max-width: 440px;
+}
+.side section {
+  background: #fff;
+  border: 1px solid #ddd4c0;
+  border-radius: 6px;
+  padding: 4px 12px 10px;
+  margin-bottom: 10px;
+}
+.side h3 {
+  margin: 6px 0;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.small {
+  font-size: 12px;
+  color: #555;
+}
+.prompts {
+  border-color: #e8b923 !important;
+}
+.prompt {
+  margin: 4px 0;
+}
+.order .active {
+  font-weight: 700;
+}
+.log ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 340px;
+  overflow: auto;
+  font-size: 13px;
+}
+.log li {
+  border-bottom: 1px solid #f0ebe0;
+  padding: 2px 0;
+}

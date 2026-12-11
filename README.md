@@ -8,7 +8,25 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the architecture.
 ## Layout
 
 - `packages/engine`: pure TypeScript rules engine, shared by server and client
-- `packages/server`: Postgres schema, migrations and the intent → event pipeline
+- `packages/server`: Postgres schema, migrations, the intent → event pipeline,
+  and the HTTP/WebSocket gateway
+- `packages/client`: bare-bones React client (Vite), using the engine for previews
+
+## Run it locally (Docker)
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8080. The first start seeds a demo table: a GM,
+two players (Alice and Bob) with a fighter each, and a crypt scene with
+goblins, a priest and a hidden skeleton. Sign in as anyone with the
+development sign-in (it lets anyone who can reach the port sign in as
+anyone, so the compose file binds to 127.0.0.1 only). Open a second browser
+or a private window to play another account; each tab is its own session.
+
+Postgres is on 127.0.0.1:5433 (user, password and database `graywatch`).
+Start over with `docker compose down -v`.
 
 ## Develop
 
@@ -26,11 +44,30 @@ The server tests need a Postgres database (they drop and recreate its `gw` schem
 DATABASE_URL=postgres://postgres@localhost:5432/graywatch_test pnpm --filter @graywatch/server test
 ```
 
+Run the server against your own Postgres, and the client's dev server
+(http://localhost:5173, forwarding the API to :8080):
+
+```bash
+DATABASE_URL=postgres://... GRAYWATCH_DEV_SIGNIN=1 GRAYWATCH_SEED=1 pnpm --filter @graywatch/server start
+```
+
+```bash
+pnpm --filter @graywatch/client dev
+```
+
+Server settings (environment): `DATABASE_URL`, `PORT` (8080),
+`GRAYWATCH_STATIC_DIR` (built client to serve), `GRAYWATCH_DEV_SIGNIN=1`,
+`GRAYWATCH_SEED=1` (demo table, empty database only), `GRAYWATCH_SECURE=1`
+(Secure cookies, behind HTTPS).
+
 Apply migrations to a database:
 
 ```bash
 DATABASE_URL=postgres://... pnpm --filter @graywatch/server migrate
 ```
+
+CI (GitHub Actions) runs typecheck, format check, tests against a Postgres
+service, the client build and the Docker build.
 
 Formatting: TypeScript with Prettier, SQL with the pg_lens formatter
 (`pglens format`, settings in `.pglens.json`):

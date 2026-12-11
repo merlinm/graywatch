@@ -1,0 +1,38 @@
+# Local test table: Postgres and Graywatch. `docker compose up --build`, then
+# open http://localhost:8080 and sign in as the GM, Alice or Bob.
+#
+# Development sign-in lets anyone who can reach the port sign in as anyone:
+# keep it on your own machine.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: graywatch
+      POSTGRES_PASSWORD: graywatch
+      POSTGRES_DB: graywatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - '127.0.0.1:5433:5432'
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'graywatch']
+      interval: 2s
+      retries: 30
+
+  graywatch:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://graywatch:graywatch@db:5432/graywatch
+      GRAYWATCH_DEV_SIGNIN: '1'
+      GRAYWATCH_SEED: '1'
+    ports:
+      - '127.0.0.1:8080:8080'
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  pgdata:

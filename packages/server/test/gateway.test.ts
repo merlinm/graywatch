@@ -167,6 +167,17 @@ describe('gateway', () => {
     const theft = await bob.call('POST', '/api/intents', { ...move, intentNo: 2 });
     expect(theft.status).toBe(404);
 
+    /* Combat with the skeleton in it: Alice gets the start, without the skeleton. */
+    expect((await gm.call('POST', '/api/intents', { ...sneak, intentNo: 2, intent: { type: 'combat.start' } })).body.ok).toBe(true);
+    const gmStart = (await g.next('events')).events.find((e: { type: string }) => e.type === 'combat.started');
+    const aliceStart = (await next('events')).events.find((e: { type: string }) => e.type === 'combat.started');
+    expect(gmStart.payload.order).toContain('sk1');
+    expect(aliceStart.payload.order).toEqual(gmStart.payload.order.filter((id: string) => id !== 'sk1'));
+    expect(JSON.stringify(aliceStart)).not.toContain('sk1');
+    const seen = (await alice.call('GET', '/api/scenes/1/1')).body.scene;
+    expect(seen.combat.order).not.toContain('sk1');
+    expect(Object.keys(seen.combat.initiative)).not.toContain('sk1');
+
     ws.close();
     g.ws.close();
   });

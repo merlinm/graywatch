@@ -5,8 +5,9 @@
   "scripts": {
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "format": "prettier --write \"packages/**/*.ts\"",
-    "format:check": "prettier --check \"packages/**/*.ts\""
+    "format": "prettier --write \"packages/**/*.{ts,tsx,css,html}\"",
+    "format:check": "prettier --check \"packages/**/*.{ts,tsx,css,html}\"",
+    "build": "pnpm --filter @graywatch/client build"
   },
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {

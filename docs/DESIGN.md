@@ -74,7 +74,8 @@ Campaign (GM + players, house rules in `settings`)
 
 ```
 packages/engine   pure rules engine (dice, grid, rules, scenes, characters, SRD content)
-packages/server   Postgres schema, migrations, the command pipeline
+packages/server   Postgres schema, migrations, the command pipeline, the gateway
+packages/client   bare-bones React client (Vite); runs the engine for previews
 ```
 
 ## Engine contract
@@ -403,6 +404,40 @@ passes the outcome on. Reads are plain queries.
 `worldAt(campaignId, sceneId, gpos)` replays a scene and every character that stood on it
 up to a global position: the table exactly as it was at that moment.
 
+### The gateway
+
+One Node process (`packages/server/src/gateway.ts`) serves the HTTP API, the
+WebSocket feed and the built client.
+
+- **Sign-in.** A cookie holds a random token; `gw.session` keeps only its
+  SHA-256 hash, so a database leak gives no working cookies. For now the
+  only way in is the development sign-in (`GRAYWATCH_DEV_SIGNIN=1`: pick an
+  account), for local testing only; Google sign-in replaces it.
+- **Sessions and intent numbers.** Each browser tab opens its own session
+  (`POST /api/sessions`) and numbers its intents 1, 2, 3... A request that
+  fails is resent with the same number and gets the first outcome
+  (`replayed: true`), so nothing is applied twice. After a reload the tab
+  asks for its next number (`GET /api/sessions/:id`).
+- **API.** `GET /api/me` (campaigns, scenes, characters), `POST /api/intents`
+  (`{sessionId, intentNo, target, intent}`: a scene or a character),
+  `GET /api/scenes/:c/:s` (scene, characters, map, role) and
+  `GET /api/scenes/:c/:s/events?after=`.
+- **Live feed.** `/ws` with the same cookie; `watch` a scene. One connection
+  `LISTEN`s on `graywatch_events` and forwards new events to the scene's
+  watchers, including events on the streams of characters standing on (or
+  linked to) it. The client reloads the scene view after each burst and
+  after a reconnect.
+- **What players see.** The GM gets everything. Players get the scene
+  without hidden tokens, their monsters or their place in combat (a hidden
+  creature's turn reads as `turnIndex: -1`), and no event that names a
+  hidden token; combat events that list everyone have the hidden ones taken
+  out of their lists. Revealing a token does not bring back its earlier
+  events. Monster HP is still exact (descriptive HP is the decided default;
+  see the open questions).
+
+The demo seed (`GRAYWATCH_SEED=1`, only into an empty database) makes a GM,
+two players with a fighter each, and a crypt scene, for local testing.
+
 ## Client/server split
 
 The client may compute anything for display: pathfinding (`findPath`),
@@ -501,15 +536,20 @@ code. Where it comes from matters:
    (features, subclass, ability score increases, HP by campaign setting);
    multiclass prerequisites and proficiencies; short and long rests (which
    restore slots and take time on the clock).
-7. **Real-time server:** WebSocket gateway on top of the submit functions and
-   `LISTEN`; Google sign-in; per-player redaction (hidden tokens, GM notes,
-   descriptive monster HP); a timer that closes expired reaction windows and save prompts.
+7. **Real-time server:** **done (first slice):** HTTP and WebSocket gateway
+   on the submit functions and `LISTEN`, per-tab sessions, development
+   sign-in, hidden tokens left out for players, Docker Compose for local
+   testing, CI. **Next:** Google sign-in; descriptive monster HP and GM
+   notes; a timer that closes expired reaction windows and save prompts.
 8. **Maps:** 1 ft grid over an image, automatic first pass at enterable cells, GM
    touch-up; stacked layers with ramps, stairs and ladders (ladders cost
    double, as climbing does); transitions between maps and map areas.
 9. **Vision:** line of sight and cover from terrain, light levels,
    darkvision, fog of war per player.
-10. **Client:** React client using the felt-table prototype's look.
+10. **Client:** **started:** a bare-bones React client (sign-in, campaigns,
+    the board with path and area previews, attacks, spells, actions, saves,
+    reactions, GM tools, the log). Next: character creation, sheets, and the
+    felt-table prototype's look.
 11. **Hosting:** GCP (for example Cloud Run with Cloud SQL for Postgres).
 
 ## Open questions
@@ -525,9 +565,9 @@ code. Where it comes from matters:
 - Shaking a sleeper awake is a GM action (`effect.end` with a target) for
   now, not a creature's action.
 
-- Redaction: players can currently read whole scene snapshots. The real-time
-  server needs a per-player view (hidden tokens, monster HP as descriptions,
-  GM notes).
+- Redaction: hidden tokens are left out for players, but monster HP is
+  still sent exact (in the scene and in `damage.dealt` events). Descriptive
+  HP needs a per-player event shape as well as a redacted view.
 - Can creatures cross map transitions during combat, and does the GM approve
   each crossing?
 - Falling and jumping between map layers; does height give cover or block
