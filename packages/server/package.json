@@ -1,5 +1,5 @@
 {
-  "name": "@lanternhold/server",
+  "name": "@graywatch/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "migrate": "tsx src/migrate.ts"
   },
   "dependencies": {
-    "@lanternhold/engine": "workspace:*",
+    "@graywatch/engine": "workspace:*",
     "pg": "^8.23.1"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-# Lanternhold design
+# Graywatch design
 
 A virtual tabletop for fifth-edition-compatible play. The rules engine resolves
 everything during normal play; the GM can override any result. Postgres holds
@@ -13,7 +13,7 @@ the complete game state.
 2. **Every random result is recorded in an event.** `apply(state, event)` never
    rolls dice or consults rules, so replaying the log always gives the same
    state, even after the rules code changes.
-3. **One engine, two places.** `@lanternhold/engine` is pure TypeScript with no
+3. **One engine, two places.** `@graywatch/engine` is pure TypeScript with no
    I/O. The client runs it for previews (path cost, reach, hit chance,
    advantage reasons); the server runs it to decide. The server never trusts a
    client result: a client-computed path is re-checked by `checkPath`.
@@ -144,7 +144,7 @@ pipeline. One transaction per intent:
    client), run the engine with crypto randomness.
 4. Refused: record the intent with its error code. Accepted: record it, append
    the events, write the snapshot and the stream's read models.
-5. `pg_notify('lanternhold_events', {streamType, streamId, fromSeq, toSeq})`. Real-time
+5. `pg_notify('graywatch_events', {streamType, streamId, fromSeq, toSeq})`. Real-time
    servers forward events to clients; a reconnecting client asks for
    everything after the last `seq` it saw.
 
@@ -181,7 +181,7 @@ code. Where it comes from matters:
 | Source | Visibility | Rule |
 |---|---|---|
 | SRD 5.1 | built in | CC-BY-4.0, attribution shown in the app |
-| Lanternhold's own (e.g. the custom background) | built in | our own work |
+| Graywatch's own (e.g. the custom background) | built in | our own work |
 | User homebrew | private, or shared with one campaign | mechanics in the author's own words; the author is responsible for what they enter |
 | Community-shared homebrew | public | original work under an open licence (CC-BY, CC0, ORC), reportable and removable |
 

@@ -1,4 +1,4 @@
--- Lanternhold schema.
+-- Graywatch schema.
 --
 -- Ownership:
 --   users own characters and a library (maps, encounter templates);
@@ -29,7 +29,7 @@ create table campaigns (
     "abilityMethods": ["standard-array", "point-buy", "rolled"],
     "startingLevel": 1,
     "approvalRequired": true,
-    "allowedSources": ["srd-5.1", "lanternhold"],
+    "allowedSources": ["srd-5.1", "graywatch"],
     "allowCustomBackground": true,
     "diagonalRule": "5e"
   }',
@@ -50,14 +50,14 @@ create index campaign_members_user on campaign_members(user_id);
 /* Rules content                                                      */
 /* ------------------------------------------------------------------ */
 
--- Built-in content (SRD 5.1, Lanternhold's own) and user homebrew share one
+-- Built-in content (SRD 5.1, Graywatch's own) and user homebrew share one
 -- table. Homebrew is mechanics in the author's own words: no trademarks, no
 -- art or text copied from non-open sources (see docs/DESIGN.md, Content policy).
 create table content_entries (
   id          text primary key,              -- e.g. srd51:monster:goblin, hb:<uuid>
   kind        text not null check (kind in ('monster','weapon','armor','item','spell','class','subclass','race','subrace','background','feat','condition')),
   name        text not null,
-  source      text not null,                 -- 'srd-5.1', 'lanternhold', 'homebrew'
+  source      text not null,                 -- 'srd-5.1', 'graywatch', 'homebrew'
   license     text not null,                 -- 'CC-BY-4.0', 'ORC', 'all-rights-reserved' (private homebrew), ...
   attribution text,                          -- notice to display, required by CC-BY and similar
   data        jsonb not null,

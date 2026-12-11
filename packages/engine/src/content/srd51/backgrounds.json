@@ -9,7 +9,7 @@
     "choices": [{ "id": "languages", "label": "Two languages", "kind": "language", "count": 2, "from": "any" }]
   },
   {
-    "id": "lanternhold:background:custom", "name": "Custom background", "source": "lanternhold",
+    "id": "graywatch:background:custom", "name": "Custom background", "source": "graywatch",
     "grants": {
       "items": [{ "id": "srd51:item:common-clothes" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 10 }]
     },

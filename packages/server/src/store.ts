@@ -23,12 +23,12 @@ import {
   type GridMap,
   type Intent,
   type Rng,
-} from '@lanternhold/engine';
+} from '@graywatch/engine';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 
 /** NOTIFY channel; payload is {streamType, streamId, fromSeq, toSeq}. Clients then read events by seq. */
-export const EVENTS_CHANNEL = 'lanternhold_events';
+export const EVENTS_CHANNEL = 'graywatch_events';
 
 export type StreamType = 'encounter' | 'character';
 type AnyEvent = GameEvent | CharacterEvent;

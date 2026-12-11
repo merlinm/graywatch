@@ -40,7 +40,7 @@ const halfElfRogue = (): CharacterBuild => ({
   race: 'srd51:race:half-elf',
   subrace: null,
   classId: 'srd51:class:rogue',
-  background: 'lanternhold:background:custom',
+  background: 'graywatch:background:custom',
   abilities: { method: 'point-buy', base: { str: 8, dex: 15, con: 14, int: 12, wis: 10, cha: 13 } },
   choices: {
     'race/asi': ['dex', 'con'],

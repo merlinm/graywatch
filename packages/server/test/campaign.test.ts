@@ -1,11 +1,11 @@
-import { mapFromRows, scriptedRng, type CharacterBuild, type CharacterIntent } from '@lanternhold/engine';
+import { mapFromRows, scriptedRng, type CharacterBuild, type CharacterIntent } from '@graywatch/engine';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../src/migrate';
 import { createCharacter, loadCharacter, loadEncounter, runTemplate, submitCharacterIntent, submitIntent, verifyStream } from '../src/store';
 
-const url = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:54329/lanternhold_test?host=/tmp';
+const url = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:54329/graywatch_test?host=/tmp';
 const pool = new pg.Pool({ connectionString: url, max: 8 });
 let gm: string, alice: string, bob: string, campaign: string, other: string;
 

@@ -181,7 +181,7 @@ export interface CampaignRules {
   abilityMethods: AbilityMethod[];
   startingLevel: number;
   approvalRequired: boolean;
-  /** Content sources allowed, e.g. ['srd-5.1', 'lanternhold']. */
+  /** Content sources allowed, e.g. ['srd-5.1', 'graywatch']. */
   allowedSources: string[];
   allowCustomBackground: boolean;
 }
@@ -190,7 +190,7 @@ export const DEFAULT_RULES: CampaignRules = {
   abilityMethods: ['standard-array', 'point-buy', 'rolled'],
   startingLevel: 1,
   approvalRequired: true,
-  allowedSources: ['srd-5.1', 'lanternhold'],
+  allowedSources: ['srd-5.1', 'graywatch'],
   allowCustomBackground: true,
 };
 
@@ -425,7 +425,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   else if (!bg) errors.push({ path: 'background', message: `unknown background "${build.background}"` });
   if (bg) {
     if (!rules.allowedSources.includes(bg.source)) errors.push({ path: 'background', message: `${bg.name} is not allowed in this campaign` });
-    if (bg.id === 'lanternhold:background:custom') {
+    if (bg.id === 'graywatch:background:custom') {
       if (!rules.allowCustomBackground) errors.push({ path: 'background', message: 'custom backgrounds are not allowed in this campaign' });
       if (!build.details.backgroundName?.trim()) errors.push({ path: 'details.backgroundName', message: 'give your custom background a name' });
     }
@@ -540,7 +540,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     subrace: subraceName,
     classId: cls?.id ?? null,
     background: bg?.id ?? null,
-    backgroundName: bg?.id === 'lanternhold:background:custom' ? build.details.backgroundName?.trim() || null : bg?.name ?? null,
+    backgroundName: bg?.id === 'graywatch:background:custom' ? build.details.backgroundName?.trim() || null : bg?.name ?? null,
     size: race?.size ?? 'medium',
     speedFt,
     darkvisionFt: acc.darkvision,

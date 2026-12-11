@@ -1,4 +1,4 @@
-# Lanternhold
+# Graywatch
 
 A virtual tabletop for fifth-edition-compatible role-playing, with a rules
 engine that resolves play and Postgres that records every event.
@@ -17,19 +17,19 @@ pnpm install
 ```
 
 ```bash
-pnpm --filter @lanternhold/engine test
+pnpm --filter @graywatch/engine test
 ```
 
 The server tests need a Postgres database (they drop and recreate its `public` schema):
 
 ```bash
-DATABASE_URL=postgres://postgres@localhost:5432/lanternhold_test pnpm --filter @lanternhold/server test
+DATABASE_URL=postgres://postgres@localhost:5432/graywatch_test pnpm --filter @graywatch/server test
 ```
 
 Apply migrations to a database:
 
 ```bash
-DATABASE_URL=postgres://... pnpm --filter @lanternhold/server migrate
+DATABASE_URL=postgres://... pnpm --filter @graywatch/server migrate
 ```
 
 ## Licence notice for rules content
