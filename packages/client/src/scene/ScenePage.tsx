@@ -586,25 +586,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </svg>
         </button>
         <a href={`#/campaign/${campaignId}`}>Campaign</a>
-        {maps.length > 1 ? (
+        <label className="map-switch">
+          <span className="muted">Map</span>
           <select
-            className="map-switch"
             aria-label="Switch map"
             value={sceneId}
             onChange={(e) => {
-              location.hash = `#/scene/${campaignId}/${e.currentTarget.value}`;
+              const v = e.currentTarget.value;
+              location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
             }}
           >
-            {maps.map((m) => (
+            {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
               <option key={m.sceneId} value={m.sceneId}>
                 {m.name}
                 {m.mode === 'combat' ? ' (in combat)' : ''}
               </option>
             ))}
+            <option value="all">{gm ? 'Add or manage maps…' : 'All maps…'}</option>
           </select>
-        ) : (
-          <strong>{scene.name}</strong>
-        )}
+        </label>
         <span className="muted">{combat ? `Combat · round ${combat.round}` : 'Exploring'}</span>
         <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
         {scene.locked && <span className="chip">movement locked</span>}

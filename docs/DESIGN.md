@@ -608,7 +608,8 @@ Settled with the project owner (2026-12-11); colours come later.
   map as open floor (`POST /intents` with target `{campaignId, newScene}`
   and `scene.open`). Each map's picture can be changed or removed there.
   The map screen has no picture controls; its header has a **map
-  switcher** listing the campaign's maps.
+  switcher** (always shown, next to "Map") listing the campaign's maps,
+  with a last entry that goes to the campaign page to add or manage maps.
 - **The map's picture belongs to the scene** (`scene.background`, GM
   only): a campaign picture (`c<n>`, uploaded at its own shape and shrunk
   only past 4096 px) or shipped art, stretched over the map's extent.

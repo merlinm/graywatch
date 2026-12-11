@@ -101,6 +101,11 @@ button.link {
   border-bottom: 1px solid #ddd4c0;
 }
 .topbar .map-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.topbar .map-switch select {
   font-weight: 600;
   max-width: 18em;
 }
