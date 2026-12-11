@@ -36,22 +36,7 @@ import {
   submitSceneIntent,
   type StoredEvent,
 } from './store';
-import {
-  campaignAsset,
-  cleanStats,
-  deleteLibraryToken,
-  ImageError,
-  importToCampaign,
-  importToLibrary,
-  libraryAsset,
-  libraryTokens,
-  MAX_UPLOAD,
-  putCampaignAsset,
-  putLibraryAsset,
-  saveLibraryToken,
-  tokenImage,
-  type Image,
-} from './assets';
+import { campaignAsset, ImageError, MAX_UPLOAD, putCampaignAsset, tokenImage, type Image } from './assets';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
@@ -280,56 +265,15 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (!name) throw new HttpError(400, 'invalid', 'a campaign needs a name');
       return send(res, 200, { campaignId: await createCampaign(pool, accountId, name) });
     }
-    /* The GM's token library: private to the account. */
-    if (route === 'GET /library/tokens') return send(res, 200, await libraryTokens(pool, accountId));
-    if (
-      path[0] === 'library' &&
-      path[1] === 'tokens' &&
-      (route === 'POST /library/tokens' || ((method === 'PUT' || method === 'DELETE') && path.length === 3))
-    ) {
-      const tokenId = path.length === 3 ? posInt(path[2], 'token') : null;
-      if (method === 'DELETE') {
-        if (!(await deleteLibraryToken(pool, accountId, tokenId!))) throw new HttpError(404, 'not_found', 'no such token');
-        return send(res, 200, { ok: true });
-      }
-      const body = await readJson(req);
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (!name || name.length > 120) throw new HttpError(400, 'invalid', 'a token needs a name of 1 to 120 characters');
-      const stats = cleanStats(body.stats);
-      if (!stats) throw new HttpError(400, 'invalid', 'stats must be a stat block (an object, at most 64 KB)');
-      let art: number | null = body.artAssetId === undefined || body.artAssetId === null ? null : posInt(body.artAssetId, 'artAssetId');
-      /* Saving a token from the map brings its campaign picture along. */
-      if (body.campaignArt !== undefined && body.campaignArt !== null) {
-        const ca = body.campaignArt as Record<string, unknown>;
-        const campaignId = posInt(ca.campaignId, 'campaignArt.campaignId');
-        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM can take pictures from a campaign');
-        art = await importToLibrary(pool, accountId, campaignId, posInt(ca.assetId, 'campaignArt.assetId'));
-        if (art === null) throw new HttpError(404, 'not_found', 'no such picture in that campaign');
-      }
-      if (art !== null && !(await libraryAsset(pool, accountId, art))) throw new HttpError(404, 'not_found', 'no such picture in your library');
-      const saved = await saveLibraryToken(pool, accountId, tokenId, name, stats, art);
-      if (saved === null) throw new HttpError(404, 'not_found', 'no such token');
-      return send(res, 200, { tokenId: saved, artAssetId: art });
-    }
-    if (route === 'POST /library/assets') return send(res, 200, { assetId: await putLibraryAsset(pool, accountId, await readImage(req)) });
-    if (method === 'GET' && path[0] === 'library' && path[1] === 'assets' && path.length === 3)
-      return sendImage(res, await libraryAsset(pool, accountId, posInt(path[2], 'asset')));
-
     if (path[0] === 'campaigns' && path.length >= 2) {
       const campaignId = posInt(path[1], 'campaign');
-      /* Campaign pictures: any member sees them; the GM adds them (uploaded, or copied from the library). They go with the campaign. */
+      /* Campaign pictures: any member sees them; the GM uploads them. They go with the campaign. */
       if (path[2] === 'assets') {
         const role = await requireMember(accountId, campaignId);
         if (method === 'GET' && path.length === 4) return sendImage(res, await campaignAsset(pool, campaignId, posInt(path[3], 'asset')));
-        if (method === 'POST' && (path.length === 3 || (path.length === 4 && path[3] === 'import'))) {
+        if (method === 'POST' && path.length === 3) {
           if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds pictures');
-          let id: number | null;
-          if (path.length === 3) id = await putCampaignAsset(pool, campaignId, await readImage(req));
-          else {
-            id = await importToCampaign(pool, campaignId, accountId, posInt((await readJson(req)).assetId, 'assetId'));
-            if (id === null) throw new HttpError(404, 'not_found', 'no such picture in your library');
-          }
-          return send(res, 200, { art: `c${id}` });
+          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req))}` });
         }
       }
       if (method === 'GET' && path.length === 2) {

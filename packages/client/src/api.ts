@@ -166,11 +166,3 @@ class Session {
 }
 
 export const session = new Session();
-
-/** One of the GM's own tokens (the stat block is the engine's MonsterInit, without id or vitals). */
-export interface LibraryToken {
-  tokenId: number;
-  name: string;
-  stats: Record<string, unknown>;
-  artAssetId: number | null;
-}

@@ -65,6 +65,9 @@ export interface BoardProps {
   /** The GM placing a token: a see-through one where it would go. */
   ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
   artUrl(art: string): string;
+  /** A token dragged in from the token browser (GM), and the drag data type that marks one. */
+  onDropToken?(key: string, p: Cell): void;
+  dropType?: string;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
 }
@@ -326,6 +329,19 @@ export function Board(props: BoardProps) {
       onPointerUp={onPointerUp}
       onPointerLeave={() => props.onHover(null)}
       onAuxClick={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        if (!props.onDropToken || !props.dropType || !e.dataTransfer.types.includes(props.dropType)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        props.onHover(feet(e));
+      }}
+      onDragLeave={() => props.onHover(null)}
+      onDrop={(e) => {
+        const key = props.dropType ? e.dataTransfer.getData(props.dropType) : '';
+        if (!key || !props.onDropToken) return;
+        e.preventDefault();
+        props.onDropToken(key, feet(e));
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         gesture.current = null;

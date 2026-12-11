@@ -1,4 +1,4 @@
-/* Token pictures and the GM's token library, through the gateway. */
+/* Token pictures, which belong to a campaign, through the gateway. */
 
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
@@ -71,41 +71,6 @@ describe('token pictures', () => {
     expect((await outsider.raw('GET', '/api/campaigns/1/assets/1')).status).toBe(404);
     expect((await alice.raw('POST', '/api/campaigns/1/assets', await png('#0c3'), 'image/png')).status).toBe(403);
     expect((await gm.raw('POST', '/api/campaigns/1/assets', Buffer.from('<svg/>'), 'image/svg+xml')).status).toBe(400);
-  });
-
-  it('keeps library tokens private, and copies their pictures into a campaign and back', async () => {
-    const gm = new Browser();
-    await gm.signIn('Morgan');
-    const bob = new Browser();
-    await bob.signIn('Bob');
-    const { assetId } = (await (await gm.raw('POST', '/api/library/assets', await png('#33c'), 'image/png')).json()) as { assetId: number };
-    expect(assetId).toBe(1);
-    const stats = { name: 'x', id: 'g1', hp: 3, sizeFt: 5, ac: 13, maxHp: 9, speedFt: 30 };
-    const made = await gm.call('POST', '/api/library/tokens', { name: 'Bog goblin', stats, artAssetId: assetId });
-    expect(made.body).toEqual({ tokenId: 1, artAssetId: 1 });
-    const list = (await gm.call('GET', '/api/library/tokens')).body;
-    expect(list).toEqual([{ tokenId: 1, name: 'Bog goblin', stats: { name: 'Bog goblin', sizeFt: 5, ac: 13, maxHp: 9, speedFt: 30 }, artAssetId: 1 }]);
-    expect((await bob.call('GET', '/api/library/tokens')).body).toEqual([]);
-    expect((await bob.raw('GET', '/api/library/assets/1')).status).toBe(404);
-    expect((await bob.call('PUT', '/api/library/tokens/1', { name: 'Mine', stats })).status).toBe(404);
-    expect((await gm.call('POST', '/api/library/tokens', { name: 'Bad', stats, artAssetId: 99 })).status).toBe(404);
-
-    /* Placing it: the picture is copied into the campaign. */
-    const imp = await gm.call('POST', '/api/campaigns/1/assets/import', { assetId: 1 });
-    expect(imp.body).toEqual({ art: 'c2' });
-    expect((await bob.call('POST', '/api/campaigns/1/assets/import', { assetId: 1 })).status).toBe(403);
-    /* Saving a map token to the library brings its campaign picture along (the same image: no copy). */
-    const saved = await gm.call('POST', '/api/library/tokens', { name: 'Crypt goblin', stats, campaignArt: { campaignId: 1, assetId: 2 } });
-    expect(saved.body).toEqual({ tokenId: 2, artAssetId: 1 });
-    expect((await bob.call('POST', '/api/library/tokens', { name: 'Steal', stats, campaignArt: { campaignId: 1, assetId: 2 } })).status).toBe(403);
-
-    expect((await gm.call('PUT', '/api/library/tokens/2', { name: 'Crypt goblin boss', stats: { ...stats, ac: 15 } })).body).toEqual({
-      tokenId: 2,
-      artAssetId: null,
-    });
-    expect((await gm.call('DELETE', '/api/library/tokens/1')).body).toEqual({ ok: true });
-    expect((await gm.call('DELETE', '/api/library/tokens/1')).status).toBe(404);
-    expect((await gm.call('GET', '/api/library/tokens')).body.map((t: { name: string }) => t.name)).toEqual(['Crypt goblin boss']);
   });
 
   it('drops a campaign’s pictures with the campaign', async () => {

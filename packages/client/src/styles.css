@@ -1459,15 +1459,30 @@ input.init-num:focus {
   gap: 4px 10px;
   font-size: 13px;
 }
-.placing-note {
-  color: #7a5a00;
-}
-button.token-row {
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
+.tokens .token-item {
+  display: flex;
   align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  cursor: grab;
+  user-select: none;
 }
-button.token-row .token-thumb {
+.tokens .token-item:hover {
+  background: #f3eee2;
+}
+.tokens .token-item:active {
+  cursor: grabbing;
+}
+.token-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.token-text .row-sub {
+  padding-left: 0;
+}
+.token-thumb {
   grid-row: span 2;
 }
 button.token-row .row-sub {
@@ -1490,9 +1505,5 @@ button.token-row .row-sub {
   font-weight: 700;
 }
 .tokens .rows li {
-  flex-wrap: wrap;
   border-bottom: 1px solid #f0ebe0;
-}
-.tokens .npc-edit {
-  flex-basis: 100%;
 }

@@ -32,7 +32,7 @@ complete game state.
 ```
 User
  ├─ Characters (owned by the account; in at most one campaign, on at most one scene)
- └─ Library: maps, scene setups, tokens and their pictures (reusable across campaigns)
+ └─ Library: maps, scene setups (reusable across campaigns)
 
 Campaign (GM + players, house rules in `settings`)
  ├─ Members (gm | player)
@@ -409,8 +409,7 @@ with a letter, so they can never collide with a character's.
 | `account`, `session` | who signs in; a session is one signed-in client, numbering its intents |
 | `campaign`, `campaign_member` | who plays where; role is `gm` or `player`; house rules in `settings`; the campaign `clock` |
 | `content` | rules content as JSONB, keyed by name (`srd51:monster:goblin`), with `source` and `license`; homebrew later |
-| `library_token`, `asset` | the GM's own tokens (a whole stat block, usually an SRD monster copied and changed, with an optional picture) and the GM's pictures; private to the account |
-| `campaign_asset` | pictures used on the campaign's maps, deleted with the campaign; a library picture is copied in when its token is placed, so a campaign never depends on the library |
+| `campaign_asset` | pictures used on the campaign's maps, deleted with the campaign |
 | `map`, `scene_setup` | the GM's library, under the account: maps (`terrain`, one code per 1 ft cell) and prepared scenes (monster placements and start points, in feet) |
 | `map_version` | immutable copies of a map's terrain, one per opened scene |
 | `adventure` | a campaign's ordered adventures |
@@ -561,30 +560,37 @@ Settled with the project owner (2026-12-11); colours come later.
 
 ## Tokens on the map
 
-- **The GM places tokens from a repository**, a searchable "Tokens" tab:
-  the SRD monsters (built in, for everyone) and the GM's own tokens
-  (private, usable in any campaign the GM runs). Picking one arms
-  placement; every click on the map places another, hidden if "place
-  hidden" is ticked, until Escape. A token is placed with its stat block,
-  so editing the library later never changes tokens already on maps.
+- **The token library is the code.** It is the SRD monsters, compiled in
+  from the engine's content, plus whatever tokens and art are added to
+  `client/src/library.ts` and `client/public/art` (openly licensed only).
+  Nobody edits it from the app: the GM's "Tokens" tab only searches it.
+- **Placing is dragging.** The GM drags a token from the tab onto the map
+  (a see-through one shows where it lands); "place hidden" makes drops
+  hidden. A token is placed with its whole stat block, so later library
+  changes never change tokens already on maps.
+- **Variations live on the map.** The GM edits a token there (Edit stats,
+  picture), then copies it (right click or Ctrl+C) and pastes copies
+  (right click on an empty spot, or Ctrl+V at the pointer): same stat
+  block, picture, side and hidden state, at full health, numbered. The
+  copy is kept for the browser tab; pasted into another campaign it comes
+  without its picture, which belongs to the first campaign.
 - **Names are numbered by the engine.** A second Goblin on a scene is
   "Goblin #2"; numbers go on from the highest ever used on that scene
   (`nameCounts`), so a number never means two creatures in the log.
 - **Hidden means hidden.** Players get no sight of a hidden token, its
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).
-- **Pictures.** A token's `art` is `builtin/<file>` (art shipped with
-  Graywatch, in `client/public/art`, openly licensed only) or `c<n>` (one
-  of the campaign's pictures). Uploads are re-encoded by the server as a
-  256 px WebP and stored once per owner (by hash), in Postgres for now
-  behind `server/src/assets.ts`. The GM sets a picture on one token or on
-  all made from the same stat block (`token.art`, `alike`). Without a
-  picture a token is a coloured disc with its initials, or initial and
-  number ("G2"); with one, a numbered token gets a small number badge.
+- **Pictures.** A token's `art` is `builtin/<file>` (shipped art) or
+  `c<n>` (one of the campaign's pictures). Uploads from the map are
+  re-encoded by the server as a 256 px WebP and stored once per campaign
+  (by hash), in Postgres for now behind `server/src/assets.ts`, and go with
+  the campaign. The GM sets a picture on one token or on all made from the
+  same stat block (`token.art`, `alike`). Without a picture a token is a
+  coloured disc with its initials, or initial and number ("G2"); with one,
+  a numbered token gets a small number badge.
 - **Right click (GM):** hide or reveal, add, change or remove the
-  picture, picture for all like it, save to my tokens (with its picture,
-  without its number), remove from map. Delete removes the selected token
-  after asking.
+  picture, picture for all like it, copy, remove from map; on an empty
+  spot, paste. Delete removes the selected token after asking.
 
 ## Client/server split
 

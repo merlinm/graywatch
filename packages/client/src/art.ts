@@ -7,8 +7,6 @@ export function artUrl(art: string, campaignId: number): string {
   return art.startsWith('builtin/') ? `/art/${art.slice(8)}` : `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;
 }
 
-export const libraryArtUrl = (assetId: number) => `/api/library/assets/${assetId}`;
-
 /** "Goblin" → "Go"; "Goblin #2" → "G2". */
 export function tokenLabel(name: string): string {
   const { base, n } = numbered(name);

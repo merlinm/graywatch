@@ -18,6 +18,7 @@ import {
   type Board as RulesBoard,
   type Cell,
   type Creature,
+  type MonsterInit,
   type SceneIntent,
   type World,
 } from '@graywatch/engine';
@@ -31,7 +32,8 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
-import { Tokens, type Placing } from './Tokens';
+import { Tokens, TOKEN_DRAG } from './Tokens';
+import { libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
@@ -51,6 +53,26 @@ const usePanel = (key: string) => {
   return [open, (v: boolean) => (localStorage.setItem(key, v ? 'open' : 'closed'), setOpen(v))] as const;
 };
 
+/** A copied token: enough to place another like it. */
+interface Clip {
+  name: string;
+  stats: MonsterInit;
+  art: string | null;
+  side: string;
+  hidden: boolean;
+  campaignId: number;
+}
+
+const CLIP_KEY = 'gw.clip';
+
+function readClip(): Clip | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(CLIP_KEY) ?? 'null') as Clip | null;
+  } catch {
+    return null;
+  }
+}
+
 export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: number; sceneId: number }) {
   const [view, setView] = useState<SceneView | null>(null);
   const [log, setLog] = useState<StoredEvent[]>([]);
@@ -64,10 +86,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
   const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
-  /* The GM's token being placed: each click on the map places another. */
-  const [placing, setPlacing] = useState<Placing | null>(null);
-  const keys = useRef<{ remove: (() => void) | null }>({ remove: null });
-  const [libraryKey, setLibraryKey] = useState(0);
+  /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
+  const [dragging, setDragging] = useState<LibraryEntry | null>(null);
+  const [placeHidden, setPlaceHidden] = useState(false);
+  const [clip, setClip] = useState<Clip | null>(() => readClip());
+  const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null }>({ remove: null, copy: null, paste: null });
   /* The monster whose stats the GM is editing. */
   const [editing, setEditing] = useState<string | null>(null);
   const [leftOpen, setLeftOpen] = usePanel('graywatch.left');
@@ -154,7 +177,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (e.key === 'Escape') {
         setAction(null);
         setInspect(null);
-        setPlacing(null);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'v')) {
+        const f = e.key === 'c' ? keys.current.copy : keys.current.paste;
+        if (f) {
+          e.preventDefault();
+          f();
+        }
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -272,7 +302,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
 
   const onPoint = async (p: Cell) => {
-    if (gm && placing) return place(placing, p);
     if (!actor || !action) return setInspect(null);
     if (action.kind === 'move') {
       const plan = planPath(actor.id, p);
@@ -288,18 +317,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* Odd sizes (5, 15 ft) stand in the middle of a square, even ones on a corner. */
   const snap = (p: Cell, sizeFt: number): Cell =>
     (sizeFt / 5) % 2 === 1 ? { x: Math.floor(p.x / 5) * 5 + 2, y: Math.floor(p.y / 5) * 5 + 2 } : { x: Math.round(p.x / 5) * 5, y: Math.round(p.y / 5) * 5 };
-  const place = async (pl: Placing, p: Cell) => {
-    let art = pl.art;
-    try {
-      /* A library picture is copied into the campaign once, on the first placement. */
-      if (!art && pl.libraryAsset) {
-        art = (await api<{ art: string }>('POST', `/campaigns/${campaignId}/assets/import`, { assetId: pl.libraryAsset })).art;
-        setPlacing((cur) => (cur?.key === pl.key ? { ...cur, art } : cur));
-      }
-    } catch (e) {
-      return setError((e as Error).message);
-    }
-    await submit({ type: 'token.place', monster: pl.stats, pos: snap(p, pl.stats.sizeFt), hidden: pl.hidden, art });
+  const place = (stats: MonsterInit, art: string | null, p: Cell, hidden: boolean, side?: string) =>
+    submit({ type: 'token.place', monster: stats, pos: snap(p, stats.sizeFt), hidden, art, ...(side ? { side } : {}) });
+  const dropToken = (key: string, p: Cell) => {
+    const e = libraryEntry(key);
+    setDragging(null);
+    if (e) void place(e.stats, e.art, p, placeHidden);
   };
   /* Picture for a token on the map: uploaded into the campaign, then set on it (or on all like it). */
   const setArt = async (id: string, alike: boolean) => {
@@ -312,29 +335,48 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       setError((e as Error).message);
     }
   };
-  const saveToLibrary = async (id: string) => {
+  /* Copy and paste (GM): a monster's stat block and look, kept for this browser tab; pasted as a fresh creature, numbered. */
+  const copyToken = (id: string) => {
     const m = world?.scene.monsters[id];
-    if (!m) return;
-    const art = world!.scene.tokens[id]?.art;
-    try {
-      await api('POST', '/library/tokens', {
-        name: numbered(m.name).base,
-        stats: m,
-        campaignArt: art?.startsWith('c') ? { campaignId, assetId: Number(art.slice(1)) } : null,
-      });
-      setLibraryKey((k) => k + 1);
-      setGmTab('tokens');
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    const t = world?.scene.tokens[id];
+    if (!m || !t) return;
+    const {
+      id: _id,
+      hp: _hp,
+      tempHp: _t,
+      conditions: _c,
+      death: _d,
+      slotsUsed: _s,
+      effects: _e,
+      concentration: _k,
+      controller: _o,
+      ...stats
+    } = structuredClone(m);
+    const c: Clip = {
+      name: numbered(m.name).base,
+      stats: { ...stats, name: numbered(m.name).base },
+      art: t.art ?? null,
+      side: t.side,
+      hidden: t.hidden,
+      campaignId,
+    };
+    setClip(c);
+    sessionStorage.setItem(CLIP_KEY, JSON.stringify(c));
+  };
+  const paste = (p: Cell) => {
+    /* Pictures belong to their campaign: a copy taken elsewhere comes without its picture. */
+    if (clip) void place(clip.stats, clip.campaignId === campaignId || clip.art?.startsWith('builtin/') ? clip.art : null, p, clip.hidden, clip.side);
   };
   const removeToken = (id: string) => {
     const t = board?.creatures[id];
     if (t && confirm(`Remove ${t.name} from the map?${t.kind === 'monster' ? ' Its stats and hit points go with it.' : ''}`))
       void submit({ type: 'token.remove', tokenId: id });
   };
-  keys.current.remove = gm && selected && board?.creatures[selected] ? () => removeToken(selected) : null;
-  const ghost = gm && placing && hover ? { pos: snap(hover, placing.stats.sizeFt), sizeFt: placing.stats.sizeFt, art: placing.art } : null;
+  const picked = gm && selected ? board?.creatures[selected] : undefined;
+  keys.current.remove = picked ? () => removeToken(picked.id) : null;
+  keys.current.copy = picked?.kind === 'monster' ? () => copyToken(picked.id) : null;
+  keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
+  const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: dragging.art } : null;
 
   /* Who an attack or a single-creature spell can be aimed at now. */
   const attackList = action?.kind === 'attack' && actor && world ? attackTargets(world, me_, board, actor, action.attackId) : [];
@@ -409,7 +451,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           run: () => void setArt(t.id, true),
         });
       if (t.art) out.push({ label: 'Remove picture', run: run({ type: 'token.art', tokenId: t.id, art: null }) });
-      if (t.kind === 'monster') out.push({ label: 'Save to my tokens', run: () => void saveToLibrary(t.id) });
+      if (t.kind === 'monster') out.push({ label: 'Copy', note: 'Ctrl+C', run: () => copyToken(t.id) });
       out.push({ label: 'Remove from map', run: () => removeToken(t.id) });
       return out;
     };
@@ -461,6 +503,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     ];
     const areas = who && world ? spellOptions(world, me_, who, { point: menu.p }) : [];
     if (areas.length) items.push({ label: 'Cast here', sub: areas, pick: castPick, hover: castHover });
+    if (gm && clip) items.push({ label: `Paste ${clip.name}`, note: clip.hidden ? 'hidden · Ctrl+V' : 'Ctrl+V', run: () => paste(menu.p) });
     items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
     return { title: 'Here', subtitle: who ? `${Math.round(Math.hypot(who.pos.x - menu.p.x, who.pos.y - menu.p.y))} ft from ${who.name}` : undefined, items };
   };
@@ -566,7 +609,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </div>
                 <div className="panel-scroll">
                   {gmTab === 'tokens' ? (
-                    <Tokens accountId={me.accountId} reloadKey={libraryKey} placing={placing} onPlace={setPlacing} onError={setError} />
+                    <Tokens hidden={placeHidden} onHidden={setPlaceHidden} onDrag={setDragging} />
                   ) : gmTab === 'encounter' ? (
                     <Encounter
                       scene={scene}
@@ -637,7 +680,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             map={view.map}
             board={board}
             tool={tool}
-            aiming={!!action || (gm && !!placing)}
+            aiming={!!action}
             selectedId={selected}
             activeId={activeId}
             inspectId={inspect}
@@ -654,6 +697,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onHover={setHover}
             onPoint={onPoint}
             ghost={ghost}
+            onDropToken={gm ? dropToken : undefined}
+            dropType={TOKEN_DRAG}
             artUrl={(a: string) => artUrl(a, campaignId)}
             onToken={onToken}
             onDrop={(id, path) => submit({ type: 'move', creatureId: id, path })}
