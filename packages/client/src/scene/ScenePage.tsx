@@ -30,7 +30,7 @@ import type { Action } from './actions';
 import { Board, hpBand, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
-import { Encounter, inEncounter } from './Encounter';
+import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
 import { effectiveMode, loadMapView, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
@@ -86,6 +86,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [marks, setMarks] = useState<Mark[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
   const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
+  /* What the GM's encounter panel shows: the entire map or an encounter. */
+  const [encView, setEncView] = useState<string>(ENTIRE_MAP);
+  const [timeMenu, setTimeMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
   const [dragging, setDragging] = useState<LibraryEntry | null>(null);
@@ -175,6 +178,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
+
+  /* When an encounter's fight starts, the encounter panel shows it. */
+  const fightId = combat?.encounterId ?? null;
+  useEffect(() => {
+    if (fightId) setEncView(fightId);
+  }, [fightId]);
 
   /* When a turn starts, show its creature if it is mine (the GM: on the sheet tab only if it is already open). */
   useEffect(() => {
@@ -606,8 +615,78 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </select>
         </label>
         <span className="muted">{combat ? `Combat · round ${combat.round}` : 'Exploring'}</span>
-        <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
-        {scene.locked && <span className="chip">movement locked</span>}
+        {gm ? (
+          <span className="scene-controls" role="toolbar" aria-label="Scene controls">
+            <button
+              className="icon"
+              aria-label="Undo"
+              title={scene.undo.length ? `Undo: ${scene.undo.at(-1)!.label}` : 'Nothing to undo'}
+              disabled={!scene.undo.length}
+              onClick={() => void submit({ type: 'action.undo' })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+              </svg>
+            </button>
+            <button
+              className="icon"
+              aria-label={scene.locked ? 'Unlock movement' : 'Lock movement'}
+              aria-pressed={scene.locked}
+              title={scene.locked ? 'Movement is locked: players cannot move. Click to unlock.' : 'Lock movement: players cannot move'}
+              onClick={() => void submit({ type: 'scene.lock', locked: !scene.locked })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={scene.locked ? 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4' : 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2'} />
+              </svg>
+            </button>
+            <span className="time-menu">
+              <button
+                className="clock"
+                aria-haspopup="menu"
+                aria-expanded={timeMenu}
+                title={combat ? 'Time passes by rounds in combat' : 'Pass time'}
+                onClick={() => setTimeMenu(!timeMenu)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" />
+                </svg>
+                {Math.floor(scene.clock / 60)} min ▾
+              </button>
+              {timeMenu && (
+                <>
+                  <span className="menu-backdrop" onClick={() => setTimeMenu(false)} />
+                  <span className="menu" role="menu">
+                    {(
+                      [
+                        [60, '+1 minute'],
+                        [600, '+10 minutes'],
+                        [3600, '+1 hour'],
+                      ] as const
+                    ).map(([seconds, label]) => (
+                      <button
+                        key={seconds}
+                        role="menuitem"
+                        disabled={!!combat}
+                        onClick={() => {
+                          setTimeMenu(false);
+                          void submit({ type: 'time.advance', seconds });
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {combat && <span className="muted small">Time passes by rounds in combat.</span>}
+                  </span>
+                </>
+              )}
+            </span>
+          </span>
+        ) : (
+          <>
+            <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
+            {scene.locked && <span className="chip">movement locked</span>}
+          </>
+        )}
         <span className="spacer" />
         <span className="muted">
           {me.displayName}
@@ -649,6 +728,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       scene={scene}
                       board={board}
                       activeId={activeId}
+                      view={encView}
+                      onView={setEncView}
                       submit={submit}
                       onOpen={(id) => {
                         setSelected(id);

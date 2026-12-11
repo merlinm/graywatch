@@ -8,7 +8,6 @@
 import type { Board as RulesBoard, Cell, Creature, GridMap } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
-import { tokenLabel } from '../art';
 import { FLOAT_MS, type Fx } from './effects';
 
 /** Screen pixels per foot at zoom 1. */
@@ -398,24 +397,20 @@ export function Board(props: BoardProps) {
                   <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
                 )}
                 {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
-                {!cr.art && (
-                  <text x={cx} y={cy + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700} pointerEvents="none">
-                    {tokenLabel(cr.name)}
-                  </text>
-                )}
                 {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
-                {cr.art && /#\d+$/.test(cr.name) && (
-                  <g pointerEvents="none">
-                    <circle cx={cx + r * 0.72} cy={cy - r * 0.72} r={6} fill="#fffdf8" stroke={SIDE_COLORS[cr.side]} strokeWidth={1.5} />
-                    <text x={cx + r * 0.72} y={cy - r * 0.72 + 3} textAnchor="middle" fontSize={8} fontWeight={700} fill="#222">
-                      {cr.name.slice(cr.name.lastIndexOf('#') + 1)}
-                    </text>
-                  </g>
-                )}
                 <rect x={cx - r} y={cy + r + 2} width={2 * r} height={3} fill="#0006" />
                 <rect x={cx - r} y={cy + r + 2} width={2 * r * frac} height={3} fill={frac > 0.5 ? '#3c3' : '#e8a923'} />
                 <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
               </g>
+            );
+          })}
+          {/* Names above the tokens, small and whole, drawn after every token so none hides a neighbour's. */}
+          {Object.values(board.creatures).map((cr) => {
+            const r = (cr.sizeFt / 2) * PX - 2;
+            return (
+              <text key={`name-${cr.id}`} className="token-name" x={c(cr.pos.x)} y={c(cr.pos.y) - r - 3} opacity={cr.hidden ? 0.6 : 1}>
+                {cr.name}
+              </text>
             );
           })}
           {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
@@ -427,13 +422,10 @@ export function Board(props: BoardProps) {
               return (
                 <g className="drag-ghost" opacity={0.55} pointerEvents="none">
                   <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
-                  {cr.art ? (
-                    <Art href={props.artUrl(cr.art)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />
-                  ) : (
-                    <text x={c(drag.to.x)} y={c(drag.to.y) + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700}>
-                      {tokenLabel(cr.name)}
-                    </text>
-                  )}
+                  {cr.art && <Art href={props.artUrl(cr.art)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
+                  <text className="token-name" x={c(drag.to.x)} y={c(drag.to.y) - r - 3}>
+                    {cr.name}
+                  </text>
                 </g>
               );
             })()}

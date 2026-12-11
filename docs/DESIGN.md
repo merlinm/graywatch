@@ -516,11 +516,20 @@ Settled with the project owner (2026-12-11); colours come later.
   the panel.
 - **Right panel: tabs.** 1. log and chat; 2. dice roller (type `2d6+3` or
   click dice; results go to the log). More tabs may follow.
-- **The GM** gets tabs in the left panel as well: an encounter viewer during
-  combat (everyone in initiative order, hidden creatures included), any
+- **The GM** gets tabs in the left panel as well: the encounter tab, any
   player's character sheet, and a monster's stat block, which opens when the
   GM clicks the monster and is played the same way as a sheet. GM rolls in
   the dice roller are secret by default and can be revealed.
+- **The encounter tab** opens with a pulldown: **Entire map** (every token
+  on the map, hidden ones included; never started or stopped), each of the
+  scene's encounters, and *New encounter…*. An encounter shows its name,
+  Start (or End combat while it is fought), delete, its roster, and in
+  combat the initiative order and who on the map is not fighting. When a
+  fight starts, the pulldown moves to its encounter.
+- **Scene controls are in the top bar** (GM): undo (the last undoable
+  action, named in its tooltip), lock or unlock movement, and the clock,
+  whose menu passes 1 minute, 10 minutes or an hour (not in combat, where
+  time passes by rounds). Players see the clock and a "movement locked" tag.
 - **The map's left click follows a mode**, picked from a small toolbar:
   inspect (the default: click a creature to see it), ping, ruler, drag the
   map, and similar tools. An action chosen on the sheet takes over the
@@ -586,8 +595,9 @@ Settled with the project owner (2026-12-11); colours come later.
   (by hash), in Postgres for now behind `server/src/assets.ts`, and go with
   the campaign. The GM sets a picture on one token or on all made from the
   same stat block (`token.art`, `alike`). Without a picture a token is a
-  coloured disc with its initials, or initial and number ("G2"); with one,
-  a numbered token gets a small number badge.
+  coloured disc. Every token's whole name ("Goblin #2") is written small
+  above it, outlined so it reads on any map, and drawn over all tokens so
+  a neighbour never hides it.
 - **Right click (GM):** hide or reveal, add, change or remove the
   picture, picture for all like it, copy, remove from map; on an empty
   spot, paste. Delete removes the selected token after asking.

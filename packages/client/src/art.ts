@@ -1,16 +1,8 @@
-/* Token pictures: where each kind lives, and the short label drawn when there is none. */
-
-import { numbered } from '@graywatch/engine';
+/* Token and map pictures: where each kind lives, and uploading one. */
 
 /** builtin/<file> ships with the client (public/art); c<n> is one of the campaign's images. */
 export function artUrl(art: string, campaignId: number): string {
   return art.startsWith('builtin/') ? `/art/${art.slice(8)}` : `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;
-}
-
-/** "Goblin" → "Go"; "Goblin #2" → "G2". */
-export function tokenLabel(name: string): string {
-  const { base, n } = numbered(name);
-  return n > 1 || /#\d+$/.test(name) ? `${base.slice(0, 1)}${n}` : base.slice(0, 2);
 }
 
 /** Sends a picture file; the server answers with its new id. */

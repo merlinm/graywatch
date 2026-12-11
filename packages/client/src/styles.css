@@ -109,6 +109,72 @@ button.link {
   font-weight: 600;
   max-width: 18em;
 }
+.scene-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.scene-controls button.icon {
+  width: 32px;
+  height: 32px;
+}
+.scene-controls button.icon:disabled {
+  opacity: 0.35;
+}
+.scene-controls button.icon[aria-pressed='true'] {
+  color: #b3261e;
+}
+.time-menu {
+  position: relative;
+}
+.time-menu .clock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  padding: 4px 6px;
+  color: #4a4335;
+}
+.time-menu .clock svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.time-menu .menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-width: 11em;
+  padding: 4px;
+  background: #fffdf8;
+  border: 1px solid #ddd4c0;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+.time-menu .menu button {
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 6px 8px;
+}
+.time-menu .menu button:hover:not(:disabled) {
+  background: #efe9dc;
+}
+.time-menu .menu .muted {
+  padding: 4px 8px;
+}
 .topbar .spacer {
   flex: 1;
 }
@@ -1324,10 +1390,11 @@ table.pointbuy td.bonus-choice button {
   align-items: flex-end;
   font-size: 12px;
 }
-.enc-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+.enc-pick select {
+  width: 100%;
+  font-weight: 600;
+  padding: 5px 6px;
+  margin-bottom: 8px;
 }
 .enc-card {
   border: 1px solid #e0d8c6;
@@ -1663,4 +1730,15 @@ button.token-row .row-sub {
 }
 .add-map input[type='number'] {
   width: 6em;
+}
+.token-name {
+  font-size: 9px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: #fff;
+  stroke: rgba(0, 0, 0, 0.8);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
 }
