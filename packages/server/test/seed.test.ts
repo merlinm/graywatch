@@ -4,7 +4,7 @@ import { mapFromRows } from '@graywatch/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CRYPT, OSSUARY } from '../src/demoMaps';
 import { seedDemo, topUpDemo } from '../src/seed';
-import { createAccount, createCampaign, createScene, openSession } from '../src/store';
+import { createAccount, createCampaign, createScene, loadScene, openSession, submitSceneIntent } from '../src/store';
 import { newPool, resetDb } from './db';
 
 const pool = newPool();
@@ -23,16 +23,35 @@ describe('demo seed', () => {
     await createScene(pool, { accountId, sessionId, intentNo: 1, campaignId, name: CRYPT.name, map: mapFromRows(CRYPT.rows, { scale: 5 }) });
 
     expect(await seedDemo(pool)).toBe(false);
-    expect(await topUpDemo(pool)).toEqual([`picture for ${CRYPT.name}`, `added ${OSSUARY.name}`]);
+    expect(await topUpDemo(pool)).toEqual([`picture for ${CRYPT.name}`, `encounter for ${CRYPT.name}`, `added ${OSSUARY.name}`]);
     expect(await maps()).toEqual([
       { name: CRYPT.name, background: `builtin/${CRYPT.picture}` },
       { name: OSSUARY.name, background: `builtin/${OSSUARY.picture}` },
     ]);
     expect(await topUpDemo(pool)).toEqual([]);
+    /* A deleted encounter is not made again. */
+    const s1 = (await pool.query<{ scene_id: number }>('SELECT scene_id FROM gw.scene ORDER BY scene_id LIMIT 1')).rows[0]!.scene_id;
+    await submitSceneIntent(pool, {
+      accountId,
+      sessionId,
+      intentNo: 2,
+      campaignId,
+      sceneId: Number(s1),
+      intent: { type: 'encounter.delete', encounterId: 'e1' },
+    });
+    expect(await topUpDemo(pool)).toEqual([]);
 
     await resetDb(pool);
     expect(await seedDemo(pool)).toBe(true);
     expect((await maps()).map((m) => m.background)).toEqual([`builtin/${CRYPT.picture}`, `builtin/${OSSUARY.picture}`]);
+    /* Each map has one encounter: every monster on it, all the players. */
+    for (const { campaign_id, scene_id } of (await pool.query<{ campaign_id: number; scene_id: number }>('SELECT campaign_id, scene_id FROM gw.scene')).rows) {
+      const state = (await loadScene(pool, Number(campaign_id), Number(scene_id)))!;
+      const monsters = state.tokenOrder.filter((id) => state.tokens[id]!.kind === 'monster');
+      expect(state.encounters).toHaveLength(1);
+      expect([...state.encounters![0]!.monsters].sort()).toEqual([...monsters].sort());
+      expect(state.encounters![0]!.allCharacters).toBe(true);
+    }
     expect(await topUpDemo(pool)).toEqual([]);
   });
 });

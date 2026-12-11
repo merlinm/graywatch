@@ -21,8 +21,9 @@ docker compose up --build
 Then open http://localhost:8080. The first start seeds a demo table: a GM,
 two players (Alice and Bob) with a fighter each, and two maps with
 pictures: the crypt hall (goblins, a priest and a hidden skeleton) and the
-flooded ossuary (the undead). A demo seeded by an older version gets the
-maps and pictures it lacks on the next start, so after pulling, rebuild:
+flooded ossuary (the undead), each with an encounter ready to start. A demo
+seeded by an older version gets the maps, pictures and encounters it lacks
+on the next start, so after pulling, rebuild:
 `docker compose up --build`. Sign in as anyone with the
 development sign-in (it lets anyone who can reach the port sign in as
 anyone, so the compose file binds to 127.0.0.1 only). Open a second browser
