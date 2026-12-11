@@ -2,11 +2,12 @@
  * How the map is shown, chosen by each viewer (kept in this browser):
  * the picture only, the terrain by colour with its legend, or the picture
  * with the terrain over it at an opacity of the viewer's choice (the
- * legend stays solid). The GM also sets or removes the map's picture here.
+ * legend stays solid). The whole panel folds away to one small button.
+ * Map pictures are managed on the campaign page.
  */
 
 import { TERRAIN, type GridMap } from '@graywatch/engine';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { TERRAIN_COLORS } from './Board';
 
 export type MapMode = 'picture' | 'terrain' | 'overlay';
@@ -15,6 +16,8 @@ export interface MapViewPrefs {
   mode: MapMode | null;
   /** Terrain opacity in overlay mode, 0 to 1. */
   opacity: number;
+  /** Folded to its button. */
+  collapsed: boolean;
 }
 
 const KEY = 'gw.mapView';
@@ -22,9 +25,9 @@ const KEY = 'gw.mapView';
 export function loadMapView(): MapViewPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<MapViewPrefs> | null;
-    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25 };
+    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25, collapsed: v?.collapsed === true };
   } catch {
-    return { mode: null, opacity: 0.25 };
+    return { mode: null, opacity: 0.25, collapsed: false };
   }
 }
 
@@ -50,18 +53,13 @@ export function MapView({
   hasPicture,
   gm,
   onPrefs,
-  onPicture,
-  onClearPicture,
 }: {
   map: GridMap;
   prefs: MapViewPrefs;
   hasPicture: boolean;
   gm: boolean;
   onPrefs(p: MapViewPrefs): void;
-  onPicture(): void;
-  onClearPicture(): void;
 }) {
-  const [open, setOpen] = useState(true);
   const mode = effectiveMode(prefs, hasPicture);
   /* Only the kinds this map has, passable first. */
   const present = useMemo(() => {
@@ -75,14 +73,28 @@ export function MapView({
     ['terrain', 'Terrain'],
     ['overlay', 'Overlay'],
   ];
+  const label = modes.find(([m]) => m === mode)![1];
+  if (prefs.collapsed)
+    return (
+      <div className="mapview collapsed" aria-label="Map view">
+        <button className="mapview-toggle" aria-expanded={false} title="Show the map view panel" onClick={() => onPrefs({ ...prefs, collapsed: false })}>
+          ▸ {label}
+        </button>
+      </div>
+    );
   return (
     <div className="mapview" aria-label="Map view">
-      <div className="seg" role="radiogroup" aria-label="Map view">
-        {modes.map(([m, label]) => (
-          <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => onPrefs({ ...prefs, mode: m })}>
-            {label}
-          </button>
-        ))}
+      <div className="mapview-top">
+        <button className="mapview-toggle" aria-expanded={true} title="Fold the map view panel" onClick={() => onPrefs({ ...prefs, collapsed: true })}>
+          ▾
+        </button>
+        <div className="seg" role="radiogroup" aria-label="Map view">
+          {modes.map(([m, text]) => (
+            <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => onPrefs({ ...prefs, mode: m })}>
+              {text}
+            </button>
+          ))}
+        </div>
       </div>
       {mode === 'overlay' && (
         <label className="mapview-opacity">
@@ -99,36 +111,19 @@ export function MapView({
           <span>{Math.round(prefs.opacity * 100)}%</span>
         </label>
       )}
-      {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? '' : ' yet'}.</p>}
+      {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}
       {mode !== 'picture' && (
         <div className="legend">
-          <button className="legend-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-            Legend {open ? '▾' : '▸'}
-          </button>
-          {open && (
-            <ul>
-              {present.map((k) => (
-                <li key={k}>
-                  <i style={{ background: TERRAIN_COLORS[k] }} />
-                  <span>
-                    <b>{TERRAIN[k]!.name}</b> {rule(k)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {gm && (
-        <div className="mapview-gm">
-          <button className="link" onClick={onPicture}>
-            {hasPicture ? 'Change map picture…' : 'Add map picture…'}
-          </button>
-          {hasPicture && (
-            <button className="link" onClick={onClearPicture}>
-              remove
-            </button>
-          )}
+          <ul>
+            {present.map((k) => (
+              <li key={k}>
+                <i style={{ background: TERRAIN_COLORS[k] }} />
+                <span>
+                  <b>{TERRAIN[k]!.name}</b> {rule(k)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

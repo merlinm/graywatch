@@ -69,9 +69,19 @@ export interface StoredEvent {
 }
 
 export type SubmitResult =
-  { ok: true; events: StoredEvent[]; replayed: boolean; characterId?: number } | { ok: false; code: string; message: string; replayed: boolean };
+  | { ok: true; events: StoredEvent[]; replayed: boolean; characterId?: number; sceneId?: number }
+  | { ok: false; code: string; message: string; replayed: boolean };
 
-export type Target = { campaignId: number; sceneId: number } | { characterId: number } | { newCharacter: true };
+export type Target = { campaignId: number; sceneId: number } | { characterId: number } | { newCharacter: true } | { campaignId: number; newScene: true };
+
+/** Opens a new map in a campaign (GM): open floor of this size, with its picture. */
+export interface NewMapIntent {
+  type: 'scene.open';
+  name: string;
+  widthFt: number;
+  heightFt: number;
+  background: string | null;
+}
 
 export interface CampaignView {
   campaignId: number;
@@ -94,7 +104,7 @@ export interface CampaignView {
     warnings: string[];
     levelsGranted: number;
   }[];
-  scenes: { sceneId: number; name: string; status: string; mode: string }[];
+  scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
 }
 
 export interface CharacterView {
@@ -137,7 +147,7 @@ class Session {
   }
 
   /** Submits intents one at a time, in order. */
-  submit(accountId: number, target: Target, intent: SceneIntent | CharacterIntent): Promise<SubmitResult> {
+  submit(accountId: number, target: Target, intent: SceneIntent | CharacterIntent | NewMapIntent): Promise<SubmitResult> {
     const run = async () => {
       const s = await this.ensure(accountId);
       const body = { sessionId: s.sessionId, intentNo: s.next, target, intent };

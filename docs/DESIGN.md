@@ -600,7 +600,15 @@ Settled with the project owner (2026-12-11); colours come later.
   impassable), or **Overlay** (the picture with the terrain colours over
   it, opacity on a slider, 25% at first; the legend stays solid). The 5 ft
   grid shows in all three. With no choice made, a map with a picture opens
-  in Overlay and one without in Terrain.
+  in Overlay and one without in Terrain. The panel folds to one small
+  button; that is kept too.
+- **Maps are managed on the campaign page** (GM): *Add a map* takes a
+  picture, a name and its size in squares (from the picture's shape, 20
+  squares on the long side, at most 80), uploads the picture and opens the
+  map as open floor (`POST /intents` with target `{campaignId, newScene}`
+  and `scene.open`). Each map's picture can be changed or removed there.
+  The map screen has no picture controls; its header has a **map
+  switcher** listing the campaign's maps.
 - **The map's picture belongs to the scene** (`scene.background`, GM
   only): a campaign picture (`c<n>`, uploaded at its own shape and shrunk
   only past 4096 px) or shipped art, stretched over the map's extent.

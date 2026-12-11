@@ -18,13 +18,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import type { CharacterIntent, SceneIntent } from '@graywatch/engine';
+import { MAP_LIMITS, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   EVENTS_CHANNEL,
   createCampaign,
   createCharacter,
+  createScene,
   endSession,
   nextIntentNo,
   loadScene,
@@ -241,6 +242,35 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (i.type !== 'character.create') throw new HttpError(400, 'invalid', 'a new character starts with character.create');
         const { characterId } = await createCharacter(pool, { ...actor, name: String(i.name ?? '').slice(0, 80) });
         return send(res, 200, { ok: true, events: [], replayed: false, characterId });
+      }
+      /* A new map for a campaign (GM): open floor of the given size, with its picture; numbered like any intent. */
+      if (target.newScene === true) {
+        const i = intent as { type?: unknown; name?: unknown; widthFt?: unknown; heightFt?: unknown; background?: unknown };
+        if (i.type !== 'scene.open') throw new HttpError(400, 'invalid', 'a new map starts with scene.open');
+        const name = typeof i.name === 'string' ? i.name.trim().slice(0, 80) : '';
+        if (!name) throw new HttpError(400, 'invalid', 'a map needs a name');
+        const ft = (v: unknown, what: string) => {
+          if (!Number.isInteger(v) || (v as number) < 5 || (v as number) > MAP_LIMITS.maxFt || (v as number) % 5)
+            throw new HttpError(400, 'invalid', `${what} is 5 to ${MAP_LIMITS.maxFt} ft, in whole squares`);
+          return v as number;
+        };
+        const width = ft(i.widthFt, 'width');
+        const height = ft(i.heightFt, 'height');
+        const background = typeof i.background === 'string' ? i.background : null;
+        try {
+          const r = await createScene(pool, {
+            ...actor,
+            campaignId: posInt(target.campaignId, 'campaignId'),
+            name,
+            map: { width, height, terrain: '.'.repeat(width * height) },
+            background,
+          });
+          return send(res, 200, { ok: true, events: [], replayed: false, sceneId: r.sceneId });
+        } catch (err) {
+          const code = (err as { code?: string }).code;
+          if (code) return send(res, 200, { ok: false, code, message: (err as Error).message, replayed: false });
+          throw err;
+        }
       }
       if (target.characterId !== undefined) {
         const r = await submitCharacterIntent(pool, { ...actor, characterId: posInt(target.characterId, 'characterId'), intent: intent as CharacterIntent });

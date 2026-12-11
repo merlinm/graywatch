@@ -433,6 +433,8 @@ export async function createScene(
     setupId?: number;
     adventureId?: number;
     position?: number;
+    /** The map's picture, set as the scene opens. */
+    background?: string | null;
   },
 ): Promise<{ campaignId: number; sceneId: number; map: MapRef }> {
   return tx(pool, async (c) => {
@@ -469,6 +471,7 @@ export async function createScene(
       if (!r.ok) throw coded(r.message, r.code);
     };
     await run({ type: 'scene.create', name: n.scene_name, mapId: versionId });
+    if (input.background) await run({ type: 'scene.background', art: input.background });
     for (const p of n.placements) {
       const def = monster(p.ref);
       if (!def) throw coded(`unknown monster ${p.ref}`, 'invalid');

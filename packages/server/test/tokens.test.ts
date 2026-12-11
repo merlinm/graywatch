@@ -95,3 +95,36 @@ describe('token pictures', () => {
     expect(await count()).toBe(0);
   });
 });
+
+describe('maps added to a campaign', () => {
+  const intent = async (b: Browser, target: unknown, body: unknown) => {
+    const s = (await b.call('POST', '/api/sessions')).body as { sessionId: number; nextIntentNo: number };
+    return b.call('POST', '/api/intents', { sessionId: s.sessionId, intentNo: s.nextIntentNo, target, intent: body });
+  };
+
+  it('opens a map of the given size with its picture, for the GM only, and lists it on the campaign', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const { art } = (await (await gm.raw('POST', '/api/campaigns/1/assets/map', await png('#357', 1200, 800), 'image/png')).json()) as { art: string };
+    const open = { type: 'scene.open', name: 'Old Mill', widthFt: 60, heightFt: 40, background: art };
+
+    const r = await intent(gm, { campaignId: 1, newScene: true }, open);
+    expect(r.status).toBe(200);
+    expect(r.body.ok).toBe(true);
+    const sceneId = r.body.sceneId as number;
+    expect(sceneId).toBeGreaterThan(0);
+
+    const scene = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
+    expect([scene.scene.background, scene.map.width, scene.map.height]).toEqual([art, 60, 40]);
+    const listed = (await alice.call('GET', '/api/campaigns/1')).body.scenes.find((s: { sceneId: number }) => s.sceneId === sceneId);
+    expect(listed).toMatchObject({ name: 'Old Mill', background: art, widthFt: 60, heightFt: 40 });
+
+    const refused = await intent(alice, { campaignId: 1, newScene: true }, { ...open, name: 'Mine' });
+    expect(refused.body).toMatchObject({ ok: false, code: 'forbidden' });
+    expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, widthFt: 62 })).status).toBe(400);
+    expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, heightFt: 405 })).status).toBe(400);
+    expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, name: ' ' })).status).toBe(400);
+  });
+});

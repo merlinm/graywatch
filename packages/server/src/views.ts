@@ -281,7 +281,7 @@ export interface CampaignView {
     warnings: string[];
     levelsGranted: number;
   }[];
-  scenes: { sceneId: number; name: string; status: string; mode: string }[];
+  scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
 }
 
 export async function campaignView(db: Db, campaignId: number, accountId: number): Promise<CampaignView | null> {
@@ -327,8 +327,10 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
     )
   ).rows;
   const scenes = (
-    await db.query<{ scene_id: number; name: string; status: string; mode: string }>(
-      'SELECT scene_id, name, status, mode FROM gw.scene WHERE campaign_id = $1 ORDER BY scene_id',
+    await db.query<{ scene_id: number; name: string; status: string; mode: string; background: string | null; width: number; height: number }>(
+      `SELECT scene_id, name, status, mode, state->>'background' AS background,
+         (state->'map'->>'width')::INT AS width, (state->'map'->>'height')::INT AS height
+       FROM gw.scene WHERE campaign_id = $1 ORDER BY scene_id`,
       [campaignId],
     )
   ).rows;
@@ -353,7 +355,15 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
       warnings: x.warnings,
       levelsGranted: x.state?.levelsGranted ?? 0,
     })),
-    scenes: scenes.map((s) => ({ sceneId: s.scene_id, name: s.name, status: s.status, mode: s.mode })),
+    scenes: scenes.map((s) => ({
+      sceneId: s.scene_id,
+      name: s.name,
+      status: s.status,
+      mode: s.mode,
+      background: s.background,
+      widthFt: s.width,
+      heightFt: s.height,
+    })),
   };
 }
 

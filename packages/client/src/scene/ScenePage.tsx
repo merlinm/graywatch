@@ -23,7 +23,7 @@ import {
   type World,
 } from '@graywatch/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, session, type Me, type SceneView, type StoredEvent } from '../api';
+import { api, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
@@ -96,6 +96,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     setMapView(p);
     saveMapView(p);
   };
+  /* The campaign's maps, for the switcher. */
+  const [maps, setMaps] = useState<CampaignView['scenes']>([]);
+  useEffect(() => {
+    api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
+      (c) => setMaps(c.scenes),
+      () => undefined,
+    );
+  }, [campaignId]);
   const [clip, setClip] = useState<Clip | null>(() => readClip());
   const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null }>({ remove: null, copy: null, paste: null });
   /* The monster whose stats the GM is editing. */
@@ -375,17 +383,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* Pictures belong to their campaign: a copy taken elsewhere comes without its picture. */
     if (clip) void place(clip.stats, clip.campaignId === campaignId || clip.art?.startsWith('builtin/') ? clip.art : null, p, clip.hidden, clip.side);
   };
-  /* The map's picture (GM): uploaded into the campaign at its own shape, then set on the scene. */
-  const setMapPicture = async () => {
-    const file = await pickImage();
-    if (!file) return;
-    try {
-      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, file);
-      await submit({ type: 'scene.background', art });
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
   const removeToken = (id: string) => {
     const t = board?.creatures[id];
     if (t && confirm(`Remove ${t.name} from the map?${t.kind === 'monster' ? ' Its stats and hit points go with it.' : ''}`))
@@ -588,8 +585,26 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <path d="M3 4h18v16H3zM9 4v16" />
           </svg>
         </button>
-        <a href="#/">Campaigns</a>
-        <strong>{scene.name}</strong>
+        <a href={`#/campaign/${campaignId}`}>Campaign</a>
+        {maps.length > 1 ? (
+          <select
+            className="map-switch"
+            aria-label="Switch map"
+            value={sceneId}
+            onChange={(e) => {
+              location.hash = `#/scene/${campaignId}/${e.currentTarget.value}`;
+            }}
+          >
+            {maps.map((m) => (
+              <option key={m.sceneId} value={m.sceneId}>
+                {m.name}
+                {m.mode === 'combat' ? ' (in combat)' : ''}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <strong>{scene.name}</strong>
+        )}
         <span className="muted">{combat ? `Combat · round ${combat.round}` : 'Exploring'}</span>
         <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
         {scene.locked && <span className="chip">movement locked</span>}
@@ -730,17 +745,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             }}
           />
 
-          {
-            <MapView
-              map={view.map}
-              prefs={mapView}
-              hasPicture={!!scene.background}
-              gm={gm}
-              onPrefs={changeMapView}
-              onPicture={() => void setMapPicture()}
-              onClearPicture={() => void submit({ type: 'scene.background', art: null })}
-            />
-          }
+          {<MapView map={view.map} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
             {TOOLS.map((t) => (
