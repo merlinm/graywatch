@@ -95,11 +95,12 @@ describe('gateway', () => {
     expect(seen.scene.tokens.sk1).toBeUndefined();
     expect(seen.scene.monsters.sk1).toBeUndefined();
     expect(seen.scene.tokens.g1).toBeDefined();
-    const gmLog = (await gm.call('GET', '/api/scenes/1/1/events?after=0')).body as { payload: unknown }[];
+    const gmLog = (await gm.call('GET', '/api/scenes/1/1/events?after=0')).body as { type: string; payload: unknown }[];
     const playerLog = (await alice.call('GET', '/api/scenes/1/1/events?after=0')).body as { payload: unknown }[];
     expect(JSON.stringify(gmLog)).toContain('"sk1"');
     expect(JSON.stringify(playerLog)).not.toContain('"sk1"');
-    expect(playerLog.length).toBe(gmLog.length - 1);
+    /* Players miss the hidden skeleton's arrival and the GM's encounter rosters. */
+    expect(playerLog.length).toBe(gmLog.filter((e) => !e.type.startsWith('encounter.')).length - 1);
   });
 
   it('keeps encounter rosters to the GM', async () => {
@@ -115,7 +116,11 @@ describe('gateway', () => {
       intent: { type: 'encounter.create', name: 'Ambush', monsters: ['g1'] },
     };
     expect((await gm.call('POST', '/api/intents', create)).body.ok).toBe(true);
-    expect((await gm.call('GET', '/api/scenes/1/1')).body.scene.encounters).toMatchObject([{ name: 'Ambush', monsters: ['g1'] }]);
+    /* The seed's Crypt ambush is e1; g1 moves to the new roster (a monster is in at most one). */
+    const rosters = (await gm.call('GET', '/api/scenes/1/1')).body.scene.encounters as { name: string; monsters: string[] }[];
+    expect(rosters.map((e) => e.name)).toEqual(['Crypt ambush', 'Ambush']);
+    expect(rosters[1]!.monsters).toEqual(['g1']);
+    expect(rosters[0]!.monsters).not.toContain('g1');
     expect((await alice.call('GET', '/api/scenes/1/1')).body.scene.encounters).toEqual([]);
     const playerLog = (await alice.call('GET', '/api/scenes/1/1/events?after=0')).body as { type: string }[];
     expect(playerLog.some((e) => e.type.startsWith('encounter.'))).toBe(false);
