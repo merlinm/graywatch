@@ -77,7 +77,8 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
     let next = 0;
     return { accountId, sessionId, actor: (): Actor => ({ accountId, sessionId, intentNo: ++next }) };
   };
-  const gm = await client('Game Master');
+  /* Accounts have no role of their own: Morgan is GM of this campaign only. */
+  const gm = await client('Morgan');
   const alice = await client('Alice');
   const bob = await client('Bob');
 
