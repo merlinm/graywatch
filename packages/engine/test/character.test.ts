@@ -6,6 +6,7 @@ import {
   emptyBuild,
   emptyCharacter,
   liveMaxHp,
+  resourceMax,
   replayCharacter,
   scriptedRng,
   type CampaignContext,
@@ -432,6 +433,32 @@ describe('character stream', () => {
     c.do({ type: 'character.hp', op: 'damage', amount: 18 });
     expect(live().death.dead).toBe(true);
     expect(c.do({ type: 'character.hp', op: 'heal', amount: 1 })).toMatch(/is dead/);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('ticks resources off and back by hand, and rests', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const live = () => c.s.live!;
+    expect(resourceMax(c.s, 'feature:second-wind')).toBe(1);
+    c.do({ type: 'character.resource', resource: 'feature:second-wind', used: 1 });
+    expect(live().usesSpent).toEqual({ 'second-wind': 1 });
+    expect(c.do({ type: 'character.resource', resource: 'feature:second-wind', used: 2 })).toMatch(/from 0 to 1/);
+    expect(c.do({ type: 'character.resource', resource: 'feature:rage', used: 1 })).toMatch(/has no "feature:rage"/);
+    expect(c.do({ type: 'character.resource', resource: 'slot:1', used: 1 })).toMatch(/has no "slot:1"/);
+    expect(c.do({ type: 'character.resource', resource: 'feature:second-wind', used: 1 }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    c.do({ type: 'character.resource', resource: 'hit-dice', used: 1 });
+    expect(live().hitDice).toBe(0);
+
+    c.do({ type: 'character.hp', op: 'damage', amount: 5 });
+    c.do({ type: 'character.rest', kind: 'short' });
+    expect(live()).toMatchObject({ usesSpent: {}, hp: 9, hitDice: 0 });
+    c.do({ type: 'character.rest', kind: 'long' });
+    expect(live()).toMatchObject({ hp: 14, hitDice: 1 });
+    c.do({ type: 'character.hp', op: 'set', amount: 0 });
+    expect(c.do({ type: 'character.rest', kind: 'long' })).toMatch(/at least 1 hit point/);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 

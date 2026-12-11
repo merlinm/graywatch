@@ -47,13 +47,28 @@ export interface CharacterState {
   /** Levels the GM has granted in the current campaign and the player has not yet taken (milestone levelling). */
   levelsGranted: number;
   /** Current vitals plus resources that refresh on rests. Starts at finalize. */
-  live: (Vitals & { hitDice: number }) | null;
+  live: LiveState | null;
   /** The scene the character stands in, if any. */
   sceneId: string | null;
   /** Standing orders that answer reaction prompts without asking; missing = ask. */
   reactionOrders: Partial<Record<ReactionKind, StandingOrder>>;
   version: number;
 }
+
+/** A character's live state: vitals, plus what rests give back. */
+export type LiveState = Vitals & {
+  /** Hit dice left to spend. */
+  hitDice: number;
+  /** Uses spent of each feature with limited uses (Second Wind, Rage), by feature id; missing = none spent. */
+  usesSpent?: Record<string, number>;
+};
+
+/**
+ * A resource ticked off or back by hand: a spell slot level ("slot:3"), a
+ * feature's uses ("feature:second-wind"), or hit dice ("hit-dice"). `used`
+ * is how many are spent afterwards.
+ */
+export type ResourceKey = `slot:${number}` | `feature:${string}` | 'hit-dice';
 
 export type CharacterIntent =
   | { type: 'character.create'; name: string }
@@ -71,7 +86,11 @@ export type CharacterIntent =
   /** GM: grant the next level (milestone levelling). */
   | { type: 'character.grantLevel' }
   /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
-  | { type: 'character.hp'; op: HpOp; amount: number };
+  | { type: 'character.hp'; op: HpOp; amount: number }
+  /** Spell slots, feature uses and hit dice by hand: whatever the engine counted, they can tick them off or back. */
+  | { type: 'character.resource'; resource: ResourceKey; used: number }
+  /** A short rest gives back short-rest features; a long rest gives back hit points, slots, every feature and half the hit dice. */
+  | { type: 'character.rest'; kind: 'short' | 'long' };
 
 /**
  * damage: temporary hit points first, then hit points, with falling and
@@ -102,6 +121,10 @@ export type CharacterEvent =
   | { type: 'character.placed'; sceneId: string }
   | { type: 'character.left'; sceneId: string }
   | { type: 'reactions.set'; orders: Partial<Record<ReactionKind, StandingOrder>> }
+  | { type: 'uses.set'; featureId: string; used: number }
+  | { type: 'hitDice.set'; left: number }
+  /** What the rest gave back, as the values afterwards. */
+  | { type: 'character.rested'; kind: 'short' | 'long'; hp: number; hitDice: number; slotsUsed: number[]; usesSpent: Record<string, number> }
   | LiveEvent;
 
 /**
@@ -214,6 +237,21 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
     case 'reactions.set':
       n.reactionOrders = structuredClone(e.orders);
       break;
+    case 'uses.set':
+      if (n.live) n.live.usesSpent = { ...n.live.usesSpent, [e.featureId]: e.used };
+      break;
+    case 'hitDice.set':
+      if (n.live) n.live.hitDice = e.left;
+      break;
+    case 'character.rested':
+      if (n.live) {
+        if (n.live.hp === 0 && e.hp > 0) n.live.death = freshDeath();
+        n.live.hp = e.hp;
+        n.live.hitDice = e.hitDice;
+        n.live.slotsUsed = [...e.slotsUsed];
+        n.live.usesSpent = { ...e.usesSpent };
+      }
+      break;
     default: {
       const never: never = e;
       throw new Error(`unknown character event ${(never as CharacterEvent).type}`);
@@ -294,6 +332,14 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
   const owner = () => {
     if (s.status === 'new') fail('wrong_status', 'character does not exist');
     if (s.ownerId !== ctx.actor.userId) fail('forbidden', 'not your character');
+  };
+  /* Changes by hand to live state: the owner, or the GM of the character's campaign. */
+  const hand = () => {
+    if (s.status === 'new') fail('wrong_status', 'character does not exist');
+    const c = ctx.campaign;
+    const gm = !!c && !!s.campaign && c.id === s.campaign.id && c.actorRole === 'gm';
+    if (s.ownerId !== ctx.actor.userId && !gm) fail('forbidden', 'only the owner or the GM changes this');
+    if (s.status !== 'active' || !s.live) fail('wrong_status', 'finalize the character first');
   };
   const draft = () => {
     if (s.status !== 'draft') fail('wrong_status', 'only a draft can be changed this way');
@@ -441,12 +487,18 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'level.granted', campaignId: c!.id });
         break;
       }
+      case 'character.resource':
+        hand();
+        spend(s, intent.resource, intent.used, emit);
+        break;
+      case 'character.rest': {
+        hand();
+        if (intent.kind !== 'short' && intent.kind !== 'long') fail('invalid', 'a rest is short or long');
+        rest(s, intent.kind, emit);
+        break;
+      }
       case 'character.hp': {
-        if (s.status === 'new') fail('wrong_status', 'character does not exist');
-        const c = ctx.campaign;
-        const gm = !!c && !!s.campaign && c.id === s.campaign.id && c.actorRole === 'gm';
-        if (s.ownerId !== ctx.actor.userId && !gm) fail('forbidden', 'only the owner or the GM changes hit points');
-        if (s.status !== 'active' || !s.live) fail('wrong_status', 'finalize the character first');
+        hand();
         adjustHp(s, intent.op, intent.amount, emit);
         break;
       }
@@ -458,6 +510,67 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
     throw err;
   }
   return { ok: true, events, state: s };
+}
+
+/** The most of each resource a character has. */
+export function resourceMax(s: Pick<CharacterState, 'sheet'>, key: string): number | null {
+  const sheet = s.sheet;
+  if (!sheet) return null;
+  if (key === 'hit-dice') return sheet.level;
+  const slot = /^slot:(\d)$/.exec(key);
+  if (slot) {
+    const n = sheet.spellcasting?.slots[Number(slot[1])] ?? 0;
+    return Number(slot[1]) > 0 && n > 0 ? n : null;
+  }
+  if (key.startsWith('feature:')) return sheet.features.find((f) => f.id === key.slice(8))?.uses?.max ?? null;
+  return null;
+}
+
+function spend(s: CharacterState, key: ResourceKey, used: number, emit: (e: CharacterEvent) => void) {
+  const max = typeof key === 'string' ? resourceMax(s, key) : null;
+  if (max === null) fail('invalid', `${s.sheet!.name} has no "${String(key).slice(0, 60)}" to spend`);
+  if (!Number.isInteger(used) || used < 0 || used > max!) fail('invalid', `used is a whole number from 0 to ${max}`);
+  const live = s.live!;
+  if (key === 'hit-dice') {
+    if (max! - used === live.hitDice) fail('invalid', 'nothing changes');
+    return emit({ type: 'hitDice.set', left: max! - used });
+  }
+  if (key.startsWith('slot:')) {
+    const level = Number(key.slice(5));
+    const slotsUsed = [...(live.slotsUsed ?? freshSlots())];
+    if (slotsUsed[level] === used) fail('invalid', 'nothing changes');
+    slotsUsed[level] = used;
+    return emit({
+      type: 'vitals.set',
+      targetId: s.id,
+      before: { slotsUsed: [...(live.slotsUsed ?? freshSlots())] },
+      after: { slotsUsed },
+      cause: 'owner',
+      reason: `level ${level} slots: ${max! - used} of ${max} left`,
+    });
+  }
+  const featureId = key.slice(8);
+  if ((live.usesSpent?.[featureId] ?? 0) === used) fail('invalid', 'nothing changes');
+  emit({ type: 'uses.set', featureId, used });
+}
+
+function rest(s: CharacterState, kind: 'short' | 'long', emit: (e: CharacterEvent) => void) {
+  const live = s.live!;
+  const sheet = s.sheet!;
+  if (live.death.dead) fail('invalid', `${sheet.name} is dead`);
+  const usesSpent: Record<string, number> = {};
+  for (const f of sheet.features) {
+    const spent = live.usesSpent?.[f.id] ?? 0;
+    if (!f.uses || !spent) continue;
+    if (kind === 'short' && f.uses.per === 'long') usesSpent[f.id] = spent;
+  }
+  if (kind === 'short') {
+    return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed: [...(live.slotsUsed ?? freshSlots())], usesSpent });
+  }
+  if (live.hp === 0) fail('invalid', 'a long rest needs at least 1 hit point');
+  /* A long rest gives back hit points, every slot and use, and half the character's hit dice (at least one). */
+  const hitDice = Math.min(sheet.level, live.hitDice + Math.max(1, Math.floor(sheet.level / 2)));
+  emit({ type: 'character.rested', kind, hp: liveMaxHp(s), hitDice, slotsUsed: freshSlots(), usesSpent });
 }
 
 /** The events for a change of hit points by hand. */

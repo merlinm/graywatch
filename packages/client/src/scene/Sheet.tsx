@@ -12,10 +12,12 @@ import {
   type Attack,
   type CharacterState,
   type Creature,
+  type ResourceKey,
   type RollMode,
   type SpellDef,
 } from '@graywatch/engine';
 import { useState } from 'react';
+import { Pips } from '../character/Pips';
 import type { Action } from './actions';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -37,9 +39,11 @@ export interface SheetProps {
   submit(intent: object): Promise<boolean>;
   /** Opens the hit point window, for a character this person may change. */
   onHp?(): void;
+  /** Ticks a character's slot, feature use or hit die off or back by hand. */
+  onResource?(resource: ResourceKey, used: number): void;
 }
 
-export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, submit, onHp }: SheetProps) {
+export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, submit, onHp, onResource }: SheetProps) {
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   const sheet = character?.sheet ?? null;
   const t = c.turn;
@@ -181,11 +185,13 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
               <div className="spell-level">
                 {l === 0 ? 'Cantrips' : `Level ${l}`}
                 {l > 0 && (
-                  <span className="pips" aria-label={`${slotsLeft(l)} of ${c.spellcasting?.slots[l] ?? 0} slots left`}>
-                    {Array.from({ length: c.spellcasting?.slots[l] ?? 0 }, (_, i) => (
-                      <i key={i} className={i < slotsLeft(l) ? 'full' : ''} />
-                    ))}
-                  </span>
+                  <Pips
+                    className="pips"
+                    max={c.spellcasting?.slots[l] ?? 0}
+                    used={c.slotsUsed[l] ?? 0}
+                    label={`Level ${l} slots`}
+                    {...(onResource ? { onSet: (u: number) => onResource(`slot:${l}`, u) } : {})}
+                  />
                 )}
               </div>
               <ul className="rows">
@@ -271,8 +277,17 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
           <h3>Features</h3>
           <ul className="features">
             {sheet.features.map((f, i) => (
-              <li key={i} title={'summary' in f ? String((f as { summary?: string }).summary ?? '') : ''}>
+              <li key={i} title={f.summary}>
                 {f.name}
+                {f.uses && (
+                  <Pips
+                    className="pips"
+                    max={f.uses.max}
+                    used={character?.live?.usesSpent?.[f.id] ?? 0}
+                    label={f.name}
+                    {...(onResource ? { onSet: (u: number) => onResource(`feature:${f.id}`, u) } : {})}
+                  />
+                )}
               </li>
             ))}
           </ul>

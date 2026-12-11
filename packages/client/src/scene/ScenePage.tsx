@@ -19,6 +19,7 @@ import {
   type Cell,
   type Creature,
   type MonsterInit,
+  type ResourceKey,
   type SceneIntent,
   type World,
 } from '@graywatch/engine';
@@ -586,7 +587,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       gm={gm}
       onAction={setAction}
       submit={submit}
-      {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live ? { onHp: () => setHpFor(actor.id) } : {})}
+      {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
+        ? {
+            onHp: () => setHpFor(actor.id),
+            onResource: (resource: ResourceKey, used: number) => {
+              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.resource', resource, used }).then((r) => {
+                if (!r.ok) setError(r.message);
+              });
+            },
+          }
+        : {})}
     />
   );
   const hpChar = hpFor ? view.characters[hpFor] : null;

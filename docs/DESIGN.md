@@ -656,6 +656,17 @@ Settled with the project owner (2026-12-11); colours come later.
   from 0 wakes the character. The engine still keeps hit points through
   play; this is the override. The bonus is live state (`maxHpBonus`), added
   to the sheet's maximum wherever the character stands.
+- **Resources by hand**: spell slots, every feature with limited uses
+  (Second Wind, Action Surge, Rage, Ki) and hit dice are rows of marks,
+  filled while left. Clicking a filled mark spends down to it, a hollow one
+  gives back up to it, on the sheet and on the map's sidebar alike, whether
+  the engine plays the feature or the GM does. The intent is
+  `character.resource {resource: 'slot:N' | 'feature:<id>' | 'hit-dice',
+  used}`, for the owner or the GM; spent uses are live state
+  (`usesSpent`). Short and long rest buttons (`character.rest`): a short
+  rest gives back short-rest features; a long rest gives back hit points,
+  slots, every feature and half the hit dice, and needs at least 1 hit
+  point.
 
 ## Map views
 

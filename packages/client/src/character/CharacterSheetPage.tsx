@@ -8,10 +8,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ABILITIES, SRD_CONTENT, spell, type Ability, type CharacterSheet, type SpellDef } from '@graywatch/engine';
-import { ApiError, api, type CharacterView, type Me } from '../api';
+import { ABILITIES, SRD_CONTENT, spell, type Ability, type CharacterIntent, type CharacterSheet, type ResourceKey, type SpellDef } from '@graywatch/engine';
+import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
+import { Pips } from './Pips';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -101,6 +102,30 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
 
 function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
   const [hpOpen, setHpOpen] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  /* Resources and rests by hand: the server checks them, then the sheet reloads. */
+  const act = async (intent: CharacterIntent) => {
+    setNote(null);
+    try {
+      const r = await session.submit(me.accountId, { characterId }, intent);
+      if (!r.ok) setNote(r.message);
+    } catch (err) {
+      setNote((err as Error).message);
+    }
+    reload();
+  };
+  const spend = (resource: ResourceKey, used: number) => act({ type: 'character.resource', resource, used });
+  /* A feature's uses, ticked where the feature is listed as well as under "Features you spend". */
+  const UsesOf = ({ f }: { f: CharacterSheet['features'][number] }) =>
+    f.uses ? (
+      <Pips
+        className="cs-pips cs-inline"
+        max={f.uses.max}
+        used={live?.usesSpent?.[f.id] ?? 0}
+        label={f.name}
+        {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
+      />
+    ) : null;
   const st = view.state;
   const live = st.live;
   const maxHp = sheet.maxHp + (live?.maxHpBonus ?? 0);
@@ -146,6 +171,24 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           <a href={`#/character/${characterId}`}>Edit & level up</a>
           {view.campaign && <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>}
           {scene && <a href={`#/scene/${scene[0]}/${scene[1]}`}>To the table</a>}
+          {live && (
+            <span className="cs-rests">
+              <button type="button" onClick={() => void act({ type: 'character.rest', kind: 'short' })} title="Gives back what a short rest restores">
+                Short rest
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  window.confirm('Take a long rest? Hit points, spell slots and every feature come back, and half your hit dice.') &&
+                  void act({ type: 'character.rest', kind: 'long' })
+                }
+                title="Gives back hit points, spell slots, every feature, and half your hit dice"
+              >
+                Long rest
+              </button>
+            </span>
+          )}
+          {note && <span className="cs-note">{note}</span>}
         </nav>
         <div className="cs-identity">
           <h1>{sheet.name}</h1>
@@ -307,6 +350,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   <li key={f.id}>
                     <div className="cs-row">
                       <b>{f.name}</b>
+                      <UsesOf f={f} />
                       <Tag map={f.automated} />
                     </div>
                     <div className="cs-sub">{f.summary}</div>
@@ -337,33 +381,47 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               <li key={f.id}>
                 <div className="cs-row">
                   <b>{f.name}</b>
+                  <UsesOf f={f} />
                   <Tag map={f.automated} />
                 </div>
                 <div className="cs-sub">{f.summary}</div>
               </li>
             ))}
           </ul>
-          {usable.length > 0 && (
-            <>
-              <h3>Features you spend</h3>
-              <ul className="cs-list">
-                {usable.map((f) => (
-                  <li key={f.id}>
-                    <div className="cs-row">
-                      <b>{f.name}</b>
-                      <span className="cs-uses" title={`${f.uses!.max} per ${f.uses!.per} rest`}>
-                        {Array.from({ length: f.uses!.max }, (_, i) => (
-                          <i key={i} />
-                        ))}
-                        <small>/{f.uses!.per} rest</small>
-                      </span>
-                    </div>
-                    <div className="cs-sub">{f.summary}</div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <h3>Features you spend</h3>
+          <ul className="cs-list">
+            <li>
+              <div className="cs-row">
+                <b>
+                  Hit dice <span className="cs-qty">d{sheet.hitDie}</span>
+                </b>
+                {live && (
+                  <Pips className="cs-pips" max={sheet.level} used={sheet.level - live.hitDice} label="Hit dice" onSet={(n) => void spend('hit-dice', n)} />
+                )}
+              </div>
+              <div className="cs-sub">
+                Spend on a short rest: roll each and add your Constitution modifier to regain hit points. A long rest gives back half.
+              </div>
+            </li>
+            {usable.map((f) => (
+              <li key={f.id}>
+                <div className="cs-row">
+                  <b>{f.name}</b>
+                  <span className="cs-uses">
+                    <Pips
+                      className="cs-pips"
+                      max={f.uses!.max}
+                      used={live?.usesSpent?.[f.id] ?? 0}
+                      label={f.name}
+                      {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
+                    />
+                    <small>/{f.uses!.per} rest</small>
+                  </span>
+                </div>
+                <div className="cs-sub">{f.summary}</div>
+              </li>
+            ))}
+          </ul>
         </Panel>
 
         <Panel title="Spells" className="cs-spells">
@@ -390,11 +448,15 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   {slotLevels.map(([l, n]) => {
                     const used = live?.slotsUsed[l] ?? 0;
                     return (
-                      <span key={l} title={`${n - used} of ${n} ${ordinal(l)}-level slots left`}>
+                      <span key={l}>
                         {ordinal(l)}{' '}
-                        {Array.from({ length: n }, (_, i) => (
-                          <i key={i} className={i < n - used ? 'full' : ''} />
-                        ))}
+                        <Pips
+                          className="cs-pips"
+                          max={n}
+                          used={used}
+                          label={`${ordinal(l)}-level slots`}
+                          {...(live ? { onSet: (u: number) => void spend(`slot:${l}`, u) } : {})}
+                        />
                       </span>
                     );
                   })}
