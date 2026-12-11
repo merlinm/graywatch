@@ -1,0 +1,19 @@
+[
+  { "id": "srd51:weapon:club", "name": "Club", "category": "simple", "kind": "melee", "damage": "1d4", "type": "bludgeoning", "properties": ["light"] },
+  { "id": "srd51:weapon:dagger", "name": "Dagger", "category": "simple", "kind": "melee", "damage": "1d4", "type": "piercing", "properties": ["finesse", "light", "thrown"], "rangeFt": [20, 60] },
+  { "id": "srd51:weapon:mace", "name": "Mace", "category": "simple", "kind": "melee", "damage": "1d6", "type": "bludgeoning", "properties": [] },
+  { "id": "srd51:weapon:quarterstaff", "name": "Quarterstaff", "category": "simple", "kind": "melee", "damage": "1d6", "type": "bludgeoning", "properties": ["versatile"], "versatile": "1d8" },
+  { "id": "srd51:weapon:spear", "name": "Spear", "category": "simple", "kind": "melee", "damage": "1d6", "type": "piercing", "properties": ["thrown", "versatile"], "rangeFt": [20, 60], "versatile": "1d8" },
+  { "id": "srd51:weapon:light-crossbow", "name": "Light crossbow", "category": "simple", "kind": "ranged", "damage": "1d8", "type": "piercing", "properties": ["ammunition", "loading", "two-handed"], "rangeFt": [80, 320] },
+  { "id": "srd51:weapon:shortbow", "name": "Shortbow", "category": "simple", "kind": "ranged", "damage": "1d6", "type": "piercing", "properties": ["ammunition", "two-handed"], "rangeFt": [80, 320] },
+  { "id": "srd51:weapon:battleaxe", "name": "Battleaxe", "category": "martial", "kind": "melee", "damage": "1d8", "type": "slashing", "properties": ["versatile"], "versatile": "1d10" },
+  { "id": "srd51:weapon:greataxe", "name": "Greataxe", "category": "martial", "kind": "melee", "damage": "1d12", "type": "slashing", "properties": ["heavy", "two-handed"] },
+  { "id": "srd51:weapon:greatsword", "name": "Greatsword", "category": "martial", "kind": "melee", "damage": "2d6", "type": "slashing", "properties": ["heavy", "two-handed"] },
+  { "id": "srd51:weapon:longsword", "name": "Longsword", "category": "martial", "kind": "melee", "damage": "1d8", "type": "slashing", "properties": ["versatile"], "versatile": "1d10" },
+  { "id": "srd51:weapon:rapier", "name": "Rapier", "category": "martial", "kind": "melee", "damage": "1d8", "type": "piercing", "properties": ["finesse"] },
+  { "id": "srd51:weapon:scimitar", "name": "Scimitar", "category": "martial", "kind": "melee", "damage": "1d6", "type": "slashing", "properties": ["finesse", "light"] },
+  { "id": "srd51:weapon:shortsword", "name": "Shortsword", "category": "martial", "kind": "melee", "damage": "1d6", "type": "piercing", "properties": ["finesse", "light"] },
+  { "id": "srd51:weapon:warhammer", "name": "Warhammer", "category": "martial", "kind": "melee", "damage": "1d8", "type": "bludgeoning", "properties": ["versatile"], "versatile": "1d10" },
+  { "id": "srd51:weapon:glaive", "name": "Glaive", "category": "martial", "kind": "melee", "damage": "1d10", "type": "slashing", "properties": ["heavy", "reach", "two-handed"] },
+  { "id": "srd51:weapon:longbow", "name": "Longbow", "category": "martial", "kind": "ranged", "damage": "1d8", "type": "piercing", "properties": ["ammunition", "heavy", "two-handed"], "rangeFt": [150, 600] }
+]

@@ -1,0 +1,99 @@
+import { d20Chance, resolveMode, type RollMode } from './dice';
+import { distanceFt, isAlive, isHostile, isIncapacitated } from './grid';
+import { RuleError, type Ability, type Attack, type Combatant, type DamagePart, type DamageRecord, type EncounterState } from './types';
+
+export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
+export const proficiencyBonus = (level: number) => Math.ceil(level / 4) + 1;
+
+export function saveBonus(c: Combatant, ability: Ability): number {
+  return abilityMod(c.abilities[ability]) + (c.saveProfs.includes(ability) ? c.profBonus : 0);
+}
+
+export interface SaveContext {
+  bonus: number;
+  mode: RollMode;
+  autoFail: boolean;
+}
+
+export function saveContext(c: Combatant, ability: Ability): SaveContext {
+  const out = ['paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
+  const autoFail = out && (ability === 'str' || ability === 'dex');
+  const dis = ability === 'dex' && c.conditions.includes('restrained');
+  return { bonus: saveBonus(c, ability), mode: resolveMode(false, dis), autoFail };
+}
+
+export interface AttackContext {
+  attack: Attack;
+  distanceFt: number;
+  mode: RollMode;
+  advantage: string[];
+  disadvantage: string[];
+  /** A hit from within 5 ft against a paralyzed or unconscious target is a critical hit. */
+  autoCrit: boolean;
+  hitChance: number;
+}
+
+/**
+ * Everything about an attack that can be known before rolling. Shared by the
+ * server (to resolve) and the client (to preview odds and highlight targets).
+ * Throws RuleError if the attack is not legal right now, ignoring turn order
+ * and action economy (those are checked by the intent handler).
+ */
+export function attackContext(state: EncounterState, attackerId: string, targetId: string, attackId: string): AttackContext {
+  const a = state.combatants[attackerId];
+  const t = state.combatants[targetId];
+  if (!a || !t) throw new RuleError('unknown_combatant', 'no such combatant');
+  if (a.id === t.id) throw new RuleError('invalid', 'cannot attack yourself');
+  if (!isAlive(t)) throw new RuleError('target_dead', `${t.name} is dead`);
+  if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
+  const attack = a.attacks.find((x) => x.id === attackId);
+  if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${attackId}"`);
+
+  const dist = distanceFt(state.map, a, t);
+  const adv: string[] = [];
+  const dis: string[] = [];
+
+  if (attack.kind === 'melee') {
+    const reach = attack.reachFt ?? 5;
+    if (dist > reach) throw new RuleError('out_of_reach', `${t.name} is ${dist} ft away; reach is ${reach} ft`);
+  } else {
+    const [normal, long] = attack.rangeFt ?? [5, 5];
+    if (dist > long) throw new RuleError('out_of_range', `${t.name} is ${dist} ft away; long range is ${long} ft`);
+    if (dist > normal) dis.push('long range');
+    const adjacentFoe = Object.values(state.combatants).some(
+      (o) => o.id !== a.id && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && distanceFt(state.map, a, o) <= 5,
+    );
+    if (adjacentFoe) dis.push('hostile creature within 5 ft');
+  }
+
+  const has = (c: Combatant, k: string) => c.conditions.includes(k as never);
+  if (has(a, 'blinded')) dis.push('attacker blinded');
+  if (has(a, 'poisoned')) dis.push('attacker poisoned');
+  if (has(a, 'prone')) dis.push('attacker prone');
+  if (has(a, 'restrained')) dis.push('attacker restrained');
+  if (has(a, 'frightened')) dis.push('attacker frightened');
+  if (has(a, 'invisible')) adv.push('attacker unseen');
+
+  if (has(t, 'blinded')) adv.push('target blinded');
+  if (has(t, 'restrained')) adv.push('target restrained');
+  if (has(t, 'stunned')) adv.push('target stunned');
+  if (has(t, 'paralyzed')) adv.push('target paralyzed');
+  if (has(t, 'petrified')) adv.push('target petrified');
+  if (has(t, 'unconscious')) adv.push('target unconscious');
+  if (has(t, 'prone')) (dist <= 5 ? adv : dis).push(dist <= 5 ? 'target prone, within 5 ft' : 'target prone, at range');
+  if (has(t, 'invisible')) dis.push('target unseen');
+  if (t.turn.dodging && !isIncapacitated(t) && !has(a, 'invisible')) dis.push('target dodging');
+
+  const mode = resolveMode(adv.length, dis.length);
+  const autoCrit = dist <= 5 && (has(t, 'paralyzed') || has(t, 'unconscious'));
+  return { attack, distanceFt: dist, mode, advantage: adv, disadvantage: dis, autoCrit, hitChance: d20Chance(attack.toHit, t.ac, mode) };
+}
+
+/** Applies resistance, immunity and vulnerability to already-rolled damage. */
+export function adjustDamage(target: Combatant, part: DamagePart, raw: number): Pick<DamageRecord, 'applied' | 'modifier'> {
+  if (target.immune.includes(part.type)) return { applied: 0, modifier: 'immune' };
+  if (target.resist.includes(part.type) && target.vulnerable.includes(part.type)) return { applied: Math.floor(raw / 2) * 2, modifier: 'none' };
+  if (target.resist.includes(part.type)) return { applied: Math.floor(raw / 2), modifier: 'resisted' };
+  if (target.vulnerable.includes(part.type)) return { applied: raw * 2, modifier: 'vulnerable' };
+  return { applied: raw, modifier: 'none' };
+}

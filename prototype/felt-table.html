@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual tabletop</title>
+<meta name="claude:search" content="A shared virtual tabletop for online role-playing games: a gridded battle map with draggable character and monster tokens, fog of war, a ruler, pings and live cursors for everyone at the table. Includes a dice roller with advantage and keep-highest notation, an initiative tracker, hit points and conditions, and a shared roll and chat log. Works like a VTT or online battle mat, set on a dark green gaming-table felt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game night, atmospheric but the working parts stay crisp
+   IDEA a vinyl battle mat on a felt-topped gaming table, brass dice tray at the side
+   PICTURE the map itself: a lit crypt with tokens mid-encounter fills the screen
+   COLOUR felt green ground, bone ink, brass for dice, ember red for turn, pings and selection
+   TYPE Alegreya SC display + Alegreya Sans
+   LAYOUT laptop: slim top bar, map left, 340px side tray right; phone: bar, map 62svh, tray below */
+:root{color-scheme:dark;--felt:#173b33;--felt2:#0f2b25;--panel:#10251f;--panel2:#0b1c18;--ink:#eef0e4;--mute:#a7bbb1;--line:#2c5248;--brass:#e8b84a;--ember:#ff6a4d;--ok:#6fd08a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--felt2);color:var(--ink);font:15px/1.45 "Alegreya Sans",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{border-color:#4d7a6d}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+button[aria-pressed=true]{background:var(--brass);color:#1d1606;border-color:var(--brass);font-weight:700}
+input,select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 10px;font-size:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:8px max(16px,2vw);background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font:800 26px/1.05 "Alegreya SC",Georgia,serif;margin:0;letter-spacing:-.01em}
+#sceneName{background:none;border:0;border-bottom:1px dashed transparent;border-radius:0;color:var(--mute);font-size:16px;padding:0 2px;min-height:32px;width:14em}
+#sceneName:not([readonly]):hover{border-bottom-color:var(--line)}
+.tools{display:flex;gap:4px;flex-wrap:wrap}
+.tools button{min-width:44px}
+.grow{flex:1}
+#peers{display:flex;align-items:center}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#10140f;border:2px solid var(--panel);margin-left:-6px}
+#status{font-size:13px;color:var(--mute);white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+#view{position:relative;overflow:hidden;touch-action:none;background:radial-gradient(120% 90% at 40% 40%,#1d4a40,var(--felt) 55%,#0c241f);cursor:grab}
+#view.measure,#view.ping,#view.fog{cursor:crosshair}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#mat{position:absolute;inset:0;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 6px #0a1a16}
+#mat img,#mat svg{display:block;width:100%;height:100%}
+.layer{position:absolute;left:0;top:0;pointer-events:none}
+#toks{position:absolute;inset:0}
+.tok{position:absolute;display:grid;place-items:center;touch-action:none;cursor:grab;transition:left .12s,top .12s}
+.tok.drag{transition:none;z-index:5;cursor:grabbing}
+.tok .disc{width:86%;height:86%;border-radius:50%;display:grid;place-items:center;font:800 22px/1 "Alegreya SC",serif;color:#15130e;border:3px solid #f4efe1;box-shadow:0 5px 0 rgba(0,0,0,.35),inset 0 -6px 0 rgba(0,0,0,.18),inset 0 4px 0 rgba(255,255,255,.25)}
+.tok.npc .disc{border-color:#2a1712}
+.tok.hid{opacity:.55}
+.tok.hid .disc{border-style:dashed}
+.tok.sel .disc{outline:3px solid var(--ember);outline-offset:3px}
+.tok.turn::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--brass);animation:pulse 1.6s ease-in-out infinite}
+.tok .hp{position:absolute;bottom:2px;left:14%;right:14%;height:7px;background:#2a0f0b;border-radius:4px;overflow:hidden;border:1px solid #0008}
+.tok .hp i{display:block;height:100%;background:var(--ok)}
+.tok .nm{position:absolute;top:100%;margin-top:4px;white-space:nowrap;font-size:14px;font-weight:700;background:#0b1c18e6;padding:1px 7px;border-radius:6px;pointer-events:none}
+.tok .cd{position:absolute;top:-4px;right:-2px;display:flex;gap:2px}
+.tok .cd b{width:14px;height:14px;border-radius:50%;background:var(--ember);border:2px solid #10251f}
+.cur{position:absolute;pointer-events:none;font-size:13px;font-weight:700;white-space:nowrap;transition:left .08s linear,top .08s linear}
+.cur span{display:inline-block;margin:14px 0 0 10px;padding:1px 6px;border-radius:5px;color:#111}
+.cur svg{position:absolute;left:0;top:0}
+#empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;max-width:300px;text-align:center;display:none}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px}
+#zoom button{width:44px;background:#0b1c18dd}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#2a1712;border:1px solid var(--ember);padding:6px 14px;border-radius:8px;display:none;z-index:9}
+aside{overflow-y:auto;background:var(--panel);border-left:1px solid var(--line)}
+section{padding:14px 16px;border-bottom:1px solid var(--line)}
+h2{font:700 19px/1.1 "Alegreya SC",Georgia,serif;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h2 small{font:500 13px "Alegreya Sans",sans-serif;color:var(--mute);margin-left:auto}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row+.row{margin-top:8px}
+.lbl{font-size:13px;color:var(--mute)}
+.hpbig{font:800 30px/1 "Alegreya SC",serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;border:2px solid transparent}
+.sw[aria-pressed=true]{border-color:var(--ink);background:inherit}
+.chip{min-height:32px;padding:0 9px;font-size:13px;border-radius:16px}
+.chip[aria-pressed=true]{background:var(--ember);border-color:var(--ember);color:#1a0905}
+.dice{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dice button{font:800 16px "Alegreya SC",serif;min-height:46px;background:#2a2210;border-color:#5e4b1d;color:var(--brass)}
+#result{display:flex;align-items:baseline;gap:10px;margin-top:10px;min-height:52px}
+#result b{font:800 46px/1 "Alegreya SC",serif;color:var(--brass);font-variant-numeric:tabular-nums}
+#result b.crit{color:var(--ok)}#result b.fumble{color:var(--ember)}
+#result.spin b{animation:tumble .45s ease-out}
+#result span{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+ol{list-style:none;margin:0;padding:0}
+#init li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 6px;border-radius:8px}
+#init li.now{background:#3a2c0c;box-shadow:inset 3px 0 0 var(--brass)}
+#init input{width:52px;min-height:34px;text-align:right;padding:0 6px}
+#init li button{min-height:34px;padding:0 9px}
+#log{max-height:420px;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:6px}
+#log li{background:var(--panel2);border-radius:8px;padding:7px 10px}
+#log .who{font-weight:700}
+#log .tm{float:right;font-size:13px;color:var(--mute)}
+#log .tot{font:800 20px "Alegreya SC",serif;color:var(--brass)}
+#log s{color:#6f857b}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.gmonly{display:none}
+body.gm .gmonly{display:revert}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:min(420px,92vw)}
+dialog::backdrop{background:#000a}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.5}}
+@keyframes tumble{0%{transform:rotate(-200deg) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.tok.turn::before,#result.spin b{animation:none}.tok,.cur{transition:none}}
+@media(max-width:820px){html,body{height:auto;overflow:visible}body{display:block}main{display:block}#view{height:62svh}aside{border-left:0}h1{font-size:22px}#sceneName{width:10em}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Virtual tabletop</h1>
+  <input id="sceneName" aria-label="Scene name" readonly value="The Sunken Crypt">
+  <div class="tools" role="toolbar" aria-label="Map tools">
+    <button data-tool="move" aria-pressed="true" title="Move tokens, drag the map to pan (V)">Move</button>
+    <button data-tool="measure" aria-pressed="false" title="Measure distance (R)">Ruler</button>
+    <button data-tool="ping" aria-pressed="false" title="Ping a spot for everyone (P)">Ping</button>
+    <button data-tool="fog" aria-pressed="false" class="gmonly" title="Paint fog of war (F)">Fog</button>
+    <button id="gmBtn" class="gmonly">Scene…</button>
+  </div>
+  <span class="grow"></span>
+  <div id="peers" aria-label="People at the table"></div>
+  <span id="status">Solo preview</span>
+</header>
+<main>
+  <div id="view" aria-label="Battle map">
+    <div id="world">
+      <div id="mat"></div>
+      <svg id="grid" class="layer"></svg>
+      <div id="toks"></div>
+      <svg id="fogL" class="layer"></svg>
+      <svg id="fx" class="layer"></svg>
+      <div id="curs" class="layer"></div>
+    </div>
+    <div id="empty">No tokens on the map yet. Add one from the panel at the side.</div>
+    <div id="toast" role="status"></div>
+    <div id="zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zFit" aria-label="Fit map">Fit</button><button id="zIn" aria-label="Zoom in">+</button></div>
+  </div>
+  <aside>
+    <section id="card"></section>
+    <section>
+      <h2>Initiative <small id="round">Round 1</small></h2>
+      <ol id="init"></ol>
+      <div class="row" style="margin-top:10px"><button id="prevT">Back</button><button id="nextT" style="flex:1;background:#3a2c0c;border-color:#6b5420;color:var(--brass);font-weight:700">Next turn</button><button id="clearT">Clear</button></div>
+    </section>
+    <section>
+      <h2>Dice <small id="rollAs"></small></h2>
+      <div class="dice" id="dice"></div>
+      <form class="row" id="exprF" style="margin-top:8px">
+        <input id="expr" aria-label="Dice expression" placeholder="2d6+3, 4d6kh3" style="flex:1;width:0" autocomplete="off">
+        <button>Roll</button>
+      </form>
+      <div class="row" style="margin-top:8px"><button class="chip" id="adv" aria-pressed="false">Advantage</button><button class="chip" id="dis" aria-pressed="false">Disadvantage</button></div>
+      <div id="result" aria-live="polite"></div>
+    </section>
+    <section>
+      <h2>Table log</h2>
+      <form class="row" id="chatF" style="margin-bottom:10px"><input id="chat" aria-label="Message" placeholder="Say something to the table" style="flex:1;width:0" autocomplete="off"><button>Send</button></form>
+      <ol id="log"></ol>
+      <p class="note" id="sampleNote">The party, monsters and log here are sample content to show the table in play.</p>
+    </section>
+  </aside>
+</main>
+<dialog id="gmDlg">
+  <h2>Scene</h2>
+  <div class="row"><span class="lbl" style="width:6em">Grid size</span><input id="gCols" type="number" min="4" max="80" style="width:5em" aria-label="Columns"> × <input id="gRows" type="number" min="4" max="80" style="width:5em" aria-label="Rows"></div>
+  <div class="row"><span class="lbl" style="width:6em">Map image</span><input id="mapFile" type="file" accept="image/*" style="flex:1"></div>
+  <div class="row"><button id="mapFit">Fit rows to image</button><button id="mapClear">Use built-in crypt</button></div>
+  <div class="row"><span class="lbl" style="width:6em">Fog of war</span><button id="fogTog" aria-pressed="false">Fog on</button><button id="fogAll">Hide all</button><button id="fogNone">Reveal all</button></div>
+  <p class="note">With the Fog tool, drag over squares to hide or reveal them. Players only see revealed squares, their own characters and tokens that are not hidden.</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button id="gmClose">Done</button></div>
+</dialog>
+<script>
+{
+const C=64;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return 1+a[0]%n};
+const COLORS=['#e5533d','#f2a33a','#e9d04f','#6fd08a','#3fb0c9','#5d84ea','#a77be8','#e06fb2','#e8e1d2','#8b8f98'];
+const CONDS=['Prone','Poisoned','Stunned','Blinded','Frightened','Restrained','Concentrating','Blessed','Invisible','Unconscious'];
+const DEF_SCENE={name:'The Sunken Crypt',cols:24,rows:16,mapId:'',fogOn:false,fog:''};
+const S={scene:{...DEF_SCENE},tokens:{},log:[],turns:{order:[],turn:0,round:1},sel:null,tool:'move',gm:true,me:null};
+const names={};
+let db=null,room=null,user=null,assets=null;
+const V={x:0,y:0,z:1};
+const view=$('#view'),world=$('#world');
+
+/* sample table, used only when there is no shared store (solo preview) */
+const SAMPLE=[
+ {id:'brannoc',name:'Brannoc',kind:'pc',color:'#5d84ea',x:5,y:3,size:1,hp:38,max:44,ib:1,conds:[]},
+ {id:'isolde',name:'Isolde',kind:'pc',color:'#a77be8',x:3,y:4,size:1,hp:17,max:22,ib:3,conds:['Concentrating']},
+ {id:'pip',name:'Pip',kind:'pc',color:'#6fd08a',x:9,y:4,size:1,hp:24,max:27,ib:4,conds:[]},
+ {id:'maren',name:'Sister Maren',kind:'pc',color:'#e9d04f',x:4,y:2,size:1,hp:31,max:31,ib:0,conds:['Blessed']},
+ {id:'ghoul1',name:'Ghoul',kind:'npc',color:'#8b8f98',x:13,y:3,size:1,hp:9,max:22,ib:2,conds:['Prone']},
+ {id:'ghoul2',name:'Ghoul',kind:'npc',color:'#8b8f98',x:15,y:5,size:1,hp:22,max:22,ib:2,conds:[]},
+ {id:'wight',name:'Crypt Wight',kind:'npc',color:'#e5533d',x:18,y:2,size:1,hp:45,max:45,ib:2,conds:[],hidden:true},
+ {id:'ooze',name:'Grey Ooze',kind:'npc',color:'#3fb0c9',x:16,y:11,size:2,hp:22,max:22,ib:-2,conds:[]}];
+const T0=Date.now();
+const SAMPLE_LOG=[
+ {id:'l1',t:T0-540000,kind:'chat',as:'GM',text:'The stair ends in black water. Something scrapes beyond the arch.'},
+ {id:'l2',t:T0-420000,kind:'roll',as:'Pip',expr:'1d20+4',total:21,parts:[{sg:1,s:20,r:[17],k:[0]},{sg:1,n:4}]},
+ {id:'l3',t:T0-300000,kind:'roll',as:'Brannoc',expr:'1d8+3',total:10,parts:[{sg:1,s:8,r:[7],k:[0]},{sg:1,n:3}]},
+ {id:'l4',t:T0-180000,kind:'roll',as:'Ghoul',expr:'2d20kh1+4',total:12,parts:[{sg:1,s:20,r:[3,8],k:[1]},{sg:1,n:4}]},
+ {id:'l5',t:T0-60000,kind:'chat',as:'Isolde',text:'Holding the light on the arch. Nobody step in the water.'}];
+const SAMPLE_TURNS={order:[{id:'pip',name:'Pip',init:21},{id:'ghoul1',name:'Ghoul',init:16},{id:'brannoc',name:'Brannoc',init:14},{id:'isolde',name:'Isolde',init:12},{id:'ghoul2',name:'Ghoul',init:9},{id:'maren',name:'Sister Maren',init:6}],turn:2,round:3};
+
+/* ---------- built-in crypt map ---------- */
+function crypt(cols,rows){
+  let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+  const W=cols*C,H=rows*C;
+  const rooms=[[2,1,8,6],[12,1,9,6],[2,9,7,6],[12,9,10,6]],halls=[[9,3,4,2],[5,7,2,2],[16,7,2,2],[8,11,5,2]];
+  const inb=a=>a[0]+a[2]<=cols&&a[1]+a[3]<=rows;
+  const areas=[...rooms,...halls].filter(inb);
+  let floor='';
+  for(const [x,y,w,h] of areas)for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++){const v=Math.floor(r()*26);floor+=`<rect x="${i*C+1}" y="${j*C+1}" width="${C-2}" height="${C-2}" rx="5" fill="rgb(${150+v},${132+v},${104+v})"/>`;if(r()<.25)floor+=`<path d="M${i*C+8+r()*30} ${j*C+10+r()*20}l${10+r()*18} ${4+r()*14}" stroke="#7d6a4d" stroke-width="2" fill="none"/>`}
+  const walls=areas.map(([x,y,w,h])=>`<rect x="${x*C-7}" y="${y*C-7}" width="${w*C+14}" height="${h*C+14}" rx="4"/>`).join('');
+  const pillar=(cx,cy)=>`<g transform="translate(${cx*C} ${cy*C})"><ellipse cx="6" cy="10" rx="22" ry="18" fill="#0005"/><circle r="20" fill="#5f574c"/><circle r="20" fill="url(#pl)"/><circle r="13" fill="none" stroke="#8d8373" stroke-width="3"/></g>`;
+  let props='';
+  if(inb(rooms[1]))props+=[[14,3],[19,3],[14,5],[19,5]].map(p=>pillar(...p)).join('')+`<g transform="translate(${16.5*C} ${2*C})"><rect x="-56" y="-10" width="112" height="48" rx="6" fill="#3f3830"/><rect x="-56" y="-10" width="112" height="40" rx="6" fill="#6e6355"/><path d="M-40 6h80" stroke="#9a8d78" stroke-width="3"/></g>`;
+  if(inb(rooms[3]))props+=`<ellipse cx="${19*C}" cy="${12.2*C}" rx="${2.4*C}" ry="${1.7*C}" fill="#0c2f3a"/><ellipse cx="${19*C}" cy="${12*C}" rx="${2.3*C}" ry="${1.5*C}" fill="url(#wt)"/>`;
+  if(inb(rooms[2]))props+=[[3.5,10.5],[4.5,10.5],[3.5,11.6]].map(([x,y])=>`<g transform="translate(${x*C} ${y*C})"><rect x="-24" y="-20" width="48" height="44" fill="#3d2a17"/><rect x="-24" y="-24" width="48" height="42" fill="#7a5530"/><path d="M-24-24l48 42M24-24l-48 42" stroke="#5a3d20" stroke-width="4"/></g>`).join('');
+  if(inb(rooms[0]))props+=`<g transform="translate(${8.5*C} ${1.6*C})"><circle r="40" fill="url(#gl)"/><circle r="11" fill="#2b2622"/><circle r="6" fill="#ffb347"/></g><g transform="translate(${2.6*C} ${6.3*C})"><circle r="40" fill="url(#gl)"/><circle r="11" fill="#2b2622"/><circle r="6" fill="#ffb347"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><radialGradient id="pl" cx=".35" cy=".3"><stop offset="0" stop-color="#b3a892" stop-opacity=".8"/><stop offset="1" stop-color="#b3a892" stop-opacity="0"/></radialGradient><linearGradient id="wt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f8ea3"/><stop offset="1" stop-color="#114a5a"/></linearGradient><radialGradient id="gl"><stop offset="0" stop-color="#ffb347" stop-opacity=".55"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs><rect width="${W}" height="${H}" fill="#1f1b18"/><g fill="#38312b">${walls}</g>${floor}${props}</svg>`;
+}
+
+/* ---------- view ---------- */
+function applyView(){world.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`}
+function fit(){const W=S.scene.cols*C,H=S.scene.rows*C,r=view.getBoundingClientRect();V.z=Math.max(.2,Math.min(2,Math.min((r.width-40)/W,(r.height-40)/H)));V.x=(r.width-W*V.z)/2;V.y=(r.height-H*V.z)/2;applyView()}
+function zoomAt(f,cx,cy){const nz=Math.max(.2,Math.min(3,V.z*f));V.x=cx-(cx-V.x)*nz/V.z;V.y=cy-(cy-V.y)*nz/V.z;V.z=nz;applyView()}
+function toWorld(e){const r=view.getBoundingClientRect();return{x:(e.clientX-r.left-V.x)/V.z,y:(e.clientY-r.top-V.y)/V.z}}
+
+function renderMap(){
+  const {cols,rows,mapId}=S.scene,W=cols*C,H=rows*C;
+  world.style.width=W+'px';world.style.height=H+'px';
+  const mat=$('#mat');
+  if(mapId){mat.innerHTML='';const im=new Image();im.src='/_blob/'+encodeURIComponent(mapId);im.alt='Map';im.style.objectFit='fill';mat.appendChild(im)}
+  else mat.innerHTML=crypt(cols,rows);
+  for(const id of ['grid','fogL','fx']){const s=document.getElementById(id);s.setAttribute('width',W);s.setAttribute('height',H);s.setAttribute('viewBox',`0 0 ${W} ${H}`)}
+  $('#grid').innerHTML=`<defs><pattern id="gp" width="${C}" height="${C}" patternUnits="userSpaceOnUse"><path d="M${C} 0H0V${C}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.5"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#gp)"/>`;
+  const sn=$('#sceneName');if(document.activeElement!==sn)sn.value=S.scene.name||'';
+  renderFog();
+}
+const fogStr=()=>{const n=S.scene.cols*S.scene.rows;let f=S.scene.fog||'';return f.length===n?f:f.padEnd(n,'0').slice(0,n)};
+const fogged=(x,y)=>S.scene.fogOn&&fogStr()[y*S.scene.cols+x]==='1';
+function renderFog(){
+  const g=$('#fogL');if(!S.scene.fogOn){g.innerHTML='';return}
+  const f=fogStr(),cols=S.scene.cols;let d='';
+  for(let i=0;i<f.length;i++)if(f[i]==='1')d+=`M${(i%cols)*C} ${Math.floor(i/cols)*C}h${C}v${C}h-${C}z`;
+  g.innerHTML=S.gm?`<path d="${d}" fill="#06120f" fill-opacity=".55" stroke="#06120f" stroke-opacity=".4"/>`:`<path d="${d}" fill="#0a1714" stroke="#0a1714" stroke-width="1"/>`;
+}
+
+function visible(t){if(S.gm)return true;if(t.hidden)return false;if(t.kind!=='pc'&&fogged(t.x,t.y))return false;return true}
+function renderTokens(){
+  const box=$('#toks'),list=Object.values(S.tokens),cur=S.turns.order[S.turns.turn]?.id;
+  const seen=new Set();
+  for(const t of list){
+    if(!visible(t))continue;seen.add(t.id);
+    let el=box.querySelector(`[data-id="${CSS.escape(t.id)}"]`);
+    if(!el){el=document.createElement('div');el.dataset.id=t.id;el.innerHTML='<div class="disc"></div><div class="hp"><i></i></div><div class="cd"></div><div class="nm"></div>';box.appendChild(el)}
+    const sz=(t.size||1)*C;
+    el.className='tok '+(t.kind||'pc')+(t.hidden?' hid':'')+(S.sel===t.id?' sel':'')+(cur===t.id?' turn':'')+(dragging?.id===t.id?' drag':'');
+    el.style.width=el.style.height=sz+'px';
+    if(dragging?.id!==t.id){el.style.left=t.x*C+'px';el.style.top=t.y*C+'px'}
+    const d=el.firstChild;d.style.background=t.color||'#ccc';d.style.fontSize=Math.round(sz*.32)+'px';
+    d.textContent=String(t.name||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const pc=t.max?Math.max(0,Math.min(1,t.hp/t.max)):1;
+    const bar=el.querySelector('.hp i');bar.style.width=pc*100+'%';bar.style.background=pc>.5?'#6fd08a':pc>.25?'#e8b84a':'#ff6a4d';
+    el.querySelector('.hp').style.display=(t.kind==='pc'||S.gm)?'':'none';
+    el.querySelector('.cd').innerHTML=(t.conds||[]).slice(0,4).map(()=>'<b></b>').join('');
+    el.querySelector('.nm').textContent=t.name||'';
+    el.querySelector('.nm').style.display=S.sel===t.id||cur===t.id?'':'none';
+    el.title=(t.name||'')+((t.conds||[]).length?' · '+t.conds.join(', '):'');
+  }
+  for(const el of [...box.children])if(!seen.has(el.dataset.id))el.remove();
+  $('#empty').style.display=list.length?'none':'block';
+}
+
+/* ---------- side panel ---------- */
+function renderCard(force){
+  const card=$('#card');
+  if(!force&&card.contains(document.activeElement))return;
+  const t=S.tokens[S.sel];
+  if(!t){
+    card.innerHTML=`<h2>Tokens <small>Select one on the map</small></h2>
+    <form class="row" id="addF"><input id="newName" placeholder="Name" aria-label="New token name" style="flex:1;width:0" required maxlength="40">
+    <select id="newKind" aria-label="Token type"><option value="pc">Character</option><option value="npc">Monster</option></select><button>Add</button></form>
+    <p class="note">Drag tokens to move them. Arrow keys nudge the selected token. Hold Space, or drag empty map, to pan.</p>`;
+    $('#addF').onsubmit=e=>{e.preventDefault();addToken($('#newName').value.trim(),$('#newKind').value)};
+    return;
+  }
+  card.innerHTML=`<h2><input id="tName" aria-label="Token name" value="${esc(t.name)}" maxlength="40" style="flex:1;font:700 19px 'Alegreya SC',serif;background:none;border-color:transparent;padding:0 4px"><button id="tClose" aria-label="Deselect">×</button></h2>
+  <div class="row"><span class="hpbig" id="tHp">${esc(t.hp)} / ${esc(t.max)}</span><span class="lbl">hit points</span></div>
+  <div class="row"><input id="tAmt" type="number" min="0" value="5" aria-label="Amount" style="width:4.5em"><button id="tDmg" style="color:var(--ember)">Damage</button><button id="tHeal" style="color:var(--ok)">Heal</button><input id="tMax" type="number" min="1" value="${esc(t.max)}" aria-label="Max hit points" title="Max HP" style="width:4.5em"></div>
+  <div class="row">${COLORS.map(c=>`<button class="sw" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${c===t.color}" style="background:${c}"></button>`).join('')}</div>
+  <div class="row">${CONDS.map(c=>`<button class="chip" data-cond="${c}" aria-pressed="${(t.conds||[]).includes(c)}">${c}</button>`).join('')}</div>
+  <div class="row"><label class="lbl" for="tSize">Size</label><select id="tSize">${[1,2,3,4].map(n=>`<option value="${n}" ${n==(t.size||1)?'selected':''}>${['Medium','Large','Huge','Gargantuan'][n-1]}</option>`).join('')}</select>
+  <label class="lbl" for="tIb">Init +</label><input id="tIb" type="number" value="${esc(t.ib||0)}" style="width:4em"></div>
+  <div class="row"><button id="tInit">Roll initiative</button><button id="tHide" class="gmonly" aria-pressed="${!!t.hidden}">Hidden from players</button><button id="tDel" style="margin-left:auto">Remove</button></div>`;
+  const upd=p=>{Object.assign(t,p);saveTok(t);renderTokens()};
+  $('#tName').onchange=e=>upd({name:e.target.value.trim()||'Unnamed'});
+  $('#tClose').onclick=()=>select(null);
+  const hp=d=>{const a=Math.abs(+$('#tAmt').value||0);upd({hp:Math.max(0,Math.min(t.max,t.hp+d*a))});$('#tHp').textContent=`${t.hp} / ${t.max}`};
+  $('#tDmg').onclick=()=>hp(-1);$('#tHeal').onclick=()=>hp(1);
+  $('#tMax').onchange=e=>{const m=Math.max(1,+e.target.value||1);upd({max:m,hp:Math.min(t.hp,m)});$('#tHp').textContent=`${t.hp} / ${t.max}`};
+  card.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{upd({color:b.dataset.c});renderCard(true)});
+  card.querySelectorAll('[data-cond]').forEach(b=>b.onclick=()=>{const c=b.dataset.cond,s=new Set(t.conds||[]);s.has(c)?s.delete(c):s.add(c);upd({conds:[...s]});b.setAttribute('aria-pressed',s.has(c))});
+  $('#tSize').onchange=e=>upd({size:+e.target.value});
+  $('#tIb').onchange=e=>upd({ib:+e.target.value||0});
+  $('#tHide').onclick=()=>{upd({hidden:!t.hidden});renderCard(true)};
+  $('#tDel').onclick=()=>{delete S.tokens[t.id];put('tokens/'+t.id,null);dropInit(t.id);select(null);renderTokens()};
+  $('#tInit').onclick=()=>{const r=doRoll(`1d20${t.ib>=0?'+':''}${t.ib||0}`,t.name);if(r)addInit(t,r.total)};
+  $('#rollAs').textContent='as '+t.name;
+}
+function select(id){S.sel=id;$('#rollAs').textContent=id&&S.tokens[id]?'as '+S.tokens[id].name:'';renderCard(true);renderTokens();room?.presence({sel:id||null})}
+function addToken(name,kind){
+  if(!name)return;
+  const r=view.getBoundingClientRect(),c=toWorld({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
+  const t={id:uid(),name,kind,color:kind==='pc'?COLORS[5]:COLORS[9],x:Math.max(0,Math.min(S.scene.cols-1,Math.floor(c.x/C))),y:Math.max(0,Math.min(S.scene.rows-1,Math.floor(c.y/C))),size:1,hp:10,max:10,ib:0,conds:[],hidden:kind==='npc'&&S.gm&&S.scene.fogOn};
+  S.tokens[t.id]=t;saveTok(t);select(t.id);
+}
+
+function renderInit(){
+  const o=S.turns.order,ol=$('#init');
+  $('#round').textContent='Round '+(S.turns.round||1);
+  if(ol.contains(document.activeElement))return;
+  ol.innerHTML=o.length?o.map((e,i)=>`<li class="${i===S.turns.turn?'now':''}"><input type="number" value="${esc(e.init)}" data-i="${i}" aria-label="Initiative for ${esc(e.name)}"><span>${esc(e.name)}</span><button data-x="${i}" aria-label="Remove ${esc(e.name)}">×</button></li>`).join(''):'<li class="note" style="display:block">Select a token and press Roll initiative.</li>';
+  ol.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{o[+inp.dataset.i].init=+inp.value||0;sortInit();saveTurns()});
+  ol.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const i=+b.dataset.x;o.splice(i,1);if(S.turns.turn>=o.length)S.turns.turn=0;saveTurns()});
+}
+function sortInit(){const cur=S.turns.order[S.turns.turn];S.turns.order.sort((a,b)=>b.init-a.init);S.turns.turn=Math.max(0,S.turns.order.indexOf(cur))}
+function addInit(t,v){const o=S.turns.order,ex=o.find(e=>e.id===t.id);if(ex)ex.init=v;else o.push({id:t.id,name:t.name,init:v});sortInit();saveTurns()}
+function dropInit(id){const o=S.turns.order,i=o.findIndex(e=>e.id===id);if(i<0)return;o.splice(i,1);if(S.turns.turn>=o.length)S.turns.turn=0;saveTurns()}
+function step(d){const n=S.turns.order.length;if(!n)return;let t=S.turns.turn+d;if(t>=n){t=0;S.turns.round=(S.turns.round||1)+1}if(t<0){t=n-1;S.turns.round=Math.max(1,(S.turns.round||1)-1)}S.turns.turn=t;saveTurns()}
+$('#nextT').onclick=()=>step(1);$('#prevT').onclick=()=>step(-1);
+$('#clearT').onclick=()=>{S.turns={order:[],turn:0,round:1};saveTurns()};
+function saveTurns(){put('turns/main',S.turns);renderInit();renderTokens()}
+
+/* ---------- dice ---------- */
+function parse(expr){
+  const e=expr.replace(/\s+/g,'').toLowerCase();if(!e||e.length>60)return null;
+  const re=/([+-])?(?:(\d*)d(\d+|%)(?:k([hl])(\d+))?|(\d+))/y;let pos=0,total=0;const parts=[];
+  while(pos<e.length){re.lastIndex=pos;const m=re.exec(e);if(!m)return null;pos=re.lastIndex;
+    if(parts.length&&!m[1])return null;const sg=m[1]==='-'?-1:1;
+    if(m[6]!==undefined){const n=Math.min(+m[6],9999);total+=sg*n;parts.push({sg,n});continue}
+    const cnt=+(m[2]||1),s=m[3]==='%'?100:+m[3];if(!cnt||cnt>100||!s||s>1000)return null;
+    const r=Array.from({length:cnt},()=>rnd(s));let k=r.map((_,i)=>i);
+    if(m[4]){const n=Math.min(+m[5],cnt);k=k.sort((a,b)=>m[4]==='h'?r[b]-r[a]:r[a]-r[b]).slice(0,n)}
+    total+=sg*k.reduce((a,i)=>a+r[i],0);parts.push({sg,s,r,k});}
+  return{expr:e,total,parts};
+}
+const fmtParts=ps=>ps.map((p,i)=>{const sg=p.sg<0?'− ':i?'+ ':'';if(p.n!==undefined)return sg+esc(p.n);return sg+`d${esc(p.s)} [`+(p.r||[]).map((v,j)=>(p.k||[]).includes(j)?`<b>${esc(v)}</b>`:`<s>${esc(v)}</s>`).join(' ')+']'}).join(' ');
+function natural(r){const d=r.parts.find(p=>p.s===20);if(!d||r.parts.filter(p=>p.s).length!==1)return'';const v=d.r[d.k[0]];return v===20?'crit':v===1?'fumble':''}
+function doRoll(expr,as){
+  const r=parse(expr);if(!r){toast('Try something like 2d6+3 or 4d6kh3');return null}
+  const nat=natural(r),res=$('#result');
+  res.className='';void res.offsetWidth;res.className='spin';
+  res.innerHTML=`<b class="${nat}">${r.total}</b><span>${esc(r.expr)} · ${fmtParts(r.parts)}${nat==='crit'?' · natural 20':nat==='fumble'?' · natural 1':''}</span>`;
+  logAdd({kind:'roll',as:as||(S.tokens[S.sel]?.name)||'',expr:r.expr,total:r.total,parts:r.parts.map(p=>p.n!==undefined?{sg:p.sg,n:p.n}:{sg:p.sg,s:p.s,r:p.r,k:p.k})});
+  return r;
+}
+$('#dice').innerHTML=[4,6,8,10,12,20,100].map(s=>`<button data-s="${s}">d${s}</button>`).join('')+'<button data-s="2d6">2d6</button>';
+$('#dice').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset.s;
+  let ex=s.includes('d')?s:'1d'+s;
+  if(s==='20'){if($('#adv').getAttribute('aria-pressed')==='true')ex='2d20kh1';else if($('#dis').getAttribute('aria-pressed')==='true')ex='2d20kl1'}
+  const mod=$('#expr').value.trim();if(/^[+-]\d+$/.test(mod))ex+=mod;doRoll(ex)};
+$('#exprF').onsubmit=e=>{e.preventDefault();const v=$('#expr').value.trim();if(/^[+-]?\d+$/.test(v)){doRoll('1d20'+(/^[+-]/.test(v)?v:'+'+v));return}doRoll(v)};
+for(const [a,b] of [['#adv','#dis'],['#dis','#adv']])$(a).onclick=()=>{const on=$(a).getAttribute('aria-pressed')!=='true';$(a).setAttribute('aria-pressed',on);if(on)$(b).setAttribute('aria-pressed',false)};
+$('#chatF').onsubmit=e=>{e.preventDefault();const v=$('#chat').value.trim();if(!v)return;logAdd({kind:'chat',as:'',text:v.slice(0,500)});$('#chat').value=''};
+
+function logAdd(e){e.id=uid();e.t=Date.now();e.by=S.me;S.log.unshift(e);S.log=S.log.slice(0,80);renderLog();put('log/'+e.id,e)}
+function whoName(e){if(e.as)return e.as;if(e.by&&e.by===S.me)return'You';return names[e.by]||(db?'Someone':'You')}
+function renderLog(){
+  const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  $('#log').innerHTML=S.log.map(e=>`<li><span class="tm">${esc(tm(e.t))}</span><span class="who">${esc(whoName(e))}</span> `+(e.kind==='roll'?`rolled ${esc(e.expr)} → <span class="tot">${esc(e.total)}</span><br><span class="lbl">${fmtParts(e.parts||[])}</span>`:esc(e.text))+'</li>').join('');
+  const ids=[...new Set(S.log.map(e=>e.by).filter(b=>b&&!(b in names)))];if(ids.length)resolve(ids);
+}
+async function resolve(ids){if(!user)return;try{const ps=await user.profiles(ids);for(const id of ids)names[id]=ps?.[id]?.name||'Someone';renderLog();renderPeers()}catch{}}
+
+/* ---------- pointer: drag, pan, measure, ping, fog ---------- */
+let dragging=null,pan=null,ruler=null,fogPaint=null,space=false;const pts=new Map();let pinch=null;
+let lastEmit=0;
+view.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#zoom'))return;
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){dragging=null;ruler=null;fogPaint=null;const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)};return}
+  view.setPointerCapture(e.pointerId);
+  const w=toWorld(e),tokEl=e.target.closest('.tok');
+  if(space||e.button===1||e.button===2){pan={x:e.clientX-V.x,y:e.clientY-V.y};return}
+  if(S.tool==='move'&&tokEl){const t=S.tokens[tokEl.dataset.id];if(!t)return;if(S.sel!==t.id)select(t.id);dragging={id:t.id,el:tokEl,dx:w.x-t.x*C,dy:w.y-t.y*C,moved:false};tokEl.classList.add('drag');return}
+  if(S.tool==='measure'){ruler={a:w,b:w};drawFx();return}
+  if(S.tool==='ping'){ping(w,true);return}
+  if(S.tool==='fog'&&S.gm){const cx=Math.floor(w.x/C),cy=Math.floor(w.y/C);if(!inGrid(cx,cy))return;const f=fogStr().split('');const val=f[cy*S.scene.cols+cx]==='1'?'0':'1';fogPaint={f,val};paintFog(cx,cy);return}
+  if(S.sel)select(null);
+  pan={x:e.clientX-V.x,y:e.clientY-V.y};
+});
+view.addEventListener('pointermove',e=>{
+  const w=toWorld(e);
+  if(room&&Date.now()-lastEmit>40){room.presence({cursor:{x:Math.round(w.x),y:Math.round(w.y)}});}
+  if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=view.getBoundingClientRect();zoomAt(d/pinch.d,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);pinch.d=d;return}
+  if(pan){V.x=e.clientX-pan.x;V.y=e.clientY-pan.y;applyView();return}
+  if(dragging){dragging.moved=true;const x=w.x-dragging.dx,y=w.y-dragging.dy;dragging.el.style.left=x+'px';dragging.el.style.top=y+'px';
+    if(room&&Date.now()-lastEmit>60){lastEmit=Date.now();room.emit('drag',{id:dragging.id,x:Math.round(x),y:Math.round(y)}).catch(()=>{})}return}
+  if(ruler){ruler.b=w;drawFx();room?.presence({ruler:{a:[ruler.a.x|0,ruler.a.y|0],b:[w.x|0,w.y|0]}});return}
+  if(fogPaint)paintFog(Math.floor(w.x/C),Math.floor(w.y/C));
+});
+const end=e=>{
+  pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+  if(dragging){const t=S.tokens[dragging.id],w=toWorld(e);
+    if(t&&dragging.moved){const sz=t.size||1;t.x=Math.max(0,Math.min(S.scene.cols-sz,Math.round((w.x-dragging.dx)/C)));t.y=Math.max(0,Math.min(S.scene.rows-sz,Math.round((w.y-dragging.dy)/C)));saveTok(t)}
+    dragging=null;renderTokens()}
+  if(ruler){ruler=null;drawFx();room?.presence({ruler:null})}
+  if(fogPaint){S.scene.fog=fogPaint.f.join('');fogPaint=null;put('scene/main',S.scene)}
+  pan=null;
+};
+view.addEventListener('pointerup',end);view.addEventListener('pointercancel',end);
+view.addEventListener('pointerleave',()=>room?.presence({cursor:null}));
+view.addEventListener('contextmenu',e=>e.preventDefault());
+view.addEventListener('dblclick',e=>{if(S.tool==='move'&&!e.target.closest('.tok,#zoom'))ping(toWorld(e),true)});
+view.addEventListener('wheel',e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const inGrid=(x,y)=>x>=0&&y>=0&&x<S.scene.cols&&y<S.scene.rows;
+function paintFog(x,y){if(!inGrid(x,y))return;const i=y*S.scene.cols+x;if(fogPaint.f[i]===fogPaint.val)return;fogPaint.f[i]=fogPaint.val;S.scene.fog=fogPaint.f.join('');renderFog()}
+
+$('#zIn').onclick=()=>{const r=view.getBoundingClientRect();zoomAt(1.25,r.width/2,r.height/2)};
+$('#zOut').onclick=()=>{const r=view.getBoundingClientRect();zoomAt(.8,r.width/2,r.height/2)};
+$('#zFit').onclick=fit;
+
+const others={};
+function drawFx(){
+  const segs=[];if(ruler)segs.push({a:[ruler.a.x,ruler.a.y],b:[ruler.b.x,ruler.b.y],c:'#e8b84a'});
+  for(const p of room?.peers()||[])if(!p.sameTab&&p.presence?.ruler?.a)segs.push({...p.presence.ruler,c:'#ff6a4d'});
+  $('#fx').innerHTML=segs.map(({a,b,c})=>{const sq=Math.max(Math.abs(Math.floor(b[0]/C)-Math.floor(a[0]/C)),Math.abs(Math.floor(b[1]/C)-Math.floor(a[1]/C)));
+    return `<line x1="${+a[0]}" y1="${+a[1]}" x2="${+b[0]}" y2="${+b[1]}" stroke="${c}" stroke-width="5" stroke-dasharray="14 8" stroke-linecap="round"/><circle cx="${+a[0]}" cy="${+a[1]}" r="8" fill="${c}"/><g transform="translate(${+b[0]+14} ${+b[1]-14})"><rect x="0" y="-26" width="104" height="34" rx="8" fill="#10251f" stroke="${c}"/><text x="52" y="-3" fill="#eef0e4" font-size="20" font-weight="700" text-anchor="middle" font-family="Alegreya Sans,sans-serif">${sq*5} ft · ${sq} sq</text></g>`}).join('')+[...document.querySelectorAll('.pingtmp')].map(n=>n.outerHTML).join('');
+}
+function ping(w,mine){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.innerHTML=`<circle cx="${+w.x}" cy="${+w.y}" r="10" fill="none" stroke="#ff6a4d" stroke-width="6"><animate attributeName="r" from="10" to="90" dur="1.2s" repeatCount="2"/><animate attributeName="opacity" from="1" to="0" dur="1.2s" repeatCount="2"/></circle><circle cx="${+w.x}" cy="${+w.y}" r="9" fill="#ff6a4d"/>`;
+  $('#fx').appendChild(g);setTimeout(()=>g.remove(),2500);
+  if(mine&&room)room.emit('ping',{x:Math.round(w.x),y:Math.round(w.y)}).catch(()=>{});
+}
+
+/* tools + keys */
+function setTool(t){if(t==='fog'&&!S.gm)return;S.tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));view.className=t}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,textarea,dialog'))return;
+  if(e.code==='Space'){space=true;e.preventDefault();return}
+  const k={v:'move',r:'measure',p:'ping',f:'fog'}[e.key.toLowerCase()];if(k&&!e.metaKey&&!e.ctrlKey){setTool(k);return}
+  const t=S.tokens[S.sel];const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(t&&mv){e.preventDefault();const sz=t.size||1;t.x=Math.max(0,Math.min(S.scene.cols-sz,t.x+mv[0]));t.y=Math.max(0,Math.min(S.scene.rows-sz,t.y+mv[1]));saveTok(t);renderTokens()}
+  if(e.key==='Escape')select(null);
+});
+addEventListener('keyup',e=>{if(e.code==='Space')space=false});
+
+/* scene dialog (GM) */
+const dlg=$('#gmDlg');
+$('#gmBtn').onclick=()=>{$('#gCols').value=S.scene.cols;$('#gRows').value=S.scene.rows;$('#fogTog').setAttribute('aria-pressed',!!S.scene.fogOn);$('#mapFile').disabled=!assets;dlg.showModal()};
+$('#gmClose').onclick=()=>dlg.close();
+const saveScene=()=>{renderMap();renderTokens();put('scene/main',S.scene)};
+$('#gCols').onchange=$('#gRows').onchange=()=>{S.scene.cols=Math.max(4,Math.min(80,+$('#gCols').value||24));S.scene.rows=Math.max(4,Math.min(80,+$('#gRows').value||16));S.scene.fog='';saveScene();fit()};
+$('#fogTog').onclick=()=>{S.scene.fogOn=!S.scene.fogOn;$('#fogTog').setAttribute('aria-pressed',S.scene.fogOn);saveScene()};
+$('#fogAll').onclick=()=>{S.scene.fogOn=true;S.scene.fog='1'.repeat(S.scene.cols*S.scene.rows);$('#fogTog').setAttribute('aria-pressed',true);saveScene()};
+$('#fogNone').onclick=()=>{S.scene.fog='';saveScene()};
+$('#mapClear').onclick=()=>{S.scene.mapId='';saveScene()};
+$('#mapFit').onclick=()=>{const im=$('#mat img');if(!im||!im.naturalWidth){toast('Upload a map image first');return}S.scene.rows=Math.max(4,Math.min(80,Math.round(S.scene.cols*im.naturalHeight/im.naturalWidth)));$('#gRows').value=S.scene.rows;S.scene.fog='';saveScene();fit()};
+$('#mapFile').onchange=async e=>{const f=e.target.files[0];if(!f||!assets)return;toast('Uploading map…');
+  try{const a=await assets.upload(f);S.scene.mapId=a.id;saveScene();toast('Map uploaded')}catch(err){toast(err?.message||'Upload failed')}};
+$('#sceneName').onchange=e=>{S.scene.name=e.target.value.trim().slice(0,60)||'Untitled scene';put('scene/main',S.scene)};
+
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2600)}
+
+/* ---------- persistence ---------- */
+const pend={},busy={};
+function put(path,obj){if(!db)return;pend[path]=obj===null?null:JSON.parse(JSON.stringify(obj));if(!busy[path])flush(path)}
+async function flush(path){busy[path]=1;
+  while(pend[path]!==undefined){const o=pend[path];delete pend[path];
+    try{o===null?await db.doc(path).delete():await db.doc(path).set(o)}
+    catch(e){toast(/permi/i.test(String(e?.code||e?.message))?'Only the GM can change the scene':'Could not save that change')}}
+  busy[path]=0}
+function saveTok(t){put('tokens/'+t.id,t)}
+
+function renderPeers(){
+  const ps=room?.peers()||[];
+  $('#peers').innerHTML=ps.filter(p=>p.kind==='viewer').slice(0,8).map(p=>{const n=p.isMe&&p.sameTab?'You':(names[p.by]||'Someone');return `<span class="av" title="${esc(n)}" style="background:${esc(colorOf(p))}">${esc(n.slice(0,1).toUpperCase())}</span>`}).join('');
+  const box=$('#curs');
+  box.innerHTML=ps.filter(p=>!p.sameTab&&p.presence?.cursor&&typeof p.presence.cursor.x==='number').map(p=>{const c=colorOf(p),n=names[p.by]||'Someone';
+    return `<div class="cur" style="left:${+p.presence.cursor.x}px;top:${+p.presence.cursor.y}px"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M2 2l7 18 3-8 8-3z" fill="${esc(c)}" stroke="#111" stroke-width="1.5"/></svg><span style="background:${esc(c)}">${esc(n)}</span></div>`}).join('');
+  const ids=ps.map(p=>p.by).filter(b=>b&&!(b in names));if(ids.length)resolve([...new Set(ids)]);
+  drawFx();
+}
+const colorOf=p=>{const c=p.presence?.who?.c;return typeof c==='string'&&/^#[0-9a-f]{3,8}$/i.test(c)?c:COLORS[[...String(p.peer)].reduce((a,ch)=>a+ch.charCodeAt(0),0)%COLORS.length]};
+
+function renderAll(){renderMap();renderTokens();renderCard(true);renderInit();renderLog()}
+
+function start(hot){
+  for(const t of SAMPLE)S.tokens[t.id]={...t};S.log=SAMPLE_LOG.map(e=>({...e}));S.turns=JSON.parse(JSON.stringify(SAMPLE_TURNS));
+  document.body.classList.add('gm');
+  renderAll();fit();
+  if(hot?.view)Object.assign(V,hot.view),applyView();
+  new ResizeObserver(()=>{if(!view.dataset.fitted){fit();view.dataset.fitted=1}}).observe(view);
+  window.claude?.hot?.snapshot?.(()=>({view:{...V}}));
+  connect();
+}
+
+async function connect(){
+  const cl=window.claude;if(!cl?.use)return;
+  [db,room,user,assets]=await Promise.all(['db','room','user','assets'].map(n=>cl.use(n).catch(()=>null)));
+  if(user){try{S.gm=!!(await user.canEdit());S.me=await user.id()}catch{}}
+  document.body.classList.toggle('gm',S.gm);
+  if(!S.gm&&S.tool==='fog')setTool('move');
+  $('#sceneName').readOnly=!S.gm;
+  if(db){
+    $('#status').textContent='Connecting…';$('#sampleNote').hidden=true;
+    S.tokens={};S.log=[];S.turns={order:[],turn:0,round:1};renderAll();
+    const timer=setTimeout(()=>$('#status').textContent='Still connecting…',10000);
+    const ok=()=>{clearTimeout(timer);$('#status').textContent=room?'Live':'Saved'};
+    const err=()=>{clearTimeout(timer);$('#status').textContent='Offline'};
+    db.doc('scene/main').onSnapshot(s=>{ok();S.scene=s.exists?{...DEF_SCENE,...s.data()}:{...DEF_SCENE};renderMap();renderTokens();fit()},err);
+    db.collection('tokens').onSnapshot(s=>{ok();const nx={};for(const d of s.docs){const v=d.data();if(v&&typeof v.id==='string')nx[v.id]={...v,conds:Array.isArray(v.conds)?v.conds:[],x:+v.x||0,y:+v.y||0,hp:+v.hp||0,max:+v.max||1}}
+      S.tokens=nx;if(S.sel&&!nx[S.sel])S.sel=null;renderTokens();renderCard(false);const h=$('#tHp'),t=nx[S.sel];if(h&&t)h.textContent=`${t.hp} / ${t.max}`},err);
+    db.collection('log').orderBy('t','desc').limit(80).onSnapshot(s=>{ok();S.log=s.docs.map(d=>d.data()).filter(Boolean);renderLog()},err);
+    db.doc('turns/main').onSnapshot(s=>{ok();const v=s.exists?s.data():null;S.turns=v&&Array.isArray(v.order)?{order:v.order.map(e=>({...e})),turn:+v.turn||0,round:+v.round||1}:{order:[],turn:0,round:1};renderInit();renderTokens()},err);
+  }
+  if(room){
+    if(!db)$('#status').textContent='Live';
+    room.onPeers(renderPeers);
+    try{const me=await user?.me();if(me?.color)room.presence({who:{c:me.color,t:Date.now()}})}catch{}
+    room.on('ping',m=>{if(m.sameTab)return;const d=m.data||{};if(typeof d.x==='number'&&typeof d.y==='number')ping(d,false)});
+    room.on('drag',m=>{if(m.sameTab)return;const d=m.data||{};if(dragging?.id===d.id||typeof d.x!=='number')return;
+      const el=$('#toks').querySelector(`[data-id="${CSS.escape(String(d.id))}"]`);if(el){el.style.left=d.x+'px';el.style.top=d.y+'px'}});
+  }
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
