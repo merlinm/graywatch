@@ -1,0 +1,21 @@
+[
+  {
+    "id": "srd51:background:acolyte", "name": "Acolyte", "source": "srd-5.1",
+    "grants": {
+      "skills": ["insight", "religion"],
+      "items": [{ "id": "srd51:item:holy-symbol" }, { "id": "srd51:item:prayer-book" }, { "id": "srd51:item:incense", "qty": 5 }, { "id": "srd51:item:vestments" }, { "id": "srd51:item:common-clothes" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 15 }],
+      "features": [{ "id": "shelter-of-the-faithful", "name": "Shelter of the Faithful", "summary": "You and your companions can find free healing and care at temples of your faith.", "automated": false }]
+    },
+    "choices": [{ "id": "languages", "label": "Two languages", "kind": "language", "count": 2, "from": "any" }]
+  },
+  {
+    "id": "lanternhold:background:custom", "name": "Custom background", "source": "lanternhold",
+    "grants": {
+      "items": [{ "id": "srd51:item:common-clothes" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 10 }]
+    },
+    "choices": [
+      { "id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": "any" },
+      { "id": "proficiencies", "label": "Two tools or languages, in any mix", "kind": "tool-or-language", "count": 2, "from": "any" }
+    ]
+  }
+]

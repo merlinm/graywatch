@@ -22,6 +22,29 @@ the complete game state.
 5. **Rules content is data.** Monsters, weapons and later spells and class
    features come from SRD 5.1 as data records with their source and licence.
 
+## Ownership model
+
+```
+User
+ ├─ Characters (owned by the account; in at most one campaign at a time)
+ └─ Library: maps, encounter templates (reusable across campaigns)
+
+Campaign (GM + players, house rules in `settings`)
+ ├─ Members (gm | player)
+ ├─ Attached characters (pending → approved → left)
+ └─ Adventures (ordered)
+     └─ Scenes (ordered): library map + encounter template + GM notes
+         └─ Encounters: event-sourced runs of a template
+```
+
+- **Characters** are their own event stream. Attaching to a campaign checks
+  the character against the campaign's rules; if the campaign requires it the
+  GM approves. "One campaign at a time" is enforced by the engine and by a
+  partial unique index on `campaign_characters`.
+- **Library items** belong to the GM, not the campaign. Running a template
+  copies the map into the encounter's first event and brings in approved party
+  characters at their current HP, each step as an ordinary engine intent.
+
 ## Packages
 
 ```
@@ -60,35 +83,72 @@ replay(id, events)                    → state
 | Saves | on-hit saving throw riders (wolf's bite knocks prone); auto-fail Str/Dex saves when paralyzed etc.; condition immunities |
 | Opportunity attacks | detected: a `moved` event lists who was provoked (`provokedBy`). Resolving them needs the reaction prompt below |
 
+## Character creation
+
+The content declares the choices; the build stores only the answers; the
+sheet is always derived.
+
+- Content entries (races, subraces, classes, backgrounds) carry **grants**
+  (ability bonuses, proficiencies, resistances, features, items) and
+  **choices** (pick N skills, a fighting style, an equipment option). Options
+  can carry their own grants and nested choices, e.g. Fighter "a martial weapon
+  and a shield" → choose the martial weapon.
+- `CharacterBuild` holds the race, subrace, class, background, ability scores
+  and a map of answers keyed by choice path (`class/skills`,
+  `class/equip-2=weapon-shield/weapon`).
+- `deriveSheet(build)` is pure and returns `{ sheet, pending, errors,
+  complete }`. The client's wizard simply asks for whatever is `pending`;
+  `errors` explain conflicts ("Perception comes from both race and class;
+  choose a different one"). Level-up and homebrew reuse the same machinery.
+- Ability scores: standard array, point buy (27 points, 8–15) or rolled. Rolled
+  scores are rolled once by the server (`abilities.rolled` event) and the
+  build must assign exactly those values; a retried roll request returns the
+  original roll.
+- Custom background (fills the SRD's one-background gap): two skills, two
+  tools or languages in any mix, a player-written name and feature.
+- Lifecycle: `create → saveDraft* → finalize → attach → approve → detach`.
+  Drafts are edited freely and stored with a derived `preview`; finalizing
+  freezes the sheet into an event and starts the character's live state (HP,
+  hit dice, XP).
+
+Content so far: all nine SRD races and their subraces; Barbarian, Fighter
+and Rogue at level 1; Acolyte and the custom background; SRD armor, weapons
+and packs. Spellcasting classes wait for the spell and effects system.
+
 ## Data model (Postgres)
 
 | Table | Role |
 |---|---|
-| `users`, `campaigns`, `campaign_members` | who plays where; role is `gm` or `player` |
-| `content_entries` | rules content as JSONB, with `source` and `license` per entry; campaign homebrew later |
-| `maps` | simplified grid: `width`, `height`, `terrain` (one code per cell), diagonal rule, optional background image |
-| `characters` | `build` (the player's choices) and `sheet` (what the engine derives); only the engine writes `sheet` |
-| `encounters` | `state` snapshot as JSONB plus `last_seq`; status, round and turn copied out for queries |
-| `intents` | every submitted intent, accepted or refused, with the client-chosen id (idempotency + audit) |
-| `events` | append-only log keyed by `(encounter_id, seq)`; the source of truth |
-| `combatants` | read model rebuilt on each accepted intent, for queries ("who is below half HP?") |
+| `users`, `campaigns`, `campaign_members` | who plays where; role is `gm` or `player`; house rules in `campaigns.settings` |
+| `content_entries` | rules content as JSONB, with `source` and `license` per entry; homebrew later |
+| `maps`, `encounter_templates` | the GM's library: grid maps (`terrain`, one code per cell) and prepared fights (monster placements, start cells) |
+| `adventures`, `scenes` | a campaign's ordered adventures; each scene points at a library map and template |
+| `characters` | owned by a user: `build`, frozen `sheet`, draft `preview`, `state` snapshot, `last_seq` |
+| `campaign_characters` | attachment read model; a partial unique index allows one active campaign per character |
+| `encounters` | `state` snapshot plus `last_seq`; status, round, turn copied out for queries; scene and template it came from |
+| `intents` | every submitted intent for any stream, accepted or refused, with the client-chosen id |
+| `events` | append-only log for every stream, keyed by `(stream_type, stream_id, seq)`; the source of truth |
+| `combatants` | encounter read model, for queries ("who is below half HP?") |
 
-### The write path (`submitIntent`)
+### The write path
 
-One transaction per intent:
+Encounters (`submitIntent`) and characters (`submitCharacterIntent`) share one
+pipeline. One transaction per intent:
 
-1. `select … for update` the encounter row. This serialises intents per
+1. `select … for update` the stream's row. This serialises intents per
    encounter, so `seq` is gap-free and two players can't act on stale state.
 2. If the intent id was seen before, return the original outcome (retries are
    safe and roll nothing new).
-3. Look up the actor's role, run `decide` with crypto randomness.
+3. Look up the actor's role (and for characters, the campaign the intent
+   concerns: its rules and the actor's role there, never taken from the
+   client), run the engine with crypto randomness.
 4. Refused: record the intent with its error code. Accepted: record it, append
-   the events, write the snapshot and the `combatants` read model.
-5. `pg_notify('lanternhold_events', {encounterId, fromSeq, toSeq})`. Real-time
+   the events, write the snapshot and the stream's read models.
+5. `pg_notify('lanternhold_events', {streamType, streamId, fromSeq, toSeq})`. Real-time
    servers forward events to clients; a reconnecting client asks for
    everything after the last `seq` it saw.
 
-`verifyEncounter` replays the log and compares it with the snapshot; the tests
+`verifyStream` replays a stream's log and compares it with the snapshot; the tests
 run it, and it can run as a periodic ops check.
 
 The map is copied into the first event (`encounter.created`), so editing a map
@@ -116,10 +176,12 @@ dice are rolled for real.
 ## Roadmap
 
 1. **Done:** engine core, event store, schema, tests.
-2. **Character creation:** SRD 5.1 races, classes and backgrounds as content;
-   ability scores by point buy, standard array or rolled (4d6kh3, recorded);
-   `build` → `sheet` derivation in the engine; levels 1–5 first; character →
-   combatant.
+2. **Done (level 1):** ownership model, library, adventures and scenes;
+   character creation for all SRD races, Barbarian, Fighter, Rogue, Acolyte and
+   custom backgrounds; character → combatant; running a template.
+   **Next here:** write encounter results back to the character stream (HP,
+   resources, conditions, XP) when an encounter ends; rests; level-up through
+   level 5; remaining classes once spells exist.
 3. **Reactions:** a pending-reaction step. A move that provokes pauses until
    each provoked creature's controller chooses to attack or not (with a GM
    timeout); same mechanism later for Shield, Counterspell, Uncanny Dodge.

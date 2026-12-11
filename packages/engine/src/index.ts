@@ -5,3 +5,5 @@ export * from './grid';
 export * from './rules';
 export * from './engine';
 export * from './content';
+export * from './character';
+export * from './charstream';

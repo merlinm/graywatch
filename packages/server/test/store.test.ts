@@ -54,7 +54,7 @@ describe('event store', () => {
       [7, 'attack.rolled'],
       [8, 'damage.dealt'],
     ]);
-    const seqs = (await pool.query<{ seq: string }>('select seq from events where encounter_id = $1 order by seq', [id])).rows.map((x) => Number(x.seq));
+    const seqs = (await pool.query<{ seq: string }>("select seq from events where stream_type = 'encounter' and stream_id = $1 order by seq", [id])).rows.map((x) => Number(x.seq));
     expect(seqs).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     const g = (await pool.query('select hp, max_hp, initiative, is_dead from combatants where encounter_id = $1 and id = $2', [id, 'g'])).rows[0];
     expect(g).toEqual({ hp: 22, max_hp: 30, initiative: 12, is_dead: false });
@@ -67,7 +67,7 @@ describe('event store', () => {
     const id = await duel();
     const r = await submit(id, alice, { type: 'turn.end', combatantId: 'g' });
     expect(r).toMatchObject({ ok: false, code: 'not_your_turn' });
-    const rows = (await pool.query('select accepted, error_code from intents where encounter_id = $1 and accepted = false', [id])).rows;
+    const rows = (await pool.query('select accepted, error_code from intents where stream_id = $1 and accepted = false', [id])).rows;
     expect(rows).toEqual([{ accepted: false, error_code: 'not_your_turn' }]);
     expect((await loadEncounter(pool, id))!.version).toBe(6);
   });
@@ -109,8 +109,8 @@ describe('event store', () => {
     await new Promise((r) => setTimeout(r, 100));
     await listener.query(`unlisten ${EVENTS_CHANNEL}`);
     listener.release();
-    expect(heard.map((h) => JSON.parse(h))).toContainEqual({ encounterId: id, fromSeq: 7, toSeq: 7 });
-    const tail = await readEvents(pool, id, 5);
+    expect(heard.map((h) => JSON.parse(h))).toContainEqual({ streamType: 'encounter', streamId: id, fromSeq: 7, toSeq: 7 });
+    const tail = await readEvents(pool, 'encounter', id, 5);
     expect(tail.map((e) => e.type)).toEqual(['turn.started', 'turn.started']);
   });
 });

@@ -1,0 +1,16 @@
+[
+  { "id": "srd51:item:arrows", "name": "Arrows" },
+  { "id": "srd51:item:crossbow-bolts", "name": "Crossbow bolts" },
+  { "id": "srd51:item:quiver", "name": "Quiver" },
+  { "id": "srd51:item:thieves-tools", "name": "Thieves' tools" },
+  { "id": "srd51:item:holy-symbol", "name": "Holy symbol" },
+  { "id": "srd51:item:prayer-book", "name": "Prayer book" },
+  { "id": "srd51:item:incense", "name": "Stick of incense" },
+  { "id": "srd51:item:vestments", "name": "Vestments" },
+  { "id": "srd51:item:common-clothes", "name": "Common clothes" },
+  { "id": "srd51:item:pouch", "name": "Pouch" },
+  { "id": "srd51:item:gp", "name": "Gold pieces" },
+  { "id": "srd51:pack:burglars", "name": "Burglar's pack", "contents": ["backpack", "bag of 1,000 ball bearings", "10 feet of string", "bell", "5 candles", "crowbar", "hammer", "10 pitons", "hooded lantern", "2 flasks of oil", "5 days rations", "tinderbox", "waterskin", "50 feet of hempen rope"] },
+  { "id": "srd51:pack:dungeoneers", "name": "Dungeoneer's pack", "contents": ["backpack", "crowbar", "hammer", "10 pitons", "10 torches", "tinderbox", "10 days of rations", "waterskin", "50 feet of hempen rope"] },
+  { "id": "srd51:pack:explorers", "name": "Explorer's pack", "contents": ["backpack", "bedroll", "mess kit", "tinderbox", "10 torches", "10 days of rations", "waterskin", "50 feet of hempen rope"] }
+]

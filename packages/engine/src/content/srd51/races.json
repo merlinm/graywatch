@@ -1,0 +1,120 @@
+[
+  {
+    "id": "srd51:race:dwarf", "name": "Dwarf", "size": "medium", "speedFt": 25,
+    "grants": {
+      "abilityBonus": { "con": 2 }, "darkvisionFt": 60, "languages": ["common", "dwarvish"], "resist": ["poison"],
+      "weaponProf": ["srd51:weapon:battleaxe", "srd51:weapon:handaxe", "srd51:weapon:light-hammer", "srd51:weapon:warhammer"],
+      "features": [
+        { "id": "dwarven-resilience", "name": "Dwarven Resilience", "summary": "Advantage on saving throws against poison; resistance to poison damage.", "automated": false },
+        { "id": "stonecunning", "name": "Stonecunning", "summary": "Double proficiency bonus on History checks about stonework.", "automated": false },
+        { "id": "dwarf-speed", "name": "Sturdy Stride", "summary": "Speed is not reduced by wearing heavy armor.", "automated": true }
+      ]
+    },
+    "choices": [{ "id": "tool", "label": "Tool proficiency", "kind": "tool", "count": 1, "from": ["smiths-tools", "brewers-supplies", "masons-tools"] }],
+    "subraces": [
+      { "id": "srd51:subrace:hill-dwarf", "name": "Hill dwarf", "grants": { "abilityBonus": { "wis": 1 }, "hpPerLevel": 1,
+        "features": [{ "id": "dwarven-toughness", "name": "Dwarven Toughness", "summary": "Hit point maximum increases by 1 per level.", "automated": true }] } }
+    ]
+  },
+  {
+    "id": "srd51:race:elf", "name": "Elf", "size": "medium", "speedFt": 30,
+    "grants": {
+      "abilityBonus": { "dex": 2 }, "darkvisionFt": 60, "languages": ["common", "elvish"], "skills": ["perception"],
+      "features": [
+        { "id": "fey-ancestry", "name": "Fey Ancestry", "summary": "Advantage on saves against being charmed; magic can't put you to sleep.", "automated": false },
+        { "id": "trance", "name": "Trance", "summary": "Meditate 4 hours instead of sleeping 8.", "automated": false }
+      ]
+    },
+    "choices": [],
+    "subraces": [
+      { "id": "srd51:subrace:high-elf", "name": "High elf",
+        "grants": { "abilityBonus": { "int": 1 }, "weaponProf": ["srd51:weapon:longsword", "srd51:weapon:shortsword", "srd51:weapon:shortbow", "srd51:weapon:longbow"] },
+        "choices": [
+          { "id": "cantrip", "label": "Wizard cantrip (Intelligence)", "kind": "cantrip", "count": 1, "from": "list:wizardCantrips" },
+          { "id": "language", "label": "Extra language", "kind": "language", "count": 1, "from": "any" }
+        ] }
+    ]
+  },
+  {
+    "id": "srd51:race:halfling", "name": "Halfling", "size": "small", "speedFt": 25,
+    "grants": {
+      "abilityBonus": { "dex": 2 }, "languages": ["common", "halfling"],
+      "features": [
+        { "id": "lucky", "name": "Lucky", "summary": "Reroll a natural 1 on an attack roll, ability check or saving throw.", "automated": false },
+        { "id": "brave", "name": "Brave", "summary": "Advantage on saving throws against being frightened.", "automated": false },
+        { "id": "halfling-nimbleness", "name": "Halfling Nimbleness", "summary": "Move through the space of any creature larger than you.", "automated": false }
+      ]
+    },
+    "choices": [],
+    "subraces": [
+      { "id": "srd51:subrace:lightfoot", "name": "Lightfoot halfling", "grants": { "abilityBonus": { "cha": 1 },
+        "features": [{ "id": "naturally-stealthy", "name": "Naturally Stealthy", "summary": "Can try to hide behind a creature at least one size larger.", "automated": false }] } }
+    ]
+  },
+  {
+    "id": "srd51:race:human", "name": "Human", "size": "medium", "speedFt": 30,
+    "grants": { "abilityBonus": { "str": 1, "dex": 1, "con": 1, "int": 1, "wis": 1, "cha": 1 }, "languages": ["common"] },
+    "choices": [{ "id": "language", "label": "Extra language", "kind": "language", "count": 1, "from": "any" }],
+    "subraces": []
+  },
+  {
+    "id": "srd51:race:dragonborn", "name": "Dragonborn", "size": "medium", "speedFt": 30,
+    "grants": { "abilityBonus": { "str": 2, "cha": 1 }, "languages": ["common", "draconic"] },
+    "choices": [
+      { "id": "ancestry", "label": "Draconic ancestry", "kind": "option", "count": 1, "options": [
+        { "id": "black", "label": "Black (acid, 5×30 ft line, Dex save)", "grants": { "resist": ["acid"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Acid, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "acid", "shape": "line", "size": [5, 30], "save": "dex" } }] } },
+        { "id": "blue", "label": "Blue (lightning, 5×30 ft line, Dex save)", "grants": { "resist": ["lightning"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Lightning, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "lightning", "shape": "line", "size": [5, 30], "save": "dex" } }] } },
+        { "id": "brass", "label": "Brass (fire, 5×30 ft line, Dex save)", "grants": { "resist": ["fire"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Fire, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "fire", "shape": "line", "size": [5, 30], "save": "dex" } }] } },
+        { "id": "bronze", "label": "Bronze (lightning, 5×30 ft line, Dex save)", "grants": { "resist": ["lightning"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Lightning, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "lightning", "shape": "line", "size": [5, 30], "save": "dex" } }] } },
+        { "id": "copper", "label": "Copper (acid, 5×30 ft line, Dex save)", "grants": { "resist": ["acid"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Acid, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "acid", "shape": "line", "size": [5, 30], "save": "dex" } }] } },
+        { "id": "gold", "label": "Gold (fire, 15 ft cone, Dex save)", "grants": { "resist": ["fire"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Fire, 15 ft cone, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "fire", "shape": "cone", "size": [15], "save": "dex" } }] } },
+        { "id": "green", "label": "Green (poison, 15 ft cone, Con save)", "grants": { "resist": ["poison"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Poison, 15 ft cone, Con save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "poison", "shape": "cone", "size": [15], "save": "con" } }] } },
+        { "id": "red", "label": "Red (fire, 15 ft cone, Dex save)", "grants": { "resist": ["fire"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Fire, 15 ft cone, Dex save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "fire", "shape": "cone", "size": [15], "save": "dex" } }] } },
+        { "id": "silver", "label": "Silver (cold, 15 ft cone, Con save)", "grants": { "resist": ["cold"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Cold, 15 ft cone, Con save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "cold", "shape": "cone", "size": [15], "save": "con" } }] } },
+        { "id": "white", "label": "White (cold, 15 ft cone, Con save)", "grants": { "resist": ["cold"], "features": [{ "id": "breath-weapon", "name": "Breath Weapon", "summary": "Cold, 15 ft cone, Con save, 2d6; once per short or long rest.", "automated": false, "data": { "type": "cold", "shape": "cone", "size": [15], "save": "con" } }] } }
+      ] }
+    ],
+    "subraces": []
+  },
+  {
+    "id": "srd51:race:gnome", "name": "Gnome", "size": "small", "speedFt": 25,
+    "grants": { "abilityBonus": { "int": 2 }, "darkvisionFt": 60, "languages": ["common", "gnomish"],
+      "features": [{ "id": "gnome-cunning", "name": "Gnome Cunning", "summary": "Advantage on Int, Wis and Cha saves against magic.", "automated": false }] },
+    "choices": [],
+    "subraces": [
+      { "id": "srd51:subrace:rock-gnome", "name": "Rock gnome", "grants": { "abilityBonus": { "con": 1 }, "tools": ["tinkers-tools"],
+        "features": [
+          { "id": "artificers-lore", "name": "Artificer's Lore", "summary": "Double proficiency bonus on History checks about magic items and devices.", "automated": false },
+          { "id": "tinker", "name": "Tinker", "summary": "Build tiny clockwork devices with tinker's tools.", "automated": false }
+        ] } }
+    ]
+  },
+  {
+    "id": "srd51:race:half-elf", "name": "Half-elf", "size": "medium", "speedFt": 30,
+    "grants": { "abilityBonus": { "cha": 2 }, "darkvisionFt": 60, "languages": ["common", "elvish"],
+      "features": [{ "id": "fey-ancestry", "name": "Fey Ancestry", "summary": "Advantage on saves against being charmed; magic can't put you to sleep.", "automated": false }] },
+    "choices": [
+      { "id": "asi", "label": "+1 to two abilities other than Charisma", "kind": "ability", "count": 2, "from": ["str", "dex", "con", "int", "wis"] },
+      { "id": "skills", "label": "Skill Versatility: two skills", "kind": "skill", "count": 2, "from": "any" },
+      { "id": "language", "label": "Extra language", "kind": "language", "count": 1, "from": "any" }
+    ],
+    "subraces": []
+  },
+  {
+    "id": "srd51:race:half-orc", "name": "Half-orc", "size": "medium", "speedFt": 30,
+    "grants": { "abilityBonus": { "str": 2, "con": 1 }, "darkvisionFt": 60, "languages": ["common", "orc"], "skills": ["intimidation"],
+      "features": [
+        { "id": "relentless-endurance", "name": "Relentless Endurance", "summary": "Once per long rest, drop to 1 hit point instead of 0.", "automated": false },
+        { "id": "savage-attacks", "name": "Savage Attacks", "summary": "On a melee critical hit, roll one weapon damage die an extra time.", "automated": false }
+      ] },
+    "choices": [],
+    "subraces": []
+  },
+  {
+    "id": "srd51:race:tiefling", "name": "Tiefling", "size": "medium", "speedFt": 30,
+    "grants": { "abilityBonus": { "int": 1, "cha": 2 }, "darkvisionFt": 60, "languages": ["common", "infernal"], "resist": ["fire"],
+      "features": [{ "id": "infernal-legacy", "name": "Infernal Legacy", "summary": "Know the thaumaturgy cantrip; later hellish rebuke and darkness, using Charisma.", "automated": false }] },
+    "choices": [],
+    "subraces": []
+  }
+]

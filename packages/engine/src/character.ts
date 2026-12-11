@@ -1,0 +1,635 @@
+import armorJson from './content/srd51/armor.json';
+import backgroundsJson from './content/srd51/backgrounds.json';
+import classesJson from './content/srd51/classes.json';
+import itemsJson from './content/srd51/items.json';
+import listsJson from './content/srd51/lists.json';
+import racesJson from './content/srd51/races.json';
+import { WEAPONS, weaponAttack, type WeaponDef } from './content';
+import { keptRolls, rollDice } from './dice';
+import type { Rng } from './rng';
+import { abilityMod, proficiencyBonus } from './rules';
+import { ABILITIES, type Ability, type Attack, type Cell, type CombatantInit, type DamageType } from './types';
+
+/* ================================================================== */
+/* Content shapes. Everything a character gets is a Grant; everything */
+/* a player decides is a Choice. Options can carry nested choices.    */
+/* ================================================================== */
+
+export interface FeatureGrant {
+  id: string;
+  name: string;
+  summary: string;
+  /** false: shown on the sheet, not yet enforced by the engine. */
+  automated: boolean;
+  uses?: { max: number; per: 'short' | 'long' };
+  data?: Record<string, unknown>;
+}
+export interface ItemGrant {
+  id: string;
+  qty?: number;
+}
+export interface Grants {
+  abilityBonus?: Partial<Record<Ability, number>>;
+  skills?: string[];
+  languages?: string[];
+  tools?: string[];
+  weaponProf?: string[];
+  armorProf?: string[];
+  saveProfs?: Ability[];
+  resist?: DamageType[];
+  darkvisionFt?: number;
+  hpPerLevel?: number;
+  items?: ItemGrant[];
+  features?: FeatureGrant[];
+}
+export type ChoiceKind = 'skill' | 'language' | 'tool' | 'tool-or-language' | 'ability' | 'option' | 'weapon' | 'cantrip' | 'expertise';
+export interface OptionDef {
+  id: string;
+  label: string;
+  grants?: Grants;
+  choices?: ChoiceDef[];
+}
+export interface ChoiceDef {
+  id: string;
+  label: string;
+  kind: ChoiceKind;
+  count: number;
+  /** Explicit ids, or a token: any | list:<name> | weapons:<simple|martial|martial-melee> | proficient+thieves-tools */
+  from?: string[] | string;
+  options?: OptionDef[];
+  allowDuplicates?: boolean;
+}
+export interface RaceDef {
+  id: string;
+  name: string;
+  size: 'small' | 'medium';
+  speedFt: number;
+  grants: Grants;
+  choices: ChoiceDef[];
+  subraces: { id: string; name: string; grants: Grants; choices?: ChoiceDef[] }[];
+}
+export interface ClassDef {
+  id: string;
+  name: string;
+  hitDie: number;
+  saveProfs: Ability[];
+  armorProf: string[];
+  weaponProf: string[];
+  tools: string[];
+  levels: Record<string, { grants: Grants; choices: ChoiceDef[] }>;
+}
+export interface BackgroundDef {
+  id: string;
+  name: string;
+  source: string;
+  grants: Grants;
+  choices: ChoiceDef[];
+}
+export interface ArmorDef {
+  id: string;
+  name: string;
+  category: 'light' | 'medium' | 'heavy' | 'shield';
+  base: number;
+  dexMax: number | null;
+  strength: number;
+  stealthDisadvantage: boolean;
+}
+interface Named {
+  id: string;
+  name: string;
+}
+
+export interface Content {
+  races: RaceDef[];
+  classes: ClassDef[];
+  backgrounds: BackgroundDef[];
+  armor: ArmorDef[];
+  weapons: readonly WeaponDef[];
+  items: Named[];
+  skills: (Named & { ability: Ability })[];
+  languages: (Named & { exotic: boolean })[];
+  tools: (Named & { group: string })[];
+  lists: Record<string, Named[]>;
+}
+
+export const SRD_CONTENT: Content = {
+  races: racesJson as RaceDef[],
+  classes: classesJson as ClassDef[],
+  backgrounds: backgroundsJson as BackgroundDef[],
+  armor: armorJson as ArmorDef[],
+  weapons: WEAPONS,
+  items: itemsJson as Named[],
+  skills: listsJson.skills as Content['skills'],
+  languages: listsJson.languages,
+  tools: listsJson.tools,
+  lists: { wizardCantrips: listsJson.wizardCantrips },
+};
+
+/* ================================================================== */
+/* Build: only the player's answers. The sheet is always derived.     */
+/* ================================================================== */
+
+export type AbilityMethod = 'standard-array' | 'point-buy' | 'rolled';
+
+export interface CharacterBuild {
+  race: string | null;
+  subrace: string | null;
+  classId: string | null;
+  background: string | null;
+  abilities: { method: AbilityMethod; base: Record<Ability, number> } | null;
+  /** Answers keyed by choice path, e.g. "class/skills" or "class/equip-2=weapon-shield/weapon". */
+  choices: Record<string, string[]>;
+  /** Optional: which body armor to wear and whether to carry the shield. Default: best proficient. */
+  equipped?: { armor?: string | null; shield?: boolean };
+  details: {
+    name: string;
+    alignment?: string;
+    appearance?: string;
+    backstory?: string;
+    /** Custom background: the player's name and feature text for it. */
+    backgroundName?: string;
+    backgroundFeature?: string;
+  };
+}
+
+export const emptyBuild = (name = ''): CharacterBuild => ({
+  race: null,
+  subrace: null,
+  classId: null,
+  background: null,
+  abilities: null,
+  choices: {},
+  details: { name },
+});
+
+/** Six sets of 4d6, lowest die dropped. Rolled once by the server and recorded in an event. */
+export interface AbilityRoll {
+  sets: { rolls: number[]; total: number }[];
+}
+
+export function rollAbilityScores(rng: Rng): AbilityRoll {
+  return {
+    sets: Array.from({ length: 6 }, () => {
+      const r = rollDice('4d6kh3', rng);
+      const t = r.terms[0] as { rolls: number[] };
+      return { rolls: t.rolls, total: keptRolls(r).reduce((a, b) => a + b, 0) };
+    }),
+  };
+}
+
+export interface CampaignRules {
+  abilityMethods: AbilityMethod[];
+  startingLevel: number;
+  approvalRequired: boolean;
+  /** Content sources allowed, e.g. ['srd-5.1', 'lanternhold']. */
+  allowedSources: string[];
+  allowCustomBackground: boolean;
+}
+
+export const DEFAULT_RULES: CampaignRules = {
+  abilityMethods: ['standard-array', 'point-buy', 'rolled'],
+  startingLevel: 1,
+  approvalRequired: true,
+  allowedSources: ['srd-5.1', 'lanternhold'],
+  allowCustomBackground: true,
+};
+
+export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
+export const POINT_BUY_COST: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+export const POINT_BUY_BUDGET = 27;
+
+/* ================================================================== */
+/* Sheet                                                              */
+/* ================================================================== */
+
+export interface PendingChoice {
+  id: string;
+  label: string;
+  kind: ChoiceKind | 'race' | 'subrace' | 'class' | 'background' | 'abilities' | 'name';
+  count: number;
+  options: { id: string; label: string }[];
+  picked: string[];
+}
+export interface Problem {
+  path: string;
+  message: string;
+}
+
+export interface SheetFeature extends FeatureGrant {
+  source: string;
+}
+
+export interface CharacterSheet {
+  name: string;
+  level: number;
+  race: string | null;
+  subrace: string | null;
+  classId: string | null;
+  background: string | null;
+  backgroundName: string | null;
+  size: 'small' | 'medium';
+  speedFt: number;
+  darkvisionFt: number;
+  abilities: Record<Ability, number>;
+  mods: Record<Ability, number>;
+  profBonus: number;
+  saveProfs: Ability[];
+  saves: Record<Ability, number>;
+  skills: Record<string, { ability: Ability; proficient: boolean; expertise: boolean; bonus: number }>;
+  passivePerception: number;
+  initiative: number;
+  hitDie: number;
+  maxHp: number;
+  ac: { value: number; breakdown: string };
+  armorWorn: string | null;
+  shield: boolean;
+  languages: string[];
+  tools: string[];
+  toolExpertise: string[];
+  armorProf: string[];
+  weaponProf: string[];
+  resist: DamageType[];
+  cantrips: string[];
+  attacks: (Attack & { source: string })[];
+  features: SheetFeature[];
+  items: { id: string; name: string; qty: number }[];
+}
+
+export interface DeriveOptions {
+  content?: Content;
+  rolled?: AbilityRoll | null;
+  rules?: CampaignRules;
+}
+
+export interface DeriveResult {
+  sheet: CharacterSheet;
+  pending: PendingChoice[];
+  errors: Problem[];
+  /** True when nothing is pending and there are no errors: ready to finalize. */
+  complete: boolean;
+}
+
+const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+
+/** Pure: build (+ recorded rolls) → sheet, what's still to choose, and what's wrong. */
+export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): DeriveResult {
+  const content = opts.content ?? SRD_CONTENT;
+  const rules = opts.rules ?? DEFAULT_RULES;
+  const pending: PendingChoice[] = [];
+  const errors: Problem[] = [];
+  const label = labeller(content);
+
+  const acc = {
+    bonus: {} as Partial<Record<Ability, number>>,
+    skills: new Map<string, string[]>(),
+    languages: new Map<string, string[]>(),
+    tools: new Map<string, string[]>(),
+    weaponProf: new Set<string>(),
+    armorProf: new Set<string>(),
+    saves: new Set<Ability>(),
+    resist: new Set<DamageType>(),
+    darkvision: 0,
+    hpPerLevel: 0,
+    items: [] as ItemGrant[],
+    features: [] as SheetFeature[],
+    cantrips: [] as string[],
+    expertise: [] as string[],
+  };
+  const deferred: { def: ChoiceDef; path: string }[] = [];
+
+  const note = (map: Map<string, string[]>, id: string, source: string) => map.set(id, [...(map.get(id) ?? []), source]);
+  const grant = (g: Grants | undefined, source: string) => {
+    if (!g) return;
+    for (const [k, v] of Object.entries(g.abilityBonus ?? {})) acc.bonus[k as Ability] = (acc.bonus[k as Ability] ?? 0) + (v ?? 0);
+    for (const s of g.skills ?? []) note(acc.skills, s, source);
+    for (const s of g.languages ?? []) note(acc.languages, s, source);
+    for (const s of g.tools ?? []) note(acc.tools, s, source);
+    for (const s of g.weaponProf ?? []) acc.weaponProf.add(s);
+    for (const s of g.armorProf ?? []) acc.armorProf.add(s);
+    for (const s of g.saveProfs ?? []) acc.saves.add(s);
+    for (const s of g.resist ?? []) acc.resist.add(s);
+    acc.darkvision = Math.max(acc.darkvision, g.darkvisionFt ?? 0);
+    acc.hpPerLevel += g.hpPerLevel ?? 0;
+    acc.items.push(...(g.items ?? []));
+    for (const f of g.features ?? []) acc.features.push({ ...f, source });
+  };
+
+  const optionsFor = (def: ChoiceDef): { id: string; label: string }[] => {
+    if (def.kind === 'option') return (def.options ?? []).map((o) => ({ id: o.id, label: o.label }));
+    const from = def.from ?? 'any';
+    let ids: string[];
+    if (Array.isArray(from)) ids = from;
+    else if (from === 'any')
+      ids =
+        def.kind === 'skill' ? content.skills.map((s) => s.id)
+        : def.kind === 'language' ? content.languages.map((s) => s.id)
+        : def.kind === 'tool' ? content.tools.map((s) => s.id)
+        : def.kind === 'tool-or-language' ? [...content.tools, ...content.languages].map((s) => s.id)
+        : def.kind === 'ability' ? [...ABILITIES]
+        : [];
+    else if (from.startsWith('list:')) ids = (content.lists[from.slice(5)] ?? []).map((x) => x.id);
+    else if (from.startsWith('weapons:')) {
+      const f = from.slice(8);
+      ids = content.weapons
+        .filter((w) => (f === 'simple' ? w.category === 'simple' : f === 'martial' ? w.category === 'martial' : w.category === 'martial' && w.kind === 'melee'))
+        .map((w) => w.id);
+    } else if (from === 'proficient+thieves-tools')
+      ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
+    else ids = [];
+    return ids.map((id) => ({ id, label: label(id) }));
+  };
+
+  const choose = (def: ChoiceDef, path: string) => {
+    if (def.kind === 'expertise') {
+      deferred.push({ def, path });
+      return;
+    }
+    resolveChoice(def, path);
+  };
+
+  const resolveChoice = (def: ChoiceDef, path: string) => {
+    const options = optionsFor(def);
+    const picked = build.choices[path] ?? [];
+    if (picked.length < def.count) {
+      pending.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked });
+    }
+    if (picked.length > def.count) errors.push({ path, message: `${def.label}: choose ${def.count}, not ${picked.length}` });
+    if (!def.allowDuplicates && new Set(picked).size !== picked.length) errors.push({ path, message: `${def.label}: the same option is chosen twice` });
+    const allowed = new Set(options.map((o) => o.id));
+    for (const id of picked.slice(0, def.count)) {
+      if (!allowed.has(id)) {
+        errors.push({ path, message: `${def.label}: "${label(id)}" is not an option` });
+        continue;
+      }
+      switch (def.kind) {
+        case 'skill': note(acc.skills, id, path); break;
+        case 'language': note(acc.languages, id, path); break;
+        case 'tool': note(acc.tools, id, path); break;
+        case 'tool-or-language':
+          if (content.tools.some((t) => t.id === id)) note(acc.tools, id, path);
+          else note(acc.languages, id, path);
+          break;
+        case 'ability': acc.bonus[id as Ability] = (acc.bonus[id as Ability] ?? 0) + 1; break;
+        case 'weapon': acc.items.push({ id }); break;
+        case 'cantrip': acc.cantrips.push(id); break;
+        case 'expertise': acc.expertise.push(id); break;
+        case 'option': {
+          const opt = def.options!.find((o) => o.id === id)!;
+          grant(opt.grants, `${path}=${id}`);
+          for (const child of opt.choices ?? []) choose(child, `${path}=${id}/${child.id}`);
+          break;
+        }
+      }
+    }
+  };
+
+  const top = (kind: PendingChoice['kind'], text: string, list: Named[]) =>
+    pending.push({ id: kind, label: text, kind, count: 1, options: list.map((x) => ({ id: x.id, label: x.name })), picked: [] });
+
+  // Race and subrace
+  const race = content.races.find((r) => r.id === build.race);
+  if (!build.race) top('race', 'Race', content.races);
+  else if (!race) errors.push({ path: 'race', message: `unknown race "${build.race}"` });
+  let subraceName: string | null = null;
+  if (race) {
+    grant(race.grants, 'race');
+    for (const c of race.choices) choose(c, `race/${c.id}`);
+    if (race.subraces.length) {
+      const sub = race.subraces.find((s) => s.id === build.subrace);
+      if (!build.subrace) top('subrace', `${race.name} subrace`, race.subraces);
+      else if (!sub) errors.push({ path: 'subrace', message: `"${build.subrace}" is not a ${race.name} subrace` });
+      if (sub) {
+        subraceName = sub.name;
+        grant(sub.grants, 'subrace');
+        for (const c of sub.choices ?? []) choose(c, `subrace/${c.id}`);
+      }
+    }
+  }
+
+  // Class (level 1 for now; levels[] arrives with level-up)
+  const cls = content.classes.find((c) => c.id === build.classId);
+  if (!build.classId) top('class', 'Class', content.classes);
+  else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
+  if (cls) {
+    grant({ saveProfs: cls.saveProfs, armorProf: cls.armorProf, weaponProf: cls.weaponProf, tools: cls.tools }, 'class');
+    const l1 = cls.levels['1'];
+    if (l1) {
+      grant(l1.grants, 'class');
+      for (const c of l1.choices) choose(c, `class/${c.id}`);
+    }
+  }
+
+  // Background
+  const bg = content.backgrounds.find((b) => b.id === build.background);
+  if (!build.background) top('background', 'Background', content.backgrounds);
+  else if (!bg) errors.push({ path: 'background', message: `unknown background "${build.background}"` });
+  if (bg) {
+    if (!rules.allowedSources.includes(bg.source)) errors.push({ path: 'background', message: `${bg.name} is not allowed in this campaign` });
+    if (bg.id === 'lanternhold:background:custom') {
+      if (!rules.allowCustomBackground) errors.push({ path: 'background', message: 'custom backgrounds are not allowed in this campaign' });
+      if (!build.details.backgroundName?.trim()) errors.push({ path: 'details.backgroundName', message: 'give your custom background a name' });
+    }
+    grant(bg.grants, 'background');
+    for (const c of bg.choices) choose(c, `background/${c.id}`);
+  }
+
+  for (const d of deferred) resolveChoice(d.def, d.path);
+
+  // Duplicate proficiencies from two sources: the player should pick something else.
+  for (const [kind, map] of [['skill', acc.skills], ['language', acc.languages], ['tool', acc.tools]] as const)
+    for (const [id, sources] of map)
+      if (sources.length > 1)
+        errors.push({ path: sources[sources.length - 1]!, message: `${label(id)} ${kind} proficiency comes from both ${sources.join(' and ')}; choose a different one` });
+
+  // Ability scores
+  const base = build.abilities?.base;
+  if (!build.abilities) pending.push({ id: 'abilities', label: 'Ability scores', kind: 'abilities', count: 6, options: [], picked: [] });
+  else errors.push(...checkAbilities(build.abilities, opts.rolled ?? null, rules));
+  const abilities = {} as Record<Ability, number>;
+  for (const a of ABILITIES) abilities[a] = Math.min(20, (base?.[a] ?? 10) + (acc.bonus[a] ?? 0));
+  const mods = {} as Record<Ability, number>;
+  for (const a of ABILITIES) mods[a] = abilityMod(abilities[a]);
+
+  if (!build.details.name?.trim()) pending.push({ id: 'name', label: 'Name', kind: 'name', count: 1, options: [], picked: [] });
+
+  // Derived numbers
+  const level = 1;
+  const prof = proficiencyBonus(level);
+  const saves = {} as Record<Ability, number>;
+  for (const a of ABILITIES) saves[a] = mods[a] + (acc.saves.has(a) ? prof : 0);
+  const skills: CharacterSheet['skills'] = {};
+  for (const s of content.skills) {
+    const proficient = acc.skills.has(s.id);
+    const expertise = proficient && acc.expertise.includes(s.id);
+    skills[s.id] = { ability: s.ability, proficient, expertise, bonus: mods[s.ability] + (proficient ? prof : 0) + (expertise ? prof : 0) };
+  }
+  const hitDie = cls?.hitDie ?? 8;
+  const maxHp = Math.max(1, hitDie + mods.con + acc.hpPerLevel);
+
+  // Inventory
+  const itemName = (id: string) => content.weapons.find((w) => w.id === id)?.name ?? content.armor.find((a) => a.id === id)?.name ?? content.items.find((i) => i.id === id)?.name ?? id;
+  const inv = new Map<string, number>();
+  for (const it of acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
+  const items = [...inv].map(([id, qty]) => ({ id, name: itemName(id), qty }));
+
+  // Armor class
+  const has = (fid: string) => acc.features.some((f) => f.id === fid);
+  const proficientArmor = (a: ArmorDef) => acc.armorProf.has(a.category);
+  const ownedArmor = content.armor.filter((a) => inv.has(a.id) && a.category !== 'shield');
+  const armorAc = (a: ArmorDef) => a.base + (a.dexMax === null ? mods.dex : Math.min(mods.dex, a.dexMax));
+  let worn: ArmorDef | null = null;
+  if (build.equipped?.armor !== undefined) {
+    worn = build.equipped.armor ? ownedArmor.find((a) => a.id === build.equipped!.armor) ?? null : null;
+    if (build.equipped.armor && !worn) errors.push({ path: 'equipped.armor', message: `you don't own ${itemName(build.equipped.armor)}` });
+  } else {
+    worn = ownedArmor.filter(proficientArmor).sort((a, b) => armorAc(b) - armorAc(a))[0] ?? null;
+  }
+  const shieldDef = content.armor.find((a) => a.category === 'shield');
+  const shield = !!shieldDef && inv.has(shieldDef.id) && acc.armorProf.has('shield') && build.equipped?.shield !== false;
+  let acValue: number;
+  const parts: string[] = [];
+  if (worn) {
+    acValue = armorAc(worn);
+    parts.push(`${worn.name} ${worn.base}` + (worn.dexMax === 0 ? '' : ` + Dex ${Math.min(mods.dex, worn.dexMax ?? 99)}`));
+    if (!proficientArmor(worn)) errors.push({ path: 'equipped.armor', message: `not proficient with ${worn.name}` });
+  } else if (has('unarmored-defense-barbarian')) {
+    acValue = 10 + mods.dex + mods.con;
+    parts.push(`10 + Dex ${mods.dex} + Con ${mods.con} (Unarmored Defense)`);
+  } else {
+    acValue = 10 + mods.dex;
+    parts.push(`10 + Dex ${mods.dex}`);
+  }
+  if (shield) {
+    acValue += 2;
+    parts.push('shield 2');
+  }
+  if (worn && has('style-defense')) {
+    acValue += 1;
+    parts.push('Defense 1');
+  }
+
+  // Speed: heavy armor without the Strength for it costs 10 ft, except for dwarves.
+  let speedFt = race?.speedFt ?? 30;
+  if (worn && worn.strength > abilities.str && !has('dwarf-speed')) speedFt -= 10;
+
+  // Attacks
+  const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
+  const attacks: CharacterSheet['attacks'] = [];
+  for (const w of content.weapons.filter((x) => inv.has(x.id))) {
+    const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
+    const main = weaponAttack(w, who);
+    if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
+    if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed')) main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
+    attacks.push({ ...main, source: w.id });
+    if (w.versatile && !shield) {
+      const two = weaponAttack(w, who, { twoHanded: true });
+      attacks.push({ ...two, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
+    }
+    if (w.kind === 'melee' && w.properties.includes('thrown') && w.rangeFt) {
+      const thrown: Attack = { ...weaponAttack(w, who), id: `${main.id}-thrown`, name: `${w.name} (thrown)`, kind: 'ranged', rangeFt: w.rangeFt };
+      delete thrown.reachFt;
+      attacks.push({ ...thrown, source: w.id });
+    }
+  }
+  attacks.push({ id: 'unarmed', name: 'Unarmed strike', kind: 'melee', toHit: mods.str + prof, reachFt: 5, damage: [{ dice: '1', bonus: mods.str, type: 'bludgeoning' }], source: 'basic' });
+
+  const sheet: CharacterSheet = {
+    name: build.details.name?.trim() ?? '',
+    level,
+    race: race?.id ?? null,
+    subrace: subraceName,
+    classId: cls?.id ?? null,
+    background: bg?.id ?? null,
+    backgroundName: bg?.id === 'lanternhold:background:custom' ? build.details.backgroundName?.trim() || null : bg?.name ?? null,
+    size: race?.size ?? 'medium',
+    speedFt,
+    darkvisionFt: acc.darkvision,
+    abilities,
+    mods,
+    profBonus: prof,
+    saveProfs: ABILITIES.filter((a) => acc.saves.has(a)),
+    saves,
+    skills,
+    passivePerception: 10 + (skills.perception?.bonus ?? mods.wis),
+    initiative: mods.dex,
+    hitDie,
+    maxHp,
+    ac: { value: acValue, breakdown: parts.join(' + ') },
+    armorWorn: worn?.id ?? null,
+    shield,
+    languages: [...acc.languages.keys()].sort(),
+    tools: [...acc.tools.keys()].sort(),
+    toolExpertise: acc.expertise.filter((e) => acc.tools.has(e)),
+    armorProf: [...acc.armorProf].sort(),
+    weaponProf: [...acc.weaponProf].sort(),
+    resist: [...acc.resist].sort(),
+    cantrips: acc.cantrips,
+    attacks,
+    features: acc.features,
+    items,
+  };
+  return { sheet, pending, errors, complete: pending.length === 0 && errors.length === 0 };
+}
+
+export function checkAbilities(a: NonNullable<CharacterBuild['abilities']>, rolled: AbilityRoll | null, rules: CampaignRules): Problem[] {
+  const out: Problem[] = [];
+  const vals = ABILITIES.map((k) => a.base?.[k]);
+  if (vals.some((v) => !Number.isInteger(v))) return [{ path: 'abilities', message: 'every ability needs a whole-number score' }];
+  const sorted = (xs: number[]) => [...xs].sort((x, y) => y - x).join(',');
+  if (!rules.abilityMethods.includes(a.method)) out.push({ path: 'abilities', message: `${a.method} is not allowed in this campaign` });
+  if (a.method === 'standard-array' && sorted(vals as number[]) !== sorted(STANDARD_ARRAY))
+    out.push({ path: 'abilities', message: 'standard array scores must be 15, 14, 13, 12, 10 and 8, once each' });
+  if (a.method === 'point-buy') {
+    const bad = ABILITIES.filter((k) => POINT_BUY_COST[a.base[k]] === undefined);
+    if (bad.length) out.push({ path: 'abilities', message: `point-buy scores must be 8 to 15 (${bad.map((k) => ABILITY_NAMES[k]).join(', ')})` });
+    else {
+      const spent = ABILITIES.reduce((n, k) => n + POINT_BUY_COST[a.base[k]]!, 0);
+      if (spent > POINT_BUY_BUDGET) out.push({ path: 'abilities', message: `point buy spends ${spent} of ${POINT_BUY_BUDGET} points` });
+    }
+  }
+  if (a.method === 'rolled') {
+    if (!rolled) out.push({ path: 'abilities', message: 'roll your ability scores first' });
+    else if (sorted(vals as number[]) !== sorted(rolled.sets.map((s) => s.total)))
+      out.push({ path: 'abilities', message: 'assign each rolled score exactly once' });
+  }
+  return out;
+}
+
+function labeller(content: Content) {
+  const names = new Map<string, string>();
+  for (const list of [content.skills, content.languages, content.tools, content.weapons, content.armor, content.items, ...Object.values(content.lists)])
+    for (const x of list) names.set(x.id, x.name);
+  for (const a of ABILITIES) names.set(a, ABILITY_NAMES[a]);
+  return (id: string) => names.get(id) ?? id;
+}
+
+/** Character → combatant for an encounter. Current HP comes from the character's live state. */
+export function characterCombatant(
+  sheet: CharacterSheet,
+  opts: { id: string; pos: Cell; controller: string; hp?: number; characterId?: string },
+): CombatantInit {
+  return {
+    id: opts.id,
+    name: sheet.name,
+    kind: 'character',
+    sourceRef: opts.characterId ?? null,
+    side: 'party',
+    controller: opts.controller,
+    pos: opts.pos,
+    size: 1,
+    ac: sheet.ac.value,
+    hp: opts.hp ?? sheet.maxHp,
+    maxHp: sheet.maxHp,
+    speedFt: sheet.speedFt,
+    abilities: { ...sheet.abilities },
+    profBonus: sheet.profBonus,
+    saveProfs: [...sheet.saveProfs],
+    initiativeBonus: sheet.initiative,
+    attacksPerAction: 1,
+    attacks: sheet.attacks.map(({ source: _source, ...a }) => structuredClone(a)),
+    resist: [...sheet.resist],
+    immune: [],
+    vulnerable: [],
+    conditionImmune: [],
+  };
+}

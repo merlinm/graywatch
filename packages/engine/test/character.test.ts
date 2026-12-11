@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest';
+import {
+  characterCombatant,
+  decideCharacter,
+  DEFAULT_RULES,
+  deriveSheet,
+  emptyBuild,
+  emptyCharacter,
+  replayCharacter,
+  scriptedRng,
+  type CampaignContext,
+  type CharacterBuild,
+  type CharacterEvent,
+  type CharacterIntent,
+  type CharacterState,
+} from '../src';
+import { GM, Table } from './helpers';
+
+const dwarfFighter = (): CharacterBuild => ({
+  race: 'srd51:race:dwarf',
+  subrace: 'srd51:subrace:hill-dwarf',
+  classId: 'srd51:class:fighter',
+  background: 'srd51:background:acolyte',
+  abilities: { method: 'standard-array', base: { str: 15, dex: 12, con: 14, int: 8, wis: 13, cha: 10 } },
+  choices: {
+    'race/tool': ['smiths-tools'],
+    'class/skills': ['athletics', 'perception'],
+    'class/style': ['defense'],
+    'class/equip-1': ['chain'],
+    'class/equip-2': ['weapon-shield'],
+    'class/equip-2=weapon-shield/weapon': ['srd51:weapon:battleaxe'],
+    'class/equip-3': ['handaxes'],
+    'class/equip-4': ['explorers'],
+    'background/languages': ['elvish', 'giant'],
+  },
+  details: { name: 'Brannoc' },
+});
+
+const halfElfRogue = (): CharacterBuild => ({
+  race: 'srd51:race:half-elf',
+  subrace: null,
+  classId: 'srd51:class:rogue',
+  background: 'lanternhold:background:custom',
+  abilities: { method: 'point-buy', base: { str: 8, dex: 15, con: 14, int: 12, wis: 10, cha: 13 } },
+  choices: {
+    'race/asi': ['dex', 'con'],
+    'race/skills': ['perception', 'insight'],
+    'race/language': ['halfling'],
+    'class/skills': ['stealth', 'acrobatics', 'deception', 'investigation'],
+    'class/expertise': ['stealth', 'thieves-tools'],
+    'class/equip-1': ['rapier'],
+    'class/equip-2': ['shortbow'],
+    'class/equip-3': ['burglars'],
+    'background/skills': ['athletics', 'persuasion'],
+    'background/proficiencies': ['dice-set', 'dwarvish'],
+  },
+  details: { name: 'Pip', backgroundName: "Ship's cook", backgroundFeature: 'Knows every galley from here to the coast.' },
+});
+
+describe('deriveSheet', () => {
+  it('lists what is still to choose for an empty build', () => {
+    const r = deriveSheet(emptyBuild());
+    expect(r.pending.map((p) => p.id)).toEqual(['race', 'class', 'background', 'abilities', 'name']);
+    expect(r.complete).toBe(false);
+    expect(r.pending[0]!.options.map((o) => o.label)).toContain('Half-orc');
+  });
+
+  it('surfaces nested choices as earlier ones are answered', () => {
+    const b = dwarfFighter();
+    delete b.choices['class/equip-2=weapon-shield/weapon'];
+    const r = deriveSheet(b);
+    expect(r.pending.map((p) => p.id)).toEqual(['class/equip-2=weapon-shield/weapon']);
+    expect(r.pending[0]!.options.map((o) => o.label)).toContain('Longsword');
+    expect(r.pending[0]!.options.map((o) => o.label)).not.toContain('Dagger');
+  });
+
+  it('derives a hill dwarf fighter', () => {
+    const r = deriveSheet(dwarfFighter());
+    expect(r.errors).toEqual([]);
+    expect(r.complete).toBe(true);
+    const s = r.sheet;
+    expect(s.abilities).toEqual({ str: 15, dex: 12, con: 16, int: 8, wis: 14, cha: 10 });
+    expect(s.maxHp).toBe(10 + 3 + 1);
+    expect(s.ac).toEqual({ value: 19, breakdown: 'Chain mail 16 + shield 2 + Defense 1' });
+    expect(s.speedFt).toBe(25);
+    expect(s.saves).toMatchObject({ str: 4, con: 5, dex: 1 });
+    expect(s.passivePerception).toBe(14);
+    expect(s.resist).toEqual(['poison']);
+    expect(s.languages).toEqual(['common', 'dwarvish', 'elvish', 'giant']);
+    expect(s.tools).toEqual(['smiths-tools']);
+    expect(s.attacks.map((a) => `${a.name} +${a.toHit} ${a.damage[0]!.dice}+${a.damage[0]!.bonus}`)).toEqual([
+      'Battleaxe +4 1d8+2',
+      'Handaxe +4 1d6+2',
+      'Handaxe (thrown) +4 1d6+2',
+      'Unarmed strike +4 1+2',
+    ]);
+    expect(s.items.find((i) => i.id === 'srd51:weapon:handaxe')?.qty).toBe(2);
+    expect(s.features.map((f) => f.name)).toEqual(expect.arrayContaining(['Dwarven Toughness', 'Second Wind', 'Defense', 'Shelter of the Faithful']));
+  });
+
+  it('derives a half-elf rogue with a custom background, point buy and expertise', () => {
+    const r = deriveSheet(halfElfRogue());
+    expect(r.errors).toEqual([]);
+    expect(r.complete).toBe(true);
+    const s = r.sheet;
+    expect(s.abilities).toMatchObject({ dex: 16, con: 15, cha: 15 });
+    expect(s.skills.stealth).toEqual({ ability: 'dex', proficient: true, expertise: true, bonus: 7 });
+    expect(s.skills.athletics!.bonus).toBe(1);
+    expect(s.toolExpertise).toEqual(['thieves-tools']);
+    expect(s.tools).toEqual(['dice-set', 'thieves-tools']);
+    expect(s.languages).toEqual(['common', 'dwarvish', 'elvish', 'halfling']);
+    expect(s.ac.value).toBe(14);
+    expect(s.maxHp).toBe(10);
+    expect(s.backgroundName).toBe("Ship's cook");
+    expect(s.attacks.find((a) => a.name === 'Rapier')).toMatchObject({ toHit: 5, damage: [{ dice: '1d8', bonus: 3, type: 'piercing' }] });
+  });
+
+  it('derives a barbarian with unarmored defense and versatile, thrown weapons', () => {
+    const b: CharacterBuild = {
+      race: 'srd51:race:human',
+      subrace: null,
+      classId: 'srd51:class:barbarian',
+      background: 'srd51:background:acolyte',
+      abilities: { method: 'standard-array', base: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 } },
+      choices: {
+        'race/language': ['orc'],
+        'class/skills': ['athletics', 'survival'],
+        'class/equip-1': ['greataxe'],
+        'class/equip-2': ['simple'],
+        'class/equip-2=simple/weapon': ['srd51:weapon:spear'],
+        'background/languages': ['elvish', 'dwarvish'],
+      },
+      details: { name: 'Ysolt' },
+    };
+    const r = deriveSheet(b);
+    expect(r.errors).toEqual([]);
+    expect(r.sheet.ac).toEqual({ value: 14, breakdown: '10 + Dex 2 + Con 2 (Unarmored Defense)' });
+    expect(r.sheet.maxHp).toBe(14);
+    const names = r.sheet.attacks.map((a) => a.name);
+    expect(names).toEqual(expect.arrayContaining(['Greataxe', 'Spear', 'Spear (two-handed)', 'Spear (thrown)', 'Javelin (thrown)']));
+    expect(r.sheet.attacks.find((a) => a.name === 'Spear (two-handed)')!.damage[0]!.dice).toBe('1d8');
+  });
+
+  it('grants draconic ancestry resistance and breath weapon', () => {
+    const b = dwarfFighter();
+    b.race = 'srd51:race:dragonborn';
+    b.subrace = null;
+    delete b.choices['race/tool'];
+    b.choices['race/ancestry'] = ['silver'];
+    const r = deriveSheet(b);
+    expect(r.errors).toEqual([]);
+    expect(r.sheet.resist).toEqual(['cold']);
+    expect(r.sheet.features.find((f) => f.id === 'breath-weapon')?.data).toMatchObject({ type: 'cold', shape: 'cone', save: 'con' });
+  });
+
+  it('reports duplicate proficiencies, bad picks and bad scores', () => {
+    const b = dwarfFighter();
+    b.race = 'srd51:race:elf';
+    b.subrace = 'srd51:subrace:high-elf';
+    delete b.choices['race/tool'];
+    b.choices['subrace/cantrip'] = ['srd51:spell:fire-bolt'];
+    b.choices['subrace/language'] = ['elvish'];
+    b.choices['class/style'] = ['berserk'];
+    b.abilities = { method: 'point-buy', base: { str: 15, dex: 15, con: 15, int: 8, wis: 8, cha: 8 } };
+    const msgs = deriveSheet(b).errors.map((e) => e.message);
+    expect(msgs).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/Perception skill proficiency comes from both race and class\/skills/),
+        expect.stringMatching(/Elvish language proficiency comes from both race and subrace\/language/),
+        expect.stringMatching(/"berserk" is not an option/),
+      ]),
+    );
+  });
+
+  it('enforces point buy budget, standard array and rolled assignment', () => {
+    const b = dwarfFighter();
+    b.abilities = { method: 'point-buy', base: { str: 15, dex: 15, con: 15, int: 10, wis: 8, cha: 8 } };
+    expect(deriveSheet(b).errors.map((e) => e.message)).toContain('point buy spends 29 of 27 points');
+    b.abilities = { method: 'standard-array', base: { str: 15, dex: 15, con: 13, int: 12, wis: 10, cha: 8 } };
+    expect(deriveSheet(b).errors[0]!.message).toMatch(/standard array/);
+    b.abilities = { method: 'rolled', base: { str: 15, dex: 15, con: 13, int: 12, wis: 10, cha: 8 } };
+    expect(deriveSheet(b).errors[0]!.message).toBe('roll your ability scores first');
+  });
+});
+
+/* ---------------- the character stream ---------------- */
+
+const OWNER = { userId: 'u-owner' };
+const campaign = (over: Partial<CampaignContext> = {}): CampaignContext => ({ id: 'camp-1', rules: DEFAULT_RULES, actorRole: 'player', ...over });
+
+class Sheet {
+  s: CharacterState = emptyCharacter('ch-1');
+  log: CharacterEvent[] = [];
+  do(intent: CharacterIntent, opts: { actor?: { userId: string }; rolls?: number[]; campaign?: CampaignContext } = {}) {
+    const r = decideCharacter(this.s, intent, { actor: opts.actor ?? OWNER, rng: scriptedRng(opts.rolls ?? []), ...(opts.campaign ? { campaign: opts.campaign } : {}) });
+    if (!r.ok) return r.error.code + ': ' + r.error.message;
+    this.s = r.state;
+    this.log.push(...r.events);
+    return r.events;
+  }
+}
+
+describe('character stream', () => {
+  it('rolls once, assigns rolled scores, finalizes and joins a campaign', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    // Six sets of 4d6: totals 15, 14, 13, 12, 10, 8 after dropping the lowest die.
+    const rolls = [6, 5, 4, 1, 5, 5, 4, 2, 6, 4, 3, 1, 4, 4, 4, 1, 3, 3, 4, 2, 2, 3, 3, 1];
+    const rolled = c.do({ type: 'character.rollAbilities' }, { rolls }) as CharacterEvent[];
+    expect(rolled[0]).toMatchObject({ type: 'abilities.rolled' });
+    expect(c.s.rolled!.sets.map((x) => x.total)).toEqual([15, 14, 13, 12, 10, 8]);
+    expect(c.do({ type: 'character.rollAbilities' }, { rolls })).toMatch(/already rolled/);
+
+    expect(c.do({ type: 'character.finalize' })).toMatch(/not ready to finalize/);
+    const build = { ...dwarfFighter(), abilities: { method: 'rolled' as const, base: { str: 15, dex: 12, con: 14, int: 8, wis: 13, cha: 10 } } };
+    expect(c.do({ type: 'character.saveDraft', build }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    c.do({ type: 'character.saveDraft', build });
+    c.do({ type: 'character.finalize' });
+    expect(c.s).toMatchObject({ status: 'active', live: { hp: 14, xp: 0 } });
+    expect(c.do({ type: 'character.saveDraft', build })).toMatch(/wrong_status/);
+
+    const noRolls = campaign({ rules: { ...DEFAULT_RULES, abilityMethods: ['point-buy'] } });
+    expect(c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: noRolls })).toMatch(/rolled is not allowed/);
+    expect(c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign({ actorRole: null }) })).toMatch(/forbidden/);
+
+    c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign() });
+    expect(c.s.campaign).toEqual({ id: 'camp-1', status: 'pending' });
+    expect(c.do({ type: 'character.attach', campaignId: 'camp-2' }, { campaign: campaign({ id: 'camp-2' }) })).toMatch(/already in a campaign/);
+    expect(c.do({ type: 'character.approve' }, { actor: { userId: 'u-p2' }, campaign: campaign() })).toMatch(/forbidden/);
+    c.do({ type: 'character.approve' }, { actor: { userId: 'u-gm' }, campaign: campaign({ actorRole: 'gm' }) });
+    expect(c.s.campaign!.status).toBe('approved');
+    c.do({ type: 'character.detach', reason: 'moving on' });
+    expect(c.s.campaign).toBeNull();
+
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('sanitizes drafts sent by clients', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'X' });
+    c.do({ type: 'character.saveDraft', build: { race: 'srd51:race:human', hack: 1, details: { name: 'Y'.repeat(500) } } as never });
+    expect(c.s.build.race).toBe('srd51:race:human');
+    expect(c.s.build.details.name).toHaveLength(80);
+    expect(Object.keys(c.s.build)).not.toContain('hack');
+  });
+
+  it('turns a finalized sheet into a combatant the encounter engine accepts', () => {
+    const sheet = deriveSheet(dwarfFighter()).sheet;
+    const t = new Table();
+    t.add(characterCombatant(sheet, { id: 'brannoc', pos: { x: 2, y: 1 }, controller: 'u-owner', characterId: 'ch-1' }));
+    t.start([10]);
+    expect(t.c('brannoc')).toMatchObject({ ac: 19, hp: 14, speedFt: 25, initiative: 11, resist: ['poison'] });
+    expect(t.do({ type: 'turn.end', combatantId: 'brannoc' }, [], GM)[0]).toMatchObject({ type: 'turn.started', round: 2 });
+  });
+});

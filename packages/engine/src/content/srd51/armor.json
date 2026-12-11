@@ -1,0 +1,15 @@
+[
+  { "id": "srd51:armor:padded", "name": "Padded armor", "category": "light", "base": 11, "dexMax": null, "strength": 0, "stealthDisadvantage": true },
+  { "id": "srd51:armor:leather", "name": "Leather armor", "category": "light", "base": 11, "dexMax": null, "strength": 0, "stealthDisadvantage": false },
+  { "id": "srd51:armor:studded-leather", "name": "Studded leather armor", "category": "light", "base": 12, "dexMax": null, "strength": 0, "stealthDisadvantage": false },
+  { "id": "srd51:armor:hide", "name": "Hide armor", "category": "medium", "base": 12, "dexMax": 2, "strength": 0, "stealthDisadvantage": false },
+  { "id": "srd51:armor:chain-shirt", "name": "Chain shirt", "category": "medium", "base": 13, "dexMax": 2, "strength": 0, "stealthDisadvantage": false },
+  { "id": "srd51:armor:scale-mail", "name": "Scale mail", "category": "medium", "base": 14, "dexMax": 2, "strength": 0, "stealthDisadvantage": true },
+  { "id": "srd51:armor:breastplate", "name": "Breastplate", "category": "medium", "base": 14, "dexMax": 2, "strength": 0, "stealthDisadvantage": false },
+  { "id": "srd51:armor:half-plate", "name": "Half plate", "category": "medium", "base": 15, "dexMax": 2, "strength": 0, "stealthDisadvantage": true },
+  { "id": "srd51:armor:ring-mail", "name": "Ring mail", "category": "heavy", "base": 14, "dexMax": 0, "strength": 0, "stealthDisadvantage": true },
+  { "id": "srd51:armor:chain-mail", "name": "Chain mail", "category": "heavy", "base": 16, "dexMax": 0, "strength": 13, "stealthDisadvantage": true },
+  { "id": "srd51:armor:splint", "name": "Splint armor", "category": "heavy", "base": 17, "dexMax": 0, "strength": 15, "stealthDisadvantage": true },
+  { "id": "srd51:armor:plate", "name": "Plate armor", "category": "heavy", "base": 18, "dexMax": 0, "strength": 15, "stealthDisadvantage": true },
+  { "id": "srd51:armor:shield", "name": "Shield", "category": "shield", "base": 2, "dexMax": 0, "strength": 0, "stealthDisadvantage": false }
+]
