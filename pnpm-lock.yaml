@@ -11,6 +11,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      prettier:
+        specifier: ^3.10.2
+        version: 3.10.2
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -644,6 +647,11 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+    engines: {node: '>=14'}
+    hasBin: true
+
   rolldown@1.4.0:
     resolution: {integrity: sha512-Ta8smLdthVphb6Zmlyv4YisqDiIYDEbBq1YredOKKeZ2BiA20iQNdXH2Ox6k8y0g+sqH3JOu46rvnaU2MmO8nQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1175,6 +1183,8 @@ snapshots:
   postgres-interval@1.2.0:
     dependencies:
       xtend: 4.0.2
+
+  prettier@3.10.2: {}
 
   rolldown@1.4.0:
     dependencies:

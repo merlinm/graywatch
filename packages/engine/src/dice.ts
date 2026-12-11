@@ -34,7 +34,10 @@ const MAX_SIDES = 1000;
 export const isDice = (t: ParsedTerm): t is DiceTerm => 'sides' in t;
 
 export function parseDice(expr: string): ParsedTerm[] {
-  const e = expr.trim().toLowerCase().replace(/\s*([+-])\s*/g, '$1');
+  const e = expr
+    .trim()
+    .toLowerCase()
+    .replace(/\s*([+-])\s*/g, '$1');
   if (!e || e.length > 80 || /\s/.test(e)) throw new DiceError(`invalid dice expression "${expr}"`);
   const re = /([+-])?(?:(\d*)d(\d+|%)(?:k([hl])(\d+))?|(\d+))/y;
   const terms: ParsedTerm[] = [];
@@ -93,8 +96,7 @@ export function rollDice(expr: string, rng: Rng, opts: RollOptions = {}): DiceRe
 }
 
 /** Flat list of every die that counted, for compact event payloads. */
-export const keptRolls = (r: DiceResult): number[] =>
-  r.terms.flatMap((t) => ('rolls' in t ? t.kept.map((i) => t.rolls[i]!) : []));
+export const keptRolls = (r: DiceResult): number[] => r.terms.flatMap((t) => ('rolls' in t ? t.kept.map((i) => t.rolls[i]!) : []));
 
 export type RollMode = 'normal' | 'advantage' | 'disadvantage';
 

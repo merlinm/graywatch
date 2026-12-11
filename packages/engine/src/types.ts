@@ -6,20 +6,42 @@ export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 export const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 export type DamageType =
-  | 'acid' | 'bludgeoning' | 'cold' | 'fire' | 'force' | 'lightning' | 'necrotic'
-  | 'piercing' | 'poison' | 'psychic' | 'radiant' | 'slashing' | 'thunder';
+  'acid' | 'bludgeoning' | 'cold' | 'fire' | 'force' | 'lightning' | 'necrotic' | 'piercing' | 'poison' | 'psychic' | 'radiant' | 'slashing' | 'thunder';
 
 export type Condition =
-  | 'blinded' | 'charmed' | 'deafened' | 'frightened' | 'grappled' | 'incapacitated'
-  | 'invisible' | 'paralyzed' | 'petrified' | 'poisoned' | 'prone' | 'restrained'
-  | 'stunned' | 'unconscious';
+  | 'blinded'
+  | 'charmed'
+  | 'deafened'
+  | 'frightened'
+  | 'grappled'
+  | 'incapacitated'
+  | 'invisible'
+  | 'paralyzed'
+  | 'petrified'
+  | 'poisoned'
+  | 'prone'
+  | 'restrained'
+  | 'stunned'
+  | 'unconscious';
 
 /** Conditions that include "incapacitated": no actions or reactions. */
 export const INCAPACITATING: readonly Condition[] = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
 export const CONDITIONS: readonly Condition[] = [
-  'blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'invisible',
-  'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious',
+  'blinded',
+  'charmed',
+  'deafened',
+  'frightened',
+  'grappled',
+  'incapacitated',
+  'invisible',
+  'paralyzed',
+  'petrified',
+  'poisoned',
+  'prone',
+  'restrained',
+  'stunned',
+  'unconscious',
 ];
 
 export interface Cell {
@@ -527,8 +549,20 @@ export type LiveEvent =
   | { type: 'concentration.ended'; targetId: string; effectId: string; reason: string };
 
 export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
-  'damage.dealt', 'hp.healed', 'condition.added', 'condition.removed', 'creature.downed', 'death.save', 'death.outcome', 'vitals.set', 'slot.used',
-  'effect.gained', 'effect.lost', 'concentration.started', 'concentration.changed', 'concentration.ended',
+  'damage.dealt',
+  'hp.healed',
+  'condition.added',
+  'condition.removed',
+  'creature.downed',
+  'death.save',
+  'death.outcome',
+  'vitals.set',
+  'slot.used',
+  'effect.gained',
+  'effect.lost',
+  'concentration.started',
+  'concentration.changed',
+  'concentration.ended',
 ];
 
 export interface InitiativeRoll {
@@ -653,7 +687,10 @@ export type RuleErrorCode =
   | 'save_pending';
 
 export class RuleError extends Error {
-  constructor(public code: RuleErrorCode, message: string) {
+  constructor(
+    public code: RuleErrorCode,
+    message: string,
+  ) {
     super(message);
   }
 }

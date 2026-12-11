@@ -169,7 +169,13 @@ export function samples(a: Cell, b: Cell): Cell[] {
 
 /** Difficult terrain under the creature's centre (the four cells around the point). */
 function difficultAt(map: GridMap, p: Cell): boolean {
-  for (const [x, y] of [[p.x - 1, p.y - 1], [p.x, p.y - 1], [p.x - 1, p.y], [p.x, p.y]] as const) if (terrainAt(map, x, y)?.difficult) return true;
+  for (const [x, y] of [
+    [p.x - 1, p.y - 1],
+    [p.x, p.y - 1],
+    [p.x - 1, p.y],
+    [p.x, p.y],
+  ] as const)
+    if (terrainAt(map, x, y)?.difficult) return true;
   return false;
 }
 

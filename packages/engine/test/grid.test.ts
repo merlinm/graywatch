@@ -22,8 +22,7 @@ describe('bases are circles on a 1 ft grid', () => {
   });
 
   it('a Medium creature needs a 4 ft opening; 3 ft stops it', () => {
-    const wall = (gap: number) =>
-      mapFromRows(Array.from({ length: 12 }, (_, y) => '.'.repeat(10) + (y >= 4 && y < 4 + gap ? '.' : '#') + '.'.repeat(10)));
+    const wall = (gap: number) => mapFromRows(Array.from({ length: 12 }, (_, y) => '.'.repeat(10) + (y >= 4 && y < 4 + gap ? '.' : '#') + '.'.repeat(10)));
     /* A wall down column 10 with an opening of `gap` cells starting at row 4. */
     expect(fits(wall(3), { x: 11, y: 6 }, 5)).toBe(false);
     expect(fits(wall(4), { x: 11, y: 6 }, 5)).toBe(true);
@@ -64,7 +63,12 @@ describe('movement paths', () => {
     expect(checkPath(t.board, ana, [sq(2, 1)]).costFt).toBe(5);
     expect(checkPath(t.board, ana, [sq(2, 2)]).costFt).toBe(8); /* 7.07 */
     expect(checkPath(t.board, ana, [sq(2, 2), sq(1, 3)]).costFt).toBe(15); /* 14.14 */
-    expect(checkPath(t.board, ana, [{ x: 10, y: 9 }, { x: 13, y: 9 }]).costFt).toBe(7); /* from (7, 7): 3.61 + 3 */
+    expect(
+      checkPath(t.board, ana, [
+        { x: 10, y: 9 },
+        { x: 13, y: 9 },
+      ]).costFt,
+    ).toBe(7); /* from (7, 7): 3.61 + 3 */
   });
 
   it('doubles the cost of every foot the centre spends in difficult terrain', () => {

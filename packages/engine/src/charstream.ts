@@ -92,8 +92,7 @@ export interface CharacterDecideContext {
 }
 
 export type CharacterDecideResult =
-  | { ok: true; events: CharacterEvent[]; state: CharacterState }
-  | { ok: false; error: { code: RuleError['code']; message: string } };
+  { ok: true; events: CharacterEvent[]; state: CharacterState } | { ok: false; error: { code: RuleError['code']; message: string } };
 
 export function emptyCharacter(id: string): CharacterState {
   return {
@@ -206,7 +205,13 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
   }
   const d = (x.details && typeof x.details === 'object' ? x.details : {}) as Record<string, unknown>;
   const details: CharacterBuild['details'] = { name: str(d.name, 80) ?? '' };
-  for (const [k, max] of [['alignment', 40], ['appearance', 2000], ['backstory', 8000], ['backgroundName', 80], ['backgroundFeature', 2000]] as const) {
+  for (const [k, max] of [
+    ['alignment', 40],
+    ['appearance', 2000],
+    ['backstory', 8000],
+    ['backgroundName', 80],
+    ['backgroundFeature', 2000],
+  ] as const) {
     const v = str(d[k], max);
     if (v !== undefined) details[k] = v;
   }
@@ -246,7 +251,9 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
     switch (intent?.type) {
       case 'character.create': {
         if (s.status !== 'new') fail('wrong_status', 'character already exists');
-        const name = String(intent.name ?? '').trim().slice(0, 80);
+        const name = String(intent.name ?? '')
+          .trim()
+          .slice(0, 80);
         emit({ type: 'character.created', id: s.id, ownerId: ctx.actor.userId, name });
         break;
       }
@@ -276,7 +283,16 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
           type: 'character.finalized',
           sheet: r.sheet,
           levels: [{ classId: r.sheet.classId!, hp: r.sheet.maxHp, hpMethod: 'max' }],
-          live: { hp: r.sheet.maxHp, tempHp: 0, conditions: [], death: freshDeath(), slotsUsed: freshSlots(), effects: [], concentration: null, hitDice: r.sheet.level },
+          live: {
+            hp: r.sheet.maxHp,
+            tempHp: 0,
+            conditions: [],
+            death: freshDeath(),
+            slotsUsed: freshSlots(),
+            effects: [],
+            concentration: null,
+            hitDice: r.sheet.level,
+          },
         });
         break;
       }

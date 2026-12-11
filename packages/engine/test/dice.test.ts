@@ -3,10 +3,16 @@ import { d20Chance, DiceError, keptRolls, parseDice, resolveMode, rollD20, rollD
 
 describe('dice notation', () => {
   it('parses standard expressions', () => {
-    expect(parseDice('2d6+3')).toEqual([{ sign: 1, count: 2, sides: 6 }, { sign: 1, value: 3 }]);
+    expect(parseDice('2d6+3')).toEqual([
+      { sign: 1, count: 2, sides: 6 },
+      { sign: 1, value: 3 },
+    ]);
     expect(parseDice('d%')).toEqual([{ sign: 1, count: 1, sides: 100 }]);
     expect(parseDice('4d6kh3')[0]).toEqual({ sign: 1, count: 4, sides: 6, keep: { mode: 'h', n: 3 } });
-    expect(parseDice('1d8 - 1')).toEqual([{ sign: 1, count: 1, sides: 8 }, { sign: -1, value: 1 }]);
+    expect(parseDice('1d8 - 1')).toEqual([
+      { sign: 1, count: 1, sides: 8 },
+      { sign: -1, value: 1 },
+    ]);
   });
 
   it('rejects nonsense and abuse', () => {

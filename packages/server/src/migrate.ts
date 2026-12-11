@@ -7,20 +7,27 @@ const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', 'migratio
 
 /** Applies every migrations/*.sql not yet recorded, each in its own transaction. */
 export async function migrate(pool: pg.Pool): Promise<string[]> {
-  await pool.query(`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`);
-  const done = new Set((await pool.query<{ name: string }>('select name from schema_migrations')).rows.map((r) => r.name));
+  await pool.query(`
+    CREATE SCHEMA IF NOT EXISTS gw;
+    CREATE TABLE IF NOT EXISTS gw.migration (
+      name TEXT PRIMARY KEY,
+      applied TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+  const done = new Set((await pool.query<{ name: string }>('SELECT name FROM gw.migration')).rows.map((r) => r.name));
   const applied: string[] = [];
-  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const file of readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()) {
     if (done.has(file)) continue;
     const client = await pool.connect();
     try {
-      await client.query('begin');
+      await client.query('BEGIN');
       await client.query(readFileSync(join(MIGRATIONS, file), 'utf8'));
-      await client.query('insert into schema_migrations(name) values ($1)', [file]);
-      await client.query('commit');
+      await client.query('INSERT INTO gw.migration (name) VALUES ($1)', [file]);
+      await client.query('COMMIT');
       applied.push(file);
     } catch (err) {
-      await client.query('rollback');
+      await client.query('ROLLBACK');
       throw err;
     } finally {
       client.release();

@@ -332,44 +332,75 @@ and packs. Spellcasting classes wait for the spell and effects system.
 
 ## Data model (Postgres)
 
+Everything lives in schema `gw` (`migrations/001_init.sql`), written in the
+style of the owner's pg_lens project and formatted with its `pglens format`
+(`.pglens.json`: 2-space indent, 80 columns): upper-case keywords, singular
+table names, `<table>_id` keys, `created` / `updated` timestamps, `_`-prefixed
+function parameters, block comments.
+
+**Keys are composite; there are no GUIDs.** Three roots have an identity key:
+`account`, `campaign` and `character`. Everything else is keyed under its
+owner and numbered from a counter on the owner's row (`next_scene_id` and so
+on), which is locked while a child is made: scene `(campaign_id, scene_id)`,
+map `(account_id, map_id)`, map version `(account_id, map_id, version)`.
+
+The engine names things with strings, and the server converts: a character
+`'41'`, a scene `'<campaign_id>.<scene_id>'`, a map version
+`'<account_id>.<map_id>.<version>'`, an account by its id. Monster ids start
+with a letter, so they can never collide with a character's.
+
 | Table | Role |
 |---|---|
-| `users`, `campaigns`, `campaign_members` | who plays where; role is `gm` or `player`; house rules in `campaigns.settings` |
-| `content_entries` | rules content as JSONB, with `source` and `license` per entry; homebrew later |
-| `maps`, `scene_setups` | the GM's library: maps (`terrain`, one code per 1 ft cell) and prepared scenes (monster placements and start points, in feet) |
-| `map_versions` | immutable copies of a map's terrain, one per opened scene; scenes and their events refer to them by id |
-| `adventures` | a campaign's ordered adventures |
-| `scenes` | a stream: `state` snapshot plus `last_seq`; mode, round and lock copied out for queries; the adventure, map, map version and setup it came from |
-| `scene_tokens` | scene read model: what stands where, HP for monsters, initiative |
-| `characters` | a stream owned by a user: `build`, frozen `sheet`, draft `preview`, `state` snapshot, `last_seq`; `scene_id` and `hp` copied out |
-| `campaign_characters` | attachment read model; a partial unique index allows one active campaign per character |
-| `intents` | every submitted intent, accepted or refused, with the client-chosen id and the range of events it wrote |
-| `events` | append-only log for every stream: `(stream_type, stream_id, seq)` orders a stream, `gpos` orders everything |
+| `account`, `session` | who signs in; a session is one signed-in client, numbering its intents |
+| `campaign`, `campaign_member` | who plays where; role is `gm` or `player`; house rules in `settings`; the campaign `clock` |
+| `content` | rules content as JSONB, keyed by name (`srd51:monster:goblin`), with `source` and `license`; homebrew later |
+| `map`, `scene_setup` | the GM's library, under the account: maps (`terrain`, one code per 1 ft cell) and prepared scenes (monster placements and start points, in feet) |
+| `map_version` | immutable copies of a map's terrain, one per opened scene |
+| `adventure` | a campaign's ordered adventures |
+| `scene` | a stream: `state` snapshot plus `last_seq` (no snapshot while `new`); mode, round, lock and clock copied out; the adventure, map version and setup it came from |
+| `scene_token` | scene read model: what stands where, HP for monsters, initiative |
+| `character` | a stream owned by an account: `build`, frozen `sheet`, draft `preview`, `state` snapshot, `last_seq`; current scene and `hp` copied out |
+| `campaign_character` | attachment read model; a partial unique index allows one active campaign per character |
+| `intent` | every submitted intent, accepted or refused, keyed `(account_id, session_id, intent_no, step)` |
+| `scene_event`, `character_event` | the append-only logs, `(campaign_id, scene_id, seq)` and `(character_id, seq)`; one sequence, `gw.gpos`, orders both; `v_event` shows them together |
+
+**Intent numbers.** A client opens a session at sign-in (`gw.session_open`)
+and numbers its intents 1, 2, 3... Resubmitting a number returns the first
+outcome, so a retry after a dropped connection rolls nothing new. A request
+the server carries out in several steps (opening a scene: create it, then
+place each monster) records each step under the same number (`step` 0, 1,
+...), and a retry returns the scene made the first time.
 
 ### The write path
 
 Scenes (`submitSceneIntent`) and characters (`submitCharacterIntent`) share one
-pipeline. One transaction per intent:
+pipeline. One transaction per intent. Everything that writes is a `gw.`
+function (PL/pgSQL or SQL); the TypeScript store locks, asks the engine, and
+passes the outcome on. Reads are plain queries.
 
-1. Lock the stream's row (`select … for update`). A scene intent then locks
-   every character on the scene (plus one being placed), by id. Locks are
-   always taken scene first, then characters, and a character intent locks
-   only its character, so intents can't deadlock and nobody acts on stale state.
-2. If the intent id was seen before, return the original outcome (retries are
-   safe and roll nothing new).
+1. Lock the stream's row (`gw.scene_lock`, `gw.character_lock`). A scene
+   intent then locks every character on the scene, one being placed, and
+   characters elsewhere linked by an effect, in id order. Locks are always
+   taken scene first, then characters, and a character intent locks only its
+   character, so nobody acts on stale state (a rare deadlock between linked
+   scenes is retried).
+2. If the intent number was seen before (`gw.intent_prior`), return the
+   original outcome.
 3. Look up the actor's role (for characters, also the campaign the intent
    concerns: its rules and the actor's role there, never taken from the
    client) and run the engine with crypto randomness and the clock.
-4. Refused: record the intent with its error code. Accepted: record it and
-   append its events in one insert, each numbered on its own stream, in the
-   order they happened (so `gpos` follows play). Save each touched stream's
-   snapshot and read models.
-5. `pg_notify('graywatch_events', {streamType, streamId, fromSeq, toSeq})`
+4. Refused: `gw.intent_refuse` records it with its error code. Accepted:
+   `gw.intent_commit` records it and appends its events, each numbered on its
+   own stream, in the order they happened (so `gpos` follows play), then
+   sends `pg_notify('graywatch_events', {stream, streamId, fromSeq, toSeq})`
    once per stream touched. Real-time servers forward events to clients; a
    reconnecting client asks for everything after the last `seq` it saw.
+5. `gw.scene_save` and `gw.character_save` store each touched stream's
+   snapshot, the columns copied out of it, and the read models (tokens,
+   attachments, the campaign clock).
 
 `verifyStream` replays a stream's log and compares it with the snapshot.
-`worldAt(sceneId, gpos)` replays a scene and every character that stood on it
+`worldAt(campaignId, sceneId, gpos)` replays a scene and every character that stood on it
 up to a global position: the table exactly as it was at that moment.
 
 ## Client/server split
@@ -407,6 +438,9 @@ Settled with the project owner (2026-12-11):
 | Durations | a game clock in seconds per scene, from the campaign's; a round is 6 s; effects end at a clock time, in combat as the caster's turn starts; the GM advances time outside combat |
 | Where effects live | on the creature they affect (its own stream); concentration on the caster, ending every holder's copy at once |
 | Maps | convert an image to a grid of enterable and non-enterable cells; up to 3 stacked layers on one map (bridge over a passage, balcony over a hall) joined by ramps, stairs and ladders; separate floors and elevations are separate maps or map areas, joined by transitions |
+| Database keys | composite, no GUIDs: account, campaign and character are roots; everything else is numbered under its owner; client intents numbered per session |
+| Write path | every write is a PL/pgSQL or SQL function in schema `gw`; the engine stays in TypeScript |
+| Code style | follow pg_lens: SQL formatted by `pglens format`; block comments everywhere; TypeScript with 2 spaces, formatted by Prettier |
 | Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
 Still open: the content policy (draft, below).

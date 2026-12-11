@@ -169,7 +169,12 @@ function spreadingCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
   const limit = 2 * radiusFt;
   const best = new Map<number, number>();
   const queue: [number, number][] = [];
-  for (const [x, y] of [[p.x - 1, p.y - 1], [p.x, p.y - 1], [p.x - 1, p.y], [p.x, p.y]] as const)
+  for (const [x, y] of [
+    [p.x - 1, p.y - 1],
+    [p.x, p.y - 1],
+    [p.x - 1, p.y],
+    [p.x, p.y],
+  ] as const)
     if (!stopsSpells(map, x, y)) {
       best.set(y * w + x, 1);
       queue.push([1, y * w + x]);
@@ -262,7 +267,8 @@ export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: C
     return { cells, creatures: creaturesIn(board, cells, null) };
   }
   if (t.kind === 'cone') {
-    if (!isPt(toward) || (toward.x === caster.pos.x && toward.y === caster.pos.y)) throw new RuleError('invalid', `${s.name} needs a direction (a point to aim at)`);
+    if (!isPt(toward) || (toward.x === caster.pos.x && toward.y === caster.pos.y))
+      throw new RuleError('invalid', `${s.name} needs a direction (a point to aim at)`);
     const cells = coneCells(board.map, caster.pos, caster.sizeFt, toward, t.lengthFt);
     return { cells, creatures: creaturesIn(board, cells, caster.id) };
   }

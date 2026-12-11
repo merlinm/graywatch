@@ -28,9 +28,7 @@ export interface World {
 }
 
 /** An event and the stream it belongs to. */
-export type Routed =
-  | { stream: 'scene'; id: string; event: SceneLogEvent }
-  | { stream: 'character'; id: string; event: CharacterEvent };
+export type Routed = { stream: 'scene'; id: string; event: SceneLogEvent } | { stream: 'character'; id: string; event: CharacterEvent };
 
 export function emptyScene(id: string): SceneState {
   return {
@@ -298,7 +296,10 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
 export function creatureOf(w: World, id: string): Creature | null {
   const t = w.scene.tokens[id];
   if (!t) return null;
-  let body: Omit<Creature, 'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'inCombat' | 'initiative' | 'surprised' | 'turn' | 'concentratingOn' | 'attackDice' | 'saveDice'>;
+  let body: Omit<
+    Creature,
+    'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'inCombat' | 'initiative' | 'surprised' | 'turn' | 'concentratingOn' | 'attackDice' | 'saveDice'
+  >;
   if (t.kind === 'monster') {
     const m = w.scene.monsters[id];
     if (!m) throw new Error(`token ${id} has no monster`);

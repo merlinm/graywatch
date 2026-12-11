@@ -27,14 +27,7 @@ import {
 export const GM: Actor = { userId: 'gm', role: 'gm' };
 export const player = (id: string): Actor => ({ userId: `u-${id}`, role: 'player' });
 
-export const ROOM = [
-  '##########',
-  '#........#',
-  '#..,,....#',
-  '#..##....#',
-  '#........#',
-  '##########',
-];
+export const ROOM = ['##########', '#........#', '#..,,....#', '#..##....#', '#........#', '##########'];
 
 /** The centre of 5 ft square (x, y), in feet: tests lay things out on a 5 ft grid. */
 export const sq = (x: number, y: number) => ({ x: x * 5 + 2, y: y * 5 + 2 });
@@ -129,7 +122,16 @@ export function hero(id: string, o: HeroOptions = {}): CharacterState {
     sheet,
     campaign: o.campaign ?? null,
     levels: [{ classId: 'srd51:class:fighter', hp: maxHp, hpMethod: 'max' }],
-    live: { hp: o.hp ?? maxHp, tempHp: 0, conditions: o.conditions ?? [], death: freshDeath(), slotsUsed: o.slotsUsed ?? Array(10).fill(0), effects: [], concentration: null, hitDice: 1 },
+    live: {
+      hp: o.hp ?? maxHp,
+      tempHp: 0,
+      conditions: o.conditions ?? [],
+      death: freshDeath(),
+      slotsUsed: o.slotsUsed ?? Array(10).fill(0),
+      effects: [],
+      concentration: null,
+      hitDice: 1,
+    },
     sceneId: o.sceneId ?? null,
     reactionOrders: o.reactionOrders ?? {},
     version: 3,

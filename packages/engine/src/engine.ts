@@ -70,9 +70,7 @@ export interface SceneDecideContext {
   create?: { campaignId: string | null; settings?: Partial<SceneSettings>; clock?: number };
 }
 
-export type SceneDecideResult =
-  | { ok: true; events: Routed[]; world: World }
-  | { ok: false; error: { code: RuleError['code']; message: string } };
+export type SceneDecideResult = { ok: true; events: Routed[]; world: World } | { ok: false; error: { code: RuleError['code']; message: string } };
 
 interface Ctx extends SceneDecideContext {
   now: number;
@@ -82,7 +80,17 @@ interface Ctx extends SceneDecideContext {
 
 /** Actions the GM can take back (within the current turn). */
 const UNDOABLE = new Set<SceneIntent['type']>([
-  'move', 'stand', 'action', 'attack', 'reaction.respond', 'reaction.expire', 'heal', 'cast', 'save.roll', 'save.expire', 'effect.end',
+  'move',
+  'stand',
+  'action',
+  'attack',
+  'reaction.respond',
+  'reaction.expire',
+  'heal',
+  'cast',
+  'save.roll',
+  'save.expire',
+  'effect.end',
 ]);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
@@ -223,7 +231,8 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
   const conc = view(c, targetId).concentration;
   if (!conc) return;
   if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`);
-  else requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${conc.name}`, sourceId, { op: 'concentration', effectId: conc.effectId });
+  else
+    requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${conc.name}`, sourceId, { op: 'concentration', effectId: conc.effectId });
 }
 
 function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
@@ -300,7 +309,15 @@ function rollBonusDice(c: Ctx, dice: { effectId: string; dice: string }[]): Bonu
  * Rolls a saving throw now. `natural` is a d20 the player rolled at the table
  * (saveRolls 'entered'): one die, or two with advantage or disadvantage.
  */
-function rollSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, by: 'server' | 'player' | 'entered' | 'timeout', natural?: number[]): boolean {
+function rollSave(
+  c: Ctx,
+  target: Creature,
+  ability: Ability,
+  dc: number,
+  label: string,
+  by: 'server' | 'player' | 'entered' | 'timeout',
+  natural?: number[],
+): boolean {
   const sc = saveContext(target, ability);
   let roll: D20Roll | null = null;
   let total = 0;
@@ -432,7 +449,10 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
   if (rider && isAlive(after) && !after.death.dead && !after.conditions.includes(rider.condition) && !after.conditionImmune.includes(rider.condition))
-    requestSave(c, after, rider.save.ability, rider.save.dc, `${ctx.attack.name}: ${rider.condition}`, attackerId, { op: 'condition', condition: rider.condition });
+    requestSave(c, after, rider.save.ability, rider.save.dc, `${ctx.attack.name}: ${rider.condition}`, attackerId, {
+      op: 'condition',
+      condition: rider.condition,
+    });
 }
 
 /**
@@ -450,10 +470,12 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
       r += 1;
       /* A round is six seconds. Effects timed to someone with no turn coming run out now. */
       scene(c, { type: 'time.advanced', seconds: 6, clock: c.w.scene.clock + 6, reason: 'round' });
-      const turns = new Set(c.w.scene.combat!.order.filter((x) => {
-        const cr = creatureOf(c.w, x);
-        return cr && isAlive(cr) && !cr.death.dead;
-      }));
+      const turns = new Set(
+        c.w.scene.combat!.order.filter((x) => {
+          const cr = creatureOf(c.w, x);
+          return cr && isAlive(cr) && !cr.death.dead;
+        }),
+      );
       expire(c, null, turns);
     }
     const id = c.w.scene.combat!.order[i]!;
@@ -581,7 +603,8 @@ function gainEffect(c: Ctx, targetId: string, fx: CreatureEffect) {
   if (fx.concentration) {
     const caster = local(c, fx.caster);
     const conc = caster ? vitalsOf(c, caster)!.concentration : null;
-    if (caster && conc?.effectId === fx.id) live(c, caster, { type: 'concentration.changed', targetId: caster, targets: [...conc.targets, refOf(c, targetId)] });
+    if (caster && conc?.effectId === fx.id)
+      live(c, caster, { type: 'concentration.changed', targetId: caster, targets: [...conc.targets, refOf(c, targetId)] });
   }
   for (const k of fx.conditions) addCondition(c, view(c, targetId), k, fx.caster.id);
 }
@@ -727,12 +750,24 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     }
     if (t.kind === 'creatures' && t.withinFtOfEachOther) {
       const xs = ids.map((id) => view(c, id));
-      for (const a of xs) for (const z of xs) if (a.id < z.id && !withinFt(a, z, t.withinFtOfEachOther)) fail('out_of_range', `${a.name} and ${z.name} must be within ${t.withinFtOfEachOther} ft of each other`);
+      for (const a of xs)
+        for (const z of xs)
+          if (a.id < z.id && !withinFt(a, z, t.withinFtOfEachOther))
+            fail('out_of_range', `${a.name} and ${z.name} must be within ${t.withinFtOfEachOther} ft of each other`);
     }
     targets = [...ids];
   }
   const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
-  return { sp, caster: who, slot, cost, targets, area, point: t.kind === 'sphere' && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null, toward: t.kind === 'cone' && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null };
+  return {
+    sp,
+    caster: who,
+    slot,
+    cost,
+    targets,
+    area,
+    point: t.kind === 'sphere' && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
+    toward: t.kind === 'cone' && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
+  };
 }
 
 function castSpell(c: Ctx, plan: CastPlan) {
@@ -822,7 +857,15 @@ function castSpell(c: Ctx, plan: CastPlan) {
         const order = c.w.scene.tokenOrder;
         const sleepers = unique
           .map((id) => view(c, id))
-          .filter((x) => isAlive(x) && !x.death.dead && x.hp > 0 && !x.conditions.includes('unconscious') && x.creatureType !== 'undead' && !x.conditionImmune.includes('charmed'))
+          .filter(
+            (x) =>
+              isAlive(x) &&
+              !x.death.dead &&
+              x.hp > 0 &&
+              !x.conditions.includes('unconscious') &&
+              x.creatureType !== 'undead' &&
+              !x.conditionImmune.includes('charmed'),
+          )
           .sort((a, z) => a.hp - z.hp || order.indexOf(a.id) - order.indexOf(z.id));
         let left = pool!.total;
         for (const x of sleepers) {
@@ -1008,7 +1051,10 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
   const bool = (v: unknown) => typeof v === 'boolean';
   if (has('hp') && !num(set.hp, 0)) fail('invalid', 'hp must be a whole number ≥ 0');
   if (has('tempHp') && !num(set.tempHp, 0)) fail('invalid', 'tempHp must be ≥ 0');
-  if (has('conditions') && (!Array.isArray(set.conditions) || set.conditions.some((k) => !CONDITIONS.includes(k)) || new Set(set.conditions).size !== set.conditions.length))
+  if (
+    has('conditions') &&
+    (!Array.isArray(set.conditions) || set.conditions.some((k) => !CONDITIONS.includes(k)) || new Set(set.conditions).size !== set.conditions.length)
+  )
     fail('invalid', 'conditions must be a list of distinct condition names');
   if (has('slotsUsed') && (!Array.isArray(set.slotsUsed) || set.slotsUsed.length !== 10 || set.slotsUsed.some((n) => !num(n, 0))))
     fail('invalid', 'slotsUsed is ten whole numbers ≥ 0, one per spell level 0-9');
@@ -1090,10 +1136,21 @@ const HANDLERS: Handlers = {
     const map = c.w.map;
     if (!map || map.id !== i.mapId) fail('invalid', 'unknown map');
     validateMap(map!);
-    const name = String(i.name ?? '').trim().slice(0, 120) || 'Scene';
+    const name =
+      String(i.name ?? '')
+        .trim()
+        .slice(0, 120) || 'Scene';
     const settings: SceneSettings = { reactionTimeoutSec: null, monsterReactions: 'ask', saveRolls: 'auto', ...(c.create?.settings ?? {}) };
     const clock = c.create?.clock ?? 0;
-    scene(c, { type: 'scene.created', id: c.w.scene.id, campaignId: c.create?.campaignId ?? null, name, map: { id: map!.id, width: map!.width, height: map!.height }, settings, clock });
+    scene(c, {
+      type: 'scene.created',
+      id: c.w.scene.id,
+      campaignId: c.create?.campaignId ?? null,
+      name,
+      map: { id: map!.id, width: map!.width, height: map!.height },
+      settings,
+      clock,
+    });
   },
 
   'scene.lock'(c, i) {
@@ -1115,7 +1172,8 @@ const HANDLERS: Handlers = {
     if (i.monster) {
       const init = i.monster;
       id = init.id;
-      if (!id || typeof id !== 'string' || id.length > 64) fail('invalid', 'a monster needs an id');
+      /* Character ids are the server's numbers, so a monster's starts with a letter. */
+      if (typeof id !== 'string' || !/^[A-Za-z][\w-]{0,63}$/.test(id)) fail('invalid', 'a monster needs an id: a letter, then letters, digits, - or _');
       if (s.tokens[id] || c.w.characters[id]) fail('invalid', `"${id}" is already on this scene`);
       if (![5, 10, 15, 20].includes(init.sizeFt)) fail('invalid', 'sizeFt must be 5, 10, 15 or 20');
       const hp = init.hp ?? init.maxHp;
@@ -1146,7 +1204,11 @@ const HANDLERS: Handlers = {
     }
     if (!fits(board(c).map, i.pos, size)) fail('blocked', 'that space is not open floor');
     if (occupantsAt(board(c), i.pos, size).length) fail('occupied', 'that space is taken');
-    scene(c, { type: 'token.placed', token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true }, monster });
+    scene(c, {
+      type: 'token.placed',
+      token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true },
+      monster,
+    });
     if (!monster) c.emit({ stream: 'character', id, event: { type: 'character.placed', sceneId: s.id } });
     if (s.mode === 'combat' && i.joinCombat !== false) joinCombat(c, view(c, id));
   },
@@ -1188,10 +1250,12 @@ const HANDLERS: Handlers = {
      * object-key order: JSONB storage reorders keys, and replays must hand
      * out dice identically.
      */
-    const ids = i.participants ?? c.w.scene.tokenOrder.filter((id) => {
-      const x = view(c, id);
-      return isAlive(x) && !x.death.dead;
-    });
+    const ids =
+      i.participants ??
+      c.w.scene.tokenOrder.filter((id) => {
+        const x = view(c, id);
+        return isAlive(x) && !x.death.dead;
+      });
     if (!Array.isArray(ids) || !ids.length) fail('invalid', 'nobody to fight');
     if (new Set(ids).size !== ids.length) fail('invalid', 'participants listed twice');
     const who = ids.map((id) => view(c, id));
@@ -1311,7 +1375,12 @@ const HANDLERS: Handlers = {
     const mode = c.w.scene.settings.saveRolls;
     if (i.natural !== undefined && mode !== 'entered') fail('invalid', 'this campaign rolls dice on the server');
     if (i.natural === undefined && mode === 'entered' && c.actor.role !== 'gm') fail('invalid', 'enter the d20 you rolled');
-    answerPrompt(c, p, i.natural !== undefined ? 'entered' : c.actor.role === 'gm' && view(c, p.creatureId).controller !== c.actor.userId ? 'server' : 'player', i.natural);
+    answerPrompt(
+      c,
+      p,
+      i.natural !== undefined ? 'entered' : c.actor.role === 'gm' && view(c, p.creatureId).controller !== c.actor.userId ? 'server' : 'player',
+      i.natural,
+    );
   },
 
   'save.expire'(c, i) {
@@ -1381,7 +1450,11 @@ const HANDLERS: Handlers = {
       const ch = c.w.characters[id];
       if (!ch?.live) continue;
       const after = structuredClone(entry.characters[id]!);
-      c.emit({ stream: 'character', id, event: { type: 'vitals.set', targetId: id, before: pickVitals(ch.live), after, cause: 'undo', reason: `undo ${entry.label}` } });
+      c.emit({
+        stream: 'character',
+        id,
+        event: { type: 'vitals.set', targetId: id, before: pickVitals(ch.live), after, cause: 'undo', reason: `undo ${entry.label}` },
+      });
     }
   },
 };

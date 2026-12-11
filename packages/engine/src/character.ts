@@ -340,20 +340,24 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (Array.isArray(from)) ids = from;
     else if (from === 'any')
       ids =
-        def.kind === 'skill' ? content.skills.map((s) => s.id)
-        : def.kind === 'language' ? content.languages.map((s) => s.id)
-        : def.kind === 'tool' ? content.tools.map((s) => s.id)
-        : def.kind === 'tool-or-language' ? [...content.tools, ...content.languages].map((s) => s.id)
-        : def.kind === 'ability' ? [...ABILITIES]
-        : [];
+        def.kind === 'skill'
+          ? content.skills.map((s) => s.id)
+          : def.kind === 'language'
+            ? content.languages.map((s) => s.id)
+            : def.kind === 'tool'
+              ? content.tools.map((s) => s.id)
+              : def.kind === 'tool-or-language'
+                ? [...content.tools, ...content.languages].map((s) => s.id)
+                : def.kind === 'ability'
+                  ? [...ABILITIES]
+                  : [];
     else if (from.startsWith('list:')) ids = (content.lists[from.slice(5)] ?? []).map((x) => x.id);
     else if (from.startsWith('weapons:')) {
       const f = from.slice(8);
       ids = content.weapons
         .filter((w) => (f === 'simple' ? w.category === 'simple' : f === 'martial' ? w.category === 'martial' : w.category === 'martial' && w.kind === 'melee'))
         .map((w) => w.id);
-    } else if (from === 'proficient+thieves-tools')
-      ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
+    } else if (from === 'proficient+thieves-tools') ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
     else ids = [];
     return ids.map((id) => ({ id, label: label(id) }));
   };
@@ -381,17 +385,31 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         continue;
       }
       switch (def.kind) {
-        case 'skill': note(acc.skills, id, path); break;
-        case 'language': note(acc.languages, id, path); break;
-        case 'tool': note(acc.tools, id, path); break;
+        case 'skill':
+          note(acc.skills, id, path);
+          break;
+        case 'language':
+          note(acc.languages, id, path);
+          break;
+        case 'tool':
+          note(acc.tools, id, path);
+          break;
         case 'tool-or-language':
           if (content.tools.some((t) => t.id === id)) note(acc.tools, id, path);
           else note(acc.languages, id, path);
           break;
-        case 'ability': acc.bonus[id as Ability] = (acc.bonus[id as Ability] ?? 0) + 1; break;
-        case 'weapon': acc.items.push({ id }); break;
-        case 'cantrip': acc.cantrips.push(id); break;
-        case 'expertise': acc.expertise.push(id); break;
+        case 'ability':
+          acc.bonus[id as Ability] = (acc.bonus[id as Ability] ?? 0) + 1;
+          break;
+        case 'weapon':
+          acc.items.push({ id });
+          break;
+        case 'cantrip':
+          acc.cantrips.push(id);
+          break;
+        case 'expertise':
+          acc.expertise.push(id);
+          break;
         case 'option': {
           const opt = def.options!.find((o) => o.id === id)!;
           grant(opt.grants, `${path}=${id}`);
@@ -455,10 +473,17 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   for (const d of deferred) resolveChoice(d.def, d.path);
 
   /* Duplicate proficiencies from two sources: the player should pick something else. */
-  for (const [kind, map] of [['skill', acc.skills], ['language', acc.languages], ['tool', acc.tools]] as const)
+  for (const [kind, map] of [
+    ['skill', acc.skills],
+    ['language', acc.languages],
+    ['tool', acc.tools],
+  ] as const)
     for (const [id, sources] of map)
       if (sources.length > 1)
-        errors.push({ path: sources[sources.length - 1]!, message: `${label(id)} ${kind} proficiency comes from both ${sources.join(' and ')}; choose a different one` });
+        errors.push({
+          path: sources[sources.length - 1]!,
+          message: `${label(id)} ${kind} proficiency comes from both ${sources.join(' and ')}; choose a different one`,
+        });
 
   /* Ability scores */
   const base = build.abilities?.base;
@@ -486,7 +511,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const maxHp = Math.max(1, hitDie + mods.con + acc.hpPerLevel);
 
   /* Inventory */
-  const itemName = (id: string) => content.weapons.find((w) => w.id === id)?.name ?? content.armor.find((a) => a.id === id)?.name ?? content.items.find((i) => i.id === id)?.name ?? id;
+  const itemName = (id: string) =>
+    content.weapons.find((w) => w.id === id)?.name ?? content.armor.find((a) => a.id === id)?.name ?? content.items.find((i) => i.id === id)?.name ?? id;
   const inv = new Map<string, number>();
   for (const it of acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
   const items = [...inv].map(([id, qty]) => ({ id, name: itemName(id), qty }));
@@ -498,7 +524,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const armorAc = (a: ArmorDef) => a.base + (a.dexMax === null ? mods.dex : Math.min(mods.dex, a.dexMax));
   let worn: ArmorDef | null = null;
   if (build.equipped?.armor !== undefined) {
-    worn = build.equipped.armor ? ownedArmor.find((a) => a.id === build.equipped!.armor) ?? null : null;
+    worn = build.equipped.armor ? (ownedArmor.find((a) => a.id === build.equipped!.armor) ?? null) : null;
     if (build.equipped.armor && !worn) errors.push({ path: 'equipped.armor', message: `you don't own ${itemName(build.equipped.armor)}` });
   } else {
     worn = ownedArmor.filter(proficientArmor).sort((a, b) => armorAc(b) - armorAc(a))[0] ?? null;
@@ -538,7 +564,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
     const main = weaponAttack(w, who);
     if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
-    if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed')) main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
+    if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
+      main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
     attacks.push({ ...main, source: w.id });
     if (w.versatile && !shield) {
       const two = weaponAttack(w, who, { twoHanded: true });
@@ -550,7 +577,15 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       attacks.push({ ...thrown, source: w.id });
     }
   }
-  attacks.push({ id: 'unarmed', name: 'Unarmed strike', kind: 'melee', toHit: mods.str + prof, reachFt: 5, damage: [{ dice: '1', bonus: mods.str, type: 'bludgeoning' }], source: 'basic' });
+  attacks.push({
+    id: 'unarmed',
+    name: 'Unarmed strike',
+    kind: 'melee',
+    toHit: mods.str + prof,
+    reachFt: 5,
+    damage: [{ dice: '1', bonus: mods.str, type: 'bludgeoning' }],
+    source: 'basic',
+  });
 
   const sheet: CharacterSheet = {
     name: build.details.name?.trim() ?? '',
@@ -559,7 +594,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     subrace: subraceName,
     classId: cls?.id ?? null,
     background: bg?.id ?? null,
-    backgroundName: bg?.id === 'graywatch:background:custom' ? build.details.backgroundName?.trim() || null : bg?.name ?? null,
+    backgroundName: bg?.id === 'graywatch:background:custom' ? build.details.backgroundName?.trim() || null : (bg?.name ?? null),
     size: race?.size ?? 'medium',
     speedFt,
     darkvisionFt: acc.darkvision,

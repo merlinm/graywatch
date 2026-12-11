@@ -20,7 +20,7 @@ pnpm install
 pnpm --filter @graywatch/engine test
 ```
 
-The server tests need a Postgres database (they drop and recreate its `public` schema):
+The server tests need a Postgres database (they drop and recreate its `gw` schema):
 
 ```bash
 DATABASE_URL=postgres://postgres@localhost:5432/graywatch_test pnpm --filter @graywatch/server test
@@ -30,6 +30,17 @@ Apply migrations to a database:
 
 ```bash
 DATABASE_URL=postgres://... pnpm --filter @graywatch/server migrate
+```
+
+Formatting: TypeScript with Prettier, SQL with the pg_lens formatter
+(`pglens format`, settings in `.pglens.json`):
+
+```bash
+pnpm format
+```
+
+```bash
+pglens format --check packages/server/migrations/*.sql
 ```
 
 ## Licence notice for rules content

@@ -31,7 +31,15 @@ function replays(t: Table) {
 describe('spell content', () => {
   it('every spell is well formed', () => {
     expect(SPELLS.map((s) => s.name)).toEqual([
-      'Fire Bolt', 'Sacred Flame', 'Magic Missile', 'Cure Wounds', 'Bless', 'Burning Hands', 'Sleep', 'Hold Person', 'Fireball',
+      'Fire Bolt',
+      'Sacred Flame',
+      'Magic Missile',
+      'Cure Wounds',
+      'Bless',
+      'Burning Hands',
+      'Sleep',
+      'Hold Person',
+      'Fireball',
     ]);
     for (const s of SPELLS) {
       expect(s.id).toMatch(/^srd51:spell:[a-z-]+$/);
@@ -89,7 +97,9 @@ describe('casting', () => {
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', slot: 2, targets: ['g', 'g', 'w'] }, wiz)).toBe('invalid');
     const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', targets: ['w', 'g', 'w'] }, [1, 2, 3], wiz);
     expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'damage.dealt', 'damage.dealt', 'damage.dealt']);
-    expect(r.filter((e) => e.event.type === 'damage.dealt').map((e) => [(e.event as { targetId: string }).targetId, (e.event as { total: number }).total])).toEqual([
+    expect(
+      r.filter((e) => e.event.type === 'damage.dealt').map((e) => [(e.event as { targetId: string }).targetId, (e.event as { total: number }).total]),
+    ).toEqual([
       ['w', 2],
       ['g', 3],
       ['w', 4],
@@ -231,7 +241,7 @@ describe('saving throws: rolled by the server, or by the player', () => {
     expect(ev(flame, 'save.rolled')).toMatchObject({ by: 'server', success: false });
   });
 
-  it("the server mode refuses entered dice", () => {
+  it('the server mode refuses entered dice', () => {
     const t = new Table({ settings: { saveRolls: 'player' } });
     t.hero('ana', 2, 1);
     t.monster(mob('wolf', 'w'), 3, 1);
@@ -249,12 +259,27 @@ describe('lasting effects', () => {
     t.monster(mob('goblin', 'g'), 3, 1);
     t.start([15, 10, 1]);
     const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['cleric', 'ana'] }, [], cleric);
-    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'concentration.started', 'effect.gained', 'concentration.changed', 'effect.gained', 'concentration.changed']);
+    expect(t.types(r)).toEqual([
+      'spell.cast',
+      'slot.used',
+      'concentration.started',
+      'effect.gained',
+      'concentration.changed',
+      'effect.gained',
+      'concentration.changed',
+    ]);
     /* Each target holds the effect on its own stream; the caster holds the concentration. */
     const fx = t.c('ana').effects[0]!;
     expect(fx).toMatchObject({ name: 'Bless', caster: { id: 'cleric', sceneId: null }, concentration: true, endsAt: 60, tickOn: 'cleric' });
     expect(t.c('cleric').effects.map((x) => x.id)).toEqual([fx.id]);
-    expect(t.c('cleric').concentration).toMatchObject({ effectId: fx.id, targets: [{ id: 'cleric', sceneId: null }, { id: 'ana', sceneId: null }], endsAt: 60 });
+    expect(t.c('cleric').concentration).toMatchObject({
+      effectId: fx.id,
+      targets: [
+        { id: 'cleric', sceneId: null },
+        { id: 'ana', sceneId: null },
+      ],
+      endsAt: 60,
+    });
     expect(r.every((x) => x.stream === 'scene' || x.id === (x.event as { targetId?: string }).targetId)).toBe(true);
     expect(t.c('ana').attackDice).toEqual([{ effectId: fx.id, dice: '1d4' }]);
     expect(t.c('cleric').concentratingOn).toBe(fx.id);
@@ -284,7 +309,15 @@ describe('lasting effects', () => {
     expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'hold-person', targets: ['w'] }, cleric)).toBe('invalid'); /* beasts aren't people */
     /* Goblin Wis save: d20 4 - 1 = 3 vs DC 13. */
     const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'hold-person', targets: ['g'] }, [4], cleric);
-    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'concentration.started', 'save.rolled', 'effect.gained', 'concentration.changed', 'condition.added']);
+    expect(t.types(r)).toEqual([
+      'spell.cast',
+      'slot.used',
+      'concentration.started',
+      'save.rolled',
+      'effect.gained',
+      'concentration.changed',
+      'condition.added',
+    ]);
     expect(t.c('cleric').slotsUsed[2]).toBe(1);
     expect(t.c('g').conditions).toEqual(['paralyzed']);
     /* A monster's effect lives on the scene stream with the monster. */
@@ -440,7 +473,11 @@ describe('lasting effects', () => {
     expect(linkedCharacterIds(t.w.scene, t.w.characters)).toEqual(['ana']);
     expect(t.w.characters['ana']!.live!.effects).toHaveLength(1);
     const r = t.do({ type: 'effect.end', effectId: t.c('cleric').concentration!.effectId }, [], cleric);
-    expect(r.map((x) => `${x.stream}:${x.id}:${x.event.type}`)).toEqual(['character:cleric:concentration.ended', 'character:ana:effect.lost', 'scene:sc-1:action.checkpoint']);
+    expect(r.map((x) => `${x.stream}:${x.id}:${x.event.type}`)).toEqual([
+      'character:cleric:concentration.ended',
+      'character:ana:effect.lost',
+      'scene:sc-1:action.checkpoint',
+    ]);
     expect(linkedCharacterIds(t.w.scene, t.w.characters)).toEqual([]);
     replays(t);
   });
@@ -471,5 +508,4 @@ describe('undo and GM edits', () => {
     expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'cure-wounds', targets: ['cleric'] }, cleric)).toBe('no_slot');
     expect(t.refuse({ type: 'gm.set', targetId: 'cleric', set: { slotsUsed: [1] } })).toBe('invalid');
   });
-
 });

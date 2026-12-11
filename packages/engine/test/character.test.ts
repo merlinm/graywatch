@@ -153,7 +153,7 @@ describe('deriveSheet', () => {
     expect(r.sheet.features.find((f) => f.id === 'breath-weapon')?.data).toMatchObject({ type: 'cold', shape: 'cone', save: 'con' });
   });
 
-  it("gives a high elf its wizard cantrip, cast with Intelligence", () => {
+  it('gives a high elf its wizard cantrip, cast with Intelligence', () => {
     const b = dwarfFighter();
     b.race = 'srd51:race:elf';
     b.subrace = 'srd51:subrace:high-elf';
@@ -166,7 +166,14 @@ describe('deriveSheet', () => {
     const r = deriveSheet(b);
     expect(r.errors).toEqual([]);
     /* Int 12 + 1 (high elf) = 13, +1; proficiency +2. */
-    expect(r.sheet.spellcasting).toEqual({ ability: 'int', saveDc: 11, attackBonus: 3, casterLevel: 1, spells: ['srd51:spell:fire-bolt'], slots: Array(10).fill(0) });
+    expect(r.sheet.spellcasting).toEqual({
+      ability: 'int',
+      saveDc: 11,
+      attackBonus: 3,
+      casterLevel: 1,
+      spells: ['srd51:spell:fire-bolt'],
+      slots: Array(10).fill(0),
+    });
     expect(deriveSheet(dwarfFighter()).sheet.spellcasting).toBeNull();
   });
 
@@ -209,7 +216,11 @@ class Sheet {
   s: CharacterState = emptyCharacter('ch-1');
   log: CharacterEvent[] = [];
   do(intent: CharacterIntent, opts: { actor?: { userId: string }; rolls?: number[]; campaign?: CampaignContext } = {}) {
-    const r = decideCharacter(this.s, intent, { actor: opts.actor ?? OWNER, rng: scriptedRng(opts.rolls ?? []), ...(opts.campaign ? { campaign: opts.campaign } : {}) });
+    const r = decideCharacter(this.s, intent, {
+      actor: opts.actor ?? OWNER,
+      rng: scriptedRng(opts.rolls ?? []),
+      ...(opts.campaign ? { campaign: opts.campaign } : {}),
+    });
     if (!r.ok) return r.error.code + ': ' + r.error.message;
     this.s = r.state;
     this.log.push(...r.events);
