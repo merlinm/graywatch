@@ -438,6 +438,31 @@ WebSocket feed and the built client.
 The demo seed (`GRAYWATCH_SEED=1`, only into an empty database) makes a GM,
 two players with a fighter each, and a crypt scene, for local testing.
 
+## Client layout
+
+Settled with the project owner (2026-12-11); colours come later.
+
+- **Map in the centre**, between two collapsible side panels (left and
+  right), filling the space they leave. A slim initiative strip runs across
+  the top of the map during combat, for everyone.
+- **Left panel: the character sheet you play from.** A condensed sheet, and
+  actions are taken by clicking the part of the sheet that offers them: an
+  attack or spell, then its target on the map; Dash, Dodge, Disengage; a
+  skill or saving throw to roll it. Someone who controls more than one
+  creature (a familiar, two characters) switches between them at the top of
+  the panel.
+- **Right panel: tabs.** 1. log and chat; 2. dice roller (type `2d6+3` or
+  click dice; results go to the log). More tabs may follow.
+- **The GM** gets tabs in the left panel as well: an encounter viewer during
+  combat (everyone in initiative order, hidden creatures included), any
+  player's character sheet, and a monster's stat block, which opens when the
+  GM clicks the monster and is played the same way as a sheet. GM rolls in
+  the dice roller are secret by default and can be revealed.
+- **Interruptions are the only windows.** A prompt that stops play (a
+  reaction such as an opportunity attack, a saving throw to roll) opens as
+  a modal over the map that can be dragged aside. Everything else lives in
+  the side panels' tabs.
+
 ## Client/server split
 
 The client may compute anything for display: pathfinding (`findPath`),
@@ -476,6 +501,7 @@ Settled with the project owner (2026-12-11):
 | Database keys | composite, no GUIDs: account, campaign and character are roots; everything else is numbered under its owner; client intents numbered per session |
 | Write path | every write is a PL/pgSQL or SQL function in schema `gw`; the engine stays in TypeScript |
 | Code style | follow pg_lens: SQL formatted by `pglens format`; block comments everywhere; TypeScript with 2 spaces, formatted by Prettier |
+| Client layout | map between collapsible left and right panels; left: the condensed character sheet you act from (GM: tabs for the encounter, sheets, stat blocks); right: tabs for log/chat and dice; initiative strip over the map; only interruptions (reactions, saves) open as movable modals; GM rolls secret by default |
 | Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
 Still open: the content policy (draft, below).
