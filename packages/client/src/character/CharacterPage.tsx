@@ -138,7 +138,6 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   return (
     <div className="page wide editor">
       <div className="editor-head">
-        <a href="#/">← Home</a>
         <h1>{build.details.name.trim() || 'New character'}</h1>
         <span className={`save-state ${saved}`} role="status">
           {saved === 'saved' ? 'Draft saved' : saved === 'saving' ? 'Saving…' : 'Unsaved changes'}
@@ -318,7 +317,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   return (
     <div className="page wide editor">
       <div className="editor-head">
-        <a href="#/">← Home</a>
         <h1>{sheet.name}</h1>
         <span className="muted">
           Level {sheet.level} {nameOf(sheet.race)} {nameOf(sheet.classId)}

@@ -30,6 +30,7 @@ import type { Action } from './actions';
 import { Board, hpBand, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
+import { Brand } from '../nav';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
 import { effectiveMode, loadMapView, MapView, saveMapView, type MapViewPrefs } from './MapView';
@@ -101,9 +102,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
   /* The campaign's maps, for the switcher. */
   const [maps, setMaps] = useState<CampaignView['scenes']>([]);
+  const [campaignName, setCampaignName] = useState('Campaign');
   useEffect(() => {
     api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
-      (c) => setMaps(c.scenes),
+      (c) => {
+        setMaps(c.scenes);
+        setCampaignName(c.name);
+      },
       () => undefined,
     );
   }, [campaignId]);
@@ -594,9 +599,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <path d="M3 4h18v16H3zM9 4v16" />
           </svg>
         </button>
-        <a href={`#/campaign/${campaignId}`}>Campaign</a>
+        <Brand />
+        <nav className="crumbs" aria-label="You are here">
+          <i aria-hidden="true">›</i>
+          <a href={`#/campaign/${campaignId}`}>{campaignName}</a>
+          <i aria-hidden="true">›</i>
+        </nav>
         <label className="map-switch">
-          <span className="muted">Map</span>
           <select
             aria-label="Switch map"
             value={sceneId}

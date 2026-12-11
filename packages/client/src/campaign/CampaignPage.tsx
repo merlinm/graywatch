@@ -246,7 +246,6 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   return (
     <div className="page wide">
       <div className="editor-head">
-        <a href="#/">← Home</a>
         <h1>{view.name}</h1>
         <span className="tag">{gm ? 'You are the GM' : 'Player'}</span>
       </div>

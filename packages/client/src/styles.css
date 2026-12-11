@@ -1747,13 +1747,7 @@ button.token-row .row-sub {
   font-size: 12px;
 }
 .cs-page {
-  --ink: #2b1d12;
-  --ink-soft: #5c4630;
-  --crimson: #8b1e1a;
-  --gilt: #c9a24a;
-  --gilt-dark: #8a6a2a;
-  --parch: #f4e7c8;
-  height: 100vh;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2227,7 +2221,7 @@ button.token-row .row-sub {
 @media (max-width: 1150px), (max-height: 640px) {
   .cs-page {
     height: auto;
-    min-height: 100vh;
+    min-height: 100%;
     overflow: visible;
   }
   .cs-banner {
@@ -2247,4 +2241,410 @@ button.token-row .row-sub {
       'spell feat'
       'inv story';
   }
+}
+
+/* ================================================================== */
+/* The theme: parchment on leather, everywhere.                        */
+/* ================================================================== */
+:root {
+  --ink: #2b1d12;
+  --ink-soft: #5c4630;
+  --crimson: #8b1e1a;
+  --gilt: #c9a24a;
+  --gilt-dark: #8a6a2a;
+  --gilt-light: #f1d38a;
+  --parch: #f4e7c8;
+  --parch-hi: #fbf4e2;
+  --on-leather: #e9d6aa;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --leather:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 200, 120, 0.1), transparent 60%),
+    repeating-linear-gradient(37deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-53deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px), linear-gradient(160deg, #3a2618, #24160d 60%, #1a0f08);
+  --parchment:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 255, 255, 0.5), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(150, 100, 40, 0.16), transparent 60%), linear-gradient(135deg, #f7ecd2, #f4e7c8 45%, #ecd9ae);
+}
+body {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--leather);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+a {
+  color: var(--crimson);
+}
+.shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.shell-main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The menu. */
+.topnav,
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 46px;
+  padding: 0 16px;
+  background: linear-gradient(180deg, #2c1c11, #1d120a);
+  border-bottom: 1px solid var(--gilt-dark);
+  box-shadow:
+    0 2px 0 #000a,
+    inset 0 -1px 0 rgba(255, 220, 150, 0.15);
+  color: var(--on-leather);
+}
+.topnav a,
+.topbar a {
+  color: var(--gilt);
+  text-decoration: none;
+}
+.topnav a:hover,
+.topbar a:hover {
+  color: var(--gilt-light);
+  text-decoration: underline;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  color: #f6e3b4 !important;
+  text-decoration: none !important;
+  text-shadow: 0 0 12px rgba(201, 162, 74, 0.35);
+}
+.brand-mark {
+  color: var(--gilt);
+  font-size: 12px;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: var(--on-leather);
+  min-width: 0;
+}
+.crumbs > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crumbs i {
+  font-style: normal;
+  color: var(--gilt-dark);
+}
+.crumbs [aria-current] {
+  color: #f6e3b4;
+}
+.topnav .who {
+  margin-left: auto;
+  font-style: italic;
+  color: var(--on-leather);
+}
+.topnav .signout,
+.topbar button.link {
+  color: var(--gilt);
+}
+.topbar .muted,
+.topbar .spacer + .muted {
+  color: #cdb88d;
+}
+.topbar button.icon {
+  color: var(--on-leather);
+}
+.topbar button.icon:disabled {
+  color: #8d7a5b;
+}
+.topbar button.icon[aria-pressed='true'] {
+  color: var(--gilt-light);
+}
+.topbar .scene-controls button.icon[aria-pressed='true'] {
+  color: #ff8a73;
+}
+.topbar .chip {
+  background: rgba(201, 162, 74, 0.2);
+  color: var(--gilt-light);
+  border-color: var(--gilt-dark);
+}
+.topbar select,
+.time-menu .clock {
+  color: var(--on-leather) !important;
+}
+.topbar select {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-family: var(--serif);
+}
+.topbar select option {
+  color: var(--ink);
+  background: var(--parch);
+}
+
+/* Headings and text on the leather. */
+.page h1,
+.editor-head h1 {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: #f6e3b4;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 16px rgba(201, 162, 74, 0.3);
+}
+.section-head h2,
+.page > h2 {
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  color: #f6e3b4;
+  text-shadow: 0 1px 0 #000;
+}
+.editor-head .muted,
+.editor-head .save-state,
+.home > section > p.muted,
+.page > .muted,
+.page.loading,
+p.loading {
+  color: var(--on-leather);
+}
+.editor-head .tag {
+  background: rgba(201, 162, 74, 0.2);
+  color: var(--gilt-light);
+}
+.page > .error,
+.page .error:not(.card *) {
+  background: var(--parch);
+  border-left: 4px solid var(--crimson);
+  padding: 6px 10px;
+  border-radius: 3px;
+}
+
+/* Parchment surfaces. */
+.card,
+.editor-section,
+.sheet-preview,
+.signin,
+.panel,
+.modal,
+.ctxmenu,
+.mapview,
+.toolbar,
+.time-menu .menu,
+.zoom-controls {
+  color: var(--ink);
+  background: var(--parchment);
+  border: 1px solid var(--gilt-dark);
+  box-shadow:
+    inset 0 0 26px rgba(120, 80, 30, 0.22),
+    inset 0 0 0 3px rgba(244, 231, 200, 0.55),
+    inset 0 0 0 4px rgba(138, 106, 42, 0.35),
+    0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.card,
+.editor-section {
+  border-radius: 4px;
+}
+.panel {
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 26px rgba(120, 80, 30, 0.22),
+    0 0 12px rgba(0, 0, 0, 0.5);
+}
+.card h3,
+.editor-section h2,
+.editor-section h3,
+.sheet-preview h3,
+.panel h3,
+.signin h1,
+.signin h2,
+.invite h2 {
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  color: var(--crimson);
+}
+.card h3,
+.panel h3 {
+  border-bottom: 1px solid rgba(138, 106, 42, 0.45);
+  padding-bottom: 2px;
+}
+.sheet-preview h2,
+.sheet h2 {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+.link-card {
+  text-decoration: none;
+  color: var(--ink);
+}
+.link-card:hover {
+  box-shadow:
+    inset 0 0 26px rgba(120, 80, 30, 0.22),
+    inset 0 0 0 3px rgba(244, 231, 200, 0.55),
+    inset 0 0 0 4px var(--gilt),
+    0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+/* Controls. */
+button {
+  font-family: var(--serif);
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--parch-hi), #ead8ad);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+}
+button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff9ea, #f0e0b8);
+}
+button.primary,
+a.button.primary {
+  color: #fbeccb;
+  background: linear-gradient(180deg, #a3271f, #7a1813);
+  border: 1px solid #5a110d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 200, 160, 0.35),
+    0 0 0 1px var(--gilt-dark);
+  text-shadow: 0 1px 0 #3a0806;
+}
+button.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b52e25, #861b15);
+}
+button.on,
+.tabs button.on,
+.seg button.on {
+  color: #fbeccb;
+  background: linear-gradient(180deg, #a3271f, #7a1813);
+  border-color: #5a110d;
+}
+button.link {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--crimson);
+}
+button.icon {
+  background: none;
+  border: none;
+}
+input,
+select,
+textarea {
+  font-family: var(--serif);
+  color: var(--ink);
+  background: var(--parch-hi);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 3px;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid rgba(201, 162, 74, 0.6);
+  outline-offset: 0;
+}
+.tag,
+.chip,
+.pill {
+  background: rgba(201, 162, 74, 0.18);
+  color: var(--ink-soft);
+  border: 1px solid rgba(138, 106, 42, 0.45);
+}
+.tag.warn,
+.chip.warn {
+  background: rgba(139, 30, 26, 0.12);
+  color: var(--crimson);
+  border-color: rgba(139, 30, 26, 0.4);
+}
+
+/* The map screen's panels. */
+.tabs {
+  background: rgba(138, 106, 42, 0.12);
+  border-bottom: 1px solid rgba(138, 106, 42, 0.45);
+}
+.tabs button {
+  background: none;
+  border: none;
+  border-radius: 0;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+.rows li,
+.enc-card,
+.vitals .stat,
+.ability,
+.target-list li {
+  background-color: rgba(255, 250, 235, 0.55);
+  border-color: rgba(138, 106, 42, 0.4);
+}
+.enc-card.running {
+  background-color: rgba(201, 162, 74, 0.2);
+}
+.rows li.active {
+  background-color: rgba(201, 162, 74, 0.32);
+}
+.time-menu .menu button,
+.ctx-item {
+  background: none;
+  border: none;
+}
+.mapview .seg button,
+.toolbar button {
+  border-color: rgba(138, 106, 42, 0.5);
+}
+.toolbar button {
+  background: none;
+  border: none;
+  color: var(--ink);
+}
+.toolbar button.on {
+  color: #fbeccb;
+}
+.initiative .init-chip {
+  font-family: var(--serif);
+}
+.editor-sheet {
+  background: var(--parchment);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 26px rgba(120, 80, 30, 0.22),
+    0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.editor-sheet .sheet-preview {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.rows .row {
+  background: rgba(255, 250, 235, 0.5);
+}
+.rows .row.on {
+  background: rgba(201, 162, 74, 0.35);
+}
+.map-area {
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 200, 120, 0.06), transparent 70%), linear-gradient(160deg, #241810, #140c07);
+}
+.enc-name:hover,
+.enc-name:focus,
+input.init-num:hover,
+input.init-num:focus {
+  background: var(--parch-hi);
+  border-color: var(--gilt-dark);
+}
+.signin {
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
 }

@@ -7,6 +7,7 @@ import { CharacterPage } from './character/CharacterPage';
 import { Home } from './home/Home';
 import { ScenePage } from './scene/ScenePage';
 import { CharacterSheetPage } from './character/CharacterSheetPage';
+import { TopNav, crumbsFor } from './nav';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -42,38 +43,31 @@ export function App() {
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
   if (scene) return <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />;
   const fullSheet = /^#\/character\/(\d+)\/sheet$/.exec(hash);
-  if (fullSheet) return <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />;
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
+  const signOut = async () => {
+    await api('POST', '/signout');
+    session.forget();
+    setMe(null);
+  };
   return (
-    <>
-      <header className="bar topnav">
-        <a href="#/">
-          <strong>Graywatch</strong>
-        </a>
-        <span>Signed in as {me.displayName}</span>
-        <button
-          className="link"
-          onClick={async () => {
-            await api('POST', '/signout');
-            session.forget();
-            setMe(null);
-          }}
-        >
-          Sign out
-        </button>
-      </header>
-      {character ? (
-        <CharacterPage key={hash} me={me} characterId={Number(character[1])} />
-      ) : campaign ? (
-        <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
-      ) : invite ? (
-        <InvitePage code={invite[1]!} reloadMe={load} />
-      ) : (
-        <Home me={me} />
-      )}
-    </>
+    <div className="shell">
+      <TopNav me={me} crumbs={crumbsFor(hash, me)} onSignOut={signOut} />
+      <main className="shell-main">
+        {fullSheet ? (
+          <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />
+        ) : character ? (
+          <CharacterPage key={hash} me={me} characterId={Number(character[1])} />
+        ) : campaign ? (
+          <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
+        ) : invite ? (
+          <InvitePage code={invite[1]!} reloadMe={load} />
+        ) : (
+          <Home me={me} />
+        )}
+      </main>
+    </div>
   );
 }
 

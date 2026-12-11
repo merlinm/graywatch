@@ -120,8 +120,7 @@ function Sheet({ view, sheet, characterId }: { me: Me; view: CharacterView; shee
   return (
     <div className="cs-page">
       <header className="cs-banner">
-        <nav className="cs-nav">
-          <a href="#/">Home</a>
+        <nav className="cs-nav" aria-label="Character">
           <a href={`#/character/${characterId}`}>Edit & level up</a>
           {view.campaign && <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>}
           {scene && <a href={`#/scene/${scene[0]}/${scene[1]}`}>To the table</a>}

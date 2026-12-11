@@ -672,6 +672,12 @@ Settled with the project owner (2026-12-11); colours come later.
 - Height levels and ramps join the legend when the terrain model has them;
   today it has one level.
 
+## Look and menu
+
+Every page shares one look: parchment panels on dark leather, gilt rules, crimson headings in serif small caps. The palette lives in `:root` in styles.css (`--ink`, `--crimson`, `--gilt`, `--parch`, `--leather`, `--parchment`), so pages restyle by using the variables rather than their own colours.
+
+Every page except the map screen sits in one shell under a single menu bar (`nav.tsx`): the Graywatch mark (home), then a breadcrumb trail (Home › campaign or character › character sheet), then who is signed in and Sign out. Pages no longer carry their own "Home" links. The map screen keeps its own top bar for the table controls, but it opens with the same mark and the trail Graywatch › campaign › map switcher.
+
 ## Client/server split
 
 The client may compute anything for display: pathfinding (`findPath`),
