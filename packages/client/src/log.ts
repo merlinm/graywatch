@@ -5,6 +5,18 @@ import type { StoredEvent } from './api';
 
 export type Names = (id: string) => string;
 
+/** Who is behind a user id, and whether a creature's exact HP may be shown. */
+export interface LogContext {
+  name: Names;
+  who: (userId: string) => string;
+  exactHp: (creatureId: string) => boolean;
+}
+
+const rolled = (r: { expr: string; total: number; terms: { rolls?: number[]; kept?: number[] }[] }) => {
+  const dice = r.terms.flatMap((t) => (t.rolls ? t.rolls.map((v, i) => (t.kept!.includes(i) ? `${v}` : `~${v}~`)) : []));
+  return `${r.expr} → ${dice.length ? `[${dice.join(', ')}] = ` : ''}${r.total}`;
+};
+
 const fmtClock = (s: number) => {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -15,7 +27,8 @@ const roll = (r: { rolls: number[]; mode: string } | null) =>
 const spellName = (id: string) => spell(id)?.name ?? id;
 
 /** One line, or null for bookkeeping events that people need not read. */
-export function describe(e: StoredEvent, name: Names): string | null {
+export function describe(e: StoredEvent, ctx: LogContext): string | null {
+  const { name, who } = ctx;
   const p = e.payload;
   switch (e.type) {
     case 'scene.created':
@@ -63,9 +76,15 @@ export function describe(e: StoredEvent, name: Names): string | null {
     case 'reaction.answered':
       return p.answer.take ? null : `${name(p.creatureId)} lets it go`;
     case 'damage.dealt':
-      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}: ${p.hpAfter} HP left`;
+      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP left` : ''}`;
+    case 'dice.rolled':
+      return `${p.creatureId ? name(p.creatureId) : who(p.by)}${p.label ? `, ${p.label}` : ''}: ${rolled(p as never)}`;
+    case 'roll.revealed':
+      return `GM reveals${p.roll.label ? ` ${p.roll.label}` : ' a roll'}${p.roll.creatureId ? ` (${name(p.roll.creatureId)})` : ''}: ${rolled(p.roll)}`;
+    case 'chat.said':
+      return p.text;
     case 'hp.healed':
-      return `${name(p.targetId)} heals ${p.amount}: ${p.hpAfter} HP`;
+      return `${name(p.targetId)} heals ${p.amount}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP` : ''}`;
     case 'condition.added':
       return `${name(p.targetId)} is ${p.condition}`;
     case 'condition.removed':

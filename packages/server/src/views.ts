@@ -100,6 +100,8 @@ export interface SceneView {
   scene: SceneState;
   characters: Record<string, CharacterState>;
   map: GridMap | null;
+  /** The campaign's members, for names in the log. */
+  members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
 }
 
 export async function sceneView(db: Db, campaignId: number, sceneId: number): Promise<SceneView | null> {
@@ -120,7 +122,13 @@ export async function sceneView(db: Db, campaignId: number, sceneId: number): Pr
   };
   await load(sceneCharacterIds(scene));
   while (await load(linkedCharacterIds(scene, characters)));
-  return { scene, characters, map: scene.map.id ? await loadMap(db, scene.map.id) : null };
+  const members = (
+    await db.query<{ account_id: number; display_name: string; role: 'gm' | 'player' }>(
+      'SELECT m.account_id, a.display_name, m.role FROM gw.campaign_member m JOIN gw.account a USING (account_id) WHERE m.campaign_id = $1 ORDER BY m.role, a.display_name',
+      [campaignId],
+    )
+  ).rows.map((r) => ({ accountId: r.account_id, displayName: r.display_name, role: r.role }));
+  return { scene, characters, map: scene.map.id ? await loadMap(db, scene.map.id) : null, members };
 }
 
 export async function sessionActive(db: Db, accountId: number, sessionId: number): Promise<boolean> {
@@ -154,7 +162,7 @@ const omit = <T>(rec: Record<string, T>, hidden: Set<string>) => Object.fromEntr
  */
 export function redactScene(scene: SceneState): SceneState {
   const hidden = hiddenIds(scene);
-  if (!hidden.size) return { ...scene, undo: [] };
+  if (!hidden.size) return { ...scene, undo: [], secretRolls: [] };
   const combat = scene.combat && {
     ...scene.combat,
     order: scene.combat.order.filter((id) => !hidden.has(id)),
@@ -175,6 +183,7 @@ export function redactScene(scene: SceneState): SceneState {
     pending,
     prompts: scene.prompts.filter((p) => !hidden.has(p.creatureId)),
     undo: [],
+    secretRolls: [],
   };
 }
 
@@ -193,9 +202,10 @@ const mentions = (v: unknown, hidden: Set<string>): boolean =>
  * it never leaks; clients rebuild the board from the redacted view anyway.
  */
 export function visibleEvents<E extends { type: string; payload: unknown }>(events: E[], hidden: Set<string>): E[] {
-  if (!hidden.size) return events;
   const out: E[] = [];
   for (const e of events) {
+    /* The GM's secret rolls: players see them only once revealed (roll.revealed). */
+    if (e.type === 'dice.rolled' && (e.payload as { secret?: boolean }).secret) continue;
     const p = scrub(e.type, e.payload as Record<string, unknown>, hidden);
     if (p && !mentions(p, hidden)) out.push(p === e.payload ? e : { ...e, payload: p });
   }

@@ -1,4 +1,4 @@
-import type { D20Roll } from './dice';
+import type { D20Roll, RollMode, RolledTerm } from './dice';
 
 export const ENGINE_VERSION = '0.4.0';
 
@@ -355,6 +355,19 @@ export interface UndoEntry {
   characters: Record<string, Vitals>;
 }
 
+/** A roll from the dice roller or a check, as recorded. */
+export interface DiceRoll {
+  rollId: string;
+  /** The user who rolled. */
+  by: string;
+  creatureId: string | null;
+  label: string | null;
+  expr: string;
+  terms: RolledTerm[];
+  total: number;
+  secret: boolean;
+}
+
 export interface SceneSettings {
   /** Seconds a reaction prompt waits before it may be closed as declined; null = wait for an answer. */
   reactionTimeoutSec: number | null;
@@ -391,6 +404,8 @@ export interface SceneState {
   clock: number;
   /** Saving throws waiting for players to roll. Turn actions wait for them. */
   prompts: SavePrompt[];
+  /** The GM's secret rolls not yet revealed, newest last (at most 20). */
+  secretRolls?: DiceRoll[];
   /** Actions that can be undone, newest last. Cleared when a turn starts and when combat starts or ends. */
   undo: UndoEntry[];
   settings: SceneSettings;
@@ -489,7 +504,21 @@ export type SceneIntent =
   | { type: 'time.advance'; seconds: number }
   | { type: 'gm.set'; targetId: string; set: GmSetFields; reason?: string }
   | { type: 'gm.turn'; creatureId: string }
-  | { type: 'action.undo' };
+  | { type: 'action.undo' }
+  | {
+      type: 'roll';
+      /** A free roll: `2d6+3`. Give this or `check`. */
+      dice?: string;
+      /** A check the server works out from the creature's sheet. */
+      check?: { creatureId: string; kind: 'ability' | 'save' | 'skill'; key: string };
+      /** Advantage or disadvantage on a check's d20. */
+      mode?: RollMode;
+      label?: string;
+      /** Seen by the GM only until revealed. GM only. */
+      secret?: boolean;
+    }
+  | { type: 'roll.reveal'; rollId: string }
+  | { type: 'chat'; text: string };
 
 export type SceneIntentType = SceneIntent['type'];
 
@@ -651,6 +680,9 @@ export type SceneEvent =
   | { type: 'token.set'; targetId: string; before: TokenFields; after: TokenFields; reason: string | null }
   | { type: 'monster.set'; targetId: string; before: MonsterFields; after: MonsterFields; reason: string | null }
   | { type: 'combat.set'; targetId: string; before: CombatFields; after: CombatFields; order: string[]; turnIndex: number; reason: string | null }
+  | ({ type: 'dice.rolled' } & DiceRoll)
+  | { type: 'roll.revealed'; roll: DiceRoll }
+  | { type: 'chat.said'; by: string; text: string }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };
 

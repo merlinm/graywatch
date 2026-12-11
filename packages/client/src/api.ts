@@ -55,6 +55,7 @@ export interface SceneView {
   characters: Record<string, CharacterState>;
   map: GridMap | null;
   role: 'gm' | 'player';
+  members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
 }
 
 export interface StoredEvent {

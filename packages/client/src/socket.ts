@@ -1,12 +1,21 @@
 /* The live feed: one WebSocket, reconnected when it drops, watching one scene. */
 
+import type { Cell } from '@graywatch/engine';
 import type { StoredEvent } from './api';
 
+export interface Mark {
+  pos: Cell;
+  accountId: number;
+  at: number;
+}
+
 export interface Feed {
+  /** Pings a point on the map for everyone watching. */
+  mark(pos: Cell): void;
   close(): void;
 }
 
-export function watchScene(campaignId: number, sceneId: number, onEvents: (events: StoredEvent[]) => void, onReconnect: () => void): Feed {
+export function watchScene(campaignId: number, sceneId: number, on: { events(events: StoredEvent[]): void; reconnect(): void; mark(m: Mark): void }): Feed {
   let ws: WebSocket | null = null;
   let closed = false;
   let delay = 500;
@@ -19,12 +28,13 @@ export function watchScene(campaignId: number, sceneId: number, onEvents: (event
       delay = 500;
       ws!.send(JSON.stringify({ op: 'watch', campaignId, sceneId }));
       /* Events may have been missed while disconnected: reload. */
-      if (opened) onReconnect();
+      if (opened) on.reconnect();
       opened = true;
     };
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      if (m.op === 'events') onEvents(m.events);
+      if (m.op === 'events') on.events(m.events);
+      else if (m.op === 'mark') on.mark({ pos: m.pos, accountId: m.accountId, at: Date.now() });
     };
     ws.onclose = () => {
       if (closed) return;
@@ -34,6 +44,9 @@ export function watchScene(campaignId: number, sceneId: number, onEvents: (event
   };
   connect();
   return {
+    mark(pos) {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ op: 'mark', campaignId, sceneId, pos }));
+    },
     close() {
       closed = true;
       ws?.close();

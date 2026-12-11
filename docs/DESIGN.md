@@ -432,8 +432,16 @@ WebSocket feed and the built client.
   creature's turn reads as `turnIndex: -1`), and no event that names a
   hidden token; combat events that list everyone have the hidden ones taken
   out of their lists. Revealing a token does not bring back its earlier
-  events. Monster HP is still exact (descriptive HP is the decided default;
-  see the open questions).
+  events. The GM's secret rolls are left out of players' views and events
+  until the GM reveals them (`roll.revealed`). Monster HP is still sent
+  exact; the client shows players a band (unhurt, hurt, bloodied, down), but
+  the data is there (see the open questions).
+- **Pings** (`mark` over the WebSocket) go to everyone watching the scene
+  and are never stored.
+- **Dice and chat** are scene intents like any other: `roll` (free dice, or a
+  check whose bonus the server works out from the creature's sheet; `secret`
+  for the GM), `roll.reveal` and `chat`. The server rolls; the events
+  record every die.
 
 The demo seed (`GRAYWATCH_SEED=1`, only into an empty database) makes a GM,
 two players with a fighter each, and a crypt scene, for local testing.
@@ -579,10 +587,13 @@ code. Where it comes from matters:
    double, as climbing does); transitions between maps and map areas.
 9. **Vision:** line of sight and cover from terrain, light levels,
    darkvision, fog of war per player.
-10. **Client:** **started:** a bare-bones React client (sign-in, campaigns,
-    the board with path and area previews, attacks, spells, actions, saves,
-    reactions, GM tools, the log). Next: character creation, sheets, and the
-    felt-table prototype's look.
+10. **Client:** **started:** the scene in the agreed layout (see Client
+    layout): map with zoom, pan, tools (inspect, ping, ruler), token dragging
+    and path and area previews; the sheet to act from (attacks, spells,
+    actions, checks, saves, skills); the GM's encounter tab; log, chat and
+    dice roller with secret GM rolls; movable prompts. Next: character
+    creation, a full sheet view, GM tools for placing monsters and editing
+    tokens, and the look.
 11. **Hosting:** GCP (for example Cloud Run with Cloud SQL for Postgres).
 
 ## Open questions

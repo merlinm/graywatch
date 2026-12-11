@@ -161,6 +161,17 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'save.prompted':
       s.prompts = [...s.prompts, structuredClone(e.prompt)];
       break;
+    case 'dice.rolled':
+      if (e.secret) {
+        const { type: _t, ...roll } = e;
+        s.secretRolls = [...(s.secretRolls ?? []), roll].slice(-20);
+      }
+      break;
+    case 'roll.revealed':
+      s.secretRolls = (s.secretRolls ?? []).filter((r) => r.rollId !== e.roll.rollId);
+      break;
+    case 'chat.said':
+      break;
     case 'save.closed':
       s.prompts = s.prompts.filter((p) => p.id !== e.promptId);
       break;

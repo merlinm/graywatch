@@ -1,4 +1,5 @@
-import { keptRolls, rollD20, rollDice, type D20Roll } from './dice';
+import { DiceError, keptRolls, rollD20, rollDice, type D20Roll } from './dice';
+import { SRD_CONTENT } from './character';
 import { checkPath, effectiveSpeed, fits, isAlive, isIncapacitated, movementBudget, occupantsAt, validateMap, withinFt } from './grid';
 import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
@@ -18,6 +19,7 @@ import {
 } from './spells';
 import { applyRouted, boardOf, characterStats, creatureOf, type Routed, type World } from './scene';
 import {
+  ABILITIES,
   CONDITIONS,
   INCAPACITATING,
   RuleError,
@@ -145,6 +147,27 @@ const fail = (code: RuleError['code'], msg: string): never => {
 };
 
 const sortIds = (ids: Iterable<string>) => [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** A check's bonus from the creature: a character's sheet where it has one, else its abilities. */
+function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill', key: string): { bonus: number; name: string } {
+  const sheet = who.kind === 'character' ? c.w.characters[who.id]?.sheet : null;
+  const ability = (k: string) => ((ABILITIES as readonly string[]).includes(k) ? (k as Ability) : fail('invalid', `no ability "${String(k).slice(0, 20)}"`));
+  if (kind === 'ability') {
+    const a = ability(key);
+    return { bonus: abilityMod(who.abilities[a]), name: `${a.toUpperCase()} check` };
+  }
+  if (kind === 'save') {
+    const a = ability(key);
+    const bonus = sheet ? sheet.saves[a] : abilityMod(who.abilities[a]) + (who.saveProfs.includes(a) ? who.profBonus : 0);
+    return { bonus, name: `${a.toUpperCase()} save` };
+  }
+  if (kind === 'skill') {
+    const def = SRD_CONTENT.skills.find((s) => s.id === key) ?? fail('invalid', `no skill "${String(key).slice(0, 30)}"`);
+    const bonus = sheet?.skills[key]?.bonus ?? abilityMod(who.abilities[def.ability]);
+    return { bonus, name: `${def.name} check` };
+  }
+  return fail('invalid', 'kind is ability, save or skill');
+}
 
 function gmOnly(c: Ctx) {
   if (c.actor.role !== 'gm') fail('forbidden', 'only the GM can do that');
@@ -1440,6 +1463,59 @@ const HANDLERS: Handlers = {
     const idx = cb.order.indexOf(i.creatureId);
     if (idx === -1) fail('unknown_creature', 'that creature is not in the fight');
     scene(c, { type: 'turn.started', creatureId: i.creatureId, round: cb.round, turnIndex: idx });
+  },
+
+  roll(c, i) {
+    const secret = i.secret === true;
+    if (secret) gmOnly(c);
+    let expr: string;
+    let label = typeof i.label === 'string' ? i.label.trim().slice(0, 80) || null : null;
+    let creatureId: string | null = null;
+    const mode = i.mode ?? 'normal';
+    if (!['normal', 'advantage', 'disadvantage'].includes(mode)) fail('invalid', 'mode is normal, advantage or disadvantage');
+    if (i.check) {
+      const who = view(c, i.check.creatureId);
+      control(c, who);
+      creatureId = who.id;
+      const { bonus, name } = checkBonus(c, who, i.check.kind, i.check.key);
+      const d20 = mode === 'advantage' ? '2d20kh1' : mode === 'disadvantage' ? '2d20kl1' : '1d20';
+      expr = `${d20}${bonus < 0 ? '-' : '+'}${Math.abs(bonus)}`;
+      label ??= name;
+    } else {
+      if (typeof i.dice !== 'string') fail('invalid', 'give dice (like 2d6+3) or a check');
+      expr = i.dice!.trim();
+    }
+    let r: ReturnType<typeof rollDice>;
+    try {
+      r = rollDice(expr, c.rng);
+    } catch (err) {
+      if (err instanceof DiceError) fail('invalid', err.message);
+      throw err;
+    }
+    scene(c, {
+      type: 'dice.rolled',
+      rollId: `r${c.w.scene.version + 1}`,
+      by: c.actor.userId,
+      creatureId,
+      label,
+      expr: r!.expr,
+      terms: r!.terms,
+      total: r!.total,
+      secret,
+    });
+  },
+
+  'roll.reveal'(c, i) {
+    gmOnly(c);
+    const roll = (c.w.scene.secretRolls ?? []).find((r) => r.rollId === i.rollId) ?? fail('invalid', 'no such secret roll (only the last 20 are kept)');
+    scene(c, { type: 'roll.revealed', roll: { ...structuredClone(roll), secret: false } });
+  },
+
+  chat(c, i) {
+    const text = typeof i.text === 'string' ? i.text.trim() : '';
+    if (!text) fail('invalid', 'say something');
+    if (text.length > 1000) fail('invalid', 'at most 1000 characters');
+    scene(c, { type: 'chat.said', by: c.actor.userId, text });
   },
 
   'action.undo'(c) {

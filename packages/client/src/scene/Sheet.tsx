@@ -1,0 +1,266 @@
+/*
+ * The condensed sheet a player (or the GM, for a monster) acts from: click
+ * an attack, spell or action to use it; click an ability, save or skill to
+ * roll it.
+ */
+
+import {
+  ABILITIES,
+  movementBudget,
+  spell,
+  type Ability,
+  type Attack,
+  type CharacterState,
+  type Creature,
+  type RollMode,
+  type SpellDef,
+} from '@graywatch/engine';
+import { useState } from 'react';
+import type { Action } from './actions';
+
+const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const mod = (score: number) => Math.floor((score - 10) / 2);
+const damage = (a: Attack) => a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
+const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `${a.reachFt ?? 5} ft`);
+const titleCase = (s: string) => s.replace(/(^|[-\s])(\w)/g, (_, p, ch) => (p === '-' ? ' ' : p) + ch.toUpperCase());
+const tail = (id: string | null) => (id ? titleCase(id.split(':').pop()!) : '');
+
+export interface SheetProps {
+  creature: Creature;
+  character: CharacterState | null;
+  canAct: boolean;
+  inCombat: boolean;
+  isTurn: boolean;
+  action: Action | null;
+  gm: boolean;
+  onAction(a: Action | null): void;
+  submit(intent: object): Promise<boolean>;
+}
+
+export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, submit }: SheetProps) {
+  const [rollMode, setRollMode] = useState<RollMode>('normal');
+  const sheet = character?.sheet ?? null;
+  const t = c.turn;
+  const spells = (c.spellcasting?.spells ?? []).map((id) => spell(id)).filter((s): s is SpellDef => !!s);
+  const levels = [...new Set(spells.map((s) => s.level))].sort((a, b) => a - b);
+  const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
+  const roll = (kind: 'ability' | 'save' | 'skill', key: string) => {
+    if (!canAct) return;
+    submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
+    setRollMode('normal');
+  };
+  const on = (a: Action) => action && JSON.stringify({ ...action, targets: undefined }) === JSON.stringify({ ...a, targets: undefined });
+  const pick = (a: Action) => onAction(on(a) ? null : a);
+  const subtitle = sheet
+    ? `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
+    : `${titleCase(c.creatureType)}${c.kind === 'monster' ? ' · monster' : ''}`;
+
+  return (
+    <div className="sheet">
+      <div className="sheet-head">
+        <h2>{c.name}</h2>
+        <div className="muted">{subtitle}</div>
+      </div>
+
+      <div className="vitals">
+        <div className="stat">
+          <b>
+            {c.hp}/{c.maxHp}
+            {c.tempHp ? <small> +{c.tempHp}</small> : null}
+          </b>
+          <span>HP</span>
+        </div>
+        <div className="stat">
+          <b>{c.ac}</b>
+          <span>AC</span>
+        </div>
+        <div className="stat">
+          <b>{inCombat ? movementBudget(c) : c.speedFt} ft</b>
+          <span>{inCombat ? 'move left' : 'speed'}</span>
+        </div>
+        <div className="stat">
+          <b>{fmt(c.initiativeBonus)}</b>
+          <span>init</span>
+        </div>
+      </div>
+      <div className="hpbar">
+        <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
+      </div>
+      {(c.conditions.length > 0 || c.concentratingOn) && (
+        <div className="chips">
+          {c.conditions.map((x) => (
+            <span key={x} className="chip warn">
+              {x}
+            </span>
+          ))}
+          {c.concentratingOn && <span className="chip">concentrating</span>}
+        </div>
+      )}
+
+      {inCombat && (
+        <div className="turn">
+          {isTurn ? (
+            <>
+              <span className={`pill ${t.actionUsed ? 'used' : ''}`}>Action</span>
+              <span className={`pill ${t.bonusUsed ? 'used' : ''}`}>Bonus</span>
+              <span className={`pill ${t.reactionUsed ? 'used' : ''}`}>Reaction</span>
+              {canAct && (
+                <button className="primary end" onClick={() => submit({ type: 'turn.end', creatureId: c.id })}>
+                  End turn
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="muted">
+              Not {c.name}'s turn{t.reactionUsed ? ' · reaction used' : ''}
+            </span>
+          )}
+        </div>
+      )}
+
+      {canAct && (
+        <section>
+          <h3>Actions</h3>
+          <div className="buttons">
+            <button className={on({ kind: 'move' }) ? 'on' : ''} onClick={() => pick({ kind: 'move' })}>
+              Move
+            </button>
+            {(['dash', 'dodge', 'disengage'] as const).map((a) => (
+              <button key={a} onClick={() => submit({ type: 'action', creatureId: c.id, action: a })}>
+                {titleCase(a)}
+              </button>
+            ))}
+            {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <h3>Attacks{c.attacksPerAction > 1 ? ` (${c.attacksPerAction} per action)` : ''}</h3>
+        <ul className="rows">
+          {c.attacks.map((a) => (
+            <li key={a.id}>
+              <button
+                className={`row ${on({ kind: 'attack', attackId: a.id }) ? 'on' : ''}`}
+                disabled={!canAct}
+                onClick={() => pick({ kind: 'attack', attackId: a.id })}
+              >
+                <span className="row-name">{a.name}</span>
+                <span className="row-num">{fmt(a.toHit)}</span>
+                <span className="row-sub">
+                  {damage(a)} · {reach(a)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {spells.length > 0 && (
+        <section>
+          <h3>Spells{c.spellcasting ? ` · save DC ${c.spellcasting.saveDc}, attack ${fmt(c.spellcasting.attackBonus)}` : ''}</h3>
+          {levels.map((l) => (
+            <div key={l}>
+              <div className="spell-level">
+                {l === 0 ? 'Cantrips' : `Level ${l}`}
+                {l > 0 && (
+                  <span className="pips" aria-label={`${slotsLeft(l)} of ${c.spellcasting?.slots[l] ?? 0} slots left`}>
+                    {Array.from({ length: c.spellcasting?.slots[l] ?? 0 }, (_, i) => (
+                      <i key={i} className={i < slotsLeft(l) ? 'full' : ''} />
+                    ))}
+                  </span>
+                )}
+              </div>
+              <ul className="rows">
+                {spells
+                  .filter((s) => s.level === l)
+                  .map((s) => {
+                    const active = action?.kind === 'cast' && action.spellId === s.id;
+                    const castable = l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
+                    return (
+                      <li key={s.id}>
+                        <button
+                          className={`row ${active ? 'on' : ''}`}
+                          disabled={!canAct || !castable}
+                          title={s.summary}
+                          onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: l, targets: [] })}
+                        >
+                          <span className="row-name">{s.name}</span>
+                          <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
+                          <span className="row-sub">{s.summary}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section>
+        <h3>
+          Checks and saves
+          {canAct && (
+            <span className="seg" role="group" aria-label="Roll with">
+              {(['disadvantage', 'normal', 'advantage'] as const).map((m) => (
+                <button key={m} className={rollMode === m ? 'on' : ''} onClick={() => setRollMode(m)}>
+                  {m === 'normal' ? 'normal' : m === 'advantage' ? 'adv' : 'dis'}
+                </button>
+              ))}
+            </span>
+          )}
+        </h3>
+        <div className="abilities">
+          {ABILITIES.map((a: Ability) => {
+            const save = sheet ? sheet.saves[a] : mod(c.abilities[a]) + (c.saveProfs.includes(a) ? c.profBonus : 0);
+            return (
+              <div key={a} className="ability">
+                <button disabled={!canAct} onClick={() => roll('ability', a)} title={`Roll a ${a.toUpperCase()} check`}>
+                  <span className="ab-name">{a.toUpperCase()}</span>
+                  <span className="ab-mod">{fmt(mod(c.abilities[a]))}</span>
+                  <span className="ab-score">{c.abilities[a]}</span>
+                </button>
+                <button
+                  className={`save ${c.saveProfs.includes(a) ? 'prof' : ''}`}
+                  disabled={!canAct}
+                  onClick={() => roll('save', a)}
+                  title={`Roll a ${a.toUpperCase()} save`}
+                >
+                  save {fmt(save)}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {sheet && (
+          <ul className="skills">
+            {Object.entries(sheet.skills)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([id, s]) => (
+                <li key={id}>
+                  <button disabled={!canAct} onClick={() => roll('skill', id)} className={s.proficient ? 'prof' : ''}>
+                    <span>{titleCase(id)}</span>
+                    <span>{fmt(s.bonus)}</span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        )}
+      </section>
+
+      {sheet && sheet.features.length > 0 && (
+        <section>
+          <h3>Features</h3>
+          <ul className="features">
+            {sheet.features.map((f, i) => (
+              <li key={i} title={'summary' in f ? String((f as { summary?: string }).summary ?? '') : ''}>
+                {f.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

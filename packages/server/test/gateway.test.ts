@@ -181,4 +181,35 @@ describe('gateway', () => {
     ws.close();
     g.ws.close();
   });
+  it('keeps secret GM rolls from players until revealed, and passes pings on', async () => {
+    const gm = new Browser();
+    await gm.signIn('Game Master');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const a = await alice.socket();
+    a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    await a.next('watching');
+    const gs = (await gm.call('POST', '/api/sessions')).body;
+    const target = { campaignId: 1, sceneId: 1 };
+    const roll = (
+      await gm.call('POST', '/api/intents', { sessionId: gs.sessionId, intentNo: 1, target, intent: { type: 'roll', dice: '1d20+5', secret: true } })
+    ).body;
+    expect(roll.ok).toBe(true);
+    expect((await a.next('events')).events).toEqual([]);
+    const rollId = roll.events[0].payload.rollId;
+    const log = (await alice.call('GET', '/api/scenes/1/1/events?after=0')).body as { type: string }[];
+    expect(log.some((e) => e.type === 'dice.rolled')).toBe(false);
+    expect((await alice.call('GET', '/api/scenes/1/1')).body.scene.secretRolls).toEqual([]);
+    expect((await gm.call('GET', '/api/scenes/1/1')).body.scene.secretRolls).toHaveLength(1);
+    expect((await gm.call('GET', '/api/scenes/1/1')).body.members.map((m: { displayName: string }) => m.displayName)).toEqual(['Game Master', 'Alice', 'Bob']);
+
+    await gm.call('POST', '/api/intents', { sessionId: gs.sessionId, intentNo: 2, target, intent: { type: 'roll.reveal', rollId } });
+    const shown = (await a.next('events')).events[0];
+    expect(shown.type).toBe('roll.revealed');
+    expect(shown.payload.roll.total).toBe(roll.events[0].payload.total);
+
+    a.ws.send(JSON.stringify({ op: 'mark', campaignId: 1, sceneId: 1, pos: { x: 10, y: 20 } }));
+    expect(await a.next('mark')).toMatchObject({ pos: { x: 10, y: 20 }, accountId: 2 });
+    a.ws.close();
+  });
 });

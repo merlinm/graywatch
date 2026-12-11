@@ -1,0 +1,197 @@
+/* The right panel: the log with chat, and the dice roller. */
+
+import { useEffect, useRef, useState } from 'react';
+import type { StoredEvent } from '../api';
+import { describe, type LogContext } from '../log';
+
+export function RightPanel({
+  log,
+  ctx,
+  gm,
+  secretIds,
+  submit,
+}: {
+  log: StoredEvent[];
+  ctx: LogContext;
+  gm: boolean;
+  secretIds: Set<string>;
+  submit(intent: object): Promise<boolean>;
+}) {
+  const [tab, setTab] = useState<'log' | 'dice'>('log');
+  return (
+    <div className="panel-body">
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'log'} className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')}>
+          Log
+        </button>
+        <button role="tab" aria-selected={tab === 'dice'} className={tab === 'dice' ? 'on' : ''} onClick={() => setTab('dice')}>
+          Dice
+        </button>
+      </div>
+      {tab === 'log' ? (
+        <LogTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
+      ) : (
+        <DiceTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
+      )}
+    </div>
+  );
+}
+
+function Entry({
+  e,
+  ctx,
+  gm,
+  secretIds,
+  submit,
+}: {
+  e: StoredEvent;
+  ctx: LogContext;
+  gm: boolean;
+  secretIds: Set<string>;
+  submit(i: object): Promise<boolean>;
+}) {
+  const text = describe(e, ctx);
+  if (!text) return null;
+  if (e.type === 'chat.said')
+    return (
+      <li className="chat">
+        <b>{ctx.who(e.payload.by)}</b> {text}
+      </li>
+    );
+  const secret = e.type === 'dice.rolled' && e.payload.secret;
+  return (
+    <li className={e.type === 'dice.rolled' || e.type === 'roll.revealed' ? `roll ${secret ? 'secret' : ''}` : ''}>
+      {secret && <span className="chip">secret</span>} {text}
+      {secret && gm && secretIds.has(e.payload.rollId) && (
+        <button className="link" onClick={() => submit({ type: 'roll.reveal', rollId: e.payload.rollId })}>
+          reveal
+        </button>
+      )}
+    </li>
+  );
+}
+
+function LogTab({
+  log,
+  ctx,
+  gm,
+  secretIds,
+  submit,
+}: {
+  log: StoredEvent[];
+  ctx: LogContext;
+  gm: boolean;
+  secretIds: Set<string>;
+  submit(i: object): Promise<boolean>;
+}) {
+  const [text, setText] = useState('');
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [log.length]);
+  const send = async () => {
+    const t = text.trim();
+    if (!t) return;
+    /* "/r 2d6+3" rolls instead of saying it. */
+    const m = /^\/r(?:oll)?\s+(.+)$/i.exec(t);
+    const ok = await submit(m ? { type: 'roll', dice: m[1], ...(gm ? { secret: true } : {}) } : { type: 'chat', text: t });
+    if (ok) setText('');
+  };
+  return (
+    <div className="logtab">
+      <ul ref={list} className="log" aria-live="polite">
+        {log.map((e) => (
+          <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
+        ))}
+      </ul>
+      <form
+        className="chatbox"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <input aria-label="Say something" placeholder="Say something, or /r 1d20+3" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit">Send</button>
+      </form>
+    </div>
+  );
+}
+
+const DICE = [4, 6, 8, 10, 12, 20, 100];
+
+/** Adds one die to an expression: 2d6 + d6 = 3d6. */
+function addDie(expr: string, sides: number): string {
+  const re = new RegExp(`(^|[+-])(\\d*)d${sides}(?![\\d%])`);
+  const m = re.exec(expr);
+  if (m) return expr.replace(re, `${m[1]}${(Number(m[2]) || 1) + 1}d${sides}`);
+  return expr ? `${expr}+1d${sides}` : `1d${sides}`;
+}
+
+function DiceTab({
+  log,
+  ctx,
+  gm,
+  secretIds,
+  submit,
+}: {
+  log: StoredEvent[];
+  ctx: LogContext;
+  gm: boolean;
+  secretIds: Set<string>;
+  submit(i: object): Promise<boolean>;
+}) {
+  const [expr, setExpr] = useState('');
+  const [label, setLabel] = useState('');
+  const [secret, setSecret] = useState(gm);
+  const roll = async (dice: string) => {
+    if (!dice.trim()) return;
+    if (await submit({ type: 'roll', dice, ...(label.trim() ? { label: label.trim() } : {}), ...(gm && secret ? { secret: true } : {}) })) setExpr('');
+  };
+  const rolls = log.filter((e) => e.type === 'dice.rolled' || e.type === 'roll.revealed').slice(-12);
+  return (
+    <div className="dicetab">
+      <div className="dice">
+        {DICE.map((d) => (
+          <button key={d} onClick={() => setExpr((x) => addDie(x, d))} title={`Add a d${d}`}>
+            d{d}
+          </button>
+        ))}
+      </div>
+      <form
+        className="dice-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          roll(expr);
+        }}
+      >
+        <input aria-label="Dice" value={expr} placeholder="2d6+3" onChange={(e) => setExpr(e.target.value)} />
+        <button type="button" onClick={() => setExpr((x) => (x ? `${x}+1` : '1'))} aria-label="Add one">
+          +1
+        </button>
+        <button type="button" onClick={() => setExpr('')} aria-label="Clear">
+          Clear
+        </button>
+      </form>
+      <input aria-label="What it is for" className="dice-label" value={label} placeholder="What for? (optional)" onChange={(e) => setLabel(e.target.value)} />
+      <div className="buttons">
+        <button className="primary" disabled={!expr.trim()} onClick={() => roll(expr)}>
+          Roll {expr}
+        </button>
+        <button onClick={() => roll('2d20kh1')}>d20 advantage</button>
+        <button onClick={() => roll('2d20kl1')}>d20 disadvantage</button>
+      </div>
+      {gm && (
+        <label className="check">
+          <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} /> Secret (only you see it until you reveal it)
+        </label>
+      )}
+      <h3>Recent rolls</h3>
+      <ul className="log">
+        {rolls.map((e) => (
+          <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
+        ))}
+      </ul>
+    </div>
+  );
+}

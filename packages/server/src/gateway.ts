@@ -309,6 +309,20 @@ export function createGateway(opts: GatewayOptions): Gateway {
       w.scenes.delete(`${m.campaignId}.${m.sceneId}`);
     } else if (m.op === 'ping') {
       w.ws.send(JSON.stringify({ op: 'pong' }));
+    } else if (m.op === 'mark') {
+      /* A ping on the map: passed to everyone watching the scene, never stored. */
+      const key = `${posInt(m.campaignId, 'campaignId')}.${posInt(m.sceneId, 'sceneId')}`;
+      if (!w.scenes.has(key)) throw new HttpError(403, 'forbidden', 'watch the scene first');
+      const pos = m.pos as { x?: unknown; y?: unknown } | undefined;
+      if (!pos || !Number.isInteger(pos.x) || !Number.isInteger(pos.y)) throw new HttpError(400, 'invalid', 'pos needs integer x and y');
+      const msg = JSON.stringify({
+        op: 'mark',
+        campaignId: Number(m.campaignId),
+        sceneId: Number(m.sceneId),
+        pos: { x: pos.x, y: pos.y },
+        accountId: w.accountId,
+      });
+      for (const o of watchers) if (o.ws.readyState === WebSocket.OPEN && o.scenes.has(key)) o.ws.send(msg);
     } else throw new HttpError(400, 'invalid', 'unknown op');
   }
 

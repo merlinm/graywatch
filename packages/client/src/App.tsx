@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
-import { ScenePage } from './ScenePage';
+import { ScenePage } from './scene/ScenePage';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
