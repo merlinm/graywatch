@@ -1,5 +1,6 @@
 import armorJson from './content/srd51/armor.json';
 import backgroundsJson from './content/srd51/backgrounds.json';
+import classLevelsJson from './content/srd51/class-levels.json';
 import classesJson from './content/srd51/classes.json';
 import itemsJson from './content/srd51/items.json';
 import listsJson from './content/srd51/lists.json';
@@ -114,7 +115,11 @@ export interface Content {
 
 export const SRD_CONTENT: Content = {
   races: racesJson as RaceDef[],
-  classes: classesJson as ClassDef[],
+  /* Levels after 1st are kept in their own file and merged in. */
+  classes: (classesJson as ClassDef[]).map((c) => ({
+    ...c,
+    levels: { ...c.levels, ...((classLevelsJson as Record<string, ClassDef['levels']>)[c.id] ?? {}) },
+  })),
   backgrounds: backgroundsJson as BackgroundDef[],
   armor: armorJson as ArmorDef[],
   weapons: WEAPONS,
@@ -227,6 +232,10 @@ export interface PendingChoice {
   options: { id: string; label: string }[];
   picked: string[];
 }
+/** A choice point with what it allows: for an editor to show and change. */
+export interface ChoicePoint extends PendingChoice {
+  allowDuplicates: boolean;
+}
 export interface Problem {
   path: string;
   message: string;
@@ -257,6 +266,8 @@ export interface CharacterSheet {
   initiative: number;
   hitDie: number;
   maxHp: number;
+  /** Attacks per Attack action (Extra Attack makes it 2). Missing on sheets frozen before it existed: read as 1. */
+  attacksPerAction?: number;
   ac: { value: number; breakdown: string };
   armorWorn: string | null;
   shield: boolean;
@@ -274,14 +285,34 @@ export interface CharacterSheet {
   items: { id: string; name: string; qty: number }[];
 }
 
+/** Class levels taken, in order; the first is the class chosen in the build. hp: what the level's hit die gave (unused for 1st level, which takes the maximum). */
+export interface LevelTaken {
+  classId: string;
+  hp: number;
+}
+
+/** The highest level of a class that the content describes. */
+export function maxClassLevel(cls: ClassDef): number {
+  let n = 1;
+  while (cls.levels[String(n + 1)]) n += 1;
+  return n;
+}
+
+/** Choices made for a class level after 1st are keyed "class@<level>/<choice>". */
+export const levelChoicePrefix = (level: number) => (level === 1 ? 'class/' : `class@${level}/`);
+
 export interface DeriveOptions {
   content?: Content;
+  /** Levels taken (from the character's stream); none means a 1st-level draft. */
+  levels?: LevelTaken[];
   rolled?: AbilityRoll | null;
   rules?: CampaignRules;
 }
 
 export interface DeriveResult {
   sheet: CharacterSheet;
+  /** Every choice the build offers, made or not, in order (race, class levels, background). */
+  choices: ChoicePoint[];
   pending: PendingChoice[];
   errors: Problem[];
   /** True when nothing is pending and there are no errors: ready to finalize. */
@@ -295,6 +326,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const content = opts.content ?? SRD_CONTENT;
   const rules = opts.rules ?? DEFAULT_RULES;
   const pending: PendingChoice[] = [];
+  const choices: ChoicePoint[] = [];
   const errors: Problem[] = [];
   const label = labeller(content);
 
@@ -330,7 +362,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     acc.darkvision = Math.max(acc.darkvision, g.darkvisionFt ?? 0);
     acc.hpPerLevel += g.hpPerLevel ?? 0;
     acc.items.push(...(g.items ?? []));
-    for (const f of g.features ?? []) acc.features.push({ ...f, source });
+    /* A later level's feature replaces an earlier one with the same id (Rage 3/day, Sneak Attack 2d6). */
+    for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
   };
 
   const optionsFor = (def: ChoiceDef): { id: string; label: string }[] => {
@@ -373,6 +406,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const resolveChoice = (def: ChoiceDef, path: string) => {
     const options = optionsFor(def);
     const picked = build.choices[path] ?? [];
+    choices.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked, allowDuplicates: !!def.allowDuplicates });
     if (picked.length < def.count) {
       pending.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked });
     }
@@ -443,16 +477,23 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
-  /* Class (level 1 for now; levels[] arrives with level-up) */
+  /* Class: 1st level, then each level taken since. Multiclassing is not supported yet. */
+  const level = Math.max(1, opts.levels?.length ?? 1);
   const cls = content.classes.find((c) => c.id === build.classId);
   if (!build.classId) top('class', 'Class', content.classes);
   else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
   if (cls) {
     grant({ saveProfs: cls.saveProfs, armorProf: cls.armorProf, weaponProf: cls.weaponProf, tools: cls.tools }, 'class');
-    const l1 = cls.levels['1'];
-    if (l1) {
-      grant(l1.grants, 'class');
-      for (const c of l1.choices) choose(c, `class/${c.id}`);
+    for (let n = 1; n <= level; n++) {
+      const l = cls.levels[String(n)];
+      if (!l) {
+        errors.push({ path: 'class', message: `${cls.name} level ${n} is not available yet` });
+        break;
+      }
+      const taken = opts.levels?.[n - 1];
+      if (taken && taken.classId !== cls.id) errors.push({ path: 'class', message: 'multiclassing is not supported yet' });
+      grant(l.grants, n === 1 ? 'class' : `class level ${n}`);
+      for (const c of l.choices) choose(c, `${levelChoicePrefix(n)}${c.id}`);
     }
   }
 
@@ -497,7 +538,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   if (!build.details.name?.trim()) pending.push({ id: 'name', label: 'Name', kind: 'name', count: 1, options: [], picked: [] });
 
   /* Derived numbers */
-  const level = 1;
   const prof = proficiencyBonus(level);
   const saves = {} as Record<Ability, number>;
   for (const a of ABILITIES) saves[a] = mods[a] + (acc.saves.has(a) ? prof : 0);
@@ -508,7 +548,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     skills[s.id] = { ability: s.ability, proficient, expertise, bonus: mods[s.ability] + (proficient ? prof : 0) + (expertise ? prof : 0) };
   }
   const hitDie = cls?.hitDie ?? 8;
-  const maxHp = Math.max(1, hitDie + mods.con + acc.hpPerLevel);
+  const laterHp = (opts.levels ?? []).slice(1).reduce((t, l) => t + l.hp, 0);
+  const maxHp = Math.max(level, hitDie + laterHp + (mods.con + acc.hpPerLevel) * level);
 
   /* Inventory */
   const itemName = (id: string) =>
@@ -519,6 +560,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   /* Armor class */
   const has = (fid: string) => acc.features.some((f) => f.id === fid);
+  const attacksPerAction = Math.max(1, ...acc.features.map((f) => (typeof f.data?.attacksPerAction === 'number' ? f.data.attacksPerAction : 1)));
   const proficientArmor = (a: ArmorDef) => acc.armorProf.has(a.category);
   const ownedArmor = content.armor.filter((a) => inv.has(a.id) && a.category !== 'shield');
   const armorAc = (a: ArmorDef) => a.base + (a.dexMax === null ? mods.dex : Math.min(mods.dex, a.dexMax));
@@ -608,6 +650,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     initiative: mods.dex,
     hitDie,
     maxHp,
+    attacksPerAction,
     ac: { value: acValue, breakdown: parts.join(' + ') },
     armorWorn: worn?.id ?? null,
     shield,
@@ -626,7 +669,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     features: acc.features,
     items,
   };
-  return { sheet, pending, errors, complete: pending.length === 0 && errors.length === 0 };
+  return { sheet, choices, pending, errors, complete: pending.length === 0 && errors.length === 0 };
 }
 
 export function checkAbilities(a: NonNullable<CharacterBuild['abilities']>, rolled: AbilityRoll | null, rules: CampaignRules): Problem[] {

@@ -325,10 +325,40 @@ sheet is always derived.
   1st level is maximum HP; later levels follow the campaign's `hpPerLevel`
   (rolled once by the server, fixed average, or entered by the player and
   checked against the hit die). Levelling is milestone: the GM grants levels.
+- **Level-up** (`character.levelUp`): the next level's choices (keyed
+  `class@<level>/<choice>`, e.g. `class@3/archetype`, `class@4/asi`) and how
+  to get its hit points: the fixed average, a server roll of the hit die, or
+  a number the player rolled. The engine derives the sheet at the new level,
+  refuses it while anything is open, and freezes it into `character.levelled`;
+  current HP rises by the gain. A later level's feature replaces an earlier
+  one with the same id (Rage 3/day at 3rd, Sneak Attack 2d6 at 3rd). Extra
+  Attack sets the creature's attacks per action. Outside a campaign a
+  character levels freely (to match a campaign that starts higher); in one,
+  each level waits for the GM's `character.grantLevel`. Multiclassing is not
+  supported yet. `deriveSheet` also lists every choice point, made or not,
+  for the editor.
+- **After finishing**, `character.edit` changes the description (name,
+  alignment, appearance, backstory) and what is worn; the race, class, scores
+  and earlier choices stay as they were.
+- **Campaign rules are advisory.** A character that does not fit them (an
+  ability method the campaign does not use, a different starting level) may
+  still ask to join; `character.attached` carries the warnings, and the GM
+  sees them beside Approve.
+- **Joining:** the GM turns on an invite link (`/invite/<code>`; a new link
+  stops the old one, and invites can be turned off). Opening it signs the
+  account in as a player (a member keeps their role); then the player brings
+  a finished character, which waits for the GM's approval.
+- **The editor** is one page: Race, Class, Ability scores (point buy only in
+  the client for now), Background, Choices and Details down the left, the
+  live sheet on the right, every section marked done or open from the
+  engine's own result. Drafts save as you go; Finish opens when nothing is
+  left. Options the character already has from elsewhere are greyed. A
+  finished character's page offers level-up (with a preview of the new
+  sheet), description and armor edits, and joining or leaving a campaign.
 
 Content so far: all nine SRD races and their subraces; Barbarian, Fighter
-and Rogue at level 1; Acolyte and the custom background; SRD armor, weapons
-and packs. Spellcasting classes wait for the spell and effects system.
+and Rogue at levels 1 to 5 (one SRD subclass each: Berserker, Champion,
+Thief); Acolyte and the custom background; SRD armor, weapons and packs. Spellcasting classes wait for the spell and effects system.
 
 
 ## Data model (Postgres)
@@ -520,7 +550,8 @@ Settled with the project owner (2026-12-11):
 | GM undo | undo within the current turn, plus GM edits of most values |
 | Sign-in | external SSO (OpenID Connect), Google first |
 | Hosting | GCP, later |
-| Next engine work | spellcasting classes, level-up and rests |
+| Next engine work | spellcasting classes and rests |
+| Outside the table | invite links from the GM; one-page character editor with a live sheet, also for edits and level-up; campaign rules advisory (warnings for the GM, not refusals); point buy only in the client for now; level freely outside a campaign, by GM grant inside one |
 | Saving throws | who rolls player characters' saves is a campaign setting: server, player presses roll (default), or player enters a real die |
 | Area spells | the caster gives a point or a direction; the engine finds who is caught (any part of the base); walls block |
 | Spell resources | spell slots only; components are left to the GM |
@@ -573,7 +604,8 @@ code. Where it comes from matters:
 1. **Done:** engine core, event store, schema, tests.
 2. **Done:** ownership model, library, adventures; character creation at
    level 1 (all SRD races, Barbarian, Fighter, Rogue, Acolyte, custom
-   background).
+   background); level-up to 5 for those classes; edits after finishing;
+   campaigns, invite links and approval from the client.
 3. **Done:** scenes with combat as a mode; characters read and written
    directly; free movement and the GM lock; surprise; late arrivals; the
    reaction window with standing orders and timeouts; GM edits and undo;
@@ -587,9 +619,8 @@ code. Where it comes from matters:
 6. **Next: spellcasting classes, level-up and rests:** Cleric and Wizard
    (spells known/prepared, slots by level); more spells and class features
    on the same primitives (reaction spells such as Shield use the reaction
-   window); milestone level grants; the level-up step
-   (features, subclass, ability score increases, HP by campaign setting);
-   multiclass prerequisites and proficiencies; short and long rests (which
+   window); level-up for them (milestone grants and the level-up step for
+   martial classes are done); multiclass prerequisites and proficiencies; short and long rests (which
    restore slots and take time on the clock).
 7. **Real-time server:** **done (first slice):** HTTP and WebSocket gateway
    on the submit functions and `LISTEN`, per-tab sessions, development

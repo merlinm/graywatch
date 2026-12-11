@@ -28,6 +28,8 @@ export interface Home {
     sceneId: number | null;
     hp: number | null;
     maxHp: number | null;
+    /** The campaign the character belongs to, waiting for approval or approved. */
+    joined: { campaignId: number; status: 'pending' | 'approved' } | null;
   }[];
 }
 
@@ -64,11 +66,16 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       scene_id: number | null;
       hp: number | null;
       max_hp: number | null;
+      joined_id: number | null;
+      joined_status: 'pending' | 'approved' | null;
     }>(
-      `SELECT character_id, name, status, level, campaign_id, scene_id, hp, max_hp
-       FROM gw.character
-       WHERE account_id = $1
-       ORDER BY character_id`,
+      `SELECT ch.character_id, ch.name, ch.status, ch.level, ch.campaign_id, ch.scene_id, ch.hp, ch.max_hp,
+         cc.campaign_id AS joined_id, cc.status AS joined_status
+       FROM gw.character ch
+       LEFT JOIN gw.campaign_character cc
+         ON cc.character_id = ch.character_id AND cc.status IN ('pending', 'approved')
+       WHERE ch.account_id = $1
+       ORDER BY ch.character_id`,
       [accountId],
     )
   ).rows;
@@ -91,6 +98,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       sceneId: c.scene_id,
       hp: c.hp,
       maxHp: c.max_hp,
+      joined: c.joined_id ? { campaignId: c.joined_id, status: c.joined_status! } : null,
     })),
   };
 }
@@ -237,4 +245,151 @@ function scrub(type: string, p: Record<string, unknown>, hidden: Set<string>): R
     default:
       return p;
   }
+}
+
+/** A campaign's page: who is in it, which characters, its scenes, and (for the GM) the invite code. */
+export interface CampaignView {
+  campaignId: number;
+  name: string;
+  role: 'gm' | 'player';
+  settings: Record<string, unknown>;
+  /** Only for the GM; null when invites are off. */
+  inviteCode: string | null;
+  members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
+  characters: {
+    characterId: number;
+    name: string;
+    ownerId: number;
+    ownerName: string;
+    status: 'pending' | 'approved';
+    level: number;
+    race: string | null;
+    classId: string | null;
+    hp: number | null;
+    maxHp: number | null;
+    /** Campaign rules the character did not fit when it asked to join. */
+    warnings: string[];
+    levelsGranted: number;
+  }[];
+  scenes: { sceneId: number; name: string; status: string; mode: string }[];
+}
+
+export async function campaignView(db: Db, campaignId: number, accountId: number): Promise<CampaignView | null> {
+  const c = (
+    await db.query<{ name: string; settings: Record<string, unknown>; invite_code: string | null; role: 'gm' | 'player' | null }>(
+      `SELECT c.name, c.settings, c.invite_code, gw.member_role(c.campaign_id, $2) AS role
+       FROM gw.campaign c
+       WHERE c.campaign_id = $1`,
+      [campaignId, accountId],
+    )
+  ).rows[0];
+  if (!c?.role) return null;
+  const members = (
+    await db.query<{ account_id: number; display_name: string; role: 'gm' | 'player' }>(
+      `SELECT m.account_id, a.display_name, m.role
+       FROM gw.campaign_member m
+       JOIN gw.account a ON a.account_id = m.account_id
+       WHERE m.campaign_id = $1
+       ORDER BY m.role, a.display_name`,
+      [campaignId],
+    )
+  ).rows;
+  const characters = (
+    await db.query<{
+      character_id: number;
+      name: string;
+      account_id: number;
+      display_name: string;
+      status: 'pending' | 'approved';
+      level: number;
+      hp: number | null;
+      max_hp: number | null;
+      warnings: string[];
+      state: CharacterState | null;
+    }>(
+      `SELECT ch.character_id, ch.name, ch.account_id, a.display_name, cc.status, ch.level, ch.hp, ch.max_hp, cc.warnings, ch.state
+       FROM gw.campaign_character cc
+       JOIN gw.character ch ON ch.character_id = cc.character_id
+       JOIN gw.account a ON a.account_id = ch.account_id
+       WHERE cc.campaign_id = $1 AND cc.status IN ('pending', 'approved')
+       ORDER BY cc.status DESC, ch.name`,
+      [campaignId],
+    )
+  ).rows;
+  const scenes = (
+    await db.query<{ scene_id: number; name: string; status: string; mode: string }>(
+      'SELECT scene_id, name, status, mode FROM gw.scene WHERE campaign_id = $1 ORDER BY scene_id',
+      [campaignId],
+    )
+  ).rows;
+  return {
+    campaignId,
+    name: c.name,
+    role: c.role,
+    settings: c.settings,
+    inviteCode: c.role === 'gm' ? c.invite_code : null,
+    members: members.map((m) => ({ accountId: m.account_id, displayName: m.display_name, role: m.role })),
+    characters: characters.map((x) => ({
+      characterId: x.character_id,
+      name: x.name,
+      ownerId: x.account_id,
+      ownerName: x.display_name,
+      status: x.status,
+      level: x.level,
+      race: x.state?.sheet?.race ?? null,
+      classId: x.state?.sheet?.classId ?? null,
+      hp: x.hp,
+      maxHp: x.max_hp,
+      warnings: x.warnings,
+      levelsGranted: x.state?.levelsGranted ?? 0,
+    })),
+    scenes: scenes.map((s) => ({ sceneId: s.scene_id, name: s.name, status: s.status, mode: s.mode })),
+  };
+}
+
+/** A character for its owner's editor: the whole stream state, and the campaign it is in. */
+export interface CharacterView {
+  characterId: number;
+  state: CharacterState;
+  campaign: { campaignId: number; name: string; status: 'pending' | 'approved'; warnings: string[]; settings: Record<string, unknown> } | null;
+}
+
+export async function characterView(db: Db, characterId: number, accountId: number): Promise<CharacterView | null> {
+  const ch = (
+    await db.query<{ state: CharacterState | null; account_id: number }>('SELECT state, account_id FROM gw.character WHERE character_id = $1', [characterId])
+  ).rows[0];
+  if (!ch?.state || ch.account_id !== accountId) return null;
+  const camp = (
+    await db.query<{ campaign_id: number; name: string; status: 'pending' | 'approved'; warnings: string[]; settings: Record<string, unknown> }>(
+      `SELECT cc.campaign_id, c.name, cc.status, cc.warnings, c.settings
+       FROM gw.campaign_character cc
+       JOIN gw.campaign c ON c.campaign_id = cc.campaign_id
+       WHERE cc.character_id = $1 AND cc.status IN ('pending', 'approved')`,
+      [characterId],
+    )
+  ).rows[0];
+  return {
+    characterId,
+    state: ch.state,
+    campaign: camp ? { campaignId: camp.campaign_id, name: camp.name, status: camp.status, warnings: camp.warnings, settings: camp.settings } : null,
+  };
+}
+
+/** What an invite link shows before joining. */
+export async function invitePreview(
+  db: Db,
+  code: string,
+  accountId: number,
+): Promise<{ campaignId: number; name: string; gm: string | null; role: 'gm' | 'player' | null } | null> {
+  const r = (
+    await db.query<{ campaign_id: number; name: string; gm: string | null; role: 'gm' | 'player' | null }>(
+      `SELECT c.campaign_id, c.name, gw.member_role(c.campaign_id, $2) AS role,
+         (SELECT a.display_name FROM gw.campaign_member m JOIN gw.account a ON a.account_id = m.account_id
+          WHERE m.campaign_id = c.campaign_id AND m.role = 'gm' ORDER BY m.joined LIMIT 1) AS gm
+       FROM gw.campaign c
+       WHERE c.invite_code = $1`,
+      [code, accountId],
+    )
+  ).rows[0];
+  return r ? { campaignId: r.campaign_id, name: r.name, gm: r.gm, role: r.role } : null;
 }

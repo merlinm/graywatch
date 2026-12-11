@@ -23,6 +23,8 @@ import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   EVENTS_CHANNEL,
+  createCampaign,
+  createCharacter,
   endSession,
   nextIntentNo,
   loadScene,
@@ -34,7 +36,7 @@ import {
   submitSceneIntent,
   type StoredEvent,
 } from './store';
-import { hiddenIds, home, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
+import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
   pool: pg.Pool;
@@ -199,6 +201,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const intent = body.intent;
       if (!intent || typeof intent !== 'object') throw new HttpError(400, 'invalid', 'intent must be an object');
       const actor = { accountId, sessionId, intentNo };
+      /* A new character: numbered like any intent, so a retry returns the same one. */
+      if (target.newCharacter === true) {
+        const i = intent as { type?: unknown; name?: unknown };
+        if (i.type !== 'character.create') throw new HttpError(400, 'invalid', 'a new character starts with character.create');
+        const { characterId } = await createCharacter(pool, { ...actor, name: String(i.name ?? '').slice(0, 80) });
+        return send(res, 200, { ok: true, events: [], replayed: false, characterId });
+      }
       if (target.characterId !== undefined) {
         const r = await submitCharacterIntent(pool, { ...actor, characterId: posInt(target.characterId, 'characterId'), intent: intent as CharacterIntent });
         return send(res, 200, r);
@@ -212,6 +221,47 @@ export function createGateway(opts: GatewayOptions): Gateway {
       return send(res, 200, r);
     }
 
+    if (method === 'GET' && path[0] === 'characters' && path.length === 2) {
+      const v = await characterView(pool, posInt(path[1], 'character'), accountId);
+      if (!v) throw new HttpError(404, 'not_found', 'no such character');
+      return send(res, 200, v);
+    }
+    if (route === 'POST /campaigns') {
+      const body = await readJson(req);
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+      if (!name) throw new HttpError(400, 'invalid', 'a campaign needs a name');
+      return send(res, 200, { campaignId: await createCampaign(pool, accountId, name) });
+    }
+    if (path[0] === 'campaigns' && path.length >= 2) {
+      const campaignId = posInt(path[1], 'campaign');
+      if (method === 'GET' && path.length === 2) {
+        const v = await campaignView(pool, campaignId, accountId);
+        if (!v) throw new HttpError(404, 'not_found', 'no such campaign');
+        return send(res, 200, v);
+      }
+      /* The GM turns the invite link on (a fresh code each time) or off. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'invite') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM manages invites');
+        const body = await readJson(req);
+        const code = body.on === false ? null : randomBytes(9).toString('base64url');
+        await pool.query('SELECT gw.campaign_invite_set($1, $2)', [campaignId, code]);
+        return send(res, 200, { inviteCode: code });
+      }
+    }
+    if (path[0] === 'invites' && path.length === 2) {
+      const code = path[1]!.slice(0, 40);
+      if (method === 'GET') {
+        const v = await invitePreview(pool, code, accountId);
+        if (!v) throw new HttpError(404, 'not_found', 'this invite link is not valid any more');
+        return send(res, 200, v);
+      }
+      if (method === 'POST') {
+        const r = await pool.query<{ campaign_id: number | null }>('SELECT campaign_id FROM gw.invite_accept($1, $2)', [code, accountId]);
+        const campaignId = r.rows[0]?.campaign_id;
+        if (!campaignId) throw new HttpError(404, 'not_found', 'this invite link is not valid any more');
+        return send(res, 200, { campaignId: Number(campaignId) });
+      }
+    }
     if (method === 'GET' && path[0] === 'scenes' && (path.length === 3 || (path.length === 4 && path[3] === 'events'))) {
       const campaignId = posInt(path[1], 'campaign');
       const sceneId = posInt(path[2], 'scene');

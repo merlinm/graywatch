@@ -290,7 +290,7 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     profBonus: sheet.profBonus,
     saveProfs: sheet.saveProfs,
     initiativeBonus: sheet.initiative,
-    attacksPerAction: 1,
+    attacksPerAction: sheet.attacksPerAction ?? 1,
     attacks: sheet.attacks.map(({ source: _source, ...a }) => a),
     resist: sheet.resist,
     immune: [],

@@ -1,0 +1,138 @@
+/*
+ * The page after sign-in: your characters and your campaigns. Characters
+ * belong to the account and join one campaign at a time; anyone can start a
+ * campaign and run it as GM.
+ */
+
+import { useState } from 'react';
+import { SRD_CONTENT } from '@graywatch/engine';
+import { api, session, type Me } from '../api';
+
+export const nameOf = (id: string | null | undefined) =>
+  id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? id) : '';
+
+export function Home({ me }: { me: Me }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [campaignName, setCampaignName] = useState('');
+  const [making, setMaking] = useState(false);
+
+  const newCharacter = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await session.submit(me.accountId, { newCharacter: true }, { type: 'character.create', name: '' });
+      if (!r.ok) throw new Error(r.message);
+      location.hash = `#/character/${r.characterId}`;
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const newCampaign = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: campaignName });
+      location.hash = `#/campaign/${r.campaignId}`;
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const campaignName_ = (id: number | null) => me.campaigns.find((c) => c.campaignId === id)?.name;
+
+  return (
+    <div className="page wide">
+      {error && <p className="error">{error}</p>}
+      <div className="home">
+        <section>
+          <div className="section-head">
+            <h2>Your characters</h2>
+            <button className="primary" disabled={busy} onClick={newCharacter}>
+              New character
+            </button>
+          </div>
+          {me.characters.length === 0 && <p className="muted">No characters yet. Make one, then bring it to a campaign.</p>}
+          <ul className="cards">
+            {me.characters.map((c) => (
+              <li key={c.characterId}>
+                <a className="card link-card" href={`#/character/${c.characterId}`}>
+                  <strong>{c.name || 'Unnamed character'}</strong>
+                  <span className="muted">
+                    {c.status === 'draft' ? 'Draft: not finished' : `Level ${c.level}`}
+                    {c.hp !== null && ` · ${c.hp}/${c.maxHp} HP`}
+                  </span>
+                  {c.joined && (
+                    <span className={`tag ${c.joined.status === 'pending' ? 'warn' : ''}`}>
+                      {c.joined.status === 'pending' ? 'waiting to join' : 'playing in'} {campaignName_(c.joined.campaignId) ?? 'a campaign'}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section>
+          <div className="section-head">
+            <h2>Your campaigns</h2>
+            {!making && (
+              <button disabled={busy} onClick={() => setMaking(true)}>
+                New campaign
+              </button>
+            )}
+          </div>
+          {making && (
+            <form
+              className="card inline-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                newCampaign();
+              }}
+            >
+              <label>
+                Campaign name <input autoFocus value={campaignName} maxLength={80} onChange={(e) => setCampaignName(e.target.value)} />
+              </label>
+              <button className="primary" disabled={busy || !campaignName.trim()}>
+                Create
+              </button>
+              <button type="button" className="link" onClick={() => setMaking(false)}>
+                cancel
+              </button>
+              <p className="muted">You will be its GM. Invite players from the campaign page.</p>
+            </form>
+          )}
+          {me.campaigns.length === 0 && !making && <p className="muted">You are in no campaigns yet. A GM can send you an invite link, or start your own.</p>}
+          <ul className="cards">
+            {me.campaigns.map((c) => {
+              const live = c.scenes.find((s) => s.status === 'open') ?? c.scenes[0];
+              return (
+                <li key={c.campaignId} className="card">
+                  <div className="section-head">
+                    <a href={`#/campaign/${c.campaignId}`}>
+                      <strong>{c.name}</strong>
+                    </a>
+                    <span className="tag">{c.role === 'gm' ? 'GM' : 'player'}</span>
+                  </div>
+                  <div className="row-actions">
+                    {live && (
+                      <a className="button primary" href={`#/scene/${c.campaignId}/${live.sceneId}`}>
+                        Enter {live.name}
+                      </a>
+                    )}
+                    <a href={`#/campaign/${c.campaignId}`}>Campaign page</a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}

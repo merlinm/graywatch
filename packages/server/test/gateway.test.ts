@@ -212,4 +212,84 @@ describe('gateway', () => {
     expect(await a.next('mark')).toMatchObject({ pos: { x: 10, y: 20 }, accountId: 2 });
     a.ws.close();
   });
+  it('creates a campaign, invites a player, and takes a new character from draft to level 2', async () => {
+    const gm = new Browser();
+    await gm.signIn('Game Master');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const bob = new Browser();
+    await bob.signIn('Bob');
+
+    expect((await gm.call('POST', '/api/campaigns', { name: ' ' })).status).toBe(400);
+    const { campaignId } = (await gm.call('POST', '/api/campaigns', { name: 'The sunken road' })).body;
+    expect((await alice.call('GET', `/api/campaigns/${campaignId}`)).status).toBe(404);
+    expect((await alice.call('POST', `/api/campaigns/${campaignId}/invite`, {})).status).toBe(404);
+    const { inviteCode } = (await gm.call('POST', `/api/campaigns/${campaignId}/invite`, {})).body;
+    expect(inviteCode).toMatch(/^[\w-]{12}$/);
+
+    expect((await alice.call('GET', `/api/invites/${inviteCode}`)).body).toEqual({ campaignId, name: 'The sunken road', gm: 'Game Master', role: null });
+    expect((await alice.call('POST', `/api/invites/${inviteCode}`)).body).toEqual({ campaignId });
+    expect((await gm.call('POST', `/api/invites/${inviteCode}`)).body).toEqual({ campaignId });
+    const view = (await alice.call('GET', `/api/campaigns/${campaignId}`)).body;
+    expect(view).toMatchObject({ name: 'The sunken road', role: 'player', inviteCode: null });
+    expect(view.members.map((m: any) => [m.displayName, m.role])).toEqual([
+      ['Game Master', 'gm'],
+      ['Alice', 'player'],
+    ]);
+
+    /* Alice builds a character in her own session. */
+    const s = (await alice.call('POST', '/api/sessions')).body;
+    let no = s.nextIntentNo;
+    const send = (b: Browser, sessionId: number, target: object, intent: object) =>
+      b.call('POST', '/api/intents', { sessionId, intentNo: no++, target, intent });
+    const made = (await send(alice, s.sessionId, { newCharacter: true }, { type: 'character.create', name: 'Wren' })).body;
+    expect(made).toMatchObject({ ok: true, characterId: expect.any(Number) });
+    const target = { characterId: made.characterId };
+    const build = {
+      race: 'srd51:race:human',
+      subrace: null,
+      classId: 'srd51:class:fighter',
+      background: 'srd51:background:acolyte',
+      abilities: { method: 'point-buy', base: { str: 15, dex: 14, con: 13, int: 8, wis: 12, cha: 10 } },
+      choices: {
+        'race/language': ['elvish'],
+        'class/skills': ['athletics', 'perception'],
+        'class/style': ['dueling'],
+        'class/equip-1': ['chain'],
+        'class/equip-2': ['weapon-shield'],
+        'class/equip-2=weapon-shield/weapon': ['srd51:weapon:longsword'],
+        'class/equip-3': ['handaxes'],
+        'class/equip-4': ['explorers'],
+        'background/languages': ['dwarvish', 'giant'],
+      },
+      details: { name: 'Wren' },
+    };
+    expect((await send(alice, s.sessionId, target, { type: 'character.saveDraft', build })).body.ok).toBe(true);
+    const draft = (await alice.call('GET', `/api/characters/${made.characterId}`)).body;
+    expect(draft).toMatchObject({ state: { status: 'draft', build: { race: 'srd51:race:human' } }, campaign: null });
+    expect((await bob.call('GET', `/api/characters/${made.characterId}`)).status).toBe(404);
+    const fin = (await send(alice, s.sessionId, target, { type: 'character.finalize' })).body;
+    expect(fin).toMatchObject({ ok: true });
+    expect((await send(alice, s.sessionId, target, { type: 'character.attach', campaignId: String(campaignId) })).body.ok).toBe(true);
+
+    /* The GM sees it waiting, approves it and grants a level. */
+    const gview = (await gm.call('GET', `/api/campaigns/${campaignId}`)).body;
+    expect(gview.inviteCode).toBe(inviteCode);
+    expect(gview.characters).toMatchObject([{ name: 'Wren', ownerName: 'Alice', status: 'pending', level: 1, warnings: [], classId: 'srd51:class:fighter' }]);
+    const gs = (await gm.call('POST', '/api/sessions')).body;
+    let gno = gs.nextIntentNo;
+    const gsend = (intent: object) => gm.call('POST', '/api/intents', { sessionId: gs.sessionId, intentNo: gno++, target, intent });
+    expect((await gsend({ type: 'character.approve' })).body.ok).toBe(true);
+    expect((await gsend({ type: 'character.grantLevel' })).body.ok).toBe(true);
+    expect((await gm.call('GET', `/api/campaigns/${campaignId}`)).body.characters[0]).toMatchObject({ status: 'approved', levelsGranted: 1 });
+
+    expect((await send(alice, s.sessionId, target, { type: 'character.levelUp', choices: {}, hp: 'average' })).body.ok).toBe(true);
+    const after = (await alice.call('GET', `/api/characters/${made.characterId}`)).body;
+    expect(after).toMatchObject({ state: { levelsGranted: 0, sheet: { level: 2 } }, campaign: { campaignId, status: 'approved', name: 'The sunken road' } });
+    expect((await alice.call('GET', '/api/me')).body.characters.find((c: any) => c.name === 'Wren')).toMatchObject({ level: 2, status: 'active' });
+
+    /* Invites off: the old link stops working. */
+    expect((await gm.call('POST', `/api/campaigns/${campaignId}/invite`, { on: false })).body).toEqual({ inviteCode: null });
+    expect((await bob.call('POST', `/api/invites/${inviteCode}`)).status).toBe(404);
+  });
 });

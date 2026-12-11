@@ -3,7 +3,10 @@ import {
   DEFAULT_RULES,
   deriveSheet,
   emptyBuild,
+  levelChoicePrefix,
+  maxClassLevel,
   rollAbilityScores,
+  SRD_CONTENT,
   type AbilityRoll,
   type CampaignRules,
   type CharacterBuild,
@@ -41,6 +44,8 @@ export interface CharacterState {
   sheet: CharacterSheet | null;
   campaign: { id: string; status: 'pending' | 'approved' } | null;
   levels: CharacterLevel[];
+  /** Levels the GM has granted in the current campaign and the player has not yet taken (milestone levelling). */
+  levelsGranted: number;
   /** Current vitals plus resources that refresh on rests. Starts at finalize. */
   live: (Vitals & { hitDice: number }) | null;
   /** The scene the character stands in, if any. */
@@ -58,14 +63,26 @@ export type CharacterIntent =
   | { type: 'character.attach'; campaignId: string }
   | { type: 'character.approve' }
   | { type: 'character.detach'; reason?: string }
-  | { type: 'character.setReactionOrders'; orders: Partial<Record<ReactionKind, StandingOrder>> };
+  | { type: 'character.setReactionOrders'; orders: Partial<Record<ReactionKind, StandingOrder>> }
+  /** Take the next level: answers to that level's choices, and how to get its hit points. */
+  | { type: 'character.levelUp'; choices: Record<string, string[]>; hp: LevelHp }
+  /** Change what can change after finalizing: description and what is worn. */
+  | { type: 'character.edit'; details?: Partial<CharacterBuild['details']>; equipped?: CharacterBuild['equipped'] }
+  /** GM: grant the next level (milestone levelling). */
+  | { type: 'character.grantLevel' };
+
+/** Hit points for a level after 1st: the fixed average, a server roll of the hit die, or a number the player rolled at the table. */
+export type LevelHp = 'average' | 'roll' | { entered: number };
 
 export type CharacterEvent =
   | { type: 'character.created'; id: string; ownerId: string; name: string }
   | { type: 'abilities.rolled'; roll: AbilityRoll }
   | { type: 'draft.saved'; build: CharacterBuild; pending: number; errors: number }
   | { type: 'character.finalized'; sheet: CharacterSheet; levels: CharacterLevel[]; live: NonNullable<CharacterState['live']> }
-  | { type: 'character.attached'; campaignId: string; status: 'pending' | 'approved' }
+  | { type: 'character.attached'; campaignId: string; status: 'pending' | 'approved'; warnings?: string[] }
+  | { type: 'character.levelled'; level: CharacterLevel; choices: Record<string, string[]>; sheet: CharacterSheet; hpGain: number }
+  | { type: 'character.edited'; build: CharacterBuild; sheet: CharacterSheet }
+  | { type: 'level.granted'; campaignId: string }
   | { type: 'character.approved'; campaignId: string }
   | { type: 'character.detached'; campaignId: string; by: 'owner' | 'gm'; reason: string | null }
   | { type: 'character.placed'; sceneId: string }
@@ -104,6 +121,7 @@ export function emptyCharacter(id: string): CharacterState {
     sheet: null,
     campaign: null,
     levels: [],
+    levelsGranted: 0,
     live: null,
     sceneId: null,
     reactionOrders: {},
@@ -154,6 +172,24 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       break;
     case 'character.detached':
       n.campaign = null;
+      n.levelsGranted = 0;
+      break;
+    case 'character.levelled':
+      n.build = { ...n.build, choices: { ...n.build.choices, ...structuredClone(e.choices) } };
+      n.levels = [...n.levels, structuredClone(e.level)];
+      n.sheet = structuredClone(e.sheet);
+      n.levelsGranted = Math.max(0, n.levelsGranted - 1);
+      if (n.live) {
+        n.live.hp += e.hpGain;
+        n.live.hitDice += 1;
+      }
+      break;
+    case 'character.edited':
+      n.build = structuredClone(e.build);
+      n.sheet = structuredClone(e.sheet);
+      break;
+    case 'level.granted':
+      n.levelsGranted += 1;
       break;
     case 'character.placed':
       n.sceneId = e.sceneId;
@@ -303,9 +339,14 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const c = ctx.campaign;
         if (!c || c.id !== intent.campaignId) fail('invalid', 'unknown campaign');
         if (!c!.actorRole) fail('forbidden', 'you are not a member of that campaign');
-        const problems = campaignProblems(s, c!.rules);
-        if (problems.length) fail('invalid', `does not meet campaign rules: ${problems.join('; ')}`);
-        emit({ type: 'character.attached', campaignId: c!.id, status: c!.rules.approvalRequired && c!.actorRole !== 'gm' ? 'pending' : 'approved' });
+        /* Campaign rules are advisory: what does not fit is noted for the GM, who approves or not. */
+        const warnings = campaignProblems(s, c!.rules);
+        emit({
+          type: 'character.attached',
+          campaignId: c!.id,
+          status: c!.rules.approvalRequired && c!.actorRole !== 'gm' ? 'pending' : 'approved',
+          ...(warnings.length ? { warnings } : {}),
+        });
         break;
       }
       case 'character.approve': {
@@ -337,6 +378,54 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'reactions.set', orders });
         break;
       }
+      case 'character.levelUp': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
+        if (s.campaign && s.levelsGranted < 1) fail('invalid', 'in a campaign, the GM grants levels; none is waiting');
+        const content = ctx.content ?? SRD_CONTENT;
+        const cls = content.classes.find((c) => c.id === s.levels[0]?.classId);
+        if (!cls) fail('invalid', 'unknown class');
+        const n = s.levels.length + 1;
+        if (n > maxClassLevel(cls!)) fail('invalid', `${cls!.name} level ${n} is not available yet`);
+        const prefix = levelChoicePrefix(n);
+        const given = intent.choices && typeof intent.choices === 'object' ? intent.choices : {};
+        const choices = sanitizeBuild({ choices: Object.fromEntries(Object.entries(given).filter(([k]) => k.startsWith(prefix))) }).choices;
+        const die = cls!.hitDie;
+        let hp: number;
+        let hpMethod: CharacterLevel['hpMethod'];
+        if (intent.hp === 'average') [hp, hpMethod] = [Math.floor(die / 2) + 1, 'average'];
+        else if (intent.hp === 'roll') [hp, hpMethod] = [ctx.rng.int(die), 'rolled'];
+        else if (intent.hp && typeof intent.hp === 'object' && Number.isInteger(intent.hp.entered) && intent.hp.entered >= 1 && intent.hp.entered <= die)
+          [hp, hpMethod] = [intent.hp.entered, 'entered'];
+        else fail('invalid', `hit points: average, roll, or a number from 1 to ${die}`);
+        const build = { ...s.build, choices: { ...s.build.choices, ...choices } };
+        const level: CharacterLevel = { classId: cls!.id, hp: hp!, hpMethod: hpMethod! };
+        const r = deriveSheet(build, { rolled: s.rolled, levels: [...s.levels, level], content });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        if (r.pending.length) fail('invalid', `still to choose: ${r.pending.map((p) => p.label).join(', ')}`);
+        emit({ type: 'character.levelled', level, choices, sheet: r.sheet, hpGain: r.sheet.maxHp - s.sheet!.maxHp });
+        break;
+      }
+      case 'character.edit': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
+        const d = intent.details && typeof intent.details === 'object' ? intent.details : {};
+        const merged = sanitizeBuild({ ...s.build, details: { ...s.build.details, ...d }, equipped: intent.equipped ?? s.build.equipped });
+        const build: CharacterBuild = { ...s.build, details: merged.details, ...(merged.equipped ? { equipped: merged.equipped } : {}) };
+        if (!build.details.name.trim()) fail('invalid', 'a character needs a name');
+        const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
+      case 'character.grantLevel': {
+        const c = ctx.campaign;
+        if (!s.campaign || !c || c.id !== s.campaign.id) fail('invalid', 'character is not in that campaign');
+        if (c!.actorRole !== 'gm') fail('forbidden', 'only the GM grants levels');
+        if (s.campaign!.status !== 'approved') fail('invalid', 'approve the character first');
+        emit({ type: 'level.granted', campaignId: c!.id });
+        break;
+      }
       default:
         fail('invalid', `unknown intent "${String((intent as { type?: unknown })?.type)}"`);
     }
@@ -353,7 +442,7 @@ export function campaignProblems(s: CharacterState, rules: CampaignRules = DEFAU
   if (!s.sheet) return ['character is not finalized'];
   if (s.sheet.level !== rules.startingLevel) out.push(`campaign starts at level ${rules.startingLevel}`);
   if (s.build.abilities) out.push(...checkAbilities(s.build.abilities, s.rolled, rules).map((p) => p.message));
-  const r = deriveSheet(s.build, { rolled: s.rolled, rules });
+  const r = deriveSheet(s.build, { rolled: s.rolled, rules, levels: s.levels });
   out.push(...r.errors.map((p) => p.message));
   return [...new Set(out)];
 }

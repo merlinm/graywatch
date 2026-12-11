@@ -1,0 +1,140 @@
+{
+  "srd51:class:barbarian": {
+    "2": {
+      "grants": {
+        "features": [
+          { "id": "reckless-attack", "name": "Reckless Attack", "summary": "On your first attack in a turn you can attack recklessly: advantage on Strength melee attacks this turn, but attacks against you have advantage until your next turn.", "automated": false },
+          { "id": "danger-sense", "name": "Danger Sense", "summary": "Advantage on Dexterity saves against effects you can see, unless blinded, deafened or incapacitated.", "automated": false }
+        ]
+      },
+      "choices": []
+    },
+    "3": {
+      "grants": {
+        "features": [
+          { "id": "rage", "name": "Rage", "summary": "Bonus action, 3 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.", "automated": false, "uses": { "max": 3, "per": "long" } }
+        ]
+      },
+      "choices": [
+        {
+          "id": "path", "label": "Primal path", "kind": "option", "count": 1,
+          "options": [
+            {
+              "id": "berserker", "label": "Path of the Berserker",
+              "grants": {
+                "features": [
+                  { "id": "frenzy", "name": "Frenzy", "summary": "While raging you can go into a frenzy: a melee attack as a bonus action on each of your turns; when the rage ends you gain a level of exhaustion.", "automated": false }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "grants": {},
+      "choices": [
+        { "id": "asi", "label": "Ability score improvement (+2 to one, or +1 to two)", "kind": "ability", "count": 2, "allowDuplicates": true, "from": ["str", "dex", "con", "int", "wis", "cha"] }
+      ]
+    },
+    "5": {
+      "grants": {
+        "features": [
+          { "id": "extra-attack", "name": "Extra Attack", "summary": "Attack twice when you take the Attack action.", "automated": true, "data": { "attacksPerAction": 2 } },
+          { "id": "fast-movement", "name": "Fast Movement", "summary": "+10 ft speed while not wearing heavy armor.", "automated": false }
+        ]
+      },
+      "choices": []
+    }
+  },
+  "srd51:class:fighter": {
+    "2": {
+      "grants": {
+        "features": [
+          { "id": "action-surge", "name": "Action Surge", "summary": "Once per short or long rest, take one additional action on your turn.", "automated": false, "uses": { "max": 1, "per": "short" } }
+        ]
+      },
+      "choices": []
+    },
+    "3": {
+      "grants": {},
+      "choices": [
+        {
+          "id": "archetype", "label": "Martial archetype", "kind": "option", "count": 1,
+          "options": [
+            {
+              "id": "champion", "label": "Champion",
+              "grants": {
+                "features": [
+                  { "id": "improved-critical", "name": "Improved Critical", "summary": "Your weapon attacks score a critical hit on a roll of 19 or 20.", "automated": false }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "grants": {},
+      "choices": [
+        { "id": "asi", "label": "Ability score improvement (+2 to one, or +1 to two)", "kind": "ability", "count": 2, "allowDuplicates": true, "from": ["str", "dex", "con", "int", "wis", "cha"] }
+      ]
+    },
+    "5": {
+      "grants": {
+        "features": [
+          { "id": "extra-attack", "name": "Extra Attack", "summary": "Attack twice when you take the Attack action.", "automated": true, "data": { "attacksPerAction": 2 } }
+        ]
+      },
+      "choices": []
+    }
+  },
+  "srd51:class:rogue": {
+    "2": {
+      "grants": {
+        "features": [
+          { "id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false }
+        ]
+      },
+      "choices": []
+    },
+    "3": {
+      "grants": {
+        "features": [
+          { "id": "sneak-attack", "name": "Sneak Attack", "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.", "automated": false }
+        ]
+      },
+      "choices": [
+        {
+          "id": "archetype", "label": "Roguish archetype", "kind": "option", "count": 1,
+          "options": [
+            {
+              "id": "thief", "label": "Thief",
+              "grants": {
+                "features": [
+                  { "id": "fast-hands", "name": "Fast Hands", "summary": "Cunning Action can also make a Sleight of Hand check, use thieves' tools, or take the Use an Object action.", "automated": false },
+                  { "id": "second-story-work", "name": "Second-Story Work", "summary": "Climbing costs no extra movement, and running jumps go farther by your Dexterity modifier in feet.", "automated": false }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "grants": {},
+      "choices": [
+        { "id": "asi", "label": "Ability score improvement (+2 to one, or +1 to two)", "kind": "ability", "count": 2, "allowDuplicates": true, "from": ["str", "dex", "con", "int", "wis", "cha"] }
+      ]
+    },
+    "5": {
+      "grants": {
+        "features": [
+          { "id": "sneak-attack", "name": "Sneak Attack", "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.", "automated": false },
+          { "id": "uncanny-dodge", "name": "Uncanny Dodge", "summary": "When an attacker you can see hits you, use your reaction to halve the damage.", "automated": false }
+        ]
+      },
+      "choices": []
+    }
+  }
+}

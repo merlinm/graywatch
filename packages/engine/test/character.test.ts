@@ -249,7 +249,13 @@ describe('character stream', () => {
     expect(c.do({ type: 'character.saveDraft', build })).toMatch(/wrong_status/);
 
     const noRolls = campaign({ rules: { ...DEFAULT_RULES, abilityMethods: ['point-buy'] } });
-    expect(c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: noRolls })).toMatch(/rolled is not allowed/);
+    /* Campaign rules are advisory: a mismatch is a warning for the GM, not a refusal. */
+    const warned = decideCharacter(c.s, { type: 'character.attach', campaignId: 'camp-1' }, { actor: OWNER, rng: scriptedRng([]), campaign: noRolls });
+    expect(warned.ok && warned.events[0]).toMatchObject({
+      type: 'character.attached',
+      status: 'pending',
+      warnings: ['rolled is not allowed in this campaign'],
+    });
     expect(c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign({ actorRole: null }) })).toMatch(/forbidden/);
 
     c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign() });
@@ -261,6 +267,71 @@ describe('character stream', () => {
     c.do({ type: 'character.detach', reason: 'moving on' });
     expect(c.s.campaign).toBeNull();
 
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('levels up: free outside a campaign, granted by the GM inside one', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/finalize the character first/);
+    c.do({ type: 'character.finalize' });
+    const maxHp1 = c.s.sheet!.maxHp;
+    const conPerLevel = c.s.sheet!.mods.con + 1; /* hill dwarf toughness */
+
+    /* 2nd level: Action Surge, average hit points (d10 gives 6). */
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: { entered: 11 } })).toMatch(/1 to 10/);
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet).toMatchObject({ level: 2, maxHp: maxHp1 + 6 + conPerLevel });
+    expect(c.s.live).toMatchObject({ hp: maxHp1 + 6 + conPerLevel, hitDice: 2 });
+    expect(c.s.sheet!.features.map((f) => f.id)).toContain('action-surge');
+
+    /* 3rd level needs an archetype; the server rolls the die. */
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'roll' }, { rolls: [7] })).toMatch(/still to choose: Martial archetype/);
+    c.do({ type: 'character.levelUp', choices: { 'class@3/archetype': ['champion'], 'class/skills': ['history', 'insight'] }, hp: 'roll' }, { rolls: [7] });
+    expect(c.s.levels.at(-1)).toEqual({ classId: 'srd51:class:fighter', hp: 7, hpMethod: 'rolled' });
+    expect(c.s.build.choices['class/skills']).not.toEqual(['history', 'insight']); /* only this level's choices are taken */
+    expect(c.s.sheet!.features.map((f) => f.id)).toContain('improved-critical');
+
+    /* 4th: +2 Strength. 5th: Extra Attack. */
+    const str = c.s.sheet!.abilities.str;
+    c.do({ type: 'character.levelUp', choices: { 'class@4/asi': ['str', 'str'] }, hp: 'average' });
+    expect(c.s.sheet!.abilities.str).toBe(Math.min(20, str + 2));
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet).toMatchObject({ level: 5, profBonus: 3, attacksPerAction: 2 });
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/level 6 is not available yet/);
+
+    /* In a campaign the GM grants each level first. */
+    const d = new Sheet();
+    d.do({ type: 'character.create', name: 'Sylvaine' });
+    d.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    d.do({ type: 'character.finalize' });
+    d.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign() });
+    const gm = { actor: { userId: 'u-gm' }, campaign: campaign({ actorRole: 'gm' }) };
+    expect(d.do({ type: 'character.grantLevel' }, gm)).toMatch(/approve the character first/);
+    d.do({ type: 'character.approve' }, gm);
+    expect(d.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/the GM grants levels/);
+    expect(d.do({ type: 'character.grantLevel' }, { campaign: campaign() })).toMatch(/forbidden/);
+    d.do({ type: 'character.grantLevel' }, gm);
+    expect(d.s.levelsGranted).toBe(1);
+    d.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(d.s).toMatchObject({ levelsGranted: 0, sheet: { level: 2 } });
+
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+    expect(replayCharacter('ch-1', d.log)).toEqual(d.s);
+  });
+
+  it('edits the description and what is worn after finalizing', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const ac = c.s.sheet!.ac.value;
+    c.do({ type: 'character.edit', details: { name: 'Brannoc Stonefist', backstory: 'Left the mines.' }, equipped: { shield: false } });
+    expect(c.s.sheet).toMatchObject({ name: 'Brannoc Stonefist', ac: { value: ac - 2 }, shield: false });
+    expect(c.s.build.details.backstory).toBe('Left the mines.');
+    expect(c.do({ type: 'character.edit', details: { name: ' ' } })).toMatch(/needs a name/);
+    expect(c.do({ type: 'character.edit', details: { name: 'X' } }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 

@@ -1,7 +1,10 @@
-/* Sign-in, the campaign list, and scenes; routes live in the URL hash. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/campaign/N, #/invite/CODE, #/scene/C/S. */
 
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
+import { CampaignPage, InvitePage } from './campaign/CampaignPage';
+import { CharacterPage } from './character/CharacterPage';
+import { Home } from './home/Home';
 import { ScenePage } from './scene/ScenePage';
 
 const useHash = () => {
@@ -35,12 +38,17 @@ export function App() {
   if (me === undefined) return <p>Loading…</p>;
   if (me === null) return <SignIn onDone={load} />;
 
-  const m = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
-  if (m) return <ScenePage key={hash} me={me} campaignId={Number(m[1])} sceneId={Number(m[2])} />;
+  const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
+  if (scene) return <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />;
+  const character = /^#\/character\/(\d+)$/.exec(hash);
+  const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
+  const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
   return (
-    <div className="page">
-      <header className="bar">
-        <strong>Graywatch</strong>
+    <>
+      <header className="bar topnav">
+        <a href="#/">
+          <strong>Graywatch</strong>
+        </a>
         <span>Signed in as {me.displayName}</span>
         <button
           className="link"
@@ -53,34 +61,16 @@ export function App() {
           Sign out
         </button>
       </header>
-      {me.campaigns.length === 0 && <p>You are in no campaigns yet.</p>}
-      {me.campaigns.map((c) => (
-        <section key={c.campaignId} className="card">
-          <h2>
-            {c.name} <small>{c.role === 'gm' ? 'GM' : 'player'}</small>
-          </h2>
-          <ul>
-            {c.scenes.map((s) => (
-              <li key={s.sceneId}>
-                <a href={`#/scene/${c.campaignId}/${s.sceneId}`}>{s.name}</a> <small>{s.mode === 'combat' ? 'in combat' : s.status}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {me.characters.length > 0 && (
-        <section className="card">
-          <h2>Your characters</h2>
-          <ul>
-            {me.characters.map((c) => (
-              <li key={c.characterId}>
-                {c.name}, level {c.level} <small>{c.hp !== null ? `${c.hp}/${c.maxHp} HP` : c.status}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {character ? (
+        <CharacterPage key={hash} me={me} characterId={Number(character[1])} />
+      ) : campaign ? (
+        <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
+      ) : invite ? (
+        <InvitePage code={invite[1]!} reloadMe={load} />
+      ) : (
+        <Home me={me} />
       )}
-    </div>
+    </>
   );
 }
 

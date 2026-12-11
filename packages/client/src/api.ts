@@ -47,6 +47,7 @@ export interface Me {
     sceneId: number | null;
     hp: number | null;
     maxHp: number | null;
+    joined: { campaignId: number; status: 'pending' | 'approved' } | null;
   }[];
 }
 
@@ -67,9 +68,47 @@ export interface StoredEvent {
   payload: Record<string, any>;
 }
 
-export type SubmitResult = { ok: true; events: StoredEvent[]; replayed: boolean } | { ok: false; code: string; message: string; replayed: boolean };
+export type SubmitResult =
+  { ok: true; events: StoredEvent[]; replayed: boolean; characterId?: number } | { ok: false; code: string; message: string; replayed: boolean };
 
-export type Target = { campaignId: number; sceneId: number } | { characterId: number };
+export type Target = { campaignId: number; sceneId: number } | { characterId: number } | { newCharacter: true };
+
+export interface CampaignView {
+  campaignId: number;
+  name: string;
+  role: 'gm' | 'player';
+  settings: Record<string, unknown>;
+  inviteCode: string | null;
+  members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
+  characters: {
+    characterId: number;
+    name: string;
+    ownerId: number;
+    ownerName: string;
+    status: 'pending' | 'approved';
+    level: number;
+    race: string | null;
+    classId: string | null;
+    hp: number | null;
+    maxHp: number | null;
+    warnings: string[];
+    levelsGranted: number;
+  }[];
+  scenes: { sceneId: number; name: string; status: string; mode: string }[];
+}
+
+export interface CharacterView {
+  characterId: number;
+  state: CharacterState;
+  campaign: { campaignId: number; name: string; status: 'pending' | 'approved'; warnings: string[]; settings: Record<string, unknown> } | null;
+}
+
+export interface InvitePreview {
+  campaignId: number;
+  name: string;
+  gm: string | null;
+  role: 'gm' | 'player' | null;
+}
 
 const KEY = 'graywatch.session';
 
