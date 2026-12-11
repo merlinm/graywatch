@@ -162,6 +162,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       c.surprised = c.surprised.filter((id) => id !== e.creatureId);
       break;
     }
+    case 'combat.reordered': {
+      const c = combat();
+      c.order = [...e.order];
+      c.turnIndex = e.turnIndex;
+      break;
+    }
     case 'encounter.created':
       s.encounters = [...(s.encounters ?? []), structuredClone(e.encounter)];
       s.encounterSeq = Math.max(s.encounterSeq ?? 0, Number(e.encounter.id.slice(1)) || 0);

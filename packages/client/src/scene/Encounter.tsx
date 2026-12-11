@@ -33,23 +33,60 @@ export function Encounter({
   const row = (id: string) => {
     const c = board.creatures[id];
     if (!c) return null;
-    const fighting = !!combat && combat.order.includes(id);
+    const idx = combat ? combat.order.indexOf(id) : -1;
+    const fighting = idx >= 0;
     const roster = c.kind === 'monster' ? rosterOf(id) : undefined;
     return (
       <li key={id} className={id === activeId ? 'active' : ''}>
+        {combat && fighting && (
+          <span className="init-move">
+            <button
+              aria-label={`Move ${c.name} up`}
+              title="Earlier in the order"
+              disabled={idx === 0}
+              onClick={() => submit({ type: 'combat.reorder', creatureId: id, index: idx - 1 })}
+            >
+              ▲
+            </button>
+            <button
+              aria-label={`Move ${c.name} down`}
+              title="Later in the order"
+              disabled={idx === combat.order.length - 1}
+              onClick={() => submit({ type: 'combat.reorder', creatureId: id, index: idx + 1 })}
+            >
+              ▼
+            </button>
+          </span>
+        )}
         <button className="row" onClick={() => onOpen(id)}>
           <span className="row-name">
             <i className={`dot ${c.side}`} />
             {c.name}
             {c.hidden && <small className="muted"> hidden</small>}
           </span>
-          <span className="row-num">{combat?.initiative[id] ?? ''}</span>
+          <span className="row-num">{!fighting && (combat?.initiative[id] ?? '')}</span>
           <span className="row-sub">
             {c.hp}/{c.maxHp} HP · AC {c.ac}
             {c.conditions.length ? ` · ${c.conditions.join(', ')}` : ''}
             {!combat && roster ? ` · ${roster.name}` : ''}
           </span>
         </button>
+        {combat && fighting && (
+          <input
+            key={`${id}:${combat.initiative[id]}`}
+            className="init-num"
+            type="number"
+            aria-label={`${c.name}'s initiative`}
+            title="Initiative: change it to move the creature to its place"
+            defaultValue={combat.initiative[id]}
+            onBlur={(ev) => {
+              const n = Number(ev.currentTarget.value);
+              if (ev.currentTarget.value !== '' && Number.isInteger(n) && n !== combat.initiative[id])
+                void submit({ type: 'gm.set', targetId: id, set: { initiative: n } });
+            }}
+            onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
+          />
+        )}
         {combat && (
           <span className="row-links">
             {fighting && id !== activeId && (

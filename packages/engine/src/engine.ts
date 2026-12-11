@@ -545,12 +545,23 @@ function joinCombat(c: Ctx, who: Creature) {
   if (cb.order.includes(who.id)) fail('invalid', `${who.name} is already in the fight`);
   const r = rollInitiative(c, who);
   const current = cb.order[cb.turnIndex];
-  const entries = [
-    ...cb.order.map((id) => ({ id, total: cb.initiative[id] ?? 0, bonus: view(c, id).initiativeBonus, tiebreak: 500 })),
-    { id: who.id, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak },
-  ];
-  const order = sortOrder(entries);
+  const order = slotIn(c, cb.order, who.id, r.total, r.bonus);
   scene(c, { type: 'combat.joined', ...r, order, turnIndex: current ? order.indexOf(current) : 0 });
+}
+
+/**
+ * Puts a creature into the order before the first one with a lower
+ * initiative (on a tie, a lower bonus), leaving everyone else where they
+ * are, so an order the GM arranged by hand stays as arranged.
+ */
+function slotIn(c: Ctx, order: string[], id: string, total: number, bonus: number | null): string[] {
+  const cb = c.w.scene.combat!;
+  const rest = order.filter((x) => x !== id);
+  const at = rest.findIndex((x) => {
+    const t = cb.initiative[x] ?? 0;
+    return t < total || (bonus !== null && t === total && view(c, x).initiativeBonus < bonus);
+  });
+  return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
 }
 
 /** Takes a creature out of the running fight; it stays on the map. If it was its turn, the next one starts. */
@@ -1217,15 +1228,9 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
       before.turn = pick(TURN_KEYS, cb.turns[who.id] as unknown as Record<string, unknown>);
       after.turn = pick(TURN_KEYS, set as Record<string, unknown>);
     }
-    /* A new initiative re-sorts the order; ties keep their current relative order. Whose turn it is stays put. */
+    /* A new initiative moves the creature to its place (after any it ties with); everyone else stays put, and so does whose turn it is. */
     const current = cb.order[cb.turnIndex];
-    const init = { ...cb.initiative, ...(has('initiative') ? { [who.id]: set.initiative! } : {}) };
-    const order = has('initiative')
-      ? cb.order
-          .map((id, i) => ({ id, i, total: init[id] ?? 0 }))
-          .sort((x, y) => y.total - x.total || x.i - y.i)
-          .map((x) => x.id)
-      : [...cb.order];
+    const order = has('initiative') ? slotIn(c, cb.order, who.id, set.initiative!, null) : [...cb.order];
     scene(c, { type: 'combat.set', targetId: who.id, before, after, order, turnIndex: current ? order.indexOf(current) : 0, reason });
   }
 }
@@ -1609,6 +1614,22 @@ const HANDLERS: Handlers = {
   'gm.set'(c, i) {
     gmOnly(c);
     gmSet(c, view(c, i.targetId), i.set, typeof i.reason === 'string' ? i.reason.slice(0, 500) : null);
+  },
+
+  'combat.reorder'(c, i) {
+    gmOnly(c);
+    inMode(c, 'combat');
+    const cb = c.w.scene.combat!;
+    const who = view(c, i.creatureId);
+    const from = cb.order.indexOf(who.id);
+    if (from < 0) fail('invalid', `${who.name} is not in the fight`);
+    if (!Number.isInteger(i.index) || i.index < 0 || i.index >= cb.order.length) fail('invalid', `index is 0 to ${cb.order.length - 1}`);
+    if (i.index === from) fail('invalid', `${who.name} is already there`);
+    const rest = cb.order.filter((x) => x !== who.id);
+    const order = [...rest.slice(0, i.index), who.id, ...rest.slice(i.index)];
+    /* Whose turn it is stays put; the moved creature's turn comes when the order reaches its new place. */
+    const current = cb.order[cb.turnIndex]!;
+    scene(c, { type: 'combat.reordered', creatureId: who.id, order, turnIndex: order.indexOf(current) });
   },
 
   'gm.turn'(c, i) {

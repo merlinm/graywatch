@@ -165,6 +165,7 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
 | Limits | walls, doors and creatures block; no speed limit | speed budget, Dash, difficult terrain, standing up, opportunity attacks |
 | Attacks | refused (`wrong_mode`): the GM starts combat | normal |
 | Late arrivals | — | a creature placed (or `combat.join`ed, or added to the running encounter) mid-fight rolls initiative and slots in without changing whose turn it is; one placed mid-fight also joins the running encounter's roster |
+| Initiative order | — | the GM moves a creature up or down (`combat.reorder`) or gives it a new initiative (`gm.set`), which moves just that creature before the first lower one; whose turn it is stays put. Late arrivals slot in the same way, so a hand-arranged order stays arranged |
 | Leaving | — | `combat.leave` (or removing it from the running encounter) takes a creature out of the order; it stays on the map; the last one left cannot leave (end combat instead) |
 | Surprise | — | the GM marks creatures surprised at `combat.start`; they lose their first turn and can't react until it has passed |
 
@@ -537,6 +538,10 @@ Settled with the project owner (2026-12-11); colours come later.
   nearest first, and rings them on the map. The client finds all of this
   by trying the intent against its own copy of the engine, so the menu
   and the server never disagree. Allies can be attacked.
+- **The GM edits monsters in place.** From the sheet tab ("Edit stats") or
+  the right-click menu: name, AC, current and max HP, speed, in or out of
+  combat, as one `gm.set`. In combat the encounter tab moves creatures up
+  and down the order and edits initiative numbers.
 - **Players do not see monster AC.** Not in menus, not in the inspect
   card, not in the log's attack lines; no hit chances are shown.
 - **Combat effects follow the log.** When an attack or spell arrives live,

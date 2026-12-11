@@ -48,6 +48,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
         .join(', ')}`;
     case 'combat.joined':
       return `${name(p.creatureId)} joins combat (initiative ${p.total})`;
+    case 'combat.reordered':
+      return p.creatureId ? `The GM moves ${name(p.creatureId)} in the initiative order` : 'The GM changes the initiative order';
     case 'combat.left':
       return `${name(p.creatureId)} leaves combat`;
     case 'encounter.created':

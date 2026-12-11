@@ -126,3 +126,38 @@ describe('encounters', () => {
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
 });
+
+describe('initiative order', () => {
+  it('the GM moves a creature in the order; whose turn it is stays put, and later arrivals keep the arrangement', () => {
+    const t = room();
+    t.do({ type: 'encounter.create', monsters: ['g1', 'g2'] });
+    /* Placement order: ana, bo, g1, g2. */
+    t.do({ type: 'combat.start', encounterId: 'e1' }, [15, 1, 12, 2, 10, 3, 5, 4]);
+    expect(t.w.scene.combat!.order).toEqual(['ana', 'bo', 'g1', 'g2']);
+    expect(t.refuse({ type: 'combat.reorder', creatureId: 'g2', index: 0 }, ana)).toBe('forbidden');
+    const r = t.do({ type: 'combat.reorder', creatureId: 'g2', index: 0 });
+    expect(ev(r, 'combat.reordered')).toEqual({ type: 'combat.reordered', creatureId: 'g2', order: ['g2', 'ana', 'bo', 'g1'], turnIndex: 1 });
+    expect(t.current).toBe('ana');
+    expect(t.refuse({ type: 'combat.reorder', creatureId: 'g2', index: 0 })).toBe('invalid');
+    expect(t.refuse({ type: 'combat.reorder', creatureId: 'g2', index: 4 })).toBe('invalid');
+    /* A newcomer slots in before the first lower one, and nobody else moves: 13 goes ahead of g2's 7. */
+    t.do({ type: 'combat.join', creatureId: 'g3' }, [3, 9]);
+    expect(t.w.scene.combat!.order).toEqual(['g2', 'ana', 'bo', 'g1', 'g3']);
+    t.do({ type: 'combat.join', creatureId: 'g4' }, [11, 9]);
+    expect(t.w.scene.combat!.order).toEqual(['g4', 'g2', 'ana', 'bo', 'g1', 'g3']);
+    /* A new initiative moves just that creature, after any it ties with. */
+    t.do({ type: 'gm.set', targetId: 'g3', set: { initiative: 14 } });
+    expect(t.w.scene.combat!.order).toEqual(['g3', 'g4', 'g2', 'ana', 'bo', 'g1']);
+    expect(t.current).toBe('ana');
+    const events = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+
+  it('the GM edits a monster in or out of combat: name, AC, hit points, speed', () => {
+    const t = room();
+    t.do({ type: 'gm.set', targetId: 'g1', set: { name: 'Goblin boss', ac: 17, maxHp: 21, hp: 18, speedFt: 40 } });
+    expect(t.c('g1')).toMatchObject({ name: 'Goblin boss', ac: 17, maxHp: 21, hp: 18, speedFt: 40 });
+    expect(t.refuse({ type: 'gm.set', targetId: 'ana', set: { ac: 30 } })).toBe('invalid');
+    expect(t.refuse({ type: 'gm.set', targetId: 'g1', set: { hp: 30 } })).toBe('invalid');
+  });
+});

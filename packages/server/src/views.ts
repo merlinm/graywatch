@@ -238,6 +238,11 @@ function scrub(type: string, p: Record<string, unknown>, hidden: Set<string>): R
     case 'combat.joined':
     case 'combat.left':
       return hidden.has(p.creatureId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
+    case 'combat.reordered': {
+      /* Moving a hidden creature still reorders the rest: keep the order, drop the name. */
+      const { creatureId, ...rest } = p;
+      return { ...(hidden.has(creatureId as string) ? rest : p), ...order(p.order, p.turnIndex) };
+    }
     case 'combat.set':
       return hidden.has(p.targetId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
     case 'token.removed':

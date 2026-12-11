@@ -29,6 +29,7 @@ import { Board, hpBand, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { Encounter, inEncounter } from './Encounter';
+import { MonsterEdit } from './MonsterEdit';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
 import { Sheet } from './Sheet';
@@ -60,6 +61,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
   const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
   const [gmTab, setGmTab] = useState<'encounter' | 'sheet'>('encounter');
+  /* The monster whose stats the GM is editing. */
+  const [editing, setEditing] = useState<string | null>(null);
   const [leftOpen, setLeftOpen] = usePanel('graywatch.left');
   const [rightOpen, setRightOpen] = usePanel('graywatch.right');
   const seen = useRef(new Set<number>());
@@ -352,6 +355,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         items.push({ label: 'Cast on yourself', sub: spellOptions(world, me_, who, { creature: t }), pick: castPick, hover: castHover });
       if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
       else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
+      if (gm && t.kind === 'monster')
+        items.push({
+          label: 'Edit stats',
+          run: () => {
+            setSelected(t.id);
+            setGmTab('sheet');
+            setEditing(t.id);
+          },
+        });
       if (gm) items.push(...encounterItems(t));
       items.push({ label: 'Ping it', run: () => feed.current?.mark(t.pos) });
       const dist = who && !self ? `${distanceFt(who, t)} ft from ${who.name}` : undefined;
@@ -483,6 +495,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   ) : actor ? (
                     <>
                       <div className="buttons gm-tools">
+                        {actor.kind === 'monster' && (
+                          <button aria-pressed={editing === actor.id} onClick={() => setEditing(editing === actor.id ? null : actor.id)}>
+                            Edit stats
+                          </button>
+                        )}
                         <button onClick={() => submit({ type: 'gm.set', targetId: actor.id, set: { hidden: !actor.hidden } })}>
                           {actor.hidden ? 'Reveal' : 'Hide'}
                         </button>
@@ -496,6 +513,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                           <button onClick={() => submit({ type: 'gm.turn', creatureId: actor.id })}>Give the turn</button>
                         )}
                       </div>
+                      {editing === actor.id && actor.kind === 'monster' && (
+                        <MonsterEdit key={actor.id} creature={actor} submit={submit} onDone={() => setEditing(null)} />
+                      )}
                       {sheetFor}
                     </>
                   ) : (

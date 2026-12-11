@@ -498,6 +498,7 @@ export type SceneIntent =
   | { type: 'combat.start'; encounterId?: string; participants?: string[]; surprised?: string[] }
   | { type: 'combat.join'; creatureId: string }
   | { type: 'combat.leave'; creatureId: string }
+  | { type: 'combat.reorder'; creatureId: string; index: number }
   | { type: 'encounter.create'; name?: string; monsters?: string[] }
   | { type: 'encounter.rename'; encounterId: string; name: string }
   | { type: 'encounter.delete'; encounterId: string }
@@ -646,6 +647,7 @@ export type SceneEvent =
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }
   | ({ type: 'combat.joined'; order: string[]; turnIndex: number } & InitiativeRoll)
   | { type: 'combat.left'; creatureId: string; order: string[]; turnIndex: number }
+  | { type: 'combat.reordered'; creatureId?: string; order: string[]; turnIndex: number }
   | { type: 'encounter.created'; encounter: Encounter }
   | { type: 'encounter.updated'; encounter: Encounter }
   | { type: 'encounter.deleted'; encounterId: string }
