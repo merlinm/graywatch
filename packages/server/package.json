@@ -12,6 +12,7 @@
   "dependencies": {
     "@graywatch/engine": "workspace:*",
     "pg": "^8.23.1",
+    "sharp": "^0.34.5",
     "ws": "^8.23.2"
   },
   "devDependencies": {

@@ -34,7 +34,7 @@ describe('the scene: everything on the map just is', () => {
       ['scene', 'token.placed'],
       ['character', 'character.placed'],
     ]);
-    expect(t.w.scene.tokens.ana).toEqual({ id: 'ana', kind: 'character', pos: sq(2, 1), side: 'party', hidden: false });
+    expect(t.w.scene.tokens.ana).toEqual({ id: 'ana', kind: 'character', pos: sq(2, 1), side: 'party', hidden: false, art: null });
     expect(t.w.scene.monsters.ana).toBeUndefined();
     expect(t.w.characters.ana!.sceneId).toBe('sc-1');
     expect(t.c('ana')).toMatchObject({ hp: 20, ac: 16, controller: 'u-ana', inCombat: false });

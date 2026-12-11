@@ -17,7 +17,7 @@ import {
   type SpellDef,
   type SpellStep,
 } from './spells';
-import { applyRouted, boardOf, characterStats, creatureOf, type Routed, type World } from './scene';
+import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
   ABILITIES,
   CONDITIONS,
@@ -562,6 +562,24 @@ function slotIn(c: Ctx, order: string[], id: string, total: number, bonus: numbe
     return t < total || (bonus !== null && t === total && view(c, x).initiativeBonus < bonus);
   });
   return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
+}
+
+/** A picture reference: built-in art, or one of the campaign's images. */
+function artRef(art: unknown): string | null {
+  if (art === undefined || art === null) return null;
+  if (typeof art !== 'string' || !/^(builtin\/[a-z0-9][\w.-]{0,80}|c[1-9]\d{0,9})$/.test(art)) fail('invalid', 'art is builtin/<file> or c<number>');
+  return art as string;
+}
+
+/** A second Goblin is "Goblin #2", and numbers go on from the highest ever used here, so the log never means two creatures by one name. */
+function uniqueName(c: Ctx, name: string): string {
+  const { base } = numbered(name);
+  let top = c.w.scene.nameCounts?.[base] ?? 0;
+  for (const m of Object.values(c.w.scene.monsters)) {
+    const x = numbered(m.name);
+    if (x.base === base) top = Math.max(top, x.n);
+  }
+  return top ? `${base} #${top + 1}` : name;
 }
 
 /** Takes a creature out of the running fight; it stays on the map. If it was its turn, the next one starts. */
@@ -1283,16 +1301,19 @@ const HANDLERS: Handlers = {
     let size = 5;
     if (i.monster) {
       const init = i.monster;
-      id = init.id;
-      /* Character ids are the server's numbers, so a monster's starts with a letter. */
+      /* Character ids are the server's numbers, so a monster's starts with a letter. Left out, it is m<scene version>: unique, and the same on replay. */
+      id = init.id ?? `m${s.version + 1}`;
       if (typeof id !== 'string' || !/^[A-Za-z][\w-]{0,63}$/.test(id)) fail('invalid', 'a monster needs an id: a letter, then letters, digits, - or _');
       if (s.tokens[id] || c.w.characters[id]) fail('invalid', `"${id}" is already on this scene`);
+      if (typeof init.name !== 'string' || !init.name.trim() || init.name.length > 120) fail('invalid', 'name must be 1-120 characters');
       if (![5, 10, 15, 20].includes(init.sizeFt)) fail('invalid', 'sizeFt must be 5, 10, 15 or 20');
       const hp = init.hp ?? init.maxHp;
       if (!(init.maxHp > 0) || !Number.isInteger(hp) || hp < 0 || hp > init.maxHp) fail('invalid', 'bad hit points');
       const { hp: _hp, tempHp, conditions, controller, slotsUsed, effects: _fx, concentration: _conc, ...stats } = structuredClone(init);
       monster = {
         ...stats,
+        id,
+        name: uniqueName(c, init.name.trim()),
         creatureType: stats.creatureType ?? 'humanoid',
         spellcasting: stats.spellcasting ?? null,
         controller: controller ?? null,
@@ -1318,7 +1339,7 @@ const HANDLERS: Handlers = {
     if (occupantsAt(board(c), i.pos, size).length) fail('occupied', 'that space is taken');
     scene(c, {
       type: 'token.placed',
-      token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true },
+      token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true, art: artRef(i.art) },
       monster,
     });
     if (!monster) c.emit({ stream: 'character', id, event: { type: 'character.placed', sceneId: s.id } });
@@ -1330,6 +1351,18 @@ const HANDLERS: Handlers = {
         else addToEncounter(c, e, view(c, id));
       } else joinCombat(c, view(c, id));
     }
+  },
+
+  'token.art'(c, i) {
+    gmOnly(c);
+    const who = view(c, i.tokenId);
+    const art = artRef(i.art);
+    /* All like it: every monster made from the same stat block (the same SRD monster or library entry). */
+    const ref = who.kind === 'monster' ? c.w.scene.monsters[who.id]!.sourceRef : null;
+    const ids = i.alike && ref ? c.w.scene.tokenOrder.filter((id) => c.w.scene.monsters[id]?.sourceRef === ref) : [who.id];
+    const change = ids.filter((id) => (c.w.scene.tokens[id]!.art ?? null) !== art);
+    if (!change.length) fail('invalid', art ? 'it already has that picture' : 'it has no picture');
+    for (const id of change) scene(c, { type: 'token.set', targetId: id, before: { art: c.w.scene.tokens[id]!.art ?? null }, after: { art }, reason: null });
   },
 
   'token.remove'(c, i) {

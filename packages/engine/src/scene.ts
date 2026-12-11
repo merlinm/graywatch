@@ -30,6 +30,12 @@ export interface World {
 /** An event and the stream it belongs to. */
 export type Routed = { stream: 'scene'; id: string; event: SceneLogEvent } | { stream: 'character'; id: string; event: CharacterEvent };
 
+/** "Goblin #3" is Goblin number 3; "Goblin" is number 1. */
+export function numbered(name: string): { base: string; n: number } {
+  const m = /^(.*\S) #(\d{1,6})$/.exec(name);
+  return m ? { base: m[1]!, n: Number(m[2]) } : { base: name, n: 1 };
+}
+
 export function emptyScene(id: string): SceneState {
   return {
     id,
@@ -112,7 +118,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'token.placed':
       s.tokens[e.token.id] = structuredClone(e.token);
       s.tokenOrder = [...s.tokenOrder, e.token.id];
-      if (e.monster) s.monsters[e.token.id] = structuredClone(e.monster);
+      if (e.monster) {
+        s.monsters[e.token.id] = structuredClone(e.monster);
+        const { base, n } = numbered(e.monster.name);
+        s.nameCounts = { ...s.nameCounts, [base]: Math.max(s.nameCounts?.[base] ?? 0, n) };
+      }
       break;
     case 'token.removed':
       delete s.tokens[e.tokenId];
@@ -341,7 +351,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   if (!t) return null;
   let body: Omit<
     Creature,
-    'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'inCombat' | 'initiative' | 'surprised' | 'turn' | 'concentratingOn' | 'attackDice' | 'saveDice'
+    'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'art' | 'inCombat' | 'initiative' | 'surprised' | 'turn' | 'concentratingOn' | 'attackDice' | 'saveDice'
   >;
   if (t.kind === 'monster') {
     const m = w.scene.monsters[id];
@@ -372,6 +382,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     side: t.side,
     pos: t.pos,
     hidden: t.hidden,
+    art: t.art ?? null,
     inCombat,
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,

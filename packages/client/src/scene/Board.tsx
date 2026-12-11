@@ -8,6 +8,7 @@
 import type { Board as RulesBoard, Cell, Creature, GridMap } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
+import { tokenLabel } from '../art';
 import { FLOAT_MS, type Fx } from './effects';
 
 /** Screen pixels per foot at zoom 1. */
@@ -61,8 +62,34 @@ export interface BoardProps {
   onToken(id: string): void;
   onDrop(id: string, path: Cell[]): void;
   onMark(p: Cell): void;
+  /** The GM placing a token: a see-through one where it would go. */
+  ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
+  artUrl(art: string): string;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
+}
+
+/** A token's picture, cut to its circle; greyed when it is down. */
+function Art({ href, cx, cy, r, id, down }: { href: string; cx: number; cy: number; r: number; id: string; down: boolean }) {
+  const clip = `art-${id.replace(/[^\w-]/g, '_')}`;
+  return (
+    <>
+      <clipPath id={clip}>
+        <circle cx={cx} cy={cy} r={r} />
+      </clipPath>
+      <image
+        href={href}
+        x={cx - r}
+        y={cy - r}
+        width={2 * r}
+        height={2 * r}
+        clipPath={`url(#${clip})`}
+        preserveAspectRatio="xMidYMid slice"
+        pointerEvents="none"
+        style={down ? { filter: 'grayscale(1) brightness(0.6)' } : undefined}
+      />
+    </>
+  );
 }
 
 /** Crossed swords: a move that provokes an opportunity attack. */
@@ -338,13 +365,25 @@ export function Board(props: BoardProps) {
                 {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
                 {(props.selectedId === cr.id || props.inspectId === cr.id) && <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#111" strokeWidth={2} />}
                 <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
+                {cr.art && <Art href={props.artUrl(cr.art)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
                 {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
                   <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
                 )}
                 {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
-                <text x={cx} y={cy + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700} pointerEvents="none">
-                  {cr.name.slice(0, 2)}
-                </text>
+                {!cr.art && (
+                  <text x={cx} y={cy + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700} pointerEvents="none">
+                    {tokenLabel(cr.name)}
+                  </text>
+                )}
+                {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
+                {cr.art && /#\d+$/.test(cr.name) && (
+                  <g pointerEvents="none">
+                    <circle cx={cx + r * 0.72} cy={cy - r * 0.72} r={6} fill="#fffdf8" stroke={SIDE_COLORS[cr.side]} strokeWidth={1.5} />
+                    <text x={cx + r * 0.72} y={cy - r * 0.72 + 3} textAnchor="middle" fontSize={8} fontWeight={700} fill="#222">
+                      {cr.name.slice(cr.name.lastIndexOf('#') + 1)}
+                    </text>
+                  </g>
+                )}
                 <rect x={cx - r} y={cy + r + 2} width={2 * r} height={3} fill="#0006" />
                 <rect x={cx - r} y={cy + r + 2} width={2 * r * frac} height={3} fill={frac > 0.5 ? '#3c3' : '#e8a923'} />
                 <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
@@ -360,12 +399,38 @@ export function Board(props: BoardProps) {
               return (
                 <g className="drag-ghost" opacity={0.55} pointerEvents="none">
                   <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
-                  <text x={c(drag.to.x)} y={c(drag.to.y) + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700}>
-                    {cr.name.slice(0, 2)}
-                  </text>
+                  {cr.art ? (
+                    <Art href={props.artUrl(cr.art)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />
+                  ) : (
+                    <text x={c(drag.to.x)} y={c(drag.to.y) + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700}>
+                      {tokenLabel(cr.name)}
+                    </text>
+                  )}
                 </g>
               );
             })()}
+          {props.ghost && (
+            <g className="drag-ghost" opacity={0.55} pointerEvents="none">
+              <circle
+                cx={c(props.ghost.pos.x)}
+                cy={c(props.ghost.pos.y)}
+                r={(props.ghost.sizeFt / 2) * PX - 2}
+                fill={SIDE_COLORS.foe}
+                stroke="#fff"
+                strokeWidth={1.5}
+              />
+              {props.ghost.art && (
+                <Art
+                  href={props.artUrl(props.ghost.art)}
+                  cx={c(props.ghost.pos.x)}
+                  cy={c(props.ghost.pos.y)}
+                  r={(props.ghost.sizeFt / 2) * PX - 2}
+                  id="place-ghost"
+                  down={false}
+                />
+              )}
+            </g>
+          )}
           {swords && <Swords x={swords.x} y={swords.y} />}
           {props.fx.map((f) => (f.kind === 'shot' ? <Shot key={f.id} fx={f} /> : <Floater key={f.id} fx={f} />))}
           {ruler && (

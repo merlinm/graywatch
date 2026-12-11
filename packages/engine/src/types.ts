@@ -227,7 +227,8 @@ export interface Monster extends CreatureStats, Vitals {
 }
 
 export type MonsterInit = CreatureStats & {
-  id: string;
+  /** Left out, the engine picks one. */
+  id?: string;
   sourceRef: string | null;
   controller?: string | null;
   hp?: number;
@@ -245,6 +246,11 @@ export interface Token {
   pos: Cell;
   side: Side;
   hidden: boolean;
+  /**
+   * The token's picture: `builtin/<file>` (art shipped with Graywatch) or
+   * `c<n>` (an image belonging to the scene's campaign). None: a plain disc.
+   */
+  art?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -415,6 +421,8 @@ export interface SceneState {
   combat: CombatState | null;
   /** Prepared encounters, in the order made. Missing on scenes saved before encounters existed. */
   encounters?: Encounter[];
+  /** The highest number given to each monster name ("Goblin #3" counts 3 for Goblin), so numbers are never reused. */
+  nameCounts?: Record<string, number>;
   /** The last encounter number handed out (ids are e1, e2, …). */
   encounterSeq?: number;
   pending: PendingReaction | null;
@@ -445,6 +453,7 @@ export interface Creature extends CreatureStats, Vitals {
   controller: string | null;
   pos: Cell;
   hidden: boolean;
+  art: string | null;
   inCombat: boolean;
   initiative: number | null;
   surprised: boolean;
@@ -493,7 +502,8 @@ export interface GmSetFields {
 export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string }
   | { type: 'scene.lock'; locked: boolean }
-  | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean }
+  | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
+  | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
   | { type: 'token.remove'; tokenId: string }
   | { type: 'combat.start'; encounterId?: string; participants?: string[]; surprised?: string[] }
   | { type: 'combat.join'; creatureId: string }
@@ -631,7 +641,7 @@ export interface InitiativeRoll {
   tiebreak: number;
 }
 
-export type TokenFields = Partial<Pick<Token, 'pos' | 'hidden' | 'side'>>;
+export type TokenFields = Partial<Pick<Token, 'pos' | 'hidden' | 'side' | 'art'>>;
 export type MonsterFields = Partial<Pick<Monster, 'name' | 'ac' | 'maxHp' | 'speedFt'>>;
 export interface CombatFields {
   initiative?: number;
