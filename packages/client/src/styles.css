@@ -1183,3 +1183,15 @@ input.tiny {
     max-height: none;
   }
 }
+table.pointbuy .bonus-choice {
+  max-width: 130px;
+  font-size: 12px;
+  font-weight: normal;
+  background: #f7f2e6;
+}
+table.pointbuy th.bonus-choice small {
+  display: block;
+}
+table.pointbuy td.bonus-choice button {
+  padding: 0 8px;
+}

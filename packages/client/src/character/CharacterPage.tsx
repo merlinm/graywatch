@@ -124,9 +124,13 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const sections: [string, string, number | null][] = [
     ['race', 'Race', build.race ? (race?.subraces.length && !build.subrace ? 1 : 0) : 1],
     ['class', 'Class', build.classId ? 0 : 1],
-    ['abilities', 'Ability scores', build.abilities ? 0 : 1],
+    ['abilities', 'Ability scores', (build.abilities ? 0 : 1) + derived.pending.filter((p) => p.kind === 'ability').length],
     ['background', 'Background', build.background ? 0 : 1],
-    ['choices', 'Choices', open(['race/', 'subrace/', 'class/', 'background/'])],
+    [
+      'choices',
+      'Choices',
+      derived.pending.filter((p) => p.kind !== 'ability' && ['race/', 'subrace/', 'class/', 'background/'].some((x) => p.id.startsWith(x))).length,
+    ],
     ['details', 'Details', build.details.name.trim() ? 0 : 1],
   ];
 
@@ -199,7 +203,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
           </Section>
 
           <Section id="abilities" title="Ability scores">
-            <PointBuy build={build} sheetAbilities={derived.sheet.abilities} change={change} />
+            <PointBuy build={build} sheetAbilities={derived.sheet.abilities} choices={derived.choices.filter((c) => c.kind === 'ability')} change={change} />
           </Section>
 
           <Section id="background" title="Background">
@@ -233,7 +237,8 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
           <Section id="choices" title="Choices">
             {derived.choices.length === 0 && <p className="muted">Pick a race, class and background first; their choices appear here.</p>}
-            <ChoiceList choices={derived.choices} build={build} sheet={derived.sheet} change={change} />
+            {/* Ability score choices (a half-elf's +1s) sit in the point buy table instead. */}
+            <ChoiceList choices={derived.choices.filter((c) => c.kind !== 'ability')} build={build} sheet={derived.sheet} change={change} />
           </Section>
 
           <Section id="details" title="Details">
@@ -563,12 +568,24 @@ function Traits({
 function PointBuy({
   build,
   sheetAbilities,
+  choices,
   change,
 }: {
   build: CharacterBuild;
   sheetAbilities: Record<Ability, number>;
+  /** Ability score choices from race or class: one column each, beside the scores. */
+  choices: ChoicePoint[];
   change: (f: (b: CharacterBuild) => CharacterBuild) => void;
 }) {
+  const picks = (c: ChoicePoint) => build.choices[c.id] ?? [];
+  const chosen = (a: Ability) => choices.reduce((n, c) => n + picks(c).filter((p) => p === a).length, 0);
+  const toggle = (c: ChoicePoint, a: Ability, add: boolean) =>
+    change((b) => {
+      const cur = b.choices[c.id] ?? [];
+      const i = cur.lastIndexOf(a);
+      b.choices[c.id] = add ? [...cur, a] : [...cur.slice(0, i), ...cur.slice(i + 1)];
+      return b;
+    });
   const base = build.abilities?.method === 'point-buy' ? build.abilities.base : null;
   if (!base)
     return (
@@ -597,7 +614,15 @@ function PointBuy({
           <tr>
             <th>Ability</th>
             <th>Base</th>
-            <th>Bonus</th>
+            <th>Racial</th>
+            {choices.map((c) => (
+              <th key={c.id} className="bonus-choice" title={c.label}>
+                {c.label}
+                <small className={picks(c).length === c.count ? 'muted' : 'need'}>
+                  {picks(c).length === c.count ? '✓' : `choose ${c.count - picks(c).length}`}
+                </small>
+              </th>
+            ))}
             <th>Score</th>
             <th>Mod</th>
           </tr>
@@ -619,7 +644,39 @@ function PointBuy({
                     +
                   </button>
                 </td>
-                <td>{score - v ? fmt(score - v) : ''}</td>
+                <td>{score - v - chosen(a) ? fmt(score - v - chosen(a)) : ''}</td>
+                {choices.map((c) => {
+                  const allowed = c.options.some((o) => o.id === a);
+                  const n = picks(c).filter((p) => p === a).length;
+                  const full = picks(c).length >= c.count;
+                  if (!allowed) return <td key={c.id} className="bonus-choice" />;
+                  return (
+                    <td key={c.id} className="bonus-choice">
+                      {c.allowDuplicates ? (
+                        <span className="stepper">
+                          <button aria-label={`Less ${ABILITY_NAME[a]}`} disabled={!n} onClick={() => toggle(c, a, false)}>
+                            −
+                          </button>
+                          <b>{n ? `+${n}` : ''}</b>
+                          <button aria-label={`More ${ABILITY_NAME[a]}`} disabled={full} onClick={() => toggle(c, a, true)}>
+                            +
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          role="checkbox"
+                          aria-checked={n > 0}
+                          aria-label={`+1 ${ABILITY_NAME[a]}`}
+                          className={n ? 'on' : ''}
+                          disabled={!n && full}
+                          onClick={() => toggle(c, a, !n)}
+                        >
+                          +1
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
                 <td>{score}</td>
                 <td>{fmt(Math.floor((score - 10) / 2))}</td>
               </tr>

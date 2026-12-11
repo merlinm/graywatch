@@ -351,7 +351,8 @@ sheet is always derived.
 - **The editor** is one page: Race, Class, Ability scores (point buy only in
   the client for now), Background, Choices and Details down the left, the
   live sheet on the right, every section marked done or open from the
-  engine's own result. Drafts save as you go; Finish opens when nothing is
+  engine's own result. Ability score choices (a half-elf's two +1s) are
+  columns of the point buy table, beside the scores they change. Drafts save as you go; Finish opens when nothing is
   left. Options the character already has from elsewhere are greyed. A
   finished character's page offers level-up (with a preview of the new
   sheet), description and armor edits, and joining or leaving a campaign.
