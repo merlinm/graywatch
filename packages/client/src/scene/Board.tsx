@@ -43,23 +43,40 @@ export interface BoardProps {
   activeId: string | null;
   inspectId: string | null;
   targets: string[];
+  /** Creatures the chosen action could be aimed at: ringed. */
+  candidates: string[];
   path: Cell[] | null;
+  /** Where the previewed move provokes an opportunity attack. */
+  warn: Cell | null;
   area: Set<number> | null;
   marks: (Mark & { color: string })[];
   exactHp(c: Creature): boolean;
   canDrag(id: string): boolean;
-  planPath(id: string, to: Cell): Cell[] | null;
+  planPath(id: string, to: Cell): { path: Cell[]; warn: Cell | null } | null;
   onHover(p: Cell | null): void;
   onPoint(p: Cell): void;
   onToken(id: string): void;
   onDrop(id: string, path: Cell[]): void;
   onMark(p: Cell): void;
+  /** Right click: what is under the pointer, and where on screen. */
+  onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
+}
+
+/** Crossed swords: a move that provokes an opportunity attack. */
+function Swords({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x - 11} ${y - 11})`} pointerEvents="none">
+      <circle cx={11} cy={11} r={12} fill="#fffdf8" stroke="#c23b3b" strokeWidth={2} />
+      <path d="M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4" stroke="#c23b3b" strokeWidth={2.2} strokeLinecap="round" fill="none" />
+      <title>Provokes an opportunity attack</title>
+    </g>
+  );
 }
 
 type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
-  | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; path: Cell[] | null; to: Cell | null };
+  | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; plan: { path: Cell[]; warn: Cell | null } | null; to: Cell | null };
 
 export function Board(props: BoardProps) {
   const { map, board } = props;
@@ -69,7 +86,7 @@ export function Board(props: BoardProps) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
-  const [drag, setDrag] = useState<{ id: string; to: Cell; path: Cell[] | null } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const fitted = useRef(false);
 
@@ -146,6 +163,8 @@ export function Board(props: BoardProps) {
   const tokenAt = (target: EventTarget | null) => ((target as Element | null)?.closest?.('[data-token]') as Element | null)?.getAttribute('data-token') ?? null;
 
   const onPointerDown = (e: React.PointerEvent) => {
+    /* Not for the right button: a capture would retarget the context menu to the viewport. */
+    if (e.button !== 0 && e.button !== 1) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (e.button === 1 || (e.button === 0 && props.tool === 'pan' && !props.aiming)) {
       gesture.current = { kind: 'pan', x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
@@ -158,7 +177,7 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'ruler' };
       return;
     }
-    gesture.current = { kind: 'press', id: tokenAt(e.target), x: e.clientX, y: e.clientY, dragging: false, path: null, to: null };
+    gesture.current = { kind: 'press', id: tokenAt(e.target), x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -172,8 +191,8 @@ export function Board(props: BoardProps) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
       g.to = p;
-      g.path = props.planPath(g.id, p);
-      setDrag({ id: g.id, to: p, path: g.path });
+      g.plan = props.planPath(g.id, p);
+      setDrag({ id: g.id, to: p, plan: g.plan });
     }
   };
 
@@ -183,7 +202,7 @@ export function Board(props: BoardProps) {
     if (!g || g.kind !== 'press') return;
     if (g.dragging) {
       setDrag(null);
-      if (g.id && g.path) props.onDrop(g.id, g.path);
+      if (g.id && g.plan) props.onDrop(g.id, g.plan.path);
       return;
     }
     if (props.tool === 'ping' && !props.aiming) props.onMark(feet(e));
@@ -195,10 +214,19 @@ export function Board(props: BoardProps) {
   if (props.area) for (const i of props.area) areaRects.push({ x: i % map.width, y: Math.floor(i / map.width) });
   const w = map.width * PX;
   const h = map.height * PX;
-  const showPath = drag?.path ?? props.path;
+  const showPath = drag ? drag.plan?.path : props.path;
+  const warn = drag ? (drag.plan?.warn ?? null) : props.warn;
   const pathFrom = drag ? board.creatures[drag.id]?.pos : props.selectedId ? board.creatures[props.selectedId]?.pos : null;
-  const cursor = props.aiming ? 'crosshair' : props.tool === 'pan' ? 'grab' : props.tool === 'ruler' || props.tool === 'ping' ? 'crosshair' : 'default';
   const c = (v: number) => (v + 0.5) * PX;
+  /* The provocation marker sits halfway along the step that leaves the enemy's reach, above the tokens. */
+  const swords = (() => {
+    if (!warn || !showPath || !pathFrom) return null;
+    const pts = [pathFrom, ...showPath];
+    const i = pts.findIndex((p) => p.x === warn.x && p.y === warn.y);
+    const next = i >= 0 ? pts[i + 1] : undefined;
+    return next ? { x: (c(warn.x) + c(next.x)) / 2, y: (c(warn.y) + c(next.y)) / 2 } : { x: c(warn.x), y: c(warn.y) };
+  })();
+  const cursor = props.aiming ? 'crosshair' : props.tool === 'pan' ? 'grab' : props.tool === 'ruler' || props.tool === 'ping' ? 'crosshair' : 'default';
   const dist = ruler ? Math.round(Math.hypot(ruler.to.x - ruler.from.x, ruler.to.y - ruler.from.y)) : 0;
   const now = Date.now();
 
@@ -212,6 +240,13 @@ export function Board(props: BoardProps) {
       onPointerUp={onPointerUp}
       onPointerLeave={() => props.onHover(null)}
       onAuxClick={(e) => e.preventDefault()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        gesture.current = null;
+        setDrag(null);
+        const r = viewport.current!.getBoundingClientRect();
+        props.onMenu(feet(e), tokenAt(e.target), { x: e.clientX - r.left, y: e.clientY - r.top });
+      }}
     >
       <div className="zoomer" style={{ width: w, height: h, transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}>
         <canvas ref={canvas} width={w} height={h} />
@@ -228,7 +263,7 @@ export function Board(props: BoardProps) {
               strokeDasharray="6 4"
             />
           )}
-          {drag && !drag.path && <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={12} fill="none" stroke="#c23b3b" strokeWidth={3} />}
+          {drag && !drag.plan && <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={12} fill="none" stroke="#c23b3b" strokeWidth={3} />}
           {Object.values(board.creatures).map((cr) => {
             const r = (cr.sizeFt / 2) * PX - 2;
             const cx = c(cr.pos.x);
@@ -245,6 +280,9 @@ export function Board(props: BoardProps) {
                 {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
                 {(props.selectedId === cr.id || props.inspectId === cr.id) && <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#111" strokeWidth={2} />}
                 <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
+                {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
+                  <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
+                )}
                 {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
                 <text x={cx} y={cy + 4} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={700} pointerEvents="none">
                   {cr.name.slice(0, 2)}
@@ -255,6 +293,7 @@ export function Board(props: BoardProps) {
               </g>
             );
           })}
+          {swords && <Swords x={swords.x} y={swords.y} />}
           {ruler && (
             <g pointerEvents="none">
               <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />

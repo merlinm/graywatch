@@ -472,6 +472,20 @@ Settled with the project owner (2026-12-11); colours come later.
   click until it is done or cancelled (choose a target, a point, a
   destination). Moving works both ways: drag your token, or choose Move
   and click where to go; the path shows before it is committed.
+  A move that would provoke an opportunity attack marks the step with
+  crossed swords.
+- **Right click is where you do something on the map.** On a creature:
+  Attack (each weapon, thrown and ranged forms separately), Cast (spells
+  that can take that creature), move next to it, inspect, ping. On the
+  floor: move here, cast an area spell there (its area shows while you
+  point at it), ping. Options that cannot be used now stay in the menu,
+  greyed, with the engine's reason; long spell lists scroll and get a
+  filter box. Choosing an attack on the sheet lists what is in range,
+  nearest first, and rings them on the map. The client finds all of this
+  by trying the intent against its own copy of the engine, so the menu
+  and the server never disagree. Allies can be attacked.
+- **Players do not see monster AC.** Not in menus, not in the inspect
+  card, not in the log's attack lines; no hit chances are shown.
 - **Laptop and desktop first.** Phones and tablets come later.
 - **Interruptions are the only windows.** A prompt that stops play (a
   reaction such as an opportunity attack, a saving throw to roll) opens as
@@ -516,7 +530,7 @@ Settled with the project owner (2026-12-11):
 | Database keys | composite, no GUIDs: account, campaign and character are roots; everything else is numbered under its owner; client intents numbered per session |
 | Write path | every write is a PL/pgSQL or SQL function in schema `gw`; the engine stays in TypeScript |
 | Code style | follow pg_lens: SQL formatted by `pglens format`; block comments everywhere; TypeScript with 2 spaces, formatted by Prettier |
-| Client layout | map between collapsible left and right panels; left: the condensed character sheet you act from (GM: tabs for the encounter, sheets, stat blocks); right: tabs for log/chat and dice; initiative strip over the map; only interruptions (reactions, saves) open as movable modals; GM rolls secret by default; the map's left click follows a mode (inspect by default, ping, ruler, pan); move by dragging or by clicking; laptop and desktop first |
+| Client layout | map between collapsible left and right panels; left: the condensed character sheet you act from (GM: tabs for the encounter, sheets, stat blocks); right: tabs for log/chat and dice; initiative strip over the map; only interruptions (reactions, saves) open as movable modals; GM rolls secret by default; the map's left click follows a mode (inspect by default, ping, ruler, pan); move by dragging or by clicking; right click for attacks, spells and moves, with greyed options giving the reason; no monster AC or hit chance for players; laptop and desktop first |
 | Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
 
 Still open: the content policy (draft, below).

@@ -1,0 +1,120 @@
+/*
+ * What the selected creature can do to a creature or a point, and why not.
+ * Each option is a dry run of the real intent through the same engine the
+ * server uses, so the reasons shown are the reasons the server would give.
+ * Nothing is rolled for real: the dry run's dice are thrown away.
+ */
+
+import {
+  attackContext,
+  checkPath,
+  decideScene,
+  seededRng,
+  spell,
+  targetCount,
+  type Actor,
+  type Board,
+  type Cell,
+  type Creature,
+  type SceneIntent,
+  type SpellDef,
+  type World,
+} from '@graywatch/engine';
+
+export interface Option {
+  label: string;
+  /** Extra detail: range, long range, advantage. Never the target's AC or odds. */
+  note: string;
+  /** Why it cannot be done now; null when it can. */
+  reason: string | null;
+  intent: SceneIntent;
+}
+
+/** Runs an intent without keeping anything: null if allowed, else the reason. */
+export function dryRun(world: World, actor: Actor, intent: SceneIntent): string | null {
+  const r = decideScene(world, intent, { actor, rng: seededRng(1), now: Date.now() });
+  return r.ok ? null : r.error.message;
+}
+
+const longRange = (a: { kind: string; rangeFt?: [number, number] }, dist: number) => a.kind === 'ranged' && !!a.rangeFt && dist > a.rangeFt[0];
+
+/** The attacks `who` has against `target`, each allowed or not, with why. */
+export function attackOptions(world: World, actor: Actor, board: Board, who: Creature, target: Creature): Option[] {
+  return who.attacks.map((a) => {
+    const intent: SceneIntent = { type: 'attack', attackerId: who.id, targetId: target.id, attackId: a.id };
+    let note = a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
+    try {
+      const ctx = attackContext(board, who.id, target.id, a.id);
+      const bits = [`${ctx.distanceFt} ft`];
+      if (longRange(a, ctx.distanceFt)) bits.push('long range');
+      if (ctx.advantage.length) bits.push(`advantage: ${ctx.advantage.join(', ')}`);
+      const dis = ctx.disadvantage.filter((d) => !/long range/i.test(d) || !longRange(a, ctx.distanceFt));
+      if (dis.length) bits.push(`disadvantage: ${dis.join(', ')}`);
+      note = bits.join(' · ');
+    } catch {
+      /* the dry run below gives the reason */
+    }
+    return { label: a.name, note, reason: dryRun(world, actor, intent), intent };
+  });
+}
+
+/** Everyone `who` can attack with an attack right now, nearest first. */
+export function attackTargets(world: World, actor: Actor, board: Board, who: Creature, attackId: string): { target: Creature; option: Option }[] {
+  return Object.values(board.creatures)
+    .filter((t) => t.id !== who.id && t.hp > 0)
+    .map((t) => ({ target: t, option: attackOptions(world, actor, board, who, t).find((o) => (o.intent as { attackId: string }).attackId === attackId)! }))
+    .filter((x) => !x.option.reason)
+    .sort((a, b) => Math.hypot(a.target.pos.x - who.pos.x, a.target.pos.y - who.pos.y) - Math.hypot(b.target.pos.x - who.pos.x, b.target.pos.y - who.pos.y));
+}
+
+const rangeText = (s: SpellDef) => (s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`);
+const lowestSlot = (who: Creature, s: SpellDef) => {
+  if (s.level === 0) return 0;
+  for (let l = s.level; l < (who.spellcasting?.slots.length ?? 0); l++) if ((who.spellcasting!.slots[l] ?? 0) - (who.slotsUsed[l] ?? 0) > 0) return l;
+  return s.level;
+};
+
+/**
+ * The spells `who` could cast at a creature or a point. A creature: single-
+ * target and dart spells aim at it, areas centre on it (or point at it).
+ * A point: only area spells.
+ */
+export function spellOptions(world: World, actor: Actor, who: Creature, at: { creature: Creature } | { point: Cell }): Option[] {
+  const spells = (who.spellcasting?.spells ?? []).map((id) => spell(id)).filter((s): s is SpellDef => !!s);
+  const out: Option[] = [];
+  for (const s of spells) {
+    const slot = lowestSlot(who, s);
+    const t = s.target;
+    let intent: SceneIntent;
+    if ('creature' in at) {
+      const id = at.creature.id;
+      if (t.kind === 'darts') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: Array(targetCount(s, slot)).fill(id) };
+      else if (t.kind === 'creatures') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: [id] };
+      else if (t.kind === 'sphere') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.creature.pos };
+      else intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.creature.pos };
+    } else {
+      if (t.kind === 'sphere') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.point };
+      else if (t.kind === 'cone') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.point };
+      else continue;
+    }
+    let reason = dryRun(world, actor, intent);
+    /* A spell for several targets is fine with one picked so far: the rest are chosen next. */
+    if (reason && /takes( up to)? \d+ target/.test(reason)) reason = null;
+    const area = t.kind === 'sphere' ? `${t.radiusFt} ft radius` : t.kind === 'cone' ? `${t.lengthFt} ft cone` : '';
+    out.push({ label: s.name, note: [s.level ? `level ${slot}` : 'cantrip', rangeText(s), area].filter(Boolean).join(' · '), reason, intent });
+  }
+  return out;
+}
+
+/** Where a move first leaves an enemy's reach, and who would get an opportunity attack. */
+export function provocation(board: Board, who: Creature, path: Cell[], inFight: boolean): { at: Cell; by: string[] } | null {
+  if (!inFight || who.turn.disengaged || !path.length) return null;
+  try {
+    const check = checkPath(board, who, path, { provoke: true });
+    const leave = check.firstLeave;
+    if (!leave) return null;
+    return { at: leave.travelled.at(-1) ?? who.pos, by: check.provokedBy };
+  } catch {
+    return null;
+  }
+}

@@ -5,17 +5,32 @@
  * runs here too, for previews (paths, areas); the server decides.
  */
 
-import { boardOf, findPath, movementBudget, spell, spellArea, type Cell, type Creature, type SceneIntent } from '@graywatch/engine';
+import {
+  boardOf,
+  distanceFt,
+  findPath,
+  movementBudget,
+  spell,
+  spellArea,
+  targetCount as spellTargets,
+  type Actor,
+  type Cell,
+  type Creature,
+  type SceneIntent,
+  type World,
+} from '@graywatch/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, session, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
 import { Board, hpBand, type Tool } from './Board';
+import { ContextMenu, type MenuItem } from './ContextMenu';
 import { Encounter } from './Encounter';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
 import { Sheet } from './Sheet';
+import { attackOptions, attackTargets, provocation, spellOptions, type Option } from './targeting';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
 const TOOLS: { tool: Tool; label: string; key: string; icon: string }[] = [
@@ -40,6 +55,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [inspect, setInspect] = useState<string | null>(null);
   const [hover, setHover] = useState<Cell | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
+  const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
   const [gmTab, setGmTab] = useState<'encounter' | 'sheet'>('encounter');
   const [leftOpen, setLeftOpen] = usePanel('graywatch.left');
   const [rightOpen, setRightOpen] = usePanel('graywatch.right');
@@ -141,24 +158,35 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   const actor = selected && board ? (board.creatures[selected] ?? null) : null;
   const budget = (c: Creature) => (combat && c.inCombat ? movementBudget(c) : Infinity);
+  const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
+  const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
+  /** A path to a point within reach this turn, and where it would provoke an opportunity attack. */
   const planPath = useCallback(
-    (id: string, to: Cell) => (board?.creatures[id] ? (findPath(board, id, to, budget(board.creatures[id]!))?.path ?? null) : null),
-    [board],
+    (id: string, to: Cell) => {
+      const c = board?.creatures[id];
+      const found = c && findPath(board!, id, to, budget(c));
+      if (!found) return null;
+      return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null };
+    },
+    [board, combat],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
 
   const preview = useMemo(() => {
-    if (!board || !actor || !hover || !action) return { path: null, area: null };
-    if (action.kind === 'move') return { path: planPath(actor.id, hover), area: null };
+    if (!board || !actor || !hover || !action) return { path: null, area: null, warn: null };
+    if (action.kind === 'move') {
+      const plan = planPath(actor.id, hover);
+      return { path: plan?.path ?? null, area: null, warn: plan?.warn ?? null };
+    }
     if (castSpell && (castSpell.target.kind === 'sphere' || castSpell.target.kind === 'cone')) {
       try {
         const sphere = castSpell.target.kind === 'sphere';
-        return { path: null, area: spellArea(board, castSpell, actor, sphere ? hover : null, sphere ? null : hover).cells };
+        return { path: null, area: spellArea(board, castSpell, actor, sphere ? hover : null, sphere ? null : hover).cells, warn: null };
       } catch {
-        return { path: null, area: null };
+        return { path: null, area: null, warn: null };
       }
     }
-    return { path: null, area: null };
+    return { path: null, area: null, warn: null };
   }, [board, actor, hover, action, castSpell, planPath]);
 
   const logCtx: LogContext = useMemo(
@@ -215,9 +243,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const onPoint = async (p: Cell) => {
     if (!actor || !action) return setInspect(null);
     if (action.kind === 'move') {
-      const path = planPath(actor.id, p);
-      if (!path) return setError('No way there within reach');
-      if (await submit({ type: 'move', creatureId: actor.id, path })) setAction(null);
+      const plan = planPath(actor.id, p);
+      if (!plan) return setError('No way there within reach');
+      if (await submit({ type: 'move', creatureId: actor.id, path: plan.path })) setAction(null);
     } else if (action.kind === 'cast' && castSpell?.target.kind === 'sphere') {
       if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, point: p })) setAction(null);
     } else if (action.kind === 'cast' && castSpell?.target.kind === 'cone') {
@@ -225,14 +253,107 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
   };
 
+  /* Who an attack or a single-creature spell can be aimed at now. */
+  const attackList = action?.kind === 'attack' && actor && world ? attackTargets(world, me_, board, actor, action.attackId) : [];
+  const spellList =
+    action?.kind === 'cast' && castSpell && actor && world && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')
+      ? Object.values(board.creatures).filter(
+          (t) => t.hp > 0 && !spellOptions(world, me_, actor, { creature: t }).find((o) => o.label === castSpell.name)?.reason,
+        )
+      : [];
+  const candidates = action?.kind === 'attack' ? attackList.map((x) => x.target.id) : spellList.map((t) => t.id);
+
+  const menuFor = (): { title: string; subtitle?: string; items: MenuItem[] } | null => {
+    if (!menu || !world) return null;
+    const who = actor;
+    const t = menu.tokenId ? board.creatures[menu.tokenId] : null;
+    const run = (intent: SceneIntent) => () => void submit(intent);
+    const castPick = (o: Option) => {
+      const i = o.intent as Extract<SceneIntent, { type: 'cast' }>;
+      const sp = spell(i.spellId);
+      /* Several creatures (Bless): start targeting with this one chosen. */
+      if (sp?.target.kind === 'creatures' && spellTargets(sp, i.slot ?? sp.level) > 1)
+        setAction({ kind: 'cast', spellId: sp.id, slot: i.slot ?? sp.level, targets: i.targets ?? [] });
+      else submit(i);
+    };
+    const castHover = (o: Option | null) => {
+      const i = o?.intent as Extract<SceneIntent, { type: 'cast' }> | undefined;
+      const sp = i && spell(i.spellId);
+      if (!i || !sp || !who || (sp.target.kind !== 'sphere' && sp.target.kind !== 'cone')) return setMenuArea(null);
+      try {
+        setMenuArea(spellArea(board, sp, who, i.point ?? null, i.toward ?? null).cells);
+      } catch {
+        setMenuArea(null);
+      }
+    };
+    const noActor = who ? null : gm ? 'Open a creature first (click it)' : 'You have no character here';
+    if (t) {
+      const items: MenuItem[] = [];
+      const self = who?.id === t.id;
+      if (!self) {
+        items.push({
+          label: 'Attack',
+          sub: who ? attackOptions(world, me_, board, who, t) : [],
+          reason: noActor ?? (who && !who.attacks.length ? 'No attacks' : null),
+          pick: (o) => submit(o.intent),
+        });
+        if (who?.spellcasting?.spells.length)
+          items.push({ label: 'Cast', sub: spellOptions(world, me_, who, { creature: t }), pick: castPick, hover: castHover });
+        const adj = who && moveNextTo(who, t);
+        items.push({
+          label: 'Move next to it',
+          reason: noActor ?? (adj ? null : 'No way there within reach'),
+          run: adj ? run({ type: 'move', creatureId: who!.id, path: adj }) : undefined,
+        });
+      } else if (who?.spellcasting?.spells.length)
+        items.push({ label: 'Cast on yourself', sub: spellOptions(world, me_, who, { creature: t }), pick: castPick, hover: castHover });
+      if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
+      else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
+      items.push({ label: 'Ping it', run: () => feed.current?.mark(t.pos) });
+      const dist = who && !self ? `${distanceFt(who, t)} ft from ${who.name}` : undefined;
+      return { title: t.name, subtitle: [gm || t.kind !== 'monster' ? null : hpBand(t).label, dist].filter(Boolean).join(' · ') || undefined, items };
+    }
+    const plan = who ? planPath(who.id, menu.p) : null;
+    const items: MenuItem[] = [
+      {
+        label: 'Move here',
+        note: plan?.warn ? 'provokes an opportunity attack' : undefined,
+        reason: noActor ?? (plan ? null : 'No way there within reach'),
+        run: plan ? run({ type: 'move', creatureId: who!.id, path: plan.path }) : undefined,
+      },
+    ];
+    const areas = who && world ? spellOptions(world, me_, who, { point: menu.p }) : [];
+    if (areas.length) items.push({ label: 'Cast here', sub: areas, pick: castPick, hover: castHover });
+    items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
+    return { title: 'Here', subtitle: who ? `${Math.round(Math.hypot(who.pos.x - menu.p.x, who.pos.y - menu.p.y))} ft from ${who.name}` : undefined, items };
+  };
+
+  /** The shortest path to stand beside a creature, if any. */
+  function moveNextTo(who: Creature, t: Creature): Cell[] | null {
+    const d = (who.sizeFt + t.sizeFt) / 2;
+    let best: { path: Cell[]; costFt: number } | null = null;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const p = { x: Math.round(t.pos.x + Math.cos(a) * d), y: Math.round(t.pos.y + Math.sin(a) * d) };
+      const f = findPath(board!, who.id, p, budget(who));
+      if (f && (!best || f.costFt < best.costFt)) best = f;
+    }
+    return best?.path ?? null;
+  }
+
   const hint = (() => {
     if (!action) return null;
     if (action.kind === 'move') return `Click where ${actor?.name ?? 'it'} should go (or drag the token).`;
-    if (action.kind === 'attack') return `Click the creature to attack with ${actor?.attacks.find((a) => a.id === action.attackId)?.name ?? 'it'}.`;
+    if (action.kind === 'attack') {
+      const a = actor?.attacks.find((x) => x.id === action.attackId);
+      const range = a?.kind === 'ranged' && a.rangeFt ? a.rangeFt[1] : (a?.reachFt ?? 5);
+      return attackList.length ? `${a?.name}: attack whom?` : `${a?.name}: nothing to attack within ${range} ft.`;
+    }
     if (!castSpell) return null;
     if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands.`;
     if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points.`;
-    return `${castSpell.name}: pick up to ${targetCount()} target${targetCount() > 1 ? 's' : ''}.`;
+    if (!spellList.length) return `${castSpell.name}: nobody in range.`;
+    return `${castSpell.name}: pick ${targetCount() > 1 ? `up to ${targetCount()} targets` : 'a target'}.`;
   })();
   const slotsLeft = (l: number) => (actor?.spellcasting?.slots[l] ?? 0) - (actor?.slotsUsed[l] ?? 0);
   const inspected = inspect ? board.creatures[inspect] : null;
@@ -366,8 +487,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             activeId={activeId}
             inspectId={inspect}
             targets={action?.kind === 'cast' ? action.targets : []}
+            candidates={candidates}
             path={preview.path}
-            area={preview.area}
+            warn={preview.warn}
+            area={menuArea ?? preview.area}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
             canDrag={(id) => mine(id) && !action}
@@ -377,6 +500,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onToken={onToken}
             onDrop={(id, path) => submit({ type: 'move', creatureId: id, path })}
             onMark={(p) => feed.current?.mark(p)}
+            onMenu={(p, tokenId, at) => {
+              setAction(null);
+              setMenu({ ...at, p, tokenId });
+            }}
           />
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
@@ -434,6 +561,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {(hint || error) && (
             <div className={`hintbar ${error ? 'error' : ''}`} role={error ? 'alert' : 'status'}>
               {error ?? hint}
+              {!error && attackList.length > 0 && (
+                <span className="target-list">
+                  {attackList.map(({ target, option }) => (
+                    <button key={target.id} onClick={() => onToken(target.id)} title={option.note}>
+                      {target.name} <small>{option.note}</small>
+                    </button>
+                  ))}
+                </span>
+              )}
+              {!error && action?.kind === 'cast' && spellList.length > 0 && spellList.length <= 8 && (
+                <span className="target-list">
+                  {spellList.map((t) => (
+                    <button key={t.id} className={action.targets.includes(t.id) ? 'on' : ''} onClick={() => onToken(t.id)}>
+                      {t.name}
+                    </button>
+                  ))}
+                </span>
+              )}
               {action?.kind === 'cast' && castSpell && castSpell.level > 0 && (
                 <select aria-label="Spell slot" value={action.slot} onChange={(e) => setAction({ ...action, slot: Number(e.target.value) })}>
                   {(actor?.spellcasting?.slots ?? []).map((_, l) =>
@@ -468,6 +613,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               )}
             </div>
           )}
+
+          {menu &&
+            (() => {
+              const m = menuFor();
+              return m ? (
+                <ContextMenu
+                  x={menu.x}
+                  y={menu.y}
+                  title={m.title}
+                  subtitle={m.subtitle}
+                  items={m.items}
+                  onClose={() => {
+                    setMenu(null);
+                    setMenuArea(null);
+                  }}
+                />
+              ) : null;
+            })()}
 
           <PromptModal scene={scene} board={board} mine={mine} gm={gm} submit={submit} />
         </main>
