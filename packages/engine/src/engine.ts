@@ -991,8 +991,8 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (inFight) acting(c, who.id);
   else {
     noPending(c);
+    /* Out of combat any spell may be cast, harmful ones too: free of action cost, as the GM allows. */
     control(c, who);
-    if (isHostileSpell(sp)) fail('wrong_mode', `${sp.name} is cast in combat; ask the GM to start it`);
   }
   if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot cast right now`);
   const sc = who.spellcasting;

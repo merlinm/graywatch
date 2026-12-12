@@ -100,14 +100,13 @@ describe('casting', () => {
     replays(t);
   });
 
-  it('refuses spells the caster does not know, harmful spells outside combat, and targets out of range or behind walls', () => {
+  it('refuses spells the caster does not know, and targets out of range or behind walls', () => {
     const t = new Table();
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });
     t.hero('bo', 1, 4);
     t.monster(mob('goblin', 'g'), 6, 1);
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'bless', targets: ['bo'] }, wiz)).toBe('unknown_spell');
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'nope', targets: ['bo'] }, wiz)).toBe('unknown_spell');
-    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, wiz)).toBe('wrong_mode');
     expect(t.refuse({ type: 'cast', casterId: 'bo', spellId: 'fire-bolt', targets: ['g'] }, wiz)).toBe('forbidden');
     t.start([15, 1, 10]);
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['wiz'] }, wiz)).toBe('invalid');
@@ -118,6 +117,16 @@ describe('casting', () => {
     walled.monster(mob('goblin', 'g'), 6, 1);
     walled.start([15, 10]);
     expect(walled.refuse({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, wiz)).toBe('blocked');
+  });
+
+  it('a harmful spell can be cast outside combat, and costs no action there', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: WIZARD });
+    t.monster(mob('goblin', 'g'), 6, 1);
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, [18, 1, 1], wiz);
+    expect(t.types(r)).toContain('damage.dealt');
+    expect(t.c('wiz').turn.actionUsed).toBe(false);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, [18, 1, 1], wiz);
   });
 
   it('Magic Missile: a target per dart, always hits; more darts from a higher slot; slots run out', () => {
