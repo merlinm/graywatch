@@ -878,6 +878,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       view={encView}
                       onView={setEncView}
                       submit={submit}
+                      playedBy={logCtx.who}
                       onOpen={(id) => {
                         setSelected(id);
                         setGmTab('sheet');
@@ -894,6 +895,31 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                         <button onClick={() => submit({ type: 'gm.set', targetId: actor.id, set: { hidden: !actor.hidden } })}>
                           {actor.hidden ? 'Reveal' : 'Hide'}
                         </button>
+                        {actor.kind === 'monster' && (
+                          <label className="played-by" title="Hand a summons or a hireling to a player; they move it and take its turns">
+                            Played by{' '}
+                            <select
+                              value={actor.controller ?? ''}
+                              onChange={(e) => {
+                                const to = e.target.value || null;
+                                void submit({
+                                  type: 'gm.set',
+                                  targetId: actor.id,
+                                  set: to && actor.side === 'foe' ? { controller: to, side: 'party' } : { controller: to },
+                                });
+                              }}
+                            >
+                              <option value="">the GM</option>
+                              {(view?.members ?? [])
+                                .filter((m) => m.role === 'player')
+                                .map((m) => (
+                                  <option key={m.accountId} value={String(m.accountId)}>
+                                    {m.displayName}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        )}
                         {combat && !actor.inCombat && (
                           <button onClick={() => submit({ type: 'combat.join', creatureId: actor.id })}>Bring into the fight</button>
                         )}

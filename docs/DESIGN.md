@@ -173,6 +173,13 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
 | Ending a turn | — | `turn.end`, by the creature's controller or the GM. The map shows an **End turn** button, bottom centre, to whoever may press it: the owning player sees "End turn", the GM sees "End ‹name›'s turn" on every turn. It is disabled while a reaction or a save is pending |
 | Surprise | — | the GM marks creatures surprised at `combat.start`; they lose their first turn and can't react until it has passed |
 
+**Summons and hirelings.** The GM hands a monster token to a player from its
+sheet ("Played by"): `gm.set {controller}` with the player's user id, or `null`
+to take it back. The server accepts only a player of the campaign. The player
+then moves it, acts with it and ends its turns as with their own character; a
+foe handed over joins the party side. The encounter list tags it with the
+player's name.
+
 ### Reactions
 
 A provoking move halts at the last foot still inside the threatening

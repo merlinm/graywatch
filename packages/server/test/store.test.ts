@@ -229,6 +229,17 @@ describe('event store', () => {
     expect(await scene(sceneId, mallory, { type: 'turn.end', creatureId: pc })).toMatchObject({ ok: false, code: 'forbidden' });
   });
 
+  it('hands a token only to a player of the campaign (a summons, a hireling), and takes it back', async () => {
+    const { sceneId } = await duel();
+    const hand = (controller: string | null) => scene(sceneId, gm, { type: 'gm.set', targetId: 'g', set: { controller } });
+    for (const to of [String(mallory.accountId), String(gm.accountId), 'u-x'])
+      expect(await hand(to)).toMatchObject({ ok: false, code: 'invalid', message: 'a token can be handed only to a player in this campaign' });
+    expect(await hand(String(alice.accountId))).toMatchObject({ ok: true });
+    expect((await sceneState(sceneId))!.monsters.g!.controller).toBe(String(alice.accountId));
+    expect(await hand(null)).toMatchObject({ ok: true });
+    expect((await sceneState(sceneId))!.monsters.g!.controller).toBeNull();
+  });
+
   it('is idempotent: a retried intent number returns the original events and rolls nothing', async () => {
     const { sceneId, pc } = await duel();
     const intent: SceneIntent = { type: 'attack', attackerId: pc, targetId: 'g', attackId: 'battleaxe' };

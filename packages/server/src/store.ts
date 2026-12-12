@@ -273,6 +273,13 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   const role = await roleOf(c, input.campaignId, input.accountId);
   if (!role) return refuse(c, x, 'forbidden', 'not a member of this campaign');
 
+  /* A token handed to a player (a summons, a hireling): only to a player of this campaign. */
+  const handTo = input.intent?.type === 'gm.set' ? input.intent.set?.controller : undefined;
+  if (typeof handTo === 'string') {
+    const to = /^\d{1,15}$/.test(handTo) ? await roleOf(c, input.campaignId, Number(handTo)) : null;
+    if (to !== 'player') return refuse(c, x, 'invalid', 'a token can be handed only to a player in this campaign');
+  }
+
   const name = sceneName(input.campaignId, input.sceneId);
   const state = row.state ?? emptyScene(name);
   const chars = await lockCharacters(c, state, input.intent);

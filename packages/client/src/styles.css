@@ -703,6 +703,17 @@ button.row:disabled {
 .gm-tools {
   margin-top: 0;
 }
+.played-tag {
+  color: #6b4f9a;
+  font-style: italic;
+}
+.gm-tools .played-by {
+  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
 .encounter .rows li {
   border-bottom: 1px solid #f0ebe0;
 }

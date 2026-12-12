@@ -558,6 +558,8 @@ export interface GmSetFields {
   side?: Side;
   /* monster stats (a character's come from its sheet) */
   name?: string;
+  /** The player (user id) who runs it, a summons or a hireling; null: the GM. */
+  controller?: string | null;
   ac?: number;
   maxHp?: number;
   speedFt?: number;
@@ -720,7 +722,7 @@ export interface InitiativeRoll {
 }
 
 export type TokenFields = Partial<Pick<Token, 'pos' | 'hidden' | 'side' | 'art'>>;
-export type MonsterFields = Partial<Pick<Monster, 'name' | 'ac' | 'maxHp' | 'speedFt'>>;
+export type MonsterFields = Partial<Pick<Monster, 'name' | 'ac' | 'maxHp' | 'speedFt' | 'controller'>>;
 export interface CombatFields {
   initiative?: number;
   turn?: Partial<Pick<TurnBudget, 'movementUsedFt' | 'actionUsed' | 'bonusUsed' | 'reactionUsed'>>;

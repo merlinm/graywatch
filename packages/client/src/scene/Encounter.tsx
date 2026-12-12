@@ -24,6 +24,7 @@ export function Encounter({
   onView,
   onOpen,
   submit,
+  playedBy,
 }: {
   scene: SceneState;
   board: Board;
@@ -33,6 +34,8 @@ export function Encounter({
   onView(view: string): void;
   onOpen(id: string): void;
   submit(intent: object): Promise<boolean>;
+  /** The player's name for a monster a player runs (a summons, a hireling). */
+  playedBy(userId: string): string;
 }) {
   const combat = scene.combat;
   const encounters = scene.encounters ?? [];
@@ -76,6 +79,7 @@ export function Encounter({
             <i className={`dot ${c.side}`} />
             {c.name}
             {c.hidden && <small className="muted"> hidden</small>}
+            {c.kind === 'monster' && c.controller && <small className="played-tag"> {playedBy(c.controller)}'s</small>}
           </span>
           <span className="row-num">{!fighting && fightHere && (combat?.initiative[id] ?? '')}</span>
           <span className="row-sub">

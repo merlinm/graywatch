@@ -1292,7 +1292,7 @@ function checkpoint(c: Ctx, before: World, label: string) {
 
 const VITAL_KEYS = ['hp', 'tempHp', 'conditions', 'slotsUsed'] as const;
 const TOKEN_KEYS = ['pos', 'hidden', 'side'] as const;
-const MONSTER_KEYS = ['name', 'ac', 'maxHp', 'speedFt'] as const;
+const MONSTER_KEYS = ['name', 'ac', 'maxHp', 'speedFt', 'controller'] as const;
 const TURN_KEYS = ['movementUsedFt', 'actionUsed', 'bonusUsed', 'reactionUsed'] as const;
 const SETTABLE = new Set<string>([...VITAL_KEYS, ...TOKEN_KEYS, ...MONSTER_KEYS, ...TURN_KEYS, 'initiative']);
 
@@ -1324,6 +1324,8 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
     if (has('ac') && !num(set.ac, 0)) fail('invalid', 'ac must be ≥ 0');
     if (has('maxHp') && !num(set.maxHp, 1)) fail('invalid', 'maxHp must be ≥ 1');
     if (has('speedFt') && !num(set.speedFt, 0)) fail('invalid', 'speed must be ≥ 0');
+    if (has('controller') && set.controller !== null && (typeof set.controller !== 'string' || !/^[\w-]{1,64}$/.test(set.controller)))
+      fail('invalid', 'controller is a player, or null for the GM');
   }
   if (has('initiative') || TURN_KEYS.some(has)) {
     if (!who.inCombat) fail('wrong_mode', `${who.name} is not in combat`);

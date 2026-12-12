@@ -8,6 +8,7 @@ import {
   replayScene,
   scriptedRng,
   type Attack,
+  type SceneIntent,
   type SceneLogEvent,
   type World,
   weapon,
@@ -495,6 +496,23 @@ describe('GM edits', () => {
     expect(t.refuse({ type: 'gm.set', targetId: 'g', set: { hp: 1 } }, ana)).toBe('forbidden');
     expect(t.refuse({ type: 'gm.set', targetId: 'g', set: { wings: 2 } as never })).toBe('invalid');
     expect(t.refuse({ type: 'gm.set', targetId: 'g', set: { hp: 99 } })).toBe('invalid');
+  });
+
+  it('hands a monster to a player (a summons, a hireling) and takes it back', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1);
+    t.monster(goblin('hound'), 5, 3, { side: 'party' });
+    const walk = { type: 'move', creatureId: 'hound', path: [sq(6, 3)] } as SceneIntent;
+    expect(t.refuse(walk, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'gm.set', targetId: 'hound', set: { controller: 'u-ana' } }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'gm.set', targetId: 'hound', set: { controller: 'not a user!' } })).toBe('invalid');
+    expect(t.refuse({ type: 'gm.set', targetId: 'ana', set: { controller: 'u-bo' } })).toBe('invalid'); /* a character is its owner's */
+    const e = t.do({ type: 'gm.set', targetId: 'hound', set: { controller: 'u-ana' } });
+    expect(ev(e, 'monster.set')).toMatchObject({ before: { controller: null }, after: { controller: 'u-ana' } });
+    t.do(walk, [], ana);
+    expect(t.c('hound').controller).toBe('u-ana');
+    t.do({ type: 'gm.set', targetId: 'hound', set: { controller: null } });
+    expect(t.refuse({ type: 'move', creatureId: 'hound', path: [sq(7, 3)] }, ana)).toBe('forbidden');
   });
 
   it('a new initiative re-sorts the order without changing whose turn it is', () => {
