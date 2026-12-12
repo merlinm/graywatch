@@ -437,6 +437,24 @@ export function Board(props: BoardProps) {
   const warn = drag ? (drag.plan?.warn ?? null) : props.warn;
   const pathFrom = drag ? board.creatures[drag.id]?.pos : props.selectedId ? board.creatures[props.selectedId]?.pos : null;
   const c = (v: number) => (v + 0.5) * PX;
+  /*
+   * A hit point bar, three quarters of a token's width, just below it. Bars
+   * sit under the tokens, so a neighbour's token covers the bar reaching
+   * into its space; the selected token's bar is drawn on top.
+   */
+  const barOnTop = (cr: Creature) => cr.id === props.selectedId || cr.id === props.inspectId;
+  const hpBar = (cr: Creature) => {
+    const r = radius(cr);
+    const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    const x = c(cr.pos.x) - 0.75 * r;
+    const y = c(cr.pos.y) + r + 4;
+    return (
+      <g key={`hp-${cr.id}`} opacity={cr.hidden ? 0.45 : 1} pointerEvents="none">
+        <rect x={x} y={y} width={1.5 * r} height={5} rx={1.5} fill="#0008" />
+        <rect x={x} y={y} width={1.5 * r * frac} height={5} rx={1.5} fill={frac > 0.5 ? '#228b22' : '#e8a923'} />
+      </g>
+    );
+  };
   /* The provocation marker sits halfway along the step that leaves the enemy's reach, above the tokens. */
   const swords = (() => {
     if (!warn || !showPath || !pathFrom) return null;
@@ -555,6 +573,10 @@ export function Board(props: BoardProps) {
               </g>
             );
           })}
+          {/* Hit point bars under every token, but the chosen one's. */}
+          {Object.values(board.creatures)
+            .filter((cr) => !barOnTop(cr))
+            .map(hpBar)}
           {Object.values(board.creatures).map((cr) => {
             const r = radius(cr);
             const cx = c(cr.pos.x);
@@ -576,23 +598,8 @@ export function Board(props: BoardProps) {
               </g>
             );
           })}
-          {/*
-           * Hit point bars, three quarters of a token's width and a little below
-           * it: drawn after every token, as the bar reaches past the gap into the
-           * space of a token in the row below.
-           */}
-          {Object.values(board.creatures).map((cr) => {
-            const r = radius(cr);
-            const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
-            const x = c(cr.pos.x) - 0.75 * r;
-            const y = c(cr.pos.y) + r + 8;
-            return (
-              <g key={`hp-${cr.id}`} opacity={cr.hidden ? 0.45 : 1} pointerEvents="none">
-                <rect x={x} y={y} width={1.5 * r} height={5} rx={1.5} fill="#0008" />
-                <rect x={x} y={y} width={1.5 * r * frac} height={5} rx={1.5} fill={frac > 0.5 ? '#3c3' : '#e8a923'} />
-              </g>
-            );
-          })}
+          {/* The chosen token's hit point bar, on top of every token. */}
+          {Object.values(board.creatures).filter(barOnTop).map(hpBar)}
           {/* Names above the tokens, small and whole, drawn after every token so none hides a neighbour's. */}
           {Object.values(board.creatures).map((cr) => {
             const r = radius(cr);
