@@ -880,6 +880,20 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             ))}
           </div>
 
+          {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
+          {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
+            <div className="map-endturn">
+              <button
+                className="primary"
+                disabled={!!scene.pending || scene.prompts.length > 0}
+                title={scene.pending ? 'Waiting for a reaction' : scene.prompts.length ? 'Waiting for a saving throw' : undefined}
+                onClick={() => void submit({ type: 'turn.end', creatureId: activeId })}
+              >
+                {gm && board.creatures[activeId]!.controller !== String(me.accountId) ? `End ${board.creatures[activeId]!.name}'s turn` : 'End turn'}
+              </button>
+            </div>
+          )}
+
           {combat && (
             <div className="initiative" aria-label="Initiative order">
               {combat.turnIndex < 0 && <span className="init-chip active">unseen</span>}

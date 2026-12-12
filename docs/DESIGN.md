@@ -167,6 +167,7 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
 | Late arrivals | — | a creature placed (or `combat.join`ed, or added to the running encounter) mid-fight rolls initiative and slots in without changing whose turn it is; one placed mid-fight also joins the running encounter's roster |
 | Initiative order | — | the GM moves a creature up or down (`combat.reorder`) or gives it a new initiative (`gm.set`), which moves just that creature before the first lower one; whose turn it is stays put. Late arrivals slot in the same way, so a hand-arranged order stays arranged |
 | Leaving | — | `combat.leave` (or removing it from the running encounter) takes a creature out of the order; it stays on the map; the last one left cannot leave (end combat instead) |
+| Ending a turn | — | `turn.end`, by the creature's controller or the GM. The map shows an **End turn** button, bottom centre, to whoever may press it: the owning player sees "End turn", the GM sees "End ‹name›'s turn" on every turn. It is disabled while a reaction or a save is pending |
 | Surprise | — | the GM marks creatures surprised at `combat.start`; they lose their first turn and can't react until it has passed |
 
 ### Reactions

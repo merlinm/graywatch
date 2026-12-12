@@ -349,6 +349,17 @@ button.icon[aria-pressed='true'] {
   flex-wrap: wrap;
   pointer-events: none;
 }
+.map-endturn {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+}
+.map-endturn button {
+  padding: 8px 22px;
+  font-size: 1rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
 .init-chip {
   pointer-events: auto;
   display: inline-flex;
@@ -1592,10 +1603,13 @@ button.token-row .row-sub {
   object-fit: fill;
   pointer-events: none;
 }
+/* Sits above the zoom buttons (36px tall, 10px from the bottom), not on them. */
 .mapview {
   position: absolute;
   right: 10px;
-  bottom: 10px;
+  bottom: 54px;
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
   width: 230px;
   display: flex;
   flex-direction: column;
