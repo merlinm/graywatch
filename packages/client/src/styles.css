@@ -5035,3 +5035,8 @@ table.pointbuy .stepper button {
   opacity: 1;
   cursor: default;
 }
+.counter .counter-n {
+  display: inline-block;
+  min-width: 2.2ch;
+  text-align: right;
+}

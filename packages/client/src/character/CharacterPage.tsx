@@ -1165,7 +1165,9 @@ function ChoiceList({
                   const n = picked.filter((p) => p === o.id).length;
                   return (
                     <span key={o.id} className="counter">
-                      {o.label} <b>{n ? `+${n}` : ''}</b>
+                      {o.label}
+                      {/* A slot of its own, there even when empty, so a pick never shifts these buttons. */}
+                      <b className="counter-n">{n ? `+${n}` : ''}</b>
                       <button
                         aria-label={`Less ${o.label}`}
                         disabled={!n}
