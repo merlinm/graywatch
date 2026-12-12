@@ -94,6 +94,42 @@ describe('deriveSheet', () => {
     expect(dwarf.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'poison' })]);
   });
 
+  it("Graywatch's own backgrounds are well formed, and each finishes a character", () => {
+    const own = SRD_CONTENT.backgrounds.filter((b) => b.id.startsWith('graywatch:background:') && b.id !== 'graywatch:background:custom');
+    expect(own).toHaveLength(12);
+    const ids = (xs: { id: string }[]) => new Set(xs.map((x) => x.id));
+    const items = ids(SRD_CONTENT.items);
+    const tools = ids(SRD_CONTENT.tools);
+    const skills = ids(SRD_CONTENT.skills);
+    for (const b of own) {
+      expect(b.summary).toBeTruthy();
+      for (const i of b.grants.items ?? []) expect(items.has(i.id), `${b.name}: ${i.id}`).toBe(true);
+      for (const t of b.grants.tools ?? []) expect(tools.has(t), `${b.name}: ${t}`).toBe(true);
+      for (const k of b.grants.skills ?? []) expect(skills.has(k), `${b.name}: ${k}`).toBe(true);
+      const build = { ...dwarfFighter(), background: b.id, choices: { ...dwarfFighter().choices } };
+      delete build.choices['background/languages'];
+      /* The fighter's two skills, around the background's own. */
+      const classSkills = deriveSheet(build).choices.find((c) => c.id === 'class/skills')!;
+      build.choices['class/skills'] = classSkills.options
+        .map((o) => o.id)
+        .filter((o) => !(b.grants.skills ?? []).includes(o))
+        .slice(0, 2);
+      build.choices['race/tool'] = [['smiths-tools', 'brewers-supplies'].find((t) => !(b.grants.tools ?? []).includes(t))!];
+      let r = deriveSheet(build);
+      for (const c of r.choices.filter((c) => c.id.startsWith('background/'))) {
+        const held = new Set([...r.sheet.languages, ...r.sheet.tools]);
+        build.choices[c.id] = c.options
+          .map((o) => o.id)
+          .filter((o) => !held.has(o))
+          .slice(0, c.count);
+      }
+      r = deriveSheet(build);
+      expect(r.errors, b.name).toEqual([]);
+      expect(r.complete, b.name).toBe(true);
+      expect(r.sheet.backgroundName).toBe(b.name);
+    }
+  });
+
   it('derives a hill dwarf fighter', () => {
     const r = deriveSheet(dwarfFighter());
     expect(r.errors).toEqual([]);

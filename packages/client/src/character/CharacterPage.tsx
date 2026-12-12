@@ -24,6 +24,7 @@ import {
   spellEntry,
   SRD_CONTENT,
   type Ability,
+  type BackgroundDef,
   type CharacterBuild,
   type CharacterIntent,
   type CharacterSheet,
@@ -149,6 +150,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const cls = SRD_CONTENT.classes.find((c) => c.id === build.classId);
   const [classPreview, setClassPreview] = useState<string | null>(null);
   const [racePreview, setRacePreview] = useState<string | null>(null);
+  const [bgPreview, setBgPreview] = useState<string | null>(null);
   const open = (prefixes: string[]) => derived.pending.filter((p) => prefixes.some((x) => p.id.startsWith(x))).length;
   const finish = async () => {
     if (!(await save())) return;
@@ -335,11 +337,20 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                 <h3>Background</h3>
                 <TileGrid
                   label="Background"
-                  tiles={BACKGROUNDS.map((b) => ({ id: b.id, label: b.name }))}
+                  size="small"
+                  tiles={BACKGROUNDS.map((b) => ({
+                    id: b.id,
+                    label: b.name,
+                    ...(b.source === 'graywatch' ? { tag: 'Graywatch original' } : {}),
+                  }))}
                   value={build.background}
                   onPick={(id) => change((b) => ({ ...dropChoices(b, 'background/'), background: id }))}
+                  onPreview={setBgPreview}
                 />
-                <p className="muted small">The SRD has one background. Anything else about where your character comes from goes in the backstory.</p>
+                {(() => {
+                  const shown = BACKGROUNDS.find((b) => b.id === (bgPreview ?? build.background));
+                  return shown ? <BackgroundCallout bg={shown} preview={!!bgPreview && bgPreview !== build.background} /> : null;
+                })()}
               </>
             )}
 
@@ -970,6 +981,44 @@ export function AbilityTable({
         })}
       </tbody>
     </table>
+  );
+}
+
+/** A background as a player would weigh it: who they were, what it teaches, what it brings. */
+function BackgroundCallout({ bg, preview }: { bg: BackgroundDef; preview: boolean }) {
+  const g = bg.grants;
+  const nameOfItem = (id: string) => SRD_CONTENT.items.find((i) => i.id === id)?.name ?? id.split(':').pop()!;
+  const label = (id: string) => [...SRD_CONTENT.skills, ...SRD_CONTENT.tools, ...SRD_CONTENT.languages].find((x) => x.id === id)?.name ?? id.replace(/-/g, ' ');
+  const gp = g.items?.find((i) => i.id === 'srd51:item:gp')?.qty ?? 0;
+  const gear = (g.items ?? []).filter((i) => i.id !== 'srd51:item:gp').map((i) => `${nameOfItem(i.id)}${i.qty && i.qty > 1 ? ` ×${i.qty}` : ''}`);
+  const feature = g.features?.[0];
+  return (
+    <div className={`class-callout ${preview ? 'preview' : ''}`} aria-live="polite">
+      <div className="callout-head">
+        <div>
+          <b>{bg.name}</b>
+          {bg.summary && <span className="muted"> {bg.summary}</span>}
+        </div>
+      </div>
+      <dl className="callout-facts">
+        <dt>Skills</dt>
+        <dd>{(g.skills ?? []).map(label).join(', ')}</dd>
+        {(g.tools?.length || bg.choices.length > 0) && (
+          <>
+            <dt>Also</dt>
+            <dd>{[...(g.tools ?? []).map(label), ...bg.choices.map((c) => c.label.toLowerCase())].join(', ')}</dd>
+          </>
+        )}
+        {feature && (
+          <>
+            <dt>{feature.name}</dt>
+            <dd>{feature.summary}</dd>
+          </>
+        )}
+        <dt>Starts with</dt>
+        <dd>{[...gear, `${gp} gp`].join(', ')}</dd>
+      </dl>
+    </div>
   );
 }
 

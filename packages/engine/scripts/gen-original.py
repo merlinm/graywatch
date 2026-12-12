@@ -572,7 +572,74 @@ gfeat('mending-hands', 'Mending Hands', 'Your healing magic runs deeper: spells 
 for f in FEATS:
     for x in f['grants']['features']: x['data'].pop('note', None)
 
+# ------------------------------------------------------------------ backgrounds
+# Where a character comes from, in a medieval world. The feature is a story hook the table plays out.
+BACKGROUNDS = []
+INSTRUMENTS = ['lute', 'flute', 'drum', 'bagpipes', 'dulcimer', 'lyre', 'horn', 'pan-flute', 'shawm', 'viol']
+GAMES = ['dice-set', 'playing-card-set']
+ARTISAN = ['brewers-supplies', 'carpenters-tools', 'cobblers-tools', 'cooks-utensils', 'glassblowers-tools', 'jewelers-tools', 'leatherworkers-tools',
+           'masons-tools', 'potters-tools', 'smiths-tools', 'weavers-tools', 'woodcarvers-tools']
+def I(id, qty=None): return {'id': f'srd51:item:{id}', **({'qty': qty} if qty else {})}
+def bg(id, name, summary, skills, feature, feature_text, items, gp, *, tools=None, choices=()):
+    g = {'skills': skills}
+    if tools: g['tools'] = tools
+    g['items'] = [*items, I('pouch'), I('gp', gp)]
+    g['features'] = [feat(id + '-feature', feature, feature_text, auto=False)]
+    BACKGROUNDS.append({'id': f'graywatch:background:{id}', 'name': name, 'source': 'graywatch', 'summary': summary, 'grants': g, 'choices': list(choices)})
+def pick(id, label, kind, frm, count=1): return {'id': id, 'label': label, 'kind': kind, 'count': count, 'from': frm}
+
+bg('noble', 'Noble', 'Born to a hall and a coat of arms, raised on etiquette, lineage and the quiet weight of expectation.',
+   ['history', 'persuasion'], 'Name That Opens Doors',
+   'Minor lords and their stewards will receive you, and a letter under your seal reaches people who would ignore a commoner.',
+   [I('clothes-fine'), I('signet-ring')], 25, choices=[pick('game', 'One gaming set', 'tool', GAMES), pick('language', 'One language', 'language', 'any')])
+bg('sage', 'Sage', 'Years among dusty folios and candle smoke; you know a little about a great deal, and where to find the rest.',
+   ['arcana', 'history'], 'Where Knowledge Lies',
+   'When you do not know something, you usually know which library, archive or learned recluse does, and how to get a hearing.',
+   [I('book'), I('ink-1-ounce-bottle'), I('ink-pen'), I('common-clothes')], 10, choices=[pick('languages', 'Two languages', 'language', 'any', 2)])
+bg('vagabond', 'Vagabond', 'No hearth, no lord, no fixed road: you have slept in hedgerows and haylofts from one end of the realm to the other.',
+   ['survival', 'sleight-of-hand'], 'Roadside Fellowship',
+   'Tinkers, drovers and other wanderers share their fire and their news with you, and you know which barns and bridges are safe to sleep under.',
+   [I('clothes-travelers'), I('bedroll'), I('tinderbox')], 5, choices=[pick('game', 'One gaming set', 'tool', GAMES)])
+bg('man-at-arms', 'Man-at-Arms', "You served in a lord's levy or a castle garrison, learning drill, the pike wall and how to sleep in the rain.",
+   ['athletics', 'intimidation'], 'Old Comrades',
+   "Garrison soldiers recognise one of their own: they will share a meal, a bunk and barracks gossip, and may look the other way on small matters.",
+   [I('common-clothes'), I('whetstone')], 10, choices=[pick('game', 'One gaming set', 'tool', GAMES)])
+bg('hedge-healer', 'Hedge Healer', 'The village came to your door with fevers, broken bones and bad births; you answered with herbs, hot water and nerve.',
+   ['medicine', 'nature'], "Village Trust",
+   'Common folk trust you with their sick and their secrets: in any village you can find a bed, and learn who is ailing and why.',
+   [I('healers-kit'), I('common-clothes')], 8, tools=['herbalism-kit'])
+bg('journeyman', 'Guild Journeyman', 'You served your years as an apprentice and carry your master\'s mark; now you travel to learn the craft in other towns.',
+   ['insight', 'persuasion'], 'Brothers of the Craft',
+   'Guildhalls of your craft give you lodging and a fair hearing, and their members will vouch for you before the town watch or a magistrate.',
+   [I('clothes-travelers')], 15, choices=[pick('craft', 'Your craft', 'tool', ARTISAN), pick('language', 'One language', 'language', 'any')])
+bg('minstrel', 'Minstrel', 'Ballads of old kings, bawdy tavern songs and news set to verse: you sing for your supper from castle to crossroads.',
+   ['performance', 'persuasion'], 'A Song for Supper',
+   'Inns and halls give you room and board in return for an evening\'s music, and a good song wins you a word with whoever is listening.',
+   [I('clothes-costume'), I('lute')], 10, choices=[pick('instrument', 'One musical instrument', 'tool', INSTRUMENTS)])
+bg('pilgrim', 'Pilgrim', 'You have walked the long roads between holy places, carrying a vow, a staff and very little else.',
+   ['religion', 'survival'], "Pilgrim's Road",
+   'Shrines, abbeys and hostels along the pilgrim roads give you shelter and plain food, and other pilgrims share what they have seen.',
+   [I('robes'), I('waterskin'), I('holy-symbol-amulet')], 5, choices=[pick('language', 'One language', 'language', 'any')])
+bg('poacher', 'Poacher', "The lord's deer were never yours to take, but your family ate all the same; you know the woods better than his foresters.",
+   ['stealth', 'survival'], 'Hidden Ways',
+   "You can find the deer paths and hidden tracks through any forest or private chase, and know how wardens and foresters keep their rounds.",
+   [I('hunting-trap'), I('clothes-travelers')], 5, tools=['leatherworkers-tools'])
+bg('squire', 'Squire', "You polished a knight's armour, groomed the warhorses and held the lance; now you are ready for spurs of your own.",
+   ['animal-handling', 'athletics'], "In a Knight's Service",
+   "Knights and their households treat you as one of the order's own: you can find stabling, a farrier and a fair welcome at any manor that keeps them.",
+   [I('common-clothes'), I('whetstone')], 10, tools=['smiths-tools'])
+bg('cutpurse', 'Cutpurse', 'Crowded fairs and market squares were your living: a quick knife, a quicker smile, and an exit down the nearest alley.',
+   ['sleight-of-hand', 'stealth'], 'Friends in Low Places',
+   'In any town you can find a fence for stolen goods, a back room to hide in, and someone who knows which guards take a bribe.',
+   [I('thieves-tools'), I('common-clothes')], 10, tools=['thieves-tools'])
+bg('scribe', 'Chancery Scribe', 'You copied charters, writs and tax rolls in a lord\'s chancery, and learned how power really moves: on parchment.',
+   ['investigation', 'history'], 'The Paper Trail',
+   'You can find your way through any court\'s records, deeds and registers, and clerks will help a fellow scribe find what is filed there.',
+   [I('ink-1-ounce-bottle'), I('ink-pen'), I('parchment-one-sheet', 10), I('sealing-wax'), I('common-clothes')], 10,
+   tools=['calligraphers-supplies'], choices=[pick('language', 'One language', 'language', 'any')])
+
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)
+fmt.write(f'{ROOT}/original/backgrounds.json', BACKGROUNDS)
 fmt.write(f'{ROOT}/original/feats.json', FEATS)
 fmt.write(f'{ROOT}/original/subclasses.json', SUBCLASSES)
 fmt.write(f'{ROOT}/original/subraces.json', SUBRACES)
@@ -675,6 +742,13 @@ for rid, subs in SUBRACES.items():
             bits.append('*Instead of:* ' + ', '.join([*r.get('features', []), *(f'{t} resistance' for t in r.get('resist', [])), *(f'the {c} choice' for c in r.get('choices', []))]) + '.')
         lines.append(f"- **{x['name']}** — _{x['summary']}_ " + ' '.join(bits))
     lines.append('')
+lines += ['## Backgrounds', '', 'Medieval walks of life beside the SRD\'s Acolyte. Each feature is a story hook, with the GM.', '']
+SKILL = lambda x: x.replace('-', ' ')
+for b in BACKGROUNDS:
+    g = b['grants']; f = g['features'][0]
+    extra = [*(t.replace('-', ' ') for t in g.get('tools', [])), *(c['label'].lower() for c in b['choices'])]
+    lines.append(f"- **{b['name']}** — _{b['summary']}_ Skills: {', '.join(SKILL(x) for x in g['skills'])}" + (f"; also {', '.join(extra)}" if extra else '') + f". **{f['name']}**: {f['summary']}")
+lines.append('')
 lines += ['## Feats', '', 'Taken in place of an ability score improvement, beside the SRD\'s Grappler. Every one is played by the engine.', '']
 for f in FEATS: lines.append(f"- **{f['name']}** — {f['summary']}")
 lines.append('')

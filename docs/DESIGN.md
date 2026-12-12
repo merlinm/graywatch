@@ -484,6 +484,11 @@ item's rarity, or `none`). The item search filters by source and rarity.
   curse), which may pass 20. Point buy starts every score at 8; there is no
   other method yet. A finished character's editor shows the same table, its
   adjustments saved through `character.edit`.
+- **Backgrounds**: the SRD's Acolyte, then twelve of Graywatch's own
+  (`content/original/backgrounds.json`, source `graywatch`), medieval walks of
+  life in our own words: skills, a tool or language pick, starting gear, and a
+  feature that is a story hook for the GM. The builder shows each as a tile and
+  a write-up of the one chosen or pointed at.
 - **Changing an improvement at any time**: the choice is marked `asi`, and
   `character.rechoose {path, choices}` replaces the pick at that path and
   every pick under it, for an active character's owner; nothing else in the

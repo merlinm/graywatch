@@ -4,6 +4,7 @@ import classLevelsJson from './content/srd51/class-levels.json';
 import classesJson from './content/srd51/classes.json';
 import featsJson from './content/srd51/feats.json';
 import originalFeatsJson from './content/original/feats.json';
+import originalBackgroundsJson from './content/original/backgrounds.json';
 import itemsJson from './content/srd51/items.json';
 import magicItemsJson from './content/srd51/magic-items.json';
 import originalItemsJson from './content/original/items.json';
@@ -247,6 +248,8 @@ export interface BackgroundDef {
   id: string;
   name: string;
   source: string;
+  /** Who such a character was, in a line. */
+  summary?: string;
   grants: Grants;
   choices: ChoiceDef[];
 }
@@ -399,7 +402,8 @@ export const SRD_CONTENT: Content = {
       'original',
     ),
   ),
-  backgrounds: backgroundsJson as BackgroundDef[],
+  /* The SRD's Acolyte and the custom background, then Graywatch's own. */
+  backgrounds: [...(backgroundsJson as BackgroundDef[]), ...(originalBackgroundsJson as BackgroundDef[])],
   armor: fromSource('srd51', armorJson as ArmorDef[]),
   weapons: WEAPONS,
   /* Each source's items, magic items listed after the gear. */

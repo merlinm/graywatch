@@ -1,0 +1,295 @@
+[
+  {
+    "id": "graywatch:background:noble",
+    "name": "Noble",
+    "source": "graywatch",
+    "summary": "Born to a hall and a coat of arms, raised on etiquette, lineage and the quiet weight of expectation.",
+    "grants": {
+      "skills": ["history", "persuasion"],
+      "items": [{"id": "srd51:item:clothes-fine"}, {"id": "srd51:item:signet-ring"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 25}],
+      "features": [
+        {
+          "id": "noble-feature",
+          "name": "Name That Opens Doors",
+          "summary": "Minor lords and their stewards will receive you, and a letter under your seal reaches people who would ignore a commoner.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {"id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"]},
+      {"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}
+    ]
+  },
+  {
+    "id": "graywatch:background:sage",
+    "name": "Sage",
+    "source": "graywatch",
+    "summary": "Years among dusty folios and candle smoke; you know a little about a great deal, and where to find the rest.",
+    "grants": {
+      "skills": ["arcana", "history"],
+      "items": [
+        {"id": "srd51:item:book"},
+        {"id": "srd51:item:ink-1-ounce-bottle"},
+        {"id": "srd51:item:ink-pen"},
+        {"id": "srd51:item:common-clothes"},
+        {"id": "srd51:item:pouch"},
+        {"id": "srd51:item:gp", "qty": 10}
+      ],
+      "features": [
+        {
+          "id": "sage-feature",
+          "name": "Where Knowledge Lies",
+          "summary": "When you do not know something, you usually know which library, archive or learned recluse does, and how to get a hearing.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [{"id": "languages", "label": "Two languages", "kind": "language", "count": 2, "from": "any"}]
+  },
+  {
+    "id": "graywatch:background:vagabond",
+    "name": "Vagabond",
+    "source": "graywatch",
+    "summary": "No hearth, no lord, no fixed road: you have slept in hedgerows and haylofts from one end of the realm to the other.",
+    "grants": {
+      "skills": ["survival", "sleight-of-hand"],
+      "items": [
+        {"id": "srd51:item:clothes-travelers"},
+        {"id": "srd51:item:bedroll"},
+        {"id": "srd51:item:tinderbox"},
+        {"id": "srd51:item:pouch"},
+        {"id": "srd51:item:gp", "qty": 5}
+      ],
+      "features": [
+        {
+          "id": "vagabond-feature",
+          "name": "Roadside Fellowship",
+          "summary": "Tinkers, drovers and other wanderers share their fire and their news with you, and you know which barns and bridges are safe to sleep under.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [{"id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"]}]
+  },
+  {
+    "id": "graywatch:background:man-at-arms",
+    "name": "Man-at-Arms",
+    "source": "graywatch",
+    "summary": "You served in a lord's levy or a castle garrison, learning drill, the pike wall and how to sleep in the rain.",
+    "grants": {
+      "skills": ["athletics", "intimidation"],
+      "items": [{"id": "srd51:item:common-clothes"}, {"id": "srd51:item:whetstone"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "features": [
+        {
+          "id": "man-at-arms-feature",
+          "name": "Old Comrades",
+          "summary": "Garrison soldiers recognise one of their own: they will share a meal, a bunk and barracks gossip, and may look the other way on small matters.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [{"id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"]}]
+  },
+  {
+    "id": "graywatch:background:hedge-healer",
+    "name": "Hedge Healer",
+    "source": "graywatch",
+    "summary": "The village came to your door with fevers, broken bones and bad births; you answered with herbs, hot water and nerve.",
+    "grants": {
+      "skills": ["medicine", "nature"],
+      "tools": ["herbalism-kit"],
+      "items": [{"id": "srd51:item:healers-kit"}, {"id": "srd51:item:common-clothes"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 8}],
+      "features": [
+        {
+          "id": "hedge-healer-feature",
+          "name": "Village Trust",
+          "summary": "Common folk trust you with their sick and their secrets: in any village you can find a bed, and learn who is ailing and why.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": []
+  },
+  {
+    "id": "graywatch:background:journeyman",
+    "name": "Guild Journeyman",
+    "source": "graywatch",
+    "summary": "You served your years as an apprentice and carry your master's mark; now you travel to learn the craft in other towns.",
+    "grants": {
+      "skills": ["insight", "persuasion"],
+      "items": [{"id": "srd51:item:clothes-travelers"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 15}],
+      "features": [
+        {
+          "id": "journeyman-feature",
+          "name": "Brothers of the Craft",
+          "summary": "Guildhalls of your craft give you lodging and a fair hearing, and their members will vouch for you before the town watch or a magistrate.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "craft",
+        "label": "Your craft",
+        "kind": "tool",
+        "count": 1,
+        "from": [
+          "brewers-supplies",
+          "carpenters-tools",
+          "cobblers-tools",
+          "cooks-utensils",
+          "glassblowers-tools",
+          "jewelers-tools",
+          "leatherworkers-tools",
+          "masons-tools",
+          "potters-tools",
+          "smiths-tools",
+          "weavers-tools",
+          "woodcarvers-tools"
+        ]
+      },
+      {"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}
+    ]
+  },
+  {
+    "id": "graywatch:background:minstrel",
+    "name": "Minstrel",
+    "source": "graywatch",
+    "summary": "Ballads of old kings, bawdy tavern songs and news set to verse: you sing for your supper from castle to crossroads.",
+    "grants": {
+      "skills": ["performance", "persuasion"],
+      "items": [{"id": "srd51:item:clothes-costume"}, {"id": "srd51:item:lute"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "features": [
+        {
+          "id": "minstrel-feature",
+          "name": "A Song for Supper",
+          "summary": "Inns and halls give you room and board in return for an evening's music, and a good song wins you a word with whoever is listening.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "instrument",
+        "label": "One musical instrument",
+        "kind": "tool",
+        "count": 1,
+        "from": ["lute", "flute", "drum", "bagpipes", "dulcimer", "lyre", "horn", "pan-flute", "shawm", "viol"]
+      }
+    ]
+  },
+  {
+    "id": "graywatch:background:pilgrim",
+    "name": "Pilgrim",
+    "source": "graywatch",
+    "summary": "You have walked the long roads between holy places, carrying a vow, a staff and very little else.",
+    "grants": {
+      "skills": ["religion", "survival"],
+      "items": [
+        {"id": "srd51:item:robes"},
+        {"id": "srd51:item:waterskin"},
+        {"id": "srd51:item:holy-symbol-amulet"},
+        {"id": "srd51:item:pouch"},
+        {"id": "srd51:item:gp", "qty": 5}
+      ],
+      "features": [
+        {
+          "id": "pilgrim-feature",
+          "name": "Pilgrim's Road",
+          "summary": "Shrines, abbeys and hostels along the pilgrim roads give you shelter and plain food, and other pilgrims share what they have seen.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [{"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}]
+  },
+  {
+    "id": "graywatch:background:poacher",
+    "name": "Poacher",
+    "source": "graywatch",
+    "summary": "The lord's deer were never yours to take, but your family ate all the same; you know the woods better than his foresters.",
+    "grants": {
+      "skills": ["stealth", "survival"],
+      "tools": ["leatherworkers-tools"],
+      "items": [{"id": "srd51:item:hunting-trap"}, {"id": "srd51:item:clothes-travelers"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 5}],
+      "features": [
+        {
+          "id": "poacher-feature",
+          "name": "Hidden Ways",
+          "summary": "You can find the deer paths and hidden tracks through any forest or private chase, and know how wardens and foresters keep their rounds.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": []
+  },
+  {
+    "id": "graywatch:background:squire",
+    "name": "Squire",
+    "source": "graywatch",
+    "summary": "You polished a knight's armour, groomed the warhorses and held the lance; now you are ready for spurs of your own.",
+    "grants": {
+      "skills": ["animal-handling", "athletics"],
+      "tools": ["smiths-tools"],
+      "items": [{"id": "srd51:item:common-clothes"}, {"id": "srd51:item:whetstone"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "features": [
+        {
+          "id": "squire-feature",
+          "name": "In a Knight's Service",
+          "summary": "Knights and their households treat you as one of the order's own: you can find stabling, a farrier and a fair welcome at any manor that keeps them.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": []
+  },
+  {
+    "id": "graywatch:background:cutpurse",
+    "name": "Cutpurse",
+    "source": "graywatch",
+    "summary": "Crowded fairs and market squares were your living: a quick knife, a quicker smile, and an exit down the nearest alley.",
+    "grants": {
+      "skills": ["sleight-of-hand", "stealth"],
+      "tools": ["thieves-tools"],
+      "items": [{"id": "srd51:item:thieves-tools"}, {"id": "srd51:item:common-clothes"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "features": [
+        {
+          "id": "cutpurse-feature",
+          "name": "Friends in Low Places",
+          "summary": "In any town you can find a fence for stolen goods, a back room to hide in, and someone who knows which guards take a bribe.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": []
+  },
+  {
+    "id": "graywatch:background:scribe",
+    "name": "Chancery Scribe",
+    "source": "graywatch",
+    "summary": "You copied charters, writs and tax rolls in a lord's chancery, and learned how power really moves: on parchment.",
+    "grants": {
+      "skills": ["investigation", "history"],
+      "tools": ["calligraphers-supplies"],
+      "items": [
+        {"id": "srd51:item:ink-1-ounce-bottle"},
+        {"id": "srd51:item:ink-pen"},
+        {"id": "srd51:item:parchment-one-sheet", "qty": 10},
+        {"id": "srd51:item:sealing-wax"},
+        {"id": "srd51:item:common-clothes"},
+        {"id": "srd51:item:pouch"},
+        {"id": "srd51:item:gp", "qty": 10}
+      ],
+      "features": [
+        {
+          "id": "scribe-feature",
+          "name": "The Paper Trail",
+          "summary": "You can find your way through any court's records, deeds and registers, and clerks will help a fellow scribe find what is filed there.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [{"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}]
+  }
+]
