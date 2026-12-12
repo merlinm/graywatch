@@ -17,8 +17,9 @@ WebP and keeps only that. Map pictures: `map-<name>.webp`, any shape, 64 px to a
 
 ## Credits
 
-- `map-crypt-hall.webp`, `map-flooded-ossuary.webp`: Graywatch's own,
-  painted from the demo maps' terrain by `packages/server/scripts/paint-maps.ts`.
+- `map-crypt-hall.webp`, `map-flooded-ossuary.webp`, `map-millbrook.webp`:
+  Graywatch's own, painted from the demo maps' terrain by
+  `packages/server/scripts/paint-maps.ts` (the village by `paint-village.ts`).
 - `goblin.svg`, `wolf.svg`, `skeleton.svg`, `zombie.svg`, `ogre.svg`,
   `acolyte.svg`, `mage.svg`, `bandit.svg`, `guard.svg`, `cultist.svg`,
   `thug.svg`, `veteran.svg`, `orc.svg`, `kobold.svg`, `gnoll.svg`,

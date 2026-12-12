@@ -21,7 +21,8 @@ import {
   submitSceneIntent,
   type Actor,
 } from './store';
-import { CRYPT, OSSUARY, type DemoMap } from './demoMaps';
+import { CRYPT, OSSUARY } from './demoMaps';
+import { buildVillage, VILLAGE } from './village';
 
 const DEMO_CAMPAIGN = 'The Sunken Crypt';
 const sq = (x: number, y: number) => ({ x: 5 * x + 2, y: 5 * y + 2 });
@@ -33,9 +34,9 @@ const ok = (r: { ok: boolean; code?: string; message?: string }, what: string) =
 };
 
 /* Each demo map's encounter: every monster on it, and all the players. */
-const ENCOUNTER: Record<string, string> = { [CRYPT.name]: 'Crypt ambush', [OSSUARY.name]: 'The restless dead' };
+const ENCOUNTER: Record<string, string> = { [CRYPT.name]: 'Crypt ambush', [OSSUARY.name]: 'The restless dead', [VILLAGE.name]: 'Bandits at the ford' };
 
-async function addEncounter(pool: pg.Pool, campaignId: number, sceneId: number, map: DemoMap, actor: () => Actor) {
+async function addEncounter(pool: pg.Pool, campaignId: number, sceneId: number, map: { name: string }, actor: () => Actor) {
   const state = (await loadScene(pool, campaignId, sceneId))!;
   const monsters = state.tokenOrder.filter((id) => state.tokens[id]?.kind === 'monster');
   const intent: SceneIntent = { type: 'encounter.create', name: ENCOUNTER[map.name]!, monsters };
@@ -60,6 +61,23 @@ async function addOssuary(pool: pg.Pool, campaignId: number, actor: () => Actor)
   ];
   for (const intent of undead) ok(await submitSceneIntent(pool, { ...actor(), campaignId, sceneId, intent }), intent.type);
   await addEncounter(pool, campaignId, sceneId, OSSUARY, actor);
+}
+
+/* The third map: the village of Millbrook, bandits come over the ford. */
+async function addVillage(pool: pg.Pool, campaignId: number, actor: () => Actor) {
+  const village = buildVillage();
+  const { sceneId } = await createScene(pool, { campaignId, ...actor(), name: VILLAGE.name, map: village.map, background: `builtin/${VILLAGE.picture}` });
+  const steps: SceneIntent[] = [
+    ...village.heights.map((h): SceneIntent => ({ type: 'scene.height', ...h })),
+    { type: 'token.place', art: artOf('bandit'), monster: mob('bandit', 'b1'), pos: { x: 97, y: 143 } },
+    { type: 'token.place', art: artOf('bandit'), monster: mob('bandit', 'b2'), pos: { x: 104, y: 137 } },
+    { type: 'token.place', art: artOf('bandit'), monster: mob('bandit', 'b3'), pos: { x: 88, y: 100 } },
+    { type: 'token.place', art: artOf('bandit'), monster: mob('bandit', 'b4'), pos: { x: 110, y: 120 } },
+    { type: 'token.place', art: artOf('thug'), monster: mob('thug', 'boss', 'Bandit leader'), pos: { x: 100, y: 104 } },
+    { type: 'token.place', art: artOf('bandit'), monster: mob('bandit', 'b5', 'Bandit lookout'), pos: { x: 50, y: 135 }, hidden: true },
+  ];
+  for (const intent of steps) ok(await submitSceneIntent(pool, { ...actor(), campaignId, sceneId, intent }), intent.type);
+  await addEncounter(pool, campaignId, sceneId, VILLAGE, actor);
 }
 
 /**
@@ -127,11 +145,12 @@ export async function topUpDemo(pool: pg.Pool): Promise<string[]> {
     changed.push(`added ${name}`);
   }
 
-  for (const map of [CRYPT, OSSUARY]) {
+  for (const map of [CRYPT, OSSUARY, VILLAGE]) {
     const scene = scenes.find((s) => s.name === map.name);
     if (!scene) {
-      if (map === OSSUARY) {
-        await addOssuary(pool, campaignId, await gm());
+      const add = map === OSSUARY ? addOssuary : map === VILLAGE ? addVillage : null;
+      if (add) {
+        await add(pool, campaignId, await gm());
         changed.push(`added ${map.name}`);
       }
       continue;
@@ -540,5 +559,6 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   await addEncounter(pool, campaignId, sceneId, CRYPT, gm.actor);
 
   await addOssuary(pool, campaignId, gm.actor);
+  await addVillage(pool, campaignId, gm.actor);
   return true;
 }

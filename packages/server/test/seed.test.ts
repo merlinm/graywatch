@@ -1,9 +1,10 @@
 /* The demo seed, and bringing a demo seeded before the second map up to date. */
 
-import { mapFromRows } from '@graywatch/engine';
+import { heightAt, laddersList, mapFromRows } from '@graywatch/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CRYPT, OSSUARY } from '../src/demoMaps';
 import { seedDemo, topUpDemo } from '../src/seed';
+import { VILLAGE } from '../src/village';
 import { createAccount, createCampaign, createScene, loadScene, openSession, submitSceneIntent } from '../src/store';
 import { newPool, resetDb } from './db';
 
@@ -23,10 +24,11 @@ describe('demo seed', () => {
     await createScene(pool, { accountId, sessionId, intentNo: 1, campaignId, name: CRYPT.name, map: mapFromRows(CRYPT.rows, { scale: 5 }) });
 
     expect(await seedDemo(pool)).toBe(false);
-    expect(await topUpDemo(pool)).toEqual([`picture for ${CRYPT.name}`, `encounter for ${CRYPT.name}`, `added ${OSSUARY.name}`]);
+    expect(await topUpDemo(pool)).toEqual([`picture for ${CRYPT.name}`, `encounter for ${CRYPT.name}`, `added ${OSSUARY.name}`, `added ${VILLAGE.name}`]);
     expect(await maps()).toEqual([
       { name: CRYPT.name, background: `builtin/${CRYPT.picture}` },
       { name: OSSUARY.name, background: `builtin/${OSSUARY.picture}` },
+      { name: VILLAGE.name, background: `builtin/${VILLAGE.picture}` },
     ]);
     expect(await topUpDemo(pool)).toEqual([]);
     /* A deleted encounter is not made again. */
@@ -43,7 +45,7 @@ describe('demo seed', () => {
 
     await resetDb(pool);
     expect(await seedDemo(pool)).toBe(true);
-    expect((await maps()).map((m) => m.background)).toEqual([`builtin/${CRYPT.picture}`, `builtin/${OSSUARY.picture}`]);
+    expect((await maps()).map((m) => m.background)).toEqual([`builtin/${CRYPT.picture}`, `builtin/${OSSUARY.picture}`, `builtin/${VILLAGE.picture}`]);
     /* Each map has one encounter: every monster on it, all the players. */
     for (const { campaign_id, scene_id } of (await pool.query<{ campaign_id: number; scene_id: number }>('SELECT campaign_id, scene_id FROM gw.scene')).rows) {
       const state = (await loadScene(pool, Number(campaign_id), Number(scene_id)))!;
@@ -75,6 +77,20 @@ describe('demo seed', () => {
       'wizard',
     ]);
     expect(party.every((c) => c.scene_id !== null && c.status === 'approved')).toBe(true);
+  });
+
+  it('builds the village: 200 ft square, the brook in a gully forded by two ramps, a ladder from the mill yard', async () => {
+    await seedDemo(pool);
+    const row = (await pool.query<{ campaign_id: number; scene_id: number }>('SELECT campaign_id, scene_id FROM gw.scene WHERE name = $1', [VILLAGE.name]))
+      .rows[0]!;
+    const state = (await loadScene(pool, Number(row.campaign_id), Number(row.scene_id)))!;
+    expect(state.map).toMatchObject({ width: 200, height: 200 });
+    const b = { map: state.map, heights: state.heights };
+    expect(heightAt(b, { x: 100, y: 120 })).toBe('high');
+    expect(heightAt(b, { x: 20, y: 160 })).toBe('low');
+    expect(heightAt(b, { x: 100, y: 152 })).toBe('medium');
+    expect(laddersList({ width: 200, height: 200 }, state.heights)).toHaveLength(1);
+    expect(state.tokenOrder.filter((id) => state.tokens[id]!.kind === 'monster')).toHaveLength(6);
   });
 
   it('tops up a demo seeded before the rest of the party', async () => {

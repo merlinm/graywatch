@@ -659,7 +659,7 @@ WebSocket feed and the built client.
 
 The demo seed (`GRAYWATCH_SEED=1`, only into an empty database) makes a GM,
 two players sharing a level-1 character of every class (two fighters), and
-two maps with encounters, for local testing. An older demo is topped up on
+three maps with encounters, for local testing. An older demo is topped up on
 start with whatever it lacks, the party members included (by name).
 
 ## Client layout
@@ -954,9 +954,12 @@ Settled with the project owner (2026-12-11); colours come later.
   grid shows in all three. With no choice made, a map with a picture opens
   in Overlay and one without in Terrain. The panel folds to one small
   button; that is kept too.
-- **The demo campaign** has two maps with pictures (`src/demoMaps.ts`),
-  each with an encounter of every monster on it and all the players
-  ("Crypt ambush", "The restless dead"). With `GRAYWATCH_SEED=1` a demo
+- **The demo campaign** has three maps with pictures (`src/demoMaps.ts`,
+  `src/village.ts`), each with an encounter of every monster on it and all
+  the players ("Crypt ambush", "The restless dead", "Bandits at the ford").
+  The third, Millbrook village, is 200 ft square: cottages, a chapel, a
+  smithy, an inn and a mill around a cobbled square, and a brook in a gully
+  across the south, forded by two ramps, with a ladder up from the mill. With `GRAYWATCH_SEED=1` a demo
   seeded earlier is topped up on start (missing maps added, missing demo
   pictures set, the encounter added to a demo map that never had one),
   nothing else changed.

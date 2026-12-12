@@ -11,6 +11,8 @@
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { CRYPT, OSSUARY, type DemoMap } from '../src/demoMaps';
+import { VILLAGE } from '../src/village';
+import { paintVillage } from './paint-village';
 
 const PX = 64;
 const OUT = fileURLToPath(new URL('../../client/public/art/', import.meta.url));
@@ -174,6 +176,11 @@ async function main() {
       .toFile(file);
     console.log(`painted ${file}`);
   }
+  const file = OUT + VILLAGE.picture;
+  await sharp(Buffer.from(paintVillage(3000)), { limitInputPixels: false })
+    .webp({ quality: 80 })
+    .toFile(file);
+  console.log(`painted ${file}`);
 }
 
 void main();
