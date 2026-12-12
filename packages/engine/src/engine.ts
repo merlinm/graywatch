@@ -1368,6 +1368,7 @@ const HANDLERS: Handlers = {
   'token.art'(c, i) {
     gmOnly(c);
     const who = view(c, i.tokenId);
+    if (who.kind === 'character') fail('invalid', `${who.name}'s picture belongs to the character: change it there (character.portrait)`);
     const art = artRef(i.art);
     /* All like it: every monster made from the same stat block (the same SRD monster or library entry). */
     const ref = who.kind === 'monster' ? c.w.scene.monsters[who.id]!.sourceRef : null;

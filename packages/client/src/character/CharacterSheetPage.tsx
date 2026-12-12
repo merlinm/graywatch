@@ -20,6 +20,7 @@ import {
   type SpellEntry,
 } from '@graywatch/engine';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
+import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { Pips } from './Pips';
@@ -147,6 +148,12 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
     reload();
   };
   const spend = (resource: ResourceKey, used: number) => act({ type: 'character.resource', resource, used });
+  /* The picture: on the sheet, its edit page and its token on every map. */
+  const setPicture = async (intent: CharacterIntent): Promise<string | null> => {
+    const r = await session.submit(me.accountId, { characterId }, intent);
+    reload();
+    return r.ok ? null : r.message;
+  };
   /* A feature's uses, ticked where the feature is listed as well as under "Features you spend". */
   const UsesOf = ({ f }: { f: CharacterSheet['features'][number] }) =>
     f.uses ? (
@@ -278,12 +285,15 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           {note && <span className="cs-note">{note}</span>}
         </nav>
         <div className="cs-identity">
-          <h1>{sheet.name}</h1>
-          <div className="cs-lineage">
-            Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {nameOf(sheet.classId)}
-            {sheet.subclass && <> ({sheet.subclass})</>}
-            {sheet.backgroundName && <> · {sheet.backgroundName}</>}
-            {details.alignment && <> · {details.alignment}</>}
+          <Portrait characterId={characterId} art={view.state.portrait} name={sheet.name} size={52} submit={setPicture} />
+          <div>
+            <h1>{sheet.name}</h1>
+            <div className="cs-lineage">
+              Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {nameOf(sheet.classId)}
+              {sheet.subclass && <> ({sheet.subclass})</>}
+              {sheet.backgroundName && <> · {sheet.backgroundName}</>}
+              {details.alignment && <> · {details.alignment}</>}
+            </div>
           </div>
         </div>
         <div className="cs-medals">

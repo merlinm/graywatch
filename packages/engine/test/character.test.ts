@@ -640,6 +640,30 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('has a picture of its own, set by the owner or the GM, which its token shows on any map', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.portrait', art: 'p1' });
+    expect(c.s.portrait).toBe('p1');
+    expect(c.do({ type: 'character.portrait', art: 'p1' })).toMatch(/already has that picture/);
+    expect(c.do({ type: 'character.portrait', art: 'c3' })).toMatch(/p<number> or builtin/);
+    expect(c.do({ type: 'character.portrait', art: 'p2' }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    c.s = { ...c.s, campaign: { id: 'camp-1', status: 'approved' } };
+    expect(c.do({ type: 'character.portrait', art: 'p2' }, { actor: { userId: 'u-other' }, campaign: campaign() })).toMatch(/forbidden/);
+    c.do({ type: 'character.portrait', art: 'p2' }, { actor: { userId: 'u-gm' }, campaign: campaign({ actorRole: 'gm' }) });
+    expect(c.s.portrait).toBe('p2');
+
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const t = new Table();
+    t.w.characters['ch-1'] = c.s;
+    t.do({ type: 'token.place', characterId: 'ch-1', pos: sq(2, 1), art: 'builtin/x.webp' });
+    expect(t.c('ch-1').art).toBe('p2');
+    expect(() => t.do({ type: 'token.art', tokenId: 'ch-1', art: 'c1' })).toThrow(/belongs to the character/);
+    t.w.characters['ch-1'] = { ...t.w.characters['ch-1']!, portrait: null };
+    expect(t.c('ch-1').art).toBeNull();
+  });
+
   it('sanitizes drafts sent by clients', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'X' });

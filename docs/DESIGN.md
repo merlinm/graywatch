@@ -647,7 +647,17 @@ Settled with the project owner (2026-12-11); colours come later.
   re-encoded by the server as a 256 px WebP and stored once per campaign
   (by hash), in Postgres for now behind `server/src/assets.ts`, and go with
   the campaign. The GM sets a picture on one token or on all made from the
-  same stat block (`token.art`, `alike`). Without a picture a token is a
+  same stat block (`token.art`, `alike`).
+- **A character's picture is the character's own** (`portrait`: `p<n>`, one
+  of the character's pictures, or `builtin/<file>`). It is stored with the
+  character, not the campaign (`gw.character_asset`, same 256 px WebP), so
+  it goes with it from campaign to campaign; its owner and everyone in its
+  campaign see it, and its owner or the campaign's GM set it
+  (`character.portrait`). It shows on the sheet, the edit page and as the
+  character's token on every map: there is no separate map copy, so
+  changing a character token's picture on the map (GM, or the player on
+  their own token) changes the character's, and `token.art` refuses
+  character tokens. Without a picture a token is a
   coloured disc. Every token's whole name ("Goblin #2") is written small
   above it, outlined so it reads on any map, and drawn over all tokens so
   a neighbour never hides it.

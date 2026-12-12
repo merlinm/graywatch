@@ -30,6 +30,7 @@ import {
   type LevelHp,
 } from '@graywatch/engine';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
+import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
 import { SheetPreview } from './SheetPreview';
 
@@ -164,6 +165,17 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   return (
     <div className="page wide editor">
       <div className="editor-head">
+        <Portrait
+          characterId={view.characterId}
+          art={view.state.portrait}
+          name={build.details.name.trim() || 'New character'}
+          size={64}
+          submit={async (i) => {
+            const e = await submit(i);
+            await reload();
+            return e;
+          }}
+        />
         <h1>{build.details.name.trim() || 'New character'}</h1>
         <span className={`save-state ${saved}`} role="status">
           {saved === 'saved' ? 'Draft saved' : saved === 'saving' ? 'Saving…' : 'Unsaved changes'}
@@ -338,6 +350,17 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   return (
     <div className="page wide editor">
       <div className="editor-head">
+        <Portrait
+          characterId={view.characterId}
+          art={view.state.portrait}
+          name={sheet.name}
+          size={64}
+          submit={async (i) => {
+            const e = await submit(i);
+            await reload();
+            return e;
+          }}
+        />
         <h1>{sheet.name}</h1>
         <span className="muted">
           Level {sheet.level} {nameOf(sheet.race)} {nameOf(sheet.classId)}

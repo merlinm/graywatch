@@ -37,7 +37,19 @@ import {
   submitSceneIntent,
   type StoredEvent,
 } from './store';
-import { campaignAsset, ImageError, MAX_MAP_UPLOAD, MAX_UPLOAD, mapImage, putCampaignAsset, tokenImage, type Image } from './assets';
+import {
+  campaignAsset,
+  characterAsset,
+  characterPictureRole,
+  ImageError,
+  MAX_MAP_UPLOAD,
+  MAX_UPLOAD,
+  mapImage,
+  putCampaignAsset,
+  putCharacterAsset,
+  tokenImage,
+  type Image,
+} from './assets';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
@@ -293,6 +305,20 @@ export function createGateway(opts: GatewayOptions): Gateway {
       return send(res, 200, r);
     }
 
+    /*
+     * A character's pictures: its owner and everyone in its campaign see them;
+     * its owner and its campaign's GM add them (then set one with character.portrait).
+     */
+    if (path[0] === 'characters' && path[2] === 'pictures') {
+      const characterId = posInt(path[1], 'character');
+      const role = await characterPictureRole(pool, characterId, accountId);
+      if (!role) throw new HttpError(404, 'not_found', 'no such character');
+      if (method === 'GET' && path.length === 4) return sendImage(res, await characterAsset(pool, characterId, posInt(path[3], 'picture')));
+      if (method === 'POST' && path.length === 3) {
+        if (role === 'player') throw new HttpError(403, 'forbidden', "only the owner or the GM changes a character's picture");
+        return send(res, 200, { art: `p${await putCharacterAsset(pool, characterId, await readImage(req))}` });
+      }
+    }
     if (method === 'GET' && path[0] === 'characters' && path.length === 2) {
       const v = await characterView(pool, posInt(path[1], 'character'), accountId);
       if (!v) throw new HttpError(404, 'not_found', 'no such character');

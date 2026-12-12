@@ -386,7 +386,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     side: t.side,
     pos: t.pos,
     hidden: t.hidden,
-    art: t.art ?? null,
+    /* A character's token shows the character's own picture, whatever map it is on. */
+    art: (t.kind === 'character' ? w.characters[id]?.portrait : t.art) ?? null,
     inCombat,
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,

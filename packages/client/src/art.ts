@@ -1,8 +1,14 @@
 /* Token and map pictures: where each kind lives, and uploading one. */
 
-/** builtin/<file> ships with the client (public/art); c<n> is one of the campaign's images. */
-export function artUrl(art: string, campaignId: number): string {
-  return art.startsWith('builtin/') ? `/art/${art.slice(8)}` : `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;
+/**
+ * builtin/<file> ships with the client (public/art); c<n> is one of the
+ * campaign's images; p<n> is one of a character's own (its portrait), so
+ * it needs the character's id.
+ */
+export function artUrl(art: string, campaignId: number | null, characterId?: string | number): string {
+  if (art.startsWith('builtin/')) return `/art/${art.slice(8)}`;
+  if (art.startsWith('p')) return `/api/characters/${characterId}/pictures/${art.slice(1)}`;
+  return `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;
 }
 
 /** Sends a picture file; the server answers with its new id. */

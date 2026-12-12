@@ -66,3 +66,20 @@ export async function campaignAsset(db: Db, campaignId: number, assetId: number)
   const r = await db.query<Image>('SELECT mime, bytes, sha256 FROM gw.campaign_asset WHERE campaign_id = $1 AND asset_id = $2', [campaignId, assetId]);
   return r.rows[0] ?? null;
 }
+
+/* A character's own pictures (its portrait), which go with it from campaign to campaign. */
+export async function putCharacterAsset(db: Db, characterId: number, img: Image): Promise<number> {
+  const r = await db.query<{ asset_id: number }>('SELECT asset_id FROM gw.character_asset_put($1, $2, $3, $4)', [characterId, img.mime, img.bytes, img.sha256]);
+  return r.rows[0]!.asset_id;
+}
+
+export async function characterAsset(db: Db, characterId: number, assetId: number): Promise<Image | null> {
+  const r = await db.query<Image>('SELECT mime, bytes, sha256 FROM gw.character_asset WHERE character_id = $1 AND asset_id = $2', [characterId, assetId]);
+  return r.rows[0] ?? null;
+}
+
+/** 'owner', 'gm' or 'player' (a member of a campaign the character is in), or null: may not see its pictures. */
+export async function characterPictureRole(db: Db, characterId: number, accountId: number): Promise<'owner' | 'gm' | 'player' | null> {
+  const r = await db.query<{ role: 'owner' | 'gm' | 'player' | null }>('SELECT gw.character_picture_role($1, $2) AS role', [characterId, accountId]);
+  return r.rows[0]?.role ?? null;
+}

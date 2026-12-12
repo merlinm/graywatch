@@ -387,6 +387,20 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       setError((e as Error).message);
     }
   };
+  /* A character's picture is the character's own: changed here, it changes on its sheet and on every map. */
+  const setPortrait = async (id: string, remove: boolean) => {
+    const file = remove ? null : await pickImage();
+    if (!remove && !file) return;
+    setError(null);
+    try {
+      const art = file ? (await upload<{ art: string }>(`/characters/${id}/pictures`, file)).art : null;
+      const r = await session.submit(me.accountId, { characterId: Number(id) }, { type: 'character.portrait', art });
+      if (!r.ok) setError(r.message);
+      else await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   /* Copy and paste (GM): a monster's stat block and look, kept for this browser tab; pasted as a fresh creature, numbered. */
   const copyToken = (id: string) => {
     const m = world?.scene.monsters[id];
@@ -495,14 +509,22 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const out: MenuItem[] = [
         { label: t.hidden ? 'Reveal to players' : 'Hide from players', run: run({ type: 'gm.set', targetId: t.id, set: { hidden: !t.hidden } }) },
       ];
-      out.push({ label: t.art ? 'Change picture…' : 'Add picture…', run: () => void setArt(t.id, false) });
+      out.push({
+        label: t.art ? 'Change picture…' : 'Add picture…',
+        note: t.kind === 'character' ? 'the character’s own' : undefined,
+        run: () => void (t.kind === 'character' ? setPortrait(t.id, false) : setArt(t.id, false)),
+      });
       if (t.kind === 'monster')
         out.push({
           label: 'Picture for all like it…',
           note: `every ${world.scene.monsters[t.id]?.sourceRef ? 'one from the same stat block' : 'one'}`,
           run: () => void setArt(t.id, true),
         });
-      if (t.art) out.push({ label: 'Remove picture', run: run({ type: 'token.art', tokenId: t.id, art: null }) });
+      if (t.art)
+        out.push({
+          label: 'Remove picture',
+          run: t.kind === 'character' ? () => void setPortrait(t.id, true) : run({ type: 'token.art', tokenId: t.id, art: null }),
+        });
       if (t.kind === 'monster') out.push({ label: 'Copy', note: 'Ctrl+C', run: () => copyToken(t.id) });
       out.push({ label: 'Remove from map', run: () => removeToken(t.id) });
       return out;
@@ -540,6 +562,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           },
         });
       if (gm) items.push(...encounterItems(t), ...tokenItems(t));
+      else if (t.kind === 'character' && mine(t.id))
+        items.push({ label: t.art ? 'Change picture…' : 'Add picture…', run: () => void setPortrait(t.id, false) });
       items.push({ label: 'Ping it', run: () => feed.current?.mark(t.pos) });
       const dist = who && !self ? `${distanceFt(who, t)} ft from ${who.name}` : undefined;
       return { title: t.name, subtitle: [gm || t.kind !== 'monster' ? null : hpBand(t).label, dist].filter(Boolean).join(' · ') || undefined, items };
@@ -891,7 +915,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             terrainOpacity={viewMode === 'picture' ? 0 : viewMode === 'terrain' ? 1 : mapView.opacity}
             onDropToken={gm ? dropToken : undefined}
             dropType={TOKEN_DRAG}
-            artUrl={(a: string) => artUrl(a, campaignId)}
+            artUrl={(a: string, id?: string) => artUrl(a, campaignId, id)}
             onToken={onToken}
             onDrop={(id, path) => submit({ type: 'move', creatureId: id, path })}
             onMark={(p) => feed.current?.mark(p)}

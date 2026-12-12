@@ -53,6 +53,12 @@ export interface CharacterState {
   sceneId: string | null;
   /** Standing orders that answer reaction prompts without asking; missing = ask. */
   reactionOrders: Partial<Record<ReactionKind, StandingOrder>>;
+  /**
+   * The character's picture, on its sheet and as its token on every map:
+   * `p<n>` (one of the character's own pictures) or `builtin/<file>`.
+   * Missing or null: none.
+   */
+  portrait?: string | null;
   version: number;
 }
 
@@ -115,7 +121,9 @@ export type CharacterIntent =
    */
   | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number }
   /** Inspiration given (by the GM, usually) or spent, by the owner or the GM. */
-  | { type: 'character.inspiration'; on: boolean };
+  | { type: 'character.inspiration'; on: boolean }
+  /** The character's picture (`p<n>` or `builtin/<file>`), or null for none; by the owner or the campaign's GM. */
+  | { type: 'character.portrait'; art: string | null };
 
 /**
  * damage: temporary hit points first, then hit points, with falling and
@@ -151,6 +159,7 @@ export type CharacterEvent =
   | { type: 'uses.set'; featureId: string; used: number }
   | { type: 'inspiration.set'; on: boolean }
   | { type: 'hitDice.set'; left: number }
+  | { type: 'portrait.set'; art: string | null }
   /** What the rest gave back, as the values afterwards. */
   | {
       type: 'character.rested';
@@ -293,6 +302,9 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       break;
     case 'hitDice.set':
       if (n.live) n.live.hitDice = e.left;
+      break;
+    case 'portrait.set':
+      n.portrait = e.art;
       break;
     case 'character.rested':
       if (n.live) {
@@ -610,6 +622,18 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const r = deriveSheet(build, opts);
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
         emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
+      case 'character.portrait': {
+        if (s.status === 'new') fail('wrong_status', 'character does not exist');
+        const c = ctx.campaign;
+        const gm = !!c && !!s.campaign && c.id === s.campaign.id && c.actorRole === 'gm';
+        if (s.ownerId !== ctx.actor.userId && !gm) fail('forbidden', "only the owner or the GM changes a character's picture");
+        const art = intent.art ?? null;
+        if (art !== null && (typeof art !== 'string' || !/^(builtin\/[a-z0-9][\w.-]{0,80}|p[1-9]\d{0,9})$/.test(art)))
+          fail('invalid', 'a picture is p<number> or builtin/<file>');
+        if (art === (s.portrait ?? null)) fail('invalid', art ? 'it already has that picture' : 'it has no picture');
+        emit({ type: 'portrait.set', art });
         break;
       }
       case 'character.grantLevel': {

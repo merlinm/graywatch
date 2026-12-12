@@ -64,7 +64,8 @@ export interface BoardProps {
   onMark(p: Cell): void;
   /** The GM placing a token: a see-through one where it would go. */
   ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
-  artUrl(art: string): string;
+  /** The picture's address; a character's own pictures need the creature's id. */
+  artUrl(art: string, creatureId?: string): string;
   /** The map's picture (a URL), drawn under the terrain. */
   background: string | null;
   /** How much of the terrain colouring shows over the picture, 0 to 1. */
@@ -392,7 +393,7 @@ export function Board(props: BoardProps) {
                 {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
                 {(props.selectedId === cr.id || props.inspectId === cr.id) && <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#111" strokeWidth={2} />}
                 <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
-                {cr.art && <Art href={props.artUrl(cr.art)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
+                {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
                 {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
                   <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
                 )}
@@ -437,7 +438,7 @@ export function Board(props: BoardProps) {
               return (
                 <g className="drag-ghost" opacity={0.55} pointerEvents="none">
                   <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
-                  {cr.art && <Art href={props.artUrl(cr.art)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
+                  {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
                   <text className="token-name" x={c(drag.to.x)} y={c(drag.to.y) - r - 3}>
                     {cr.name}
                   </text>

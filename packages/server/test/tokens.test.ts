@@ -73,6 +73,31 @@ describe('token pictures', () => {
     expect((await gm.raw('POST', '/api/campaigns/1/assets', Buffer.from('<svg/>'), 'image/svg+xml')).status).toBe(400);
   });
 
+  it('keeps a character’s own pictures with the character: its owner and its GM add them, its campaign sees them', async () => {
+    const [gm, alice, bob, outsider] = [new Browser(), new Browser(), new Browser(), new Browser()];
+    await gm.signIn('Morgan');
+    await alice.signIn('Alice');
+    await bob.signIn('Bob');
+    await outsider.call('POST', '/api/dev/signin', { accountId: (await pool.query("SELECT gw.account_create('Yan') AS id")).rows[0].id });
+    const id = (
+      await pool.query(
+        `SELECT c.character_id AS id FROM gw.character c JOIN gw.account a USING (account_id)
+         WHERE a.display_name = 'Alice' AND c.campaign_id = 1 ORDER BY c.character_id LIMIT 1`,
+      )
+    ).rows[0].id;
+
+    const up = await alice.raw('POST', `/api/characters/${id}/pictures`, await png('#36c'), 'image/png');
+    expect(await up.json()).toEqual({ art: 'p1' });
+    expect(await (await gm.raw('POST', `/api/characters/${id}/pictures`, await png('#3c6'), 'image/png')).json()).toEqual({ art: 'p2' });
+    expect((await bob.raw('POST', `/api/characters/${id}/pictures`, await png('#c63'), 'image/png')).status).toBe(403);
+    expect((await outsider.raw('POST', `/api/characters/${id}/pictures`, await png('#c63'), 'image/png')).status).toBe(404);
+
+    const got = await bob.raw('GET', `/api/characters/${id}/pictures/1`);
+    expect([got.status, got.headers.get('content-type')]).toEqual([200, 'image/webp']);
+    expect((await outsider.raw('GET', `/api/characters/${id}/pictures/1`)).status).toBe(404);
+    expect((await alice.raw('GET', `/api/characters/${id}/pictures/9`)).status).toBe(404);
+  });
+
   it('keeps a map picture’s shape, shrinking only what is larger than 4096 px', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
