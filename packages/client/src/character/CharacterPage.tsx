@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
+  classIntro,
   deriveSheet,
   emptyBuild,
   levelChoicePrefix,
@@ -29,6 +30,7 @@ import {
   type Problem,
   type LevelHp,
 } from '@graywatch/engine';
+import { ClassCallout, SubclassCallout } from './ClassGuide';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
@@ -138,6 +140,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
   const race = SRD_CONTENT.races.find((r) => r.id === build.race);
   const cls = SRD_CONTENT.classes.find((c) => c.id === build.classId);
+  const [classPreview, setClassPreview] = useState<string | null>(null);
   const open = (prefixes: string[]) => derived.pending.filter((p) => prefixes.some((x) => p.id.startsWith(x))).length;
   const finish = async () => {
     if (!(await save())) return;
@@ -229,19 +232,17 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
           <Section id="class" title="Class">
             <OptionGrid
-              options={SRD_CONTENT.classes.map((c) => ({ id: c.id, label: c.name, note: `d${c.hitDie} hit die` }))}
+              options={SRD_CONTENT.classes.map((c) => ({ id: c.id, label: c.name, note: classIntro(c.id)?.tagline ?? `d${c.hitDie} hit die` }))}
               value={build.classId}
               onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
+              onPreview={setClassPreview}
             />
-            {cls && (
-              <p className="small">
-                Saves: {cls.saveProfs.map((a) => ABILITY_NAME[a]).join(', ')}. Armor: {cls.armorProf.join(', ') || 'none'}. Weapons:{' '}
-                {cls.weaponProf.map((w) => w.replace(/-/g, ' ')).join(', ')}
-                .
-                <br />
-                Levels 1 to {maxClassLevel(cls)} are available so far.
-              </p>
-            )}
+            {(() => {
+              /* Hovering a class shows it; otherwise the one picked. */
+              const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
+              return shown ? <ClassCallout cls={shown} preview={shown !== cls} /> : <p className="muted small">Point at a class to read about it.</p>;
+            })()}
+            {cls && <p className="muted small">Levels 1 to {maxClassLevel(cls)} are available so far.</p>}
           </Section>
 
           <Section id="abilities" title="Ability scores">
@@ -548,15 +549,27 @@ function OptionGrid({
   options,
   value,
   onPick,
+  onPreview,
 }: {
   options: { id: string; label: string; note?: string }[];
   value: string | null;
   onPick: (id: string) => void;
+  /** The option pointed at or focused, and null when none is. */
+  onPreview?: (id: string | null) => void;
 }) {
   return (
-    <div className="option-grid" role="radiogroup">
+    <div className="option-grid" role="radiogroup" onMouseLeave={() => onPreview?.(null)}>
       {options.map((o) => (
-        <button key={o.id} role="radio" aria-checked={value === o.id} className={value === o.id ? 'on' : ''} onClick={() => onPick(o.id)}>
+        <button
+          key={o.id}
+          role="radio"
+          aria-checked={value === o.id}
+          className={value === o.id ? 'on' : ''}
+          onClick={() => (onPick(o.id), onPreview?.(null))}
+          onMouseEnter={() => onPreview?.(o.id)}
+          onFocus={() => onPreview?.(o.id)}
+          onBlur={() => onPreview?.(null)}
+        >
           {o.label}
           {o.note && <small>{o.note}</small>}
         </button>
@@ -794,9 +807,11 @@ function ChoiceList({
       b.choices[c.id] = picked;
       return b;
     });
+  const [preview, setPreview] = useState<{ choice: string; option: string } | null>(null);
+  const cls = SRD_CONTENT.classes.find((c) => c.id === build.classId);
   let last = '';
   return (
-    <div className="choices">
+    <div className="choices" onMouseLeave={() => setPreview(null)}>
       {choices.map((c) => {
         const head = sourceOf(c.id);
         const showHead = head !== last;
@@ -851,6 +866,10 @@ function ChoiceList({
                       title={clash(o.id)?.message ?? (already ? 'You already have this' : (o.note ?? spellNote(c, o.id)))}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
+                      {...(c.subclass && {
+                        onMouseEnter: () => setPreview({ choice: c.id, option: o.id }),
+                        onFocus: () => setPreview({ choice: c.id, option: o.id }),
+                      })}
                     >
                       {o.label}
                       {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
@@ -860,6 +879,18 @@ function ChoiceList({
                 })}
               </div>
             )}
+            {c.subclass &&
+              cls &&
+              (() => {
+                /* The subclass pointed at, or the one picked: what it brings level by level. */
+                const id = preview?.choice === c.id ? preview.option : picked[0];
+                const o = c.options.find((x) => x.id === id);
+                return o ? (
+                  <SubclassCallout cls={cls} subclassId={o.id} label={o.label} summary={o.note} />
+                ) : (
+                  <p className="muted small">Point at one to see what it brings at each level.</p>
+                );
+              })()}
           </div>
         );
       })}

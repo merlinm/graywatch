@@ -6,6 +6,7 @@ import featsJson from './content/srd51/feats.json';
 import itemsJson from './content/srd51/items.json';
 import magicItemsJson from './content/srd51/magic-items.json';
 import originalItemsJson from './content/original/items.json';
+import introsJson from './content/original/intros.json';
 import originalSubclassesJson from './content/original/subclasses.json';
 import { fromSource } from './sources';
 import listsJson from './content/srd51/lists.json';
@@ -291,12 +292,27 @@ export function withSubclasses(c: ClassDef, extra: readonly OriginalSubclass[], 
 
 const ORIGINAL_SUBCLASSES = originalSubclassesJson as Record<string, OriginalSubclass[]>;
 
+/** What a class is about, for a player choosing one: Graywatch's own words. */
+export interface ClassIntro {
+  tagline: string;
+  primary: Ability[];
+  intro: string;
+}
+const INTROS = introsJson as { classes: Record<string, ClassIntro>; subclasses: Record<string, string> };
+export const classIntro = (classId: string): ClassIntro | undefined => INTROS.classes[classId];
+
+/** The SRD's subclasses get a one-line summary too, so every option in the picker has one. */
+function withSummaries(c: ClassDef): ClassDef {
+  for (const l of Object.values(c.levels)) for (const ch of l.choices) if (ch.subclass) for (const o of ch.options ?? []) o.summary ??= INTROS.subclasses[o.id];
+  return c;
+}
+
 export const SRD_CONTENT: Content = {
   races: racesJson as RaceDef[],
   /* Levels after 1st are kept in their own file and merged in; then Graywatch's own subclasses. */
   classes: (classesJson as ClassDef[]).map((c) =>
     withSubclasses(
-      { ...c, levels: { ...c.levels, ...((classLevelsJson as Record<string, ClassDef['levels']>)[c.id] ?? {}) } },
+      withSummaries(structuredClone({ ...c, levels: { ...c.levels, ...((classLevelsJson as Record<string, ClassDef['levels']>)[c.id] ?? {}) } })),
       ORIGINAL_SUBCLASSES[c.id] ?? [],
       'original',
     ),
@@ -438,6 +454,8 @@ export interface PendingChoice {
   /** `note`: a line about the option (a subclass's summary); `source`: where it comes from, when not the SRD. */
   options: { id: string; label: string; note?: string; source?: string }[];
   picked: string[];
+  /** This choice picks the subclass. */
+  subclass?: boolean;
 }
 /** A choice point with what it allows: for an editor to show and change. */
 export interface ChoicePoint extends PendingChoice {
@@ -540,6 +558,64 @@ export function maxClassLevel(cls: ClassDef): number {
   let n = 1;
   while (cls.levels[String(n + 1)]) n += 1;
   return n;
+}
+
+/** One level of a class or subclass, for a reader: what it brings. */
+export interface ProgressionRow {
+  level: number;
+  features: { name: string; summary: string }[];
+  /** Choices made at this level ("Fighting style", "Ability score improvement"). */
+  choices: string[];
+  /** Spells it makes always ready, by id. */
+  spells: string[];
+  /** The class's highest spell slot level here (0: none yet). */
+  slotLevel: number;
+  /** This level picks the subclass. */
+  subclass?: string;
+}
+
+/*
+ * The choices worth a line in a level table: a style, a path, an improvement,
+ * expertise, an arcanum. Starting gear, skills and the spells every caster
+ * picks as it grows would only crowd it.
+ */
+const milestone = (c: ChoiceDef) =>
+  !c.subclass && ((c.kind === 'option' && !/^equip-\d/.test(c.id)) || c.kind === 'asi' || c.kind === 'expertise' || !!c.beyondSlots);
+
+/**
+ * A class's levels as a table, or with `subclassId` the subclass's own: the
+ * features each level adds (one that is restated as it grows appears again).
+ */
+export function progression(cls: ClassDef, subclassId?: string): ProgressionRow[] {
+  const rows: ProgressionRow[] = [];
+  const max = maxClassLevel(cls);
+  for (let n = 1; n <= max; n += 1) {
+    const l = cls.levels[String(n)]!;
+    const pick = l.choices.find((ch) => ch.subclass);
+    let g: Grants | undefined;
+    let ch: ChoiceDef[] = [];
+    if (subclassId === undefined) {
+      g = l.grants;
+      ch = l.choices;
+    } else if (pick) {
+      const o = pick.options?.find((x) => x.id === subclassId);
+      g = o?.grants;
+      ch = o?.choices ?? [];
+    } else {
+      g = l.bySubclass?.[subclassId]?.grants;
+      ch = l.bySubclass?.[subclassId]?.choices ?? [];
+    }
+    const slots = cls.spellcasting?.slots[n - 1] ?? [];
+    rows.push({
+      level: n,
+      features: (g?.features ?? []).map((f) => ({ name: f.name, summary: f.summary })),
+      choices: ch.filter(milestone).map((c) => c.label),
+      spells: [...(g?.spells ?? []), ...(g?.spellList ?? [])],
+      slotLevel: slots.reduce((m, k, i) => (k > 0 ? i + 1 : m), 0),
+      ...(pick && subclassId === undefined ? { subclass: pick.label } : {}),
+    });
+  }
+  return subclassId === undefined ? rows : rows.filter((r) => r.features.length || r.choices.length || r.spells.length);
 }
 
 /** Choices made for a class level after 1st are keyed "class@<level>/<choice>". */
@@ -721,6 +797,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     choices.push({
       id: path,
       label: def.label,
+      ...(def.subclass ? { subclass: true } : {}),
       kind: def.kind,
       count: def.count,
       options,

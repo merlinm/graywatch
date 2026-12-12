@@ -1,0 +1,84 @@
+{
+  "classes": {
+    "srd51:class:barbarian": {
+      "tagline": "Fury made into a fighting style.",
+      "primary": ["str", "con"],
+      "intro": "A barbarian wins by being the hardest thing on the field to put down. Rage turns a turn of combat into a wall of muscle: bonus damage, resistance to the blows that land, and advantage on feats of strength. Light or no armor suits them, since a tough body and quick reflexes guard them well enough. Simple to play, hard to stop."
+    },
+    "srd51:class:bard": {
+      "tagline": "A performer whose art is a kind of magic.",
+      "primary": ["cha", "dex"],
+      "intro": "Bards collect songs, stories and tricks, and every one of them is a tool. They inspire allies, unsettle foes and pick up a little of every skill. Their spells lean on charm, illusion and healing, and later they reach into other classes' spellbooks. Few parties regret having one."
+    },
+    "srd51:class:cleric": {
+      "tagline": "A sworn servant of a power greater than any mortal.",
+      "primary": ["wis", "con"],
+      "intro": "Clerics carry their god's favour onto the battlefield: healing, protection and blessings, and the will to smite when needed. They prepare spells each day from the whole cleric list, wear real armor, and choose a domain at 1st level that colours everything they do."
+    },
+    "srd51:class:druid": {
+      "tagline": "A keeper of the wild who can become the wild.",
+      "primary": ["wis", "con"],
+      "intro": "Druids draw on the land itself. Their spells call storms, roots and beasts, and from 2nd level they can take the shape of an animal they have seen. They prepare from the whole druid list each day and choose a circle that shapes their bond with nature."
+    },
+    "srd51:class:fighter": {
+      "tagline": "A master of arms and armor.",
+      "primary": ["str", "dex", "con"],
+      "intro": "Fighters are the steadiest hand in any battle. They wear any armor, wield any weapon, and pick a fighting style to match. Second Wind and Action Surge get them out of trouble, and from 5th level they swing more than once a turn. Their archetype at 3rd level decides what kind of warrior they become."
+    },
+    "srd51:class:monk": {
+      "tagline": "A disciplined fighter whose body is the weapon.",
+      "primary": ["dex", "wis"],
+      "intro": "Monks move fast and strike often. Without armor their training guards them, their unarmed strikes hit like weapons, and ki fuels a flurry of blows, a sudden dash or a dodge. They grow quicker every few levels and eventually catch arrows out of the air."
+    },
+    "srd51:class:paladin": {
+      "tagline": "A holy warrior bound by an oath.",
+      "primary": ["str", "cha"],
+      "intro": "Paladins pair heavy armor and a weapon with divine magic. They heal with a touch, sense evil, and spend spell slots to smite with radiant force. Their aura protects nearby allies. At 3rd level they swear an oath, and its tenets and powers define them."
+    },
+    "srd51:class:ranger": {
+      "tagline": "A hunter and guide at home beyond the walls.",
+      "primary": ["dex", "wis"],
+      "intro": "Rangers track, scout and fight from the wilds. They choose favoured foes and lands, master a fighting style, and cast a handful of nature spells they know by heart. At 3rd level their archetype decides what they hunt and how."
+    },
+    "srd51:class:rogue": {
+      "tagline": "A specialist who wins with skill and timing.",
+      "primary": ["dex", "int"],
+      "intro": "Rogues are the most skilled class in the game and the deadliest when they catch a foe off guard: Sneak Attack adds a growing pile of damage once a turn. Cunning Action lets them dash, hide or slip away as a bonus action. Their archetype at 3rd level shapes their trade."
+    },
+    "srd51:class:sorcerer": {
+      "tagline": "A spellcaster with magic in the blood.",
+      "primary": ["cha", "con"],
+      "intro": "Sorcerers never studied: their power simply is. They know fewer spells than a wizard but bend them with sorcery points, casting quicker, farther or twice over. Their origin at 1st level explains where the power came from and what it does to them."
+    },
+    "srd51:class:warlock": {
+      "tagline": "A seeker of power who struck a bargain for it.",
+      "primary": ["cha", "con"],
+      "intro": "Warlocks owe their magic to a patron. They have few spell slots, but every one is their highest level and all return on a short rest. Eldritch Blast and invocations make them dangerous at range, and their pact boon at 3rd level shapes their style."
+    },
+    "srd51:class:wizard": {
+      "tagline": "A scholar who learned magic from books.",
+      "primary": ["int", "con"],
+      "intro": "Wizards have the broadest spell list in the game and a spellbook that grows as they find new spells. They prepare a few each day to suit what lies ahead. Fragile up close, they win by choosing the right spell. Their tradition at 2nd level marks the school they master."
+    }
+  },
+  "subclasses": {
+    "berserker": "Rage without restraint: extra attacks in a frenzy, at the cost of exhaustion afterwards.",
+    "lore": "Collectors of every story and secret: more skills, cutting words, and spells from any list.",
+    "life": "The healer's domain: heavy armor and healing that outdoes every other cleric.",
+    "champion": "Plain excellence: a wider critical range, better athletics and a second fighting style.",
+    "open-hand": "The classic monk: flurries that knock foes down or push them away, and self-healing.",
+    "devotion": "The shining knight: sacred weapons, turning the unholy, and an aura against charms.",
+    "hunter": "A specialist in bringing down whatever threatens the land: bonus damage and defensive tricks.",
+    "thief": "Quick hands and climbing feet: use objects as a bonus action and scale walls at speed.",
+    "draconic": "Dragon blood: hardy scales, an affinity for one element, and wings later on.",
+    "fiend": "A patron from below: temporary hit points when foes fall, and fiery spells.",
+    "evocation": "Blasting magic, shaped to spare your allies.",
+    "land-arctic": "Druids of the arctic: extra spells from that land, recovered slots, and freedom from rough ground.",
+    "land-coast": "Druids of the coast: extra spells from that land, recovered slots, and freedom from rough ground.",
+    "land-desert": "Druids of the desert: extra spells from that land, recovered slots, and freedom from rough ground.",
+    "land-forest": "Druids of the forest: extra spells from that land, recovered slots, and freedom from rough ground.",
+    "land-grassland": "Druids of the grassland: extra spells from that land, recovered slots, and freedom from rough ground.",
+    "land-mountain": "Druids of the mountain: extra spells from that land, recovered slots, and freedom from rough ground.",
+    "land-swamp": "Druids of the swamp: extra spells from that land, recovered slots, and freedom from rough ground."
+  }
+}

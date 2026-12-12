@@ -3409,3 +3409,60 @@ button.portrait:focus-visible .portrait-edit {
   opacity: 0.8;
   white-space: normal;
 }
+
+/* What a class or subclass is, beside the picker: a few lines, then each level. */
+.class-callout {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(92, 58, 24, 0.25);
+  border-left: 3px solid #8a5a2b;
+  border-radius: 4px;
+  background: rgba(242, 234, 214, 0.55);
+  font-size: 13px;
+}
+.class-callout.preview {
+  border-left-style: dashed;
+}
+.class-callout p {
+  margin: 6px 0;
+  line-height: 1.45;
+}
+.callout-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 6px 0 8px;
+}
+.callout-facts dt {
+  font-weight: 600;
+}
+.callout-facts dd {
+  margin: 0;
+  text-transform: none;
+}
+.callout-toggle {
+  display: block;
+  margin: 4px 0;
+}
+table.progression {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+table.progression th,
+table.progression td {
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(92, 58, 24, 0.15);
+  text-align: left;
+  vertical-align: top;
+}
+table.progression td:first-child,
+table.progression td:nth-child(2) {
+  white-space: nowrap;
+}
+table.progression ul {
+  margin: 0;
+}
+table.progression li + li {
+  margin-top: 2px;
+}

@@ -415,6 +415,16 @@ or other known caster's extra options), and every one plays on the map.
 Subclass skills are a small choice, not a grant, so one already held never
 blocks a level-up.
 
+The class picker explains what it offers. Pointing at a class shows a few
+lines about it (`content/original/intros.json`, our own words, with a
+tagline and its key abilities), its proficiencies and casting, and a table of
+levels from `progression(cls)`: features, the choices that matter (a style,
+a subclass, an improvement, expertise; not gear or the spells every caster
+picks), the proficiency bonus and the highest spell slot. The subclass
+choice does the same with `progression(cls, subclassId)`: the subclass's own
+features and always-ready spells, level by level. Every subclass, the SRD's
+too, has a one-line summary.
+
 Content is filed by source (`engine/src/sources.ts`). Every weapon, armor
 and item definition carries `source`, which is also the first part of its id:
 `srd51` for the SRD 5.1 (CC-BY-4.0, with its attribution notice) and

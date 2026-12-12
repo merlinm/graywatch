@@ -1,7 +1,7 @@
 /* Bard, druid, paladin, ranger, sorcerer and warlock: spells known, half casters, pact magic. */
 
 import { describe, expect, it } from 'vitest';
-import { deriveSheet, SRD_CONTENT, type CharacterBuild, type OriginalSubclass } from '../src/character';
+import { classIntro, deriveSheet, maxClassLevel, progression, SRD_CONTENT, type CharacterBuild, type OriginalSubclass } from '../src/character';
 import originalSubclasses from '../src/content/original/subclasses.json';
 import { decideCharacter, emptyCharacter, monster, monsterInit, type CharacterEvent, type CharacterIntent, type CharacterState } from '../src';
 import { scriptedRng } from '../src/rng';
@@ -347,5 +347,35 @@ describe("Graywatch's own subclasses", () => {
         .choices.find((c) => c.id === 'class@5/spells')!
         .options.map((o) => o.id),
     ).not.toContain('original:spell:maelstrom');
+  });
+});
+
+describe('the class guide', () => {
+  it('has an intro for every class and a summary for every subclass', () => {
+    for (const c of SRD_CONTENT.classes) {
+      expect(classIntro(c.id)?.intro, c.id).toBeTruthy();
+      const pick = Object.values(c.levels)
+        .flatMap((l) => l.choices)
+        .find((ch) => ch.subclass)!;
+      for (const o of pick.options!) expect(o.summary, `${c.id} ${o.id}`).toBeTruthy();
+    }
+  });
+
+  it("lists each level's features and milestones, and a subclass's own levels", () => {
+    const fighter = SRD_CONTENT.classes.find((c) => c.id === 'srd51:class:fighter')!;
+    const rows = progression(fighter);
+    expect(rows).toHaveLength(maxClassLevel(fighter));
+    expect(rows[0]!.features.map((f) => f.name)).toContain('Second Wind');
+    expect(rows[0]!.choices).toEqual(['Fighting style']);
+    expect(rows[2]!.subclass).toBe('Martial archetype');
+    expect(rows[3]!.choices.join()).toMatch(/ability score/i);
+    const champion = progression(fighter, 'champion');
+    expect(champion[0]).toMatchObject({ level: 3, features: [expect.objectContaining({ name: 'Improved Critical' })] });
+
+    const cleric = SRD_CONTENT.classes.find((c) => c.id === 'srd51:class:cleric')!;
+    expect(progression(cleric)[4]!.slotLevel).toBe(3);
+    const hearth = progression(cleric, 'hearth');
+    expect(hearth[0]!.level).toBe(1);
+    expect(hearth[0]!.spells).toContain('original:spell:kindled-welcome');
   });
 });
