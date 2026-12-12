@@ -302,7 +302,7 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
-  it('levels up: free outside a campaign, granted by the GM inside one', () => {
+  it('levels up and down freely, in a campaign too', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });
     c.do({ type: 'character.saveDraft', build: dwarfFighter() });
@@ -354,7 +354,21 @@ describe('character stream', () => {
     expect(c.s.sheet!.level).toBe(12);
     expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/level 13 is not available yet/);
 
-    /* In a campaign the GM grants each level first. */
+    /* Down again: the level's hit points, hit die and choices go; hit points stay within the new maximum. */
+    const at12 = c.s.sheet!.maxHp;
+    c.do({ type: 'character.levelDown' });
+    expect(c.s.sheet!.level).toBe(11);
+    expect(c.s.build.choices['class@12/asi']).toBeUndefined();
+    expect(c.s.live!.hp).toBeLessThan(at12);
+    expect(c.s.live!.hitDice).toBe(11);
+    for (let i = 11; i > 1; i--) c.do({ type: 'character.levelDown' });
+    expect(c.s.sheet).toMatchObject({ level: 1, maxHp: maxHp1 });
+    expect(Object.keys(c.s.build.choices).some((k) => k.startsWith('class@'))).toBe(false);
+    expect(c.do({ type: 'character.levelDown' })).toMatch(/already at 1st level/);
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet!.level).toBe(2);
+
+    /* In a campaign the GM can still grant levels, but a level up does not wait for one. */
     const d = new Sheet();
     d.do({ type: 'character.create', name: 'Sylvaine' });
     d.do({ type: 'character.saveDraft', build: dwarfFighter() });
@@ -363,7 +377,6 @@ describe('character stream', () => {
     const gm = { actor: { userId: 'u-gm' }, campaign: campaign({ actorRole: 'gm' }) };
     expect(d.do({ type: 'character.grantLevel' }, gm)).toMatch(/approve the character first/);
     d.do({ type: 'character.approve' }, gm);
-    expect(d.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/the GM grants levels/);
     expect(d.do({ type: 'character.grantLevel' }, { campaign: campaign() })).toMatch(/forbidden/);
     d.do({ type: 'character.grantLevel' }, gm);
     expect(d.s.levelsGranted).toBe(1);

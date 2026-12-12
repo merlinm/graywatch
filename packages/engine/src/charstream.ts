@@ -86,6 +86,8 @@ export type CharacterIntent =
   | { type: 'character.edit'; details?: Partial<CharacterBuild['details']>; equipped?: CharacterBuild['equipped'] }
   /** GM: grant the next level (milestone levelling). */
   | { type: 'character.grantLevel' }
+  /** Undo the last level taken: its hit points, hit die and choices go with it. */
+  | { type: 'character.levelDown' }
   /**
    * Change what is carried after finalizing, by the owner or the GM: add
    * from the content (weapons, armor, gear), remove, or equip (wear armor,
@@ -129,6 +131,8 @@ export type CharacterEvent =
   | { type: 'character.attached'; campaignId: string; status: 'pending' | 'approved'; warnings?: string[] }
   | { type: 'character.levelled'; level: CharacterLevel; choices: Record<string, string[]>; sheet: CharacterSheet; hpGain: number }
   | { type: 'character.edited'; build: CharacterBuild; sheet: CharacterSheet }
+  /** The last level is taken back; `level` is the level the character is now. */
+  | { type: 'character.levelledDown'; level: number; sheet: CharacterSheet }
   | { type: 'level.granted'; campaignId: string }
   | { type: 'character.approved'; campaignId: string }
   | { type: 'character.detached'; campaignId: string; by: 'owner' | 'gm'; reason: string | null }
@@ -248,6 +252,17 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.build = structuredClone(e.build);
       n.sheet = structuredClone(e.sheet);
       break;
+    case 'character.levelledDown': {
+      const gone = levelChoicePrefix(e.level + 1);
+      n.build = { ...n.build, choices: Object.fromEntries(Object.entries(n.build.choices).filter(([k]) => !k.startsWith(gone))) };
+      n.levels = n.levels.slice(0, e.level);
+      n.sheet = structuredClone(e.sheet);
+      if (n.live) {
+        n.live.hp = Math.min(n.live.hp, e.sheet.maxHp + (n.live.maxHpBonus ?? 0));
+        n.live.hitDice = Math.min(n.live.hitDice, e.level);
+      }
+      break;
+    }
     case 'level.granted':
       n.levelsGranted += 1;
       break;
@@ -482,7 +497,6 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.levelUp': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
-        if (s.campaign && s.levelsGranted < 1) fail('invalid', 'in a campaign, the GM grants levels; none is waiting');
         const content = ctx.content ?? SRD_CONTENT;
         const cls = content.classes.find((c) => c.id === s.levels[0]?.classId);
         if (!cls) fail('invalid', 'unknown class');
@@ -505,6 +519,18 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
         if (r.pending.length) fail('invalid', `still to choose: ${r.pending.map((p) => p.label).join(', ')}`);
         emit({ type: 'character.levelled', level, choices, sheet: r.sheet, hpGain: r.sheet.maxHp - s.sheet!.maxHp });
+        break;
+      }
+      case 'character.levelDown': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
+        if (s.levels.length <= 1) fail('invalid', 'already at 1st level');
+        const level = s.levels.length - 1;
+        const gone = levelChoicePrefix(level + 1);
+        const build = { ...s.build, choices: Object.fromEntries(Object.entries(s.build.choices).filter(([k]) => !k.startsWith(gone))) };
+        const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels.slice(0, level), ...(ctx.content ? { content: ctx.content } : {}) });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.levelledDown', level, sheet: r.sheet });
         break;
       }
       case 'character.edit': {

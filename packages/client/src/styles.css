@@ -1080,10 +1080,7 @@ ol.plain li {
   margin: 12px 0 6px;
 }
 .editor-sheet {
-  position: sticky;
-  top: 12px;
-  max-height: calc(100vh - 24px);
-  overflow-y: auto;
+  /* Scrolls with the page: no scrollbar of its own. */
   background: #fffdf8;
   border: 1px solid #ddd4c0;
   border-radius: 6px;
@@ -3121,4 +3118,8 @@ div.row.gm .row-num {
   margin: 0 0 4px;
   padding: 0 16px;
   flex: none;
+}
+
+.name-field input {
+  font-size: 18px;
 }

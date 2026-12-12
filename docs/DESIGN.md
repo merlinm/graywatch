@@ -338,7 +338,14 @@ sheet is always derived.
   your race: pick a different language"); the editor strikes the pick
   through and asks to change it.
 - Custom background (fills the SRD's one-background gap): two skills, two
-  tools or languages in any mix, a player-written name and feature.
+  tools or languages in any mix, a player-written name and feature. The
+  builder no longer offers it (a background of one's own goes in the
+  backstory, and the SRD's only one, Acolyte, is picked for you); characters
+  made with it still work.
+- **The builder** asks for the name first. It does not ask about starting
+  equipment: each equipment choice takes its first option (nested ones too).
+  Gear is changed later from the sheet's inventory. The live sheet beside it
+  scrolls with the page.
 - Lifecycle: `create → saveDraft* → finalize → attach → approve → detach`.
   Drafts are edited freely and stored with a derived `preview`; finalizing
   freezes the sheet into an event and starts the character's live state (HP,
@@ -347,7 +354,8 @@ sheet is always derived.
   it gave), so multiclassing and level-up slot in without reshaping the data.
   1st level is maximum HP; later levels follow the campaign's `hpPerLevel`
   (rolled once by the server, fixed average, or entered by the player and
-  checked against the hit die). Levelling is milestone: the GM grants levels.
+  checked against the hit die). Players manage levels themselves, up and down;
+  a GM can still grant levels as a nudge, but a level-up does not wait for one.
 - **Level-up** (`character.levelUp`): the next level's choices (keyed
   `class@<level>/<choice>`, e.g. `class@3/archetype`, `class@4/asi`) and how
   to get its hit points: the fixed average, a server roll of the hit die, or
@@ -355,9 +363,10 @@ sheet is always derived.
   refuses it while anything is open, and freezes it into `character.levelled`;
   current HP rises by the gain. A later level's feature replaces an earlier
   one with the same id (Rage 3/day at 3rd, Sneak Attack 2d6 at 3rd). Extra
-  Attack sets the creature's attacks per action. Outside a campaign a
-  character levels freely (to match a campaign that starts higher); in one,
-  each level waits for the GM's `character.grantLevel`. Multiclassing is not
+  Attack sets the creature's attacks per action. A character levels freely,
+  in a campaign or not. **Level-down** (`character.levelDown`, owner only)
+  takes back the last level: its choices (`class@<level>/…`), hit points and
+  hit die go, current hit points stay within the new maximum. Multiclassing is not
   supported yet. `deriveSheet` also lists every choice point, made or not,
   for the editor.
 - **After finishing**, `character.edit` changes the description (name,
@@ -382,9 +391,10 @@ sheet is always derived.
 
 Content so far: all nine SRD races and their subraces; Barbarian, Fighter,
 Rogue and Monk at levels 1 to 12, each with its SRD subclass (Berserker,
-Champion, Thief, Way of the Open Hand); the Grappler feat; Acolyte and the
-custom background; SRD armor, weapons and packs. The cap is level 12. The
-spellcasting classes come next, with spells up to 6th level.
+Champion, Thief, Way of the Open Hand); Cleric (Life) and Wizard
+(Evocation) with spells to 6th level; the Grappler feat; Acolyte; SRD armor,
+weapons, packs and adventuring gear. The cap is level 12. The other
+spellcasting classes come next.
 
 - **Subclasses**: the choice that picks one is marked `subclass`; a later
   level's `bySubclass` grants and choices follow the pick (the Champion's

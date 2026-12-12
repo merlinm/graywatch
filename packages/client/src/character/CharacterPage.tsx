@@ -36,6 +36,27 @@ import { SheetPreview } from './SheetPreview';
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const CUSTOM_BG = 'graywatch:background:custom';
+/* The backgrounds offered: the SRD's. A background of your own goes in the backstory. */
+const BACKGROUNDS = SRD_CONTENT.backgrounds.filter((b) => b.id !== CUSTOM_BG);
+/** Starting equipment choices, at any depth ("class/equip-2=weapon-shield/weapon"). */
+const isEquipment = (id: string) => /(^|\/)equip-\d/.test(id);
+
+/**
+ * The build with the defaults the page no longer asks for: the first
+ * starting-equipment option at every equipment choice (gear is changed later
+ * from the sheet's inventory), and the background when there is only one.
+ */
+function withDefaults(b: CharacterBuild): CharacterBuild {
+  const n = structuredClone(b);
+  if (!n.background && BACKGROUNDS.length === 1) n.background = BACKGROUNDS[0]!.id;
+  /* Picking an option can open a nested choice (a martial weapon): go round until none is left. */
+  for (let round = 0; round < 5; round++) {
+    const open = deriveSheet(n).choices.filter((c) => isEquipment(c.id) && (n.choices[c.id]?.length ?? 0) < c.count && c.options.length > 0);
+    if (!open.length) break;
+    for (const c of open) n.choices[c.id] = c.allowDuplicates ? Array(c.count).fill(c.options[0]!.id) : c.options.slice(0, c.count).map((o) => o.id);
+  }
+  return n;
+}
 
 export function CharacterPage({ me, characterId }: { me: Me; characterId: number }) {
   const [view, setView] = useState<CharacterView | null>(null);
@@ -80,7 +101,7 @@ type Submit = (intent: CharacterIntent) => Promise<string | null>;
 /* ---------------------------------------------------------------- draft */
 
 function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Submit; reload: () => Promise<void> }) {
-  const [build, setBuild] = useState<CharacterBuild>(() => ({ ...emptyBuild(), ...view.state.build }));
+  const [build, setBuild] = useState<CharacterBuild>(() => withDefaults({ ...emptyBuild(), ...view.state.build }));
   const [saved, setSaved] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -99,7 +120,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
   const change = (f: (b: CharacterBuild) => CharacterBuild) => {
     setBuild((b) => {
-      const n = f(structuredClone(b));
+      const n = withDefaults(f(structuredClone(b)));
       latest.current = n;
       return n;
     });
@@ -125,6 +146,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   };
 
   const sections: [string, string, number | null][] = [
+    ['name', 'Name', build.details.name.trim() ? 0 : 1],
     ['race', 'Race', build.race ? (race?.subraces.length && !build.subrace ? 1 : 0) : 1],
     ['class', 'Class', build.classId ? 0 : 1],
     ['abilities', 'Ability scores', (build.abilities ? 0 : 1) + derived.pending.filter((p) => p.kind === 'ability').length],
@@ -132,9 +154,11 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     [
       'choices',
       'Choices',
-      derived.pending.filter((p) => p.kind !== 'ability' && ['race/', 'subrace/', 'class/', 'background/'].some((x) => p.id.startsWith(x))).length,
+      derived.pending.filter(
+        (p) => p.kind !== 'ability' && !isEquipment(p.id) && ['race/', 'subrace/', 'class/', 'background/'].some((x) => p.id.startsWith(x)),
+      ).length,
     ],
-    ['details', 'Details', build.details.name.trim() ? 0 : 1],
+    ['details', 'Story', 0],
   ];
 
   return (
@@ -161,6 +185,10 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
       </nav>
       <div className="editor-grid">
         <div className="editor-main">
+          <Section id="name" title="Name">
+            <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
+          </Section>
+
           <Section id="race" title="Race">
             <OptionGrid
               options={SRD_CONTENT.races.map((r) => ({ id: r.id, label: r.name, note: `${r.speedFt} ft, ${r.size}` }))}
@@ -210,38 +238,19 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
           <Section id="background" title="Background">
             <OptionGrid
-              options={SRD_CONTENT.backgrounds.map((b) => ({ id: b.id, label: b.id === CUSTOM_BG ? 'Your own' : b.name }))}
+              options={BACKGROUNDS.map((b) => ({ id: b.id, label: b.name }))}
               value={build.background}
               onPick={(id) => change((b) => ({ ...dropChoices(b, 'background/'), background: id }))}
             />
-            {build.background === CUSTOM_BG && (
-              <div className="fields">
-                <label>
-                  Background name
-                  <input
-                    value={build.details.backgroundName ?? ''}
-                    maxLength={80}
-                    onChange={(e) => change((b) => ((b.details.backgroundName = e.target.value), b))}
-                  />
-                </label>
-                <label>
-                  Its feature (what it lets you do)
-                  <textarea
-                    rows={3}
-                    value={build.details.backgroundFeature ?? ''}
-                    maxLength={2000}
-                    onChange={(e) => change((b) => ((b.details.backgroundFeature = e.target.value), b))}
-                  />
-                </label>
-              </div>
-            )}
+            <p className="muted small">The SRD has one background. Anything else about where your character comes from goes in the backstory.</p>
           </Section>
 
           <Section id="choices" title="Choices">
             {derived.choices.length === 0 && <p className="muted">Pick a race, class and background first; their choices appear here.</p>}
             {/* Ability score choices (a half-elf's +1s) sit in the point buy table instead. */}
+            {/* Starting equipment is filled in; the sheet's inventory changes it later. */}
             <ChoiceList
-              choices={derived.choices.filter((c) => c.kind !== 'ability')}
+              choices={derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c.id))}
               build={build}
               sheet={derived.sheet}
               errors={derived.errors}
@@ -249,7 +258,8 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             />
           </Section>
 
-          <Section id="details" title="Details">
+          <Section id="details" title="Story">
+            <p className="muted small">Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.</p>
             <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
           </Section>
 
@@ -277,13 +287,12 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const sheet = s.sheet!;
   const cls = SRD_CONTENT.classes.find((c) => c.id === s.levels[0]?.classId);
   const next = s.levels.length + 1;
-  const canLevel = !!cls && next <= maxClassLevel(cls) && (!view.campaign || s.levelsGranted > 0);
+  const canLevel = !!cls && next <= maxClassLevel(cls);
   const [levelling, setLevelling] = useState(false);
   const [levelChoices, setLevelChoices] = useState<Record<string, string[]>>({});
   const [hp, setHp] = useState<'average' | 'roll' | 'entered'>('average');
   const [entered, setEntered] = useState('');
   const [details, setDetails] = useState(s.build.details);
-  const [equipped, setEquipped] = useState(s.build.equipped ?? {});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [joinId, setJoinId] = useState('');
@@ -297,9 +306,9 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
         : null,
     [levelling, cls, levelBuild, s.levels, hp, entered, average],
   );
-  const editPreview = useMemo(() => deriveSheet({ ...s.build, details, equipped }, { levels: s.levels }), [s.build, s.levels, details, equipped]);
+  const editPreview = useMemo(() => deriveSheet({ ...s.build, details }, { levels: s.levels }), [s.build, s.levels, details]);
   const newChoices = preview?.choices.filter((c) => c.id.startsWith(levelChoicePrefix(next))) ?? [];
-  const edited = JSON.stringify(details) !== JSON.stringify(s.build.details) || JSON.stringify(equipped) !== JSON.stringify(s.build.equipped ?? {});
+  const edited = JSON.stringify(details) !== JSON.stringify(s.build.details);
 
   const run = async (intent: CharacterIntent, after?: () => void) => {
     setBusy(true);
@@ -312,9 +321,19 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
     }
   };
   const hpIntent: LevelHp = hp === 'entered' ? { entered: Number(entered) } : hp;
-  const armors = sheet.items.filter((i) => SRD_CONTENT.armor.some((a) => a.id === i.id && a.category !== 'shield'));
-  const hasShield = sheet.items.some((i) => SRD_CONTENT.armor.some((a) => a.id === i.id && a.category === 'shield'));
   const joinable = me.campaigns.filter((c) => c.campaignId !== view.campaign?.campaignId);
+  /* Name and story save together; the button shows under each while there are changes. */
+  const SaveDetails = () =>
+    edited ? (
+      <div className="row-actions">
+        <button className="primary" disabled={busy || !details.name.trim()} onClick={() => run({ type: 'character.edit', details })}>
+          Save changes
+        </button>
+        <button className="link" onClick={() => setDetails(s.build.details)}>
+          undo
+        </button>
+      </div>
+    ) : null;
 
   return (
     <div className="page wide editor">
@@ -330,23 +349,38 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
       {error && <p className="error">{error}</p>}
       <div className="editor-grid">
         <div className="editor-main">
-          <Section id="level" title={`Level ${next}`}>
-            {!cls ? null : next > maxClassLevel(cls) ? (
-              <p className="muted">
-                {cls.name} level {next} is not available yet.
-              </p>
-            ) : !canLevel ? (
-              <p className="muted">In {view.campaign!.name}, the GM grants levels. You can level up once a level is granted.</p>
-            ) : !levelling ? (
+          <Section id="name" title="Name">
+            <NameField value={details.name} onChange={(name) => setDetails((x) => ({ ...x, name }))} />
+            <SaveDetails />
+          </Section>
+
+          <Section id="level" title={`Level ${sheet.level}`}>
+            {!cls ? null : !levelling ? (
               <>
-                <p>
-                  {view.campaign
-                    ? `Your GM has granted ${s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.`
-                    : 'Outside a campaign you can level up freely, for example to match a campaign that starts above 1st level.'}
-                </p>
-                <button className="primary" onClick={() => setLevelling(true)}>
-                  Level up to {next}
-                </button>
+                {view.campaign && s.levelsGranted > 0 && <p>Your GM has granted {s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.</p>}
+                <div className="row-actions">
+                  {canLevel ? (
+                    <button className="primary" disabled={busy} onClick={() => setLevelling(true)}>
+                      Level up to {next}
+                    </button>
+                  ) : (
+                    <span className="muted">
+                      {cls.name} level {next} is not available yet.
+                    </span>
+                  )}
+                  {s.levels.length > 1 && (
+                    <button
+                      disabled={busy}
+                      title="Takes back the last level: its hit points, hit die and choices"
+                      onClick={() =>
+                        window.confirm(`Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`) &&
+                        void run({ type: 'character.levelDown' })
+                      }
+                    >
+                      Level down to {s.levels.length - 1}
+                    </button>
+                  )}
+                </div>
               </>
             ) : (
               <div className="levelup">
@@ -450,47 +484,9 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
             )}
           </Section>
 
-          <Section id="details" title="Details">
+          <Section id="details" title="Story">
             <DetailsFields details={details} onChange={(d) => setDetails((x) => ({ ...x, ...d }))} />
-            <h4>What you wear</h4>
-            <div className="row-actions">
-              <label>
-                Armor{' '}
-                <select
-                  value={equipped.armor === undefined ? '' : (equipped.armor ?? 'none')}
-                  onChange={(e) => setEquipped((q) => ({ ...q, armor: e.target.value === '' ? undefined : e.target.value === 'none' ? null : e.target.value }))}
-                >
-                  <option value="">Best you can wear</option>
-                  <option value="none">None</option>
-                  {armors.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {hasShield && (
-                <label>
-                  <input type="checkbox" checked={equipped.shield !== false} onChange={(e) => setEquipped((q) => ({ ...q, shield: e.target.checked }))} /> Carry
-                  the shield
-                </label>
-              )}
-              <span className="muted">AC {editPreview.sheet.ac.value}</span>
-            </div>
-            <div className="row-actions">
-              <button
-                className="primary"
-                disabled={!edited || busy || !details.name.trim()}
-                onClick={() => run({ type: 'character.edit', details, equipped: JSON.parse(JSON.stringify(equipped)) })}
-              >
-                Save changes
-              </button>
-              {edited && (
-                <button className="link" onClick={() => (setDetails(s.build.details), setEquipped(s.build.equipped ?? {}))}>
-                  undo
-                </button>
-              )}
-            </div>
+            <SaveDetails />
           </Section>
 
           <Section id="levels" title="Levels taken">
@@ -846,12 +842,17 @@ function ChoiceList({
   );
 }
 
+function NameField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  return (
+    <div className="fields name-field">
+      <input aria-label="Name" value={value} maxLength={80} placeholder="What is your character called?" onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
 function DetailsFields({ details, onChange }: { details: CharacterBuild['details']; onChange: (d: Partial<CharacterBuild['details']>) => void }) {
   return (
     <div className="fields">
-      <label>
-        Name <input value={details.name} maxLength={80} onChange={(e) => onChange({ name: e.target.value })} />
-      </label>
       <label>
         Alignment{' '}
         <input value={details.alignment ?? ''} maxLength={40} placeholder="e.g. neutral good" onChange={(e) => onChange({ alignment: e.target.value })} />
