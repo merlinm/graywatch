@@ -3,6 +3,7 @@ import backgroundsJson from './content/srd51/backgrounds.json';
 import classLevelsJson from './content/srd51/class-levels.json';
 import classesJson from './content/srd51/classes.json';
 import featsJson from './content/srd51/feats.json';
+import originalFeatsJson from './content/original/feats.json';
 import itemsJson from './content/srd51/items.json';
 import magicItemsJson from './content/srd51/magic-items.json';
 import originalItemsJson from './content/original/items.json';
@@ -170,7 +171,8 @@ export interface ChoiceDef {
   /** This choice picks the subclass: later levels' bySubclass grants follow it. */
   subclass?: boolean;
   /** Spells chosen here stay known above the character's slots (a warlock's Mystic Arcanum). */
-  beyondSlots?: boolean;
+  beyondSlots?: boolean; /** An ability score improvement or a feat (set by the engine when it lays the choice out). */
+  asi?: boolean;
 }
 export interface RaceDef {
   id: string;
@@ -233,8 +235,13 @@ export interface ClassLevelDef {
 export interface FeatDef {
   id: string;
   name: string;
+  /** What it does, in a line; where it comes from, when not the SRD ('original'). */
+  summary?: string;
+  source?: string;
   requires?: Partial<Record<Ability, number>>;
   grants: Grants;
+  /** Picks the feat asks for (which ability it raises). */
+  choices?: ChoiceDef[];
 }
 export interface BackgroundDef {
   id: string;
@@ -405,7 +412,8 @@ export const SRD_CONTENT: Content = {
   languages: listsJson.languages,
   tools: listsJson.tools,
   lists: { wizardCantrips: listsJson.wizardCantrips },
-  feats: featsJson as FeatDef[],
+  /* The SRD's one feat, then Graywatch's own. */
+  feats: [...(featsJson as FeatDef[]), ...(originalFeatsJson as FeatDef[]).map((f) => ({ ...f, source: 'original' }))],
   spells: SPELL_LIST,
 };
 
@@ -531,6 +539,8 @@ export interface PendingChoice {
   picked: string[];
   /** This choice picks the subclass. */
   subclass?: boolean;
+  /** An ability score improvement or a feat: changeable from the sheet at any time. */
+  asi?: boolean;
 }
 /** A choice point with what it allows: for an editor to show and change. */
 export interface ChoicePoint extends PendingChoice {
@@ -855,19 +865,23 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       from: [...ABILITIES],
     };
     const picked = build.choices[path] ?? [];
-    if (picked.length && picked.every((p) => (ABILITIES as readonly string[]).includes(p))) return { ...scores, id: def.id };
+    if (picked.length && picked.every((p) => (ABILITIES as readonly string[]).includes(p))) return { ...scores, id: def.id, asi: true };
     const feats: OptionDef[] = content.feats.map((f) => {
       const req = Object.entries(f.requires ?? {}).map(([a, n]) => `${ABILITY_NAMES[a as Ability]} ${n}`);
       return {
         id: f.id,
         label: `Feat: ${f.name}${req.length ? ` (needs ${req.join(', ')})` : ''}`,
         requires: f.requires,
+        ...(f.summary || f.grants.features?.[0] ? { summary: f.summary ?? f.grants.features![0]!.summary } : {}),
+        ...(f.source ? { source: f.source } : {}),
+        ...(f.choices ? { choices: f.choices } : {}),
         grants: { ...f.grants, features: (f.grants.features ?? []).map((x) => ({ ...x, data: { ...x.data, feat: true } })) },
       };
     });
     return {
       id: def.id,
       label: def.label || 'Ability score improvement or a feat',
+      asi: true,
       kind: 'option',
       count: 1,
       options: [{ id: 'abilities', label: 'Ability score improvement: +2 to one score, or +1 to two', choices: [scores] }, ...feats],
@@ -881,6 +895,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       id: path,
       label: def.label,
       ...(def.subclass ? { subclass: true } : {}),
+      ...(def.asi ? { asi: true } : {}),
       kind: def.kind,
       count: def.count,
       options,
@@ -889,7 +904,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       amount: def.amount ?? 1,
     });
     if (picked.length < def.count) {
-      pending.push({ id: path, label: def.label, kind: def.kind, count: def.count, options, picked });
+      pending.push({ id: path, label: def.label, ...(def.asi ? { asi: true } : {}), kind: def.kind, count: def.count, options, picked });
     }
     if (picked.length > def.count) errors.push({ path, message: `${def.label}: choose ${def.count}, not ${picked.length}` });
     if (!def.allowDuplicates && new Set(picked).size !== picked.length) errors.push({ path, message: `${def.label}: the same option is chosen twice` });

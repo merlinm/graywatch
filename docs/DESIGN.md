@@ -475,6 +475,15 @@ item's rarity, or `none`). The item search filters by source and rarity.
   Strength 13) is checked against the finished scores. Picks made before
   feats existed (two ability ids) still read as the improvement. Feat
   features carry `data.feat` and show under Feats on the sheet.
+  Graywatch adds seven feats of its own (`content/original/feats.json`,
+  from `gen-original.py`), each built from `FeatureData` so the engine plays
+  it; a feat can ask for a pick of its own (which ability it raises).
+- **Changing an improvement at any time**: the choice is marked `asi`, and
+  `character.rechoose {path, choices}` replaces the pick at that path and
+  every pick under it, for an active character's owner; nothing else in the
+  build can change this way. The sheet lists each level's improvement with
+  a Change button. Like swapping spells, the GM holds the table to stricter
+  rules if they want them.
 - **Automated class numbers**: Unarmored Defense (Barbarian, Monk), Draconic
   Resilience (AC 13 + Dex, +1 hit point a level), Martial Arts (Dexterity and
   its die for unarmed strikes and monk weapons), speed from Fast Movement and

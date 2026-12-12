@@ -419,6 +419,33 @@ describe('character stream', () => {
     expect(c.s.sheet!.level).toBe(12);
     expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/level 13 is not available yet/);
 
+    /* Any improvement can be picked again from the sheet: 4th level's +2 Strength becomes Hardy Frame. */
+    const before = c.s.sheet!;
+    expect(c.do({ type: 'character.rechoose', path: 'class@3/archetype', choices: { 'class@3/archetype': ['champion'] } })).toMatch(
+      /not an ability score improvement/,
+    );
+    expect(c.do({ type: 'character.rechoose', path: 'class@4/asi', choices: { 'class/skills': ['history'] } })).toMatch(/not part of that choice/);
+    expect(c.do({ type: 'character.rechoose', path: 'class@4/asi', choices: { 'class@4/asi': ['graywatch:feat:ready-for-anything'] } })).toMatch(
+      /Raise by 1: choose 1/,
+    );
+    c.do({ type: 'character.rechoose', path: 'class@4/asi', choices: { 'class@4/asi': ['graywatch:feat:hardy-frame'] } });
+    expect(c.s.sheet!.abilities.str).toBe(before.abilities.str - 2);
+    expect(c.s.sheet!.maxHp).toBe(before.maxHp + 12 + (Math.floor((before.abilities.con + 1 - 10) / 2) - before.mods.con) * 12);
+    expect(c.s.sheet!.features.find((f) => f.id === 'hardy-frame')?.data).toMatchObject({ feat: true });
+    /* And back, the new way; a feat's own pick goes with it. */
+    c.do({
+      type: 'character.rechoose',
+      path: 'class@4/asi',
+      choices: { 'class@4/asi': ['graywatch:feat:ready-for-anything'], 'class@4/asi=graywatch:feat:ready-for-anything/ability': ['dex'] },
+    });
+    expect(c.s.sheet!.traits?.initiativeAdvantage).toBe(true);
+    c.do({ type: 'character.rechoose', path: 'class@4/asi', choices: { 'class@4/asi': ['abilities'], 'class@4/asi=abilities/scores': ['str', 'str'] } });
+    expect(Object.keys(c.s.build.choices).filter((k) => k.startsWith('class@4/'))).toEqual(['class@4/asi', 'class@4/asi=abilities/scores']);
+    expect(c.s.sheet!.abilities).toEqual(before.abilities);
+    expect(
+      c.do({ type: 'character.rechoose', path: 'class@4/asi', choices: { 'class@4/asi': ['abilities'], 'class@4/asi=abilities/scores': ['str', 'str'] } }),
+    ).toMatch(/nothing changes/);
+
     /* Down again: the level's hit points, hit die and choices go; hit points stay within the new maximum. */
     const at12 = c.s.sheet!.maxHp;
     c.do({ type: 'character.levelDown' });

@@ -3846,3 +3846,55 @@ button.primary.big {
 .subtabs button.current:hover:not(:disabled) {
   background: var(--parch-hi);
 }
+
+/* Picking an improvement or a feat: one row per option, its line under it */
+.feat-modal .feat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+.feat-modal .feat-list > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.feat-modal .feat-list > button b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.feat-modal .feat-list > button small {
+  font-weight: normal;
+  opacity: 0.8;
+}
+.feat-modal .feat-picks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.cs-improve {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cs-improve > div {
+  flex: 1;
+  min-width: 0;
+}
+.cs-improve .cs-level {
+  flex: none;
+  min-width: 3.2em;
+  font-size: 11px;
+  font-variant: small-caps;
+  opacity: 0.75;
+  padding-top: 2px;
+}
+.cs-improve > button.cs-small {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 12px;
+}

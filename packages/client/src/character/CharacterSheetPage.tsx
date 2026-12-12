@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ABILITIES,
   SRD_CONTENT,
+  deriveSheet,
   playable,
   spellEntry,
   type Ability,
@@ -26,6 +27,7 @@ import { HpModal } from './HpModal';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { SwapSpellModal } from './SwapSpellModal';
+import { FeatModal, picksAt, raises } from './FeatModal';
 import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
 
@@ -133,6 +135,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const [hpOpen, setHpOpen] = useState(false);
   const [prepOpen, setPrepOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
+  /* The improvement being changed: its choice path. */
+  const [featPath, setFeatPath] = useState<string | null>(null);
   const [restOpen, setRestOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -185,9 +189,32 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   /* Features grouped by where they come from; race and subrace are one lineage. */
   const group = (source: string) => {
     const g = source.split('/')[0]!.replace(/@.*/, '');
-    return g === 'subrace' ? 'race' : g;
+    /* "class level 3": a later level of the class, listed with the rest of it. */
+    return g === 'subrace' ? 'race' : /^class level \d+$/.test(g) ? 'class' : g;
   };
   const feats = sheet.features.filter((f) => f.data?.feat);
+  /* Each level's ability score improvement or feat, changeable at any time. */
+  const improvements = useMemo(
+    () =>
+      deriveSheet(st.build, { levels: st.levels, rolled: st.rolled })
+        .choices.filter((c) => c.asi)
+        .map((c) => {
+          const { pick, sub } = picksAt(st.build, c.id);
+          const feat = pick && pick !== 'abilities' ? SRD_CONTENT.feats.find((f) => f.id === pick) : undefined;
+          const extra = Object.values(sub).flat();
+          return {
+            path: c.id,
+            level: Number(/@(\d+)/.exec(c.id)?.[1] ?? 0),
+            title: feat ? feat.name : pick === 'abilities' && extra.length ? raises(extra) : 'Not chosen',
+            detail: feat ? `${feat.summary ?? feat.grants.features?.[0]?.summary ?? ''}${extra.length ? ` (${raises(extra)})` : ''}` : null,
+            gm: !!feat && (feat.grants.features ?? []).some((f) => !f.automated),
+            featureIds: (feat?.grants.features ?? []).map((f) => f.id),
+          };
+        }),
+    [st],
+  );
+  /* Feats that came some other way than an improvement. */
+  const otherFeats = feats.filter((f) => !improvements.some((i) => i.featureIds.includes(f.id)));
   const traits = sheet.features.filter((f) => !f.data?.feat);
   const sources = [...new Set(traits.map((f) => group(f.source)))];
   const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
@@ -253,6 +280,24 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           onSwap={async (from, to) => {
             try {
               const r = await session.submit(me.accountId, { characterId }, { type: 'character.swapSpell', from, to });
+              reload();
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
+        />
+      )}
+      {featPath && live && (
+        <FeatModal
+          name={sheet.name}
+          state={st}
+          path={featPath}
+          level={improvements.find((i) => i.path === featPath)?.level ?? 0}
+          onClose={() => setFeatPath(null)}
+          onSave={async (choices) => {
+            try {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.rechoose', path: featPath, choices });
               reload();
               return r.ok ? null : r.message;
             } catch (err) {
@@ -654,10 +699,31 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             </div>
           ))}
           {sheet.features.length === 0 && <p className="cs-none">No features.</p>}
-          <h3>Feats</h3>
-          {feats.length ? (
+          <h3>Feats &amp; improvements</h3>
+          {improvements.length > 0 && (
             <ul className="cs-list">
-              {feats.map((f) => (
+              {improvements.map((i) => (
+                <li key={i.path} className="cs-improve">
+                  <span className="cs-level">Level {i.level}</span>
+                  <div>
+                    <div className="cs-row">
+                      <b>{i.title}</b>
+                      {i.gm && <span className="cs-tag table">with the GM</span>}
+                    </div>
+                    {i.detail && <div className="cs-sub">{i.detail}</div>}
+                  </div>
+                  {live && (
+                    <button type="button" className="cs-small" onClick={() => setFeatPath(i.path)} aria-label={`Change the level ${i.level} improvement`}>
+                      Change…
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {otherFeats.length > 0 ? (
+            <ul className="cs-list">
+              {otherFeats.map((f) => (
                 <li key={f.id}>
                   <div className="cs-row">
                     <b>{f.name}</b>
@@ -668,7 +734,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               ))}
             </ul>
           ) : (
-            <p className="cs-none">None taken. A feat can be taken instead of an ability score improvement.</p>
+            !improvements.length && <p className="cs-none">None yet. Each ability score improvement (4th level, and later) can be a feat instead.</p>
           )}
         </Panel>
 

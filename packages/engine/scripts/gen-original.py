@@ -541,7 +541,39 @@ subrace('half-orc', 'moonhunter-half-orc', 'Moonhunter half-orc', 'Of the clans 
     'darkvisionFt': 120, 'skills': ['perception'],
     'features': [feat('moon-eyes', 'Moon-Eyes', 'You see 120 ft in darkness and are proficient in Perception.')]})
 
+# ------------------------------------------------------------------ feats
+# Taken in place of an ability score improvement. Each does something the engine plays.
+FEATS = []
+def gfeat(id, name, summary, features, *, raise_=None, grants=None):
+    """raise_: abilities the feat can raise by 1 (one is picked), or one ability it always raises."""
+    f = {'id': f'graywatch:feat:{id}', 'name': name, 'summary': summary, 'grants': dict(grants or {})}
+    f['grants']['features'] = [feat(x['id'], x['name'], x['summary'], data=x['data']) for x in features]
+    if isinstance(raise_, str): f['grants']['abilityBonus'] = {raise_: 1}
+    elif raise_: f['choices'] = [{'id': 'ability', 'label': 'Raise by 1', 'kind': 'ability', 'count': 1, 'from': raise_}]
+    FEATS.append(f)
+def F(id, name, summary, **data): return {'id': id, 'name': name, 'summary': summary, 'data': data}
+
+gfeat('ready-for-anything', 'Ready for Anything', 'You are never caught flat-footed: advantage on initiative, and +1 to Dexterity or Wisdom.',
+      [F('ready-for-anything', 'Ready for Anything', 'Advantage on initiative rolls.', initiativeAdvantage=True)], raise_=['dex', 'wis'])
+gfeat('hardy-frame', 'Hardy Frame', 'Thick-boned and hard to put down: +1 Constitution and one more hit point every level.',
+      [F('hardy-frame', 'Hardy Frame', 'One more hit point for every level.', note='hp')], raise_='con', grants={'hpPerLevel': 1})
+gfeat('steadfast-heart', 'Steadfast Heart', 'Fear and enchantment slide off you: advantage on saves against being charmed or frightened, and +1 to Wisdom or Charisma.',
+      [F('steadfast-heart', 'Steadfast Heart', 'Advantage on saves against being frightened.', saveAdvantage={'vs': 'frightened'}),
+       F('steadfast-heart-charm', 'Steadfast Heart', 'Advantage on saves against being charmed.', saveAdvantage={'vs': 'charmed'})], raise_=['wis', 'cha'])
+gfeat('heavy-hitter', 'Heavy Hitter', 'Both hands on the haft, all your weight behind it: +2 damage with a melee weapon held in two hands, and +1 Strength.',
+      [F('heavy-hitter', 'Heavy Hitter', '+2 damage with a melee weapon held in two hands.', weapon={'kind': 'melee', 'needs': ['two-handed-grip'], 'damage': 2})], raise_='str')
+gfeat('hawks-eye', "Hawk's Eye", "You find the gap in the armour from across the field: ranged weapon attacks score a critical hit on 19 or 20, and +1 Dexterity.",
+      [F('hawks-eye', "Hawk's Eye", 'Ranged weapon attacks score a critical hit on a 19 or 20.', weapon={'kind': 'ranged', 'critOn': 19})], raise_='dex')
+gfeat('finish-the-wounded', 'Finish the Wounded', 'You smell blood: once a turn, 1d6 more weapon damage to a creature already hurt.',
+      [F('finish-the-wounded', 'Finish the Wounded', 'Once a turn, 1d6 more weapon damage to a creature below its hit point maximum.',
+         weapon={'extra': {'dice': '1d6', 'oncePerTurn': True, 'when': 'wounded'}})])
+gfeat('mending-hands', 'Mending Hands', 'Your healing magic runs deeper: spells of 1st level or higher heal 1 + the spell\'s level more, and +1 Wisdom.',
+      [F('mending-hands', 'Mending Hands', "Healing spells of 1st level or higher restore 1 + the spell's level more.", healBonus=1)], raise_='wis')
+for f in FEATS:
+    for x in f['grants']['features']: x['data'].pop('note', None)
+
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)
+fmt.write(f'{ROOT}/original/feats.json', FEATS)
 fmt.write(f'{ROOT}/original/subclasses.json', SUBCLASSES)
 fmt.write(f'{ROOT}/original/subraces.json', SUBRACES)
 print(sum(len(v) for v in SUBRACES.values()), 'subraces')
@@ -643,6 +675,9 @@ for rid, subs in SUBRACES.items():
             bits.append('*Instead of:* ' + ', '.join([*r.get('features', []), *(f'{t} resistance' for t in r.get('resist', [])), *(f'the {c} choice' for c in r.get('choices', []))]) + '.')
         lines.append(f"- **{x['name']}** — _{x['summary']}_ " + ' '.join(bits))
     lines.append('')
+lines += ['## Feats', '', 'Taken in place of an ability score improvement, beside the SRD\'s Grappler. Every one is played by the engine.', '']
+for f in FEATS: lines.append(f"- **{f['name']}** — {f['summary']}")
+lines.append('')
 lines += ['## Spells', '', 'On no class list: the subclasses above grant them. Every one is played on the map.', '']
 for s in sorted(SPELLS, key=lambda s: (s['level'], s['name'])):
     extra = ' (bonus action)' if s['castingTime'] == 'bonus' else ''

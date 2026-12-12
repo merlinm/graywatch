@@ -110,6 +110,11 @@ export type CharacterIntent =
    * for another, at any time: the GM keeps to the rules on when, if they wish.
    */
   | { type: 'character.swapSpell'; from: string; to: string }
+  /**
+   * Picks an ability score improvement or a feat again, at any time: `choices`
+   * holds the choice at `path` and the picks under it (`<path>=<option>/...`).
+   */
+  | { type: 'character.rechoose'; path: string; choices: Record<string, string[]> }
   /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
   | { type: 'character.hp'; op: HpOp; amount: number }
   /** Spell slots, feature uses and hit dice by hand: whatever the engine counted, they can tick them off or back. */
@@ -621,6 +626,32 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         };
         const r = deriveSheet(build, opts);
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
+      case 'character.rechoose': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
+        const content = ctx.content ?? SRD_CONTENT;
+        const opts = { rolled: s.rolled, levels: s.levels, content };
+        const path = String(intent.path);
+        /* Only a level's improvement or feat: the rest of a character is settled when the level is taken. */
+        if (!deriveSheet(s.build, opts).choices.some((c) => c.id === path && c.asi)) fail('invalid', 'that is not an ability score improvement you took');
+        const given = intent.choices;
+        if (!given || typeof given !== 'object' || Array.isArray(given)) fail('invalid', 'choices maps each path to its picks');
+        const under = (k: string) => k === path || k.startsWith(`${path}=`);
+        const choices = Object.fromEntries(Object.entries(s.build.choices).filter(([k]) => !under(k)));
+        for (const [k, v] of Object.entries(given)) {
+          if (!under(k)) fail('invalid', `${k.slice(0, 80)} is not part of that choice`);
+          if (!Array.isArray(v) || v.length > 4 || !v.every((x) => typeof x === 'string' && x.length <= 120)) fail('invalid', 'picks are a short list of ids');
+          if (v.length) choices[k] = [...v];
+        }
+        const build: CharacterBuild = { ...s.build, choices };
+        if (JSON.stringify(build.choices) === JSON.stringify(s.build.choices)) fail('invalid', 'nothing changes');
+        const r = deriveSheet(build, opts);
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        const open = r.pending.find((p) => under(p.id));
+        if (open) fail('invalid', `${open.label}: choose ${open.count}`);
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }

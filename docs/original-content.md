@@ -355,6 +355,18 @@ Beside the SRD's own. A race the SRD gives no subrace takes these as optional li
 - **Forgeborn half-orc** — _Born in the forge-holds where orc and dwarf made peace over the anvil._ **Forge-Tempered** (auto): You resist fire damage and know the smith's trade.
 - **Moonhunter half-orc** — _Of the clans who hunt by moonlight, with eyes like a wolf's._ **Moon-Eyes** (auto): You see 120 ft in darkness and are proficient in Perception.
 
+## Feats
+
+Taken in place of an ability score improvement, beside the SRD's Grappler. Every one is played by the engine.
+
+- **Ready for Anything** — You are never caught flat-footed: advantage on initiative, and +1 to Dexterity or Wisdom.
+- **Hardy Frame** — Thick-boned and hard to put down: +1 Constitution and one more hit point every level.
+- **Steadfast Heart** — Fear and enchantment slide off you: advantage on saves against being charmed or frightened, and +1 to Wisdom or Charisma.
+- **Heavy Hitter** — Both hands on the haft, all your weight behind it: +2 damage with a melee weapon held in two hands, and +1 Strength.
+- **Hawk's Eye** — You find the gap in the armour from across the field: ranged weapon attacks score a critical hit on 19 or 20, and +1 Dexterity.
+- **Finish the Wounded** — You smell blood: once a turn, 1d6 more weapon damage to a creature already hurt.
+- **Mending Hands** — Your healing magic runs deeper: spells of 1st level or higher heal 1 + the spell's level more, and +1 Wisdom.
+
 ## Spells
 
 On no class list: the subclasses above grant them. Every one is played on the map.
