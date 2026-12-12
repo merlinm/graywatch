@@ -1427,6 +1427,18 @@
     "rangeFt": 120,
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "point" },
+    "steps": [
+      {
+        "op": "zone",
+        "zone": "beam",
+        "radiusFt": 5,
+        "reachFt": 60,
+        "ability": "con",
+        "half": true,
+        "damage": [{ "dice": "2d10", "type": "radiant", "perSlot": "1d10" }]
+      }
+    ],
     "summary": "A 5-ft-radius, 40-ft-high cylinder of moonlight: creatures entering it or starting a turn there make a Constitution save, 2d10 radiant or half. Move it 60 ft as an action. 1d10 more per slot level.",
     "classes": ["druid"]
   },
@@ -1690,6 +1702,18 @@
     "rangeFt": 120,
     "concentration": true,
     "durationRounds": 100,
+    "target": { "kind": "point" },
+    "steps": [
+      {
+        "op": "zone",
+        "zone": "storm",
+        "radiusFt": 5,
+        "reachFt": 60,
+        "ability": "dex",
+        "half": true,
+        "damage": [{ "dice": "3d10", "type": "lightning", "perSlot": "1d10" }]
+      }
+    ],
     "summary": "A storm cloud overhead: each turn, as an action, call a bolt to a point below it; creatures within 5 ft make a Dexterity save, 3d10 lightning or half. Stronger outdoors in a storm. 1d10 more per slot level.",
     "classes": ["druid"]
   },
@@ -2077,6 +2101,20 @@
     "rangeText": "self (15-ft radius)",
     "concentration": true,
     "durationRounds": 100,
+    "target": { "kind": "self" },
+    "steps": [
+      {
+        "op": "zone",
+        "zone": "aura",
+        "radiusFt": 15,
+        "reachFt": 0,
+        "ability": "wis",
+        "half": true,
+        "damage": [{ "dice": "3d8", "type": "radiant", "perSlot": "1d8" }],
+        "enemiesOnly": true,
+        "slows": true
+      }
+    ],
     "summary": "Spirits around you halve enemies' speed; an enemy entering or starting its turn there makes a Wisdom save: 3d8 radiant or necrotic, half on a success. 1d8 more per slot level.",
     "classes": ["cleric"]
   },

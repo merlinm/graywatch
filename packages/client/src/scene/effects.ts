@@ -88,6 +88,22 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, STRIKE_MS + 60));
   };
 
+  /* Call Lightning: a bolt straight down out of the cloud onto the point; anyone within its radius is struck as it lands. */
+  const skyBolt = (point: Cell, radiusFt: number) => {
+    const struck = Object.values(board.creatures).filter((c) => Math.hypot(c.pos.x - point.x, c.pos.y - point.y) <= radiusFt + c.sizeFt / 2);
+    out.push({
+      id: next++,
+      kind: 'lightning',
+      from: { x: point.x + 4, y: point.y - 40 },
+      to: point,
+      hits: struck.map((c) => c.pos),
+      seed: Math.floor(Math.random() * 1e9),
+      delay: 0,
+      duration: LIGHTNING_MS,
+    });
+    for (const c of struck) lands.set(c.id, Math.max(lands.get(c.id) ?? 0, STRIKE_MS + 60));
+  };
+
   for (const e of events) {
     const p = e.payload;
     switch (e.type) {
@@ -105,6 +121,14 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         /* Darts (Magic Missile) need no attack roll: one per target named, repeats included. */
         if (sp?.target.kind === 'darts') for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
         if (sp?.target.kind === 'line' && p.toward) bolt(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
+        break;
+      }
+      case 'zone.added':
+        if (p.zone.kind === 'storm' && p.zone.at) skyBolt(p.zone.at, p.zone.radiusFt);
+        break;
+      case 'zone.acted': {
+        const z = board.zones?.find((x) => x.id === p.id);
+        if (z?.kind === 'storm') skyBolt(p.point, z.radiusFt);
         break;
       }
       case 'damage.dealt':

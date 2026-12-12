@@ -621,6 +621,8 @@ export interface SceneState {
   objects?: MapObject[];
   /** The last object number handed out (ids are ob1, ob2, …). */
   objectSeq?: number;
+  /** Lingering spell areas held by concentration (Moonbeam, Spirit Guardians, Call Lightning). Missing: none. */
+  zones?: SpellZone[];
   mode: 'free' | 'combat';
   tokens: Record<string, Token>;
   /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
@@ -688,6 +690,39 @@ export interface Board {
   heights?: string | null;
   /** Objects on the map (placed lights). */
   objects?: MapObject[];
+  /** Lingering spell areas. */
+  zones?: SpellZone[];
+}
+
+/**
+ * A spell's lingering area on a scene, held by its caster's concentration
+ * (its id is the concentration's effect id). It hurts creatures that enter
+ * it or start their turn in it (Moonbeam, Spirit Guardians), or lets the
+ * caster call down a strike as an action (Call Lightning).
+ */
+export interface SpellZone {
+  id: string;
+  spellId: string;
+  name: string;
+  /** The caster's token on this scene. */
+  casterId: string;
+  /** 'beam': a column of light the caster can move; 'aura': around the caster, moving with it; 'storm': a cloud that strikes where the caster calls. */
+  kind: 'beam' | 'aura' | 'storm';
+  /** The centre (feet); an aura's follows its caster, so this is null. */
+  at: Cell | null;
+  /** The area that hurts (beam, aura), or each strike's (storm). */
+  radiusFt: number;
+  /** Beam: how far the caster's action moves it. Storm: how far from the centre a strike may land. */
+  reachFt: number;
+  save: { ability: Ability; dc: number };
+  /** Rolled afresh each time it strikes; at the slot it was cast with. */
+  damage: { dice: string; bonus: number; type: DamageType }[];
+  half: boolean;
+  /** Only creatures hostile to the caster are hurt (Spirit Guardians); and their speed is halved inside. */
+  enemiesOnly: boolean;
+  slows: boolean;
+  /** Who it has struck, with the turn mark it happened on: once a turn each. */
+  struck: Record<string, number>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -741,6 +776,8 @@ export type SceneIntent =
   | { type: 'object.add'; kind: 'light'; pos: Cell; name: string; brightFt: number; dimFt: number }
   /** Takes an object off the map (GM). */
   | { type: 'object.remove'; id: string }
+  /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
+  | { type: 'zone.act'; id: string; point: Cell }
   /** Moves an object (GM), or lights or douses a light (anyone). */
   | { type: 'object.set'; id: string; pos?: Cell; lit?: boolean }
   /** The GM: fog of war on or off (what was revealed is kept either way). */
@@ -922,6 +959,12 @@ export type SceneEvent =
   | { type: 'shape.moved'; id: string; x: number; y: number }
   | { type: 'object.added'; object: MapObject }
   | { type: 'object.removed'; id: string }
+  | { type: 'zone.added'; zone: SpellZone }
+  | { type: 'zone.moved'; id: string; at: Cell }
+  /** The caster used its zone (moved the beam, called a strike); in combat that took its action. */
+  | { type: 'zone.acted'; id: string; casterId: string; cost: 'action' | 'none'; point: Cell }
+  | { type: 'zone.struck'; id: string; creatureId: string; mark: number }
+  | { type: 'zone.removed'; id: string; reason: string }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }
   | { type: 'fog.paused'; paused: boolean }

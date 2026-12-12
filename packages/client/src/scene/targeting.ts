@@ -93,7 +93,10 @@ export function spellOptions(world: World, actor: Actor, who: Creature, at: { cr
     let intent: SceneIntent;
     if ('creature' in at) {
       const id = at.creature.id;
-      if (t.kind === 'darts') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: Array(targetCount(s, slot)).fill(id) };
+      if (t.kind === 'self') {
+        if (id !== who.id) continue;
+        intent = { type: 'cast', casterId: who.id, spellId: s.id, slot };
+      } else if (t.kind === 'darts') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: Array(targetCount(s, slot)).fill(id) };
       else if (t.kind === 'creatures') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: [id] };
       else if (aimsAtPoint(t)) intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.creature.pos };
       else intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.creature.pos };
@@ -174,6 +177,8 @@ function areaText(s: SpellDef): string {
   if (t.kind === 'cone') return `${t.lengthFt} ft cone`;
   if (t.kind === 'cube' || t.kind === 'square') return `${t.sizeFt} ft cube`;
   if (t.kind === 'line') return `${t.lengthFt} ft line`;
+  const z = s.steps.find((st) => st.op === 'zone');
+  if (z?.op === 'zone') return `${z.radiusFt} ft radius`;
   return '';
 }
 

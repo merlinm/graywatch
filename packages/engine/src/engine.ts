@@ -23,6 +23,7 @@ import {
   cantripTier,
   defaultSlot,
   checkSpellTarget,
+  checkSpellPoint,
   isHostileSpell,
   aimsAtPoint,
   aimsToward,
@@ -85,6 +86,7 @@ import {
   type Side,
   MAX_SHAPES,
   SHAPE_COLORS,
+  type SpellZone,
 } from './types';
 import { newlyRevealed, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
@@ -662,6 +664,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
       continue;
     }
     scene(c, { type: 'turn.started', creatureId: id, round: r, turnIndex: i });
+    zonesAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       i += 1;
@@ -897,6 +900,74 @@ function gainEffect(c: Ctx, targetId: string, fx: CreatureEffect) {
   for (const k of fx.conditions) addCondition(c, view(c, targetId), k, fx.caster.id);
 }
 
+/* ---------------- spell zones ---------------- */
+
+/** Where a zone is centred now: its point, or its caster (an aura). */
+function zoneCentre(c: Ctx, z: SpellZone): Cell | null {
+  return z.at ?? c.w.scene.tokens[z.casterId]?.pos ?? null;
+}
+
+/** Does a creature's base at `pos` touch the zone's area? */
+function inZone(c: Ctx, z: SpellZone, who: Creature, pos: Cell = who.pos): boolean {
+  const o = zoneCentre(c, z);
+  return !!o && Math.hypot(pos.x - o.x, pos.y - o.y) <= z.radiusFt + who.sizeFt / 2;
+}
+
+/** The mark a zone's once-a-turn rule counts by: the turn in combat; outside it, the clock (time has to pass). */
+const zoneMark = (c: Ctx) => (c.w.scene.combat ? turnMark(c) : -(c.w.scene.clock + 1));
+
+/** The zone's save and damage, against one creature: rolled afresh each time. */
+function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
+  const damage: RolledDamage[] = z.damage.map((d) => {
+    const r = rollDice(d.dice, c.rng);
+    return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
+  });
+  requestSave(c, x, z.save.ability, z.save.dc, z.name, z.casterId, { op: 'spell', damage, half: z.half, effect: null });
+}
+
+/**
+ * A creature meets a beam or aura: on entering it, or starting its turn in
+ * it. Once a turn each; an aura spares the caster's friends.
+ */
+function zoneTouch(c: Ctx, z: SpellZone, id: string) {
+  if (z.kind === 'storm' || id === z.casterId) return;
+  const x = creatureOf(c.w, id);
+  if (!x || !isAlive(x) || x.death.dead) return;
+  const caster = creatureOf(c.w, z.casterId);
+  if (z.enemiesOnly && (!caster || !isHostile(caster, x))) return;
+  const mark = zoneMark(c);
+  if (z.struck[id] === mark) return;
+  scene(c, { type: 'zone.struck', id: z.id, creatureId: id, mark });
+  zoneHurts(c, z, x);
+}
+
+/** A strike from a storm: everyone within its radius of the point saves. */
+function zoneStrike(c: Ctx, z: SpellZone, point: Cell) {
+  for (const id of c.w.scene.tokenOrder) {
+    const x = creatureOf(c.w, id);
+    if (!x || !isAlive(x) || x.death.dead) continue;
+    if (Math.hypot(x.pos.x - point.x, x.pos.y - point.y) <= z.radiusFt + x.sizeFt / 2) zoneHurts(c, z, x);
+  }
+}
+
+/** A creature moved from `from` along `path`: any beam or aura it came into catches it. */
+function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
+  for (const z of [...(c.w.scene.zones ?? [])]) {
+    if (z.kind === 'storm' || id === z.casterId) continue;
+    const x = creatureOf(c.w, id);
+    if (!x) return;
+    if (inZone(c, z, x, from)) continue;
+    if (path.some((p) => inZone(c, z, x, p))) zoneTouch(c, z, id);
+  }
+}
+
+/** A creature's turn starts: the beams and auras it stands in catch it. */
+function zonesAtTurnStart(c: Ctx, id: string) {
+  const x = creatureOf(c.w, id);
+  if (!x) return;
+  for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && inZone(c, z, x)) zoneTouch(c, z, id);
+}
+
 /** Where combat stands, as one number that grows turn by turn. */
 const turnMark = (c: Ctx) => (c.w.scene.combat ? c.w.scene.combat.round * 1000 + c.w.scene.combat.turnIndex : 0);
 
@@ -949,6 +1020,8 @@ const promptFor = (p: SavePrompt, effectId: string) =>
 function settleConcentration(c: Ctx, casterId: string) {
   const conc = vitalsOf(c, casterId)?.concentration;
   if (!conc || conc.targets.length || c.w.scene.prompts.some((p) => promptFor(p, conc.effectId))) return;
+  /* A zone on the map is what it holds (Moonbeam). */
+  if ((c.w.scene.zones ?? []).some((z) => z.id === conc.effectId)) return;
   endConcentration(c, casterId, 'no one is affected');
 }
 
@@ -956,6 +1029,7 @@ function endConcentration(c: Ctx, casterId: string, reason: string) {
   const conc = vitalsOf(c, casterId)?.concentration;
   if (!conc) return;
   live(c, casterId, { type: 'concentration.ended', targetId: casterId, effectId: conc.effectId, reason });
+  for (const z of c.w.scene.zones ?? []) if (z.id === conc.effectId) scene(c, { type: 'zone.removed', id: z.id, reason });
   for (const p of [...c.w.scene.prompts]) if (promptFor(p, conc.effectId)) scene(c, { type: 'save.closed', promptId: p.id });
   for (const t of conc.targets) {
     const id = local(c, t);
@@ -1066,6 +1140,10 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (isArea(t)) {
     area = spellArea(b, sp, who, i.point, i.toward).creatures;
     targets = area;
+  } else if (t.kind === 'point') {
+    checkSpellPoint(b, sp, who, i.point);
+  } else if (t.kind === 'self') {
+    /* Nothing to aim. */
   } else {
     const ids = Array.isArray(i.targets) && i.targets.length ? i.targets : fail('invalid', `${sp.name} needs a target`);
     const n = targetCount(sp, slot);
@@ -1222,6 +1300,50 @@ function castSpell(c: Ctx, plan: CastPlan) {
         if (fx.concentration) settleConcentration(c, caster.id);
         break;
       }
+      case 'zone': {
+        const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+        if (sp.concentration)
+          live(c, caster.id, {
+            type: 'concentration.started',
+            targetId: caster.id,
+            concentration: {
+              effectId: id,
+              spellId: sp.id,
+              name: sp.name,
+              targets: [],
+              endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
+            },
+          });
+        const extra = spellBonus(
+          caster,
+          sp,
+          st.damage.map((d) => d.type),
+        );
+        const zone: SpellZone = {
+          id,
+          spellId: sp.id,
+          name: sp.name,
+          casterId: caster.id,
+          kind: st.zone,
+          at: st.zone === 'aura' ? null : plan.point,
+          radiusFt: st.radiusFt,
+          reachFt: st.reachFt,
+          save: { ability: st.ability, dc: sc.saveDc },
+          damage: st.damage.map((d, k) => ({
+            dice: scaleDice(d.dice, 1, d.perSlot, slot - sp.level),
+            bonus: (d.bonus ?? 0) + (k === 0 ? extra : 0),
+            type: d.type,
+          })),
+          half: st.half,
+          enemiesOnly: !!st.enemiesOnly,
+          slows: !!st.slows,
+          struck: {},
+        };
+        scene(c, { type: 'zone.added', zone });
+        /* Call Lightning: the first strike falls as it is cast. */
+        if (zone.kind === 'storm' && plan.point) zoneStrike(c, zone, plan.point);
+        break;
+      }
       case 'hpPool': {
         const sleeping = st.condition === 'unconscious';
         const fx = makeEffect(c, sp, caster, { conditions: [st.condition], endsOnDamage: sleeping }, null);
@@ -1280,6 +1402,7 @@ function freeMove(c: Ctx, who: Creature, path: Cell[], combat: boolean) {
     if (costFt > left) fail('not_enough_movement', `that move costs ${costFt} ft; ${left} ft left`);
   }
   scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: [{ x: to.x, y: to.y }], costFt });
+  zonesEntered(c, who.id, who.pos, [to]);
 }
 
 function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
@@ -1292,9 +1415,13 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const stop = check.firstLeave;
   if (!stop) {
     scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
+    zonesEntered(c, moverId, who.pos, path);
     return;
   }
-  if (stop.travelled.length) scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: stop.travelled, costFt: stop.costFt });
+  if (stop.travelled.length) {
+    scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: stop.travelled, costFt: stop.costFt });
+    zonesEntered(c, moverId, who.pos, stop.travelled);
+  }
   openReaction(c, moverId, stop.remaining, stop.leaves, asked);
 }
 
@@ -1647,6 +1774,29 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'object.added', object: { id, kind: 'light', pos, name, brightFt, dimFt, lit: true } });
   },
 
+  'zone.act'(c, i) {
+    const z = (c.w.scene.zones ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such spell on the map');
+    if (z.kind === 'aura') fail('invalid', `${z.name} moves with its caster`);
+    const who = view(c, z.casterId);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    if (inFight) acting(c, who.id);
+    else {
+      noPending(c);
+      control(c, who);
+    }
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (!isCell(i.point) || !onMap(c, i.point)) fail('invalid', 'that point is off the map');
+    const from = z.at!;
+    if (Math.hypot(i.point.x - from.x, i.point.y - from.y) > z.reachFt)
+      fail('out_of_range', z.kind === 'beam' ? `${z.name} moves at most ${z.reachFt} ft` : `${z.name} strikes within ${z.reachFt} ft of its cloud`);
+    if (z.kind === 'beam' && i.point.x === from.x && i.point.y === from.y) fail('invalid', `${z.name} is already there`);
+    const point = { x: i.point.x, y: i.point.y };
+    scene(c, { type: 'zone.acted', id: z.id, casterId: who.id, cost: inFight ? 'action' : 'none', point });
+    if (z.kind === 'beam') scene(c, { type: 'zone.moved', id: z.id, at: point });
+    else zoneStrike(c, z, point);
+  },
+
   'object.remove'(c, i) {
     gmOnly(c);
     const o = (c.w.scene.objects ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such object');
@@ -1942,6 +2092,7 @@ const HANDLERS: Handlers = {
     if (!pathfinding(c)) return freeMove(c, who, i.path, false);
     const check = checkPath(board(c), who, i.path);
     scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: i.path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
+    zonesEntered(c, who.id, who.pos, i.path);
   },
 
   stand(c, i) {

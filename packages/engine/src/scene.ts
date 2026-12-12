@@ -12,6 +12,8 @@ import {
   type LiveEvent,
   type SceneLogEvent,
   type SceneState,
+  type SpellZone,
+  type Token,
 } from './types';
 import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
@@ -162,6 +164,23 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'object.removed':
       s.objects = (s.objects ?? []).filter((x) => x.id !== e.id);
+      break;
+    case 'zone.added':
+      s.zones = [...(s.zones ?? []), structuredClone(e.zone)];
+      break;
+    case 'zone.acted': {
+      const turn = s.combat?.turns[e.casterId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      break;
+    }
+    case 'zone.moved':
+      s.zones = (s.zones ?? []).map((z) => (z.id === e.id ? { ...z, at: { ...e.at } } : z));
+      break;
+    case 'zone.struck':
+      s.zones = (s.zones ?? []).map((z) => (z.id === e.id ? { ...z, struck: { ...z.struck, [e.creatureId]: e.mark } } : z));
+      break;
+    case 'zone.removed':
+      s.zones = (s.zones ?? []).filter((z) => z.id !== e.id);
       break;
     case 'object.set':
       s.objects = (s.objects ?? []).map((x) => (x.id === e.id ? { ...x, ...structuredClone(e.after) } : x));
@@ -425,6 +444,15 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
  * The creature standing on token `id`: the token joined with its monster or
  * character and its turn state. Read-only; never mutate the result.
  */
+/** Does a slowing zone (Spirit Guardians) hold this token, an enemy of its caster? */
+function zoneSlows(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
+  if (!z.slows) return false;
+  const caster = w.scene.tokens[z.casterId];
+  if (!caster || caster === t || caster.side === t.side || caster.side === 'neutral' || t.side === 'neutral') return false;
+  const o = z.at ?? caster.pos;
+  return Math.hypot(t.pos.x - o.x, t.pos.y - o.y) <= z.radiusFt + sizeFt / 2;
+}
+
 export function creatureOf(w: World, id: string): Creature | null {
   const t = w.scene.tokens[id];
   if (!t) return null;
@@ -479,7 +507,9 @@ export function creatureOf(w: World, id: string): Creature | null {
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
   if (base && !body.armored) ac = Math.max(ac, base + Math.floor((body.abilities.dex - 10) / 2) + (body.shielded ? 2 : 0));
   ac += mods.reduce((n, m) => n + (m.acBonus ?? 0), 0);
-  const speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), body.speedFt);
+  let speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), body.speedFt);
+  /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
+  if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt))) speedFt = Math.floor(speedFt / 2);
   const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
   const traits = advSaves.length
     ? { ...(body.traits ?? {}), saveAdvantage: [...(body.traits?.saveAdvantage ?? []), { abilities: advSaves, source: 'spell' }] }
@@ -515,7 +545,13 @@ export function boardOf(w: World): Board {
   if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
-  return { map: withDoors(w.map, w.scene.doors), creatures, heights: upgradeHeights(w.map, w.scene.heights), objects: w.scene.objects ?? [] };
+  return {
+    map: withDoors(w.map, w.scene.doors),
+    creatures,
+    heights: upgradeHeights(w.map, w.scene.heights),
+    objects: w.scene.objects ?? [],
+    zones: w.scene.zones ?? [],
+  };
 }
 
 /** Character ids standing in the scene. */

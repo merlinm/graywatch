@@ -18,6 +18,7 @@ import {
   rampAxis,
   type Board as RulesBoard,
   type Cell,
+  type SpellZone,
   type Creature,
   type GridMap,
   type Height,
@@ -282,6 +283,56 @@ const pathOf = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 
  * crackles, jumping between three shapes with forks spitting off, while the
  * map flashes white and the struck creatures spark.
  */
+/*
+ * A spell left on the map. Moonbeam: a pale column of light. Spirit
+ * Guardians: a slow golden ring of motes around the caster. Call
+ * Lightning: the storm cloud over the point its last bolt fell.
+ */
+function ZoneMark({ zone, at }: { zone: SpellZone; at: Cell }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const r = zone.radiusFt * PX;
+  if (zone.kind === 'beam')
+    return (
+      <g className="zone zone-beam" pointerEvents="none">
+        <title>{zone.name}</title>
+        <circle cx={x} cy={y} r={r} fill="url(#zone-moon)" />
+        <circle className="zone-beam-rim" cx={x} cy={y} r={r} fill="none" stroke="#dfe8ff" strokeWidth={1.5} />
+      </g>
+    );
+  if (zone.kind === 'aura')
+    return (
+      <g className="zone zone-aura" pointerEvents="none">
+        <title>{zone.name}</title>
+        <circle cx={x} cy={y} r={r} fill="rgba(240, 200, 90, 0.10)" stroke="rgba(240, 200, 90, 0.7)" strokeWidth={1.5} strokeDasharray="3 6" />
+        <g className="zone-aura-spin" style={{ transformOrigin: `${x}px ${y}px` }}>
+          {Array.from({ length: 8 }, (_, k) => {
+            const a = (k / 8) * Math.PI * 2;
+            return <circle key={k} cx={x + Math.cos(a) * (r - 6)} cy={y + Math.sin(a) * (r - 6)} r={2.5} fill="#ffe7a3" />;
+          })}
+        </g>
+      </g>
+    );
+  const puffs: [number, number, number][] = [
+    [-1.1, 0.1, 0.75],
+    [-0.4, -0.35, 0.9],
+    [0.45, -0.2, 0.85],
+    [1.1, 0.15, 0.7],
+    [0, 0.3, 0.9],
+  ];
+  const s = Math.max(r, 7 * PX);
+  return (
+    <g className="zone zone-storm" pointerEvents="none">
+      <title>{zone.name}</title>
+      <circle cx={x} cy={y} r={r} fill="none" stroke="rgba(160, 190, 255, 0.55)" strokeWidth={1} strokeDasharray="2 4" />
+      <g className="zone-storm-drift">
+        {puffs.map(([dx, dy, k], i) => (
+          <circle key={i} cx={x + dx * s} cy={y + dy * s} r={k * s} fill="rgba(60, 66, 84, 0.38)" />
+        ))}
+      </g>
+    </g>
+  );
+}
+
 function Lightning({ fx, w, h }: { fx: Extract<Fx, { kind: 'lightning' }>; w: number; h: number }) {
   const shapes = useMemo(() => {
     const rand = seeded(fx.seed);
@@ -930,6 +981,11 @@ export function Board(props: BoardProps) {
         {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
         <svg ref={svg} width={w} height={h} data-testid="board" className={props.fx.some((f) => f.kind === 'lightning') ? 'fx-shake' : undefined}>
           <defs>
+            <radialGradient id="zone-moon">
+              <stop offset="0%" stopColor="rgba(235, 242, 255, 0.55)" />
+              <stop offset="70%" stopColor="rgba(200, 215, 255, 0.3)" />
+              <stop offset="100%" stopColor="rgba(180, 200, 255, 0.08)" />
+            </radialGradient>
             <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="3" />
             </filter>
@@ -958,6 +1014,10 @@ export function Board(props: BoardProps) {
             />
           ))}
           {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
+          {(props.board.zones ?? []).map((z) => {
+            const at = z.at ?? props.board.creatures[z.casterId]?.pos;
+            return at ? <ZoneMark key={z.id} zone={z} at={at} /> : null;
+          })}
           {paintRect && (
             <rect
               x={paintRect.x}

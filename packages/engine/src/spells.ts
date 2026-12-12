@@ -51,7 +51,25 @@ export type SpellStep =
    * lasts: Sleep puts them to sleep (unconscious, woken by damage), Color
    * Spray blinds them.
    */
-  | { op: 'hpPool'; pool: string; perSlot: string; condition: 'unconscious' | 'blinded' };
+  | { op: 'hpPool'; pool: string; perSlot: string; condition: 'unconscious' | 'blinded' }
+  /**
+   * A lingering area held by concentration (SpellZone): a beam at the point
+   * (Moonbeam), an aura around the caster (Spirit Guardians), or a storm
+   * that strikes at once and again each time the caster calls (Call
+   * Lightning). `reachFt`: how far the beam moves, or how far from the
+   * storm's centre a strike may land.
+   */
+  | {
+      op: 'zone';
+      zone: 'beam' | 'aura' | 'storm';
+      radiusFt: number;
+      reachFt: number;
+      ability: Ability;
+      half: boolean;
+      damage: DamageSpec[];
+      enemiesOnly?: boolean;
+      slows?: boolean;
+    };
 
 export type TargetSpec =
   | {
@@ -78,15 +96,43 @@ export type TargetSpec =
   /** A cube centred on a point in range, square to the grid (Faerie Fire). */
   | { kind: 'square'; sizeFt: number }
   /** A line from the caster's edge, aimed any way (Lightning Bolt). */
-  | { kind: 'line'; lengthFt: number; widthFt: number };
+  | { kind: 'line'; lengthFt: number; widthFt: number }
+  /** A point in range, where the spell's zone goes (Moonbeam, Call Lightning). */
+  | { kind: 'point' }
+  /** The caster alone, aimed at nothing (Spirit Guardians). */
+  | { kind: 'self' };
 
 /** Aimed by a point in range: the area is centred there. */
-export const aimsAtPoint = (t: TargetSpec): t is Extract<TargetSpec, { kind: 'sphere' | 'square' }> => t.kind === 'sphere' || t.kind === 'square';
+export const aimsAtPoint = (t: TargetSpec): t is Extract<TargetSpec, { kind: 'sphere' | 'square' | 'point' }> =>
+  t.kind === 'sphere' || t.kind === 'square' || t.kind === 'point';
 /** Aimed by a direction from the caster. */
 export const aimsToward = (t: TargetSpec): t is Extract<TargetSpec, { kind: 'cone' | 'cube' | 'line' }> =>
   t.kind === 'cone' || t.kind === 'cube' || t.kind === 'line';
 /** An area spell: the engine finds who is in it. */
-export const isArea = (t: TargetSpec) => aimsAtPoint(t) || aimsToward(t);
+export const isArea = (t: TargetSpec) => t.kind === 'sphere' || t.kind === 'square' || aimsToward(t);
+
+/** The zone a spell leaves, if it leaves one. */
+export const zoneStep = (s: SpellDef) => s.steps.find((st): st is Extract<SpellStep, { op: 'zone' }> => st.op === 'zone');
+
+/** Throws unless the point is on the map, within the spell's range (from the caster's edge) and in line of effect. */
+export function checkSpellPoint(board: Board, s: SpellDef, caster: Creature, point: unknown): Cell {
+  const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
+  if (!isPt(point)) throw new RuleError('invalid', `${s.name} needs a point (x, y in feet)`);
+  if (point.x < 0 || point.y < 0 || point.x > board.map.width || point.y > board.map.height) throw new RuleError('invalid', 'that point is off the map');
+  const range = rangeOf(s);
+  const dx = point.x - caster.pos.x;
+  const dy = point.y - caster.pos.y;
+  const lim = 2 * range + caster.sizeFt; /* measured from the edge of the caster's base */
+  if (4 * (dx * dx + dy * dy) > lim * lim) throw new RuleError('out_of_range', `that point is beyond ${s.name}'s ${range} ft range`);
+  const cell = { x: Math.min(point.x, board.map.width - 1), y: Math.min(point.y, board.map.height - 1) };
+  if (!lineOfEffect(board.map, caster.pos, cell)) throw new RuleError('blocked', 'something solid is in the way');
+  return { x: point.x, y: point.y };
+}
+
+/** The cells within `radiusFt` of a point, in line of effect from it: what a zone covers, for drawing it. */
+export function zoneCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
+  return sphereCells(map, p, radiusFt);
+}
 
 /**
  * Any spell a character can have: everything the sheet shows. Spells the
@@ -359,16 +405,14 @@ export interface AreaResult {
 export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: Cell | null, toward?: Cell | null): AreaResult {
   const t = s.target;
   const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
+  if (t.kind === 'point') {
+    /* No one is caught as it is cast: this is what the zone will cover, for aiming. */
+    const p = checkSpellPoint(board, s, caster, point);
+    return { cells: sphereCells(board.map, p, zoneStep(s)?.radiusFt ?? 5), creatures: [] };
+  }
   if (t.kind === 'sphere' || t.kind === 'square') {
+    checkSpellPoint(board, s, caster, point);
     if (!isPt(point)) throw new RuleError('invalid', `${s.name} needs a point (x, y in feet)`);
-    if (point.x < 0 || point.y < 0 || point.x > board.map.width || point.y > board.map.height) throw new RuleError('invalid', 'that point is off the map');
-    const range = rangeOf(s);
-    const dx = point.x - caster.pos.x;
-    const dy = point.y - caster.pos.y;
-    const lim = 2 * range + caster.sizeFt; /* measured from the edge of the caster's base */
-    if (4 * (dx * dx + dy * dy) > lim * lim) throw new RuleError('out_of_range', `that point is beyond ${s.name}'s ${range} ft range`);
-    const cell = { x: Math.min(point.x, board.map.width - 1), y: Math.min(point.y, board.map.height - 1) };
-    if (!lineOfEffect(board.map, caster.pos, cell)) throw new RuleError('blocked', 'something solid is in the way');
     const cells =
       t.kind === 'square'
         ? squareCells(board.map, point, t.sizeFt)

@@ -5741,3 +5741,40 @@ button.lore-card-head {
 .item-contents {
   columns: 2;
 }
+
+/* Spells left on the map (Moonbeam, Spirit Guardians, Call Lightning). */
+.zone-beam-rim {
+  animation: zone-shimmer 2.4s ease-in-out infinite;
+}
+@keyframes zone-shimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.zone-aura-spin {
+  animation: zone-orbit 9s linear infinite;
+}
+@keyframes zone-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.zone-storm-drift {
+  animation: zone-drift 6s ease-in-out infinite alternate;
+}
+@keyframes zone-drift {
+  to {
+    transform: translate(6px, -3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zone-beam-rim,
+  .zone-aura-spin,
+  .zone-storm-drift {
+    animation: none;
+  }
+}

@@ -27,6 +27,7 @@ import {
   SHAPE_COLORS,
   spellArea,
   targetCount as spellTargets,
+  zoneCells,
   type Actor,
   type Board as RulesBoard,
   type Cell,
@@ -380,6 +381,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const plan = planPath(actor.id, hover);
       return { path: plan?.path ?? null, area: null, warn: plan?.warn ?? null };
     }
+    if (action.kind === 'zone') {
+      const z = board.zones?.find((x) => x.id === action.zoneId);
+      return { path: null, area: z ? zoneCells(board.map, hover, z.radiusFt) : null, warn: null };
+    }
+    if (castSpell && castSpell.target.kind === 'point') {
+      const z = castSpell.steps.find((st) => st.op === 'zone');
+      return { path: null, area: z?.op === 'zone' ? zoneCells(board.map, hover, z.radiusFt) : null, warn: null };
+    }
     if (castSpell && isArea(castSpell.target)) {
       try {
         const atPoint = aimsAtPoint(castSpell.target);
@@ -488,6 +497,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return !reason || /takes( up to)? \d+ target/.test(reason);
   };
 
+  /* A spell on oneself (Spirit Guardians) has nothing to aim: picking it casts it. */
+  const chooseAction = (a: Action | null) => {
+    const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
+    if (a?.kind === 'cast' && sp?.target.kind === 'self' && actor) {
+      setAction(null);
+      void submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot });
+      return;
+    }
+    setAction(a);
+  };
+
   const onPoint = async (p: Cell) => {
     if (movingObj) {
       const id = movingObj;
@@ -500,6 +520,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const plan = planPath(actor.id, p);
       if (!plan) return setError('No way there within reach');
       if (await submit({ type: 'move', creatureId: actor.id, path: plan.path })) setAction(null);
+    } else if (action.kind === 'zone') {
+      if (await submit({ type: 'zone.act', id: action.zoneId, point: p })) setAction(null);
     } else if (action.kind === 'cast' && castSpell && aimsAtPoint(castSpell.target)) {
       if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, point: p })) setAction(null);
     } else if (action.kind === 'cast' && castSpell && aimsToward(castSpell.target)) {
@@ -625,7 +647,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const sp = i && spell(i.spellId);
       if (!i || !sp) return;
       const a = { kind: 'cast' as const, spellId: sp.id, slot: i.slot ?? 0, targets: [] as string[] };
-      setAction(a);
+      chooseAction(a);
+      if (sp.target.kind === 'self') return;
       if (t && who && (sp.target.kind === 'creatures' || sp.target.kind === 'darts') && targetOk(who, sp, a.slot, t.id)) void addTarget(a, sp, t.id);
     };
     /* The GM's roster controls: which encounter it is in, and in or out of the fight. */
@@ -803,7 +826,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const range = a?.kind === 'ranged' && a.rangeFt ? a.rangeFt[1] : (a?.reachFt ?? 5);
       return attackList.length ? `${a?.name}: attack whom?` : `${a?.name}: nothing to attack within ${range} ft.`;
     }
+    if (action.kind === 'zone') {
+      const z = board.zones?.find((x) => x.id === action.zoneId);
+      if (!z) return null;
+      return z.kind === 'beam'
+        ? `${z.name}: click where it moves (up to ${z.reachFt} ft).`
+        : `${z.name}: click where the bolt falls (within ${z.reachFt} ft of the cloud).`;
+    }
     if (!castSpell) return null;
+    if (castSpell.target.kind === 'point') return `${castSpell.name}: click where it goes.`;
     if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands.`;
     if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points.`;
     if (castSpell.target.kind === 'cube') return `${castSpell.name}: click the way it faces (it snaps to the nearest of eight).`;
@@ -837,7 +868,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       isTurn={activeId === actor.id}
       action={action}
       gm={gm}
-      onAction={setAction}
+      onAction={chooseAction}
+      zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura')}
       submit={submit}
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
         ? {

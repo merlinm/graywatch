@@ -17,6 +17,7 @@ import {
   type ResourceKey,
   type RollMode,
   type SpellEntry,
+  type SpellZone,
 } from '@graywatch/engine';
 import { useState } from 'react';
 import { Pips } from '../character/Pips';
@@ -39,6 +40,8 @@ export interface SheetProps {
   action: Action | null;
   gm: boolean;
   onAction(a: Action | null): void;
+  /** Spells this creature left on the map that it can steer: a beam to move, a storm to call a bolt from. */
+  zones?: SpellZone[];
   submit(intent: object): Promise<boolean>;
   /** Opens the hit point window, for a character this person may change. */
   onHp?(): void;
@@ -46,7 +49,7 @@ export interface SheetProps {
   onResource?(resource: ResourceKey, used: number): void;
 }
 
-export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, submit, onHp, onResource }: SheetProps) {
+export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, zones = [], submit, onHp, onResource }: SheetProps) {
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   const sheet = character?.sheet ?? null;
   const t = c.turn;
@@ -183,6 +186,16 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
               </button>
             ))}
             {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
+            {zones.map((z) => (
+              <button
+                key={z.id}
+                className={on({ kind: 'zone', zoneId: z.id }) ? 'on' : ''}
+                title={z.kind === 'beam' ? `Move it up to ${z.reachFt} ft (an action in combat)` : `Within ${z.reachFt} ft of the cloud (an action in combat)`}
+                onClick={() => pick({ kind: 'zone', zoneId: z.id })}
+              >
+                {z.kind === 'beam' ? `Move ${z.name}` : 'Call a bolt'}
+              </button>
+            ))}
           </div>
         </section>
       )}

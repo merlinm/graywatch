@@ -42,7 +42,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(65);
+    expect(SPELLS).toHaveLength(68);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -73,12 +73,13 @@ describe('spell content', () => {
         /* A spell that takes minutes is cast outside combat. */
         if (s.castingTime !== 'longer') t.start([15, 5, 10]);
         const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
-        const tries: SceneIntent[] = isArea(s.target)
-          ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
-          : [
-              { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
-              { ...base, targets: ['bo'] },
-            ];
+        const tries: SceneIntent[] =
+          isArea(s.target) || s.target.kind === 'point' || s.target.kind === 'self'
+            ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
+            : [
+                { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
+                { ...base, targets: ['bo'] },
+              ];
         const ok = tries.map((i) => decideScene(t.w, i, { actor: wiz, rng, now: t.now })).find((r) => r.ok);
         expect(ok, `${s.name} at slot ${slot}`).toBeDefined();
       }
@@ -798,6 +799,104 @@ describe('more spells, second batch', () => {
     expect(t.refuse({ type: 'action', creatureId: 'ana', action: 'dash' }, ana)).toBe('incapacitated');
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
     expect(t.board.creatures['ana']!.lethargic).toBe(false);
+    replays(t);
+  });
+});
+
+describe('zone spells', () => {
+  const CASTER: Spellcasting = {
+    ...WIZARD,
+    spells: ['moonbeam', 'call-lightning', 'spirit-guardians'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0],
+  };
+  const HALL = ['######################', '#....................#', '#....................#', '#....................#', '######################'];
+
+  it('Moonbeam: a turn started in the beam, or moving into it, means a Con save; the caster moves it with an action', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.monster(mob('goblin', 'g2'), 12, 1);
+    t.start([15, 5, 1]);
+    /* Casting it hurts no one: the light has to be entered, or stood in. */
+    const cast = t.do({ type: 'cast', casterId: 'wiz', spellId: 'moonbeam', point: sq(6, 1) }, [], wiz);
+    expect(ev(cast, 'damage.dealt')).toBeUndefined();
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'beam', at: sq(6, 1), radiusFt: 5 }]);
+    expect(t.c('wiz').concentration?.name).toBe('Moonbeam');
+    /* The goblin starts its turn in it: 2d10 = 6, Con save 1 fails. */
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [3, 3, 1], wiz);
+    expect(t.c('g').hp).toBe(1);
+    /* Out and back in, the same turn: once a turn is all. */
+    t.do({ type: 'move', creatureId: 'g', path: [sq(8, 1)] });
+    const back = t.do({ type: 'move', creatureId: 'g', path: [sq(6, 1)] });
+    expect(ev(back, 'save.rolled')).toBeUndefined();
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    /* The caster moves it onto the other goblin: that alone hurts no one. */
+    const moved = t.do({ type: 'zone.act', id: t.w.scene.zones![0]!.id, point: sq(12, 1) }, [], wiz);
+    expect(ev(moved, 'zone.moved')).toMatchObject({ at: sq(12, 1) });
+    expect(ev(moved, 'damage.dealt')).toBeUndefined();
+    expect(t.refuse({ type: 'zone.act', id: t.w.scene.zones![0]!.id, point: sq(14, 1) }, wiz)).toBe('no_action');
+    /* g is no longer in it; g2 starts its turn there: 10, saved (20), 5. */
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    expect(t.c('g').hp).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'g' }, [5, 5, 20]);
+    expect(t.c('g2').hp).toBe(2);
+    /* Dropping concentration puts the light out. */
+    t.do({ type: 'effect.end', effectId: t.c('wiz').concentration!.effectId }, [], wiz);
+    expect(t.w.scene.zones).toEqual([]);
+    replays(t);
+  });
+
+  it('Spirit Guardians: enemies near the caster are slowed and save as they start a turn or come in; friends are spared', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('cleric', 1, 1, { spellcasting: { ...CLERIC, spells: CASTER.spells, slots: CASTER.slots } });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.monster(mob('goblin', 'g2'), 10, 1);
+    t.start([15, 10, 5, 1]);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'spirit-guardians' }, [], cleric);
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'aura', at: null, radiusFt: 15 }]);
+    expect(t.board.creatures['g']!.speedFt).toBe(15);
+    expect(t.board.creatures['ana']!.speedFt).toBe(30);
+    expect(t.board.creatures['g2']!.speedFt).toBe(30);
+    /* Ana starts her turn among them, unharmed. */
+    const anaTurn = t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
+    expect(ev(anaTurn, 'save.rolled')).toBeUndefined();
+    /* The goblin's turn: 3d8 = 6, Wis save 1 fails. */
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [2, 2, 2, 1], ana);
+    expect(t.c('g').hp).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* g2 walks in: 3, saved, 1. */
+    const walk = t.do({ type: 'move', creatureId: 'g2', path: [sq(4, 1)] }, [1, 1, 1, 20]);
+    expect(ev(walk, 'save.rolled')).toBeDefined();
+    expect(t.c('g2').hp).toBe(6);
+    replays(t);
+  });
+
+  it('Call Lightning: a bolt as it is cast, then one each turn for an action, within 60 ft of the cloud', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g1'), 8, 1);
+    t.monster(mob('goblin', 'g2'), 9, 1);
+    t.monster(mob('goblin', 'g3'), 14, 1);
+    t.start([15, 5, 4, 3]);
+    /* Both goblins within 5 ft of the point: 3 (failed), and 6 halved to 3. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'call-lightning', point: sq(8, 1) }, [1, 1, 1, 1, 2, 2, 2, 20], wiz);
+    expect(t.c('g1').hp).toBe(4);
+    expect(t.c('g2').hp).toBe(4);
+    expect(t.c('g3').hp).toBe(7);
+    const id = t.w.scene.zones![0]!.id;
+    expect(t.refuse({ type: 'zone.act', id, point: sq(14, 1) }, wiz)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g1' });
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    /* Nothing happens to anyone standing under the cloud, between bolts. */
+    t.do({ type: 'turn.end', creatureId: 'g3' });
+    expect(t.c('g1').hp).toBe(4);
+    const bolt = t.do({ type: 'zone.act', id, point: sq(14, 1) }, [10, 10, 10, 1], wiz);
+    expect(ev(bolt, 'zone.acted')).toMatchObject({ cost: 'action' });
+    expect(t.c('g3').hp).toBe(0);
+    expect(t.w.scene.zones).toHaveLength(1);
     replays(t);
   });
 });
