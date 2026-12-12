@@ -14,9 +14,23 @@
                 "name": "Thunderhead",
                 "summary": "Your melee weapon attacks crack like thunder: 1d4 extra thunder damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d4", "type": "thunder" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "thunder"
+                    }
+                  }
+                }
               },
-              { "id": "storm-hide", "name": "Storm Hide", "summary": "You have resistance to lightning and thunder damage.", "automated": true }
+              {
+                "id": "storm-hide",
+                "name": "Storm Hide",
+                "summary": "You have resistance to lightning and thunder damage.",
+                "automated": true
+              }
             ]
           }
         },
@@ -28,14 +42,26 @@
                 "name": "Gale Runner",
                 "summary": "The wind is at your back: +10 ft speed while not in heavy armor.",
                 "automated": true,
-                "data": { "speedBonus": 10, "speedWhen": "not-heavy" }
+                "data": {
+                  "speedBonus": 10,
+                  "speedWhen": "not-heavy"
+                }
               },
               {
                 "id": "thunderhead",
                 "name": "Thunderhead",
                 "summary": "Your melee weapon attacks crack like thunder: 1d6 extra thunder damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d6", "type": "thunder" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d6",
+                      "type": "thunder"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -48,14 +74,26 @@
                 "name": "Thunderhead",
                 "summary": "Your melee weapon attacks crack like thunder: 1d8 extra thunder damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d8", "type": "thunder" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "thunder"
+                    }
+                  }
+                }
               },
               {
                 "id": "lightning-rod",
                 "name": "Lightning Rod",
                 "summary": "Once per short rest, when a creature within 5 ft hits you, your reaction calls down 2d8 lightning on it.",
                 "automated": false,
-                "uses": { "max": 1, "per": "short" }
+                "uses": {
+                  "max": 1,
+                  "per": "short"
+                }
               }
             ]
           }
@@ -75,14 +113,26 @@
                 "name": "Long Haft",
                 "summary": "With a two-handed melee weapon you reach 5 ft further.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["two-handed"], "reachFt": 5 } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["two-handed"],
+                    "reachFt": 5
+                  }
+                }
               },
               {
                 "id": "gate-breaker",
                 "name": "Gate-Breaker",
                 "summary": "Heavy weapons land with the weight of a ram: +2 damage with heavy melee weapons.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["heavy"], "damage": 2 } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["heavy"],
+                    "damage": 2
+                  }
+                }
               }
             ]
           }
@@ -91,7 +141,12 @@
           "grants": {
             "hpPerLevel": 1,
             "features": [
-              { "id": "iron-frame", "name": "Iron Frame", "summary": "Your hit point maximum rises by 1 for each of your levels.", "automated": true }
+              {
+                "id": "iron-frame",
+                "name": "Iron Frame",
+                "summary": "Your hit point maximum rises by 1 for each of your levels.",
+                "automated": true
+              }
             ]
           }
         },
@@ -103,7 +158,13 @@
                 "name": "Earthshaker",
                 "summary": "Your heavy weapon attacks score a critical hit on a 19 or 20.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["heavy"], "critOn": 19 } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["heavy"],
+                    "critOn": 19
+                  }
+                }
               }
             ]
           }
@@ -124,9 +185,23 @@
                 "name": "Noonday Blows",
                 "summary": "Your melee weapon attacks burn with sunlight: 1d4 extra radiant damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d4", "type": "radiant" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "radiant"
+                    }
+                  }
+                }
               },
-              { "id": "sunhide", "name": "Sunhide", "summary": "You have resistance to fire damage.", "automated": true }
+              {
+                "id": "sunhide",
+                "name": "Sunhide",
+                "summary": "You have resistance to fire damage.",
+                "automated": true
+              }
             ]
           }
         },
@@ -139,7 +214,9 @@
                 "name": "Dawn Vigil",
                 "summary": "You are first awake and first to act: add your Wisdom modifier to initiative. You also resist radiant damage.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               }
             ]
           }
@@ -152,7 +229,16 @@
                 "name": "Noonday Blows",
                 "summary": "Your melee weapon attacks burn with sunlight: 1d8 extra radiant damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d8", "type": "radiant" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "radiant"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -198,7 +284,9 @@
                 "name": "Spotlight",
                 "summary": "All eyes turn to you: add your Charisma modifier to initiative. You always know Hideous Laughter and Blindness/Deafness.",
                 "automated": true,
-                "data": { "initiative": "cha" }
+                "data": {
+                  "initiative": "cha"
+                }
               }
             ]
           }
@@ -220,7 +308,16 @@
                 "name": "Anvil Hymn",
                 "summary": "You train with medium armor, shields and martial weapons, and your melee weapon attacks ring: 1d4 extra thunder damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d4", "type": "thunder" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "thunder"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -234,7 +331,9 @@
                 "name": "Extra Attack",
                 "summary": "You attack twice when you take the Attack action. You always know Shatter.",
                 "automated": true,
-                "data": { "attacksPerAction": 2 }
+                "data": {
+                  "attacksPerAction": 2
+                }
               }
             ]
           }
@@ -284,7 +383,11 @@
                 "name": "Constellation Ward",
                 "summary": "Faint stars circle you: +1 AC.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1 } }
+                "data": {
+                  "acBonus": {
+                    "value": 1
+                  }
+                }
               }
             ]
           }
@@ -325,8 +428,16 @@
             ]
           }
         },
-        "3": { "grants": { "spells": ["srd51:spell:hold-person", "srd51:spell:shatter"] } },
-        "5": { "grants": { "spells": ["original:spell:maelstrom", "srd51:spell:sleet-storm"] } },
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:hold-person", "srd51:spell:shatter"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["original:spell:maelstrom", "srd51:spell:sleet-storm"]
+          }
+        },
         "6": {
           "grants": {
             "features": [
@@ -335,12 +446,21 @@
                 "name": "Tidal Poise",
                 "summary": "You move like water: +1 AC in any armor.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1, "when": "armored" } }
+                "data": {
+                  "acBonus": {
+                    "value": 1,
+                    "when": "armored"
+                  }
+                }
               }
             ]
           }
         },
-        "7": { "grants": { "spells": ["srd51:spell:ice-storm", "srd51:spell:control-water"] } },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:ice-storm", "srd51:spell:control-water"]
+          }
+        },
         "8": {
           "grants": {
             "features": [
@@ -349,12 +469,24 @@
                 "name": "Crashing Wave",
                 "summary": "Your weapon attacks carry the weight of the sea: 1d8 extra cold damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["simple", "martial"], "extra": { "dice": "1d8", "type": "cold" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "cold"
+                    }
+                  }
+                }
               }
             ]
           }
         },
-        "9": { "grants": { "spells": ["srd51:spell:cone-of-cold", "original:spell:pearl-tide"] } }
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:cone-of-cold", "original:spell:pearl-tide"]
+          }
+        }
       }
     },
     {
@@ -378,7 +510,9 @@
                 "name": "Warm Hands",
                 "summary": "When a spell of yours restores hit points, the creature regains 2 + the spell's level more.",
                 "automated": true,
-                "data": { "healBonus": 2 }
+                "data": {
+                  "healBonus": 2
+                }
               }
             ]
           }
@@ -395,15 +529,34 @@
             ]
           }
         },
-        "3": { "grants": { "spells": ["srd51:spell:aid", "srd51:spell:warding-bond"] } },
-        "5": { "grants": { "spells": ["original:spell:cinder-bloom", "srd51:spell:tiny-hut"] } },
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:aid", "srd51:spell:warding-bond"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["original:spell:cinder-bloom", "srd51:spell:tiny-hut"]
+          }
+        },
         "6": {
           "grants": {
             "resist": ["fire"],
-            "features": [{ "id": "banked-coals", "name": "Banked Coals", "summary": "You resist fire damage.", "automated": true }]
+            "features": [
+              {
+                "id": "banked-coals",
+                "name": "Banked Coals",
+                "summary": "You resist fire damage.",
+                "automated": true
+              }
+            ]
           }
         },
-        "7": { "grants": { "spells": ["srd51:spell:guardian-of-faith", "srd51:spell:fire-shield"] } },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:guardian-of-faith", "srd51:spell:fire-shield"]
+          }
+        },
         "8": {
           "grants": {
             "features": [
@@ -412,12 +565,24 @@
                 "name": "Ember Strike",
                 "summary": "Your weapon attacks carry hearth-fire: 1d8 extra fire damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["simple", "martial"], "extra": { "dice": "1d8", "type": "fire" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "fire"
+                    }
+                  }
+                }
               }
             ]
           }
         },
-        "9": { "grants": { "spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:hallow"] } }
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:hallow"]
+          }
+        }
       }
     },
     {
@@ -434,7 +599,9 @@
                 "name": "First Step",
                 "summary": "Add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               }
             ]
           }
@@ -451,8 +618,16 @@
             ]
           }
         },
-        "3": { "grants": { "spells": ["srd51:spell:misty-step", "srd51:spell:augury"] } },
-        "5": { "grants": { "spells": ["srd51:spell:haste", "srd51:spell:sending"] } },
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:misty-step", "srd51:spell:augury"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["srd51:spell:haste", "srd51:spell:sending"]
+          }
+        },
         "6": {
           "grants": {
             "features": [
@@ -461,12 +636,19 @@
                 "name": "Road Legs",
                 "summary": "+10 ft speed while not in heavy armor.",
                 "automated": true,
-                "data": { "speedBonus": 10, "speedWhen": "not-heavy" }
+                "data": {
+                  "speedBonus": 10,
+                  "speedWhen": "not-heavy"
+                }
               }
             ]
           }
         },
-        "7": { "grants": { "spells": ["srd51:spell:dimension-door", "srd51:spell:freedom-of-movement"] } },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:dimension-door", "srd51:spell:freedom-of-movement"]
+          }
+        },
         "8": {
           "grants": {
             "features": [
@@ -475,12 +657,24 @@
                 "name": "Signpost Strike",
                 "summary": "Your weapon attacks land true: 1d8 extra force damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["simple", "martial"], "extra": { "dice": "1d8", "type": "force" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "force"
+                    }
+                  }
+                }
               }
             ]
           }
         },
-        "9": { "grants": { "spells": ["srd51:spell:teleportation-circle", "srd51:spell:commune"] } }
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:teleportation-circle", "srd51:spell:commune"]
+          }
+        }
       }
     }
   ],
@@ -500,13 +694,26 @@
                 "name": "Ashbark",
                 "summary": "Your skin hardens like charred bark: without armor, AC 11 + Dexterity + Wisdom. You resist fire and always have Burning Hands prepared.",
                 "automated": true,
-                "data": { "acFormula": { "base": 11, "add": ["dex", "wis"] } }
+                "data": {
+                  "acFormula": {
+                    "base": 11,
+                    "add": ["dex", "wis"]
+                  }
+                }
               }
             ]
           }
         },
-        "3": { "grants": { "spells": ["original:spell:cinder-bloom", "srd51:spell:flaming-sphere"] } },
-        "5": { "grants": { "spells": ["srd51:spell:fireball", "srd51:spell:plant-growth"] } },
+        "3": {
+          "grants": {
+            "spells": ["original:spell:cinder-bloom", "srd51:spell:flaming-sphere"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["srd51:spell:fireball", "srd51:spell:plant-growth"]
+          }
+        },
         "6": {
           "grants": {
             "features": [
@@ -519,8 +726,16 @@
             ]
           }
         },
-        "7": { "grants": { "spells": ["srd51:spell:wall-of-fire", "srd51:spell:fire-shield"] } },
-        "9": { "grants": { "spells": ["srd51:spell:flame-strike", "srd51:spell:mass-cure-wounds"] } },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:wall-of-fire", "srd51:spell:fire-shield"]
+          }
+        },
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:flame-strike", "srd51:spell:mass-cure-wounds"]
+          }
+        },
         "10": {
           "grants": {
             "features": [
@@ -529,7 +744,10 @@
                 "name": "Phoenix Seed",
                 "summary": "Once per long rest, when you drop to 0 hit points you burst into flame and rise with half your hit points instead.",
                 "automated": false,
-                "uses": { "max": 1, "per": "long" }
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                }
               }
             ]
           }
@@ -556,16 +774,39 @@
             ]
           }
         },
-        "3": { "grants": { "spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"] } },
-        "5": { "grants": { "spells": ["original:spell:tremor-ring", "srd51:spell:meld-into-stone"] } },
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["original:spell:tremor-ring", "srd51:spell:meld-into-stone"]
+          }
+        },
         "6": {
           "grants": {
             "resist": ["bludgeoning"],
-            "features": [{ "id": "weathered", "name": "Weathered", "summary": "You resist bludgeoning damage.", "automated": true }]
+            "features": [
+              {
+                "id": "weathered",
+                "name": "Weathered",
+                "summary": "You resist bludgeoning damage.",
+                "automated": true
+              }
+            ]
           }
         },
-        "7": { "grants": { "spells": ["srd51:spell:stoneskin", "srd51:spell:stone-shape"] } },
-        "9": { "grants": { "spells": ["srd51:spell:wall-of-stone", "srd51:spell:passwall"] } },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:stoneskin", "srd51:spell:stone-shape"]
+          }
+        },
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:wall-of-stone", "srd51:spell:passwall"]
+          }
+        },
         "10": {
           "grants": {
             "features": [
@@ -574,7 +815,9 @@
                 "name": "Mountain's Patience",
                 "summary": "Add your Wisdom modifier to initiative; you are never caught off balance.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               }
             ]
           }
@@ -601,21 +844,46 @@
                 "name": "Hive Mind",
                 "summary": "Add your Wisdom modifier to initiative: the swarm warns you.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               }
             ]
           }
         },
-        "3": { "grants": { "spells": ["srd51:spell:aid", "srd51:spell:enhance-ability"] } },
-        "5": { "grants": { "spells": ["srd51:spell:mass-healing-word", "srd51:spell:stinking-cloud"] } },
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:aid", "srd51:spell:enhance-ability"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["srd51:spell:mass-healing-word", "srd51:spell:stinking-cloud"]
+          }
+        },
         "6": {
           "grants": {
             "resist": ["poison"],
-            "features": [{ "id": "royal-jelly", "name": "Royal Jelly", "summary": "You resist poison damage.", "automated": true }]
+            "features": [
+              {
+                "id": "royal-jelly",
+                "name": "Royal Jelly",
+                "summary": "You resist poison damage.",
+                "automated": true
+              }
+            ]
           }
         },
-        "7": { "grants": { "spells": ["srd51:spell:giant-insect", "srd51:spell:freedom-of-movement"] } },
-        "9": { "grants": { "spells": ["srd51:spell:insect-plague", "srd51:spell:mass-cure-wounds"] } },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:giant-insect", "srd51:spell:freedom-of-movement"]
+          }
+        },
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:insect-plague", "srd51:spell:mass-cure-wounds"]
+          }
+        },
         "10": {
           "grants": {
             "features": [
@@ -624,7 +892,11 @@
                 "name": "Stinging Guard",
                 "summary": "A guard of bees circles you: +2 AC.",
                 "automated": true,
-                "data": { "acBonus": { "value": 2 } }
+                "data": {
+                  "acBonus": {
+                    "value": 2
+                  }
+                }
               }
             ]
           }
@@ -646,14 +918,24 @@
                 "name": "Arena Footwork",
                 "summary": "In light or medium armor you are hard to pin down: +1 AC in armor. You gain proficiency in Performance.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1, "when": "armored" } }
+                "data": {
+                  "acBonus": {
+                    "value": 1,
+                    "when": "armored"
+                  }
+                }
               },
               {
                 "id": "crowd-pleaser",
                 "name": "Crowd-Pleaser",
                 "summary": "Your critical hits come on a 19 or 20 with finesse or thrown weapons.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["finesse", "thrown"], "critOn": 19 } }
+                "data": {
+                  "weapon": {
+                    "needs": ["finesse", "thrown"],
+                    "critOn": 19
+                  }
+                }
               }
             ]
           },
@@ -675,7 +957,9 @@
                 "name": "Showstopper",
                 "summary": "Add your Charisma modifier to initiative.",
                 "automated": true,
-                "data": { "initiative": "cha" }
+                "data": {
+                  "initiative": "cha"
+                }
               }
             ]
           }
@@ -688,7 +972,12 @@
                 "name": "Thumbs Down",
                 "summary": "Finesse and thrown weapon attacks deal +2 damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["finesse", "thrown"], "damage": 2 } }
+                "data": {
+                  "weapon": {
+                    "needs": ["finesse", "thrown"],
+                    "damage": 2
+                  }
+                }
               }
             ]
           }
@@ -708,7 +997,12 @@
                 "name": "Shield Wall",
                 "summary": "Trained behind a shield: +1 AC in armor.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1, "when": "armored" } }
+                "data": {
+                  "acBonus": {
+                    "value": 1,
+                    "when": "armored"
+                  }
+                }
               },
               {
                 "id": "hold-the-line",
@@ -722,13 +1016,27 @@
         "7": {
           "grants": {
             "hpPerLevel": 1,
-            "features": [{ "id": "stalwart", "name": "Stalwart", "summary": "Your hit point maximum rises by 1 per level.", "automated": true }]
+            "features": [
+              {
+                "id": "stalwart",
+                "name": "Stalwart",
+                "summary": "Your hit point maximum rises by 1 per level.",
+                "automated": true
+              }
+            ]
           }
         },
         "10": {
           "grants": {
             "resist": ["bludgeoning", "piercing", "slashing"],
-            "features": [{ "id": "unbroken", "name": "Unbroken", "summary": "You resist bludgeoning, piercing and slashing damage.", "automated": true }]
+            "features": [
+              {
+                "id": "unbroken",
+                "name": "Unbroken",
+                "summary": "You resist bludgeoning, piercing and slashing damage.",
+                "automated": true
+              }
+            ]
           }
         }
       }
@@ -746,14 +1054,22 @@
                 "name": "Light Foot",
                 "summary": "+10 ft speed while not in heavy armor. You gain proficiency in Stealth.",
                 "automated": true,
-                "data": { "speedBonus": 10, "speedWhen": "not-heavy" }
+                "data": {
+                  "speedBonus": 10,
+                  "speedWhen": "not-heavy"
+                }
               },
               {
                 "id": "hawk-eye",
                 "name": "Hawk Eye",
                 "summary": "Ranged weapon attacks deal +2 damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "ranged", "damage": 2 } }
+                "data": {
+                  "weapon": {
+                    "kind": "ranged",
+                    "damage": 2
+                  }
+                }
               }
             ]
           },
@@ -775,7 +1091,9 @@
                 "name": "First Arrow",
                 "summary": "Add your Wisdom modifier to initiative.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               }
             ]
           }
@@ -788,7 +1106,12 @@
                 "name": "Deadeye",
                 "summary": "Your ranged weapon attacks score a critical hit on a 19 or 20.",
                 "automated": true,
-                "data": { "weapon": { "kind": "ranged", "critOn": 19 } }
+                "data": {
+                  "weapon": {
+                    "kind": "ranged",
+                    "critOn": 19
+                  }
+                }
               }
             ]
           }
@@ -810,7 +1133,15 @@
                 "name": "Bell Strike",
                 "summary": "Your unarmed strikes ring out: 1d4 extra thunder damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["unarmed"], "extra": { "dice": "1d4", "type": "thunder" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "thunder"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -824,7 +1155,12 @@
                 "name": "Resonant Body",
                 "summary": "Your body hums like bronze: +1 AC without armor, and you resist thunder damage.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1, "when": "unarmored" } }
+                "data": {
+                  "acBonus": {
+                    "value": 1,
+                    "when": "unarmored"
+                  }
+                }
               }
             ]
           }
@@ -837,7 +1173,15 @@
                 "name": "Bell Strike",
                 "summary": "Your unarmed strikes ring out: 1d8 extra thunder damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["unarmed"], "extra": { "dice": "1d8", "type": "thunder" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "thunder"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -858,7 +1202,15 @@
                 "name": "Inner Lantern",
                 "summary": "Your unarmed strikes glow: 1d4 extra radiant damage. You see in darkness within 60 ft.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["unarmed"], "extra": { "dice": "1d4", "type": "radiant" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "radiant"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -871,7 +1223,14 @@
                 "name": "Moth Wing",
                 "summary": "You flutter rather than step: +5 ft speed without armor and +1 AC without armor.",
                 "automated": true,
-                "data": { "speedBonus": 5, "speedWhen": "unarmored", "acBonus": { "value": 1, "when": "unarmored" } }
+                "data": {
+                  "speedBonus": 5,
+                  "speedWhen": "unarmored",
+                  "acBonus": {
+                    "value": 1,
+                    "when": "unarmored"
+                  }
+                }
               }
             ]
           }
@@ -885,7 +1244,15 @@
                 "name": "Lantern Unshuttered",
                 "summary": "Your strikes burn bright: 1d8 extra radiant damage. You resist radiant and necrotic damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["unarmed"], "extra": { "dice": "1d8", "type": "radiant" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "radiant"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -905,7 +1272,12 @@
                 "name": "Coiling Reach",
                 "summary": "Your unarmed strikes reach 5 ft further.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["unarmed"], "reachFt": 5 } }
+                "data": {
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "reachFt": 5
+                  }
+                }
               }
             ]
           }
@@ -919,7 +1291,15 @@
                 "name": "Serpent Fang",
                 "summary": "Your unarmed strikes carry venom: 1d4 extra poison damage. You resist poison.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["unarmed"], "extra": { "dice": "1d4", "type": "poison" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "poison"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -932,7 +1312,13 @@
                 "name": "Strike First",
                 "summary": "Add your Wisdom modifier to initiative, and your unarmed strikes crit on a 19 or 20.",
                 "automated": true,
-                "data": { "initiative": "wis", "weapon": { "needs": ["unarmed"], "critOn": 19 } }
+                "data": {
+                  "initiative": "wis",
+                  "weapon": {
+                    "needs": ["unarmed"],
+                    "critOn": 19
+                  }
+                }
               }
             ]
           }
@@ -955,7 +1341,9 @@
                 "name": "Keeper's Watch",
                 "summary": "Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Star prepared.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               },
               {
                 "id": "cd-beacon",
@@ -966,14 +1354,29 @@
             ]
           }
         },
-        "5": { "grants": { "spells": ["original:spell:beacon-flare", "srd51:spell:see-invisibility"] } },
+        "5": {
+          "grants": {
+            "spells": ["original:spell:beacon-flare", "srd51:spell:see-invisibility"]
+          }
+        },
         "7": {
           "grants": {
             "resist": ["radiant", "necrotic"],
-            "features": [{ "id": "unwavering-light", "name": "Unwavering Light", "summary": "You resist radiant and necrotic damage.", "automated": true }]
+            "features": [
+              {
+                "id": "unwavering-light",
+                "name": "Unwavering Light",
+                "summary": "You resist radiant and necrotic damage.",
+                "automated": true
+              }
+            ]
           }
         },
-        "9": { "grants": { "spells": ["srd51:spell:daylight", "original:spell:pearl-tide"] } }
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:daylight", "original:spell:pearl-tide"]
+          }
+        }
       }
     },
     {
@@ -990,12 +1393,25 @@
                 "name": "Thorned Steel",
                 "summary": "Your melee weapon attacks tear like briars: 1d4 extra piercing damage. You always have Briar Grasp and Entangle prepared.",
                 "automated": true,
-                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial"], "extra": { "dice": "1d4", "type": "piercing" } } }
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "piercing"
+                    }
+                  }
+                }
               }
             ]
           }
         },
-        "5": { "grants": { "spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"] } },
+        "5": {
+          "grants": {
+            "spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"]
+          }
+        },
         "7": {
           "grants": {
             "features": [
@@ -1004,12 +1420,20 @@
                 "name": "Bramble Guard",
                 "summary": "Living thorns knit over your armor: +1 AC.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1 } }
+                "data": {
+                  "acBonus": {
+                    "value": 1
+                  }
+                }
               }
             ]
           }
         },
-        "9": { "grants": { "spells": ["srd51:spell:plant-growth", "original:spell:swarm-sting"] } }
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:plant-growth", "original:spell:swarm-sting"]
+          }
+        }
       }
     },
     {
@@ -1037,13 +1461,31 @@
             ]
           }
         },
-        "5": { "grants": { "spells": ["srd51:spell:shatter", "srd51:spell:misty-step"] } },
-        "7": {
+        "5": {
           "grants": {
-            "features": [{ "id": "freedoms-stride", "name": "Freedom's Stride", "summary": "+10 ft speed.", "automated": true, "data": { "speedBonus": 10 } }]
+            "spells": ["srd51:spell:shatter", "srd51:spell:misty-step"]
           }
         },
-        "9": { "grants": { "spells": ["srd51:spell:haste", "srd51:spell:remove-curse"] } }
+        "7": {
+          "grants": {
+            "features": [
+              {
+                "id": "freedoms-stride",
+                "name": "Freedom's Stride",
+                "summary": "+10 ft speed.",
+                "automated": true,
+                "data": {
+                  "speedBonus": 10
+                }
+              }
+            ]
+          }
+        },
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:haste", "srd51:spell:remove-curse"]
+          }
+        }
       }
     }
   ],
@@ -1063,7 +1505,15 @@
                 "name": "Scale-Splitter",
                 "summary": "Your weapon attacks find the gap between scales: 1d4 extra piercing damage. You resist fire, know History, and always know Wyrmfire.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["simple", "martial"], "extra": { "dice": "1d4", "type": "piercing" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d4",
+                      "type": "piercing"
+                    }
+                  }
+                }
               }
             ]
           },
@@ -1085,7 +1535,9 @@
                 "name": "Wyrm Sense",
                 "summary": "Add your Wisdom modifier to initiative.",
                 "automated": true,
-                "data": { "initiative": "wis" }
+                "data": {
+                  "initiative": "wis"
+                }
               }
             ]
           }
@@ -1098,7 +1550,15 @@
                 "name": "Scale-Splitter",
                 "summary": "Your weapon attacks find the gap between scales: 1d8 extra piercing damage.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["simple", "martial"], "extra": { "dice": "1d8", "type": "piercing" } } }
+                "data": {
+                  "weapon": {
+                    "needs": ["simple", "martial"],
+                    "extra": {
+                      "dice": "1d8",
+                      "type": "piercing"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -1125,7 +1585,12 @@
                 "name": "From the Grey",
                 "summary": "Your ranged weapon attacks deal +2 damage.",
                 "automated": true,
-                "data": { "weapon": { "kind": "ranged", "damage": 2 } }
+                "data": {
+                  "weapon": {
+                    "kind": "ranged",
+                    "damage": 2
+                  }
+                }
               }
             ]
           },
@@ -1147,7 +1612,10 @@
                 "name": "Moor Stride",
                 "summary": "+10 ft speed while not in heavy armor.",
                 "automated": true,
-                "data": { "speedBonus": 10, "speedWhen": "not-heavy" }
+                "data": {
+                  "speedBonus": 10,
+                  "speedWhen": "not-heavy"
+                }
               }
             ]
           }
@@ -1160,7 +1628,12 @@
                 "name": "Ghost Shot",
                 "summary": "Your ranged weapon attacks crit on a 19 or 20.",
                 "automated": true,
-                "data": { "weapon": { "kind": "ranged", "critOn": 19 } }
+                "data": {
+                  "weapon": {
+                    "kind": "ranged",
+                    "critOn": 19
+                  }
+                }
               }
             ]
           }
@@ -1183,7 +1656,13 @@
                 "name": "Dealt Blade",
                 "summary": "Thrown weapons fly true: +1 to hit and +2 damage. You gain proficiency with playing cards and Sleight of Hand.",
                 "automated": true,
-                "data": { "weapon": { "needs": ["thrown"], "toHit": 1, "damage": 2 } }
+                "data": {
+                  "weapon": {
+                    "needs": ["thrown"],
+                    "toHit": 1,
+                    "damage": 2
+                  }
+                }
               }
             ]
           },
@@ -1205,7 +1684,13 @@
                 "name": "The House Always Wins",
                 "summary": "Add your Charisma modifier to initiative, and thrown weapons crit on a 19 or 20.",
                 "automated": true,
-                "data": { "initiative": "cha", "weapon": { "needs": ["thrown"], "critOn": 19 } }
+                "data": {
+                  "initiative": "cha",
+                  "weapon": {
+                    "needs": ["thrown"],
+                    "critOn": 19
+                  }
+                }
               }
             ]
           }
@@ -1225,7 +1710,10 @@
                 "name": "Rooftop Runner",
                 "summary": "+10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics.",
                 "automated": true,
-                "data": { "speedBonus": 10, "speedWhen": "not-heavy" }
+                "data": {
+                  "speedBonus": 10,
+                  "speedWhen": "not-heavy"
+                }
               }
             ]
           },
@@ -1247,7 +1735,11 @@
                 "name": "Hard to Catch",
                 "summary": "+1 AC in light armor or none.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1 } }
+                "data": {
+                  "acBonus": {
+                    "value": 1
+                  }
+                }
               }
             ]
           }
@@ -1271,7 +1763,12 @@
                 "name": "Starlit Skin",
                 "summary": "Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Star and Guiding Bolt.",
                 "automated": true,
-                "data": { "acFormula": { "base": 13, "add": ["dex"] } }
+                "data": {
+                  "acFormula": {
+                    "base": 13,
+                    "add": ["dex"]
+                  }
+                }
               }
             ]
           }
@@ -1286,7 +1783,9 @@
                 "name": "Star Sight",
                 "summary": "You see in darkness within 60 ft, add your Charisma modifier to initiative, and always know Beacon Flare and Starward Blessing.",
                 "automated": true,
-                "data": { "initiative": "cha" }
+                "data": {
+                  "initiative": "cha"
+                }
               }
             ]
           }
@@ -1322,7 +1821,11 @@
                 "name": "Thornmantle",
                 "summary": "A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1 } }
+                "data": {
+                  "acBonus": {
+                    "value": 1
+                  }
+                }
               }
             ]
           }
@@ -1368,7 +1871,11 @@
                 "name": "Nacre Skin",
                 "summary": "Your skin takes a pearly sheen: +1 AC.",
                 "automated": true,
-                "data": { "acBonus": { "value": 1 } }
+                "data": {
+                  "acBonus": {
+                    "value": 1
+                  }
+                }
               }
             ]
           }
@@ -1376,7 +1883,14 @@
         "10": {
           "grants": {
             "resist": ["bludgeoning"],
-            "features": [{ "id": "deep-pressure", "name": "Deep Pressure", "summary": "You resist bludgeoning damage.", "automated": true }]
+            "features": [
+              {
+                "id": "deep-pressure",
+                "name": "Deep Pressure",
+                "summary": "You resist bludgeoning damage.",
+                "automated": true
+              }
+            ]
           }
         }
       }
@@ -1403,7 +1917,9 @@
                 "name": "Borrowed Moment",
                 "summary": "Add your Charisma modifier to initiative. Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you.",
                 "automated": true,
-                "data": { "initiative": "cha" }
+                "data": {
+                  "initiative": "cha"
+                }
               }
             ]
           }
@@ -1416,7 +1932,9 @@
                 "name": "Riddle-Keeper",
                 "summary": "You gain proficiency in History (or another lore skill) and add your Intelligence modifier to initiative as well.",
                 "automated": true,
-                "data": { "initiative": "int" }
+                "data": {
+                  "initiative": "int"
+                }
               }
             ]
           },
@@ -1438,7 +1956,11 @@
                 "name": "Sands Ward",
                 "summary": "Time bends around blows meant for you: +2 AC.",
                 "automated": true,
-                "data": { "acBonus": { "value": 2 } }
+                "data": {
+                  "acBonus": {
+                    "value": 2
+                  }
+                }
               }
             ]
           }
@@ -1480,7 +2002,12 @@
                 "name": "Wyrm Hide",
                 "summary": "Gold-red scales armor you: without armor, AC 13 + Dexterity.",
                 "automated": true,
-                "data": { "acFormula": { "base": 13, "add": ["dex"] } }
+                "data": {
+                  "acFormula": {
+                    "base": 13,
+                    "add": ["dex"]
+                  }
+                }
               }
             ]
           }
@@ -1493,7 +2020,9 @@
                 "name": "Hoard Sense",
                 "summary": "Add your Charisma modifier to initiative.",
                 "automated": true,
-                "data": { "initiative": "cha" }
+                "data": {
+                  "initiative": "cha"
+                }
               }
             ]
           }
@@ -1517,7 +2046,12 @@
                 "name": "Prismatic Ward",
                 "summary": "A shell of shifting light surrounds you: without armor, AC 13 + Dexterity. You know glassblowing and always have Shardstorm and Prism Ray prepared.",
                 "automated": true,
-                "data": { "acFormula": { "base": 13, "add": ["dex"] } }
+                "data": {
+                  "acFormula": {
+                    "base": 13,
+                    "add": ["dex"]
+                  }
+                }
               }
             ]
           }
@@ -1525,7 +2059,14 @@
         "6": {
           "grants": {
             "resist": ["radiant"],
-            "features": [{ "id": "refraction", "name": "Refraction", "summary": "You resist radiant damage.", "automated": true }]
+            "features": [
+              {
+                "id": "refraction",
+                "name": "Refraction",
+                "summary": "You resist radiant damage.",
+                "automated": true
+              }
+            ]
           }
         },
         "10": {
@@ -1536,7 +2077,13 @@
                 "name": "Prismatic Ward",
                 "summary": "Your ward deepens: without armor, AC 13 + Dexterity + Intelligence (no shield).",
                 "automated": true,
-                "data": { "acFormula": { "base": 13, "add": ["dex", "int"], "noShield": true } }
+                "data": {
+                  "acFormula": {
+                    "base": 13,
+                    "add": ["dex", "int"],
+                    "noShield": true
+                  }
+                }
               }
             ]
           }
@@ -1544,42 +2091,79 @@
       }
     },
     {
-      "id": "lexicomancy",
-      "label": "School of Lexicomancy",
-      "summary": "Scholars of the first language, whose words have weight and whose names have power.",
+      "id": "abjuration",
+      "label": "School of Abjuration",
+      "summary": "Wardwrights who weave protection for themselves and their friends, and turn hostile magic aside.",
       "levels": {
         "2": {
           "grants": {
-            "spells": ["original:spell:searing-syllable", "srd51:spell:comprehend-languages"],
             "features": [
               {
-                "id": "true-words",
-                "name": "True Words",
-                "summary": "You gain proficiency in History and always have Searing Syllable and Comprehend Languages prepared.",
-                "automated": true
+                "id": "shared-shield",
+                "name": "Shared Shield",
+                "summary": "When you cast an abjuration spell of 1st level or higher, you or a creature you can see within 30 ft gains temporary hit points equal to twice the spell's level plus your Intelligence modifier.",
+                "automated": false
               }
             ]
-          },
-          "choices": [
-            {
-              "id": "skill",
-              "label": "Skill: History (another if you have it)",
-              "kind": "skill",
-              "count": 1,
-              "from": ["history", "arcana", "insight", "investigation", "religion"]
-            }
-          ]
+          }
         },
         "6": {
           "grants": {
-            "resist": ["psychic"],
             "features": [
               {
-                "id": "quick-tongue",
-                "name": "Quick Tongue",
-                "summary": "Add your Intelligence modifier to initiative, and you resist psychic damage.",
-                "automated": true,
-                "data": { "initiative": "int" }
+                "id": "deflect-magic",
+                "name": "Deflect Magic",
+                "summary": "When a creature you can see within 30 ft takes damage from a spell, your reaction reduces it by 1d10 + your Intelligence modifier. You can do this a number of times equal to your Intelligence modifier (at least once) per long rest.",
+                "automated": false,
+                "uses": {
+                  "max": 0,
+                  "per": "long",
+                  "plusMod": "int"
+                }
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "resist": ["force"],
+            "features": [
+              {
+                "id": "steadfast-mind",
+                "name": "Steadfast Mind",
+                "summary": "You have resistance to force damage, and advantage on saving throws to keep concentrating on an abjuration spell.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "conjuration",
+      "label": "School of Conjuration",
+      "summary": "Threshold mages who open little doors in the world: to fetch things, to step through, to call helpers that hold fast.",
+      "levels": {
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "fetch",
+                "name": "Fetch",
+                "summary": "As a bonus action, an unattended object weighing 5 lb or less that you can see within 30 ft appears in your free hand.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "doorstep",
+                "name": "Doorstep",
+                "summary": "When you cast a conjuration spell of 1st level or higher, you can also teleport up to 10 ft to an unoccupied space you can see.",
+                "automated": false
               }
             ]
           }
@@ -1588,11 +2172,275 @@
           "grants": {
             "features": [
               {
-                "id": "word-ward",
-                "name": "Word of Warding",
-                "summary": "A single word written on the air shields you: +2 AC.",
+                "id": "sturdy-summons",
+                "name": "Sturdy Summons",
+                "summary": "Creatures you conjure with a spell appear with temporary hit points equal to your wizard level.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "divination",
+      "label": "School of Divination",
+      "summary": "Augurs who read what is about to happen and whisper it to their friends a heartbeat early.",
+      "levels": {
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "foreknowledge",
+                "name": "Foreknowledge",
+                "summary": "When a creature you can see within 30 ft makes an attack roll, ability check or saving throw, your reaction adds 1d6 to it, after the roll but before its outcome is known. You can do this a number of times equal to your Intelligence modifier (at least once) per long rest.",
+                "automated": false,
+                "uses": {
+                  "max": 0,
+                  "per": "long",
+                  "plusMod": "int"
+                }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "unblinking",
+                "name": "Unblinking",
+                "summary": "You cannot be surprised, and your passive Perception is 5 higher.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "glimpse-ahead",
+                "name": "Glimpse Ahead",
+                "summary": "You roll initiative with advantage, and on your first turn of a fight your speed is 10 ft higher.",
+                "automated": false,
+                "data": {
+                  "initiativeAdvantage": true
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "enchantment",
+      "label": "School of Enchantment",
+      "summary": "Silver tongues whose words slip past reason and turn a foe’s will aside.",
+      "levels": {
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "beguiling-word",
+                "name": "Beguiling Word",
+                "summary": "You gain proficiency in Persuasion or Deception, and have advantage on Charisma checks against creatures you have charmed.",
+                "automated": false
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Persuasion or Deception",
+              "kind": "skill",
+              "count": 1,
+              "from": ["persuasion", "deception", "insight", "performance"]
+            }
+          ]
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "cloud-the-mind",
+                "name": "Cloud the Mind",
+                "summary": "When a creature you can see within 30 ft attacks you, your reaction forces a Wisdom saving throw against your spell save DC; on a failure it must choose a new target, or lose the attack if there is none. Once per short rest.",
+                "automated": false,
+                "uses": {
+                  "max": 1,
+                  "per": "short"
+                }
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "twin-charm",
+                "name": "Twin Charm",
+                "summary": "When you cast an enchantment spell of 3rd level or lower that targets only one creature, you can target a second creature within 10 ft of the first.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "illusion",
+      "label": "School of Illusion",
+      "summary": "Veilweavers who never stand quite where they seem to, and leave false pictures behind them.",
+      "levels": {
+        "2": {
+          "grants": {
+            "cantrips": ["srd51:spell:minor-illusion"],
+            "features": [
+              {
+                "id": "flicker",
+                "name": "Flicker",
+                "summary": "You know the Minor Illusion cantrip. As a bonus action, your outline blurs and shifts: attack rolls against you have disadvantage until the start of your next turn. Once per short rest.",
+                "automated": false,
+                "uses": {
+                  "max": 1,
+                  "per": "short"
+                }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "lingering-image",
+                "name": "Lingering Image",
+                "summary": "When your concentration on an illusion spell ends, the illusion stays for up to 1 more minute, unchanging.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "double",
+                "name": "Double",
+                "summary": "When an attack hits you, your reaction leaves an illusory double in your place: the attack misses. Once per long rest.",
+                "automated": false,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "necromancy",
+      "label": "School of Necromancy",
+      "summary": "Gravewardens who study the line between life and death, and draw on what crosses it.",
+      "levels": {
+        "2": {
+          "grants": {
+            "resist": ["necrotic"],
+            "features": [
+              {
+                "id": "bone-deep",
+                "name": "Bone-Deep",
+                "summary": "You have resistance to necrotic damage, and your Intelligence modifier is added to one necrotic damage roll of each spell you cast.",
                 "automated": true,
-                "data": { "acBonus": { "value": 2 } }
+                "data": {
+                  "spellDamage": {
+                    "types": ["necrotic"],
+                    "add": "int"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "life-drain",
+                "name": "Life Drain",
+                "summary": "When a necromancy spell of 1st level or higher that you cast deals damage, you regain 2 hit points per level of the spell.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "deathless",
+                "name": "Deathless",
+                "summary": "When you drop to 0 hit points, you drop to 1 instead. Once per long rest.",
+                "automated": false,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "transmutation",
+      "label": "School of Transmutation",
+      "summary": "Shapers who change what things are, starting with themselves.",
+      "levels": {
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "quicken",
+                "name": "Quicken",
+                "summary": "As a bonus action, your speed is 10 ft higher until the end of your turn. You can do this a number of times equal to your Intelligence modifier (at least once) per long rest.",
+                "automated": false,
+                "uses": {
+                  "max": 0,
+                  "per": "long",
+                  "plusMod": "int"
+                }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "hardened-skin",
+                "name": "Hardened Skin",
+                "summary": "When you cast a transmutation spell of 1st level or higher, your skin hardens: +1 AC until the start of your next turn.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "swift-change",
+                "name": "Swift Change",
+                "summary": "Once per long rest, you can cast a transmutation spell of 3rd level or lower without spending a spell slot.",
+                "automated": false,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                }
               }
             ]
           }

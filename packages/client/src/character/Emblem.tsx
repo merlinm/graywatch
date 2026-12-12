@@ -71,7 +71,13 @@ const SUB: Record<string, { motif: string; palette?: Palette }> = {
   'hourglass-sage': { motif: 'hourglass', palette: P('#b0904a', '#1c1406') },
   emberwyrm: { motif: 'flame', palette: P('#d0502a', '#240602', '#ffe4b8') },
   glass: { motif: 'prism', palette: P('#4aa0b0', '#061a22', '#f0feff') },
-  lexicomancy: { motif: 'quill', palette: P('#5a4fa0', '#0c0a22') },
+  abjuration: { motif: 'shield', palette: P('#5a8ac0', '#0a1628', '#f2f8ff') },
+  conjuration: { motif: 'key', palette: P('#4a9a7a', '#06201a', '#eafff4') },
+  divination: { motif: 'eye', palette: P('#c0a03a', '#1f1804', '#fff6d0') },
+  enchantment: { motif: 'chain', palette: P('#b04a8a', '#22061a', '#ffe0f2') },
+  illusion: { motif: 'mask', palette: P('#7a5ab0', '#120a24', '#efe6ff') },
+  necromancy: { motif: 'hourglass', palette: P('#5a6a4a', '#0c100a', '#e4f0d8') },
+  transmutation: { motif: 'cog', palette: P('#b07a3a', '#1f1206', '#fff0d8') },
 };
 
 /* Races and their subraces (by the last part of the id). */

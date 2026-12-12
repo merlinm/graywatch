@@ -282,11 +282,15 @@ describe('warlock', () => {
 describe("Graywatch's own subclasses", () => {
   const all = Object.entries(originalSubclasses as Record<string, OriginalSubclass[]>);
 
-  it('offers two or three for every class, beside the SRD one, marked as original', () => {
+  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass)', () => {
     expect(all.map(([c]) => c).sort()).toEqual(SRD_CONTENT.classes.map((c) => c.id).sort());
     for (const [classId, subs] of all) {
-      expect(subs.length).toBeGreaterThanOrEqual(2);
-      expect(subs.length).toBeLessThanOrEqual(3);
+      if (classId === C('wizard')) {
+        expect(subs.map((s) => s.id)).toEqual(['glass', 'abjuration', 'conjuration', 'divination', 'enchantment', 'illusion', 'necromancy', 'transmutation']);
+      } else {
+        expect(subs.length).toBeGreaterThanOrEqual(2);
+        expect(subs.length).toBeLessThanOrEqual(3);
+      }
       const cls = SRD_CONTENT.classes.find((c) => c.id === classId)!;
       const pick = Object.values(cls.levels)
         .flatMap((l) => l.choices)
@@ -337,6 +341,14 @@ describe("Graywatch's own subclasses", () => {
     expect(autoBuild(C('bard'), 6, 'masks').sheet.initiative).toBe(autoBuild(C('bard'), 6).sheet.initiative + 3);
     /* The Hive circle's guard of bees: +2 AC on the same druid. */
     expect(autoBuild(C('druid'), 10, 'hive').sheet.ac.value).toBe(autoBuild(C('druid'), 10, 'land-forest').sheet.ac.value + 2);
+    /* Wizard schools: a necromancer resists necrotic and adds Intelligence to necrotic spell damage; a diviner's initiative has advantage; an illusionist knows Minor Illusion. */
+    const necro = autoBuild(C('wizard'), 2, 'necromancy');
+    expect(necro.sheet.resist).toContain('necrotic');
+    expect(necro.sheet.features.find((f) => f.id === 'bone-deep')!.data).toMatchObject({ spellDamage: { types: ['necrotic'], add: 'int' } });
+    expect(autoBuild(C('wizard'), 10, 'divination').sheet.features.find((f) => f.id === 'glimpse-ahead')!.data).toMatchObject({ initiativeAdvantage: true });
+    expect(autoBuild(C('wizard'), 2, 'illusion').sheet.cantrips).toContain('srd51:spell:minor-illusion');
+    /* Uses that follow Intelligence (16 for these wizards: +3). */
+    expect(autoBuild(C('wizard'), 2, 'divination').sheet.features.find((f) => f.id === 'foreknowledge')!.uses!.max).toBeGreaterThanOrEqual(1);
     /* Granted spells: a Tide cleric always has Undertow prepared. */
     expect(autoBuild(C('cleric'), 1, 'tide').sheet.casting!.always).toContain('original:spell:undertow');
     /* A Pearl Queen warlock may learn Maelstrom, which no other warlock can. */
