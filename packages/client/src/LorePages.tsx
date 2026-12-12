@@ -5,8 +5,8 @@
  * from, so the library never says something the rules do not do.
  */
 
-import { useState, type CSSProperties } from 'react';
-import { classIntro, progression, raceIntro, spellEntry, SRD_CONTENT, type Ability, type ClassDef, type RaceDef } from '@graywatch/engine';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { classIntro, progression, raceIntro, spellEntry, SRD_CONTENT, type Ability, type ClassDef, type FeatDef, type RaceDef } from '@graywatch/engine';
 import { ClassCallout } from './character/ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './character/Emblem';
 import { Traits } from './character/EditorParts';
@@ -267,6 +267,109 @@ function RacePage({ race }: { race: RaceDef }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Feats                                                               */
+/* ------------------------------------------------------------------ */
+
+const ABILITY_LONG: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+
+/** The ability scores a feat raises: fixed ones, and the ones the player picks. */
+function featRaises(f: FeatDef): string | null {
+  const fixed = Object.entries(f.grants.abilityBonus ?? {}).map(([a, v]) => `${ABILITY_SHORT[a as Ability]} +${v}`);
+  const picks = (f.choices ?? [])
+    .filter((c) => c.kind === 'ability')
+    .map((c) => {
+      const from = Array.isArray(c.from) ? (c.from as Ability[]) : [];
+      return `+${c.amount ?? 1} to ${from.length ? from.map((a) => ABILITY_SHORT[a]).join(' or ') : 'any score'}`;
+    });
+  return [...fixed, ...picks].join(' · ') || null;
+}
+
+/** A feat's features, one line per name (a feat may give two parts under one name). */
+function mergedFeatures(f: FeatDef): { name: string; summary: string }[] {
+  const out: { name: string; summary: string }[] = [];
+  for (const x of f.grants.features ?? []) {
+    const same = out.find((y) => y.name === x.name);
+    if (same) same.summary = `${same.summary.replace(/\.$/, '')}; ${x.summary.charAt(0).toLowerCase()}${x.summary.slice(1)}`;
+    else out.push({ name: x.name, summary: x.summary });
+  }
+  return out;
+}
+
+export function FeatLibraryPage() {
+  const [q, setQ] = useState('');
+  const [source, setSource] = useState<'all' | 'srd' | 'original'>('all');
+  const feats = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return [...SRD_CONTENT.feats]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .filter((f) => source === 'all' || (source === 'original') === (f.source === 'original'))
+      .filter(
+        (f) =>
+          !needle || [f.name, f.summary ?? '', ...(f.grants.features ?? []).flatMap((x) => [x.name, x.summary])].some((t) => t.toLowerCase().includes(needle)),
+      );
+  }, [q, source]);
+  return (
+    <div className="page lore-page">
+      <h1>Feats</h1>
+      <p className="lore-lead">Taken in place of an ability score improvement, where the campaign allows feats.</p>
+      <div className="lore-filters">
+        <input type="search" placeholder="Search feats…" value={q} onChange={(e) => setQ(e.currentTarget.value)} aria-label="Search feats" />
+        <div className="seg" role="radiogroup" aria-label="Where from">
+          {(
+            [
+              ['all', 'All'],
+              ['srd', 'SRD'],
+              ['original', 'Graywatch'],
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} role="radio" aria-checked={source === k} className={source === k ? 'on' : ''} onClick={() => setSource(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {feats.length === 0 && <p className="lore-lead">No feat matches.</p>}
+      <div className="lore-grid wide">
+        {feats.map((f) => {
+          const needs = Object.entries(f.requires ?? {}) as [Ability, number][];
+          const raises = featRaises(f);
+          const manual = (f.grants.features ?? []).some((x) => !x.automated);
+          return (
+            <article key={f.id} className="lore-card sub open feat">
+              <div className="lore-card-head">
+                <span className="lore-medal" aria-hidden="true">
+                  {f.name.replace(/^the /i, '')[0]}
+                </span>
+                <span className="lore-head-text">
+                  <span className="lore-name">
+                    {f.name} <OriginalBadge source={f.source} />
+                  </span>
+                  {f.summary && <span className="lore-tagline">{f.summary}</span>}
+                  <span className="lore-facts left">
+                    {needs.length > 0 && <span>needs {needs.map(([a, n]) => `${ABILITY_LONG[a]} ${n}`).join(', ')}</span>}
+                    {raises && <span>{raises}</span>}
+                    {manual && <span title="Part of it is played by hand: the GM rules on it">with the GM</span>}
+                  </span>
+                </span>
+              </div>
+              <div className="lore-body">
+                <ul className="plain">
+                  {mergedFeatures(f).map((x) => (
+                    <li key={x.name}>
+                      <b>{x.name}.</b> {x.summary}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }
