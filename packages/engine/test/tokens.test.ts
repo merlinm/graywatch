@@ -183,7 +183,7 @@ describe('ramps', () => {
     expect(checkPath(b, at(6, 4), [sq(6, 2), sq(6, 1)]).costFt).toBe(15);
     /* Slanting in across the side is still the side; slanting in at the top end is the end. */
     expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 11 } }, [{ x: 25, y: 10 }])).toThrow(/ramp/);
-    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 9 } }, [{ x: 25, y: 10 }]).costFt).toBe(3); /* a diagonal foot, by rubble: doubled */
+    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 9 } }, [{ x: 25, y: 10 }]).costFt).toBe(2);
     /* The ladder has no sides: on from the west, off to the south. */
     expect(checkPath(b, at(7, 2), [sq(8, 2), sq(8, 3)]).costFt).toBe(20);
     /* Paths keep to the ends. */

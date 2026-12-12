@@ -123,16 +123,21 @@ The map is a grid of **1 ft cells**, each with a terrain code (floor, wall,
 difficult, water, door, obstacle, hazard). Movement on top of it is
 **gridless**:
 
-- A creature stands at a point in whole feet, the centre of its base. Bases
-  are **circles**: 5 ft across for Tiny, Small and Medium, 10 ft Large, 15 ft
-  Huge, 20 ft Gargantuan. A base stands on the 1 ft cells whose centres it
-  covers (a Medium base covers 4 × 4), so a Medium creature needs a 4 ft
-  opening and a 3 ft gap stops it. Walls are as thick as the picture makes
-  them; 1 ft is the thinnest.
+- A creature stands on a 1 ft cell, its position in whole feet; its base
+  is centred on that cell's middle, as the map draws it, and spells measure
+  from cell middles too. Bases are **circles**: 5 ft across for Tiny, Small
+  and Medium, 10 ft Large, 15 ft Huge, 20 ft Gargantuan. A base covers the
+  1 ft cells whose centres it covers (21 for Medium); that is what areas
+  and shut doors see. Walls and the map's edge are drawn roughly, so a base
+  may lie **1 ft over them on every side** (`WALL_SLACK_FT`): only the
+  cells under it less 1 ft all round must be open floor (`footCells`), for
+  where it may stand and the way it takes alike. A Medium creature needs a
+  3 ft opening and a 2 ft gap stops it. Walls are as thick as the picture
+  makes them; 1 ft is the thinnest.
 - A move is a list of waypoints. The creature goes in straight lines between
   them, and its base is checked one foot at a time along each line. Cost is
-  **Euclidean**: the length of each line, every foot doubled where the centre
-  is in difficult terrain and doubled again when crawling; the total is
+  **Euclidean**: the length of each line, every foot doubled where the centre's
+  cell is difficult terrain and doubled again when crawling; the total is
   rounded up to the foot. A diagonal across a 5 ft square costs 7.07 ft, not 5.
 - Bases of creatures on different sides may touch but not overlap. Creatures
   on the same side may overlap freely, even stand on one spot; walls, shut

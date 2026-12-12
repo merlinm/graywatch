@@ -281,22 +281,34 @@ export function terrainAt(map: GridMap, x: number, y: number): TerrainInfo | nul
   return TERRAIN[map.terrain[y * map.width + x]!] ?? null;
 }
 
-/** The 1 ft cells under a base of diameter `d` centred at `pos`: those whose centres lie inside the circle. */
+/**
+ * The 1 ft cells under a base of diameter `d` standing at `pos`: those whose
+ * centres lie inside the circle. A position names a 1 ft cell and the base
+ * is centred on that cell's middle (pos + ½ ft), as the map draws it.
+ */
 export function coveredCells(pos: Cell, d: number): Cell[] {
   const cells: Cell[] = [];
   const r = Math.ceil(d / 2);
-  for (let y = pos.y - r; y < pos.y + r; y++)
-    for (let x = pos.x - r; x < pos.x + r; x++) {
-      const dx = 2 * x + 1 - 2 * pos.x;
-      const dy = 2 * y + 1 - 2 * pos.y;
+  for (let y = pos.y - r; y <= pos.y + r; y++)
+    for (let x = pos.x - r; x <= pos.x + r; x++) {
+      const dx = 2 * (x - pos.x);
+      const dy = 2 * (y - pos.y);
       if (dx * dx + dy * dy < d * d) cells.push({ x, y });
     }
   return cells;
 }
 
-/** Can a base of diameter `d` stand at `pos`? Every cell under it must be walkable. Ignores creatures. */
+/** How far, in feet, a base may lie over a wall or the map's edge on every side: maps' walls are drawn roughly. */
+export const WALL_SLACK_FT = 1;
+
+/** The cells that must be open floor for a base of diameter `d` at `pos`: its footprint less WALL_SLACK_FT all round (never less than its middle cell). */
+export function footCells(pos: Cell, d: number): Cell[] {
+  return coveredCells(pos, Math.max(1, d - 2 * WALL_SLACK_FT));
+}
+
+/** Can a base of diameter `d` stand at `pos`? Its footing (footCells) must be walkable. Ignores creatures. */
 export function fits(map: GridMap, pos: Cell, d: number): boolean {
-  return coveredCells(pos, d).every((p) => terrainAt(map, p.x, p.y)?.walkable === true);
+  return footCells(pos, d).every((p) => terrainAt(map, p.x, p.y)?.walkable === true);
 }
 
 type Body = Pick<Creature, 'pos' | 'sizeFt'>;
@@ -390,16 +402,9 @@ const extraAt = (board: Board, p: Cell): number => (difficultAt(board.map, p) ? 
 export const LADDER_PENALTY_FT = 10;
 const ladderStep = (board: Board, a: Cell, b: Cell): number => (onLadder(board, b) && !onLadder(board, a) ? LADDER_PENALTY_FT : 0);
 
-/** Difficult terrain under the creature's centre (the four cells around the point). */
+/** Difficult terrain under the creature's centre (the cell its position names). */
 function difficultAt(map: GridMap, p: Cell): boolean {
-  for (const [x, y] of [
-    [p.x - 1, p.y - 1],
-    [p.x, p.y - 1],
-    [p.x - 1, p.y],
-    [p.x, p.y],
-  ] as const)
-    if (terrainAt(map, x, y)?.difficult) return true;
-  return false;
+  return !!terrainAt(map, p.x, p.y)?.difficult;
 }
 
 /**
@@ -435,7 +440,7 @@ function straightStepOk(board: Board, a: Cell, b: Cell): boolean {
 
 /** Why the creature can't stand at `p` mid-move, or null if it can. Allies can be passed; hostiles block. */
 function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
-  for (const cell of coveredCells(p, c.sizeFt)) {
+  for (const cell of footCells(p, c.sizeFt)) {
     const t = terrainAt(board.map, cell.x, cell.y);
     if (!t) return new RuleError('blocked', `${p.x},${p.y} runs off the map`);
     if (!t.walkable) return new RuleError('blocked', `${t.name} at ${cell.x},${cell.y} is in the way`);

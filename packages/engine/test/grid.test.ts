@@ -5,11 +5,13 @@ import { sq, Table } from './helpers';
 const at = (x: number, y: number, sizeFt = 5) => ({ pos: { x, y }, sizeFt });
 
 describe('bases are circles on a 1 ft grid', () => {
-  it('a Medium base covers the 4 × 4 cells around its centre point', () => {
+  it('a Medium base covers the cells under its circle, centred on the middle of the cell its position names', () => {
     const cells = coveredCells({ x: 12, y: 7 }, 5);
-    expect(cells).toHaveLength(16);
+    expect(cells).toHaveLength(21);
     expect(Math.min(...cells.map((c) => c.x))).toBe(10);
-    expect(Math.max(...cells.map((c) => c.x))).toBe(13);
+    expect(Math.max(...cells.map((c) => c.x))).toBe(14);
+    expect(Math.min(...cells.map((c) => c.y))).toBe(5);
+    expect(Math.max(...cells.map((c) => c.y))).toBe(9);
   });
 
   it('bases overlap only when the circles do; touching is fine', () => {
@@ -21,11 +23,27 @@ describe('bases are circles on a 1 ft grid', () => {
     expect(overlaps(at(0, 0, 10), at(8, 0))).toBe(false);
   });
 
-  it('a Medium creature needs a 4 ft opening; 3 ft stops it', () => {
+  it('a base may lie 1 ft over a wall on any side: a Medium creature needs a 3 ft opening; 2 ft stops it', () => {
     const wall = (gap: number) => mapFromRows(Array.from({ length: 12 }, (_, y) => '.'.repeat(10) + (y >= 4 && y < 4 + gap ? '.' : '#') + '.'.repeat(10)));
     /* A wall down column 10 with an opening of `gap` cells starting at row 4. */
-    expect(fits(wall(3), { x: 11, y: 6 }, 5)).toBe(false);
-    expect(fits(wall(4), { x: 11, y: 6 }, 5)).toBe(true);
+    expect(fits(wall(2), { x: 10, y: 5 }, 5)).toBe(false);
+    expect(fits(wall(3), { x: 10, y: 5 }, 5)).toBe(true);
+    /* The same 1 ft either side of a wall, and above or below one. */
+    const solid = wall(0);
+    expect(fits(solid, { x: 8, y: 6 }, 5)).toBe(true);
+    expect(fits(solid, { x: 12, y: 6 }, 5)).toBe(true);
+    expect(fits(solid, { x: 9, y: 6 }, 5)).toBe(false);
+    expect(fits(solid, { x: 11, y: 6 }, 5)).toBe(false);
+    const floor = mapFromRows([
+      '.'.repeat(12),
+      ...Array.from({ length: 5 }, () => '.'.repeat(12)),
+      '#'.repeat(12),
+      ...Array.from({ length: 5 }, () => '.'.repeat(12)),
+    ]);
+    expect(fits(floor, { x: 6, y: 4 }, 5)).toBe(true);
+    expect(fits(floor, { x: 6, y: 8 }, 5)).toBe(true);
+    expect(fits(floor, { x: 6, y: 5 }, 5)).toBe(false);
+    expect(fits(floor, { x: 6, y: 7 }, 5)).toBe(false);
   });
 });
 

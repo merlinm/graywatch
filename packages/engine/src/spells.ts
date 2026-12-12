@@ -166,14 +166,14 @@ const stopsSpells = (map: GridMap, x: number, y: number) => {
 };
 
 /**
- * Is there a clear line from `from` (a point, in feet) to the centre of cell
- * `to`? Walked in half-foot steps; a step is stopped only if every cell
+ * Is there a clear line from the middle of cell `from` (a position) to the
+ * middle of cell `to`? Walked in half-foot steps; a step is stopped only if every cell
  * touching it stops spells, so a line grazing a wall face or slipping past a
  * corner gets through.
  */
 export function lineOfEffect(map: GridMap, from: Cell, to: Cell): boolean {
-  const ax = 2 * from.x;
-  const ay = 2 * from.y;
+  const ax = 2 * from.x + 1;
+  const ay = 2 * from.y + 1;
   const bx = 2 * to.x + 1;
   const by = 2 * to.y + 1;
   const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
@@ -187,14 +187,14 @@ export function lineOfEffect(map: GridMap, from: Cell, to: Cell): boolean {
   return true;
 }
 
-/** Cells within `radiusFt` of point `p` with a clear line from it. */
+/** Cells within `radiusFt` of point `p` (the middle of its cell) with a clear line from it. */
 function sphereCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
   const out = new Set<number>();
   const r2 = 4 * radiusFt * radiusFt;
-  for (let y = Math.max(0, p.y - radiusFt); y < Math.min(map.height, p.y + radiusFt); y++)
-    for (let x = Math.max(0, p.x - radiusFt); x < Math.min(map.width, p.x + radiusFt); x++) {
-      const dx = 2 * x + 1 - 2 * p.x;
-      const dy = 2 * y + 1 - 2 * p.y;
+  for (let y = Math.max(0, p.y - radiusFt); y <= Math.min(map.height - 1, p.y + radiusFt); y++)
+    for (let x = Math.max(0, p.x - radiusFt); x <= Math.min(map.width - 1, p.x + radiusFt); x++) {
+      const dx = 2 * (x - p.x);
+      const dy = 2 * (y - p.y);
       if (dx * dx + dy * dy <= r2 && !stopsSpells(map, x, y) && lineOfEffect(map, p, { x, y })) out.add(y * map.width + x);
     }
   return out;
@@ -208,20 +208,14 @@ function sphereCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
 function spreadingCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
   const out = sphereCells(map, p, radiusFt);
   const w = map.width;
-  /* Half-feet: 2 per straight step, 3 per diagonal step. Start from the cells around the point. */
+  /* Half-feet: 2 per straight step, 3 per diagonal step. Start from the point's own cell. */
   const limit = 2 * radiusFt;
   const best = new Map<number, number>();
   const queue: [number, number][] = [];
-  for (const [x, y] of [
-    [p.x - 1, p.y - 1],
-    [p.x, p.y - 1],
-    [p.x - 1, p.y],
-    [p.x, p.y],
-  ] as const)
-    if (!stopsSpells(map, x, y)) {
-      best.set(y * w + x, 1);
-      queue.push([1, y * w + x]);
-    }
+  if (!stopsSpells(map, p.x, p.y)) {
+    best.set(p.y * w + p.x, 0);
+    queue.push([0, p.y * w + p.x]);
+  }
   while (queue.length) {
     queue.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const [d, k] = queue.shift()!;
@@ -260,10 +254,10 @@ function coneCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, len
   const d2 = dx * dx + dy * dy;
   const reach = lengthFt + Math.ceil(sizeFt / 2);
   const max = 2 * lengthFt + sizeFt; /* doubled axis length */
-  for (let y = Math.max(0, caster.y - reach); y < Math.min(map.height, caster.y + reach); y++)
-    for (let x = Math.max(0, caster.x - reach); x < Math.min(map.width, caster.x + reach); x++) {
-      const qx = 2 * x + 1 - 2 * caster.x;
-      const qy = 2 * y + 1 - 2 * caster.y;
+  for (let y = Math.max(0, caster.y - reach); y <= Math.min(map.height - 1, caster.y + reach); y++)
+    for (let x = Math.max(0, caster.x - reach); x <= Math.min(map.width - 1, caster.x + reach); x++) {
+      const qx = 2 * (x - caster.x);
+      const qy = 2 * (y - caster.y);
       const along = qx * dx + qy * dy; /* |q|·|D|·cos */
       if (along <= 0) continue;
       const across = Math.abs(qx * dy - qy * dx); /* |q|·|D|·sin */
