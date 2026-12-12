@@ -702,3 +702,74 @@ describe('character stream', () => {
     expect(c.do({ type: 'character.detach' })).toMatch(/remove it first/);
   });
 });
+
+describe("Graywatch's own subraces", () => {
+  const as = (race: string, subrace: string | null) => {
+    const b = dwarfFighter();
+    b.race = `srd51:race:${race}`;
+    b.subrace = subrace && `original:subrace:${subrace}`;
+    if (race !== 'dwarf') delete b.choices['race/tool'];
+    return b;
+  };
+  /* Any choice still open (a half-elf's +1s, a lineage's skill) takes its first free option. */
+  const settle = (b: CharacterBuild) => {
+    for (let i = 0; i < 5; i += 1) {
+      const r = deriveSheet(b);
+      /* A pick the race now gives already is dropped and chosen again. */
+      for (const e of r.errors) if (e.option) b.choices[e.path] = (b.choices[e.path] ?? []).filter((x) => x !== e.option);
+      if (!r.pending.length && !r.errors.length) break;
+      for (const p of r.pending) {
+        const have = new Set(Object.keys(r.sheet.skills).filter((k) => r.sheet.skills[k]!.proficient));
+        b.choices[p.id] = p.options
+          .map((o) => o.id)
+          .filter((id) => !have.has(id) && !r.sheet.languages.includes(id))
+          .slice(0, p.count);
+      }
+    }
+    return deriveSheet(b);
+  };
+
+  it('every one builds cleanly and is marked as ours', () => {
+    const races = SRD_CONTENT.races.filter((r) => r.subraces.some((x) => x.source === 'original'));
+    expect(races.length).toBeGreaterThanOrEqual(8);
+    for (const race of races)
+      for (const sub of race.subraces.filter((x) => x.source === 'original')) {
+        expect(sub.summary, sub.id).toBeTruthy();
+        const r = settle(as(race.id.split(':')[2]!, sub.id.split(':')[2]!));
+        expect(r.errors, sub.id).toEqual([]);
+        expect(r.pending, sub.id).toEqual([]);
+        expect(r.sheet.subrace).toBe(sub.name);
+      }
+  });
+
+  it('is optional for a race the SRD gives none, which stays as it was', () => {
+    const r = deriveSheet(as('tiefling', null));
+    expect(r.pending.map((p) => p.id)).not.toContain('subrace');
+    expect(r.sheet.resist).toEqual(['fire']);
+    expect(SRD_CONTENT.races.find((x) => x.id === 'srd51:race:dwarf')!.subraceOptional).toBeUndefined();
+  });
+
+  it('a lineage trades the race traits it replaces', () => {
+    const r = deriveSheet(as('tiefling', 'stormhorn-tiefling'));
+    expect(r.errors).toEqual([]);
+    expect(r.sheet.resist).toEqual(['lightning']);
+    expect(r.sheet.features.map((f) => f.id)).not.toContain('infernal-legacy');
+    expect(r.sheet.speedFt).toBe(35);
+    /* Cast with Charisma: standard array Cha 10 + 2 = 12, +1. */
+    expect(r.sheet.spellcasting).toMatchObject({ ability: 'cha', attackBonus: 3, spells: ['srd51:spell:shocking-grasp'] });
+
+    const tide = deriveSheet(as('half-elf', 'tidekin-half-elf'));
+    expect(tide.choices.map((c) => c.id)).not.toContain('race/skills');
+    expect(tide.sheet.resist).toContain('cold');
+  });
+
+  it('mechanics land on the sheet', () => {
+    const leather = (b: CharacterBuild) => ((b.choices['class/equip-1'] = ['leather-bow']), b);
+    const bare = (b: CharacterBuild) => ((b.choices['class/equip-1'] = ['leather-bow']), (b.equipped = { armor: null }), b);
+    /* In armor the rime does nothing; without it, +1. */
+    expect(deriveSheet(leather(as('tiefling', 'frostmantle-tiefling'))).sheet.ac.value).toBe(deriveSheet(leather(as('tiefling', null))).sheet.ac.value);
+    expect(deriveSheet(bare(as('tiefling', 'frostmantle-tiefling'))).sheet.ac.value).toBe(deriveSheet(bare(as('tiefling', null))).sheet.ac.value + 1);
+    expect(deriveSheet(as('dwarf', 'deepdelver-dwarf')).sheet.darkvisionFt).toBe(120);
+    expect(deriveSheet(as('dragonborn', 'hoardsworn-dragonborn')).sheet.initiative).toBe(deriveSheet(as('dragonborn', null)).sheet.initiative + 2);
+  });
+});

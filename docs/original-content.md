@@ -307,6 +307,54 @@ _Scholars of the first language, whose words have weight and whose names have po
 - **Level 6.** **Quick Tongue** (auto): Add your Intelligence modifier to initiative, and you resist psychic damage. Also: resist psychic.
 - **Level 10.** **Word of Warding** (auto): A single word written on the air shields you: +2 AC.
 
+## Subraces and lineages
+
+Beside the SRD's own. A race the SRD gives no subrace takes these as optional lineages; *instead of* marks the race traits one gives up.
+
+### Dwarf
+
+- **Ironhold dwarf** — _Dwarves of the great mountain halls, raised in mail and drilled in the shield-wall._ Str +1. **Shield-Wall Drill** (*with the GM*): You know light and medium armor, and are hard to move: advantage against being shoved or knocked prone.
+- **Deepdelver dwarf** — _Miners of the deepest roads, whose eyes drink the dark and whose hands read the stone._ Int +1. **Stone-Whisper** (*with the GM*): You see 120 ft in darkness, and feel footsteps through the stone you stand on within 15 ft.
+
+### Elf
+
+- **Greenwood elf** — _Elves of the deep forests: swift, watchful, and gone between one leaf and the next._ Wis +1. **Greenwood Stride** (auto): Your speed is 35 ft. **Leafshade** (*with the GM*): You can try to hide when only lightly hidden by foliage, rain, mist or falling snow.
+- **Starsong elf** — _Elves who keep the night-watch songs, with a little starlight always about them._ Cha +1. **Starsong** (auto): You know Dancing Lights (Charisma) and resist radiant damage.
+
+### Halfling
+
+- **Hearthstead halfling** — _Halflings of the deep-cellared villages, sturdy on good food and better company._ Con +1. **Hearty** (*with the GM*): You resist poison damage, and have advantage on saves against poison.
+- **Thistledown halfling** — _Wanderers who follow the wind and the seasons, as light on their feet as seeds on the air._ Wis +1. **Windblown** (auto): Your speed is 30 ft. Thistledown lore: one skill.
+
+### Gnome
+
+- **Thicket gnome** — _Shy gnomes of the hedgerows and hollow trees, who talk with badgers and hide behind illusions._ Dex +1. **Hedge-Craft** (auto): You know Minor Illusion (Intelligence). **Small Talk** (*with the GM*): You can make simple ideas understood by small beasts, and understand them.
+- **Glimmer gnome** — _Gem-cutters and lamp-makers who see the light inside every stone._ Wis +1. **Facet Sight** (auto): You know Light (Intelligence) and the jeweler's trade, and can tell a gem's worth at a glance.
+
+### Tiefling
+
+- **Brasshorn tiefling** — _Heirs of a pact with the brass-and-smoke lords of the burning wastes: merchants, poets and liars of renown._ **Brass Legacy** (auto): Instead of the infernal legacy: you know Produce Flame (Charisma) and are proficient in Persuasion. *Instead of:* infernal-legacy.
+- **Stormhorn tiefling** — _Their forebears bargained with the lords of the high winds; their horns crackle before a storm._ **Storm Legacy** (auto): Instead of fire and the infernal legacy: you resist lightning, know Shocking Grasp (Charisma), and your speed is 35 ft. *Instead of:* infernal-legacy, fire resistance.
+- **Frostmantle tiefling** — _A pact sealed in the courts of the eternal winter left their blood cold and their skin rimed like a frozen lake._ **Rime Legacy** (auto): Instead of fire and the infernal legacy: you resist cold, know Ray of Frost (Charisma), and a skin of rime gives +1 AC when you wear no armor. *Instead of:* infernal-legacy, fire resistance.
+
+### Dragonborn
+
+- **Wyrmguard dragonborn** — _Bred for centuries as the honour guard of the elder dragons, with scales like a shield._ **Scaled Hide** (auto): Without armor, your AC is 13 + your Dexterity modifier (a shield still counts).
+- **Skyborn dragonborn** — _Hatched in eyries above the clouds; their wings are too small to fly, but they remember how._ **Vestigial Wings** (auto): Your speed is 35 ft and you are proficient in Perception. **Gliding Fall** (*with the GM*): Spread your wings as you fall: you take no falling damage and land up to 10 ft aside for every 10 ft fallen.
+- **Hoardsworn dragonborn** — _Keepers of the dragon-hoards, with a jeweler's eye and a guardian's quickness._ **Hoard-Sense** (auto): You are quick to defend what is yours: +2 to initiative. You know the jeweler's trade.
+
+### Half-elf
+
+- **Wildborn half-elf** — _Raised at the forest's edge between elven rangers and human foresters, at home on any trail._ **Trailborn** (auto): Instead of two skills of your choice: your speed is 35 ft and you know Survival. *Instead of:* the skills choice.
+- **Twilight half-elf** — _Children of the hour between, with a touch of elven glamour in their voice._ **Glamour** (auto): Instead of two skills of your choice: you know Minor Illusion (Charisma) and Deception. *Instead of:* the skills choice.
+- **Tidekin half-elf** — _Born of sailors and the elves of the shore, who swim before they walk._ **Tidekin** (*with the GM*): Instead of two skills of your choice: you resist cold, know Athletics, and swim as fast as you walk. *Instead of:* the skills choice.
+
+### Half-orc
+
+- **Steppe-rider half-orc** — _Riders of the wide grass seas, at home in the saddle and fast on foot._ **Long Stride** (auto): Your speed is 35 ft and you know Animal Handling.
+- **Forgeborn half-orc** — _Born in the forge-holds where orc and dwarf made peace over the anvil._ **Forge-Tempered** (auto): You resist fire damage and know the smith's trade.
+- **Moonhunter half-orc** — _Of the clans who hunt by moonlight, with eyes like a wolf's._ **Moon-Eyes** (auto): You see 120 ft in darkness and are proficient in Perception.
+
 ## Spells
 
 On no class list: the subclasses above grant them. Every one is played on the map.

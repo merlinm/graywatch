@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
   classIntro,
+  raceIntro,
   deriveSheet,
   emptyBuild,
   levelChoicePrefix,
@@ -31,7 +32,7 @@ import {
   type LevelHp,
 } from '@graywatch/engine';
 import { ClassCallout, SubclassCallout } from './ClassGuide';
-import { Emblem, emblemGlow } from './Emblem';
+import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
 import { Crumbs, SubTabs, TileGrid, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
@@ -44,6 +45,8 @@ const CUSTOM_BG = 'graywatch:background:custom';
 /* The backgrounds offered: the SRD's. A background of your own goes in the backstory. */
 const BACKGROUNDS = SRD_CONTENT.backgrounds.filter((b) => b.id !== CUSTOM_BG);
 /** Starting equipment choices, at any depth ("class/equip-2=weapon-shield/weapon"). */
+/** The tile for no lineage, where a lineage is optional. */
+const CLASSIC = '';
 const isEquipment = (id: string) => /(^|\/)equip-\d/.test(id);
 
 /**
@@ -143,6 +146,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const race = SRD_CONTENT.races.find((r) => r.id === build.race);
   const cls = SRD_CONTENT.classes.find((c) => c.id === build.classId);
   const [classPreview, setClassPreview] = useState<string | null>(null);
+  const [racePreview, setRacePreview] = useState<string | null>(null);
   const open = (prefixes: string[]) => derived.pending.filter((p) => prefixes.some((x) => p.id.startsWith(x))).length;
   const finish = async () => {
     if (!(await save())) return;
@@ -158,7 +162,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const sub = groups.find((g) => g.id === subTab) ?? groups[0];
 
   const crumbs: Crumb[] = [
-    { id: 'race', label: 'Race', left: build.race ? (race?.subraces.length && !build.subrace ? 1 : 0) : 1 },
+    { id: 'race', label: 'Race', left: build.race ? (race?.subraces.length && !race.subraceOptional && !build.subrace ? 1 : 0) : 1 },
     { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
     { id: 'abilities', label: 'Abilities', left: (build.abilities ? 0 : 1) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
@@ -200,40 +204,89 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                 <h3>Choose your race</h3>
                 <TileGrid
                   label="Race"
-                  tiles={SRD_CONTENT.races.map((r) => ({ id: r.id, label: r.name, note: `${r.speedFt} ft · ${r.size}` }))}
+                  tiles={SRD_CONTENT.races.map((r) => ({
+                    id: r.id,
+                    label: r.name,
+                    note: raceIntro(r.id)?.tagline ?? `${r.speedFt} ft · ${r.size}`,
+                    icon: <RaceEmblem raceId={r.id} size={56} />,
+                    glow: raceGlow(r.id),
+                  }))}
                   value={build.race}
                   onPick={(id) =>
-                    change((b) => ({
-                      ...dropChoices(b, 'race/', 'subrace/'),
-                      race: id,
-                      subrace:
-                        SRD_CONTENT.races.find((r) => r.id === id)?.subraces.length === 1 ? SRD_CONTENT.races.find((r) => r.id === id)!.subraces[0]!.id : null,
-                    }))
+                    change((b) => {
+                      const r = SRD_CONTENT.races.find((x) => x.id === id);
+                      return {
+                        ...dropChoices(b, 'race/', 'subrace/'),
+                        race: id,
+                        subrace: r?.subraces.length === 1 && !r.subraceOptional ? r.subraces[0]!.id : null,
+                      };
+                    })
                   }
+                  onPreview={setRacePreview}
                 />
-                {race && race.subraces.length > 1 && (
+                {race && (race.subraces.length > 1 || race.subraceOptional) && (
                   <>
-                    <h4>Subrace</h4>
+                    <h4>{race.subraceOptional ? 'Lineage (optional)' : 'Subrace'}</h4>
                     <TileGrid
-                      label="Subrace"
-                      size="small"
-                      tiles={race.subraces.map((x) => ({ id: x.id, label: x.name }))}
-                      value={build.subrace}
-                      onPick={(id) => change((b) => ({ ...dropChoices(b, 'subrace/'), subrace: id }))}
+                      label={race.subraceOptional ? 'Lineage' : 'Subrace'}
+                      tiles={[
+                        ...(race.subraceOptional
+                          ? [
+                              {
+                                id: CLASSIC,
+                                label: `Classic ${race.name.toLowerCase()}`,
+                                note: 'The race as the SRD gives it, with no lineage.',
+                                icon: <RaceEmblem raceId={race.id} size={48} />,
+                                glow: raceGlow(race.id),
+                              },
+                            ]
+                          : []),
+                        ...race.subraces.map((x) => ({
+                          id: x.id,
+                          label: x.name,
+                          note: x.summary,
+                          tag: x.source === 'original' ? 'Graywatch original' : undefined,
+                          icon: <RaceEmblem raceId={race.id} subraceId={x.id} size={48} />,
+                          glow: raceGlow(race.id, x.id),
+                        })),
+                      ]}
+                      value={build.subrace ?? (race.subraceOptional ? CLASSIC : null)}
+                      onPick={(id) => change((b) => ({ ...dropChoices(b, 'subrace/'), subrace: id === CLASSIC ? null : id }))}
                     />
                   </>
                 )}
-                {race && (
-                  <div className="class-callout">
-                    <div className="callout-head">
-                      <b>{race.name}</b>
-                      {race.subraces.find((x) => x.id === build.subrace) && race.subraces.length > 1 && (
-                        <span className="muted"> {race.subraces.find((x) => x.id === build.subrace)!.name}</span>
-                      )}
+                {(() => {
+                  /* Hovering a race shows it; otherwise the one picked, with its subrace. */
+                  const shown = SRD_CONTENT.races.find((r) => r.id === racePreview) ?? race;
+                  if (!shown) return <p className="muted small">Point at a race to read about it.</p>;
+                  const sub = shown === race ? race.subraces.find((x) => x.id === build.subrace) : undefined;
+                  const gone = sub?.replaces ?? {};
+                  const intro = raceIntro(shown.id);
+                  return (
+                    <div className={`class-callout ${shown !== race ? 'preview' : ''}`}>
+                      <div className="callout-head with-emblem">
+                        <RaceEmblem raceId={shown.id} subraceId={sub?.id} size={72} />
+                        <div>
+                          <b>{sub?.name ?? shown.name}</b>
+                          <span className="muted"> {sub?.summary ?? intro?.tagline}</span>
+                        </div>
+                      </div>
+                      {intro && <p>{intro.intro}</p>}
+                      <p className="small">
+                        Speed {shown.speedFt} ft · {shown.size}
+                      </p>
+                      <Traits
+                        grants={[
+                          {
+                            ...shown.grants,
+                            features: shown.grants.features?.filter((f) => !gone.features?.includes(f.id)),
+                          },
+                          sub?.grants,
+                        ]}
+                      />
                     </div>
-                    <Traits grants={[race.grants, race.subraces.find((x) => x.id === build.subrace)?.grants]} />
-                  </div>
-                )}
+                  );
+                })()}
               </>
             )}
 

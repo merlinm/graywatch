@@ -412,7 +412,18 @@ script and rerun it. A subclass is merged into its class
 entries on later levels. The original spells are on no class list: a
 subclass grants them (`spells`: always ready; `spellList`: a warlock patron's
 or other known caster's extra options), and every one plays on the map.
-Subclass skills are a small choice, not a grant, so one already held never
+Each classic race (dwarf, elf, halfling, gnome) has two more subraces of
+ours (`content/original/subraces.json`, close to the familiar fantasy
+tropes under our own names), and each race the SRD gives no subrace
+(dragonborn, half-elf, half-orc, tiefling) three lineages, more inventive.
+Those are optional (`subraceOptional`): the race as written stays a choice,
+so a character made before them is unchanged. A lineage may take the place
+of some of its race's traits (`replaces`: features, resistances, choices):
+a Stormhorn tiefling resists lightning instead of fire. Lineages bring
+cantrips (`grants.cantrips`) cast with their own ability
+(`grants.castingAbility`) when the class casts nothing. Humans are as the
+SRD has them. The race picker shows a few lines about each race
+(`intros.json`, `races`). Subclass skills are a small choice, not a grant, so one already held never
 blocks a level-up.
 
 The character editor fills the window: a breadcrumb of tabs (race, class,

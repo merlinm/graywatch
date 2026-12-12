@@ -7,6 +7,7 @@ import itemsJson from './content/srd51/items.json';
 import magicItemsJson from './content/srd51/magic-items.json';
 import originalItemsJson from './content/original/items.json';
 import introsJson from './content/original/intros.json';
+import originalSubracesJson from './content/original/subraces.json';
 import originalSubclassesJson from './content/original/subclasses.json';
 import { fromSource } from './sources';
 import listsJson from './content/srd51/lists.json';
@@ -97,6 +98,10 @@ export interface Grants {
   spells?: string[];
   /** Spells added to the class's list for this character to learn (a warlock patron's expanded spells). */
   spellList?: string[];
+  /** Cantrips simply known (a lineage's), beside any chosen. */
+  cantrips?: string[];
+  /** The ability racial cantrips are cast with, for a character with no class casting (default Intelligence). */
+  castingAbility?: Ability;
 }
 /**
  * asi: an ability score improvement or a feat (the engine lays out the options, feats from Content.feats).
@@ -141,7 +146,20 @@ export interface RaceDef {
   speedFt: number;
   grants: Grants;
   choices: ChoiceDef[];
-  subraces: { id: string; name: string; grants: Grants; choices?: ChoiceDef[] }[];
+  subraces: SubraceDef[];
+  /** No subrace is needed: the race's own lineages are optional (Graywatch's, for races the SRD gives none). */
+  subraceOptional?: boolean;
+}
+export interface SubraceDef {
+  id: string;
+  name: string;
+  /** Where it comes from, when not the SRD ('original'), and a line about it. */
+  source?: string;
+  summary?: string;
+  grants: Grants;
+  choices?: ChoiceDef[];
+  /** Traits of the race it takes the place of: features, resistances and choices, by id. */
+  replaces?: { features?: string[]; resist?: DamageType[]; choices?: string[] };
 }
 export interface ClassDef {
   id: string;
@@ -292,14 +310,35 @@ export function withSubclasses(c: ClassDef, extra: readonly OriginalSubclass[], 
 
 const ORIGINAL_SUBCLASSES = originalSubclassesJson as Record<string, OriginalSubclass[]>;
 
+/**
+ * Graywatch's own subraces join a race's. A race the SRD gives none (the
+ * tiefling) takes them as optional lineages: the race as written stays a choice.
+ */
+export function withSubraces(r: RaceDef, extra: readonly SubraceDef[], source: string): RaceDef {
+  if (!extra.length) return r;
+  for (const x of extra) if (r.subraces.some((s) => s.id === x.id)) throw new Error(`${r.id}: subrace id ${x.id} is taken`);
+  return {
+    ...r,
+    subraces: [...r.subraces, ...extra.map((x) => ({ ...x, source }))],
+    ...(r.subraces.length ? {} : { subraceOptional: true }),
+  };
+}
+const ORIGINAL_SUBRACES = originalSubracesJson as Record<string, SubraceDef[]>;
+
 /** What a class is about, for a player choosing one: Graywatch's own words. */
 export interface ClassIntro {
   tagline: string;
   primary: Ability[];
   intro: string;
 }
-const INTROS = introsJson as { classes: Record<string, ClassIntro>; subclasses: Record<string, string> };
+const INTROS = introsJson as {
+  classes: Record<string, ClassIntro>;
+  subclasses: Record<string, string>;
+  races: Record<string, { tagline: string; intro: string }>;
+  subraces: Record<string, string>;
+};
 export const classIntro = (classId: string): ClassIntro | undefined => INTROS.classes[classId];
+export const raceIntro = (raceId: string): { tagline: string; intro: string } | undefined => INTROS.races[raceId];
 
 /** The SRD's subclasses get a one-line summary too, so every option in the picker has one. */
 function withSummaries(c: ClassDef): ClassDef {
@@ -308,7 +347,10 @@ function withSummaries(c: ClassDef): ClassDef {
 }
 
 export const SRD_CONTENT: Content = {
-  races: racesJson as RaceDef[],
+  /* The SRD's subraces get a one-line summary; then Graywatch's own join them. */
+  races: (racesJson as RaceDef[]).map((r) =>
+    withSubraces({ ...r, subraces: r.subraces.map((x) => ({ ...x, summary: x.summary ?? INTROS.subraces[x.id] })) }, ORIGINAL_SUBRACES[r.id] ?? [], 'original'),
+  ),
   /* Levels after 1st are kept in their own file and merged in; then Graywatch's own subclasses. */
   classes: (classesJson as ClassDef[]).map((c) =>
     withSubclasses(
@@ -670,6 +712,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     items: [] as ItemGrant[],
     features: [] as SheetFeature[],
     cantrips: [] as string[],
+    castingAbility: 'int' as Ability,
     spellbook: [] as string[],
     beyondSlots: [] as string[],
     spellList: [] as string[],
@@ -701,6 +744,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     acc.items.push(...(g.items ?? []));
     for (const id of g.spells ?? []) if (!acc.always.includes(id)) acc.always.push(id);
     for (const id of g.spellList ?? []) if (!acc.spellList.includes(id)) acc.spellList.push(id);
+    for (const id of g.cantrips ?? []) if (!acc.cantrips.includes(id)) acc.cantrips.push(id);
+    if (g.castingAbility) acc.castingAbility = g.castingAbility;
     /* A later level's feature replaces an earlier one with the same id (Rage 3/day, Sneak Attack 2d6). */
     for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
   };
@@ -886,18 +931,26 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     const flexible = build.racialBonuses === 'choose' && amounts.length < ABILITIES.length;
     const noBonus = (g: Grants): Grants => (flexible ? { ...g, abilityBonus: {} } : g);
     const keep = (c: ChoiceDef) => !flexible || c.kind !== 'ability';
-    grant(noBonus(race.grants), 'race');
-    for (const c of race.choices.filter(keep)) choose(c, `race/${c.id}`);
+    /* A lineage may take the place of some of the race's own traits. */
+    const gone = sub?.replaces ?? {};
+    const raceGrants: Grants = {
+      ...race.grants,
+      features: race.grants.features?.filter((f) => !gone.features?.includes(f.id)),
+      resist: race.grants.resist?.filter((r) => !gone.resist?.includes(r)),
+    };
+    grant(noBonus(raceGrants), 'race');
+    for (const c of race.choices.filter(keep).filter((c) => !gone.choices?.includes(c.id))) choose(c, `race/${c.id}`);
     if (race.subraces.length) {
-      if (!build.subrace) top('subrace', `${race.name} subrace`, race.subraces);
-      else if (!sub) errors.push({ path: 'subrace', message: `"${build.subrace}" is not a ${race.name} subrace` });
+      if (!build.subrace) {
+        if (!race.subraceOptional) top('subrace', `${race.name} subrace`, race.subraces);
+      } else if (!sub) errors.push({ path: 'subrace', message: `"${build.subrace}" is not a ${race.name} subrace` });
       if (sub) {
         subraceName = sub.name;
         grant(noBonus(sub.grants), 'subrace');
         for (const c of (sub.choices ?? []).filter(keep)) choose(c, `subrace/${c.id}`);
       }
     }
-    if (flexible && (!race.subraces.length || sub)) {
+    if (flexible && (!race.subraces.length || sub || race.subraceOptional)) {
       const picked: string[] = [];
       for (const amount of [...new Set(amounts)].sort((a, b) => b - a)) {
         const count = amounts.filter((x) => x === amount).length;
@@ -1191,10 +1244,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       slots: [0, ...row, ...Array(9 - row.length).fill(0)],
     };
   } else if (acc.cantrips.length) {
+    const a = acc.castingAbility;
     spellcasting = {
-      ability: 'int',
-      saveDc: 8 + prof + mods.int,
-      attackBonus: prof + mods.int,
+      ability: a,
+      saveDc: 8 + prof + mods[a],
+      attackBonus: prof + mods[a],
       casterLevel: level,
       spells: [...acc.cantrips],
       slots: Array(10).fill(0),

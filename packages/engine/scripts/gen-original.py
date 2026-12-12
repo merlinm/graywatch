@@ -435,8 +435,167 @@ sub('wizard', 'lexicomancy', 'School of Lexicomancy', 'Scholars of the first lan
     '10': G(features=[feat('word-ward', 'Word of Warding', 'A single word written on the air shields you: +2 AC.', data={'acBonus': {'value': 2}})]),
 })
 
+# ---------------------------------------------------------------- subraces
+#
+# Classic races keep close to the familiar fantasy tropes, under our own names.
+# The others get lineages of our own; where the race has no SRD subrace they
+# are optional, and may trade one of the race's traits (`replaces`) for theirs.
+
+SUBRACES = {}
+def SRD(name):
+    id = f'srd51:spell:{name}'
+    assert id in SRD_SPELLS, id
+    return id
+def subrace(race, id, name, summary, grants, choices=None, replaces=None):
+    x = {'id': f'original:subrace:{id}', 'name': name, 'summary': summary, 'grants': grants}
+    if choices: x['choices'] = choices
+    if replaces: x['replaces'] = replaces
+    SUBRACES.setdefault(f'srd51:race:{race}', []).append(x)
+
+def skill_choice(id, label, opts, count=1):
+    return {'id': id, 'label': label, 'kind': 'skill', 'count': count, 'from': opts}
+
+# Dwarf: Con +2, darkvision, poison resistance, axes and hammers.
+subrace('dwarf', 'ironhold-dwarf', 'Ironhold dwarf', 'Dwarves of the great mountain halls, raised in mail and drilled in the shield-wall.', {
+    'abilityBonus': {'str': 1}, 'armorProf': ['light', 'medium'],
+    'features': [feat('shieldwall-drill', 'Shield-Wall Drill', 'You know light and medium armor, and are hard to move: advantage against being shoved or knocked prone.', auto=False)]})
+subrace('dwarf', 'deepdelver-dwarf', 'Deepdelver dwarf', 'Miners of the deepest roads, whose eyes drink the dark and whose hands read the stone.', {
+    'abilityBonus': {'int': 1}, 'darkvisionFt': 120, 'tools': ['masons-tools'],
+    'features': [feat('stone-whisper', 'Stone-Whisper', 'You see 120 ft in darkness, and feel footsteps through the stone you stand on within 15 ft.', auto=False)]})
+
+# Elf: Dex +2, darkvision, Perception, fey ancestry, trance.
+subrace('elf', 'greenwood-elf', 'Greenwood elf', 'Elves of the deep forests: swift, watchful, and gone between one leaf and the next.', {
+    'abilityBonus': {'wis': 1}, 'weaponProf': ['srd51:weapon:longbow', 'srd51:weapon:shortbow', 'srd51:weapon:spear'],
+    'features': [feat('greenwood-stride', 'Greenwood Stride', 'Your speed is 35 ft.', data={'speedBonus': 5}),
+                 feat('leafshade', 'Leafshade', 'You can try to hide when only lightly hidden by foliage, rain, mist or falling snow.', auto=False)]})
+subrace('elf', 'starsong-elf', 'Starsong elf', 'Elves who keep the night-watch songs, with a little starlight always about them.', {
+    'abilityBonus': {'cha': 1}, 'cantrips': [SRD('dancing-lights')], 'castingAbility': 'cha', 'resist': ['radiant'],
+    'features': [feat('starsong', 'Starsong', 'You know Dancing Lights (Charisma) and resist radiant damage.')]})
+
+# Halfling: Dex +2, lucky, brave, nimble.
+subrace('halfling', 'hearthstead-halfling', 'Hearthstead halfling', 'Halflings of the deep-cellared villages, sturdy on good food and better company.', {
+    'abilityBonus': {'con': 1}, 'resist': ['poison'],
+    'features': [feat('hearty', 'Hearty', 'You resist poison damage, and have advantage on saves against poison.', auto=False)]})
+subrace('halfling', 'thistledown-halfling', 'Thistledown halfling', 'Wanderers who follow the wind and the seasons, as light on their feet as seeds on the air.', {
+    'abilityBonus': {'wis': 1},
+    'features': [feat('windblown', 'Windblown', 'Your speed is 30 ft.', data={'speedBonus': 5})]},
+    choices=[skill_choice('skill', 'Thistledown lore: one skill', ['nature', 'survival', 'animal-handling'])])
+
+# Gnome: Int +2, darkvision, gnome cunning.
+subrace('gnome', 'thicket-gnome', 'Thicket gnome', 'Shy gnomes of the hedgerows and hollow trees, who talk with badgers and hide behind illusions.', {
+    'abilityBonus': {'dex': 1}, 'cantrips': [SRD('minor-illusion')],
+    'features': [feat('hedge-craft', 'Hedge-Craft', 'You know Minor Illusion (Intelligence).'),
+                 feat('small-talk', 'Small Talk', 'You can make simple ideas understood by small beasts, and understand them.', auto=False)]})
+subrace('gnome', 'glimmer-gnome', 'Glimmer gnome', 'Gem-cutters and lamp-makers who see the light inside every stone.', {
+    'abilityBonus': {'wis': 1}, 'cantrips': [SRD('light')], 'tools': ['jewelers-tools'],
+    'features': [feat('facet-sight', 'Facet Sight', 'You know Light (Intelligence) and the jeweler\'s trade, and can tell a gem\'s worth at a glance.')]})
+
+# Tiefling: Int +1, Cha +2, darkvision, fire resistance, infernal legacy. Lineages trade the fire and the legacy.
+subrace('tiefling', 'brasshorn-tiefling', 'Brasshorn tiefling', 'Heirs of a pact with the brass-and-smoke lords of the burning wastes: merchants, poets and liars of renown.', {
+    'cantrips': [SRD('produce-flame')], 'castingAbility': 'cha', 'skills': ['persuasion'],
+    'features': [feat('brass-legacy', 'Brass Legacy', 'Instead of the infernal legacy: you know Produce Flame (Charisma) and are proficient in Persuasion.')]},
+    replaces={'features': ['infernal-legacy']})
+subrace('tiefling', 'stormhorn-tiefling', 'Stormhorn tiefling', 'Their forebears bargained with the lords of the high winds; their horns crackle before a storm.', {
+    'resist': ['lightning'], 'cantrips': [SRD('shocking-grasp')], 'castingAbility': 'cha',
+    'features': [feat('storm-legacy', 'Storm Legacy', 'Instead of fire and the infernal legacy: you resist lightning, know Shocking Grasp (Charisma), and your speed is 35 ft.',
+                      data={'speedBonus': 5})]},
+    replaces={'features': ['infernal-legacy'], 'resist': ['fire']})
+subrace('tiefling', 'frostmantle-tiefling', 'Frostmantle tiefling', 'A pact sealed in the courts of the eternal winter left their blood cold and their skin rimed like a frozen lake.', {
+    'resist': ['cold'], 'cantrips': [SRD('ray-of-frost')], 'castingAbility': 'cha',
+    'features': [feat('rime-legacy', 'Rime Legacy', 'Instead of fire and the infernal legacy: you resist cold, know Ray of Frost (Charisma), and a skin of rime gives +1 AC when you wear no armor.',
+                      data={'acBonus': {'value': 1, 'when': 'unarmored'}})]},
+    replaces={'features': ['infernal-legacy'], 'resist': ['fire']})
+
+# Dragonborn: Str +2, Cha +1, draconic ancestry and breath.
+subrace('dragonborn', 'wyrmguard-dragonborn', 'Wyrmguard dragonborn', 'Bred for centuries as the honour guard of the elder dragons, with scales like a shield.', {
+    'features': [feat('scaled-hide', 'Scaled Hide', 'Without armor, your AC is 13 + your Dexterity modifier (a shield still counts).', data={'acFormula': {'base': 13, 'add': ['dex']}})]})
+subrace('dragonborn', 'skyborn-dragonborn', 'Skyborn dragonborn', 'Hatched in eyries above the clouds; their wings are too small to fly, but they remember how.', {
+    'skills': ['perception'],
+    'features': [feat('vestigial-wings', 'Vestigial Wings', 'Your speed is 35 ft and you are proficient in Perception.', data={'speedBonus': 5}),
+                 feat('gliding-fall', 'Gliding Fall', 'Spread your wings as you fall: you take no falling damage and land up to 10 ft aside for every 10 ft fallen.', auto=False)]})
+subrace('dragonborn', 'hoardsworn-dragonborn', 'Hoardsworn dragonborn', 'Keepers of the dragon-hoards, with a jeweler\'s eye and a guardian\'s quickness.', {
+    'tools': ['jewelers-tools'],
+    'features': [feat('hoard-sense', 'Hoard-Sense', 'You are quick to defend what is yours: +2 to initiative. You know the jeweler\'s trade.', data={'initiative': 2})]})
+
+# Half-elf: Cha +2, two +1s, darkvision, fey ancestry, skill versatility. Lineages trade the two skills.
+subrace('half-elf', 'wildborn-half-elf', 'Wildborn half-elf', 'Raised at the forest\'s edge between elven rangers and human foresters, at home on any trail.', {
+    'features': [feat('trailborn', 'Trailborn', 'Instead of two skills of your choice: your speed is 35 ft and you know Survival.', data={'speedBonus': 5})], 'skills': ['survival']},
+    replaces={'choices': ['skills']})
+subrace('half-elf', 'twilight-half-elf', 'Twilight half-elf', 'Children of the hour between, with a touch of elven glamour in their voice.', {
+    'cantrips': [SRD('minor-illusion')], 'castingAbility': 'cha', 'skills': ['deception'],
+    'features': [feat('glamour', 'Glamour', 'Instead of two skills of your choice: you know Minor Illusion (Charisma) and Deception.')]},
+    replaces={'choices': ['skills']})
+subrace('half-elf', 'tidekin-half-elf', 'Tidekin half-elf', 'Born of sailors and the elves of the shore, who swim before they walk.', {
+    'resist': ['cold'], 'skills': ['athletics'],
+    'features': [feat('tidekin', 'Tidekin', 'Instead of two skills of your choice: you resist cold, know Athletics, and swim as fast as you walk.', auto=False)]},
+    replaces={'choices': ['skills']})
+
+# Half-orc: Str +2, Con +1, darkvision, Intimidation, relentless endurance, savage attacks.
+subrace('half-orc', 'steppe-rider-half-orc', 'Steppe-rider half-orc', 'Riders of the wide grass seas, at home in the saddle and fast on foot.', {
+    'skills': ['animal-handling'],
+    'features': [feat('long-stride', 'Long Stride', 'Your speed is 35 ft and you know Animal Handling.', data={'speedBonus': 5})]})
+subrace('half-orc', 'forgeborn-half-orc', 'Forgeborn half-orc', 'Born in the forge-holds where orc and dwarf made peace over the anvil.', {
+    'resist': ['fire'], 'tools': ['smiths-tools'],
+    'features': [feat('forge-tempered', 'Forge-Tempered', 'You resist fire damage and know the smith\'s trade.')]})
+subrace('half-orc', 'moonhunter-half-orc', 'Moonhunter half-orc', 'Of the clans who hunt by moonlight, with eyes like a wolf\'s.', {
+    'darkvisionFt': 120, 'skills': ['perception'],
+    'features': [feat('moon-eyes', 'Moon-Eyes', 'You see 120 ft in darkness and are proficient in Perception.')]})
+
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)
 fmt.write(f'{ROOT}/original/subclasses.json', SUBCLASSES)
+fmt.write(f'{ROOT}/original/subraces.json', SUBRACES)
+print(sum(len(v) for v in SUBRACES.values()), 'subraces')
+
+# ------------------------------------------------------------------ intros: what each class and race is, for the pickers
+C={
+ 'barbarian':('Fury made into a fighting style.',['str','con'],"A barbarian wins by being the hardest thing on the field to put down. Rage turns a turn of combat into a wall of muscle: bonus damage, resistance to the blows that land, and advantage on feats of strength. Light or no armor suits them, since a tough body and quick reflexes guard them well enough. Simple to play, hard to stop."),
+ 'bard':('A performer whose art is a kind of magic.',['cha','dex'],"Bards collect songs, stories and tricks, and every one of them is a tool. They inspire allies, unsettle foes and pick up a little of every skill. Their spells lean on charm, illusion and healing, and later they reach into other classes' spellbooks. Few parties regret having one."),
+ 'cleric':('A sworn servant of a power greater than any mortal.',['wis','con'],"Clerics carry their god's favour onto the battlefield: healing, protection and blessings, and the will to smite when needed. They prepare spells each day from the whole cleric list, wear real armor, and choose a domain at 1st level that colours everything they do."),
+ 'druid':('A keeper of the wild who can become the wild.',['wis','con'],"Druids draw on the land itself. Their spells call storms, roots and beasts, and from 2nd level they can take the shape of an animal they have seen. They prepare from the whole druid list each day and choose a circle that shapes their bond with nature."),
+ 'fighter':('A master of arms and armor.',['str','dex','con'],"Fighters are the steadiest hand in any battle. They wear any armor, wield any weapon, and pick a fighting style to match. Second Wind and Action Surge get them out of trouble, and from 5th level they swing more than once a turn. Their archetype at 3rd level decides what kind of warrior they become."),
+ 'monk':('A disciplined fighter whose body is the weapon.',['dex','wis'],"Monks move fast and strike often. Without armor their training guards them, their unarmed strikes hit like weapons, and ki fuels a flurry of blows, a sudden dash or a dodge. They grow quicker every few levels and eventually catch arrows out of the air."),
+ 'paladin':('A holy warrior bound by an oath.',['str','cha'],"Paladins pair heavy armor and a weapon with divine magic. They heal with a touch, sense evil, and spend spell slots to smite with radiant force. Their aura protects nearby allies. At 3rd level they swear an oath, and its tenets and powers define them."),
+ 'ranger':('A hunter and guide at home beyond the walls.',['dex','wis'],"Rangers track, scout and fight from the wilds. They choose favoured foes and lands, master a fighting style, and cast a handful of nature spells they know by heart. At 3rd level their archetype decides what they hunt and how."),
+ 'rogue':('A specialist who wins with skill and timing.',['dex','int'],"Rogues are the most skilled class in the game and the deadliest when they catch a foe off guard: Sneak Attack adds a growing pile of damage once a turn. Cunning Action lets them dash, hide or slip away as a bonus action. Their archetype at 3rd level shapes their trade."),
+ 'sorcerer':('A spellcaster with magic in the blood.',['cha','con'],"Sorcerers never studied: their power simply is. They know fewer spells than a wizard but bend them with sorcery points, casting quicker, farther or twice over. Their origin at 1st level explains where the power came from and what it does to them."),
+ 'warlock':('A seeker of power who struck a bargain for it.',['cha','con'],"Warlocks owe their magic to a patron. They have few spell slots, but every one is their highest level and all return on a short rest. Eldritch Blast and invocations make them dangerous at range, and their pact boon at 3rd level shapes their style."),
+ 'wizard':('A scholar who learned magic from books.',['int','con'],"Wizards have the broadest spell list in the game and a spellbook that grows as they find new spells. They prepare a few each day to suit what lies ahead. Fragile up close, they win by choosing the right spell. Their tradition at 2nd level marks the school they master."),
+}
+S={
+ 'berserker':'Rage without restraint: extra attacks in a frenzy, at the cost of exhaustion afterwards.',
+ 'lore':'Collectors of every story and secret: more skills, cutting words, and spells from any list.',
+ 'life':'The healer\'s domain: heavy armor and healing that outdoes every other cleric.',
+ 'champion':'Plain excellence: a wider critical range, better athletics and a second fighting style.',
+ 'open-hand':'The classic monk: flurries that knock foes down or push them away, and self-healing.',
+ 'devotion':'The shining knight: sacred weapons, turning the unholy, and an aura against charms.',
+ 'hunter':'A specialist in bringing down whatever threatens the land: bonus damage and defensive tricks.',
+ 'thief':'Quick hands and climbing feet: use objects as a bonus action and scale walls at speed.',
+ 'draconic':'Dragon blood: hardy scales, an affinity for one element, and wings later on.',
+ 'fiend':'A patron from below: temporary hit points when foes fall, and fiery spells.',
+ 'evocation':'Blasting magic, shaped to spare your allies.',
+}
+for t in ['arctic','coast','desert','forest','grassland','mountain','swamp']:
+  S['land-'+t]=f'Druids of the {t}: extra spells from that land, recovered slots, and freedom from rough ground.'
+R={
+ 'dwarf':('Stubborn, sturdy folk of stone and forge.',"Dwarves are built to last: tough enough to shrug off poison, slow to move and slower to give ground. They see in the dark of their mountain halls and swing an axe or hammer as easily as a pick. Their subrace says which halls raised them."),
+ 'elf':('Graceful folk of the old forests and starlit towers.',"Elves live for centuries and carry that patience into everything. Quick and keen-eyed, they meditate rather than sleep and shrug off charms that would bind lesser minds. Their subrace tells where their people dwell."),
+ 'halfling':('Small, cheerful and luckier than they have any right to be.',"Halflings slip through crowds and out of trouble. They are brave beyond their size, nimble enough to dart past larger folk, and fortune tends to forgive their fumbles. Their subrace says which hills and roads they call home."),
+ 'human':('Short-lived, ambitious and everywhere.',"Humans make up in drive what they lack in years. They are a little good at everything, and adapt to any calling."),
+ 'dragonborn':('Proud heirs of the dragons, with breath of fire or frost.',"Dragonborn carry their draconic ancestry in their scales and their breath. Strong and commanding, they resist the element of their forebears. A lineage, if they claim one, tells which dragons shaped them."),
+ 'gnome':('Curious, clever and endlessly inventive.',"Gnomes are small and bright-eyed, with minds that turn every problem into a puzzle. Their wits guard them against magic. Their subrace says whether they tinker, hide in the hedges or cut gems."),
+ 'half-elf':('At home in two worlds and fully in neither.',"Half-elves blend human drive with elven grace. Charming and adaptable, they pick up skills wherever they go and are hard to charm themselves. A lineage, if they claim one, tells where they were raised."),
+ 'half-orc':('Fierce, enduring and hard to put down.',"Half-orcs hit hard and refuse to fall: once a day they shrug off a blow that should have dropped them, and their critical hits land with savage force. A lineage, if they claim one, tells which clan raised them."),
+ 'tiefling':('Marked by an ancient pact, and carrying its power.',"Tieflings bear the horns and eyes of a bargain struck by their forebears. The classic tiefling's pact was with the burning lords below; other lineages trace theirs to stranger courts, and trade the fire for something else."),
+}
+RS={
+ 'srd51:subrace:hill-dwarf':'Dwarves of the foothills: wise and uncommonly hardy.',
+ 'srd51:subrace:high-elf':"Elves of the towers of learning, who know a wizard's cantrip.",
+ 'srd51:subrace:lightfoot':'Wandering halflings who hide behind anyone bigger.',
+ 'srd51:subrace:rock-gnome':'Tinkerers who build tiny clockwork marvels.',
+}
+intros={'classes':{f'srd51:class:{k}':{'tagline':a,'primary':p,'intro':i} for k,(a,p,i) in C.items()},'subclasses':S,
+        'races':{f'srd51:race:{k}':{'tagline':a,'intro':i} for k,(a,i) in R.items()},'subraces':RS}
+fmt.write(f'{ROOT}/original/intros.json', intros)
 print(len(SPELLS), 'spells;', sum(len(v) for v in SUBCLASSES.values()), 'subclasses')
 
 # ------------------------------------------------------------------ the catalogue, for people
@@ -469,6 +628,21 @@ for cid, subs in SUBCLASSES.items():
             if bits:
                 lines.append(f'- **Level {n}.** ' + ' '.join(bits))
         lines.append('')
+RACE_NAMES = {r['id']: r['name'] for r in json.load(open(f'{ROOT}/srd51/races.json'))}
+lines += ['## Subraces and lineages', '',
+          'Beside the SRD\'s own. A race the SRD gives no subrace takes these as optional lineages; *instead of* marks the race traits one gives up.', '']
+for rid, subs in SUBRACES.items():
+    lines += [f'### {RACE_NAMES[rid]}', '']
+    for x in subs:
+        g = x['grants']; bits = []
+        if g.get('abilityBonus'): bits.append(', '.join(f"{k.capitalize()} +{v}" for k, v in g['abilityBonus'].items()) + '.')
+        for f in g.get('features', []): bits.append(f"**{f['name']}** ({'auto' if f['automated'] else '*with the GM*'}): {f['summary']}")
+        for c in x.get('choices', []): bits.append(f"{c['label']}.")
+        if x.get('replaces'):
+            r = x['replaces']
+            bits.append('*Instead of:* ' + ', '.join([*r.get('features', []), *(f'{t} resistance' for t in r.get('resist', [])), *(f'the {c} choice' for c in r.get('choices', []))]) + '.')
+        lines.append(f"- **{x['name']}** — _{x['summary']}_ " + ' '.join(bits))
+    lines.append('')
 lines += ['## Spells', '', 'On no class list: the subclasses above grant them. Every one is played on the map.', '']
 for s in sorted(SPELLS, key=lambda s: (s['level'], s['name'])):
     extra = ' (bonus action)' if s['castingTime'] == 'bonus' else ''

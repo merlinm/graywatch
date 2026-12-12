@@ -74,6 +74,45 @@ const SUB: Record<string, { motif: string; palette?: Palette }> = {
   lexicomancy: { motif: 'quill', palette: P('#5a4fa0', '#0c0a22') },
 };
 
+/* Races and their subraces (by the last part of the id). */
+const RACE: Record<string, { motif: string; palette: Palette }> = {
+  dwarf: { motif: 'anvil', palette: P('#9a6a3a', '#1f1208') },
+  elf: { motif: 'moon', palette: P('#5a7fb0', '#08122a', '#eef4ff') },
+  halfling: { motif: 'acorn', palette: P('#8a9a3a', '#1a1f06') },
+  human: { motif: 'crown', palette: P('#a07a4a', '#1f150a') },
+  dragonborn: { motif: 'eyeslit', palette: P('#c89a2a', '#2a1a02', '#fff0c0') },
+  gnome: { motif: 'cog', palette: P('#4a9a8a', '#06201c') },
+  'half-elf': { motif: 'leaf', palette: P('#6a8ab0', '#0c1628') },
+  'half-orc': { motif: 'tusks', palette: P('#6a8a3a', '#121c06') },
+  tiefling: { motif: 'horns', palette: P('#a82a3e', '#1c0408', '#ffd8c0') },
+};
+const SUBRACE: Record<string, { motif: string; palette?: Palette }> = {
+  'hill-dwarf': { motif: 'mountain' },
+  'ironhold-dwarf': { motif: 'shield', palette: P('#7d8794', '#15191f') },
+  'deepdelver-dwarf': { motif: 'hammer', palette: P('#5a4a7a', '#0e0a18') },
+  'high-elf': { motif: 'book', palette: P('#4a5ab0', '#080c2a', '#eef0ff') },
+  'greenwood-elf': { motif: 'tree', palette: P('#3f8a4f', '#06200c') },
+  'starsong-elf': { motif: 'star', palette: P('#3e4fa8', '#070a24', '#fff6d8') },
+  lightfoot: { motif: 'key' },
+  'hearthstead-halfling': { motif: 'hearth', palette: P('#c0742c', '#2a1004') },
+  'thistledown-halfling': { motif: 'feather', palette: P('#8aa0b0', '#121a20') },
+  'rock-gnome': { motif: 'cog', palette: P('#9a7a4a', '#1f150a') },
+  'thicket-gnome': { motif: 'leaf', palette: P('#4f8a3a', '#0d2109') },
+  'glimmer-gnome': { motif: 'prism', palette: P('#4aa0b0', '#061a22', '#f0feff') },
+  'brasshorn-tiefling': { motif: 'flame', palette: P('#c8902a', '#2a1802', '#fff0c8') },
+  'stormhorn-tiefling': { motif: 'bolt', palette: P('#4a6fb0', '#0a1226', '#e8f2ff') },
+  'frostmantle-tiefling': { motif: 'spark', palette: P('#6aa8c8', '#081a26', '#f0fbff') },
+  'wyrmguard-dragonborn': { motif: 'shield', palette: P('#b2532c', '#260c04') },
+  'skyborn-dragonborn': { motif: 'wing', palette: P('#5a8ac0', '#0a1628', '#f2f8ff') },
+  'hoardsworn-dragonborn': { motif: 'crown', palette: P('#d6a22a', '#2a1a02', '#fff3c6') },
+  'wildborn-half-elf': { motif: 'tree', palette: P('#5f7f3b', '#14200a') },
+  'twilight-half-elf': { motif: 'moon', palette: P('#6a3fa0', '#12061f', '#e9d6ff') },
+  'tidekin-half-elf': { motif: 'wave', palette: P('#2f8a9a', '#04191e', '#e4fbff') },
+  'steppe-rider-half-orc': { motif: 'spears', palette: P('#a08a3a', '#1f1a06') },
+  'forgeborn-half-orc': { motif: 'hammer', palette: P('#c0582a', '#240a02') },
+  'moonhunter-half-orc': { motif: 'moon', palette: P('#4a5a8a', '#080c1c', '#eef2ff') },
+};
+
 /* Stroke-drawn motifs; `f` marks a shape filled with the ink rather than outlined. */
 const MOTIFS: Record<string, ReactNode> = {
   axe: (
@@ -397,6 +436,38 @@ const MOTIFS: Record<string, ReactNode> = {
       <path d="M18 50 L42 48 M58 46 L82 36 M60 50 L82 50 M58 54 L82 62" />
     </>
   ),
+  anvil: (
+    <>
+      <path className="f" d="M22 36 L72 36 C72 44 64 48 56 48 L56 58 L64 66 L36 66 L44 58 L44 48 C34 48 26 44 22 36 Z" />
+      <path d="M30 74 L70 74 M72 36 L80 32" />
+    </>
+  ),
+  moon: (
+    <>
+      <path className="f" d="M58 22 C40 24 28 38 28 54 C28 70 42 80 58 78 C46 72 40 62 40 50 C40 38 46 28 58 22 Z" />
+      <path className="f" d="M68 36 C69 40 70 41 74 42 C70 43 69 44 68 48 C67 44 66 43 62 42 C66 41 67 40 68 36 Z" />
+    </>
+  ),
+  cog: (
+    <>
+      <circle cx="50" cy="50" r="16" />
+      <circle className="f" cx="50" cy="50" r="5" />
+      <path d="M50 24 L50 32 M50 68 L50 76 M24 50 L32 50 M68 50 L76 50 M32 32 L37 37 M63 63 L68 68 M68 32 L63 37 M37 63 L32 68" strokeWidth="7" />
+    </>
+  ),
+  acorn: (
+    <>
+      <path className="f" d="M34 46 C34 64 42 76 50 80 C58 76 66 64 66 46 Z" />
+      <path d="M28 46 C28 34 72 34 72 46 Z M50 34 L52 24" />
+    </>
+  ),
+  tusks: (
+    <>
+      <path className="f" d="M34 30 C24 44 26 62 40 72 C36 60 36 46 42 34 Z" />
+      <path className="f" d="M66 30 C76 44 74 62 60 72 C64 60 64 46 58 34 Z" />
+      <path d="M40 30 C46 26 54 26 60 30" />
+    </>
+  ),
   quill: (
     <>
       <path className="f" d="M74 20 C70 40 56 56 38 64 L34 60 C42 42 56 28 74 20 Z" />
@@ -416,8 +487,22 @@ function look(classId: string, subclassId?: string) {
 export const emblemGlow = (classId: string, subclassId?: string) => look(classId, subclassId).palette.light;
 
 export function Emblem({ classId, subclassId, size = 48, title }: { classId: string; subclassId?: string; size?: number; title?: string }) {
+  return <EmblemArt {...look(classId, subclassId)} size={size} title={title} />;
+}
+
+/** A race's emblem, or its subrace's. */
+export function RaceEmblem({ raceId, subraceId, size = 48, title }: { raceId: string; subraceId?: string | null; size?: number; title?: string }) {
+  return <EmblemArt {...raceLook(raceId, subraceId)} size={size} title={title} />;
+}
+export const raceGlow = (raceId: string, subraceId?: string | null) => raceLook(raceId, subraceId).palette.light;
+function raceLook(raceId: string, subraceId?: string | null) {
+  const r = RACE[raceId.split(':').pop()!] ?? { motif: 'star', palette: P('#7d7468', '#17140f') };
+  const sub = subraceId ? SUBRACE[subraceId.split(':').pop()!] : undefined;
+  return { motif: sub?.motif ?? r.motif, palette: sub?.palette ?? r.palette };
+}
+
+function EmblemArt({ motif, palette, size, title }: { motif: string; palette: Palette; size: number; title?: string }) {
   const id = useId().replace(/:/g, '');
-  const { motif, palette } = look(classId, subclassId);
   return (
     <svg className="emblem" width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={title} aria-hidden={title ? undefined : true}>
       {title && <title>{title}</title>}

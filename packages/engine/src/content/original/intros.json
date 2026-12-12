@@ -80,5 +80,49 @@
     "land-grassland": "Druids of the grassland: extra spells from that land, recovered slots, and freedom from rough ground.",
     "land-mountain": "Druids of the mountain: extra spells from that land, recovered slots, and freedom from rough ground.",
     "land-swamp": "Druids of the swamp: extra spells from that land, recovered slots, and freedom from rough ground."
+  },
+  "races": {
+    "srd51:race:dwarf": {
+      "tagline": "Stubborn, sturdy folk of stone and forge.",
+      "intro": "Dwarves are built to last: tough enough to shrug off poison, slow to move and slower to give ground. They see in the dark of their mountain halls and swing an axe or hammer as easily as a pick. Their subrace says which halls raised them."
+    },
+    "srd51:race:elf": {
+      "tagline": "Graceful folk of the old forests and starlit towers.",
+      "intro": "Elves live for centuries and carry that patience into everything. Quick and keen-eyed, they meditate rather than sleep and shrug off charms that would bind lesser minds. Their subrace tells where their people dwell."
+    },
+    "srd51:race:halfling": {
+      "tagline": "Small, cheerful and luckier than they have any right to be.",
+      "intro": "Halflings slip through crowds and out of trouble. They are brave beyond their size, nimble enough to dart past larger folk, and fortune tends to forgive their fumbles. Their subrace says which hills and roads they call home."
+    },
+    "srd51:race:human": {
+      "tagline": "Short-lived, ambitious and everywhere.",
+      "intro": "Humans make up in drive what they lack in years. They are a little good at everything, and adapt to any calling."
+    },
+    "srd51:race:dragonborn": {
+      "tagline": "Proud heirs of the dragons, with breath of fire or frost.",
+      "intro": "Dragonborn carry their draconic ancestry in their scales and their breath. Strong and commanding, they resist the element of their forebears. A lineage, if they claim one, tells which dragons shaped them."
+    },
+    "srd51:race:gnome": {
+      "tagline": "Curious, clever and endlessly inventive.",
+      "intro": "Gnomes are small and bright-eyed, with minds that turn every problem into a puzzle. Their wits guard them against magic. Their subrace says whether they tinker, hide in the hedges or cut gems."
+    },
+    "srd51:race:half-elf": {
+      "tagline": "At home in two worlds and fully in neither.",
+      "intro": "Half-elves blend human drive with elven grace. Charming and adaptable, they pick up skills wherever they go and are hard to charm themselves. A lineage, if they claim one, tells where they were raised."
+    },
+    "srd51:race:half-orc": {
+      "tagline": "Fierce, enduring and hard to put down.",
+      "intro": "Half-orcs hit hard and refuse to fall: once a day they shrug off a blow that should have dropped them, and their critical hits land with savage force. A lineage, if they claim one, tells which clan raised them."
+    },
+    "srd51:race:tiefling": {
+      "tagline": "Marked by an ancient pact, and carrying its power.",
+      "intro": "Tieflings bear the horns and eyes of a bargain struck by their forebears. The classic tiefling's pact was with the burning lords below; other lineages trace theirs to stranger courts, and trade the fire for something else."
+    }
+  },
+  "subraces": {
+    "srd51:subrace:hill-dwarf": "Dwarves of the foothills: wise and uncommonly hardy.",
+    "srd51:subrace:high-elf": "Elves of the towers of learning, who know a wizard's cantrip.",
+    "srd51:subrace:lightfoot": "Wandering halflings who hide behind anyone bigger.",
+    "srd51:subrace:rock-gnome": "Tinkerers who build tiny clockwork marvels."
   }
 }
