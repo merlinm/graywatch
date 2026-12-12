@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own acolyte token (CC0). A painted, hooded servant of a temple, lit by a candle below, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="70%" r="80%">
+      <stop offset="0" stop-color="#3a2a1a"/>
+      <stop offset="0.55" stop-color="#17120d"/>
+      <stop offset="1" stop-color="#080605"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0.1" y1="1" x2="0.9" y2="0">
+      <stop offset="0" stop-color="#6a5a48"/>
+      <stop offset="0.45" stop-color="#3a3128"/>
+      <stop offset="1" stop-color="#121010"/>
+    </linearGradient>
+    <linearGradient id="stole" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a1612"/>
+      <stop offset="1" stop-color="#7a2a1e"/>
+    </linearGradient>
+    <radialGradient id="skin" cx="38%" cy="78%" r="80%">
+      <stop offset="0" stop-color="#d6a982"/>
+      <stop offset="0.45" stop-color="#9a7058"/>
+      <stop offset="0.85" stop-color="#4a3226"/>
+      <stop offset="1" stop-color="#1e140f"/>
+    </radialGradient>
+    <radialGradient id="bronze" cx="40%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#f0cf7a"/>
+      <stop offset="0.55" stop-color="#b0812e"/>
+      <stop offset="1" stop-color="#5a3c10"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="29" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="face"><path d="M128 84 C150 84 164 102 164 126 C164 150 156 172 144 186 C138 193 133 196 128 196 C123 196 118 193 112 186 C100 172 92 150 92 126 C92 102 106 84 128 84 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- Candlelight from below and to the left -->
+  <ellipse cx="70" cy="230" rx="90" ry="60" fill="#e09a3a" opacity="0.22" filter="url(#haze)"/>
+
+  <!-- Robe -->
+  <path d="M14 256 C20 212 48 186 84 176 L172 176 C208 186 236 212 242 256 Z" fill="url(#robe)"/>
+  <!-- Stole over the shoulders -->
+  <path d="M96 182 C100 210 102 236 104 256 L120 256 C118 232 114 206 110 184 Z" fill="url(#stole)"/>
+  <path d="M160 182 C156 210 154 236 152 256 L136 256 C138 232 142 206 146 184 Z" fill="url(#stole)" opacity="0.8"/>
+  <path d="M100 200 L114 198 M102 224 L116 222 M142 198 L156 200 M140 222 L154 224" stroke="#c9a24a" stroke-width="1.5" opacity="0.5"/>
+
+  <!-- Hood, deep -->
+  <path d="M54 190 C52 150 58 116 70 90 C84 54 106 30 130 30 C156 30 178 54 190 90 C200 116 204 150 202 190 C192 168 182 138 178 116 C172 86 152 68 128 68 C104 68 84 86 78 116 C74 138 64 168 54 190 Z" fill="url(#robe)"/>
+  <path d="M78 116 C84 86 104 68 128 68 C152 68 172 86 178 116 C180 140 186 162 194 182 L62 182 C70 162 76 140 78 116 Z" fill="#070606"/>
+
+  <!-- Face, half in the hood's shadow -->
+  <path d="M128 84 C150 84 164 102 164 126 C164 150 156 172 144 186 C138 193 133 196 128 196 C123 196 118 193 112 186 C100 172 92 150 92 126 C92 102 106 84 128 84 Z" fill="url(#skin)"/>
+  <g clip-path="url(#face)">
+    <path d="M90 80 L170 80 L170 128 C150 118 106 118 90 128 Z" fill="#0b0807" opacity="0.85" filter="url(#softer)"/>
+    <path d="M142 90 C168 110 170 150 152 182 L170 200 L172 90 Z" fill="#0d0a08" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="108" cy="160" rx="12" ry="18" fill="#f0c08a" opacity="0.25" filter="url(#softer)"/>
+  </g>
+  <!-- Eyes downcast, glints in the dark -->
+  <path d="M104 126 C108 124 114 124 118 126" fill="none" stroke="#e0b07a" stroke-width="1.2" opacity="0.6"/>
+  <path d="M138 126 C142 124 148 124 152 126" fill="none" stroke="#b08860" stroke-width="1.2" opacity="0.4"/>
+  <!-- Nose and mouth, caught by the candle -->
+  <path d="M126 124 C124 138 120 150 120 156 C124 160 132 160 136 156 C134 148 132 136 130 124 Z" fill="#a37a5e"/>
+  <path d="M130 126 C132 138 134 150 136 156 C133 159 130 159 128 158 Z" fill="#2a1c14" opacity="0.6" filter="url(#soft)"/>
+  <path d="M121 156 C125 160 132 160 136 156" fill="none" stroke="#2a1a12" stroke-width="1.5" opacity="0.8"/>
+  <path d="M114 172 C122 170 134 170 142 172" fill="none" stroke="#3a2016" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M117 176 C124 179 132 179 139 176" fill="none" stroke="#e8b88a" stroke-width="1.5" opacity="0.5" filter="url(#soft)"/>
+
+  <!-- A bronze sun disc on a cord -->
+  <path d="M106 186 C112 204 120 212 128 214 C136 212 144 204 150 186" fill="none" stroke="#2a1a0e" stroke-width="2"/>
+  <circle cx="128" cy="224" r="13" fill="url(#bronze)"/>
+  <circle cx="128" cy="224" r="6" fill="none" stroke="#5a3c10" stroke-width="1.5"/>
+  <g stroke="#5a3c10" stroke-width="1.4">
+    <path d="M128 211 L128 215 M128 233 L128 237 M115 224 L119 224 M137 224 L141 224 M119 215 L122 218 M134 230 L137 233 M137 215 L134 218 M122 230 L119 233"/>
+  </g>
+  <ellipse cx="123" cy="219" rx="4" ry="2.5" fill="#fff0c0" opacity="0.55" filter="url(#soft)"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

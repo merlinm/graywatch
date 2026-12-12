@@ -7,7 +7,7 @@
  * seeded before a map or the rest of the party was added up to date.
  */
 
-import { mapFromRows, monster, monsterInit, type Ability, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
+import { mapFromRows, monster, MONSTER_ART, monsterInit, type Ability, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
 import type pg from 'pg';
 import {
   createAccount,
@@ -25,6 +25,8 @@ import { CRYPT, OSSUARY, type DemoMap } from './demoMaps';
 
 const DEMO_CAMPAIGN = 'The Sunken Crypt';
 const sq = (x: number, y: number) => ({ x: 5 * x + 2, y: 5 * y + 2 });
+/** The library's picture for a monster, as the GM would get dragging it from there. */
+const artOf = (kind: string) => MONSTER_ART[monster(kind)!.id] ?? null;
 const mob = (kind: string, id: string, name?: string) => monsterInit(monster(kind)!, { id, ...(name ? { name } : {}) });
 const ok = (r: { ok: boolean; code?: string; message?: string }, what: string) => {
   if (!r.ok) throw new Error(`seeding ${what}: ${r.code}: ${r.message}`);
@@ -50,11 +52,11 @@ async function addOssuary(pool: pg.Pool, campaignId: number, actor: () => Actor)
     background: `builtin/${OSSUARY.picture}`,
   });
   const undead: SceneIntent[] = [
-    { type: 'token.place', monster: mob('zombie', 'z1'), pos: sq(6, 7) },
-    { type: 'token.place', monster: mob('zombie', 'z2'), pos: sq(13, 9) },
-    { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(3, 2) },
-    { type: 'token.place', monster: mob('skeleton', 'sk2'), pos: sq(16, 3) },
-    { type: 'token.place', monster: mob('zombie', 'z3', 'Drowned keeper'), pos: sq(16, 11), hidden: true },
+    { type: 'token.place', art: artOf('zombie'), monster: mob('zombie', 'z1'), pos: sq(6, 7) },
+    { type: 'token.place', art: artOf('zombie'), monster: mob('zombie', 'z2'), pos: sq(13, 9) },
+    { type: 'token.place', art: artOf('skeleton'), monster: mob('skeleton', 'sk1'), pos: sq(3, 2) },
+    { type: 'token.place', art: artOf('skeleton'), monster: mob('skeleton', 'sk2'), pos: sq(16, 3) },
+    { type: 'token.place', art: artOf('zombie'), monster: mob('zombie', 'z3', 'Drowned keeper'), pos: sq(16, 11), hidden: true },
   ];
   for (const intent of undead) ok(await submitSceneIntent(pool, { ...actor(), campaignId, sceneId, intent }), intent.type);
   await addEncounter(pool, campaignId, sceneId, OSSUARY, actor);
@@ -135,6 +137,16 @@ export async function topUpDemo(pool: pg.Pool): Promise<string[]> {
       continue;
     }
     const sceneId = Number(scene.scene_id);
+    /* Pictures for monsters placed before the library had them: only tokens with none, so a GM's choice stays. */
+    const state = (await loadScene(pool, campaignId, sceneId))!;
+    const bare = state.tokenOrder.filter(
+      (id) => state.tokens[id]?.kind === 'monster' && !state.tokens[id]!.art && MONSTER_ART[state.monsters[id]?.sourceRef ?? ''],
+    );
+    for (const tokenId of bare) {
+      const intent: SceneIntent = { type: 'token.art', tokenId, art: MONSTER_ART[state.monsters[tokenId]!.sourceRef!]! };
+      ok(await submitSceneIntent(pool, { ...(await gm())(), campaignId, sceneId, intent }), intent.type);
+    }
+    if (bare.length) changed.push(`pictures for ${bare.length} tokens on ${map.name}`);
     if (!scene.background) {
       const intent: SceneIntent = { type: 'scene.background', art: `builtin/${map.picture}` };
       ok(await submitSceneIntent(pool, { ...(await gm())(), campaignId, sceneId, intent }), intent.type);
@@ -517,11 +529,11 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   const steps: SceneIntent[] = [
     { type: 'token.place', characterId: brannoc, pos: sq(2, 7) },
     { type: 'token.place', characterId: sylvaine, pos: sq(3, 8) },
-    { type: 'token.place', monster: mob('goblin', 'g1'), pos: sq(10, 2) },
-    { type: 'token.place', monster: mob('goblin', 'g2'), pos: sq(12, 4) },
-    { type: 'token.place', monster: mob('goblin', 'g3', 'Goblin archer'), pos: sq(13, 1) },
-    { type: 'token.place', monster: mob('acolyte', 'priest', 'Crypt priest'), pos: sq(13, 7) },
-    { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(4, 2), hidden: true },
+    { type: 'token.place', art: artOf('goblin'), monster: mob('goblin', 'g1'), pos: sq(10, 2) },
+    { type: 'token.place', art: artOf('goblin'), monster: mob('goblin', 'g2'), pos: sq(12, 4) },
+    { type: 'token.place', art: artOf('goblin'), monster: mob('goblin', 'g3', 'Goblin archer'), pos: sq(13, 1) },
+    { type: 'token.place', art: artOf('acolyte'), monster: mob('acolyte', 'priest', 'Crypt priest'), pos: sq(13, 7) },
+    { type: 'token.place', art: artOf('skeleton'), monster: mob('skeleton', 'sk1'), pos: sq(4, 2), hidden: true },
   ];
   for (const intent of steps) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId, intent }), intent.type);
   for (const p of PARTY) await addCharacter(pool, campaignId, (p.owner === 'Alice' ? alice : bob).actor, gm.actor, p.build, { sceneId, at: p.at });
