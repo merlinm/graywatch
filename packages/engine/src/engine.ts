@@ -1958,10 +1958,10 @@ const HANDLERS: Handlers = {
   },
 
   'spell.share'(c, i) {
-    const who = view(c, i.creatureId);
-    control(c, who);
+    const who = i.creatureId ? view(c, i.creatureId) : null;
+    if (who) control(c, who);
     const entry = (typeof i.spellId === 'string' && spellEntry(i.spellId)) || fail('invalid', 'no such spell');
-    scene(c, { type: 'spell.shared', by: c.actor.userId, creatureId: who.id, spellId: entry.id });
+    scene(c, { type: 'spell.shared', by: c.actor.userId, creatureId: who?.id ?? null, spellId: entry.id });
   },
 
   'action.undo'(c) {

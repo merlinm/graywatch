@@ -682,8 +682,8 @@ export type SceneIntent =
     }
   | { type: 'roll.reveal'; rollId: string }
   | { type: 'chat'; text: string }
-  /** Posts a spell's description to the table's log, from a creature that has it. */
-  | { type: 'spell.share'; creatureId: string; spellId: string };
+  /** Posts a spell's description to the table's log: from a creature one controls, or (none) from oneself, as from the spell library. */
+  | { type: 'spell.share'; creatureId?: string | null; spellId: string };
 
 export type SceneIntentType = SceneIntent['type'];
 
@@ -872,7 +872,7 @@ export type SceneEvent =
   | ({ type: 'dice.rolled' } & DiceRoll)
   | { type: 'roll.revealed'; roll: DiceRoll }
   | { type: 'chat.said'; by: string; text: string }
-  | { type: 'spell.shared'; by: string; creatureId: string; spellId: string }
+  | { type: 'spell.shared'; by: string; creatureId: string | null; spellId: string }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };
 

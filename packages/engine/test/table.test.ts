@@ -55,6 +55,8 @@ describe('dice roller and chat', () => {
     });
     expect(t.refuse({ type: 'spell.share', creatureId: 'ana', spellId: 'banana' }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'spell.share', creatureId: 'ana', spellId: 'thunderwave' }, player('bob'))).toBe('forbidden');
+    /* From the spell library: no creature, just whoever posts it. */
+    expect(ev(t.do({ type: 'spell.share', spellId: 'fireball' }, [], player('bob')), 'spell.shared')).toMatchObject({ by: 'u-bob', creatureId: null });
   });
 
   it('chats, and replays', () => {

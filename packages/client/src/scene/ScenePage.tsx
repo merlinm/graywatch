@@ -32,6 +32,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
+import { SpellLibrary } from './SpellLibrary';
 import { Board, hpBand, shapeAt, shapeSize, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
@@ -111,7 +112,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* What the GM's encounter panel shows: the entire map or an encounter. */
   const [encView, setEncView] = useState<string>(ENTIRE_MAP);
   const [timeMenu, setTimeMenu] = useState(false);
-  const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
+  const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'spells' | 'sheet'>('encounter');
+  /* A player's left panel: their creature's sheet, or the spell library. */
+  const [library, setLibrary] = useState(false);
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
   const [dragging, setDragging] = useState<LibraryEntry | null>(null);
   const [placeHidden, setPlaceHidden] = useState(false);
@@ -382,6 +385,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (mine(id)) {
       setSelected(id);
       setInspect(null);
+      setLibrary(false);
       if (gm) {
         setGmTab('sheet');
         setLeftOpen(true);
@@ -508,6 +512,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       void submit({ type: 'token.remove', tokenId: id });
   };
   const picked = gm && selected ? board?.creatures[selected] : undefined;
+  /* From the spell library: posted by whoever is at the keyboard. */
+  const shareSpell = (spellId: string) => void submit({ type: 'spell.share', spellId });
   const shapes = scene.shapes ?? [];
   /* Whoever drew a shape, and the GM, may take it away. */
   const canRemoveShape = (id: string) => gm || shapes.find((x) => x.id === id)?.by === me_.userId;
@@ -928,12 +934,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   >
                     Tokens
                   </button>
+                  <button role="tab" aria-selected={gmTab === 'spells'} className={gmTab === 'spells' ? 'on' : ''} onClick={() => setGmTab('spells')}>
+                    Spells
+                  </button>
                   <button role="tab" aria-selected={gmTab === 'sheet'} className={gmTab === 'sheet' ? 'on' : ''} onClick={() => setGmTab('sheet')}>
                     {actor ? actor.name : 'Sheet'}
                   </button>
                 </div>
                 <div className="panel-scroll">
-                  {gmTab === 'tokens' ? (
+                  {gmTab === 'spells' ? (
+                    <SpellLibrary onShare={shareSpell} />
+                  ) : gmTab === 'tokens' ? (
                     <Tokens
                       hidden={placeHidden}
                       onHidden={setPlaceHidden}
@@ -1024,22 +1035,28 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               </div>
             ) : (
               <div className="panel-body">
-                {own.length > 1 && (
-                  <div className="tabs switcher" role="tablist" aria-label="Your creatures">
-                    {own.map((c) => (
-                      <button
-                        key={c.id}
-                        role="tab"
-                        aria-selected={selected === c.id}
-                        className={selected === c.id ? 'on' : ''}
-                        onClick={() => setSelected(c.id)}
-                      >
-                        {c.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="panel-scroll">{actor ? sheetFor : <p className="muted">You have no character on this scene.</p>}</div>
+                <div className="tabs switcher" role="tablist" aria-label="Your creatures, and the spell library">
+                  {own.map((c) => (
+                    <button
+                      key={c.id}
+                      role="tab"
+                      aria-selected={!library && selected === c.id}
+                      className={!library && selected === c.id ? 'on' : ''}
+                      onClick={() => {
+                        setSelected(c.id);
+                        setLibrary(false);
+                      }}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                  <button role="tab" aria-selected={library} className={library ? 'on' : ''} onClick={() => setLibrary(true)}>
+                    Spells
+                  </button>
+                </div>
+                <div className="panel-scroll">
+                  {library ? <SpellLibrary onShare={shareSpell} /> : actor ? sheetFor : <p className="muted">You have no character on this scene.</p>}
+                </div>
               </div>
             )}
           </aside>

@@ -99,7 +99,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'roll.revealed':
       return `GM reveals${p.roll.label ? ` ${p.roll.label}` : ' a roll'}${p.roll.creatureId ? ` (${name(p.roll.creatureId)})` : ''}: ${rolled(p.roll)}`;
     case 'spell.shared':
-      return `${name(p.creatureId)} shares ${spellEntry(p.spellId)?.name ?? p.spellId}`;
+      return `${p.creatureId ? name(p.creatureId) : who(p.by)} shares ${spellEntry(p.spellId)?.name ?? p.spellId}`;
     case 'chat.said':
       return p.text;
     case 'tempHp.gained':

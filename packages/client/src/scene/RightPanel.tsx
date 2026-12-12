@@ -56,7 +56,7 @@ function Entry({
   if (e.type === 'spell.shared')
     return (
       <li className="chat spell">
-        <SharedSpell who={ctx.name(e.payload.creatureId)} spellId={e.payload.spellId} />
+        <SharedSpell who={e.payload.creatureId ? ctx.name(e.payload.creatureId) : ctx.who(e.payload.by)} spellId={e.payload.spellId} />
       </li>
     );
   if (e.type === 'chat.said')
