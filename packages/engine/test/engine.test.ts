@@ -63,6 +63,27 @@ describe('the scene: everything on the map just is', () => {
 });
 
 describe('free movement (outside combat)', () => {
+  it("lets friends crowd together short of each other's centre; foes may not overlap at all", () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.hero('bo', 1, 4);
+    t.monster(goblin('g'), 6, 1);
+    const at = (x: number, y: number) => ({ x, y });
+    const { x: bx, y: by } = t.c('bo').pos;
+    /* 3 ft apart: the 5 ft bases overlap, but neither covers the other's centre. */
+    t.do({ type: 'move', creatureId: 'ana', path: [at(bx + 3, by)] }, [], ana);
+    expect(t.c('ana').pos).toEqual(at(bx + 3, by));
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [at(bx + 2, by)] }, ana)).toBe('occupied');
+    /* A goblin's base may not be overlapped by a hero's, even a little; touching is fine. */
+    const g = t.c('g').pos;
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [at(40, by), at(g.x + 4, g.y)] }, ana)).toBe('blocked');
+    t.do({ type: 'move', creatureId: 'ana', path: [at(40, by), at(g.x + 5, g.y)] }, [], ana);
+    /* Placing follows the same rule, by the side the new token takes. */
+    t.do({ type: 'token.place', monster: goblin('g2'), pos: at(g.x - 3, g.y) });
+    expect(t.refuse({ type: 'token.place', monster: goblin('g3'), pos: at(g.x - 1, g.y) })).toBe('occupied');
+    expect(t.refuse({ type: 'token.place', monster: goblin('g3'), pos: at(g.x + 8, g.y + 3) })).toBe('occupied');
+  });
+
   it('players move their own tokens with no speed limit; walls and creatures still block', () => {
     const t = new Table();
     t.hero('ana', 1, 1);

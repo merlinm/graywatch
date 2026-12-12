@@ -56,6 +56,7 @@ import {
   type TokenFields,
   type UndoEntry,
   type Vitals,
+  type Side,
 } from './types';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
@@ -1346,7 +1347,7 @@ const HANDLERS: Handlers = {
       size = characterStats(ch.sheet!).sizeFt;
     }
     if (!fits(board(c).map, i.pos, size)) fail('blocked', 'that space is not open floor');
-    if (occupantsAt(board(c), i.pos, size).length) fail('occupied', 'that space is taken');
+    if (occupantsAt(board(c), i.pos, size, undefined, side as Side).length) fail('occupied', 'that space is taken');
     scene(c, {
       type: 'token.placed',
       token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true, art: artRef(i.art) },

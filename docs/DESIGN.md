@@ -134,8 +134,11 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
   **Euclidean**: the length of each line, every foot doubled where the centre
   is in difficult terrain and doubled again when crawling; the total is
   rounded up to the foot. A diagonal across a 5 ft square costs 7.07 ft, not 5.
-- Bases may touch but not overlap. Allies can be passed through but not
-  stopped on; hostiles block.
+- Bases of creatures on different sides may touch but not overlap. Creatures
+  on the same side may overlap, as long as neither base covers the other's
+  centre (`coversCentre`): two Medium allies can stand 3 ft apart, not 2.
+  The same holds when a token is placed, by the side it takes. Allies can be
+  passed through; hostiles block.
 - **Distance between creatures** is the gap between their bases plus half a
   square (2.5 ft). This keeps the feel of a 5 ft grid: touching bases, and
   bases sitting diagonally (2.07 ft apart), are both within 5 ft, so 5 ft

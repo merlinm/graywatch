@@ -1,4 +1,4 @@
-import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap } from './types';
+import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap, type Side } from './types';
 
 /*
  * Geometry. The map is a grid of 1 ft cells; cell (x, y) covers the square
@@ -139,10 +139,21 @@ export function meleeReach(c: Creature): number | null {
   return melee.length ? Math.max(...melee.map((a) => a.reachFt ?? 5)) : null;
 }
 
-/** Living creatures (other than `self`) whose base would overlap a base of diameter `d` at `pos`. */
-export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string): Creature[] {
+/** Does either base cover the other's centre? (A centre on the edge is not covered.) */
+export function coversCentre(a: Body, b: Body): boolean {
+  const d = Math.max(a.sizeFt, b.sizeFt);
+  return 4 * dist2(a.pos, b.pos) < d * d;
+}
+
+/**
+ * Living creatures (other than `self`) in the way of a base of diameter `d`
+ * at `pos`. Bases may not overlap, except for creatures on the same side as
+ * `side` (when given): friends may crowd together as long as neither base
+ * covers the other's centre.
+ */
+export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string, side?: Side): Creature[] {
   return Object.values(board.creatures)
-    .filter((o) => o.id !== selfId && isAlive(o) && overlaps({ pos, sizeFt: d }, o))
+    .filter((o) => o.id !== selfId && isAlive(o) && (o.side === side ? coversCentre({ pos, sizeFt: d }, o) : overlaps({ pos, sizeFt: d }, o)))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -271,7 +282,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
     total += (segLen * mults) / pts.length;
     from = to;
   }
-  const blocker = occupantsAt(board, from, c.sizeFt, c.id)[0];
+  const blocker = occupantsAt(board, from, c.sizeFt, c.id, c.side)[0];
   if (blocker) throw new RuleError('occupied', `cannot end movement in ${blocker.name}'s space`);
   return { costFt: Math.ceil(total - 1e-9), provokedBy: [...provoked].sort(), firstLeave };
 }
@@ -329,7 +340,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   const c = board.creatures[creatureId];
   if (!c || !isPoint(to)) return null;
   if (to.x === c.pos.x && to.y === c.pos.y) return null;
-  if (blockedAt(board, c, to) || occupantsAt(board, to, c.sizeFt, c.id).length) return null;
+  if (blockedAt(board, c, to) || occupantsAt(board, to, c.sizeFt, c.id, c.side).length) return null;
   const { width, height } = board.map;
   const key = (x: number, y: number) => y * width + x;
   const ok = new Map<number, boolean>();

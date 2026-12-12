@@ -398,9 +398,24 @@ export function Board(props: BoardProps) {
                 )}
                 {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
                 {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
-                <rect x={cx - r} y={cy + r + 2} width={2 * r} height={3} fill="#0006" />
-                <rect x={cx - r} y={cy + r + 2} width={2 * r * frac} height={3} fill={frac > 0.5 ? '#3c3' : '#e8a923'} />
                 <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
+              </g>
+            );
+          })}
+          {/*
+           * Hit point bars, three quarters of a token's width and a little below
+           * it: drawn after every token, as the bar reaches past the gap into the
+           * space of a token in the row below.
+           */}
+          {Object.values(board.creatures).map((cr) => {
+            const r = (cr.sizeFt / 2) * PX - 2;
+            const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+            const x = c(cr.pos.x) - 0.75 * r;
+            const y = c(cr.pos.y) + r + 8;
+            return (
+              <g key={`hp-${cr.id}`} opacity={cr.hidden ? 0.45 : 1} pointerEvents="none">
+                <rect x={x} y={y} width={1.5 * r} height={5} rx={1.5} fill="#0008" />
+                <rect x={x} y={y} width={1.5 * r * frac} height={5} rx={1.5} fill={frac > 0.5 ? '#3c3' : '#e8a923'} />
               </g>
             );
           })}
