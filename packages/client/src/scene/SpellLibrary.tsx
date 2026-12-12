@@ -87,6 +87,7 @@ export function SpellLibrary({ onShare }: { onShare?: (spellId: string) => void 
                   <div className="sl-head">
                     <button className="sl-name" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}>
                       <b>{s.name}</b>
+                      <span className={playable(s) ? 'cs-tag map' : 'cs-tag table'}>{playable(s) ? 'on the map' : 'with the GM'}</span>
                       <span className="sl-kind">{spellKind(s)}</span>
                     </button>
                     {onShare && <ShareSpell spell={s} onShare={() => onShare(s.id)} />}
@@ -96,7 +97,6 @@ export function SpellLibrary({ onShare }: { onShare?: (spellId: string) => void 
                       <div className="sl-meta">{spellMeta(s)}</div>
                       <p>{s.summary}</p>
                       <div className="sl-tags">
-                        <span className={playable(s) ? 'cs-tag map' : 'cs-tag table'}>{playable(s) ? 'on the map' : 'with the GM'}</span>
                         {isOriginal(s) && <span className="source-tag">Graywatch original</span>}
                         <span className="sl-classes">{s.classes.map(titled).join(', ')}</span>
                       </div>

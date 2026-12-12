@@ -4996,7 +4996,20 @@ table.pointbuy .stepper button {
   color: inherit;
   cursor: pointer;
 }
+.sl-name .cs-tag {
+  flex: none;
+  align-self: center;
+  min-width: 7.5em;
+  box-sizing: border-box;
+  text-align: center;
+}
+.sl-name b {
+  margin-right: auto;
+}
 .sl-kind {
+  flex: none;
+  min-width: 10.5em;
+  text-align: right;
   font-size: 11.5px;
   font-style: italic;
   color: var(--ink-soft);
