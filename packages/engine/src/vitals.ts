@@ -41,6 +41,9 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       v.tempHp = e.tempHpAfter;
       v.hp = e.hpAfter;
       break;
+    case 'tempHp.gained':
+      v.tempHp = e.after;
+      break;
     case 'hp.healed':
       v.hp = e.hpAfter;
       if (e.hpBefore === 0 && e.hpAfter > 0) v.death = freshDeath();

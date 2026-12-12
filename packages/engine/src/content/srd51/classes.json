@@ -206,7 +206,8 @@
                       "id": "disciple-of-life",
                       "name": "Disciple of Life",
                       "summary": "When a spell of 1st level or higher restores hit points, the creature regains an extra 2 + the spell's level.",
-                      "automated": false
+                      "automated": true,
+                      "data": {"healBonus": 2}
                     }
                   ]
                 }
@@ -420,7 +421,8 @@
                       "id": "style-great-weapon",
                       "name": "Great Weapon Fighting",
                       "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
-                      "automated": false
+                      "automated": true,
+                      "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "reroll": 2}}
                     }
                   ]
                 }
@@ -1107,8 +1109,8 @@
               "id": "sneak-attack",
               "name": "Sneak Attack",
               "summary": "Once per turn, +1d6 damage with a finesse or ranged weapon when you have advantage or an ally is next to the target.",
-              "automated": false,
-              "data": {"dice": "1d6"}
+              "automated": true,
+              "data": {"dice": "1d6", "weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "1d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
             },
             {"id": "thieves-cant", "name": "Thieves' Cant", "summary": "A secret mix of dialect, jargon and code known to rogues.", "automated": false}
           ]
@@ -1504,8 +1506,9 @@
                     {
                       "id": "dark-ones-blessing",
                       "name": "Dark One's Blessing",
-                      "summary": "When you bring a hostile creature to 0 hit points, gain temporary hit points equal to your Charisma modifier + warlock level (at least 1). Set them with the hit point window.",
-                      "automated": false
+                      "summary": "When you bring a hostile creature to 0 hit points, gain temporary hit points equal to your Charisma modifier + warlock level (at least 1).",
+                      "automated": true,
+                      "data": {"tempHpOnKill": "cha"}
                     }
                   ]
                 }

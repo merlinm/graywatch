@@ -71,18 +71,28 @@ export function parseDice(expr: string): ParsedTerm[] {
 export interface RollOptions {
   /** Critical hit: roll every die twice as many times (keep-rules are not doubled). */
   doubleDice?: boolean;
+  /** Dice that land this or lower are rolled again once, and the new roll stands (Great Weapon Fighting: 2). */
+  rerollBelow?: number;
+  /** Dice added to the first dice term after any doubling (Savage Attacks on a critical hit). */
+  extraDice?: number;
 }
 
 export function rollDice(expr: string, rng: Rng, opts: RollOptions = {}): DiceResult {
   const parsed = parseDice(expr);
   let total = 0;
+  let extra = opts.extraDice ?? 0;
   const terms: RolledTerm[] = parsed.map((t) => {
     if (!isDice(t)) {
       total += t.sign * t.value;
       return t;
     }
-    const count = opts.doubleDice && !t.keep ? t.count * 2 : t.count;
-    const rolls = Array.from({ length: count }, () => rng.int(t.sides));
+    const count = (opts.doubleDice && !t.keep ? t.count * 2 : t.count) + (t.keep ? 0 : extra);
+    if (!t.keep) extra = 0;
+    const below = opts.rerollBelow ?? 0;
+    const rolls = Array.from({ length: count }, () => {
+      const n = rng.int(t.sides);
+      return n <= below ? rng.int(t.sides) : n;
+    });
     let kept = rolls.map((_, i) => i);
     if (t.keep) {
       const { mode, n } = t.keep;
@@ -111,6 +121,8 @@ export interface D20Roll {
   mode: RollMode;
   rolls: number[];
   natural: number;
+  /** A natural 1 was rolled again (Lucky): the last of `rolls` is the new die. */
+  lucky?: true;
 }
 
 export function rollD20(rng: Rng, mode: RollMode = 'normal'): D20Roll {

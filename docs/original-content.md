@@ -72,7 +72,7 @@ _Priests of the sea, who keep the harbour lights and call the waves to heel._
 
 _Keepers of the hearth-flame, the guest-right and the home that holds against the night._
 
-- **Level 1.** **Hearthkeeper** (auto): You train with heavy armor and always have Kindled Welcome and Sanctuary prepared. **Warm Hands** (*with the GM*): When a spell of yours restores hit points, the creature regains 2 + the spell's level more. Spells always ready: Kindled Welcome, Sanctuary. Also: armor: heavy.
+- **Level 1.** **Hearthkeeper** (auto): You train with heavy armor and always have Kindled Welcome and Sanctuary prepared. **Warm Hands** (auto): When a spell of yours restores hit points, the creature regains 2 + the spell's level more. Spells always ready: Kindled Welcome, Sanctuary. Also: armor: heavy.
 - **Level 2.** **Channel Divinity: Open Door** (*with the GM*): As an action, allies within 30 ft gain temporary hit points equal to your cleric level.
 - **Level 3.** Spells always ready: Aid, Warding Bond.
 - **Level 5.** Spells always ready: Cinder Bloom, Tiny Hut.
@@ -323,7 +323,7 @@ Beside the SRD's own. A race the SRD gives no subrace takes these as optional li
 
 ### Halfling
 
-- **Hearthstead halfling** — _Halflings of the deep-cellared villages, sturdy on good food and better company._ Con +1. **Hearty** (*with the GM*): You resist poison damage, and have advantage on saves against poison.
+- **Hearthstead halfling** — _Halflings of the deep-cellared villages, sturdy on good food and better company._ Con +1. **Hearty** (auto): You resist poison damage, and have advantage on saves against poison.
 - **Thistledown halfling** — _Wanderers who follow the wind and the seasons, as light on their feet as seeds on the air._ Wis +1. **Windblown** (auto): Your speed is 30 ft. Thistledown lore: one skill.
 
 ### Gnome

@@ -93,7 +93,53 @@ export interface Attack {
   onHit?: SaveRider;
   /** Lowest natural d20 that is a critical hit (default 20). */
   critOn?: number;
+  /** Extra weapon damage dice on a critical hit (Savage Attacks, Brutal Critical). */
+  critExtraDice?: number;
+  /** Damage dice of this many or less are rolled again, once (Great Weapon Fighting: 2). */
+  rerollBelow?: number;
+  /** Extra damage on a hit only sometimes: once a turn, with advantage or an ally at hand, or on a wounded foe. */
+  conditional?: ConditionalDamage[];
 }
+
+/** Extra damage an attack deals only when its condition holds (Sneak Attack, Colossus Slayer, Divine Strike). */
+export interface ConditionalDamage {
+  /** The feature it comes from: once a turn means once a turn for each such feature. */
+  id: string;
+  name: string;
+  dice: string;
+  /** Missing: the attack's own damage type. */
+  type?: DamageType;
+  oncePerTurn?: boolean;
+  /** advantage-or-ally: the attack has advantage, or another foe of the target stands within 5 ft of it (and no disadvantage); wounded: the target is below its hit point maximum. */
+  when?: 'advantage-or-ally' | 'wounded';
+}
+
+/**
+ * What a character's features do in play beyond its numbers, applied on the
+ * map. Every key is optional; monsters have none.
+ */
+export interface CreatureTraits {
+  /** Advantage on saves: of these abilities (all when missing), against what (anything when missing). */
+  saveAdvantage?: { abilities?: Ability[]; vs?: SaveThreat; unlessBlinded?: boolean; source: string }[];
+  /** Roll a natural 1 on an attack roll or saving throw again, and use the new roll (Lucky). */
+  lucky?: boolean;
+  /** Dexterity saves against damage that halves: none on a success, half on a failure. */
+  evasion?: boolean;
+  /** Advantage on initiative (Feral Instinct). */
+  initiativeAdvantage?: boolean;
+  /** Healing from its spells of 1st level or higher adds this plus the spell's level (Disciple of Life). */
+  healBonus?: number;
+  /** Its cantrips' damage still halves on a successful save (Potent Cantrip). */
+  potentCantrip?: boolean;
+  /** An ability modifier added to the damage of matching spells: once a cast, or to each hit (Agonizing Blast). */
+  spellDamage?: { school?: string; types?: DamageType[]; spells?: string[]; bonus: number; eachHit?: boolean; source: string }[];
+  /** Temporary hit points when it drops a hostile creature to 0 (Dark One's Blessing). */
+  tempHpOnKill?: number;
+  /** Magic can't put it to sleep (Fey Ancestry). */
+  noMagicSleep?: boolean;
+}
+/** What a save is against, for advantages that only count against some things. */
+export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened';
 
 export type Side = 'party' | 'foe' | 'neutral';
 
@@ -106,6 +152,8 @@ export interface TurnBudget {
   dashed: boolean;
   disengaged: boolean;
   dodging: boolean;
+  /** Once-a-turn features used this turn (Sneak Attack), by id. */
+  usedOnce?: string[];
 }
 
 export interface DeathState {
@@ -158,6 +206,8 @@ export interface CreatureStats {
   vulnerable: DamageType[];
   conditionImmune: Condition[];
   spellcasting: Spellcasting | null;
+  /** What its features do in play (characters only). */
+  traits?: CreatureTraits;
 }
 
 /** What changes as a creature is hurt, healed, afflicted and spends its resources. */
@@ -621,6 +671,8 @@ export type LiveEvent =
       hpAfter: number;
     }
   | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number; roll?: { dice: string; rolls: number[]; bonus: number } }
+  /** Temporary hit points from a feature (Dark One's Blessing): they replace fewer, never stack. */
+  | { type: 'tempHp.gained'; targetId: string; before: number; after: number; source: string }
   | { type: 'condition.added'; targetId: string; condition: Condition; sourceId: string | null }
   | { type: 'condition.removed'; targetId: string; condition: Condition }
   | { type: 'creature.downed'; creatureId: string; dying: boolean }
@@ -656,6 +708,7 @@ export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'concentration.started',
   'concentration.changed',
   'concentration.ended',
+  'tempHp.gained',
 ];
 
 export interface InitiativeRoll {
@@ -714,6 +767,8 @@ export type SceneEvent =
       outcome: 'hit' | 'crit' | 'miss';
       advantage: string[];
       disadvantage: string[];
+      /** Conditional damage the hit earned (Sneak Attack), by feature id: those that count once a turn are spent. */
+      extras?: string[];
     }
   | {
       type: 'save.rolled';

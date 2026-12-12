@@ -13,7 +13,8 @@
             "id": "danger-sense",
             "name": "Danger Sense",
             "summary": "Advantage on Dexterity saves against effects you can see, unless blinded, deafened or incapacitated.",
-            "automated": false
+            "automated": true,
+            "data": {"saveAdvantage": {"abilities": ["dex"], "unlessBlinded": true}}
           }
         ]
       },
@@ -114,7 +115,8 @@
             "id": "feral-instinct",
             "name": "Feral Instinct",
             "summary": "Advantage on initiative rolls; if surprised, you can still act on your first turn by entering a rage.",
-            "automated": false
+            "automated": true,
+            "data": {"initiativeAdvantage": true}
           }
         ]
       },
@@ -135,7 +137,8 @@
             "id": "brutal-critical",
             "name": "Brutal Critical",
             "summary": "Roll one extra weapon damage die on a critical hit with a melee attack.",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"kind": "melee", "not": ["unarmed"], "critDice": 1}}
           }
         ]
       },
@@ -435,7 +438,8 @@
                 "id": "divine-strike",
                 "name": "Divine Strike",
                 "summary": "Once on each of your turns, when you hit a creature with a weapon attack, deal an extra 1d8 radiant damage.",
-                "automated": false
+                "automated": true,
+                "data": {"weapon": {"not": ["unarmed"], "extra": {"dice": "1d8", "type": "radiant", "oncePerTurn": true}}}
               }
             ]
           }
@@ -791,8 +795,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -803,8 +808,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -815,8 +821,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -827,8 +834,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -839,8 +847,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -851,8 +860,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -863,8 +873,9 @@
               {
                 "id": "natures-ward",
                 "name": "Nature's Ward",
-                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
-                "automated": false
+                "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
+                "automated": true,
+                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
               }
             ]
           }
@@ -1012,7 +1023,8 @@
                         "id": "style-great-weapon",
                         "name": "Great Weapon Fighting",
                         "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
-                        "automated": false
+                        "automated": true,
+                        "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "reroll": 2}}
                       }
                     ]
                   }
@@ -1243,7 +1255,8 @@
             "id": "evasion",
             "name": "Evasion",
             "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
-            "automated": false
+            "automated": true,
+            "data": {"evasion": true}
           },
           {
             "id": "stillness-of-mind",
@@ -1306,7 +1319,13 @@
             "automated": true,
             "data": {"speedBonus": 20, "speedWhen": "unarmored"}
           },
-          {"id": "purity-of-body", "name": "Purity of Body", "summary": "Immune to disease and poison.", "automated": false}
+          {
+            "id": "purity-of-body",
+            "name": "Purity of Body",
+            "summary": "Immune to disease and poison.",
+            "automated": true,
+            "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+          }
         ]
       },
       "choices": []
@@ -1414,7 +1433,8 @@
                     "id": "style-great-weapon",
                     "name": "Great Weapon Fighting",
                     "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "reroll": 2}}
                   }
                 ]
               }
@@ -1552,7 +1572,8 @@
             "id": "improved-divine-smite",
             "name": "Improved Divine Smite",
             "summary": "Every hit with a melee weapon deals an extra 1d8 radiant (added to Divine Smite when you use it).",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"kind": "melee", "not": ["unarmed"], "extra": {"dice": "1d8", "type": "radiant"}}}
           }
         ]
       },
@@ -1660,7 +1681,8 @@
                             "id": "colossus-slayer",
                             "name": "Colossus Slayer",
                             "summary": "Once per turn, when you hit a creature that is below its hit point maximum with a weapon attack, it takes an extra 1d8 damage.",
-                            "automated": false
+                            "automated": true,
+                            "data": {"weapon": {"not": ["unarmed"], "extra": {"dice": "1d8", "oncePerTurn": true, "when": "wounded"}}}
                           }
                         ]
                       }
@@ -2104,7 +2126,15 @@
                   "id": "steel-will",
                   "label": "Steel Will",
                   "grants": {
-                    "features": [{"id": "steel-will", "name": "Steel Will", "summary": "Advantage on saving throws against being frightened.", "automated": false}]
+                    "features": [
+                      {
+                        "id": "steel-will",
+                        "name": "Steel Will",
+                        "summary": "Advantage on saving throws against being frightened.",
+                        "automated": true,
+                        "data": {"saveAdvantage": {"vs": "frightened"}}
+                      }
+                    ]
                   }
                 }
               ]
@@ -2321,7 +2351,8 @@
             "id": "sneak-attack",
             "name": "Sneak Attack",
             "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "2d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
           }
         ]
       },
@@ -2365,7 +2396,8 @@
             "id": "sneak-attack",
             "name": "Sneak Attack",
             "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "3d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
           },
           {
             "id": "uncanny-dodge",
@@ -2396,13 +2428,15 @@
             "id": "sneak-attack",
             "name": "Sneak Attack",
             "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "4d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
           },
           {
             "id": "evasion",
             "name": "Evasion",
             "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
-            "automated": false
+            "automated": true,
+            "data": {"evasion": true}
           }
         ]
       },
@@ -2416,7 +2450,8 @@
             "id": "sneak-attack",
             "name": "Sneak Attack",
             "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "5d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
           }
         ]
       },
@@ -2444,7 +2479,8 @@
             "id": "sneak-attack",
             "name": "Sneak Attack",
             "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
+            "automated": true,
+            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "6d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
           },
           {
             "id": "reliable-talent",
@@ -2662,7 +2698,8 @@
                 "id": "elemental-affinity",
                 "name": "Elemental Affinity",
                 "summary": "When you cast a spell that deals your ancestor's damage type, add your Charisma modifier to one damage roll of it; you can also spend 1 sorcery point to resist that type for an hour.",
-                "automated": false
+                "automated": true,
+                "data": {"spellDamage": {"types": "ancestor", "add": "cha"}}
               }
             ]
           }
@@ -2900,7 +2937,8 @@
                     "id": "invocation-agonizing-blast",
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
                   }
                 ]
               }
@@ -3178,7 +3216,8 @@
                     "id": "invocation-agonizing-blast",
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
                   }
                 ]
               }
@@ -3466,7 +3505,8 @@
                     "id": "invocation-agonizing-blast",
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
                   }
                 ]
               }
@@ -3784,7 +3824,8 @@
                     "id": "invocation-agonizing-blast",
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
                   }
                 ]
               }
@@ -4380,7 +4421,8 @@
                     "id": "invocation-agonizing-blast",
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
                   }
                 ]
               }
@@ -4801,7 +4843,8 @@
                 "id": "potent-cantrip",
                 "name": "Potent Cantrip",
                 "summary": "Creatures that succeed on a save against your damaging cantrips still take half its damage, but none of its other effects.",
-                "automated": false
+                "automated": true,
+                "data": {"potentCantrip": true}
               }
             ]
           }
@@ -4831,7 +4874,8 @@
                 "id": "empowered-evocation",
                 "name": "Empowered Evocation",
                 "summary": "Add your Intelligence modifier to one damage roll of any wizard evocation spell you cast.",
-                "automated": false
+                "automated": true,
+                "data": {"spellDamage": {"school": "evocation", "add": "int"}}
               }
             ]
           }

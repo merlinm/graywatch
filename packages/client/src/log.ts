@@ -25,6 +25,8 @@ const fmtClock = (s: number) => {
 const roll = (r: { rolls: number[]; mode: string } | null) =>
   r ? (r.rolls.length > 1 ? `${r.mode === 'advantage' ? 'adv' : 'dis'} ${r.rolls.join('/')}` : `${r.rolls[0]}`) : '—';
 const spellName = (id: string) => spell(id)?.name ?? id;
+/** "sneak-attack" → "Sneak Attack". */
+const titled = (id: string) => id.replace(/(^|-)(\w)/g, (_, dash: string, c: string) => `${dash ? ' ' : ''}${c.toUpperCase()}`);
 
 /** One line, or null for bookkeeping events that people need not read. */
 export function describe(e: StoredEvent, ctx: LogContext): string | null {
@@ -72,7 +74,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'attack.rolled': {
       const what = p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : ''}${what} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : ''}${what} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
@@ -92,6 +94,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `GM reveals${p.roll.label ? ` ${p.roll.label}` : ' a roll'}${p.roll.creatureId ? ` (${name(p.roll.creatureId)})` : ''}: ${rolled(p.roll)}`;
     case 'chat.said':
       return p.text;
+    case 'tempHp.gained':
+      return `${name(p.targetId)} gains ${p.after - p.before} temporary HP (${p.source})`;
     case 'hp.healed':
       return `${name(p.targetId)} heals ${p.amount}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP` : ''}`;
     case 'condition.added':

@@ -1,6 +1,6 @@
 import { d20Chance, resolveMode, type RollMode } from './dice';
 import { distanceFt, isAlive, isHostile, isIncapacitated, withinFt } from './grid';
-import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord } from './types';
+import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord, type SaveThreat } from './types';
 
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
 export const proficiencyBonus = (level: number) => Math.ceil(level / 4) + 1;
@@ -15,11 +15,17 @@ export interface SaveContext {
   autoFail: boolean;
 }
 
-export function saveContext(c: Creature, ability: Ability): SaveContext {
+/** `threats`: what the save is against (a spell is magic), for features that give advantage against some things. */
+export function saveContext(c: Creature, ability: Ability, threats: readonly SaveThreat[] = []): SaveContext {
   const out = ['paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
   const autoFail = out && (ability === 'str' || ability === 'dex');
   const dis = ability === 'dex' && c.conditions.includes('restrained');
-  return { bonus: saveBonus(c, ability), mode: resolveMode(false, dis), autoFail };
+  /* Danger Sense lapses while blinded, deafened or incapacitated. */
+  const senses = !['blinded', 'deafened', 'incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
+  const adv = (c.traits?.saveAdvantage ?? []).some(
+    (x) => (!x.abilities || x.abilities.includes(ability)) && (!x.vs || threats.includes(x.vs)) && (!x.unlessBlinded || senses),
+  );
+  return { bonus: saveBonus(c, ability), mode: resolveMode(adv, dis), autoFail };
 }
 
 export interface AttackContext {

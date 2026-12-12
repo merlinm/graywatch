@@ -219,7 +219,7 @@ sub('cleric', 'tide', 'Tide Domain', 'Priests of the sea, who keep the harbour l
 sub('cleric', 'hearth', 'Hearth Domain', 'Keepers of the hearth-flame, the guest-right and the home that holds against the night.', {
     '1': G(armorProf=['heavy'], spells=sp('kindled-welcome', 'sanctuary'), features=[
         feat('hearthkeeper', 'Hearthkeeper', 'You train with heavy armor and always have Kindled Welcome and Sanctuary prepared.'),
-        feat('warm-hands', 'Warm Hands', 'When a spell of yours restores hit points, the creature regains 2 + the spell\'s level more.', auto=False)]),
+        feat('warm-hands', 'Warm Hands', 'When a spell of yours restores hit points, the creature regains 2 + the spell\'s level more.', data={'healBonus': 2})]),
     '2': G(features=[feat('cd-open-door', 'Channel Divinity: Open Door', 'As an action, allies within 30 ft gain temporary hit points equal to your cleric level.', auto=False)]),
     '3': G(spells=sp('aid', 'warding-bond')),
     '5': G(spells=sp('cinder-bloom', 'tiny-hut')),
@@ -475,7 +475,7 @@ subrace('elf', 'starsong-elf', 'Starsong elf', 'Elves who keep the night-watch s
 # Halfling: Dex +2, lucky, brave, nimble.
 subrace('halfling', 'hearthstead-halfling', 'Hearthstead halfling', 'Halflings of the deep-cellared villages, sturdy on good food and better company.', {
     'abilityBonus': {'con': 1}, 'resist': ['poison'],
-    'features': [feat('hearty', 'Hearty', 'You resist poison damage, and have advantage on saves against poison.', auto=False)]})
+    'features': [feat('hearty', 'Hearty', 'You resist poison damage, and have advantage on saves against poison.', data={'saveAdvantage': {'vs': 'poison'}})]})
 subrace('halfling', 'thistledown-halfling', 'Thistledown halfling', 'Wanderers who follow the wind and the seasons, as light on their feet as seeds on the air.', {
     'abilityBonus': {'wis': 1},
     'features': [feat('windblown', 'Windblown', 'Your speed is 30 ft.', data={'speedBonus': 5})]},

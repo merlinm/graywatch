@@ -82,6 +82,18 @@ describe('deriveSheet', () => {
     expect(r.pending[0]!.options.map((o) => o.label)).not.toContain('Dagger');
   });
 
+  it('features that run in the engine reach the sheet: Sneak Attack, Dwarven Resilience', () => {
+    const rogue = deriveSheet(halfElfRogue()).sheet;
+    expect(rogue.attacks.find((a) => a.name === 'Rapier')!.conditional).toEqual([
+      expect.objectContaining({ dice: '1d6', oncePerTurn: true, when: 'advantage-or-ally' }),
+    ]);
+    expect(rogue.attacks.find((a) => a.name === 'Shortbow')!.conditional).toHaveLength(1);
+    expect(rogue.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'charmed' })]);
+    expect(rogue.traits?.noMagicSleep).toBe(true);
+    const dwarf = deriveSheet(dwarfFighter()).sheet;
+    expect(dwarf.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'poison' })]);
+  });
+
   it('derives a hill dwarf fighter', () => {
     const r = deriveSheet(dwarfFighter());
     expect(r.errors).toEqual([]);

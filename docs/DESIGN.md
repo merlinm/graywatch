@@ -480,8 +480,30 @@ item's rarity, or `none`). The item search filters by source and rarity.
   its die for unarmed strikes and monk weapons), speed from Fast Movement and
   Unarmored Movement, attacks per action (two, three at Fighter 11), fighting
   styles that change numbers (Archery, Defense, Dueling), Jack of All Trades
-  (half proficiency on skills and initiative without it). Most other
-  features are listed for the GM to rule on.
+  (half proficiency on skills and initiative without it).
+- **Features the engine plays** (`automated: true`), all through
+  `FeatureData`, so content can reuse them:
+  - weapon riders: `critDice` (Savage Attacks, Brutal Critical: weapon dice
+    added after a critical doubles), `reroll` (Great Weapon Fighting, on a
+    two-handed grip), and an `extra` die that can be `oncePerTurn` and need
+    `when` advantage-or-an-ally-beside-the-target (Sneak Attack) or a
+    wounded target (Colossus Slayer). The attack's event lists the extras
+    it earned; the turn remembers once-per-turn ones in `usedOnce`;
+  - `saveAdvantage` by ability, against a threat (magic, poison, charmed,
+    frightened), or unless blinded (Danger Sense, Gnome Cunning, Fey
+    Ancestry, Brave, Dwarven Resilience); `lucky` (a natural 1 on an attack
+    or save is rolled again); `evasion`; `initiativeAdvantage`;
+  - spells: `spellDamage` (a modifier added to one damage roll of a school,
+    damage type or named spell, or to each beam: Empowered Evocation,
+    Elemental Affinity, Agonizing Blast), `potentCantrip`, `healBonus`
+    (2 + slot level: Disciple of Life), `noMagicSleep`;
+  - `tempHpOnKill` (Dark One's Blessing), `immune` and `conditionImmune`
+    (Purity of Body, Nature's Ward).
+
+  The sheet gathers these into `traits`, which the map creature carries.
+  Still listed for the GM: features with their own uses (Rage, Second Wind,
+  Breath Weapon, Relentless Endurance), reactions, and ability-check
+  features.
 - **Uses that grow**: a feature's `uses` can add an ability modifier
   (`plusMod`: Bardic Inspiration, Divine Sense) or a number per level
   (`perLevel`: Lay on Hands, 5 a level); the sheet works out the number. A

@@ -267,6 +267,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'attack.rolled': {
       if (e.spellId) break;
       const turn = combat().turns[e.attackerId]!;
+      if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (e.reaction) turn.reactionUsed = true;
       else {
         turn.actionUsed = true;
@@ -348,10 +349,11 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     attacksPerAction: sheet.attacksPerAction ?? 1,
     attacks: sheet.attacks.map(({ source: _source, ...a }) => a),
     resist: sheet.resist,
-    immune: [],
+    immune: sheet.immune ?? [],
     vulnerable: [],
-    conditionImmune: [],
+    conditionImmune: sheet.conditionImmune ?? [],
     spellcasting: sheet.spellcasting ? structuredClone(sheet.spellcasting) : null,
+    ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
   };
 }
 

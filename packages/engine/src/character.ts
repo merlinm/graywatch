@@ -17,7 +17,17 @@ import { keptRolls, rollDice } from './dice';
 import type { Rng } from './rng';
 import { abilityMod, proficiencyBonus } from './rules';
 import { SPELL_LIST, type SpellEntry } from './spells';
-import { ABILITIES, type Ability, type Attack, type DamageType, type Spellcasting } from './types';
+import {
+  ABILITIES,
+  type Ability,
+  type Attack,
+  type Condition,
+  type ConditionalDamage,
+  type CreatureTraits,
+  type DamageType,
+  type SaveThreat,
+  type Spellcasting,
+} from './types';
 
 /* ================================================================== */
 /* Content shapes. Everything a character gets is a Grant; everything */
@@ -58,6 +68,22 @@ export interface FeatureData {
   weapon?: WeaponRider;
   /** Added to initiative: a number, or an ability's modifier (at least 0). */
   initiative?: number | Ability;
+  /* What it does in play, on the map (CreatureTraits). */
+  /** Advantage on saves: of these abilities (all when missing), against what (anything when missing). */
+  saveAdvantage?: { abilities?: Ability[]; vs?: SaveThreat; unlessBlinded?: boolean };
+  lucky?: boolean;
+  evasion?: boolean;
+  initiativeAdvantage?: boolean;
+  /** Healing spells of 1st level or higher add this plus the spell's level. */
+  healBonus?: number;
+  potentCantrip?: boolean;
+  /** An ability's modifier on the damage of matching spells. `types: 'ancestor'`: a draconic sorcerer's ancestor's type. */
+  spellDamage?: { school?: string; types?: DamageType[] | 'ancestor'; spells?: string[]; add: Ability; eachHit?: boolean };
+  /** Temporary hit points on dropping a hostile creature: this ability's modifier plus the character's level (at least 1). */
+  tempHpOnKill?: Ability;
+  noMagicSleep?: boolean;
+  immune?: DamageType[];
+  conditionImmune?: Condition[];
 }
 
 export interface WeaponRider {
@@ -70,8 +96,15 @@ export interface WeaponRider {
   toHit?: number;
   /** Added to the damage: a number, or an ability's modifier (at least 0). */
   damage?: number | Ability;
-  /** An extra damage die of its own type. */
-  extra?: { dice: string; type: DamageType };
+  /**
+   * Extra damage dice: of their own type, or the weapon's. With `oncePerTurn`
+   * or `when` they count only sometimes (Sneak Attack, Colossus Slayer).
+   */
+  extra?: { dice: string; type?: DamageType; oncePerTurn?: boolean; when?: ConditionalDamage['when'] };
+  /** More weapon damage dice on a critical hit. */
+  critDice?: number;
+  /** Damage dice this low are rolled again once (Great Weapon Fighting: 2). */
+  reroll?: number;
   /** Lowest natural d20 that crits. */
   critOn?: number;
   /** Extra melee reach, in feet. */
@@ -550,6 +583,11 @@ export interface CharacterSheet {
   armorProf: string[];
   weaponProf: string[];
   resist: DamageType[];
+  /** Damage and conditions its features make it immune to (Purity of Body). */
+  immune?: DamageType[];
+  conditionImmune?: Condition[];
+  /** What its features do in play, on the map. */
+  traits?: CreatureTraits;
   cantrips: string[];
   /** What the character can cast; null for none: the class's spells, and racial cantrips (high elf). */
   spellcasting: Spellcasting | null;
@@ -1185,7 +1223,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (!r) continue;
     for (const a of attacks) {
       const w = content.weapons.find((x) => x.id === a.source);
-      const props = a.source === 'basic' ? ['unarmed'] : w ? [...w.properties, w.category] : [];
+      /* 'two-handed-grip': a two-handed weapon, or a versatile one held in both hands. */
+      const props =
+        a.source === 'basic'
+          ? ['unarmed']
+          : w
+            ? [...w.properties, w.category, ...(w.properties.includes('two-handed') || a.id.endsWith('-2h') ? ['two-handed-grip'] : [])]
+            : [];
       if (!w && a.source !== 'basic') continue;
       if (r.kind && a.kind !== r.kind) continue;
       if (r.needs && !r.needs.some((p) => props.includes(p))) continue;
@@ -1193,11 +1237,48 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       a.toHit += r.toHit ?? 0;
       const add = modOrNumber(r.damage);
       if (add) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + add } : d));
-      if (r.extra) a.damage = [...a.damage, { dice: r.extra.dice, bonus: 0, type: r.extra.type }];
+      if (r.extra && (r.extra.oncePerTurn || r.extra.when))
+        a.conditional = [
+          ...(a.conditional ?? []),
+          {
+            id: f.id,
+            name: f.name,
+            dice: r.extra.dice,
+            ...(r.extra.type ? { type: r.extra.type } : {}),
+            ...(r.extra.oncePerTurn ? { oncePerTurn: true } : {}),
+            ...(r.extra.when ? { when: r.extra.when } : {}),
+          },
+        ];
+      else if (r.extra) a.damage = [...a.damage, { dice: r.extra.dice, bonus: 0, type: r.extra.type ?? a.damage[0]?.type ?? 'bludgeoning' }];
+      if (r.critDice) a.critExtraDice = (a.critExtraDice ?? 0) + r.critDice;
+      if (r.reroll) a.rerollBelow = Math.max(a.rerollBelow ?? 0, r.reroll);
       if (r.critOn) a.critOn = Math.min(a.critOn ?? 20, r.critOn);
       if (r.reachFt && a.kind === 'melee') a.reachFt = (a.reachFt ?? 5) + r.reachFt;
     }
   }
+
+  /* What features do in play: the map applies these (CreatureTraits). */
+  const traits: CreatureTraits = {};
+  const ancestor = acc.features.find((f) => typeof f.data?.damageType === 'string')?.data?.damageType as DamageType | undefined;
+  for (const f of acc.features) {
+    const d = f.data;
+    if (!d) continue;
+    if (d.saveAdvantage) (traits.saveAdvantage ??= []).push({ ...d.saveAdvantage, source: f.name });
+    if (d.lucky) traits.lucky = true;
+    if (d.evasion) traits.evasion = true;
+    if (d.initiativeAdvantage) traits.initiativeAdvantage = true;
+    if (d.potentCantrip) traits.potentCantrip = true;
+    if (d.noMagicSleep) traits.noMagicSleep = true;
+    if (typeof d.healBonus === 'number') traits.healBonus = Math.max(traits.healBonus ?? 0, d.healBonus);
+    if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + level);
+    if (d.spellDamage) {
+      const { add, types, ...rest } = d.spellDamage;
+      const t = types === 'ancestor' ? (ancestor ? [ancestor] : null) : types;
+      if (t !== null) (traits.spellDamage ??= []).push({ ...rest, ...(t ? { types: t } : {}), bonus: Math.max(0, mods[add]), source: f.name });
+    }
+  }
+  const immune = [...new Set(acc.features.flatMap((f) => f.data?.immune ?? []))].sort();
+  const conditionImmune = [...new Set(acc.features.flatMap((f) => f.data?.conditionImmune ?? []))].sort();
 
   /*
    * Spellcasting: a class's slots, cantrips, always-prepared and prepared
@@ -1294,6 +1375,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     armorProf: [...acc.armorProf].sort(),
     weaponProf: [...acc.weaponProf].sort(),
     resist: [...acc.resist].sort(),
+    ...(immune.length ? { immune } : {}),
+    ...(conditionImmune.length ? { conditionImmune } : {}),
+    ...(Object.keys(traits).length ? { traits } : {}),
     cantrips: acc.cantrips,
     spellcasting,
     casting,

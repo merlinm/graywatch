@@ -43,6 +43,8 @@ export interface HeroOptions {
   reactionOrders?: CharacterState['reactionOrders'];
   spellcasting?: Spellcasting | null;
   slotsUsed?: number[];
+  /** Sheet fields to override: traits, immunities and the like. */
+  sheet?: Partial<CharacterSheet>;
 }
 
 /** A 3rd-level cleric's casting, Wis 16: DC 13, +5. Bless, Cure Wounds, Sacred Flame, Hold Person. */
@@ -114,6 +116,7 @@ export function hero(id: string, o: HeroOptions = {}): CharacterState {
     attacks,
     features: [],
     items: [],
+    ...o.sheet,
   };
   return {
     ...emptyCharacter(id),

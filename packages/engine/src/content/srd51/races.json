@@ -5,7 +5,7 @@
       "abilityBonus": { "con": 2 }, "darkvisionFt": 60, "languages": ["common", "dwarvish"], "resist": ["poison"],
       "weaponProf": ["srd51:weapon:battleaxe", "srd51:weapon:handaxe", "srd51:weapon:light-hammer", "srd51:weapon:warhammer"],
       "features": [
-        { "id": "dwarven-resilience", "name": "Dwarven Resilience", "summary": "Advantage on saving throws against poison; resistance to poison damage.", "automated": false },
+        { "id": "dwarven-resilience", "name": "Dwarven Resilience", "summary": "Advantage on saving throws against poison; resistance to poison damage.", "automated": true, "data": { "saveAdvantage": { "vs": "poison" } } },
         { "id": "stonecunning", "name": "Stonecunning", "summary": "Double proficiency bonus on History checks about stonework.", "automated": false },
         { "id": "dwarf-speed", "name": "Sturdy Stride", "summary": "Speed is not reduced by wearing heavy armor.", "automated": true }
       ]
@@ -21,7 +21,7 @@
     "grants": {
       "abilityBonus": { "dex": 2 }, "darkvisionFt": 60, "languages": ["common", "elvish"], "skills": ["perception"],
       "features": [
-        { "id": "fey-ancestry", "name": "Fey Ancestry", "summary": "Advantage on saves against being charmed; magic can't put you to sleep.", "automated": false },
+        { "id": "fey-ancestry", "name": "Fey Ancestry", "summary": "Advantage on saves against being charmed; magic can't put you to sleep.", "automated": true, "data": { "saveAdvantage": { "vs": "charmed" }, "noMagicSleep": true } },
         { "id": "trance", "name": "Trance", "summary": "Meditate 4 hours instead of sleeping 8.", "automated": false }
       ]
     },
@@ -40,8 +40,8 @@
     "grants": {
       "abilityBonus": { "dex": 2 }, "languages": ["common", "halfling"],
       "features": [
-        { "id": "lucky", "name": "Lucky", "summary": "Reroll a natural 1 on an attack roll, ability check or saving throw.", "automated": false },
-        { "id": "brave", "name": "Brave", "summary": "Advantage on saving throws against being frightened.", "automated": false },
+        { "id": "lucky", "name": "Lucky", "summary": "Reroll a natural 1 on an attack roll or saving throw (the map does it for you); ability checks with the GM.", "automated": true, "data": { "lucky": true } },
+        { "id": "brave", "name": "Brave", "summary": "Advantage on saving throws against being frightened.", "automated": true, "data": { "saveAdvantage": { "vs": "frightened" } } },
         { "id": "halfling-nimbleness", "name": "Halfling Nimbleness", "summary": "Move through the space of any creature larger than you.", "automated": false }
       ]
     },
@@ -79,7 +79,7 @@
   {
     "id": "srd51:race:gnome", "name": "Gnome", "size": "small", "speedFt": 25,
     "grants": { "abilityBonus": { "int": 2 }, "darkvisionFt": 60, "languages": ["common", "gnomish"],
-      "features": [{ "id": "gnome-cunning", "name": "Gnome Cunning", "summary": "Advantage on Int, Wis and Cha saves against magic.", "automated": false }] },
+      "features": [{ "id": "gnome-cunning", "name": "Gnome Cunning", "summary": "Advantage on Int, Wis and Cha saves against magic.", "automated": true, "data": { "saveAdvantage": { "abilities": ["int", "wis", "cha"], "vs": "magic" } } }] },
     "choices": [],
     "subraces": [
       { "id": "srd51:subrace:rock-gnome", "name": "Rock gnome", "grants": { "abilityBonus": { "con": 1 }, "tools": ["tinkers-tools"],
@@ -92,7 +92,7 @@
   {
     "id": "srd51:race:half-elf", "name": "Half-elf", "size": "medium", "speedFt": 30,
     "grants": { "abilityBonus": { "cha": 2 }, "darkvisionFt": 60, "languages": ["common", "elvish"],
-      "features": [{ "id": "fey-ancestry", "name": "Fey Ancestry", "summary": "Advantage on saves against being charmed; magic can't put you to sleep.", "automated": false }] },
+      "features": [{ "id": "fey-ancestry", "name": "Fey Ancestry", "summary": "Advantage on saves against being charmed; magic can't put you to sleep.", "automated": true, "data": { "saveAdvantage": { "vs": "charmed" }, "noMagicSleep": true } }] },
     "choices": [
       { "id": "asi", "label": "+1 to two abilities other than Charisma", "kind": "ability", "count": 2, "from": ["str", "dex", "con", "int", "wis"] },
       { "id": "skills", "label": "Skill Versatility: two skills", "kind": "skill", "count": 2, "from": "any" },
@@ -105,7 +105,7 @@
     "grants": { "abilityBonus": { "str": 2, "con": 1 }, "darkvisionFt": 60, "languages": ["common", "orc"], "skills": ["intimidation"],
       "features": [
         { "id": "relentless-endurance", "name": "Relentless Endurance", "summary": "Once per long rest, drop to 1 hit point instead of 0.", "automated": false },
-        { "id": "savage-attacks", "name": "Savage Attacks", "summary": "On a melee critical hit, roll one weapon damage die an extra time.", "automated": false }
+        { "id": "savage-attacks", "name": "Savage Attacks", "summary": "On a melee critical hit, roll one weapon damage die an extra time.", "automated": true, "data": { "weapon": { "kind": "melee", "not": ["unarmed"], "critDice": 1 } } }
       ] },
     "choices": [],
     "subraces": []

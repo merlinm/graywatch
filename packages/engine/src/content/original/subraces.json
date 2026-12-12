@@ -76,7 +76,15 @@
       "grants": {
         "abilityBonus": {"con": 1},
         "resist": ["poison"],
-        "features": [{"id": "hearty", "name": "Hearty", "summary": "You resist poison damage, and have advantage on saves against poison.", "automated": false}]
+        "features": [
+          {
+            "id": "hearty",
+            "name": "Hearty",
+            "summary": "You resist poison damage, and have advantage on saves against poison.",
+            "automated": true,
+            "data": {"saveAdvantage": {"vs": "poison"}}
+          }
+        ]
       }
     },
     {

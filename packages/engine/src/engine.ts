@@ -1,4 +1,4 @@
-import { DiceError, keptRolls, rollD20, rollDice, type D20Roll } from './dice';
+import { DiceError, keptRolls, rollD20, rollDice, type D20Roll, type RollMode } from './dice';
 import { SRD_CONTENT } from './character';
 import {
   checkPath,
@@ -7,6 +7,7 @@ import {
   HEIGHT_SQUARE,
   heightGrid,
   isAlive,
+  isHostile,
   isIncapacitated,
   movementBudget,
   occupantsAt,
@@ -46,11 +47,14 @@ import {
   type Cell,
   type CombatFields,
   type Condition,
+  type ConditionalDamage,
   type Creature,
   type CreatureEffect,
   type CreatureRef,
   type DamagePart,
   type DamageRecord,
+  type DamageType,
+  type SaveThreat,
   type Encounter,
   type GmSetFields,
   type InitiativeRoll,
@@ -229,8 +233,19 @@ function acting(c: Ctx, id: string): Creature {
 
 /* ---------------- shared resolution steps ---------------- */
 
+/** A d20 for an attack roll or save: Lucky rolls a natural 1 again, once, and keeps the new roll. */
+function d20(c: Ctx, who: Creature, mode: RollMode): D20Roll {
+  const roll = rollD20(c.rng, mode);
+  if (!who.traits?.lucky || roll.natural !== 1) return roll;
+  const again = c.rng.int(20);
+  const pool = [...roll.rolls];
+  pool.splice(pool.indexOf(1), 1, again);
+  const natural = mode === 'advantage' ? Math.max(...pool) : mode === 'disadvantage' ? Math.min(...pool) : again;
+  return { mode, rolls: [...roll.rolls, again], natural, lucky: true };
+}
+
 function rollInitiative(c: Ctx, who: Creature): InitiativeRoll {
-  const roll = rollD20(c.rng);
+  const roll = rollD20(c.rng, who.traits?.initiativeAdvantage ? 'advantage' : 'normal');
   return { creatureId: who.id, roll, bonus: who.initiativeBonus, total: roll.natural + who.initiativeBonus, tiebreak: c.rng.int(1000) };
 }
 
@@ -249,9 +264,14 @@ function removeCondition(c: Ctx, target: Creature, condition: Condition) {
   if (view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.removed', targetId: target.id, condition });
 }
 
-function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean): DamageRecord[] {
-  return parts.map((p) => {
-    const r = rollDice(p.dice, c.rng, { doubleDice: crit });
+function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean, attack?: Attack): DamageRecord[] {
+  return parts.map((p, i) => {
+    /* Savage Attacks, Brutal Critical: the weapon's die once more on a critical hit. */
+    const r = rollDice(p.dice, c.rng, {
+      doubleDice: crit,
+      ...(crit && i === 0 && attack?.critExtraDice ? { extraDice: attack.critExtraDice } : {}),
+      ...(i === 0 && attack?.rerollBelow ? { rerollBelow: attack.rerollBelow } : {}),
+    });
     const raw = Math.max(0, r.total + p.bonus);
     return { type: p.type, dice: p.dice, rolls: keptRolls(r), bonus: p.bonus, raw, ...adjustDamage(target, p, raw) };
   });
@@ -301,6 +321,11 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
     if (hpBefore > 0 && hpAfter === 0) {
       live(c, t.id, { type: 'creature.downed', creatureId: t.id, dying: false });
       live(c, t.id, { type: 'death.outcome', creatureId: t.id, outcome: 'dead' });
+      /* Dark One's Blessing: dropping a foe gives temporary hit points (they don't stack: the higher stays). */
+      const killer = sourceId ? creatureOf(c.w, sourceId) : null;
+      const gain = killer?.traits?.tempHpOnKill ?? 0;
+      if (killer && gain > 0 && isHostile(killer, t) && isAlive(killer) && gain > killer.tempHp)
+        live(c, killer.id, { type: 'tempHp.gained', targetId: killer.id, before: killer.tempHp, after: gain, source: "Dark One's Blessing" });
     }
     return;
   }
@@ -357,8 +382,9 @@ function rollSave(
   label: string,
   by: 'server' | 'player' | 'entered' | 'timeout',
   natural?: number[],
+  threats: SaveThreat[] = [],
 ): boolean {
-  const sc = saveContext(target, ability);
+  const sc = saveContext(target, ability, threats);
   let roll: D20Roll | null = null;
   let total = 0;
   let success = false;
@@ -370,7 +396,7 @@ function rollSave(
         fail('invalid', `enter ${need === 1 ? 'one d20' : `two d20s (${sc.mode})`}, each 1-20`);
       const pick = sc.mode === 'advantage' ? Math.max(...natural) : Math.min(...natural);
       roll = { mode: sc.mode, rolls: [...natural], natural: pick };
-    } else roll = rollD20(c.rng, sc.mode);
+    } else roll = d20(c, target, sc.mode);
     bonusDice = rollBonusDice(c, target.saveDice);
     total = roll.natural + sc.bonus + bonusDice.reduce((n, b) => n + b.total, 0);
     success = total >= dc;
@@ -397,11 +423,30 @@ function rollSave(
  * server roll, save at once; a player's creature otherwise gets a prompt and
  * the outcome waits for their roll.
  */
+/** What a save is against, from what failing it would do: some features give advantage against some things. */
+function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
+  const out = new Set<SaveThreat>();
+  const conditions: Condition[] = [];
+  if (then.op === 'spell') {
+    out.add('magic');
+    if (then.damage.some((d) => d.type === 'poison')) out.add('poison');
+    conditions.push(...(then.effect?.conditions ?? []));
+  } else if (then.op === 'repeat') {
+    out.add('magic');
+    conditions.push(...(creatureOf(c.w, targetId)?.effects.find((f) => f.id === then.effectId)?.conditions ?? []));
+  } else if (then.op === 'condition') conditions.push(then.condition);
+  if (conditions.includes('poisoned')) out.add('poison');
+  if (conditions.includes('charmed')) out.add('charmed');
+  if (conditions.includes('frightened')) out.add('frightened');
+  return [...out];
+}
+
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
   const mode = c.w.scene.settings.saveRolls ?? 'auto';
-  if (mode === 'auto' || target.controller === null || saveContext(target, ability).autoFail) {
-    const success = rollSave(c, target, ability, dc, label, 'server');
-    saveOutcome(c, target.id, success, then, sourceId);
+  const threats = threatsOf(c, target.id, then);
+  if (mode === 'auto' || target.controller === null || saveContext(target, ability, threats).autoFail) {
+    const success = rollSave(c, target, ability, dc, label, 'server', undefined, threats);
+    saveOutcome(c, target.id, success, then, sourceId, ability);
     return;
   }
   const timeout = c.w.scene.settings.reactionTimeoutSec;
@@ -422,18 +467,20 @@ function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, lab
 function answerPrompt(c: Ctx, p: SavePrompt, by: 'player' | 'entered' | 'timeout' | 'server', natural?: number[]) {
   const target = view(c, p.creatureId);
   scene(c, { type: 'save.closed', promptId: p.id });
-  const success = rollSave(c, target, p.ability, p.dc, p.label, by, natural);
-  saveOutcome(c, target.id, success, p.then, p.sourceId);
+  const success = rollSave(c, target, p.ability, p.dc, p.label, by, natural, threatsOf(c, target.id, p.then));
+  saveOutcome(c, target.id, success, p.then, p.sourceId, p.ability);
 }
 
-function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutcome, sourceId: string | null) {
+function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutcome, sourceId: string | null, ability?: Ability) {
   const t = creatureOf(c.w, targetId);
   if (!t) return;
   switch (then.op) {
     case 'spell': {
-      if (then.damage.length && isAlive(t) && !t.death.dead && !(success && !then.half)) {
+      /* Evasion: a Dexterity save against damage that halves takes none on a success, half on a failure. */
+      const evade = !!then.half && ability === 'dex' && !!t.traits?.evasion && !t.conditions.some((k) => INCAPACITATING.includes(k));
+      if (then.damage.length && isAlive(t) && !t.death.dead && !(success && (!then.half || evade))) {
         const parts = then.damage.map((d) => {
-          const raw = success ? Math.floor(d.raw / 2) : d.raw;
+          const raw = success || evade ? Math.floor(d.raw / 2) : d.raw;
           return { ...d, raw, ...adjustDamage(t, { dice: d.dice, bonus: d.bonus, type: d.type }, raw) };
         });
         dealDamage(c, sourceId, targetId, parts, false);
@@ -458,16 +505,35 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
   }
 }
 
+/** Whether a hit earns a feature's conditional damage: once a turn, and its condition. */
+function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creature, mode: RollMode, used: string[]): boolean {
+  if (x.oncePerTurn && used.includes(x.id)) return false;
+  if (x.when === 'wounded') return target.hp < target.maxHp;
+  if (x.when === 'advantage-or-ally') {
+    if (mode === 'disadvantage') return false;
+    if (mode === 'advantage') return true;
+    /* Another creature hostile to the target, able to act, within 5 ft of it. */
+    return Object.values(board(c).creatures).some(
+      (o) => o.id !== attacker.id && o.id !== target.id && isHostile(o, target) && isAlive(o) && !isIncapacitated(o) && withinFt(o, target, 5),
+    );
+  }
+  return true;
+}
+
 /** Rolls one attack and its consequences. Turn order and action economy are the caller's business. */
 function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: string | Attack, reaction: boolean, spellId?: string) {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
   const t = view(c, targetId);
-  const roll = rollD20(c.rng, ctx.mode);
-  const bonusDice = rollBonusDice(c, view(c, attackerId).attackDice);
+  const attacker = view(c, attackerId);
+  const roll = d20(c, attacker, ctx.mode);
+  const bonusDice = rollBonusDice(c, attacker.attackDice);
   const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
   let outcome: 'hit' | 'crit' | 'miss' =
     roll.natural >= Math.max(2, ctx.attack.critOn ?? 20) ? 'crit' : roll.natural === 1 ? 'miss' : total >= t.ac ? 'hit' : 'miss';
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
+  /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
+  const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
+  const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used));
   scene(c, {
     type: 'attack.rolled',
     attackerId,
@@ -483,10 +549,13 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
     outcome,
     advantage: ctx.advantage,
     disadvantage: ctx.disadvantage,
+    ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
   });
   if (outcome === 'miss') return;
   const crit = outcome === 'crit';
-  dealDamage(c, attackerId, targetId, rollDamage(c, t, ctx.attack.damage, crit), crit);
+  const own = ctx.attack.damage[0]?.type;
+  const parts = [...ctx.attack.damage, ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' }))];
+  dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack), crit);
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
   if (rider && isAlive(after) && !after.death.dead && !after.conditions.includes(rider.condition) && !after.conditionImmune.includes(rider.condition))
@@ -827,12 +896,24 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
 
 /* ---------------- spells ---------------- */
 
+/** What a caster's features add to one damage roll of this spell (Empowered Evocation, Agonizing Blast). */
+function spellBonus(caster: Creature, sp: SpellDef, types: DamageType[]): number {
+  return (caster.traits?.spellDamage ?? [])
+    .filter((x) => (!x.school || x.school === sp.school) && (!x.spells || x.spells.includes(sp.id)) && (!x.types || x.types.some((y) => types.includes(y))))
+    .reduce((n, x) => n + x.bonus, 0);
+}
+
 function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): RolledDamage[] {
   const tier = sp.cantripScaling ? cantripTier(caster.spellcasting!.casterLevel) : 1;
-  return specs.map((d) => {
+  const extra = spellBonus(
+    caster,
+    sp,
+    specs.map((d) => d.type),
+  );
+  return specs.map((d, i) => {
     const dice = scaleDice(d.dice, tier, d.perSlot, slot - sp.level);
     const r = rollDice(dice, c.rng);
-    const bonus = d.bonus ?? 0;
+    const bonus = (d.bonus ?? 0) + (i === 0 ? extra : 0);
     return { type: d.type, dice, rolls: keptRolls(r), bonus, raw: Math.max(0, r.total + bonus) };
   });
 }
@@ -968,6 +1049,19 @@ function castSpell(c: Ctx, plan: CastPlan) {
           if (!creatureOf(c.w, id)) continue;
           const tier = sp.cantripScaling ? cantripTier(sc.casterLevel) : 1;
           attack.damage = st.damage.map((d) => ({ dice: scaleDice(d.dice, tier, d.perSlot, slot - sp.level), bonus: d.bonus ?? 0, type: d.type }));
+          /* A feature's bonus goes on the first hit's damage, or on every hit's (Agonizing Blast). */
+          const each = (caster.traits?.spellDamage ?? []).some((x) => x.eachHit && (!x.spells || x.spells.includes(sp.id)));
+          if (each || id === unique[0])
+            attack.damage[0] = {
+              ...attack.damage[0]!,
+              bonus:
+                attack.damage[0]!.bonus +
+                spellBonus(
+                  caster,
+                  sp,
+                  st.damage.map((d) => d.type),
+                ),
+            };
           resolveAttack(c, caster.id, id, attack, false, sp.id);
         }
         break;
@@ -978,7 +1072,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
         for (const id of unique) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
-          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half: st.half, effect: fx });
+          /* Potent Cantrip: a cantrip's damage still halves on a success. */
+          const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
+          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx });
         }
         if (fx?.concentration) settleConcentration(c, caster.id);
         break;
@@ -996,7 +1092,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
           if (st.notTypes?.includes(x.creatureType)) continue;
           const dice = scaleDice(st.dice, 1, st.perSlot, slot - sp.level);
           const r = rollDice(dice, c.rng);
-          const bonus = st.addMod ? abilityMod(caster.abilities[sc.ability]) : 0;
+          /* Disciple of Life: healing spells of 1st level or higher add a flat amount plus the slot's level. */
+          const bonus =
+            (st.addMod ? abilityMod(caster.abilities[sc.ability]) : 0) + (slot > 0 && caster.traits?.healBonus ? caster.traits.healBonus + slot : 0);
           heal(c, x, Math.max(0, r.total + bonus), { dice, rolls: keptRolls(r), bonus });
         }
         break;
@@ -1019,7 +1117,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
               x.hp > 0 &&
               !x.conditions.includes('unconscious') &&
               x.creatureType !== 'undead' &&
-              !x.conditionImmune.includes('charmed'),
+              !x.conditionImmune.includes('charmed') &&
+              !x.traits?.noMagicSleep,
           )
           .sort((a, z) => a.hp - z.hp || order.indexOf(a.id) - order.indexOf(z.id));
         let left = pool!.total;

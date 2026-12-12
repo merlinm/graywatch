@@ -375,7 +375,8 @@
                 "id": "warm-hands",
                 "name": "Warm Hands",
                 "summary": "When a spell of yours restores hit points, the creature regains 2 + the spell's level more.",
-                "automated": false
+                "automated": true,
+                "data": {"healBonus": 2}
               }
             ]
           }
