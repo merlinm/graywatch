@@ -128,6 +128,8 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
             </a>
             <p className="muted small">The GM chooses the map you play on.</p>
           </>
+        ) : !view.open ? (
+          <p className="muted">The campaign is closed: the GM has not opened it to players yet.</p>
         ) : (
           <p className="muted">The GM has no map ready yet.</p>
         )}
@@ -137,7 +139,10 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
 
   return (
     <section className="card">
-      <h3>Maps</h3>
+      <h3>
+        Maps <span className="tag muted">{view.open ? 'open to players' : 'closed to players'}</span>
+      </h3>
+      <p className="muted small">Open or close the campaign from the bar above any map. While it is open, players see the map you have open.</p>
       {view.scenes.length === 0 ? (
         <p className="muted">No maps yet. Add one below.</p>
       ) : (

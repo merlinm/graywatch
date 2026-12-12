@@ -532,6 +532,8 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   const bob = await client('Bob');
 
   const campaignId = await createCampaign(pool, gm.accountId, DEMO_CAMPAIGN);
+  /* The demo is ready to play: open to its players from the start. */
+  await pool.query('SELECT gw.campaign_open_set($1, true, NULL)', [campaignId]);
   await joinCampaign(pool, campaignId, alice.accountId, 'player');
   await joinCampaign(pool, campaignId, bob.accountId, 'player');
 

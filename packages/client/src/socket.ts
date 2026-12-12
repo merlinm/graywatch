@@ -22,7 +22,8 @@ export function watchScene(
     events(events: StoredEvent[]): void;
     reconnect(): void;
     mark(m: Mark): void;
-    /** The GM moved the players to this map. */ current(sceneId: number): void;
+    /** The GM moved the players to this map, or opened or closed the campaign. */
+    current(sceneId: number | null, open: boolean): void;
   },
 ): Feed {
   let ws: WebSocket | null = null;
@@ -44,7 +45,7 @@ export function watchScene(
       const m = JSON.parse(String(e.data));
       if (m.op === 'events') on.events(m.events);
       else if (m.op === 'mark') on.mark({ pos: m.pos, accountId: m.accountId, at: Date.now() });
-      else if (m.op === 'current' && m.campaignId === campaignId) on.current(m.sceneId);
+      else if (m.op === 'current' && m.campaignId === campaignId) on.current(m.sceneId, m.open !== false);
     };
     ws.onclose = () => {
       if (closed) return;

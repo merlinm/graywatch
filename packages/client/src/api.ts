@@ -38,7 +38,9 @@ export interface Me {
     clock: number;
     /** The map the players are on (the GM picks it), or null with no maps. */
     currentSceneId: number | null;
-    /** Every map for the GM; for a player, only the current one. */
+    /** Open to the players; closed, they see no map. */
+    open: boolean;
+    /** Every map for the GM; for a player, only the current one while open. */
     scenes: { sceneId: number; name: string; status: string; mode: string }[];
   }[];
   characters: {
@@ -113,7 +115,9 @@ export interface CampaignView {
   }[];
   /** The map the players are on (the GM picks it), or null with no maps. */
   currentSceneId: number | null;
-  /** Every map for the GM; for a player, only the current one. */
+  /** Open to the players; closed, they see no map. */
+  open: boolean;
+  /** Every map for the GM; for a player, only the current one while open. */
   scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
   /** The campaign's own pictures for library monsters, by content id: c<n> or builtin/<file>. */
   monsterArt: Record<string, string>;

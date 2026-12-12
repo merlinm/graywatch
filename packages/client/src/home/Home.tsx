@@ -119,6 +119,7 @@ export function Home({ me }: { me: Me }) {
                       <strong>{c.name}</strong>
                     </a>
                     <span className="tag">{c.role === 'gm' ? 'GM' : 'player'}</span>
+                    {!c.open && <span className="tag muted">closed</span>}
                   </div>
                   <div className="row-actions">
                     {live && (
@@ -126,6 +127,7 @@ export function Home({ me }: { me: Me }) {
                         {c.role === 'gm' ? `Enter ${live.name}` : 'Enter the campaign'}
                       </a>
                     )}
+                    {!live && c.role === 'player' && !c.open && <span className="muted small">The GM has not opened it to players yet.</span>}
                     <a href={`#/campaign/${c.campaignId}`}>Campaign page</a>
                   </div>
                 </li>

@@ -186,12 +186,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return role;
   }
 
-  /* Players see only the map the GM has put them on; the GM sees every map. */
+  /* Players see only the map the GM has open, and none while the campaign is closed; the GM sees every map. */
   async function requireSceneAccess(accountId: number, campaignId: number, sceneId: number) {
     const role = await requireMember(accountId, campaignId);
     if (role !== 'gm') {
-      const r = await pool.query<{ current: number | null }>('SELECT gw.campaign_current($1) AS current', [campaignId]);
-      if (r.rows[0]?.current !== sceneId) throw new HttpError(403, 'forbidden', 'the GM has not opened this map to players');
+      const r = await pool.query<{ open: boolean; current: number | null }>(
+        'SELECT c.is_open AS open, gw.campaign_current(c.campaign_id) AS current FROM gw.campaign c WHERE c.campaign_id = $1',
+        [campaignId],
+      );
+      if (!r.rows[0]?.open) throw new HttpError(403, 'closed', 'the GM has not opened the campaign to players');
+      if (r.rows[0].current !== sceneId) throw new HttpError(403, 'forbidden', 'the GM has not opened this map to players');
     }
     return role;
   }
@@ -375,6 +379,17 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (!r.rows[0]?.ok) throw new HttpError(404, 'not_found', 'no such map in this campaign');
         return send(res, 200, { currentSceneId: sceneId });
       }
+      /* The GM opens the campaign to the players (on a map) or closes it. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'open') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM opens or closes the campaign');
+        const body = await readJson(req);
+        if (typeof body.open !== 'boolean') throw new HttpError(400, 'invalid', 'open is true or false');
+        const sceneId = body.sceneId === undefined || body.sceneId === null ? null : posInt(body.sceneId, 'sceneId');
+        const r = await pool.query<{ ok: boolean }>('SELECT gw.campaign_open_set($1, $2, $3) AS ok', [campaignId, body.open, sceneId]);
+        if (!r.rows[0]?.ok) throw new HttpError(404, 'not_found', 'no such map in this campaign');
+        const c = await pool.query<{ current: number | null }>('SELECT gw.campaign_current($1) AS current', [campaignId]);
+        return send(res, 200, { open: body.open, currentSceneId: c.rows[0]?.current ?? null });
+      }
       /* The GM turns the invite link on (a fresh code each time) or off. */
       if (method === 'POST' && path.length === 3 && path[2] === 'invite') {
         if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM manages invites');
@@ -452,6 +467,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
     accountId: number;
     /* Watched scenes ('campaign.scene') and the watcher's role in each. */
     scenes: Map<string, string>;
+    /* Campaigns the watcher is a member of and listens to: it hears when they open, close or move. */
+    campaigns: Set<number>;
   }
   const watchers = new Set<Watcher>();
   const wss = new WebSocketServer({ noServer: true });
@@ -465,7 +482,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
           return socket.destroy();
         }
         wss.handleUpgrade(req, socket, head, (ws) => {
-          const w: Watcher = { ws, accountId, scenes: new Map() };
+          const w: Watcher = { ws, accountId, scenes: new Map(), campaigns: new Set() };
           watchers.add(w);
           ws.on('close', () => watchers.delete(w));
           ws.on('message', (data) => {
@@ -489,8 +506,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (m.op === 'watch') {
       const campaignId = posInt(m.campaignId, 'campaignId');
       const sceneId = posInt(m.sceneId, 'sceneId');
+      await requireMember(w.accountId, campaignId);
+      w.campaigns.add(campaignId);
       w.scenes.set(`${campaignId}.${sceneId}`, await requireSceneAccess(w.accountId, campaignId, sceneId));
       w.ws.send(JSON.stringify({ op: 'watching', campaignId, sceneId }));
+    } else if (m.op === 'campaign') {
+      /* A page with no map to watch (the campaign is closed) still hears when it opens. */
+      const campaignId = posInt(m.campaignId, 'campaignId');
+      await requireMember(w.accountId, campaignId);
+      w.campaigns.add(campaignId);
+      w.ws.send(JSON.stringify({ op: 'listening', campaignId }));
     } else if (m.op === 'unwatch') {
       w.scenes.delete(`${m.campaignId}.${m.sceneId}`);
     } else if (m.op === 'ping') {
@@ -534,17 +559,18 @@ export function createGateway(opts: GatewayOptions): Gateway {
   const ready = listen();
 
   /*
-   * The GM moved the players to another map: every page open on the
-   * campaign hears of it, and players' pages follow. A player watching a map
-   * that is no longer theirs stops getting its events.
+   * The GM moved the players to another map, or opened or closed the
+   * campaign: every page open on the campaign hears of it, and players' pages
+   * follow. A player watching a map that is no longer theirs (any map, while
+   * closed) stops getting its events.
    */
-  function moved(p: { campaignId: number; sceneId: number }) {
+  function moved(p: { campaignId: number; sceneId: number | null; open: boolean }) {
     const prefix = `${p.campaignId}.`;
-    const msg = JSON.stringify({ op: 'current', campaignId: p.campaignId, sceneId: p.sceneId });
+    const msg = JSON.stringify({ op: 'current', campaignId: p.campaignId, sceneId: p.sceneId, open: p.open });
     for (const w of watchers) {
+      if (!w.campaigns.has(p.campaignId)) continue;
       const keys = [...w.scenes.keys()].filter((k) => k.startsWith(prefix));
-      if (!keys.length) continue;
-      for (const k of keys) if (w.scenes.get(k) !== 'gm' && k !== `${prefix}${p.sceneId}`) w.scenes.delete(k);
+      for (const k of keys) if (w.scenes.get(k) !== 'gm' && (!p.open || k !== `${prefix}${p.sceneId}`)) w.scenes.delete(k);
       if (w.ws.readyState === WebSocket.OPEN) w.ws.send(msg);
     }
   }

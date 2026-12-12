@@ -151,6 +151,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   );
   /* The map the players are on: the GM picks it, and players see only that one. */
   const [playersAt, setPlayersAt] = useState<number | null>(null);
+  /* Open to the players, or closed (then they see no map); null until known. */
+  const [campaignOpen, setCampaignOpen] = useState<boolean | null>(null);
+  /* A player's page while the campaign is closed: no map, only a notice. */
+  const [shut, setShut] = useState(false);
   const gmRef = useRef(false);
   useEffect(() => {
     api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
@@ -160,6 +164,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         setPlayers(c.characters);
         setMonsterArt(c.monsterArt ?? {});
         setPlayersAt(c.currentSceneId);
+        setCampaignOpen(c.open);
       },
       () => undefined,
     );
@@ -195,7 +200,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const reload = useCallback(async () => {
     try {
       setView(await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`));
+      setShut(false);
     } catch (err) {
+      /* The GM has closed the campaign: wait, and come back when it opens. */
+      if (err instanceof ApiError && err.code === 'closed') {
+        setShut(true);
+        return;
+      }
       /* A player on a map that is not theirs (an old link, or the GM moved them): go to the one that is. */
       if (err instanceof ApiError && err.code === 'forbidden') {
         const c = await api<CampaignView>('GET', `/campaigns/${campaignId}`).catch(() => null);
@@ -223,9 +234,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       },
       reconnect: later,
       mark: (m) => setMarks((ms) => [...ms.filter((x) => Date.now() - x.at < 3000), m]),
-      current: (to) => {
+      current: (to, open) => {
         setPlayersAt(to);
-        if (!gmRef.current && to !== sceneId) location.hash = `#/scene/${campaignId}/${to}`;
+        setCampaignOpen(open);
+        if (gmRef.current) return;
+        if (!open) {
+          setShut(true);
+          setView(null);
+        } else if (to !== null && to !== sceneId) location.hash = `#/scene/${campaignId}/${to}`;
+        else later();
       },
     });
     return () => feed.current?.close();
@@ -380,6 +397,32 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [board, fullBoard, view, gm],
   );
 
+  /* While the campaign is open, the players follow the GM: whichever map the GM opens is theirs. */
+  useEffect(() => {
+    if (!gm || !campaignOpen || playersAt === null || playersAt === sceneId) return;
+    void api('POST', `/campaigns/${campaignId}/current`, { sceneId }).then(
+      () => setPlayersAt(sceneId),
+      (err) => setError((err as Error).message),
+    );
+  }, [gm, campaignOpen, playersAt, sceneId, campaignId]);
+  /* The GM opens the campaign to the players, on this map, or closes it. */
+  const setOpenTo = (open: boolean) =>
+    void api<{ open: boolean; currentSceneId: number | null }>('POST', `/campaigns/${campaignId}/open`, { open, sceneId }).then(
+      (r) => {
+        setCampaignOpen(r.open);
+        setPlayersAt(r.currentSceneId);
+      },
+      (err) => setError((err as Error).message),
+    );
+
+  if (shut)
+    return (
+      <section className="card closed-campaign">
+        <h2>{campaignName || 'The campaign'} is closed</h2>
+        <p>The GM has not opened the campaign to players just now. This page shows the map as soon as they do.</p>
+        <a href="#/">Back to your characters and campaigns</a>
+      </section>
+    );
   if (error && !view) return <p className="error">{error}</p>;
   if (!view || !board || !view.map || !scene) return <p className="loading">Loading…</p>;
   const viewMode = effectiveMode(mapView, !!scene.background);
@@ -857,18 +900,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 <option value="all">Add or manage maps…</option>
               </select>
             </label>
-            {playersAt !== null && playersAt !== sceneId && (
+            {campaignOpen !== null && (
               <button
-                className="players-here"
-                title="Players see only the map they are on"
-                onClick={() =>
-                  void api('POST', `/campaigns/${campaignId}/current`, { sceneId }).then(
-                    () => setPlayersAt(sceneId),
-                    (err) => setError((err as Error).message),
-                  )
+                className={`open-toggle ${campaignOpen ? 'on' : ''}`}
+                aria-pressed={campaignOpen}
+                title={
+                  campaignOpen
+                    ? 'Players see the map you have open, and follow you from map to map. Click to close the campaign to them.'
+                    : 'Players see no map. Click to open the campaign to them, on this map.'
                 }
+                onClick={() => setOpenTo(!campaignOpen)}
               >
-                Move players here
+                {campaignOpen ? 'Open to players' : 'Closed to players'}
               </button>
             )}
           </>

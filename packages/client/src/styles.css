@@ -118,9 +118,31 @@ button.link {
   color: var(--gilt-light);
   letter-spacing: 0.02em;
 }
-.topbar .players-here {
+/* The GM's switch: is the campaign open to players? */
+.topbar .open-toggle {
   padding: 3px 10px;
   font-size: 0.9em;
+  border-radius: 999px;
+}
+.topbar .open-toggle::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #8a8178;
+  vertical-align: 1px;
+}
+.topbar .open-toggle.on::before {
+  background: #5cc46a;
+  box-shadow: 0 0 6px #5cc46a;
+}
+/* A player's page while the campaign is closed. */
+.closed-campaign {
+  max-width: 34em;
+  margin: 4em auto;
+  text-align: center;
 }
 .scene-controls {
   display: flex;

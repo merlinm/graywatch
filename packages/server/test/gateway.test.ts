@@ -345,7 +345,7 @@ describe('gateway', () => {
     a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
     await a.next('watching');
     expect((await gm.call('POST', '/api/campaigns/1/current', { sceneId: vault })).body).toEqual({ currentSceneId: vault });
-    expect(await a.next('current')).toEqual({ op: 'current', campaignId: 1, sceneId: vault });
+    expect(await a.next('current')).toEqual({ op: 'current', campaignId: 1, sceneId: vault, open: true });
     expect((await alice.call('GET', `/api/scenes/1/${vault}`)).status).toBe(200);
     expect((await alice.call('GET', '/api/scenes/1/1')).status).toBe(403);
     const as = (await alice.call('POST', '/api/sessions')).body;
@@ -355,5 +355,37 @@ describe('gateway', () => {
     expect((await a.next('error')).message).toMatch(/not opened this map/);
     a.ws.close();
     await gm.call('POST', '/api/campaigns/1/current', { sceneId: 1 });
+  });
+  it('closes the campaign to players, and opens it again on the map the GM is on', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    expect((await alice.call('GET', '/api/campaigns/1')).body).toMatchObject({ open: true, currentSceneId: 1 });
+    expect((await alice.call('POST', '/api/campaigns/1/open', { open: false })).status).toBe(403);
+    expect((await gm.call('POST', '/api/campaigns/1/open', { open: 'yes' })).status).toBe(400);
+
+    const a = await alice.socket();
+    a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    await a.next('watching');
+    expect((await gm.call('POST', '/api/campaigns/1/open', { open: false })).body).toEqual({ open: false, currentSceneId: 1 });
+    expect(await a.next('current')).toEqual({ op: 'current', campaignId: 1, sceneId: 1, open: false });
+    /* Closed: no map for players, not even theirs; the GM still sees every one. */
+    const closed = await alice.call('GET', '/api/scenes/1/1');
+    expect(closed.status).toBe(403);
+    expect(closed.body.code).toBe('closed');
+    expect((await alice.call('GET', '/api/campaigns/1')).body).toMatchObject({ open: false, scenes: [] });
+    expect((await alice.call('GET', '/api/me')).body.campaigns[0]).toMatchObject({ open: false, scenes: [] });
+    expect((await gm.call('GET', '/api/scenes/1/1')).status).toBe(200);
+
+    /* Opened from another map: the players are there now. */
+    const other = (await gm.call('GET', '/api/campaigns/1')).body.scenes.find((s: { sceneId: number }) => s.sceneId !== 1).sceneId as number;
+    expect((await gm.call('POST', '/api/campaigns/1/open', { open: true, sceneId: 999 })).status).toBe(404);
+    expect((await gm.call('POST', '/api/campaigns/1/open', { open: true, sceneId: other })).body).toEqual({ open: true, currentSceneId: other });
+    expect(await a.next('current')).toEqual({ op: 'current', campaignId: 1, sceneId: other, open: true });
+    expect((await alice.call('GET', `/api/scenes/1/${other}`)).status).toBe(200);
+    expect((await alice.call('GET', '/api/scenes/1/1')).status).toBe(403);
+    a.ws.close();
+    await gm.call('POST', '/api/campaigns/1/open', { open: true, sceneId: 1 });
   });
 });

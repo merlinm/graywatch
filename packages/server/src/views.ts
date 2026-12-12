@@ -19,7 +19,9 @@ export interface Home {
     clock: number;
     /** The map the players are on (the GM picks it), or null with no maps. */
     currentSceneId: number | null;
-    /** Every map for the GM; for a player, only the current one. */
+    /** Open to the players; closed, they see no map. */
+    open: boolean;
+    /** Every map for the GM; for a player, only the current one while open. */
     scenes: { sceneId: number; name: string; status: string; mode: string }[];
   }[];
   characters: {
@@ -40,8 +42,8 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
   const a = (await db.query<{ display_name: string }>('SELECT display_name FROM gw.account WHERE account_id = $1', [accountId])).rows[0];
   if (!a) return null;
   const campaigns = (
-    await db.query<{ campaign_id: number; name: string; role: 'gm' | 'player'; clock: number; current: number | null }>(
-      `SELECT c.campaign_id, c.name, m.role, c.clock, gw.campaign_current(c.campaign_id) AS current
+    await db.query<{ campaign_id: number; name: string; role: 'gm' | 'player'; clock: number; current: number | null; is_open: boolean }>(
+      `SELECT c.campaign_id, c.name, m.role, c.clock, gw.campaign_current(c.campaign_id) AS current, c.is_open
        FROM gw.campaign_member m
        JOIN gw.campaign c ON c.campaign_id = m.campaign_id
        WHERE m.account_id = $1
@@ -91,8 +93,9 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       role: c.role,
       clock: c.clock,
       currentSceneId: c.current,
+      open: c.is_open,
       scenes: scenes
-        .filter((s) => s.campaign_id === c.campaign_id && (c.role === 'gm' || s.scene_id === c.current))
+        .filter((s) => s.campaign_id === c.campaign_id && (c.role === 'gm' || (c.is_open && s.scene_id === c.current)))
         .map((s) => ({ sceneId: s.scene_id, name: s.name, status: s.status, mode: s.mode })),
     })),
     characters: characters.map((c) => ({
@@ -293,7 +296,9 @@ export interface CampaignView {
   }[];
   /** The map the players are on (the GM picks it), or null with no maps. */
   currentSceneId: number | null;
-  /** Every map for the GM; for a player, only the current one. */
+  /** Open to the players; closed, they see no map. */
+  open: boolean;
+  /** Every map for the GM; for a player, only the current one while open. */
   scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
   /** The campaign's own pictures for library monsters, by content id (srd51:monster:goblin): c<n> or builtin/<file>. */
   monsterArt: Record<string, string>;
@@ -301,8 +306,15 @@ export interface CampaignView {
 
 export async function campaignView(db: Db, campaignId: number, accountId: number): Promise<CampaignView | null> {
   const c = (
-    await db.query<{ name: string; settings: Record<string, unknown>; invite_code: string | null; role: 'gm' | 'player' | null; current: number | null }>(
-      `SELECT c.name, c.settings, c.invite_code, gw.member_role(c.campaign_id, $2) AS role, gw.campaign_current(c.campaign_id) AS current
+    await db.query<{
+      name: string;
+      settings: Record<string, unknown>;
+      invite_code: string | null;
+      role: 'gm' | 'player' | null;
+      current: number | null;
+      is_open: boolean;
+    }>(
+      `SELECT c.name, c.settings, c.invite_code, gw.member_role(c.campaign_id, $2) AS role, gw.campaign_current(c.campaign_id) AS current, c.is_open
        FROM gw.campaign c
        WHERE c.campaign_id = $1`,
       [campaignId, accountId],
@@ -379,8 +391,9 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
       portrait: x.state?.portrait ?? null,
     })),
     currentSceneId: c.current,
+    open: c.is_open,
     scenes: scenes
-      .filter((s) => c.role === 'gm' || s.scene_id === c.current)
+      .filter((s) => c.role === 'gm' || (c.is_open && s.scene_id === c.current))
       .map((s) => ({
         sceneId: s.scene_id,
         name: s.name,
