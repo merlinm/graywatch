@@ -25,6 +25,7 @@ import { HpModal } from './HpModal';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { RestModal } from './RestModal';
+import { ItemSearchModal } from './ItemSearchModal';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -67,12 +68,13 @@ const STANDARD_ACTIONS: { name: string; text: string; map: boolean; needs?: 'spe
   { name: 'Use an Object', text: 'Use an object that takes an action, or handle a second object this turn.', map: false },
 ];
 
-function Panel({ title, className, children }: { title: string; className: string; children: React.ReactNode }) {
+function Panel({ title, className, tools, children }: { title: string; className: string; tools?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className={`cs-panel ${className}`} aria-label={title}>
       <h2 className="cs-title">
         <span>{title}</span>
       </h2>
+      {tools && <div className="cs-tools">{tools}</div>}
       <div className="cs-body">{children}</div>
     </section>
   );
@@ -129,6 +131,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const [hpOpen, setHpOpen] = useState(false);
   const [prepOpen, setPrepOpen] = useState(false);
   const [restOpen, setRestOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /* Resources and rests by hand: the server checks them, then the sheet reloads. */
   const act = async (intent: CharacterIntent) => {
@@ -192,6 +195,21 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           now={{ hp: live.hp, tempHp: live.tempHp, baseMaxHp: sheet.maxHp, maxHpBonus: live.maxHpBonus ?? 0 }}
           onClose={() => setHpOpen(false)}
           onDone={reload}
+        />
+      )}
+      {addOpen && live && (
+        <ItemSearchModal
+          name={sheet.name}
+          onClose={() => setAddOpen(false)}
+          onAdd={async (item, qty) => {
+            try {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.inventory', op: 'add', item, qty });
+              reload();
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
         />
       )}
       {restOpen && live && (
@@ -608,12 +626,27 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           )}
         </Panel>
 
-        <Panel title="Inventory" className="cs-inventory">
+        <Panel
+          title="Inventory"
+          className="cs-inventory"
+          tools={
+            live && (
+              <button type="button" onClick={() => setAddOpen(true)}>
+                Add…
+              </button>
+            )
+          }
+        >
           <ul className="cs-list cs-items">
             {sheet.items.map((i) => {
               const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
               const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
-              const worn = !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield));
+              const g = SRD_CONTENT.items.find((x) => x.id === i.id);
+              /* Sheets saved before items said what they were: work it out. */
+              const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
+              const on =
+                i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
+              const wearable = kind !== 'gear';
               return (
                 <li key={i.id}>
                   <div className="cs-row">
@@ -621,7 +654,45 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                       {i.name}
                       {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
                     </b>
-                    {worn && <span className="cs-tag worn">worn</span>}
+                    {on && <span className="cs-tag worn">{kind === 'weapon' ? 'at hand' : 'worn'}</span>}
+                    {live && (
+                      <span className="cs-inv-acts">
+                        {wearable && (
+                          <button
+                            type="button"
+                            className="link"
+                            title={on ? 'Put away: no longer worn or at hand' : kind === 'weapon' ? 'Have it at hand: its attacks show' : 'Wear it'}
+                            onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
+                          >
+                            {on ? 'unequip' : 'equip'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="link"
+                          aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
+                          title={i.qty > 1 ? 'Remove one' : 'Remove'}
+                          onClick={() =>
+                            (i.qty > 1 || window.confirm(`Remove ${i.name}?`)) && void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 })
+                          }
+                        >
+                          {i.qty > 1 ? '−1' : 'remove'}
+                        </button>
+                        {i.qty > 1 && (
+                          <button
+                            type="button"
+                            className="link"
+                            aria-label={`Remove all ${i.name}`}
+                            title="Remove all"
+                            onClick={() =>
+                              window.confirm(`Remove all ${i.qty} ${i.name}?`) && void act({ type: 'character.inventory', op: 'remove', item: i.id })
+                            }
+                          >
+                            all
+                          </button>
+                        )}
+                      </span>
+                    )}
                   </div>
                   {w && (
                     <div className="cs-sub">
@@ -635,6 +706,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                       {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
                     </div>
                   )}
+                  {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
                 </li>
               );
             })}

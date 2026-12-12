@@ -671,6 +671,16 @@ Settled with the project owner (2026-12-11); colours come later.
   never below 0, up to the maximum), and the log shows the rolls. Short-rest
   features come back. A long rest gives back hit points, slots, every
   feature and half the hit dice, and needs at least 1 hit point.
+- **Inventory**: each item can be equipped or unequipped (armor worn, the
+  shield carried, a weapon at hand) and removed (one at a time, or all).
+  **Add…** opens a search of the items built in: the SRD's weapons, armor,
+  adventuring gear and packs. The intent is `character.inventory {op: 'add'
+  | 'remove' | 'equip', item, qty?, on?}`, for the owner or the campaign's
+  GM (handing out loot). The first change turns the starting equipment into
+  `build.inventory`, kept from then on. Only weapons at hand give attacks
+  (`build.equipped.weapons`; while it is unset, every weapon does).
+  Unequipping armor or the shield changes AC and speed as the sheet works
+  them out. Removing the last of an item also unequips it.
 - **Spells**: every spell the character has is listed, tagged "on the map"
   (the engine plays it) or "with the GM" (cast at the table: its slot is
   ticked by hand; the map refuses to cast it). Domain spells are marked ✦.

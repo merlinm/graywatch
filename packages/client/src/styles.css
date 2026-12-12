@@ -3046,3 +3046,79 @@ div.row.gm .row-num {
   width: 32px;
   height: 32px;
 }
+
+/* Inventory: add, equip, remove */
+.cs-inv-acts {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+}
+.cs-items .cs-row {
+  gap: 8px;
+}
+.cs-items .cs-tag + .cs-inv-acts {
+  margin-left: 0;
+}
+.item-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+}
+.item-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.item-search input {
+  flex: 1;
+  min-width: 200px;
+}
+.item-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  min-height: 160px;
+  flex: 1;
+  border: 1px solid rgba(138, 106, 42, 0.35);
+  border-radius: 4px;
+}
+.item-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(138, 106, 42, 0.15);
+}
+.item-results button small {
+  display: block;
+  color: #6b6253;
+}
+.item-results button.on small {
+  color: #f0d9b0;
+}
+.item-qty {
+  margin-right: auto;
+}
+.item-qty input {
+  width: 64px;
+}
+.item-search .seg button {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.cs-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0 16px;
+  flex: none;
+}

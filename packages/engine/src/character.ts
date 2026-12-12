@@ -137,6 +137,15 @@ interface Named {
   id: string;
   name: string;
 }
+/** Gear, packs and the like: anything carried that is not a weapon or armor. */
+export interface ItemDef extends Named {
+  category?: string;
+  /** As the SRD prices it: "5 sp", "1,000 gp". */
+  cost?: string;
+  weightLb?: number;
+  /** A pack: what is in it. */
+  contents?: string[];
+}
 
 export interface Content {
   races: RaceDef[];
@@ -144,7 +153,7 @@ export interface Content {
   backgrounds: BackgroundDef[];
   armor: ArmorDef[];
   weapons: readonly WeaponDef[];
-  items: Named[];
+  items: ItemDef[];
   skills: (Named & { ability: Ability })[];
   languages: (Named & { exotic: boolean })[];
   tools: (Named & { group: string })[];
@@ -163,7 +172,7 @@ export const SRD_CONTENT: Content = {
   backgrounds: backgroundsJson as BackgroundDef[],
   armor: armorJson as ArmorDef[],
   weapons: WEAPONS,
-  items: itemsJson as Named[],
+  items: itemsJson as ItemDef[],
   skills: listsJson.skills as Content['skills'],
   languages: listsJson.languages,
   tools: listsJson.tools,
@@ -192,8 +201,17 @@ export interface CharacterBuild {
   racialBonuses?: 'standard' | 'choose';
   /** Answers keyed by choice path, e.g. "class/skills" or "class/equip-2=weapon-shield/weapon". */
   choices: Record<string, string[]>;
-  /** Optional: which body armor to wear and whether to carry the shield. Default: best proficient. */
-  equipped?: { armor?: string | null; shield?: boolean };
+  /**
+   * Optional: which body armor to wear, whether to carry the shield, and which
+   * weapons are at hand (only those give attacks). Defaults: the best armor
+   * the character is proficient with, the shield, every weapon.
+   */
+  equipped?: { armor?: string | null; shield?: boolean; weapons?: string[] };
+  /**
+   * What is carried, once changed after finalizing (character.inventory);
+   * until then the starting equipment the choices grant.
+   */
+  inventory?: { id: string; qty: number }[];
   details: {
     name: string;
     alignment?: string;
@@ -341,7 +359,16 @@ export interface CharacterSheet {
   casting?: SheetCasting | null;
   attacks: (Attack & { source: string })[];
   features: SheetFeature[];
-  items: { id: string; name: string; qty: number }[];
+  items: SheetItem[];
+}
+
+export interface SheetItem {
+  id: string;
+  name: string;
+  qty: number;
+  kind: 'weapon' | 'armor' | 'shield' | 'gear';
+  /** Worn armor, a carried shield, a weapon at hand. */
+  equipped: boolean;
 }
 
 export interface SheetCasting {
@@ -739,8 +766,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const itemName = (id: string) =>
     content.weapons.find((w) => w.id === id)?.name ?? content.armor.find((a) => a.id === id)?.name ?? content.items.find((i) => i.id === id)?.name ?? id;
   const inv = new Map<string, number>();
-  for (const it of acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
-  const items = [...inv].map(([id, qty]) => ({ id, name: itemName(id), qty }));
+  for (const it of build.inventory ?? acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
+  const weaponAtHand = (id: string) => !build.equipped?.weapons || build.equipped.weapons.includes(id);
 
   /* Armor class */
   const has = (fid: string) => acc.features.some((f) => f.id === fid);
@@ -801,7 +828,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     (w.category === 'simple' && w.kind === 'melee' && !w.properties.includes('two-handed') && !w.properties.includes('heavy'));
   const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
   const attacks: CharacterSheet['attacks'] = [];
-  for (const w of content.weapons.filter((x) => inv.has(x.id))) {
+  for (const w of content.weapons.filter((x) => inv.has(x.id) && weaponAtHand(x.id))) {
     const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
     const main = weaponAttack(w, who);
     if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
@@ -882,6 +909,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       slots: Array(10).fill(0),
     };
   }
+
+  const items: SheetItem[] = [...inv].map(([id, qty]) => {
+    const armor = content.armor.find((x) => x.id === id);
+    const kind: SheetItem['kind'] = content.weapons.some((x) => x.id === id) ? 'weapon' : armor ? (armor.category === 'shield' ? 'shield' : 'armor') : 'gear';
+    const equipped = kind === 'weapon' ? weaponAtHand(id) : kind === 'shield' ? shield : kind === 'armor' && worn?.id === id;
+    return { id, name: itemName(id), qty, kind, equipped };
+  });
 
   const sheet: CharacterSheet = {
     name: build.details.name?.trim() ?? '',

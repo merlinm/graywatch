@@ -1,0 +1,142 @@
+/*
+ * Adding to what a character carries: search the items Graywatch knows (the
+ * SRD's weapons, armor and adventuring gear), pick one and how many.
+ */
+
+import { useMemo, useState } from 'react';
+import { SRD_CONTENT } from '@graywatch/engine';
+
+interface Found {
+  id: string;
+  name: string;
+  kind: 'weapon' | 'armor' | 'gear' | 'pack';
+  note: string;
+}
+
+const ALL: Found[] = [
+  ...SRD_CONTENT.weapons.map((w) => ({
+    id: w.id,
+    name: w.name,
+    kind: 'weapon' as const,
+    note: `${w.category} ${w.kind} weapon · ${w.damage} ${w.type}${w.properties.length ? ` · ${w.properties.join(', ')}` : ''}`,
+  })),
+  ...SRD_CONTENT.armor.map((a) => ({
+    id: a.id,
+    name: a.name,
+    kind: 'armor' as const,
+    note:
+      a.category === 'shield' ? `shield · +${a.base} AC` : `${a.category} armor · AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`,
+  })),
+  ...SRD_CONTENT.items.map((i) => ({
+    id: i.id,
+    name: i.name,
+    kind: i.contents ? ('pack' as const) : ('gear' as const),
+    note: i.contents ? `pack: ${i.contents.join(', ')}` : [i.cost, i.weightLb ? `${i.weightLb} lb` : ''].filter(Boolean).join(' · ') || 'gear',
+  })),
+].sort((a, b) => a.name.localeCompare(b.name));
+
+const KINDS = [
+  ['all', 'All'],
+  ['weapon', 'Weapons'],
+  ['armor', 'Armor'],
+  ['gear', 'Gear'],
+  ['pack', 'Packs'],
+] as const;
+
+export function ItemSearchModal({
+  name,
+  onAdd,
+  onClose,
+}: {
+  name: string;
+  /** Resolves to an error message, or null when added. */
+  onAdd(item: string, qty: number): Promise<string | null>;
+  onClose(): void;
+}) {
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<(typeof KINDS)[number][0]>('all');
+  const [picked, setPicked] = useState<Found | null>(null);
+  const [qty, setQty] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState<string[]>([]);
+  const found = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = ALL.filter((f) => (kind === 'all' || f.kind === kind) && words.every((w) => `${f.name} ${f.note}`.toLowerCase().includes(w)));
+    /* Names that match come before things that only mention it (a pack holding rope). */
+    const byName = (f: Found) => words.every((w) => f.name.toLowerCase().includes(w));
+    return [...hits.filter(byName), ...hits.filter((f) => !byName(f))];
+  }, [q, kind]);
+  const add = async () => {
+    if (!picked) return;
+    setBusy(true);
+    setError(null);
+    const err = await onAdd(picked.id, qty);
+    setBusy(false);
+    if (err) return setError(err);
+    /* Stays open, so several things can be added in a row. */
+    setAdded((a) => [...a, qty > 1 ? `${picked.name} ×${qty}` : picked.name]);
+    setPicked(null);
+    setQty(1);
+  };
+
+  return (
+    <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        className="hp-modal item-modal"
+        role="dialog"
+        aria-label={`Add an item: ${name}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        <h2>
+          Add an item <span>· {name}</span>
+        </h2>
+        <div className="item-search">
+          <input autoFocus placeholder="Search: rope, longsword, potion…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
+          <span className="seg" role="group" aria-label="Kind">
+            {KINDS.map(([k, label]) => (
+              <button type="button" key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+                {label}
+              </button>
+            ))}
+          </span>
+        </div>
+        <ul className="item-results" role="listbox" aria-label="Items found">
+          {found.slice(0, 200).map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={picked?.id === f.id}
+                className={picked?.id === f.id ? 'on' : ''}
+                onClick={() => setPicked(f)}
+                onDoubleClick={() => (setPicked(f), void onAdd(f.id, 1).then((err) => (err ? setError(err) : setAdded((a) => [...a, f.name]))))}
+              >
+                <b>{f.name}</b>
+                <small>{f.note}</small>
+              </button>
+            </li>
+          ))}
+          {found.length === 0 && <li className="cs-none">Nothing matches.</li>}
+        </ul>
+        {added.length > 0 && <p className="hp-hint">Added: {added.join(', ')}.</p>}
+        {error && <p className="error">{error}</p>}
+        <div className="hp-buttons">
+          <label className="item-qty">
+            How many{' '}
+            <input type="number" min={1} max={999} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(999, Math.floor(Number(e.target.value) || 1))))} />
+          </label>
+          <button type="button" onClick={onClose}>
+            {added.length ? 'Done' : 'Cancel'}
+          </button>
+          <button type="submit" className="primary" disabled={!picked || busy}>
+            {busy ? 'Adding…' : picked ? `Add ${picked.name}` : 'Add'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

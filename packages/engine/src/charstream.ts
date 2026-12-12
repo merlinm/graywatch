@@ -86,6 +86,13 @@ export type CharacterIntent =
   | { type: 'character.edit'; details?: Partial<CharacterBuild['details']>; equipped?: CharacterBuild['equipped'] }
   /** GM: grant the next level (milestone levelling). */
   | { type: 'character.grantLevel' }
+  /**
+   * Change what is carried after finalizing, by the owner or the GM: add
+   * from the content (weapons, armor, gear), remove, or equip (wear armor,
+   * carry the shield, have a weapon at hand) and unequip.
+   */
+  | { type: 'character.inventory'; op: 'add' | 'remove'; item: string; qty?: number }
+  | { type: 'character.inventory'; op: 'equip'; item: string; on: boolean }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
   | { type: 'character.prepare'; spells: string[] }
   /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
@@ -334,6 +341,19 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     out.equipped = {};
     if ('armor' in e) out.equipped.armor = e.armor === null ? null : id(e.armor);
     if (typeof e.shield === 'boolean') out.equipped.shield = e.shield;
+    if (Array.isArray(e.weapons)) {
+      if (e.weapons.length > 50) fail('invalid', 'too many weapons at hand');
+      out.equipped.weapons = [...new Set(e.weapons.map((v) => id(v) ?? fail('invalid', 'bad weapon')))];
+    }
+  }
+  if (Array.isArray(x.inventory)) {
+    if (x.inventory.length > 200) fail('invalid', 'too many kinds of item');
+    out.inventory = x.inventory.map((v) => {
+      const it = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+      const itemId = id(it.id) ?? fail('invalid', 'bad item');
+      const qty = Number.isInteger(it.qty) && (it.qty as number) >= 1 && (it.qty as number) <= 9999 ? (it.qty as number) : fail('invalid', 'bad item quantity');
+      return { id: itemId, qty };
+    });
   }
   if (Array.isArray(x.prepared)) {
     if (x.prepared.length > 60) fail('invalid', 'too many prepared spells');
@@ -499,6 +519,18 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }
+      case 'character.inventory': {
+        hand();
+        if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
+        const content = ctx.content ?? SRD_CONTENT;
+        /* Derived afresh: a sheet saved before items said what they were cannot tell weapons at hand. */
+        const now = deriveSheet(s.build, { rolled: s.rolled, levels: s.levels, content }).sheet;
+        const build = inventoryChange(s.build, now, intent, content);
+        const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, content });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
       case 'character.prepare': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
@@ -631,6 +663,66 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
   /* A long rest gives back hit points, every slot and use, and half the character's hit dice (at least one). */
   const hitDice = Math.min(sheet.level, live.hitDice + Math.max(1, Math.floor(sheet.level / 2)));
   emit({ type: 'character.rested', kind, hp: liveMaxHp(s), hitDice, slotsUsed: freshSlots(), usesSpent });
+}
+
+/** The build after one change to what is carried. */
+function inventoryChange(
+  built: CharacterBuild,
+  sheet: CharacterSheet,
+  i: Extract<CharacterIntent, { type: 'character.inventory' }>,
+  content: Content,
+): CharacterBuild {
+  const itemId = typeof i.item === 'string' ? i.item : '';
+  const weapon = content.weapons.find((w) => w.id === itemId);
+  const armor = content.armor.find((a) => a.id === itemId);
+  const name = weapon?.name ?? armor?.name ?? content.items.find((x) => x.id === itemId)?.name;
+  if (!name) fail('invalid', `unknown item "${itemId.slice(0, 80)}"`);
+  /* The first change after finalizing makes the starting equipment the inventory. */
+  const inventory = (built.inventory ?? sheet.items.map((x) => ({ id: x.id, qty: x.qty }))).map((x) => ({ ...x }));
+  const equipped = { ...built.equipped };
+  const held = sheet.items.find((x) => x.id === itemId);
+  const weaponsAtHand = () => equipped.weapons ?? sheet.items.filter((x) => x.kind === 'weapon' && x.equipped).map((x) => x.id);
+  switch (i.op) {
+    case 'add': {
+      const qty = i.qty ?? 1;
+      if (!Number.isInteger(qty) || qty < 1 || qty > 999) fail('invalid', 'add 1 to 999 at a time');
+      const at = inventory.find((x) => x.id === itemId);
+      if (at) at.qty = Math.min(9999, at.qty + qty);
+      else if (inventory.length >= 200) fail('invalid', 'too many kinds of item');
+      else inventory.push({ id: itemId, qty });
+      break;
+    }
+    case 'remove': {
+      const at = inventory.find((x) => x.id === itemId);
+      if (!at) fail('invalid', `${sheet.name} has no ${name}`);
+      const qty = i.qty ?? at!.qty;
+      if (!Number.isInteger(qty) || qty < 1 || qty > at!.qty) fail('invalid', `remove 1 to ${at!.qty}`);
+      at!.qty -= qty;
+      if (at!.qty === 0) {
+        inventory.splice(inventory.indexOf(at!), 1);
+        /* Gone, so no longer worn or at hand. */
+        if (equipped.armor === itemId) equipped.armor = null;
+        if (weapon) equipped.weapons = weaponsAtHand().filter((w) => w !== itemId);
+      }
+      break;
+    }
+    case 'equip': {
+      if (!held) fail('invalid', `${sheet.name} has no ${name}`);
+      if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+      if (weapon) {
+        const now = weaponsAtHand().filter((w) => w !== itemId);
+        equipped.weapons = i.on ? [...now, itemId] : now;
+      } else if (armor?.category === 'shield') equipped.shield = i.on;
+      else if (armor) {
+        if (i.on) equipped.armor = itemId;
+        else if (held!.equipped || equipped.armor === itemId) equipped.armor = null;
+      } else fail('invalid', `${name} is not worn or wielded`);
+      break;
+    }
+    default:
+      fail('invalid', 'op is add, remove or equip');
+  }
+  return { ...built, inventory, equipped };
 }
 
 /** The events for a change of hit points by hand. */

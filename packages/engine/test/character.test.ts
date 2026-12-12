@@ -509,6 +509,51 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('changes what is carried after finalizing: add, remove, equip and unequip', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const sheet = () => c.s.sheet!;
+    const item = (id: string) => sheet().items.find((x) => x.id === `srd51:${id}`);
+    const attacks = () => sheet().attacks.map((a) => a.id);
+    expect(item('weapon:battleaxe')).toMatchObject({ kind: 'weapon', equipped: true });
+    expect(item('armor:chain-mail')).toMatchObject({ kind: 'armor', equipped: true });
+    expect(item('armor:shield')).toMatchObject({ kind: 'shield', equipped: true });
+    expect(item('item:holy-symbol')).toMatchObject({ kind: 'gear', equipped: false });
+    expect(sheet().ac.value).toBe(19);
+
+    c.do({ type: 'character.inventory', op: 'remove', item: 'srd51:weapon:handaxe', qty: 1 });
+    expect(item('weapon:handaxe')!.qty).toBe(1);
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:battleaxe', on: false });
+    expect(item('weapon:battleaxe')!.equipped).toBe(false);
+    expect(attacks().some((a) => a.startsWith('battleaxe'))).toBe(false);
+    expect(attacks().some((a) => a.startsWith('handaxe'))).toBe(true);
+    /* A weapon added once some are put away is not at hand until equipped. */
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:longsword' });
+    expect(item('weapon:longsword')).toMatchObject({ qty: 1, equipped: false });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:longsword', on: true });
+    expect(attacks().some((a) => a.startsWith('longsword'))).toBe(true);
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:item:rope-hempen-50-feet', qty: 2 });
+    expect(item('item:rope-hempen-50-feet')).toMatchObject({ name: 'Rope, hempen (50 feet)', qty: 2 });
+
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: false });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:chain-mail', on: false });
+    expect(sheet().ac.value).toBe(11);
+    expect(sheet().attacks.some((a) => a.id === 'longsword-2h')).toBe(true);
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:chain-mail', on: true });
+    expect(sheet().ac.value).toBe(17);
+    c.do({ type: 'character.inventory', op: 'remove', item: 'srd51:armor:chain-mail' });
+    expect(item('armor:chain-mail')).toBeUndefined();
+    expect(sheet().ac.value).toBe(11);
+
+    expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:item:rope-hempen-50-feet', on: true })).toMatch(/is not worn or wielded/);
+    expect(c.do({ type: 'character.inventory', op: 'add', item: 'srd51:item:vorpal-anything' })).toMatch(/unknown item/);
+    expect(c.do({ type: 'character.inventory', op: 'remove', item: 'srd51:weapon:handaxe', qty: 2 })).toMatch(/remove 1 to 1/);
+    expect(c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:dagger' }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
   it('sanitizes drafts sent by clients', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'X' });
