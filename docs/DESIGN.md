@@ -765,9 +765,22 @@ Settled with the project owner (2026-12-11); colours come later.
   squares on the long side, at most 80), uploads the picture and opens the
   map as open floor (`POST /intents` with target `{campaignId, newScene}`
   and `scene.open`). Each map's picture can be changed or removed there.
-  The map screen has no picture controls; its header has a **map
-  switcher** (always shown, next to "Map") listing the campaign's maps,
-  with a last entry that goes to the campaign page to add or manage maps.
+  The map screen has no picture controls; the GM's header has a **map
+  switcher** listing the campaign's maps (the players' one marked), with a
+  last entry that goes to the campaign page to add or manage maps.
+- **Players are on one map: the campaign's current map**
+  (`gw.campaign.current_scene_id`; with none picked, the first map). The
+  GM picks it with **Move players here**, on the campaign page or in the
+  map screen's header (`POST /campaigns/:id/current {sceneId}`, through
+  `gw.campaign_current_set`). Players see no maps list and no switcher:
+  the campaign page and the home page offer **Enter the campaign**, and the
+  map screen shows the map's name. The server holds to it: players' campaign
+  and home views list only the current map, and reading, watching or
+  sending intents to any other map is refused (`forbidden`). When the GM
+  moves the players, the function's NOTIFY reaches every open page of the
+  campaign (`{op: 'current'}`); players' pages follow, and their watch of
+  the old map ends. Moving the players does not move their tokens: the GM
+  places the characters on the new map.
 - **The map's picture belongs to the scene** (`scene.background`, GM
   only): a campaign picture (`c<n>`, uploaded at its own shape and shrunk
   only past 4096 px) or shipped art, stretched over the map's extent.

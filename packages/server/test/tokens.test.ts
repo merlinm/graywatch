@@ -118,8 +118,10 @@ describe('maps added to a campaign', () => {
 
     const scene = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
     expect([scene.scene.background, scene.map.width, scene.map.height]).toEqual([art, 60, 40]);
-    const listed = (await alice.call('GET', '/api/campaigns/1')).body.scenes.find((s: { sceneId: number }) => s.sceneId === sceneId);
+    const listed = (await gm.call('GET', '/api/campaigns/1')).body.scenes.find((s: { sceneId: number }) => s.sceneId === sceneId);
     expect(listed).toMatchObject({ name: 'Old Mill', background: art, widthFt: 60, heightFt: 40 });
+    /* Players see only the map they are on, until the GM moves them. */
+    expect((await alice.call('GET', '/api/campaigns/1')).body.scenes.some((s: { sceneId: number }) => s.sceneId === sceneId)).toBe(false);
 
     const refused = await intent(alice, { campaignId: 1, newScene: true }, { ...open, name: 'Mine' });
     expect(refused.body).toMatchObject({ ok: false, code: 'forbidden' });

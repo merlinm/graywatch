@@ -173,6 +173,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return role;
   }
 
+  /* Players see only the map the GM has put them on; the GM sees every map. */
+  async function requireSceneAccess(accountId: number, campaignId: number, sceneId: number) {
+    const role = await requireMember(accountId, campaignId);
+    if (role !== 'gm') {
+      const r = await pool.query<{ current: number | null }>('SELECT gw.campaign_current($1) AS current', [campaignId]);
+      if (r.rows[0]?.current !== sceneId) throw new HttpError(403, 'forbidden', 'the GM has not opened this map to players');
+    }
+    return role;
+  }
+
   async function signIn(res: http.ServerResponse, accountId: number) {
     const token = randomBytes(32).toString('base64url');
     await openSession(pool, accountId, hashToken(token));
@@ -276,12 +286,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
         const r = await submitCharacterIntent(pool, { ...actor, characterId: posInt(target.characterId, 'characterId'), intent: intent as CharacterIntent });
         return send(res, 200, r);
       }
-      const r = await submitSceneIntent(pool, {
-        ...actor,
-        campaignId: posInt(target.campaignId, 'campaignId'),
-        sceneId: posInt(target.sceneId, 'sceneId'),
-        intent: intent as SceneIntent,
-      });
+      const campaignId = posInt(target.campaignId, 'campaignId');
+      const sceneId = posInt(target.sceneId, 'sceneId');
+      await requireSceneAccess(accountId, campaignId, sceneId);
+      const r = await submitSceneIntent(pool, { ...actor, campaignId, sceneId, intent: intent as SceneIntent });
       return send(res, 200, r);
     }
 
@@ -313,6 +321,14 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (!v) throw new HttpError(404, 'not_found', 'no such campaign');
         return send(res, 200, v);
       }
+      /* The GM moves the players to another map: theirs is the only one they see. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'current') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM moves the players');
+        const sceneId = posInt((await readJson(req)).sceneId, 'sceneId');
+        const r = await pool.query<{ ok: boolean }>('SELECT gw.campaign_current_set($1, $2) AS ok', [campaignId, sceneId]);
+        if (!r.rows[0]?.ok) throw new HttpError(404, 'not_found', 'no such map in this campaign');
+        return send(res, 200, { currentSceneId: sceneId });
+      }
       /* The GM turns the invite link on (a fresh code each time) or off. */
       if (method === 'POST' && path.length === 3 && path[2] === 'invite') {
         if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM manages invites');
@@ -339,7 +355,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (method === 'GET' && path[0] === 'scenes' && (path.length === 3 || (path.length === 4 && path[3] === 'events'))) {
       const campaignId = posInt(path[1], 'campaign');
       const sceneId = posInt(path[2], 'scene');
-      const role = await requireMember(accountId, campaignId);
+      const role = await requireSceneAccess(accountId, campaignId, sceneId);
       const view = await sceneView(pool, campaignId, sceneId);
       if (!view) throw new HttpError(404, 'not_found', 'no such scene');
       const gm = role === 'gm';
@@ -427,7 +443,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (m.op === 'watch') {
       const campaignId = posInt(m.campaignId, 'campaignId');
       const sceneId = posInt(m.sceneId, 'sceneId');
-      w.scenes.set(`${campaignId}.${sceneId}`, await requireMember(w.accountId, campaignId));
+      w.scenes.set(`${campaignId}.${sceneId}`, await requireSceneAccess(w.accountId, campaignId, sceneId));
       w.ws.send(JSON.stringify({ op: 'watching', campaignId, sceneId }));
     } else if (m.op === 'unwatch') {
       w.scenes.delete(`${m.campaignId}.${m.sceneId}`);
@@ -457,7 +473,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
     listener = await pool.connect();
     listener.on('notification', (n) => {
       if (n.channel !== EVENTS_CHANNEL || !n.payload) return;
-      forward(JSON.parse(n.payload)).catch((err) => console.error('forwarding events', err));
+      const p = JSON.parse(n.payload);
+      if (p.op === 'current') return moved(p);
+      forward(p).catch((err) => console.error('forwarding events', err));
     });
     listener.on('error', (err) => {
       console.error('event listener', err);
@@ -468,6 +486,22 @@ export function createGateway(opts: GatewayOptions): Gateway {
     await listener.query(`LISTEN ${EVENTS_CHANNEL}`);
   };
   const ready = listen();
+
+  /*
+   * The GM moved the players to another map: every page open on the
+   * campaign hears of it, and players' pages follow. A player watching a map
+   * that is no longer theirs stops getting its events.
+   */
+  function moved(p: { campaignId: number; sceneId: number }) {
+    const prefix = `${p.campaignId}.`;
+    const msg = JSON.stringify({ op: 'current', campaignId: p.campaignId, sceneId: p.sceneId });
+    for (const w of watchers) {
+      const keys = [...w.scenes.keys()].filter((k) => k.startsWith(prefix));
+      if (!keys.length) continue;
+      for (const k of keys) if (w.scenes.get(k) !== 'gm' && k !== `${prefix}${p.sceneId}`) w.scenes.delete(k);
+      if (w.ws.readyState === WebSocket.OPEN) w.ws.send(msg);
+    }
+  }
 
   async function forward(n: { stream: 'scene' | 'character'; streamId: string; fromSeq: number; toSeq: number }) {
     if (!watchers.size) return;

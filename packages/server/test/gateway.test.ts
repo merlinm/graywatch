@@ -314,4 +314,46 @@ describe('gateway', () => {
     expect((await host.call('POST', `/api/campaigns/${campaignId}/invite`, { on: false })).body).toEqual({ inviteCode: null });
     expect((await outsider.call('POST', `/api/invites/${inviteCode}`)).status).toBe(404);
   });
+  it('shows players only the map the GM has put them on, and moves them with it', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const gs = (await gm.call('POST', '/api/sessions')).body;
+    const made = (
+      await gm.call('POST', '/api/intents', {
+        sessionId: gs.sessionId,
+        intentNo: 1,
+        target: { campaignId: 1, newScene: true },
+        intent: { type: 'scene.open', name: 'The lower vault', widthFt: 40, heightFt: 30 },
+      })
+    ).body;
+    const vault = made.sceneId as number;
+    /* With no map picked, the first is current. Players see only it. */
+    expect((await gm.call('GET', '/api/campaigns/1')).body.scenes.length).toBeGreaterThan(1);
+    const theirs = (await alice.call('GET', '/api/campaigns/1')).body;
+    expect(theirs.currentSceneId).toBe(1);
+    expect(theirs.scenes.map((s: { sceneId: number }) => s.sceneId)).toEqual([1]);
+    expect((await alice.call('GET', '/api/me')).body.campaigns[0].scenes.map((s: { sceneId: number }) => s.sceneId)).toEqual([1]);
+    expect((await alice.call('GET', `/api/scenes/1/${vault}`)).status).toBe(403);
+    expect((await gm.call('GET', `/api/scenes/1/${vault}`)).status).toBe(200);
+    expect((await alice.call('POST', '/api/campaigns/1/current', { sceneId: vault })).status).toBe(403);
+    expect((await gm.call('POST', '/api/campaigns/1/current', { sceneId: 999 })).status).toBe(404);
+
+    /* The GM moves the players: open pages hear of it, and the old map closes to them. */
+    const a = await alice.socket();
+    a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    await a.next('watching');
+    expect((await gm.call('POST', '/api/campaigns/1/current', { sceneId: vault })).body).toEqual({ currentSceneId: vault });
+    expect(await a.next('current')).toEqual({ op: 'current', campaignId: 1, sceneId: vault });
+    expect((await alice.call('GET', `/api/scenes/1/${vault}`)).status).toBe(200);
+    expect((await alice.call('GET', '/api/scenes/1/1')).status).toBe(403);
+    const as = (await alice.call('POST', '/api/sessions')).body;
+    const roll = { sessionId: as.sessionId, intentNo: 1, target: { campaignId: 1, sceneId: 1 }, intent: { type: 'roll', dice: '1d20' } };
+    expect((await alice.call('POST', '/api/intents', roll)).status).toBe(403);
+    a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    expect((await a.next('error')).message).toMatch(/not opened this map/);
+    a.ws.close();
+    await gm.call('POST', '/api/campaigns/1/current', { sceneId: 1 });
+  });
 });

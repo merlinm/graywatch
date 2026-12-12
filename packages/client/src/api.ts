@@ -36,6 +36,9 @@ export interface Me {
     name: string;
     role: 'gm' | 'player';
     clock: number;
+    /** The map the players are on (the GM picks it), or null with no maps. */
+    currentSceneId: number | null;
+    /** Every map for the GM; for a player, only the current one. */
     scenes: { sceneId: number; name: string; status: string; mode: string }[];
   }[];
   characters: {
@@ -104,6 +107,9 @@ export interface CampaignView {
     warnings: string[];
     levelsGranted: number;
   }[];
+  /** The map the players are on (the GM picks it), or null with no maps. */
+  currentSceneId: number | null;
+  /** Every map for the GM; for a player, only the current one. */
   scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
 }
 

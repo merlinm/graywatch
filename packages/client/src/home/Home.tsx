@@ -110,7 +110,8 @@ export function Home({ me }: { me: Me }) {
           {me.campaigns.length === 0 && !making && <p className="muted">You are in no campaigns yet. A GM can send you an invite link, or start your own.</p>}
           <ul className="cards">
             {me.campaigns.map((c) => {
-              const live = c.scenes.find((s) => s.status === 'open') ?? c.scenes[0];
+              /* The map the players are on; players are only ever sent there. */
+              const live = c.scenes.find((s) => s.sceneId === c.currentSceneId) ?? c.scenes[0];
               return (
                 <li key={c.campaignId} className="card">
                   <div className="section-head">
@@ -122,7 +123,7 @@ export function Home({ me }: { me: Me }) {
                   <div className="row-actions">
                     {live && (
                       <a className="button primary" href={`#/scene/${c.campaignId}/${live.sceneId}`}>
-                        Enter {live.name}
+                        {c.role === 'gm' ? `Enter ${live.name}` : 'Enter the campaign'}
                       </a>
                     )}
                     <a href={`#/campaign/${c.campaignId}`}>Campaign page</a>

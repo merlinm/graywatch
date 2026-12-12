@@ -24,7 +24,7 @@ import {
   type World,
 } from '@graywatch/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
+import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
@@ -107,11 +107,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The campaign's maps, for the switcher. */
   const [maps, setMaps] = useState<CampaignView['scenes']>([]);
   const [campaignName, setCampaignName] = useState('Campaign');
+  /* The map the players are on: the GM picks it, and players see only that one. */
+  const [playersAt, setPlayersAt] = useState<number | null>(null);
+  const gmRef = useRef(false);
   useEffect(() => {
     api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
       (c) => {
         setMaps(c.scenes);
         setCampaignName(c.name);
+        setPlayersAt(c.currentSceneId);
       },
       () => undefined,
     );
@@ -148,6 +152,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     try {
       setView(await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`));
     } catch (err) {
+      /* A player on a map that is not theirs (an old link, or the GM moved them): go to the one that is. */
+      if (err instanceof ApiError && err.code === 'forbidden') {
+        const c = await api<CampaignView>('GET', `/campaigns/${campaignId}`).catch(() => null);
+        if (c?.currentSceneId && c.currentSceneId !== sceneId) {
+          location.replace(`#/scene/${campaignId}/${c.currentSceneId}`);
+          return;
+        }
+      }
       setError((err as Error).message);
     }
   }, [campaignId, sceneId]);
@@ -167,6 +179,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       },
       reconnect: later,
       mark: (m) => setMarks((ms) => [...ms.filter((x) => Date.now() - x.at < 3000), m]),
+      current: (to) => {
+        setPlayersAt(to);
+        if (!gmRef.current && to !== sceneId) location.hash = `#/scene/${campaignId}/${to}`;
+      },
     });
     return () => feed.current?.close();
   }, [campaignId, sceneId, reload, addLog]);
@@ -181,6 +197,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const board = useMemo(() => (view?.map ? boardOf({ scene: view.scene, characters: view.characters, map: view.map }) : null), [view]);
   boardRef.current = board;
   const gm = view?.role === 'gm';
+  gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
   const scene = view?.scene;
@@ -631,24 +648,46 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           <a href={`#/campaign/${campaignId}`}>{campaignName}</a>
           <i aria-hidden="true">›</i>
         </nav>
-        <label className="map-switch">
-          <select
-            aria-label="Switch map"
-            value={sceneId}
-            onChange={(e) => {
-              const v = e.currentTarget.value;
-              location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
-            }}
-          >
-            {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
-              <option key={m.sceneId} value={m.sceneId}>
-                {m.name}
-                {m.mode === 'combat' ? ' (in combat)' : ''}
-              </option>
-            ))}
-            <option value="all">{gm ? 'Add or manage maps…' : 'All maps…'}</option>
-          </select>
-        </label>
+        {/* Only the GM switches maps; players are on the one the GM puts them on. */}
+        {gm ? (
+          <>
+            <label className="map-switch">
+              <select
+                aria-label="Switch map"
+                value={sceneId}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
+                }}
+              >
+                {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
+                  <option key={m.sceneId} value={m.sceneId}>
+                    {m.name}
+                    {m.mode === 'combat' ? ' (in combat)' : ''}
+                    {m.sceneId === playersAt ? ' · players here' : ''}
+                  </option>
+                ))}
+                <option value="all">Add or manage maps…</option>
+              </select>
+            </label>
+            {playersAt !== null && playersAt !== sceneId && (
+              <button
+                className="players-here"
+                title="Players see only the map they are on"
+                onClick={() =>
+                  void api('POST', `/campaigns/${campaignId}/current`, { sceneId }).then(
+                    () => setPlayersAt(sceneId),
+                    (err) => setError((err as Error).message),
+                  )
+                }
+              >
+                Move players here
+              </button>
+            )}
+          </>
+        ) : (
+          <span className="map-name">{scene.name}</span>
+        )}
         <span className="muted">{combat ? `Combat · round ${combat.round}` : 'Exploring'}</span>
         {gm ? (
           <span className="scene-controls" role="toolbar" aria-label="Scene controls">

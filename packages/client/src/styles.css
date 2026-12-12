@@ -109,6 +109,19 @@ button.link {
   font-weight: 600;
   max-width: 18em;
 }
+.players-tag {
+  margin-left: 8px;
+}
+/* A player's map: its name, not a switcher. */
+.topbar .map-name {
+  font-weight: 600;
+  color: var(--gilt-light);
+  letter-spacing: 0.02em;
+}
+.topbar .players-here {
+  padding: 3px 10px;
+  font-size: 0.9em;
+}
 .scene-controls {
   display: flex;
   align-items: center;

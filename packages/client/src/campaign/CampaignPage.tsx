@@ -108,12 +108,38 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       if (!r.ok) throw new Error(r.message);
       await reload();
     });
+  /* Players see only the map they are on: the GM picks it. */
+  const movePlayers = (s: Scene) =>
+    run(async () => {
+      await api('POST', `/campaigns/${campaignId}/current`, { sceneId: s.sceneId });
+      await reload();
+    });
+
+  /* A player does not choose a map: they enter the campaign, on the map the GM has put them on. */
+  if (!gm) {
+    const at = view.scenes.find((s) => s.sceneId === view.currentSceneId);
+    return (
+      <section className="card enter-campaign">
+        <h3>Play</h3>
+        {at ? (
+          <>
+            <a className="button primary" href={`#/scene/${campaignId}/${at.sceneId}`}>
+              Enter the campaign
+            </a>
+            <p className="muted small">The GM chooses the map you play on.</p>
+          </>
+        ) : (
+          <p className="muted">The GM has no map ready yet.</p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="card">
       <h3>Maps</h3>
       {view.scenes.length === 0 ? (
-        <p className="muted">{gm ? 'No maps yet. Add one below.' : 'No maps yet.'}</p>
+        <p className="muted">No maps yet. Add one below.</p>
       ) : (
         <ul className="plain map-list">
           {view.scenes.map((s) => (
@@ -125,6 +151,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                 <a href={`#/scene/${campaignId}/${s.sceneId}`}>
                   <b>{s.name}</b>
                 </a>
+                {s.sceneId === view.currentSceneId && <span className="tag players-tag">Players here</span>}
                 <div className="muted small">
                   {s.widthFt / 5} × {s.heightFt / 5} squares · {s.mode === 'combat' ? 'in combat' : s.status}
                 </div>
@@ -136,6 +163,11 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                     {s.background && (
                       <button className="link" disabled={busy} onClick={() => removePicture(s)}>
                         Remove picture
+                      </button>
+                    )}
+                    {s.sceneId !== view.currentSceneId && (
+                      <button disabled={busy} title="Players see only the map they are on" onClick={() => movePlayers(s)}>
+                        Move players here
                       </button>
                     )}
                   </div>
