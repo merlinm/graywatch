@@ -36,7 +36,7 @@ import { SpellLibrary } from './SpellLibrary';
 import { Board, hpBand, shapeAt, shapeSize, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
-import { Brand } from '../nav';
+import { Brand, LibraryMenu } from '../nav';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
 import { effectiveMode, loadMapView, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
@@ -898,6 +898,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </>
         )}
         <span className="spacer" />
+        <LibraryMenu me={me} newTab />
         <span className="muted">
           {me.displayName}
           {gm ? ' · GM' : ''}

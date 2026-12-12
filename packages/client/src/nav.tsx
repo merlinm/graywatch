@@ -4,6 +4,7 @@
  * who is signed in.
  */
 
+import { useEffect, useRef } from 'react';
 import type { Me } from './api';
 
 export interface Crumb {
@@ -23,6 +24,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
     const name = me.characters.find((c) => c.characterId === Number(character[1]))?.name || 'Character';
     return character[2] ? [{ label: name, href: `#/character/${character[1]}` }, { label: 'Character sheet' }] : [{ label: name }];
   }
+  if (hash === '#/spells') return [{ label: 'Spell library' }];
   if (/^#\/invite\//.test(hash)) return [{ label: 'Invitation' }];
   return [];
 }
@@ -39,6 +41,42 @@ export function Brand() {
   );
 }
 
+/**
+ * The Library menu: the spell library for everyone, and the token library
+ * of each campaign the account runs (GMs only: its stat blocks would spoil
+ * the monsters for players). `newTab`: open them beside the page (from the
+ * map, so the table stays where it is).
+ */
+export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }) {
+  const box = useRef<HTMLDetailsElement>(null);
+  /* Close on a click elsewhere, or once a link is followed. */
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (box.current?.open && !box.current.contains(e.target as Node)) box.current.open = false;
+    };
+    addEventListener('pointerdown', onDown, true);
+    return () => removeEventListener('pointerdown', onDown, true);
+  }, []);
+  const runs = me.campaigns.filter((c) => c.role === 'gm');
+  const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
+  const close = () => box.current && (box.current.open = false);
+  return (
+    <details ref={box} className="nav-menu">
+      <summary>Library</summary>
+      <div className="nav-menu-list" role="menu">
+        <a role="menuitem" href="#/spells" onClick={close} {...target}>
+          Spells
+        </a>
+        {runs.map((c) => (
+          <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
+            Tokens{runs.length > 1 ? <small> · {c.name}</small> : null}
+          </a>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onSignOut(): void }) {
   return (
     <header className="topnav">
@@ -52,6 +90,7 @@ export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onS
           </span>
         ))}
       </nav>
+      <LibraryMenu me={me} />
       <span className="who">{me.displayName}</span>
       <button className="link signout" onClick={onSignOut}>
         Sign out

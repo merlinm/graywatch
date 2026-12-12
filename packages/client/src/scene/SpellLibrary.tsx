@@ -1,7 +1,7 @@
 /*
  * Every spell there is, to look up at the table: search by name or words in
  * its description, narrow by level, class and how it is played, open one to
- * read it whole, and post it to the chat.
+ * read it whole, and (at a table) post it to the chat.
  */
 
 import { playable, SPELL_LIST, type SpellEntry } from '@graywatch/engine';
@@ -89,7 +89,7 @@ export function SpellLibrary({ onShare }: { onShare?: (spellId: string) => void 
                       <b>{s.name}</b>
                       <span className="sl-kind">{spellKind(s)}</span>
                     </button>
-                    <ShareSpell spell={s} onShare={onShare && (() => onShare(s.id))} />
+                    {onShare && <ShareSpell spell={s} onShare={() => onShare(s.id)} />}
                   </div>
                   {isOpen ? (
                     <div className="sl-body">

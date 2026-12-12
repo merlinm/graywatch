@@ -5040,3 +5040,67 @@ table.pointbuy .stepper button {
   min-width: 2.2ch;
   text-align: right;
 }
+
+/* The Library menu in the top bar and the map's bar. */
+.topnav .nav-menu {
+  margin-left: auto;
+}
+.topnav .nav-menu + .who {
+  margin-left: 0;
+}
+.nav-menu {
+  position: relative;
+}
+.nav-menu summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--gilt);
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.nav-menu summary::-webkit-details-marker {
+  display: none;
+}
+.nav-menu summary::after {
+  content: ' ▾';
+  font-size: 0.8em;
+}
+.nav-menu summary:hover,
+.nav-menu[open] summary {
+  color: var(--gilt-light);
+  background: rgba(255, 220, 150, 0.08);
+}
+.nav-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  background: #fffdf8;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.topnav .nav-menu-list a,
+.topbar .nav-menu-list a {
+  padding: 6px 14px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.topnav .nav-menu-list a:hover,
+.topbar .nav-menu-list a:hover {
+  background: #efe7d6;
+  color: var(--ink);
+  text-decoration: none;
+}
+.nav-menu-list small {
+  color: var(--ink-soft);
+}
+.spells-page .card {
+  padding: 14px 18px;
+}
