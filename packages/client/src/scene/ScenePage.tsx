@@ -6,6 +6,7 @@
  */
 
 import {
+  isAlive,
   lightCells,
   viewCells,
   LIGHTS,
@@ -562,7 +563,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const spellList =
     action?.kind === 'cast' && castSpell && actor && world && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')
       ? Object.values(board.creatures).filter(
-          (t) => t.hp > 0 && !spellOptions(world, me_, actor, { creature: t }).find((o) => o.label === castSpell.name)?.reason,
+          (t) => isAlive(t) && !spellOptions(world, me_, actor, { creature: t }).find((o) => o.label === castSpell.name)?.reason,
         )
       : [];
   const candidates = action?.kind === 'attack' ? attackList.map((x) => x.target.id) : spellList.map((t) => t.id);

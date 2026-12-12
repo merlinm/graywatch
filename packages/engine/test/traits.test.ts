@@ -146,6 +146,18 @@ describe('spells', () => {
     expect(ev(r, 'hp.healed')).toMatchObject({ amount: 6 + 3 });
   });
 
+  it('Cure Wounds reaches a dying ally next to the caster, and not one across the room', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CLERIC });
+    t.hero('ana', 2, 1, { hp: 0, conditions: ['unconscious', 'prone'] });
+    t.hero('bo', 8, 1, { hp: 3 });
+    expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'cure-wounds', targets: ['bo'] }, cleric)).toBe('out_of_range');
+    const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'cure-wounds', targets: ['ana'] }, [4], cleric);
+    expect(ev(r, 'hp.healed')).toMatchObject({ amount: 4 });
+    expect(t.c('ana').hp).toBe(4);
+    expect(t.c('ana').conditions).not.toContain('unconscious');
+  });
+
   it('Fey Ancestry: magic cannot put them to sleep', () => {
     const t = new Table();
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });
