@@ -116,6 +116,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The campaign's maps, for the switcher. */
   const [maps, setMaps] = useState<CampaignView['scenes']>([]);
   const [campaignName, setCampaignName] = useState('Campaign');
+  /* The campaign's characters, for the GM's Players list. */
+  const [players, setPlayers] = useState<CampaignView['characters']>([]);
+  const loadPlayers = useCallback(
+    () =>
+      api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
+        (c) => setPlayers(c.characters),
+        () => undefined,
+      ),
+    [campaignId],
+  );
   /* The map the players are on: the GM picks it, and players see only that one. */
   const [playersAt, setPlayersAt] = useState<number | null>(null);
   const gmRef = useRef(false);
@@ -124,6 +134,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       (c) => {
         setMaps(c.scenes);
         setCampaignName(c.name);
+        setPlayers(c.characters);
         setPlayersAt(c.currentSceneId);
       },
       () => undefined,
@@ -380,8 +391,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const place = (stats: MonsterInit, art: string | null, p: Cell, hidden: boolean, side?: string) =>
     submit({ type: 'token.place', monster: stats, pos: snap(p, stats.sizeFt), hidden, art, ...(side ? { side } : {}) });
   const dropToken = (key: string, p: Cell) => {
-    const e = libraryEntry(key);
     setDragging(null);
+    /* A campaign character from the Players list: placed as itself, then the list learns where it is. */
+    if (key.startsWith('character:')) {
+      void submit({ type: 'token.place', characterId: key.slice(10), pos: snap(p, 5), hidden: placeHidden }).then(() => loadPlayers());
+      return;
+    }
+    const e = libraryEntry(key);
     if (e) void place(e.stats, e.art, p, placeHidden);
   };
   /* Picture for a token on the map: uploaded into the campaign, then set on it (or on all like it). */
@@ -820,7 +836,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   <button role="tab" aria-selected={gmTab === 'encounter'} className={gmTab === 'encounter' ? 'on' : ''} onClick={() => setGmTab('encounter')}>
                     Encounter
                   </button>
-                  <button role="tab" aria-selected={gmTab === 'tokens'} className={gmTab === 'tokens' ? 'on' : ''} onClick={() => setGmTab('tokens')}>
+                  <button
+                    role="tab"
+                    aria-selected={gmTab === 'tokens'}
+                    className={gmTab === 'tokens' ? 'on' : ''}
+                    onClick={() => {
+                      setGmTab('tokens');
+                      void loadPlayers();
+                    }}
+                  >
                     Tokens
                   </button>
                   <button role="tab" aria-selected={gmTab === 'sheet'} className={gmTab === 'sheet' ? 'on' : ''} onClick={() => setGmTab('sheet')}>
@@ -829,7 +853,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </div>
                 <div className="panel-scroll">
                   {gmTab === 'tokens' ? (
-                    <Tokens hidden={placeHidden} onHidden={setPlaceHidden} onDrag={setDragging} />
+                    <Tokens
+                      hidden={placeHidden}
+                      onHidden={setPlaceHidden}
+                      onDrag={setDragging}
+                      campaignId={campaignId}
+                      sceneKey={`${campaignId}.${sceneId}`}
+                      /* Who is here comes from the map itself; the campaign says where the rest are. */
+                      players={players.map((c) => ({
+                        ...c,
+                        onScene: scene?.tokens[String(c.characterId)]
+                          ? `${campaignId}.${sceneId}`
+                          : c.onScene === `${campaignId}.${sceneId}`
+                            ? null
+                            : c.onScene,
+                      }))}
+                      mapName={(k) => maps.find((m) => `${campaignId}.${m.sceneId}` === k)?.name ?? 'another map'}
+                    />
                   ) : gmTab === 'encounter' ? (
                     <Encounter
                       scene={scene}

@@ -286,6 +286,10 @@ export interface CampaignView {
     /** Campaign rules the character did not fit when it asked to join. */
     warnings: string[];
     levelsGranted: number;
+    /** The scene the character's token is on ("<campaign>.<scene>"), or null. */
+    onScene: string | null;
+    /** Its picture: p<n> or builtin/<file>, or null. */
+    portrait: string | null;
   }[];
   /** The map the players are on (the GM picks it), or null with no maps. */
   currentSceneId: number | null;
@@ -363,6 +367,8 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
       maxHp: x.max_hp,
       warnings: x.warnings,
       levelsGranted: x.state?.levelsGranted ?? 0,
+      onScene: x.state?.sceneId ?? null,
+      portrait: x.state?.portrait ?? null,
     })),
     currentSceneId: c.current,
     scenes: scenes

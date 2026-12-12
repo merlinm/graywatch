@@ -106,6 +106,10 @@ export interface CampaignView {
     maxHp: number | null;
     warnings: string[];
     levelsGranted: number;
+    /** The scene the character's token is on ("<campaign>.<scene>"), or null. */
+    onScene: string | null;
+    /** Its picture: p<n> or builtin/<file>, or null. */
+    portrait: string | null;
   }[];
   /** The map the players are on (the GM picks it), or null with no maps. */
   currentSceneId: number | null;

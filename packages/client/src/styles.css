@@ -4336,3 +4336,32 @@ table.pointbuy .stepper button {
 .feat-card .fc-tags .source-tag {
   margin: 0;
 }
+
+/* The GM's Tokens tab: Players and NPCs */
+.tokens > .subtabs {
+  margin-bottom: 6px;
+}
+.tokens .token-item.player .token-thumb {
+  background: #2f5a8a;
+}
+.tokens .token-item.placed {
+  cursor: default;
+  opacity: 0.6;
+}
+.tokens .token-item.placed:hover {
+  background: none;
+}
+.tokens .token-where {
+  margin-left: auto;
+  flex: none;
+  font-size: 10px;
+  font-variant: small-caps;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid #c4a060;
+  color: #7a5a20;
+}
+.tokens .token-where.here {
+  color: #2f5a2a;
+  border-color: #7fa070;
+}
