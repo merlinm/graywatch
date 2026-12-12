@@ -1971,8 +1971,6 @@ button.token-row .row-sub {
   min-height: 0;
   overflow: auto;
   padding: 2px 16px 14px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(138, 106, 42, 0.6) transparent;
 }
 .cs-body h3 {
   margin: 12px 0 4px;
@@ -2102,8 +2100,6 @@ button.token-row .row-sub {
   flex: 1;
   overflow: auto;
   padding-top: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(138, 106, 42, 0.6) transparent;
 }
 .cs-sp-prof .cs-profs {
   margin: 0;
@@ -3171,4 +3167,49 @@ div.row.gm .row-num {
 .item-modal > *:not(.item-results),
 .prep-modal > *:not(.prep-list) {
   flex: none;
+}
+
+/*
+ * Scrollbars: a gilt thumb, a faint parchment track inside panels and
+ * dialogs, a dark leather track for the page itself. Chrome and Safari take
+ * the ::-webkit-scrollbar rules (and would ignore them if scrollbar-color
+ * were set), so Firefox gets its colours on their own below.
+ */
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(138, 106, 42, 0.1);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, var(--gilt-dark), var(--gilt) 55%, var(--gilt-dark));
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(180deg, var(--gilt-dark), var(--gilt) 55%, var(--gilt-dark));
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gilt-light);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+html::-webkit-scrollbar-track {
+  background: #1d130b;
+  border-radius: 0;
+}
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--gilt-dark) rgba(138, 106, 42, 0.12);
+  }
+  html {
+    scrollbar-color: var(--gilt) #1d130b;
+  }
 }
