@@ -113,6 +113,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${p.cause === 'undo' ? 'Undo' : 'GM'}: ${name(p.targetId)} ${Object.entries(p.after)
         .map(([k, v]) => `${k} ${JSON.stringify(v)}`)
         .join(', ')}${p.reason ? ` (${p.reason})` : ''}`;
+    case 'inspiration.set':
+      return `${name(e.streamId)} ${p.on ? 'has inspiration' : 'spends inspiration'}`;
     case 'uses.set':
       return `${name(e.streamId)}: ${String(p.featureId).replace(/-/g, ' ')}, ${p.used} used`;
     case 'hitDice.set':

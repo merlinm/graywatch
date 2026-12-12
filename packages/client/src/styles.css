@@ -2953,14 +2953,14 @@ button.cs-medal:disabled {
 .features li .pip-row {
   margin-left: 6px;
 }
-.cs-rests {
-  margin-left: auto;
-  display: inline-flex;
-  gap: 6px;
+/* Rest, left of the hit point medallion, level with the medallions' middle */
+.cs-rest {
+  align-self: flex-start;
+  margin-top: 23px;
 }
-.cs-rests button {
-  padding: 2px 10px;
-  font-size: 12px;
+.cs-rest button {
+  padding: 6px 14px;
+  font-size: 14px;
   font-variant: small-caps;
   letter-spacing: 0.06em;
 }
@@ -3122,4 +3122,19 @@ div.row.gm .row-num {
 
 .name-field input {
   font-size: 18px;
+}
+
+/* Inspiration: a medallion that toggles; lit when inspired */
+.cs-medal.inspire {
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+.cs-medal.inspire b {
+  font-size: 30px;
+  color: #9a8a6a;
+}
+.cs-medal.inspire.on b {
+  color: #c8901e;
+  text-shadow: 0 0 8px rgba(255, 196, 60, 0.85);
 }

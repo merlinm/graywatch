@@ -218,12 +218,17 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           die={sheet.hitDie}
           con={Math.floor((sheet.abilities.con - 10) / 2)}
           left={live.hitDice}
+          level={sheet.level}
           hp={live.hp}
           maxHp={maxHp}
           onClose={() => setRestOpen(false)}
-          onRest={async (hitDice) => {
+          onRest={async (kind, hitDice) => {
             try {
-              const r = await session.submit(me.accountId, { characterId }, { type: 'character.rest', kind: 'short', hitDice });
+              const r = await session.submit(
+                me.accountId,
+                { characterId },
+                kind === 'short' ? { type: 'character.rest', kind, hitDice } : { type: 'character.rest', kind },
+              );
               reload();
               return r.ok ? null : r.message;
             } catch (err) {
@@ -253,23 +258,6 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           <a href={`#/character/${characterId}`}>Edit & level up</a>
           {view.campaign && <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>}
           {scene && <a href={`#/scene/${scene[0]}/${scene[1]}`}>To the table</a>}
-          {live && (
-            <span className="cs-rests">
-              <button type="button" onClick={() => setRestOpen(true)} title="Spend hit dice to heal, and get back what a short rest restores">
-                Short rest
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  window.confirm('Take a long rest? Hit points, spell slots and every feature come back, and half your hit dice.') &&
-                  void act({ type: 'character.rest', kind: 'long' })
-                }
-                title="Gives back hit points, spell slots, every feature, and half your hit dice"
-              >
-                Long rest
-              </button>
-            </span>
-          )}
           {note && <span className="cs-note">{note}</span>}
         </nav>
         <div className="cs-identity">
@@ -282,6 +270,13 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           </div>
         </div>
         <div className="cs-medals">
+          {live && (
+            <div className="cs-rest">
+              <button type="button" onClick={() => setRestOpen(true)} title="Take a short or long rest">
+                Rest
+              </button>
+            </div>
+          )}
           <figure className="cs-medal-wrap">
             <button
               type="button"
@@ -334,6 +329,22 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               <b>{sheet.passivePerception}</b>
             </div>
             <figcaption>Passive Perception</figcaption>
+          </figure>
+          <figure
+            className="cs-medal-wrap"
+            title={live?.inspiration ? 'Inspired: spend it for advantage on one roll. Click when spent.' : 'No inspiration. Click when the GM gives it.'}
+          >
+            <button
+              type="button"
+              className={`cs-medal inspire ${live?.inspiration ? 'on' : ''}`}
+              disabled={!live}
+              aria-pressed={!!live?.inspiration}
+              aria-label="Inspiration"
+              onClick={() => void act({ type: 'character.inspiration', on: !live?.inspiration })}
+            >
+              <b>{live?.inspiration ? '★' : '☆'}</b>
+            </button>
+            <figcaption>Inspiration</figcaption>
           </figure>
         </div>
       </header>

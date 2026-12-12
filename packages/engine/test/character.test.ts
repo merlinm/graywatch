@@ -567,6 +567,21 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('gives and spends inspiration', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    expect(c.s.live!.inspiration).toBeUndefined();
+    c.do({ type: 'character.inspiration', on: true });
+    expect(c.s.live!.inspiration).toBe(true);
+    expect(c.do({ type: 'character.inspiration', on: true })).toMatch(/already inspired/);
+    c.do({ type: 'character.inspiration', on: false });
+    expect(c.s.live!.inspiration).toBe(false);
+    expect(c.do({ type: 'character.inspiration', on: true }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
   it('sanitizes drafts sent by clients', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'X' });

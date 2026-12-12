@@ -640,7 +640,8 @@ Settled with the project owner (2026-12-11); colours come later.
   sheet", in a new tab). For the character's owner; a draft has no sheet.
 - **Fitted to the screen**: a banner (name, lineage, class, background,
   alignment; medallions for hit points with a ring, AC, initiative, speed,
-  darkvision, passive Perception; the proficiency bonus is listed under
+  darkvision, passive Perception, inspiration; a Rest button to the left;
+  the proficiency bonus is listed under
   Proficiencies, hit dice are spent from Short rest) over six parchment panels:
   abilities, skills and proficiencies; actions (attacks, the standard
   actions, bonus actions, reactions, features with uses); spells (ability,
@@ -677,8 +678,12 @@ Settled with the project owner (2026-12-11); colours come later.
   `character.resource {resource: 'slot:N' | 'feature:<id>' | 'hit-dice',
   used}`, for the owner or the GM; spent uses are live state
   (`usesSpent`). Hit dice are not ticked on the sheet; resting manages them.
-- **Rests** (`character.rest {kind, hitDice?}`): Short rest opens a window
-  to spend hit dice. The server rolls each (die + Constitution modifier,
+- **Inspiration**: the banner's star medallion toggles it
+  (`character.inspiration {on}`, owner or GM; live state `inspiration`), lit
+  while the character has it.
+- **Rests** (`character.rest {kind, hitDice?}`): one Rest button opens a
+  window with Short rest and Long rest tabs and an apply button (no browser
+  alerts). A short rest can spend hit dice. The server rolls each (die + Constitution modifier,
   never below 0, up to the maximum), and the log shows the rolls. Short-rest
   features come back. A long rest gives back hit points, slots, every
   feature and half the hit dice, and needs at least 1 hit point.

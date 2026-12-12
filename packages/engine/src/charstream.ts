@@ -62,6 +62,8 @@ export type LiveState = Vitals & {
   hitDice: number;
   /** Uses spent of each feature with limited uses (Second Wind, Rage), by feature id; missing = none spent. */
   usesSpent?: Record<string, number>;
+  /** Has inspiration, from the GM, to spend for advantage. */
+  inspiration?: boolean;
 };
 
 /**
@@ -106,7 +108,9 @@ export type CharacterIntent =
    * (each die rolled + Constitution modifier); a long rest gives back hit points,
    * slots, every feature and half the hit dice.
    */
-  | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number };
+  | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number }
+  /** Inspiration given (by the GM, usually) or spent, by the owner or the GM. */
+  | { type: 'character.inspiration'; on: boolean };
 
 /**
  * damage: temporary hit points first, then hit points, with falling and
@@ -140,6 +144,7 @@ export type CharacterEvent =
   | { type: 'character.left'; sceneId: string }
   | { type: 'reactions.set'; orders: Partial<Record<ReactionKind, StandingOrder>> }
   | { type: 'uses.set'; featureId: string; used: number }
+  | { type: 'inspiration.set'; on: boolean }
   | { type: 'hitDice.set'; left: number }
   /** What the rest gave back, as the values afterwards. */
   | {
@@ -274,6 +279,9 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       break;
     case 'reactions.set':
       n.reactionOrders = structuredClone(e.orders);
+      break;
+    case 'inspiration.set':
+      if (n.live) n.live.inspiration = e.on;
       break;
     case 'uses.set':
       if (n.live) n.live.usesSpent = { ...n.live.usesSpent, [e.featureId]: e.used };
@@ -587,6 +595,12 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'level.granted', campaignId: c!.id });
         break;
       }
+      case 'character.inspiration':
+        hand();
+        if (typeof intent.on !== 'boolean') fail('invalid', 'on is true or false');
+        if (!!s.live!.inspiration === intent.on) fail('invalid', intent.on ? 'already inspired' : 'has no inspiration to spend');
+        emit({ type: 'inspiration.set', on: intent.on });
+        break;
       case 'character.resource':
         hand();
         spend(s, intent.resource, intent.used, emit);
