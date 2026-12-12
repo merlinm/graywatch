@@ -115,6 +115,9 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.locked':
       s.locked = e.locked;
       break;
+    case 'scene.pathfinding':
+      s.pathfinding = e.on;
+      break;
     case 'scene.backgrounded':
       s.background = e.art;
       break;

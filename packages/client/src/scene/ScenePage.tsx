@@ -299,14 +299,26 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
   const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
   /** A path to a point within reach this turn, and where it would provoke an opportunity attack. */
+  const freeMoves = scene?.pathfinding === false;
+  /** A route to a point: found round walls, or (pathfinding off) straight there, paying the straight-line distance. */
+  const route = (id: string, to: Cell): { path: Cell[]; costFt: number } | null => {
+    const c = board?.creatures[id];
+    if (!c) return null;
+    if (!freeMoves) return findPath(board!, id, to, budget(c));
+    const { width, height } = board!.map;
+    if (to.x < 0 || to.y < 0 || to.x >= width || to.y >= height || (to.x === c.pos.x && to.y === c.pos.y)) return null;
+    const costFt = Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9);
+    return costFt <= budget(c) ? { path: [to], costFt } : null;
+  };
   const planPath = useCallback(
     (id: string, to: Cell) => {
       const c = board?.creatures[id];
-      const found = c && findPath(board!, id, to, budget(c));
+      const found = c && route(id, to);
+      if (found && freeMoves) return { path: found.path, warn: null };
       if (!found) return null;
       return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null };
     },
-    [board, combat],
+    [board, combat, freeMoves],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
 
@@ -622,7 +634,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4;
       const p = { x: Math.round(t.pos.x + Math.cos(a) * d), y: Math.round(t.pos.y + Math.sin(a) * d) };
-      const f = findPath(board!, who.id, p, budget(who));
+      const f = route(who.id, p);
       if (f && (!best || f.costFt < best.costFt)) best = f;
     }
     return best?.path ?? null;
@@ -769,6 +781,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 <path d={scene.locked ? 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4' : 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2'} />
               </svg>
             </button>
+            <button
+              className="icon"
+              aria-label={freeMoves ? 'Turn pathfinding on' : 'Turn pathfinding off'}
+              aria-pressed={freeMoves}
+              title={
+                freeMoves
+                  ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
+                  : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
+              }
+              onClick={() => void submit({ type: 'scene.pathfinding', on: freeMoves })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 19c3-1 4-4 6-7s4-6 8-7" strokeDasharray={freeMoves ? undefined : '2 2.5'} />
+                <path d="M4 17.5a1.5 1.5 0 1 0 0.01 0M20 3.5a1.5 1.5 0 1 0 0.01 0" />
+                {freeMoves && <path d="M4 4l16 16" />}
+              </svg>
+            </button>
             <span className="time-menu">
               <button
                 className="clock"
@@ -815,6 +844,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           <>
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
             {scene.locked && <span className="chip">movement locked</span>}
+            {freeMoves && (
+              <span className="chip" title="Tokens go straight where they are put, through walls">
+                pathfinding off
+              </span>
+            )}
           </>
         )}
         <span className="spacer" />

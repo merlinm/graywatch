@@ -1141,9 +1141,34 @@ function castSpell(c: Ctx, plan: CastPlan) {
  * reach, the mover halts in the square it is leaving and a reaction window
  * opens; the rest of the path continues once every reactor has answered.
  */
+/** Is pathfinding on for this scene? (On unless the GM turned it off.) */
+const pathfinding = (c: Ctx) => c.w.scene.pathfinding !== false;
+
+const onMap = (c: Ctx, p: Cell) =>
+  Number.isInteger(p?.x) && Number.isInteger(p?.y) && p.x >= 0 && p.y >= 0 && p.x < c.w.scene.map.width && p.y < c.w.scene.map.height;
+
+/**
+ * A move with pathfinding off: straight to the last waypoint, through
+ * anything, so long as it is on the map. In combat it costs the straight-line
+ * distance (rounded up) and provokes nothing.
+ */
+function freeMove(c: Ctx, who: Creature, path: Cell[], combat: boolean) {
+  if (!Array.isArray(path) || !path.length) fail('invalid', 'path is empty');
+  const to = path[path.length - 1]!;
+  if (!onMap(c, to)) fail('blocked', 'that point is off the map');
+  if (to.x === who.pos.x && to.y === who.pos.y) fail('invalid', `${who.name} is already there`);
+  const costFt = Math.ceil(Math.hypot(to.x - who.pos.x, to.y - who.pos.y) - 1e-9);
+  if (combat) {
+    const left = movementBudget(who);
+    if (costFt > left) fail('not_enough_movement', `that move costs ${costFt} ft; ${left} ft left`);
+  }
+  scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: [{ x: to.x, y: to.y }], costFt });
+}
+
 function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const who = view(c, moverId);
   if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
+  if (!pathfinding(c)) return freeMove(c, who, path, true);
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged, ignore: asked });
   const left = movementBudget(who);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
@@ -1410,6 +1435,13 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'scene.locked', locked: i.locked });
   },
 
+  'scene.pathfinding'(c, i) {
+    gmOnly(c);
+    if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+    if (i.on === pathfinding(c)) fail('invalid', i.on ? 'pathfinding is already on' : 'pathfinding is already off');
+    scene(c, { type: 'scene.pathfinding', on: i.on });
+  },
+
   'scene.height'(c, i) {
     gmOnly(c);
     if (!isCell(i.from) || !isCell(i.to)) fail('invalid', 'from and to need integer x and y');
@@ -1494,8 +1526,12 @@ const HANDLERS: Handlers = {
       if (ch.sceneId) fail('invalid', ch.sceneId === s.id ? `${ch.sheet!.name} is already here` : `${ch.sheet!.name} is on another scene`);
       size = characterStats(ch.sheet!).sizeFt;
     }
-    if (!fits(board(c).map, i.pos, size)) fail('blocked', 'that space is not open floor');
-    if (occupantsAt(board(c), i.pos, size, undefined, side as Side).length) fail('occupied', 'that space is taken');
+    if (!pathfinding(c)) {
+      if (!onMap(c, i.pos)) fail('blocked', 'that point is off the map');
+    } else {
+      if (!fits(board(c).map, i.pos, size)) fail('blocked', 'that space is not open floor');
+      if (occupantsAt(board(c), i.pos, size, undefined, side as Side).length) fail('occupied', 'that space is taken');
+    }
     scene(c, {
       type: 'token.placed',
       token: { id, kind: monster ? 'monster' : 'character', pos: { x: i.pos.x, y: i.pos.y }, side, hidden: i.hidden === true, art: artRef(i.art) },
@@ -1668,6 +1704,7 @@ const HANDLERS: Handlers = {
     control(c, who);
     if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
     if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
+    if (!pathfinding(c)) return freeMove(c, who, i.path, false);
     const check = checkPath(board(c), who, i.path);
     scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: i.path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
   },

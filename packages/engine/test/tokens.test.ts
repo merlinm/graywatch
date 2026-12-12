@@ -184,10 +184,10 @@ describe('ramps', () => {
     expect(checkPath(b, at(5, 1), [sq(5, 2), sq(5, 3)]).costFt).toBe(10);
     expect(checkPath(b, at(6, 4), [sq(6, 2), sq(6, 1)]).costFt).toBe(15);
     /* Slanting in across the side is still the side; slanting in at the top end is the end. */
-    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 11 } }, [{ x: 25, y: 10 }])).toThrow(/ramp/);
+    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 23, y: 11 } }, [{ x: 24, y: 10 }])).toThrow(/ramp/);
     expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 26, y: 8 } }, [{ x: 27, y: 10 }]).costFt).toBe(3);
     /* The whole base keeps to the ramp: not its centre on the outer column with the rest over the side. */
-    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 25, y: 8 } }, [{ x: 25, y: 12 }])).toThrow(/across a ledge or a ramp's side/);
+    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 26, y: 8 } }, [{ x: 25, y: 12 }])).toThrow(/across a ledge or a ramp's side/);
     expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 26, y: 8 } }, [{ x: 26, y: 16 }]).costFt).toBe(8);
     /* Nor over a drop: on high ground a base may lie 1 ft past the ledge, no more. */
     expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 37, y: 12 } }, [{ x: 37, y: 13 }]).costFt).toBe(1);
@@ -265,5 +265,59 @@ describe('doors', () => {
         t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent),
       ),
     ).toEqual(t.w.scene);
+  });
+});
+
+describe('pathfinding off', () => {
+  it('the GM turns it off and on; players cannot', () => {
+    const t = new Table();
+    t.hero('ana', 2, 4);
+    expect(t.refuse({ type: 'scene.pathfinding', on: false }, player('ana'))).toBe('forbidden');
+    expect(t.refuse({ type: 'scene.pathfinding', on: true })).toBe('invalid');
+    t.do({ type: 'scene.pathfinding', on: false });
+    expect(t.w.scene.pathfinding).toBe(false);
+    const events = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+
+  it('every token goes straight where it is put, through walls and creatures; placing is anywhere on the map', () => {
+    const t = new Table();
+    t.hero('ana', 2, 4);
+    t.do({ type: 'scene.pathfinding', on: false });
+    /* Straight through the wall in row 3, by the player herself. */
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(6, 3), sq(5, 2)] }, [], player('ana'));
+    expect(t.c('ana').pos).toEqual(sq(5, 2));
+    expect(t.log.map((r) => r.event).find((e) => e.type === 'moved')).toMatchObject({ path: [sq(5, 2)], costFt: 19 });
+    /* Placed in the wall, and on top of her. */
+    t.monster({ ...goblin, id: 'g' }, 3, 3);
+    t.monster({ ...goblin, id: 'h' }, 5, 2);
+    expect(t.refuse({ type: 'token.place', monster: { ...goblin, id: 'k' }, pos: { x: 500, y: 2 } })).toBe('blocked');
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [{ x: -1, y: 2 }] }, player('ana'))).toBe('blocked');
+  });
+
+  it('in combat a move costs the straight-line distance and provokes nothing', () => {
+    const t = new Table();
+    t.hero('ana', 2, 4);
+    t.monster({ ...goblin, id: 'g' }, 3, 4);
+    t.do({ type: 'scene.pathfinding', on: false });
+    t.start([15, 10]);
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(2, 1)] }, [], player('ana'));
+    expect(t.w.scene.pending ?? null).toBeNull();
+    expect(t.w.scene.combat!.turns.ana!.movementUsedFt).toBe(15);
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(6, 1)] }, player('ana'))).toBe('not_enough_movement');
+  });
+
+  it('back on, a token left in a wall walks out, freely until it first reaches open ground', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.do({ type: 'scene.pathfinding', on: false });
+    t.monster({ ...goblin, id: 'g' }, 3, 3);
+    t.do({ type: 'scene.pathfinding', on: true });
+    const out = findPath(t.board, 'g', sq(3, 4))!;
+    expect(out).not.toBeNull();
+    t.do({ type: 'move', creatureId: 'g', path: out.path });
+    expect(t.c('g').pos).toEqual(sq(3, 4));
+    /* Once out, the walls hold again. */
+    expect(t.refuse({ type: 'move', creatureId: 'g', path: [sq(3, 2)] })).toBe('blocked');
   });
 });

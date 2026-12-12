@@ -470,6 +470,16 @@ export interface SceneState {
   map: MapRef;
   /** Locked: only the GM moves tokens outside combat. */
   locked: boolean;
+  /**
+   * Pathfinding off (false): every token, players' included, goes straight
+   * where it is put, through walls, ledges and creatures, and may be placed
+   * anywhere on the map; in combat a move still costs the straight-line
+   * distance and provokes nothing. Missing or true: walls, heights and
+   * creatures are respected. A token left where it can't stand when
+   * pathfinding comes back on may walk out: its way is free until it first
+   * reaches open ground.
+   */
+  pathfinding?: boolean;
   /** The picture under the map (`c<n>`, a campaign picture, or `builtin/<file>`), stretched over its whole extent. None: terrain only. */
   background?: string | null;
   /**
@@ -579,6 +589,7 @@ export interface GmSetFields {
 export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string }
   | { type: 'scene.lock'; locked: boolean }
+  | { type: 'scene.pathfinding'; on: boolean }
   | { type: 'scene.background'; art: string | null }
   /** Paints the 5 ft squares from one corner to the other (in feet, either order) at one height. */
   | { type: 'scene.height'; from: Cell; to: Cell; level: Height }
@@ -739,6 +750,7 @@ export type SceneEvent =
   | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings; clock: number }
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean }
+  | { type: 'scene.pathfinding'; on: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
   /** Squares (not feet): x, y of the top-left one, and how many across and down. */
   /*

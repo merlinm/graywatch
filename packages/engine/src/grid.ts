@@ -518,6 +518,8 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
   let from = c.pos;
   let total = 0;
   let length = 0;
+  /* A creature standing where it can't (put there with pathfinding off, or walled in since) walks out freely until it first reaches open ground. */
+  let stuck = blockedAt(board, c, c.pos) !== null;
   for (let w = 0; w < path.length; w++) {
     const to = path[w]!;
     if (!isPoint(to)) throw new RuleError('invalid', 'waypoints need integer x and y (feet)');
@@ -532,9 +534,12 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
     for (let k = 0; k < pts.length; k++) {
       const p = pts[k]!;
       const blocked = blockedAt(board, c, p);
-      if (blocked) throw blocked;
-      if (!heightStepOk(board, prev, p))
-        throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: heights change only by a ramp, entered at its ends, or a ladder`);
+      if (!stuck) {
+        if (blocked) throw blocked;
+        if (!heightStepOk(board, prev, p))
+          throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: heights change only by a ramp, entered at its ends, or a ladder`);
+      }
+      stuck &&= blocked !== null;
       mults += 1 + extraAt(board, p) + crawl;
       const climb = ladderStep(board, prev, p);
       flat += climb;
@@ -786,14 +791,16 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
       break;
     }
     if (d > maxCostFt) continue;
+    /* From where it can't stand (only ever on the way out from a stuck start: see checkPath), any step goes. */
+    const stuck = !open_(k);
     const bits = g.steps[k]!;
     for (let s = 0; s < 8; s++) {
-      if (!(bits & (1 << s))) continue;
       const [dx, dy] = STEPS[s]!;
       const nx = x + dx;
       const ny = y + dy;
+      if (stuck ? nx < 0 || ny < 0 || nx >= width || ny >= height : !(bits & (1 << s))) continue;
       const nk = ny * width + nx;
-      if (!open_(nk)) continue;
+      if (!stuck && !open_(nk)) continue;
       const step = (dx && dy ? Math.SQRT2 : 1) * (1 + g.slow[nk]! + crawl) + (g.ladder[nk] && !g.ladder[k] ? LADDER_PENALTY_FT : 0);
       const nd = d + step;
       if (nd < dist[nk]!) {
@@ -816,6 +823,10 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
     for (const p of samples(a, b)) {
       if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return false;
       const k = p.y * width + p.x;
+      if (!open_(pk)) {
+        ((pk = k), (px = p.x), (py = p.y));
+        continue;
+      }
       if (!open_(k)) return false;
       const s = (p.y - py + 1) * 3 + (p.x - px + 1);
       const d = s < 4 ? s : s - 1;

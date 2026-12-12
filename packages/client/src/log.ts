@@ -39,6 +39,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return p.reason === 'gm' ? `${p.seconds} s pass (clock ${fmtClock(p.clock)})` : null;
     case 'scene.locked':
       return p.locked ? 'The GM locked the scene' : 'The GM unlocked the scene';
+    case 'scene.pathfinding':
+      return p.on ? 'The GM turned pathfinding on: walls and heights hold again' : 'The GM turned pathfinding off: tokens go straight where they are put';
     case 'token.placed':
       return `${p.monster?.name ?? name(p.token.id)} appears`;
     case 'token.removed':
