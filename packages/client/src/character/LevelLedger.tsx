@@ -1,6 +1,6 @@
 /*
  * A finished character's levels as a timeline: each level taken with its hit
- * points, what it brought and what was chosen, then the level still to come.
+ * points, what it brought and what was chosen, then the levels still to come, up to 12th.
  * Shown on the editor's Levels tab whenever no level is being taken.
  */
 
@@ -30,6 +30,9 @@ function rowAt(rows: ProgressionRow[], subRows: ProgressionRow[], level: number)
   const b = subRows.find((r) => r.level === level);
   return { features: [...(a?.features ?? []), ...(b?.features ?? [])], subclass: a?.subclass, spells: [...(a?.spells ?? []), ...(b?.spells ?? [])] };
 }
+
+/** How far the timeline looks ahead. */
+const LOOK_AHEAD_TO = 12;
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -80,7 +83,8 @@ export function LevelLedger({
   const rows = progression(cls);
   const subRows = subclassId ? progression(cls, subclassId) : [];
   const atLevel = (n: number) => choices.filter((c) => c.id.startsWith(n === 1 ? 'class/' : `class@${n}/`) && worthNaming(c));
-  const ahead = next ? rowAt(rows, subRows, next) : null;
+  /* Every level still ahead, up to the cap the table runs to. */
+  const ahead = next ? Array.from({ length: Math.max(0, LOOK_AHEAD_TO - next + 1) }, (_, i) => ({ n: next + i, row: rowAt(rows, subRows, next + i) })) : [];
   return (
     <ol className="level-ledger">
       {state.levels.map((l, i) => {
@@ -125,38 +129,43 @@ export function LevelLedger({
           </li>
         );
       })}
-      {ahead && next && (
-        <li className="ll-level ll-next">
-          <span className="ll-medal" aria-hidden>
-            {next}
-          </span>
-          <div className="ll-body">
-            <div className="ll-head">
-              <b>Level {next}</b>
-              <span className="ll-hp">still to come</span>
+      {ahead.map(({ n, row }) => {
+        const gains = slotGains(cls, n);
+        const asi = (cls.levels[String(n)]?.choices ?? []).some((c) => c.kind === 'asi');
+        return (
+          <li key={n} className="ll-level ll-next">
+            <span className="ll-medal" aria-hidden>
+              {n}
+            </span>
+            <div className="ll-body">
+              <div className="ll-head">
+                <b>Level {n}</b>
+                <span className="ll-hp">{n === next ? 'next' : 'still to come'}</span>
+              </div>
+              <ul className="ll-features">
+                {row.subclass && <li>Choose: {row.subclass}</li>}
+                {asi && <li title="Raise ability scores, or take a feat">Ability score improvement</li>}
+                {gains.map((g) => (
+                  <li key={g} className="ll-slot" title="Spell slots">
+                    {g}
+                  </li>
+                ))}
+                {row.spells.length > 0 && (
+                  <li className="ll-slot" title="Spells always ready, beyond those you pick">
+                    Always ready: {row.spells.map((id) => spellEntry(id)?.name ?? id).join(', ')}
+                  </li>
+                )}
+                {row.features.map((f) => (
+                  <li key={f.name} title={f.summary}>
+                    {f.name}
+                  </li>
+                ))}
+                {!row.subclass && !asi && !row.features.length && !gains.length && !row.spells.length && <li>More hit points</li>}
+              </ul>
             </div>
-            <ul className="ll-features">
-              {ahead.subclass && <li>Choose: {ahead.subclass}</li>}
-              {slotGains(cls, next).map((g) => (
-                <li key={g} className="ll-slot" title="Spell slots">
-                  {g}
-                </li>
-              ))}
-              {ahead.spells.length > 0 && (
-                <li className="ll-slot" title="Spells always ready, beyond those you pick">
-                  Always ready: {ahead.spells.map((id) => spellEntry(id)?.name ?? id).join(', ')}
-                </li>
-              )}
-              {ahead.features.map((f) => (
-                <li key={f.name} title={f.summary}>
-                  {f.name}
-                </li>
-              ))}
-              {!ahead.subclass && !ahead.features.length && !slotGains(cls, next).length && !ahead.spells.length && <li>More hit points</li>}
-            </ul>
-          </div>
-        </li>
-      )}
+          </li>
+        );
+      })}
     </ol>
   );
 }
