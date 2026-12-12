@@ -162,11 +162,30 @@ describe('campaigns', () => {
       scene_id: sceneId,
     });
 
-    /* On one scene at a time; and it can't leave the campaign while standing on one. */
+    /*
+     * On one scene at a time: placed on another map, it leaves this one in the
+     * same breath; refused there, it stays here. Only the GM moves it.
+     */
     const second = await createScene(pool, { campaignId: campaign, ...gm.actor(), mapId });
     expect(second.map.id).toBe(`${gm.accountId}.${mapId}.${version + 1}`);
-    const twice = await sceneAct(campaign, second.sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 7, y: 7 } });
-    expect(twice).toMatchObject({ ok: false, code: 'invalid' });
+    const onScenes = async () =>
+      (await pool.query('SELECT scene_id FROM gw.scene_token WHERE campaign_id = $1 AND token_id = $2 ORDER BY scene_id', [campaign, pc])).rows.map(
+        (r) => r.scene_id,
+      );
+    const offMap = await sceneAct(campaign, second.sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 300, y: 7 } });
+    expect(offMap).toMatchObject({ ok: false, code: 'blocked' });
+    expect(await sceneAct(campaign, second.sceneId, alice, { type: 'token.place', characterId: pc, pos: { x: 7, y: 7 } })).toMatchObject({ ok: false });
+    expect(await onScenes()).toEqual([sceneId]);
+    expect((await loadCharacter(pool, characterId))!.sceneId).toBe(`${campaign}.${sceneId}`);
+    const there = await sceneAct(campaign, second.sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 7, y: 7 } });
+    expect(there.ok).toBe(true);
+    expect(await onScenes()).toEqual([second.sceneId]);
+    expect((await loadCharacter(pool, characterId))!.sceneId).toBe(`${campaign}.${second.sceneId}`);
+    expect((await loadScene(pool, campaign, sceneId))!.tokens[pc]).toBeUndefined();
+    const back = await sceneAct(campaign, sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 7, y: 7 } });
+    expect(back.ok).toBe(true);
+    expect(await onScenes()).toEqual([sceneId]);
+    expect(await verifyStream(pool, { stream: 'scene', campaignId: campaign, sceneId: second.sceneId })).toMatchObject({ ok: true });
     expect(await act(characterId, alice, { type: 'character.detach' })).toMatchObject({ ok: false, code: 'invalid' });
 
     const start = await sceneAct(campaign, sceneId, gm, { type: 'combat.start' });

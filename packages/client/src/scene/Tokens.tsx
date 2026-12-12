@@ -1,7 +1,8 @@
 /*
  * The GM's token browser, in two parts: Players, the campaign's approved
  * characters, and NPCs, everything else (the library: what ships in the
- * code). Either is handed to the map by dragging it there.
+ * code). Either is handed to the map by dragging it there; a character
+ * on another of the campaign's maps leaves that one as it comes here.
  */
 
 import { useMemo, useState } from 'react';
@@ -68,7 +69,7 @@ export function Tokens({
 
 const rank = (p: Player, sceneKey: string) => (p.status !== 'approved' ? 3 : !p.onScene ? 0 : p.onScene === sceneKey ? 1 : 2);
 
-/** The campaign's characters: those on no map are dragged in; the rest say where they are. */
+/** The campaign's characters: dragged in from no map or from another; each says where it is. */
 function PlayerList({
   players,
   sceneKey,
@@ -86,7 +87,7 @@ function PlayerList({
   return (
     <>
       <div className="token-bar">
-        <span className="muted">Drag a character onto the map. Players see their own at once.</span>
+        <span className="muted">Drag a character onto the map, even from another map. Players see their own at once.</span>
       </div>
       <ul className="rows">
         {[...players]
@@ -94,7 +95,7 @@ function PlayerList({
           .sort((a, b) => rank(a, sceneKey) - rank(b, sceneKey))
           .map((p) => {
             const here = p.onScene === sceneKey;
-            const free = p.status === 'approved' && !p.onScene;
+            const free = p.status === 'approved' && !here;
             const where = p.status !== 'approved' ? 'awaiting approval' : here ? 'on this map' : p.onScene ? `on ${mapName(p.onScene)}` : null;
             return (
               <li
@@ -103,7 +104,7 @@ function PlayerList({
                 draggable={free}
                 aria-label={p.name}
                 aria-disabled={!free}
-                title={free ? undefined : where ? `${p.name} is ${where}` : undefined}
+                title={p.onScene && free ? `${p.name} is ${where}: dropped here, it leaves that map` : where ? `${p.name} is ${where}` : undefined}
                 onDragStart={(ev) => {
                   if (!free) return ev.preventDefault();
                   ev.dataTransfer.setData(TOKEN_DRAG, characterKey(p.characterId));

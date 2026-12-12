@@ -255,8 +255,49 @@ async function commit(c: pg.PoolClient, x: Intended, routed: Routed[]): Promise<
 /* Scenes                                                             */
 /* ================================================================== */
 
-export function submitSceneIntent(pool: pg.Pool, input: SceneInput): Promise<SubmitResult> {
-  return tx(pool, (c) => sceneInTx(c, input, 0));
+export async function submitSceneIntent(pool: pg.Pool, input: SceneInput): Promise<SubmitResult> {
+  try {
+    return await tx(pool, async (c) => {
+      const from = await placedElsewhere(c, input);
+      if (!from) return sceneInTx(c, input, 0);
+      /* The GM places here a character on another of the campaign's maps: it leaves that map first (step 1), then comes here (step 0), as one. */
+      const left = await sceneInTx(c, { ...input, sceneId: from.sceneId, intent: { type: 'token.remove', tokenId: from.tokenId } }, 1);
+      if (!left.ok) throw new Unplaced(left);
+      const placed = await sceneInTx(c, input, 0);
+      if (!placed.ok) throw new Unplaced(placed);
+      return { ok: true, events: [...left.events, ...placed.events], replayed: false };
+    });
+  } catch (err) {
+    if (!(err instanceof Unplaced)) throw err;
+    /* Neither step stands: the character stays where it was, and the intent is refused here. */
+    const r = err.result as Extract<SubmitResult, { ok: false }>;
+    return tx(pool, async (c) => {
+      const x: Intended = { ...input, step: 0, target: { campaignId: input.campaignId, sceneId: input.sceneId, characterId: null } };
+      return (await priorOutcome(c, x)) ?? refuse(c, x, r.code, r.message);
+    });
+  }
+}
+
+/** A refused step of a move between maps, thrown to roll the other step back. */
+class Unplaced extends Error {
+  constructor(readonly result: SubmitResult) {
+    super('unplaced');
+  }
+}
+
+/**
+ * The scene of this campaign a character is on, when the GM places it on
+ * another one; null for anything else (and for a replay: by then it is here).
+ */
+async function placedElsewhere(c: pg.PoolClient, input: SceneInput): Promise<{ sceneId: number; tokenId: string } | null> {
+  if (input.intent?.type !== 'token.place' || !isKey(input.campaignId) || !isKey(input.sceneId) || !isKey(input.intentNo)) return null;
+  const id = charKey(input.intent.characterId);
+  if (id === null) return null;
+  if ((await roleOf(c, input.campaignId, input.accountId)) !== 'gm') return null;
+  const on = (await c.query<{ scene: string | null }>("SELECT state->>'sceneId' AS scene FROM gw.character WHERE character_id = $1", [id])).rows[0]?.scene;
+  const m = on ? /^(\d+)\.(\d+)$/.exec(on) : null;
+  if (!m || Number(m[1]) !== input.campaignId || Number(m[2]) === input.sceneId) return null;
+  return { sceneId: Number(m[2]), tokenId: String(id) };
 }
 
 async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Promise<SubmitResult> {
