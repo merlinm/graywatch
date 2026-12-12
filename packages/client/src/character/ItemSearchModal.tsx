@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import { itemRarity, RARITIES, SOURCES, sourceOf, SRD_CONTENT, type MagicInfo } from '@graywatch/engine';
 
-interface Found {
+export interface Found {
   id: string;
   name: string;
   kind: 'weapon' | 'armor' | 'gear' | 'pack' | 'magic';
@@ -24,7 +24,7 @@ export function magicLine(m: MagicInfo): string {
   return [`${m.rarity.charAt(0).toUpperCase()}${m.rarity.slice(1)} ${m.type}`, att].filter(Boolean).join(' · ');
 }
 
-const ALL: Found[] = [
+export const ALL_ITEMS: Found[] = [
   ...SRD_CONTENT.weapons.map((w) => ({
     id: w.id,
     name: w.name,
@@ -57,7 +57,7 @@ const ALL: Found[] = [
   })),
 ].sort((a, b) => a.name.localeCompare(b.name));
 
-const KINDS = [
+export const KINDS = [
   ['all', 'All'],
   ['weapon', 'Weapons'],
   ['armor', 'Armor'],
@@ -65,6 +65,20 @@ const KINDS = [
   ['pack', 'Packs'],
   ['magic', 'Magic'],
 ] as const;
+
+/** Items matching a search and the filters; names that match come before things that only mention it (a pack holding rope). */
+export function searchItems(q: string, kind: string, source: string, rarity: string): Found[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = ALL_ITEMS.filter(
+    (f) =>
+      (kind === 'all' || f.kind === kind) &&
+      (source === 'all' || f.source === source) &&
+      (rarity === 'all' || f.rarity === rarity) &&
+      words.every((w) => `${f.name} ${f.note} ${f.more ?? ''}`.toLowerCase().includes(w)),
+  );
+  const byName = (f: Found) => words.every((w) => f.name.toLowerCase().includes(w));
+  return [...hits.filter(byName), ...hits.filter((f) => !byName(f))];
+}
 
 export function ItemSearchModal({
   name,
@@ -85,19 +99,7 @@ export function ItemSearchModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
-  const found = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = ALL.filter(
-      (f) =>
-        (kind === 'all' || f.kind === kind) &&
-        (source === 'all' || f.source === source) &&
-        (rarity === 'all' || f.rarity === rarity) &&
-        words.every((w) => `${f.name} ${f.note} ${f.more ?? ''}`.toLowerCase().includes(w)),
-    );
-    /* Names that match come before things that only mention it (a pack holding rope). */
-    const byName = (f: Found) => words.every((w) => f.name.toLowerCase().includes(w));
-    return [...hits.filter(byName), ...hits.filter((f) => !byName(f))];
-  }, [q, kind, source, rarity]);
+  const found = useMemo(() => searchItems(q, kind, source, rarity), [q, kind, source, rarity]);
   const add = async () => {
     if (!picked) return;
     setBusy(true);

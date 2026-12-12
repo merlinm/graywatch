@@ -1,8 +1,9 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells, #/classes[/X], #/races[/X], #/feats. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells, #/classes[/X], #/races[/X], #/feats, #/items. */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
 import { ClassLibraryPage, FeatLibraryPage, RaceLibraryPage } from './LorePages';
+import { ItemLibraryPage } from './ItemLibraryPage';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
@@ -74,6 +75,8 @@ export function App() {
           ) : (
             <RaceLibraryPage key={hash} raceSlug={lore[2]} />
           )
+        ) : hash === '#/items' ? (
+          <ItemLibraryPage />
         ) : hash === '#/feats' ? (
           <FeatLibraryPage />
         ) : hash === '#/spells' ? (
