@@ -15,7 +15,7 @@ import {
 } from './character';
 import type { Rng } from './rng';
 import { abilityMod } from './rules';
-import { LIVE_EVENT_TYPES, REACTION_KINDS, RuleError, type LiveEvent, type ReactionKind, type StandingOrder, type Vitals } from './types';
+import { ABILITIES, LIVE_EVENT_TYPES, REACTION_KINDS, RuleError, type LiveEvent, type ReactionKind, type StandingOrder, type Vitals } from './types';
 import { applyLive, freshDeath, freshSlots } from './vitals';
 
 /** One class level taken: which class, and the HP it gave. Multiclassing adds levels of other classes. */
@@ -91,7 +91,13 @@ export type CharacterIntent =
   /** Take the next level: answers to that level's choices, and how to get its hit points. */
   | { type: 'character.levelUp'; choices: Record<string, string[]>; hp: LevelHp }
   /** Change what can change after finalizing: description and what is worn. */
-  | { type: 'character.edit'; details?: Partial<CharacterBuild['details']>; equipped?: CharacterBuild['equipped'] }
+  | {
+      type: 'character.edit';
+      details?: Partial<CharacterBuild['details']>;
+      equipped?: CharacterBuild['equipped'];
+      /** The final adjustment to each score (replaces the old one; an empty object clears it). */
+      adjust?: CharacterBuild['adjust'];
+    }
   /** GM: grant the next level (milestone levelling). */
   | { type: 'character.grantLevel' }
   /** Undo the last level taken: its hit points, hit die and choices go with it. */
@@ -381,6 +387,15 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     details,
   };
   if (x.racialBonuses === 'choose' || x.racialBonuses === 'standard') out.racialBonuses = x.racialBonuses;
+  if (x.adjust && typeof x.adjust === 'object') {
+    const adj = x.adjust as Record<string, unknown>;
+    const kept = ABILITIES.filter((k) => adj[k] !== undefined && adj[k] !== 0).map((k) => {
+      const v = adj[k];
+      if (!Number.isInteger(v) || Math.abs(v as number) > 10) fail('invalid', 'an adjustment is a whole number from -10 to +10');
+      return [k, v as number] as const;
+    });
+    if (kept.length) out.adjust = Object.fromEntries(kept);
+  }
   if (x.equipped && typeof x.equipped === 'object') {
     const e = x.equipped as Record<string, unknown>;
     out.equipped = {};
@@ -567,8 +582,20 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         owner();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
         const d = intent.details && typeof intent.details === 'object' ? intent.details : {};
-        const merged = sanitizeBuild({ ...s.build, details: { ...s.build.details, ...d }, equipped: intent.equipped ?? s.build.equipped });
-        const build: CharacterBuild = { ...s.build, details: merged.details, ...(merged.equipped ? { equipped: merged.equipped } : {}) };
+        const merged = sanitizeBuild({
+          ...s.build,
+          details: { ...s.build.details, ...d },
+          equipped: intent.equipped ?? s.build.equipped,
+          adjust: intent.adjust ?? s.build.adjust,
+        });
+        const { adjust: _old, ...rest } = s.build;
+        const build: CharacterBuild = {
+          ...rest,
+          details: merged.details,
+          ...(merged.equipped ? { equipped: merged.equipped } : {}),
+          ...(merged.adjust ? { adjust: merged.adjust } : {}),
+        };
+        if (JSON.stringify(build) === JSON.stringify(s.build)) fail('invalid', 'nothing changes');
         if (!build.details.name.trim()) fail('invalid', 'a character needs a name');
         const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);

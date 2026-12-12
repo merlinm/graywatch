@@ -57,6 +57,8 @@ const isEquipment = (id: string) => /(^|\/)equip-\d/.test(id);
 function withDefaults(b: CharacterBuild): CharacterBuild {
   const n = structuredClone(b);
   if (!n.background && BACKGROUNDS.length === 1) n.background = BACKGROUNDS[0]!.id;
+  /* Point buy is the only method: every score starts at 8, nothing to start. */
+  if (!n.abilities) n.abilities = { method: 'point-buy', base: Object.fromEntries(ABILITIES.map((a) => [a, 8])) as Record<Ability, number> };
   /* Picking an option can open a nested choice (a martial weapon): go round until none is left. */
   for (let round = 0; round < 5; round++) {
     const open = deriveSheet(n).choices.filter((c) => isEquipment(c.id) && (n.choices[c.id]?.length ?? 0) < c.count && c.options.length > 0);
@@ -164,7 +166,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const crumbs: Crumb[] = [
     { id: 'race', label: 'Race', left: build.race ? (race?.subraces.length && !race.subraceOptional && !build.subrace ? 1 : 0) : 1 },
     { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
-    { id: 'abilities', label: 'Abilities', left: (build.abilities ? 0 : 1) + derived.pending.filter((p) => p.kind === 'ability').length },
+    { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
     { id: 'story', label: 'Name & story', left: build.details.name.trim() ? 0 : 1 },
@@ -321,6 +323,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                 <PointBuy
                   build={build}
                   sheetAbilities={derived.sheet.abilities}
+                  parts={derived.sheet.abilityParts}
                   choices={derived.choices.filter((c) => c.kind === 'ability')}
                   change={change}
                 />
@@ -429,6 +432,10 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
     [levelling, cls, levelBuild, s.levels, hp, entered, average],
   );
   const editPreview = useMemo(() => deriveSheet({ ...s.build, details }, { levels: s.levels }), [s.build, s.levels, details]);
+  /* The adjustments being edited, and the scores they make. */
+  const [adjust, setAdjust] = useState<Partial<Record<Ability, number>>>(s.build.adjust ?? {});
+  const adjustPreview = useMemo(() => deriveSheet({ ...s.build, adjust }, { levels: s.levels, rolled: s.rolled }).sheet, [s.build, s.levels, s.rolled, adjust]);
+  const adjustEdited = JSON.stringify(adjust) !== JSON.stringify(s.build.adjust ?? {});
   const newChoices = preview?.choices.filter((c) => c.id.startsWith(levelChoicePrefix(next))) ?? [];
   const edited = JSON.stringify(details) !== JSON.stringify(s.build.details);
 
@@ -460,6 +467,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const [tab, setTab] = useState(s.levelsGranted > 0 ? 'level' : 'story');
   const crumbs: Crumb[] = [
     { id: 'level', label: `Level ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
+    { id: 'abilities', label: 'Abilities', left: adjustEdited ? 1 : null },
     { id: 'story', label: 'Name & story', left: edited ? 1 : null },
     { id: 'campaign', label: 'Campaign', left: null },
     { id: 'history', label: 'Levels taken', left: null },
@@ -580,6 +588,38 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                 )}
               </>
             )}
+            {tab === 'abilities' && (
+              <>
+                <h3>Ability scores</h3>
+                <AbilityTable
+                  parts={adjustPreview.abilityParts}
+                  scores={adjustPreview.abilities}
+                  adjust={adjust}
+                  onAdjust={(a, v) => {
+                    const n = { ...adjust, [a]: v };
+                    if (!v) delete n[a];
+                    setAdjust(n);
+                  }}
+                  baseCell={(a) => <b>{adjustPreview.abilityParts?.[a].base}</b>}
+                  racial={(a) => adjustPreview.abilityParts?.[a].race ?? 0}
+                />
+                <p className="muted small">
+                  Base and racial scores are set when the character is made; improvements and feats come with levels (change them from the character sheet).{' '}
+                  <b>Adjust</b> is for what play does to a score: a belt of giant strength, a curse, a blessing. It is added last and may pass 20.
+                </p>
+                {adjustEdited && (
+                  <div className="row-actions">
+                    <button className="primary" disabled={busy} onClick={() => run({ type: 'character.edit', adjust })}>
+                      Save adjustments
+                    </button>
+                    <button className="link" onClick={() => setAdjust(s.build.adjust ?? {})}>
+                      undo
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
             {tab === 'story' && (
               <>
                 <h3>Name & story</h3>
@@ -694,11 +734,13 @@ function Traits({
 function PointBuy({
   build,
   sheetAbilities,
+  parts,
   choices,
   change,
 }: {
   build: CharacterBuild;
   sheetAbilities: Record<Ability, number>;
+  parts: CharacterSheet['abilityParts'];
   /** Ability score choices from race or class: one column each, beside the scores. */
   choices: ChoicePoint[];
   change: (f: (b: CharacterBuild) => CharacterBuild) => void;
@@ -715,21 +757,7 @@ function PointBuy({
       b.choices[c.id] = add ? [...cur, a] : [...cur.slice(0, i), ...cur.slice(i + 1)];
       return b;
     });
-  const base = build.abilities?.method === 'point-buy' ? build.abilities.base : null;
-  if (!base)
-    return (
-      <>
-        <p>Spend {POINT_BUY_BUDGET} points on your six scores; each starts at 8 and can go up to 15.</p>
-        <button
-          className="primary"
-          onClick={() =>
-            change((b) => ({ ...b, abilities: { method: 'point-buy', base: Object.fromEntries(ABILITIES.map((a) => [a, 8])) as Record<Ability, number> } }))
-          }
-        >
-          Start point buy
-        </button>
-      </>
-    );
+  const base = build.abilities?.method === 'point-buy' ? build.abilities.base : (Object.fromEntries(ABILITIES.map((a) => [a, 8])) as Record<Ability, number>);
   const race = SRD_CONTENT.races.find((r) => r.id === build.race);
   const fixedAll = race && Object.keys(race.grants.abilityBonus ?? {}).length === ABILITIES.length;
   const mode = build.racialBonuses ?? 'standard';
@@ -738,14 +766,23 @@ function PointBuy({
       for (const k of Object.keys(b.choices)) if (k.startsWith('race/bonus-')) delete b.choices[k];
       return { ...b, racialBonuses: m };
     });
-  const spent = ABILITIES.reduce((n, a) => n + (POINT_BUY_COST[base[a]] ?? 99), 0);
-  const left = POINT_BUY_BUDGET - spent;
-  const set = (a: Ability, v: number) => change((b) => ((b.abilities!.base[a] = v), b));
+  const left = pointsLeft(build);
+  const set = (a: Ability, v: number) =>
+    change((b) => {
+      b.abilities = { method: 'point-buy', base: { ...base, [a]: v } };
+      return b;
+    });
+  const setAdjust = (a: Ability, v: number) =>
+    change((b) => {
+      const adj = { ...b.adjust, [a]: v };
+      if (!v) delete adj[a];
+      if (Object.keys(adj).length) b.adjust = adj;
+      else delete b.adjust;
+      return b;
+    });
   return (
     <>
-      <p className={left < 0 ? 'error' : ''}>
-        <b>{left}</b> of {POINT_BUY_BUDGET} points left
-      </p>
+      <PointMeter left={left} />
       {race && !fixedAll && (
         <div className="radio-row inline" role="radiogroup" aria-label="Racial bonuses">
           <span>Racial bonuses:</span>
@@ -757,87 +794,182 @@ function PointBuy({
           </label>
         </div>
       )}
-      <table className="pointbuy">
-        <thead>
-          <tr>
-            <th>Ability</th>
-            <th>Base</th>
-            <th>Racial</th>
-            {choices.map((c) => (
-              <th key={c.id} className="bonus-choice" title={c.label}>
-                {c.label}
-                <small className={picks(c).length === c.count ? 'muted' : 'need'}>
-                  {picks(c).length === c.count ? '✓' : `choose ${c.count - picks(c).length}`}
-                </small>
-              </th>
-            ))}
-            <th>Score</th>
-            <th>Mod</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ABILITIES.map((a) => {
-            const v = base[a];
-            const up = v < 15 && (POINT_BUY_COST[v + 1] ?? 99) - (POINT_BUY_COST[v] ?? 0) <= left;
-            const score = sheetAbilities[a];
+      <AbilityTable
+        parts={parts}
+        scores={sheetAbilities}
+        adjust={build.adjust ?? {}}
+        onAdjust={setAdjust}
+        baseCell={(a) => {
+          const v = base[a];
+          const up = v < 15 && (POINT_BUY_COST[v + 1] ?? 99) - (POINT_BUY_COST[v] ?? 0) <= left;
+          return (
+            <span className="stepper">
+              <button aria-label={`Lower ${ABILITY_NAME[a]}`} disabled={v <= 8} onClick={() => set(a, v - 1)}>
+                −
+              </button>
+              <b>{v}</b>
+              <button aria-label={`Raise ${ABILITY_NAME[a]}`} disabled={!up} onClick={() => set(a, v + 1)}>
+                +
+              </button>
+            </span>
+          );
+        }}
+        racial={(a) => (parts?.[a].race ?? 0) - chosen(a)}
+        extraHeads={choices.map((c) => (
+          <th key={c.id} className="bonus-choice" title={c.label}>
+            {c.label}
+            <small className={picks(c).length === c.count ? 'muted' : 'need'}>
+              {picks(c).length === c.count ? '✓' : `choose ${c.count - picks(c).length}`}
+            </small>
+          </th>
+        ))}
+        extraCells={(a) =>
+          choices.map((c) => {
+            const allowed = c.options.some((o) => o.id === a);
+            const n = picks(c).filter((p) => p === a).length;
+            const full = picks(c).length >= c.count;
+            if (!allowed) return <td key={c.id} className="bonus-choice" />;
             return (
-              <tr key={a}>
-                <th scope="row">{ABILITY_NAME[a]}</th>
-                <td className="stepper">
-                  <button aria-label={`Lower ${ABILITY_NAME[a]}`} disabled={v <= 8} onClick={() => set(a, v - 1)}>
-                    −
+              <td key={c.id} className="bonus-choice">
+                {c.allowDuplicates ? (
+                  <span className="stepper">
+                    <button aria-label={`Less ${ABILITY_NAME[a]}`} disabled={!n} onClick={() => toggle(c, a, false)}>
+                      −
+                    </button>
+                    <b>{n ? `+${n}` : ''}</b>
+                    <button aria-label={`More ${ABILITY_NAME[a]}`} disabled={full} onClick={() => toggle(c, a, true)}>
+                      +
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    role={c.count === 1 ? 'radio' : 'checkbox'}
+                    aria-checked={n > 0}
+                    aria-label={`+${c.amount} ${ABILITY_NAME[a]}`}
+                    className={n ? 'on' : ''}
+                    title={elsewhere(c, a) ? 'Already has another racial bonus' : undefined}
+                    disabled={!n && (elsewhere(c, a) || (full && c.count > 1))}
+                    onClick={() => (c.count === 1 && !n ? move(c, a) : toggle(c, a, !n))}
+                  >
+                    +{c.amount}
                   </button>
-                  <b>{v}</b>
-                  <button aria-label={`Raise ${ABILITY_NAME[a]}`} disabled={!up} onClick={() => set(a, v + 1)}>
-                    +
-                  </button>
-                </td>
-                <td>{score - v - chosen(a) ? fmt(score - v - chosen(a)) : ''}</td>
-                {choices.map((c) => {
-                  const allowed = c.options.some((o) => o.id === a);
-                  const n = picks(c).filter((p) => p === a).length;
-                  const full = picks(c).length >= c.count;
-                  if (!allowed) return <td key={c.id} className="bonus-choice" />;
-                  return (
-                    <td key={c.id} className="bonus-choice">
-                      {c.allowDuplicates ? (
-                        <span className="stepper">
-                          <button aria-label={`Less ${ABILITY_NAME[a]}`} disabled={!n} onClick={() => toggle(c, a, false)}>
-                            −
-                          </button>
-                          <b>{n ? `+${n}` : ''}</b>
-                          <button aria-label={`More ${ABILITY_NAME[a]}`} disabled={full} onClick={() => toggle(c, a, true)}>
-                            +
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          role={c.count === 1 ? 'radio' : 'checkbox'}
-                          aria-checked={n > 0}
-                          aria-label={`+${c.amount} ${ABILITY_NAME[a]}`}
-                          className={n ? 'on' : ''}
-                          title={elsewhere(c, a) ? 'Already has another racial bonus' : undefined}
-                          disabled={!n && (elsewhere(c, a) || (full && c.count > 1))}
-                          onClick={() => (c.count === 1 && !n ? move(c, a) : toggle(c, a, !n))}
-                        >
-                          +{c.amount}
-                        </button>
-                      )}
-                    </td>
-                  );
-                })}
-                <td>{score}</td>
-                <td>{fmt(Math.floor((score - 10) / 2))}</td>
-              </tr>
+                )}
+              </td>
             );
-          })}
-        </tbody>
-      </table>
+          })
+        }
+      />
       <p className="muted small">
-        Costs: 9 is 1 point, each step to 13 one more, 14 is 7, 15 is 9. Racial bonuses go on different abilities; putting them where you like is a house rule,
-        not the SRD's.
+        Each score starts at 8. Costs: 9 is 1 point, each step to 13 one more, 14 is 7, 15 is 9. Racial bonuses go on different abilities; putting them where
+        you like is a house rule, not the SRD's. <b>Adjust</b> is for what play does to a score, a magic item or a curse; ask your GM.
       </p>
     </>
+  );
+}
+
+/** Points left to spend in a point-buy build. */
+function pointsLeft(b: CharacterBuild): number {
+  if (b.abilities?.method !== 'point-buy') return 0;
+  const base = b.abilities.base;
+  return POINT_BUY_BUDGET - ABILITIES.reduce((n, a) => n + (POINT_BUY_COST[base[a]] ?? 99), 0);
+}
+
+/** The points as a gilt bar: what is spent of the budget. */
+function PointMeter({ left }: { left: number }) {
+  const spent = POINT_BUY_BUDGET - left;
+  return (
+    <div className={`point-meter${left < 0 ? ' over' : left === 0 ? ' done' : ''}`}>
+      <span className="pm-label">
+        <b>{left}</b> of {POINT_BUY_BUDGET} points left
+      </span>
+      <span className="pm-bar" role="meter" aria-valuemin={0} aria-valuemax={POINT_BUY_BUDGET} aria-valuenow={spent} aria-label="Points spent">
+        {Array.from({ length: POINT_BUY_BUDGET }, (_, i) => (
+          <i key={i} className={i < spent ? 'on' : ''} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The scores, column by column: base, racial bonuses (and any racial picks),
+ * levels and feats, the adjustment for what play does, then the score and
+ * its modifier. Shared by the builder and a finished character's editor.
+ */
+export function AbilityTable({
+  parts,
+  scores,
+  adjust,
+  onAdjust,
+  baseCell,
+  racial,
+  extraHeads,
+  extraCells,
+}: {
+  parts: CharacterSheet['abilityParts'];
+  scores: Record<Ability, number>;
+  adjust: Partial<Record<Ability, number>>;
+  onAdjust?: (a: Ability, v: number) => void;
+  baseCell: (a: Ability) => React.ReactNode;
+  racial: (a: Ability) => number;
+  extraHeads?: React.ReactNode;
+  extraCells?: (a: Ability) => React.ReactNode;
+}) {
+  const sign = (n: number) => (n ? fmt(n) : '');
+  return (
+    <table className="pointbuy">
+      <thead>
+        <tr>
+          <th>Ability</th>
+          <th>Base</th>
+          <th>Racial</th>
+          {extraHeads}
+          <th title="Ability score improvements and feats from levels taken (scores stop at 20 here)">Feats &amp; levels</th>
+          <th title="What play does to a score: a magic item, a curse, a blessing. Added last, and may pass 20.">Adjust</th>
+          <th>Score</th>
+          <th>Mod</th>
+        </tr>
+      </thead>
+      <tbody>
+        {ABILITIES.map((a) => {
+          const score = scores[a];
+          const adj = adjust[a] ?? 0;
+          return (
+            <tr key={a}>
+              <th scope="row">
+                <span className="ab-abbr">{a.toUpperCase()}</span>
+                {ABILITY_NAME[a]}
+              </th>
+              <td>{baseCell(a)}</td>
+              <td className="ab-bonus">{sign(racial(a))}</td>
+              {extraCells?.(a)}
+              <td className="ab-bonus">{sign(parts?.[a].levels ?? 0)}</td>
+              <td className={`ab-adjust${adj ? ' set' : ''}`}>
+                {onAdjust ? (
+                  <span className="stepper">
+                    <button aria-label={`Adjust ${ABILITY_NAME[a]} down`} disabled={adj <= -10} onClick={() => onAdjust(a, adj - 1)}>
+                      −
+                    </button>
+                    <b>{sign(adj) || '·'}</b>
+                    <button aria-label={`Adjust ${ABILITY_NAME[a]} up`} disabled={adj >= 10} onClick={() => onAdjust(a, adj + 1)}>
+                      +
+                    </button>
+                  </span>
+                ) : (
+                  sign(adj)
+                )}
+              </td>
+              <td>
+                <span className="ab-score">{score}</span>
+              </td>
+              <td>
+                <span className="ab-mod">{fmt(Math.floor((score - 10) / 2))}</span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 

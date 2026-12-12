@@ -478,6 +478,12 @@ item's rarity, or `none`). The item search filters by source and rarity.
   Graywatch adds seven feats of its own (`content/original/feats.json`,
   from `gen-original.py`), each built from `FeatureData` so the engine plays
   it; a feat can ask for a pick of its own (which ability it raises).
+- **Ability scores, by column**: the sheet keeps `abilityParts` for each
+  score: base, race, levels and feats (stopping at 20), and the build's
+  `adjust`, a final -10 to +10 for what play does to a score (a magic belt, a
+  curse), which may pass 20. Point buy starts every score at 8; there is no
+  other method yet. A finished character's editor shows the same table, its
+  adjustments saved through `character.edit`.
 - **Changing an improvement at any time**: the choice is marked `asi`, and
   `character.rechoose {path, choices}` replaces the pick at that path and
   every pick under it, for an active character's owner; nothing else in the

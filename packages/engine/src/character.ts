@@ -438,6 +438,11 @@ export interface CharacterBuild {
   /** Answers keyed by choice path, e.g. "class/skills" or "class/equip-2=weapon-shield/weapon". */
   choices: Record<string, string[]>;
   /**
+   * Added last to each score, past the cap of 20 if need be: what play does to
+   * a character that no rule here knows (a belt of giant strength, a curse, a wish). -10 to +10.
+   */
+  adjust?: Partial<Record<Ability, number>>;
+  /**
    * Optional: which body armor to wear, whether to carry the shield, and which
    * weapons are at hand (only those give attacks). Defaults: the best armor
    * the character is proficient with, the shield, every weapon.
@@ -559,6 +564,12 @@ export interface SheetFeature extends FeatureGrant {
   source: string;
 }
 
+export interface AbilityParts {
+  base: number;
+  race: number;
+  levels: number;
+  adjust: number;
+}
 export interface CharacterSheet {
   name: string;
   level: number;
@@ -573,6 +584,8 @@ export interface CharacterSheet {
   speedFt: number;
   darkvisionFt: number;
   abilities: Record<Ability, number>;
+  /** Where each score comes from: base, race, levels and feats (after the cap of 20), and the adjustment. Missing on older sheets. */
+  abilityParts?: Record<Ability, AbilityParts>;
   mods: Record<Ability, number>;
   profBonus: number;
   saveProfs: Ability[];
@@ -748,6 +761,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   const acc = {
     bonus: {} as Partial<Record<Ability, number>>,
+    /* The part of `bonus` that comes from race or subrace; the rest is levels and feats. */
+    raceBonus: {} as Partial<Record<Ability, number>>,
     skills: new Map<string, string[]>(),
     languages: new Map<string, string[]>(),
     tools: new Map<string, string[]>(),
@@ -776,10 +791,14 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   /* The highest spell level the class's slots reach now: a class that knows its spells can learn up to it whenever it changes one. */
   const slotsNow = cls?.spellcasting?.slots[Math.min(level, cls.spellcasting.slots.length) - 1] ?? [];
   const maxSlotLevel = slotsNow.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
+  const addBonus = (a: Ability, n: number, source: string) => {
+    acc.bonus[a] = (acc.bonus[a] ?? 0) + n;
+    if (/^(race|subrace)\b/.test(source)) acc.raceBonus[a] = (acc.raceBonus[a] ?? 0) + n;
+  };
   const note = (map: Map<string, string[]>, id: string, source: string) => map.set(id, [...(map.get(id) ?? []), source]);
   const grant = (g: Grants | undefined, source: string) => {
     if (!g) return;
-    for (const [k, v] of Object.entries(g.abilityBonus ?? {})) acc.bonus[k as Ability] = (acc.bonus[k as Ability] ?? 0) + (v ?? 0);
+    for (const [k, v] of Object.entries(g.abilityBonus ?? {})) addBonus(k as Ability, v ?? 0, source);
     for (const s of g.skills ?? []) note(acc.skills, s, source);
     for (const s of g.languages ?? []) note(acc.languages, s, source);
     for (const s of g.tools ?? []) note(acc.tools, s, source);
@@ -929,7 +948,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
           else note(acc.languages, id, path);
           break;
         case 'ability':
-          acc.bonus[id as Ability] = (acc.bonus[id as Ability] ?? 0) + (def.amount ?? 1);
+          addBonus(id as Ability, def.amount ?? 1, path);
           break;
         case 'weapon':
           acc.items.push({ id });
@@ -1085,7 +1104,21 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   if (!build.abilities) pending.push({ id: 'abilities', label: 'Ability scores', kind: 'abilities', count: 6, options: [], picked: [] });
   else errors.push(...checkAbilities(build.abilities, opts.rolled ?? null, rules));
   const abilities = {} as Record<Ability, number>;
-  for (const a of ABILITIES) abilities[a] = Math.min(20, (base?.[a] ?? 10) + (acc.bonus[a] ?? 0));
+  /*
+   * Base, race, then levels and feats, which stop at 20; then the
+   * adjustment, for what play does to a score (a magic belt, a curse), which may pass 20.
+   */
+  const abilityParts = {} as Record<Ability, AbilityParts>;
+  for (const a of ABILITIES) {
+    const b = base?.[a] ?? 10;
+    const race = acc.raceBonus[a] ?? 0;
+    const capped = Math.min(20, b + (acc.bonus[a] ?? 0));
+    const adjust = build.adjust?.[a] ?? 0;
+    if (!Number.isInteger(adjust) || Math.abs(adjust) > 10)
+      errors.push({ path: 'adjust', message: `${ABILITY_NAMES[a]}: an adjustment is a whole number from -10 to +10` });
+    abilities[a] = Math.max(1, Math.min(30, capped + adjust));
+    abilityParts[a] = { base: b, race, levels: capped - b - race, adjust };
+  }
   const mods = {} as Record<Ability, number>;
   for (const a of ABILITIES) mods[a] = abilityMod(abilities[a]);
   for (const r of requirements)
@@ -1371,6 +1404,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     speedFt,
     darkvisionFt: acc.darkvision,
     abilities,
+    abilityParts,
     mods,
     profBonus: prof,
     saveProfs: ABILITIES.filter((a) => acc.saves.has(a)),

@@ -446,6 +446,19 @@ describe('character stream', () => {
       c.do({ type: 'character.rechoose', path: 'class@4/asi', choices: { 'class@4/asi': ['abilities'], 'class@4/asi=abilities/scores': ['str', 'str'] } }),
     ).toMatch(/nothing changes/);
 
+    /* Each score's parts; and a final adjustment for what play does to it, which may pass 20. */
+    const parts = c.s.sheet!.abilityParts!;
+    expect(parts.str.levels).toBe(Math.min(2, 20 - parts.str.base - parts.str.race));
+    expect(parts.con).toMatchObject({ race: 2, adjust: 0 });
+    expect(c.do({ type: 'character.edit', adjust: { str: 11 } })).toMatch(/-10 to \+10/);
+    c.do({ type: 'character.edit', adjust: { str: 4, dex: -2 } });
+    expect(c.s.sheet!.abilities.str).toBe(before.abilities.str + 4);
+    expect(c.s.sheet!.abilities.dex).toBe(before.abilities.dex - 2);
+    expect(c.s.sheet!.abilityParts!.str.adjust).toBe(4);
+    c.do({ type: 'character.edit', adjust: {} });
+    expect(c.s.build.adjust).toBeUndefined();
+    expect(c.s.sheet!.abilities).toEqual(before.abilities);
+
     /* Down again: the level's hit points, hit die and choices go; hit points stay within the new maximum. */
     const at12 = c.s.sheet!.maxHp;
     c.do({ type: 'character.levelDown' });

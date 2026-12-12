@@ -3898,3 +3898,145 @@ button.primary.big {
   padding: 1px 8px;
   font-size: 12px;
 }
+
+/*
+ * The ability table, themed: a parchment ledger with gilt rules, each score
+ * a medallion, the points a row of gilt pips.
+ */
+table.pointbuy {
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 6px 0 10px;
+  background: var(--parch-hi);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 3px rgba(244, 231, 200, 0.7),
+    inset 0 0 0 4px rgba(138, 106, 42, 0.3),
+    0 2px 8px rgba(60, 35, 10, 0.18);
+  overflow: hidden;
+}
+table.pointbuy thead th {
+  padding: 7px 10px;
+  font-family: var(--serif);
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  color: var(--on-leather);
+  background: linear-gradient(#4a2e1a, #33200f);
+  border-bottom: 2px solid var(--gilt);
+}
+table.pointbuy thead th.bonus-choice {
+  color: var(--on-leather);
+  background: linear-gradient(#5a3a20, #3d2614);
+}
+table.pointbuy thead th.bonus-choice small.need {
+  color: var(--gilt-light);
+}
+table.pointbuy tbody tr:nth-child(even) {
+  background: rgba(201, 162, 74, 0.08);
+}
+table.pointbuy tbody td,
+table.pointbuy tbody th {
+  padding: 5px 10px;
+  border-bottom: 1px solid rgba(138, 106, 42, 0.18);
+}
+table.pointbuy tbody tr:last-child td,
+table.pointbuy tbody tr:last-child th {
+  border-bottom: none;
+}
+table.pointbuy tbody th[scope='row'] {
+  font-family: var(--serif);
+  color: var(--ink);
+  white-space: nowrap;
+}
+table.pointbuy .ab-abbr {
+  display: inline-block;
+  width: 2.6em;
+  margin-right: 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--crimson);
+}
+table.pointbuy td.bonus-choice {
+  background: rgba(201, 162, 74, 0.12);
+}
+table.pointbuy .ab-bonus {
+  color: #2f5a2a;
+  font-weight: 600;
+}
+table.pointbuy .ab-adjust .stepper b {
+  color: var(--ink-soft);
+}
+table.pointbuy .ab-adjust.set .stepper b,
+table.pointbuy .ab-adjust.set {
+  color: var(--crimson);
+  font-weight: 700;
+}
+table.pointbuy .ab-score {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: radial-gradient(circle at 35% 30%, var(--parch-hi), var(--parch) 60%, #e2cc95);
+  border: 2px solid var(--gilt);
+  box-shadow:
+    0 0 0 1px var(--gilt-dark),
+    0 1px 3px rgba(60, 35, 10, 0.35);
+}
+table.pointbuy .ab-mod {
+  display: inline-block;
+  min-width: 2.4em;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--on-leather);
+  background: linear-gradient(#5a3a20, #3d2614);
+  border: 1px solid var(--gilt-dark);
+}
+table.pointbuy .stepper button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
+}
+.point-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  font-family: var(--serif);
+}
+.point-meter .pm-label b {
+  font-size: 18px;
+  color: var(--crimson);
+}
+.point-meter.done .pm-label b {
+  color: #2f5a2a;
+}
+.point-meter .pm-bar {
+  display: flex;
+  gap: 2px;
+}
+.point-meter .pm-bar i {
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: rgba(138, 106, 42, 0.18);
+  border: 1px solid rgba(138, 106, 42, 0.4);
+}
+.point-meter .pm-bar i.on {
+  background: linear-gradient(var(--gilt-light), var(--gilt));
+  border-color: var(--gilt-dark);
+  box-shadow: 0 0 4px rgba(224, 180, 90, 0.6);
+}
+.point-meter.over .pm-bar i.on {
+  background: linear-gradient(#e07a6a, var(--crimson));
+}
