@@ -1605,6 +1605,17 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'object.set', id: o.id, before, after });
   },
 
+  'shape.move'(c, i) {
+    const shape = (c.w.scene.shapes ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such shape');
+    if (c.actor.role !== 'gm' && shape.by !== c.actor.userId) fail('forbidden', 'only whoever drew it, or the GM, can move it');
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : fail('invalid', 'a shape moves to x and y in feet'));
+    const [x, y] = [n(i.x), n(i.y)];
+    const map = board(c).map;
+    if (x + shape.w <= 0 || y + shape.h <= 0 || x >= map.width || y >= map.height) fail('invalid', 'the shape would be off the map');
+    if (x === shape.x && y === shape.y) fail('invalid', 'the shape is already there');
+    scene(c, { type: 'shape.moved', id: shape.id, x, y });
+  },
+
   'scene.door'(c, i) {
     gmOnly(c);
     if (typeof i.open !== 'boolean') fail('invalid', 'open is true or false');

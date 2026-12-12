@@ -695,6 +695,8 @@ export type SceneIntent =
   | { type: 'shape.add'; kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number; color: string }
   /** Takes a shape away (whoever drew it, or the GM). */
   | { type: 'shape.remove'; id: string }
+  /** Moves a shape: its new top left corner, in feet (whoever drew it, or the GM). */
+  | { type: 'shape.move'; id: string; x: number; y: number }
   /** Places a light on the map (GM). */
   | { type: 'object.add'; kind: 'light'; pos: Cell; name: string; brightFt: number; dimFt: number }
   /** Takes an object off the map (GM). */
@@ -877,6 +879,7 @@ export type SceneEvent =
   | { type: 'scene.doorSet'; door: string; open: boolean }
   | { type: 'shape.added'; shape: MapShape }
   | { type: 'shape.removed'; id: string }
+  | { type: 'shape.moved'; id: string; x: number; y: number }
   | { type: 'object.added'; object: MapObject }
   | { type: 'object.removed'; id: string }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }

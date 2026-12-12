@@ -166,6 +166,9 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'object.set':
       s.objects = (s.objects ?? []).map((x) => (x.id === e.id ? { ...x, ...structuredClone(e.after) } : x));
       break;
+    case 'shape.moved':
+      s.shapes = (s.shapes ?? []).map((x) => (x.id === e.id ? { ...x, x: e.x, y: e.y } : x));
+      break;
     case 'shape.removed':
       s.shapes = (s.shapes ?? []).filter((x) => x.id !== e.id);
       break;

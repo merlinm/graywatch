@@ -130,6 +130,10 @@ export interface BoardProps {
   selectedShape: string | null;
   /** The shape tool drew one. */
   onShape?(s: { kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number }): void;
+  /** Move a shape (dragging the picked one): its new top left corner. None: shapes stay put. */
+  onMoveShape?(id: string, x: number, y: number): void;
+  /** May the viewer move (and remove) this shape? */
+  canEditShape?(id: string): boolean;
   /** The shape tool clicked without drawing: the shape there, or none. */
   onPickShape?(id: string | null): void;
   /** Right click: what is under the pointer, and where on screen. */
@@ -281,6 +285,7 @@ type Gesture =
   | { kind: 'ruler' }
   | { kind: 'paint' }
   | { kind: 'shape'; x: number; y: number }
+  | { kind: 'shapeMove'; id: string; x: number; y: number; dragging: boolean }
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
   | { kind: 'right'; x: number; y: number; ox: number; oy: number; t: number; panning: boolean; cell: Cell; id: string | null; at: { x: number; y: number } }
   | { kind: 'object'; id: string; x: number; y: number; dragging: boolean }
@@ -329,6 +334,8 @@ export function Board(props: BoardProps) {
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
   /* The shape being drawn, in feet. */
   /* A placed object being dragged (GM): where it would go. */
+  /* The picked shape being dragged: by how far, in whole feet. */
+  const [shapeDrag, setShapeDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const [objDrag, setObjDrag] = useState<{ id: string; to: Cell } | null>(null);
   const [overObj, setOverObj] = useState(false);
   const [sketch, setSketch] = useState<{ kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number } | null>(null);
@@ -517,19 +524,20 @@ export function Board(props: BoardProps) {
    * centre, its radius in whole squares.
    */
   const shapeOf = (from: { x: number; y: number }, e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }) => {
+    /* Placed on the 1 ft grid (a circle centred on a square, as a token stands); sized in 5 ft steps (Alt: 1 ft). */
     const step = e.altKey ? 1 : 5;
     const snap = (v: number) => Math.round(v / step) * step;
     const to = at(e);
     if (props.shapeKind === 'circle') {
-      const cx = snap(from.x);
-      const cy = snap(from.y);
+      const cx = Math.floor(from.x) + 0.5;
+      const cy = Math.floor(from.y) + 0.5;
       const r = snap(Math.hypot(to.x - cx, to.y - cy));
       return { kind: 'circle' as const, x: cx - r, y: cy - r, w: 2 * r, h: 2 * r };
     }
-    const x0 = snap(from.x);
-    const y0 = snap(from.y);
-    let dx = snap(to.x) - x0;
-    let dy = snap(to.y) - y0;
+    const x0 = Math.round(from.x);
+    const y0 = Math.round(from.y);
+    let dx = snap(to.x - x0);
+    let dy = snap(to.y - y0);
     if (e.shiftKey) {
       const side = Math.max(Math.abs(dx), Math.abs(dy));
       dx = (dx < 0 ? -1 : 1) * side;
@@ -571,6 +579,12 @@ export function Board(props: BoardProps) {
     }
     if (props.tool === 'shape' && !props.aiming && props.onShape) {
       const p = at(e);
+      /* Pressing on the picked shape drags it, where the viewer may move it. */
+      const picked = props.selectedShape ? props.shapes.find((x) => x.id === props.selectedShape) : undefined;
+      if (picked && shapeAt([picked], p) && props.onMoveShape && (props.canEditShape?.(picked.id) ?? true)) {
+        gesture.current = { kind: 'shapeMove', id: picked.id, x: p.x, y: p.y, dragging: false };
+        return;
+      }
       gesture.current = { kind: 'shape', x: p.x, y: p.y };
       return;
     }
@@ -619,6 +633,13 @@ export function Board(props: BoardProps) {
     else if (g.kind === 'shape') {
       const sh = shapeOf(g, e);
       setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
+    } else if (g.kind === 'shapeMove') {
+      const p2 = at(e);
+      const dx = Math.round(p2.x - g.x);
+      const dy = Math.round(p2.y - g.y);
+      if (!g.dragging && !dx && !dy) return;
+      g.dragging = true;
+      setShapeDrag({ id: g.id, dx, dy });
     } else if (g.kind === 'object') {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -650,6 +671,15 @@ export function Board(props: BoardProps) {
       setSketch(null);
       if (sh.w > 0 && sh.h > 0) props.onShape?.(sh);
       else props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
+      return;
+    }
+    if (g?.kind === 'shapeMove') {
+      setShapeDrag(null);
+      const sh = props.shapes.find((x) => x.id === g.id);
+      const p2 = at(e);
+      const dx = Math.round(p2.x - g.x);
+      const dy = Math.round(p2.y - g.y);
+      if (sh && g.dragging && (dx || dy)) props.onMoveShape?.(g.id, sh.x + dx, sh.y + dy);
       return;
     }
     if (g?.kind === 'object') {
@@ -748,17 +778,18 @@ export function Board(props: BoardProps) {
     const next = i >= 0 ? pts[i + 1] : undefined;
     return next ? { x: (c(warn.x) + c(next.x)) / 2, y: (c(warn.y) + c(next.y)) / 2 } : { x: c(warn.x), y: c(warn.y) };
   })();
-  const cursor = objDrag
-    ? 'grabbing'
-    : props.aiming
-      ? 'crosshair'
-      : props.tool === 'pan'
-        ? 'grab'
-        : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape'
-          ? 'crosshair'
-          : overObj
-            ? 'grab'
-            : 'default';
+  const cursor =
+    objDrag || shapeDrag
+      ? 'grabbing'
+      : props.aiming
+        ? 'crosshair'
+        : props.tool === 'pan'
+          ? 'grab'
+          : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape'
+            ? 'crosshair'
+            : overObj
+              ? 'grab'
+              : 'default';
   /* The feet the height tool would paint, corner to corner: with the 5 ft brush, whole squares. */
   const paintBox = (from: Cell, to: Cell) => {
     const k = props.paintFt;
@@ -842,7 +873,12 @@ export function Board(props: BoardProps) {
             ),
           )}
           {props.shapes.map((sh) => (
-            <ShapeMark key={sh.id} shape={sh} selected={sh.id === props.selectedShape} />
+            <ShapeMark
+              key={sh.id}
+              shape={shapeDrag?.id === sh.id ? { ...sh, x: sh.x + shapeDrag.dx, y: sh.y + shapeDrag.dy } : sh}
+              selected={sh.id === props.selectedShape}
+              label={shapeDrag?.id === sh.id}
+            />
           ))}
           {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
           {paintRect && (

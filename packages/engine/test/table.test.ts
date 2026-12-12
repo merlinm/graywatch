@@ -82,6 +82,13 @@ describe('shapes on the map', () => {
     expect(t.refuse({ type: 'shape.add', kind: 'rect', x: 9999, y: 0, w: 5, h: 5, color: '#d64545' }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'shape.add', kind: 'rect', x: 0, y: 0, w: 0, h: 5, color: '#d64545' }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'shape.remove', id: 'sh2' }, ana)).toBe('forbidden');
+    /* Moving: the same people; on a 1 ft (or finer) footing; not off the map, not to where it is. */
+    expect(t.refuse({ type: 'shape.move', id: 'sh2', x: 3, y: 3 }, ana)).toBe('forbidden');
+    t.do({ type: 'shape.move', id: 'sh2', x: 2.5, y: 7.5 }, [], GM);
+    expect(t.w.scene.shapes!.find((s) => s.id === 'sh2')).toMatchObject({ x: 2.5, y: 7.5, w: 20 });
+    expect(t.refuse({ type: 'shape.move', id: 'sh1', x: 10, y: 5 }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'shape.move', id: 'sh1', x: 9999, y: 5 }, ana)).toBe('invalid');
+    t.do({ type: 'shape.move', id: 'sh1', x: 11, y: 6 }, [], ana);
     t.do({ type: 'shape.remove', id: 'sh1' }, [], ana);
     t.do({ type: 'shape.remove', id: 'sh2' }, [], GM);
     expect(t.w.scene.shapes).toEqual([]);

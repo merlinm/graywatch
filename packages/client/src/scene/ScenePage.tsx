@@ -1153,6 +1153,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             selectedShape={shapePicked}
             onShape={(sh) => void submit({ type: 'shape.add', ...sh, color: shapeColor })}
             onPickShape={setPickedShape}
+            onMoveShape={(id, x, y) => void submit({ type: 'shape.move', id, x, y })}
+            canEditShape={canRemoveShape}
             showDoors={showDoors(mapView, !!scene.background)}
             onDoor={gm ? (door, open) => void submit({ type: 'scene.door', door, open }) : undefined}
             onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
@@ -1303,7 +1305,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </button>
               )}
               <span className="muted">
-                {shapeKind === 'circle' ? 'Drag from the centre.' : 'Drag corner to corner, Shift for a square.'} Alt: off the grid. Click one to pick it.
+                {shapeKind === 'circle' ? 'Drag from the centre.' : 'Drag corner to corner, Shift for a square.'} Sizes go by 5 ft, Alt by 1 ft. Click one to
+                pick it, then drag it to move it.
               </span>
             </div>
           )}
