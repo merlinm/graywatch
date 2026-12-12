@@ -15,6 +15,7 @@ import {
   type CharacterIntent,
   type CharacterState,
   type SceneIntent,
+  SRD_CONTENT,
 } from '../src';
 import { GM, sq, Table } from './helpers';
 
@@ -259,6 +260,24 @@ class Sheet {
     return r.events;
   }
 }
+
+describe('magic items', () => {
+  const magic = SRD_CONTENT.items.filter((i) => i.magic);
+  it('lists the SRD magic items, each with a type, rarity and summary', () => {
+    expect(magic.length).toBeGreaterThan(250);
+    for (const i of magic) {
+      expect(['common', 'uncommon', 'rare', 'very rare', 'legendary']).toContain(i.magic!.rarity);
+      expect(i.magic!.type).toBeTruthy();
+      expect(i.magic!.summary.length).toBeGreaterThan(10);
+    }
+    const ids = SRD_CONTENT.items.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const names = SRD_CONTENT.items.map((i) => i.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+    expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:bag-of-holding')!.magic).toMatchObject({ type: 'wondrous item', rarity: 'uncommon' });
+    expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:holy-avenger')!.magic!.attunement).toBe('by a paladin');
+  });
+});
 
 describe('character stream', () => {
   it('rolls once, assigns rolled scores, finalizes and joins a campaign', () => {
@@ -558,6 +577,11 @@ describe('character stream', () => {
     expect(sheet().ac.value).toBe(17);
     c.do({ type: 'character.inventory', op: 'remove', item: 'srd51:armor:chain-mail' });
     expect(item('armor:chain-mail')).toBeUndefined();
+    expect(sheet().ac.value).toBe(11);
+
+    /* Magic items are carried like gear; the GM plays their magic. */
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:magic:ring-of-protection' });
+    expect(item('magic:ring-of-protection')).toMatchObject({ name: 'Ring of protection', kind: 'gear', qty: 1 });
     expect(sheet().ac.value).toBe(11);
 
     expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:item:rope-hempen-50-feet', on: true })).toMatch(/is not worn or wielded/);

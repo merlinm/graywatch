@@ -25,7 +25,7 @@ import { HpModal } from './HpModal';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { RestModal } from './RestModal';
-import { ItemSearchModal } from './ItemSearchModal';
+import { ItemSearchModal, magicLine } from './ItemSearchModal';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -665,6 +665,11 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                       {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
                     </b>
                     {on && <span className="cs-tag worn">{kind === 'weapon' ? 'at hand' : 'worn'}</span>}
+                    {g?.magic && (
+                      <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
+                        with the GM
+                      </span>
+                    )}
                     {live && (
                       <span className="cs-inv-acts">
                         {wearable && (
@@ -717,6 +722,11 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                     </div>
                   )}
                   {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
+                  {g?.magic && (
+                    <div className="cs-sub">
+                      <i>{magicLine(g.magic)}</i> · {g.magic.summary}
+                    </div>
+                  )}
                 </li>
               );
             })}

@@ -1,16 +1,25 @@
 /*
  * Adding to what a character carries: search the items Graywatch knows (the
- * SRD's weapons, armor and adventuring gear), pick one and how many.
+ * SRD's weapons, armor, adventuring gear and magic items), pick one and how
+ * many.
  */
 
 import { useMemo, useState } from 'react';
-import { SRD_CONTENT } from '@graywatch/engine';
+import { SRD_CONTENT, type MagicInfo } from '@graywatch/engine';
 
 interface Found {
   id: string;
   name: string;
-  kind: 'weapon' | 'armor' | 'gear' | 'pack';
+  kind: 'weapon' | 'armor' | 'gear' | 'pack' | 'magic';
   note: string;
+  /** Searched as well, not shown in the list. */
+  more?: string;
+}
+
+/** "Rare wondrous item · attunement": the SRD's own way of heading one. */
+export function magicLine(m: MagicInfo): string {
+  const att = m.attunement === true ? 'attunement' : m.attunement ? `attunement ${m.attunement}` : '';
+  return [`${m.rarity.charAt(0).toUpperCase()}${m.rarity.slice(1)} ${m.type}`, att].filter(Boolean).join(' · ');
 }
 
 const ALL: Found[] = [
@@ -30,8 +39,13 @@ const ALL: Found[] = [
   ...SRD_CONTENT.items.map((i) => ({
     id: i.id,
     name: i.name,
-    kind: i.contents ? ('pack' as const) : ('gear' as const),
-    note: i.contents ? `pack: ${i.contents.join(', ')}` : [i.cost, i.weightLb ? `${i.weightLb} lb` : ''].filter(Boolean).join(' · ') || 'gear',
+    kind: i.contents ? ('pack' as const) : i.magic && !i.cost ? ('magic' as const) : ('gear' as const),
+    note: i.contents
+      ? `pack: ${i.contents.join(', ')}`
+      : i.magic && !i.cost
+        ? `${magicLine(i.magic)} — ${i.magic.summary}`
+        : [i.cost, i.weightLb ? `${i.weightLb} lb` : ''].filter(Boolean).join(' · ') || 'gear',
+    more: i.magic ? `magic ${i.magic.rarity} ${i.magic.summary}` : undefined,
   })),
 ].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -41,6 +55,7 @@ const KINDS = [
   ['armor', 'Armor'],
   ['gear', 'Gear'],
   ['pack', 'Packs'],
+  ['magic', 'Magic'],
 ] as const;
 
 export function ItemSearchModal({
@@ -62,7 +77,7 @@ export function ItemSearchModal({
   const [added, setAdded] = useState<string[]>([]);
   const found = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = ALL.filter((f) => (kind === 'all' || f.kind === kind) && words.every((w) => `${f.name} ${f.note}`.toLowerCase().includes(w)));
+    const hits = ALL.filter((f) => (kind === 'all' || f.kind === kind) && words.every((w) => `${f.name} ${f.note} ${f.more ?? ''}`.toLowerCase().includes(w)));
     /* Names that match come before things that only mention it (a pack holding rope). */
     const byName = (f: Found) => words.every((w) => f.name.toLowerCase().includes(w));
     return [...hits.filter(byName), ...hits.filter((f) => !byName(f))];
@@ -95,7 +110,7 @@ export function ItemSearchModal({
           Add an item <span>· {name}</span>
         </h2>
         <div className="item-search">
-          <input autoFocus placeholder="Search: rope, longsword, potion…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
+          <input autoFocus placeholder="Search: rope, longsword, potion, ring…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
           <span className="seg" role="group" aria-label="Kind">
             {KINDS.map(([k, label]) => (
               <button type="button" key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>

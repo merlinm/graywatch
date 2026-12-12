@@ -393,7 +393,7 @@ Content so far: all nine SRD races and their subraces; Barbarian, Fighter,
 Rogue and Monk at levels 1 to 12, each with its SRD subclass (Berserker,
 Champion, Thief, Way of the Open Hand); Cleric (Life) and Wizard
 (Evocation) with spells to 6th level; the Grappler feat; Acolyte; SRD armor,
-weapons, packs and adventuring gear. The cap is level 12. The other
+weapons, packs, adventuring gear and magic items. The cap is level 12. The other
 spellcasting classes come next.
 
 - **Subclasses**: the choice that picks one is marked `subclass`; a later
@@ -690,13 +690,20 @@ Settled with the project owner (2026-12-11); colours come later.
 - **Inventory**: each item can be equipped or unequipped (armor worn, the
   shield carried, a weapon at hand) and removed (one at a time, or all).
   **Add…** opens a search of the items built in: the SRD's weapons, armor,
-  adventuring gear and packs. The intent is `character.inventory {op: 'add'
+  adventuring gear, packs and magic items. The intent is `character.inventory {op: 'add'
   | 'remove' | 'equip', item, qty?, on?}`, for the owner or the campaign's
   GM (handing out loot). The first change turns the starting equipment into
   `build.inventory`, kept from then on. Only weapons at hand give attacks
   (`build.equipped.weapons`; while it is unset, every weapon does).
   Unequipping armor or the shield changes AC and speed as the sheet works
   them out. Removing the last of an item also unequips it.
+- **Magic items**: the SRD's magic items (content/srd51/magic-items.json,
+  ids `srd51:magic:…`) are items like any other, with `magic {type, rarity,
+  attunement?, summary}`; the summary is a line in Graywatch's own words.
+  The dialog has a Magic tab. On the sheet they show their rarity, type,
+  attunement and summary, tagged "with the GM": nothing about their magic
+  is worked out yet (a ring of protection does not change AC), and
+  attunement is not tracked.
 - **Spells**: every spell the character has is listed, tagged "on the map"
   (the engine plays it) or "with the GM" (cast at the table: its slot is
   ticked by hand; the map refuses to cast it). Domain spells are marked ✦.

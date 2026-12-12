@@ -4,6 +4,7 @@ import classLevelsJson from './content/srd51/class-levels.json';
 import classesJson from './content/srd51/classes.json';
 import featsJson from './content/srd51/feats.json';
 import itemsJson from './content/srd51/items.json';
+import magicItemsJson from './content/srd51/magic-items.json';
 import listsJson from './content/srd51/lists.json';
 import racesJson from './content/srd51/races.json';
 import { WEAPONS, weaponAttack, type WeaponDef } from './content';
@@ -145,6 +146,17 @@ export interface ItemDef extends Named {
   weightLb?: number;
   /** A pack: what is in it. */
   contents?: string[];
+  /** A magic item. Shown on the sheet; its effects are played with the GM. */
+  magic?: MagicInfo;
+}
+export interface MagicInfo {
+  /** "wondrous item", "potion", "weapon (any sword)", ... */
+  type: string;
+  rarity: 'common' | 'uncommon' | 'rare' | 'very rare' | 'legendary';
+  /** true, or who may attune: "by a wizard". */
+  attunement?: true | string;
+  /** One line in Graywatch's own words. */
+  summary: string;
 }
 
 export interface Content {
@@ -172,7 +184,8 @@ export const SRD_CONTENT: Content = {
   backgrounds: backgroundsJson as BackgroundDef[],
   armor: armorJson as ArmorDef[],
   weapons: WEAPONS,
-  items: itemsJson as ItemDef[],
+  /* Magic items are kept in their own file and listed after the gear. */
+  items: [...itemsJson, ...magicItemsJson] as ItemDef[],
   skills: listsJson.skills as Content['skills'],
   languages: listsJson.languages,
   tools: listsJson.tools,

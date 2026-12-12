@@ -1,0 +1,3160 @@
+[
+  {
+    "id": "srd51:magic:adamantine-armor",
+    "name": "Adamantine armor",
+    "category": "magic",
+    "magic": {
+      "type": "armor (medium or heavy, not hide)",
+      "rarity": "uncommon",
+      "summary": "Critical hits against the wearer become normal hits."
+    }
+  },
+  {
+    "id": "srd51:magic:ammunition-plus1",
+    "name": "Ammunition, +1",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any ammunition)",
+      "rarity": "uncommon",
+      "summary": "+1 to attack and damage rolls; spent once it hits."
+    }
+  },
+  {
+    "id": "srd51:magic:ammunition-plus2",
+    "name": "Ammunition, +2",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any ammunition)",
+      "rarity": "rare",
+      "summary": "+2 to attack and damage rolls; spent once it hits."
+    }
+  },
+  {
+    "id": "srd51:magic:ammunition-plus3",
+    "name": "Ammunition, +3",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any ammunition)",
+      "rarity": "very rare",
+      "summary": "+3 to attack and damage rolls; spent once it hits."
+    }
+  },
+  {
+    "id": "srd51:magic:amulet-of-health",
+    "name": "Amulet of health",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Constitution becomes 19 while worn (no effect if already 19 or more)."
+    }
+  },
+  {
+    "id": "srd51:magic:amulet-of-proof-against-detection-and-location",
+    "name": "Amulet of proof against detection and location",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Hidden from divination magic and magical scrying sensors."
+    }
+  },
+  {
+    "id": "srd51:magic:amulet-of-the-planes",
+    "name": "Amulet of the planes",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Action and an Intelligence check to cast plane shift; a failure can strand you somewhere random."
+    }
+  },
+  {
+    "id": "srd51:magic:animated-shield",
+    "name": "Animated shield",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Bonus action: it floats and guards you for a minute, leaving your hands free."
+    }
+  },
+  {
+    "id": "srd51:magic:apparatus-of-the-crab",
+    "name": "Apparatus of the crab",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "A sealed iron barrel that turns into a crewed, crab-shaped submersible."
+    }
+  },
+  {
+    "id": "srd51:magic:armor-plus1",
+    "name": "Armor, +1",
+    "category": "magic",
+    "magic": {
+      "type": "armor (light, medium or heavy)",
+      "rarity": "rare",
+      "summary": "+1 to AC while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:armor-plus2",
+    "name": "Armor, +2",
+    "category": "magic",
+    "magic": {
+      "type": "armor (light, medium or heavy)",
+      "rarity": "very rare",
+      "summary": "+2 to AC while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:armor-plus3",
+    "name": "Armor, +3",
+    "category": "magic",
+    "magic": {
+      "type": "armor (light, medium or heavy)",
+      "rarity": "legendary",
+      "summary": "+3 to AC while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:armor-of-invulnerability",
+    "name": "Armor of invulnerability",
+    "category": "magic",
+    "magic": {
+      "type": "armor (plate)",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Resistance to nonmagical damage; once a day, immunity to it for 10 minutes."
+    }
+  },
+  {
+    "id": "srd51:magic:armor-of-resistance",
+    "name": "Armor of resistance",
+    "category": "magic",
+    "magic": {
+      "type": "armor (light, medium or heavy)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Resistance to one damage type, chosen when the armor is made."
+    }
+  },
+  {
+    "id": "srd51:magic:armor-of-vulnerability",
+    "name": "Armor of vulnerability",
+    "category": "magic",
+    "magic": {
+      "type": "armor (plate)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Cursed: resistance to one of bludgeoning, piercing or slashing, vulnerability to the other two."
+    }
+  },
+  {
+    "id": "srd51:magic:arrow-catching-shield",
+    "name": "Arrow-catching shield",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "+2 AC against ranged attacks; can take a ranged attack aimed at someone close by."
+    }
+  },
+  {
+    "id": "srd51:magic:arrow-of-slaying",
+    "name": "Arrow of slaying",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (arrow)",
+      "rarity": "very rare",
+      "summary": "Deals heavy extra damage to one kind of creature; then it is ordinary."
+    }
+  },
+  {
+    "id": "srd51:magic:bag-of-beans",
+    "name": "Bag of beans",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Planted beans sprout strange and random effects, good or bad."
+    }
+  },
+  {
+    "id": "srd51:magic:bag-of-devouring",
+    "name": "Bag of devouring",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Looks like a bag of holding, but is the mouth of something that eats what goes in."
+    }
+  },
+  {
+    "id": "srd51:magic:bag-of-holding",
+    "name": "Bag of holding",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Holds up to 500 lb in an extradimensional space; always weighs 15 lb."
+    }
+  },
+  {
+    "id": "srd51:magic:bag-of-tricks",
+    "name": "Bag of tricks",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Pull out a small fuzzy ball and throw it: it becomes a random friendly beast. Three times a day."
+    }
+  },
+  {
+    "id": "srd51:magic:bead-of-force",
+    "name": "Bead of force",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Thrown, it bursts in force damage and traps those nearby in a sphere of force for a minute."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-dwarvenkind",
+    "name": "Belt of dwarvenkind",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "+2 Constitution (max 20), darkvision, Dwarvish, and advantage against poison and on Charisma checks with dwarves."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-hill-giant-strength",
+    "name": "Belt of hill giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Strength becomes 21 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-stone-giant-strength",
+    "name": "Belt of stone giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Strength becomes 23 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-frost-giant-strength",
+    "name": "Belt of frost giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Strength becomes 23 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-fire-giant-strength",
+    "name": "Belt of fire giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Strength becomes 25 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-cloud-giant-strength",
+    "name": "Belt of cloud giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Strength becomes 27 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:belt-of-storm-giant-strength",
+    "name": "Belt of storm giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Strength becomes 29 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:berserker-axe",
+    "name": "Berserker axe",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any axe)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "+1 attack and damage and more hit points; cursed, it drives the wielder into a fury."
+    }
+  },
+  {
+    "id": "srd51:magic:boots-of-elvenkind",
+    "name": "Boots of elvenkind",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Steps make no sound; advantage on Dexterity (Stealth) checks to move silently."
+    }
+  },
+  {
+    "id": "srd51:magic:boots-of-levitation",
+    "name": "Boots of levitation",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Cast levitate on yourself at will."
+    }
+  },
+  {
+    "id": "srd51:magic:boots-of-speed",
+    "name": "Boots of speed",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Bonus action: click the heels to double speed for up to 10 minutes a day; opportunity attacks against you have disadvantage."
+    }
+  },
+  {
+    "id": "srd51:magic:boots-of-striding-and-springing",
+    "name": "Boots of striding and springing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Speed is at least 30 ft, never slowed by load or armor, and you jump three times as far."
+    }
+  },
+  {
+    "id": "srd51:magic:boots-of-the-winterlands",
+    "name": "Boots of the winterlands",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Resistance to cold, ignore ice and snow as difficult terrain, comfortable in deep cold."
+    }
+  },
+  {
+    "id": "srd51:magic:bowl-of-commanding-water-elementals",
+    "name": "Bowl of commanding water elementals",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Fill it with water once a day to summon a water elemental."
+    }
+  },
+  {
+    "id": "srd51:magic:bracers-of-archery",
+    "name": "Bracers of archery",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Proficiency with longbows and shortbows; +2 damage with them."
+    }
+  },
+  {
+    "id": "srd51:magic:bracers-of-defense",
+    "name": "Bracers of defense",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "+2 AC while wearing no armor and no shield."
+    }
+  },
+  {
+    "id": "srd51:magic:brazier-of-commanding-fire-elementals",
+    "name": "Brazier of commanding fire elementals",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Light it once a day to summon a fire elemental."
+    }
+  },
+  {
+    "id": "srd51:magic:brooch-of-shielding",
+    "name": "Brooch of shielding",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Resistance to force damage and immunity to magic missile."
+    }
+  },
+  {
+    "id": "srd51:magic:broom-of-flying",
+    "name": "Broom of flying",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Fly on it at 50 ft (30 ft if carrying a lot); it can also fly alone to a place you name."
+    }
+  },
+  {
+    "id": "srd51:magic:candle-of-invocation",
+    "name": "Candle of invocation",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "While lit, creatures of one alignment have advantage; can open a gate once."
+    }
+  },
+  {
+    "id": "srd51:magic:cap-of-water-breathing",
+    "name": "Cap of water breathing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Underwater, speak the command word to wrap your head in a bubble of air."
+    }
+  },
+  {
+    "id": "srd51:magic:cape-of-the-mountebank",
+    "name": "Cape of the mountebank",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Once a day, cast dimension door, leaving a puff of smoke behind."
+    }
+  },
+  {
+    "id": "srd51:magic:carpet-of-flying",
+    "name": "Carpet of flying",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "A rug that flies, its speed set by its size and how much it carries."
+    }
+  },
+  {
+    "id": "srd51:magic:censer-of-controlling-air-elementals",
+    "name": "Censer of controlling air elementals",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Light incense in it once a day to summon an air elemental."
+    }
+  },
+  {
+    "id": "srd51:magic:chime-of-opening",
+    "name": "Chime of opening",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Struck at a lock, lid or door within 120 ft, it opens it. Ten uses."
+    }
+  },
+  {
+    "id": "srd51:magic:circlet-of-blasting",
+    "name": "Circlet of blasting",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Once a day, cast scorching ray (+5 to hit)."
+    }
+  },
+  {
+    "id": "srd51:magic:cloak-of-arachnida",
+    "name": "Cloak of arachnida",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Resist poison, climb like a spider, ignore webs, and cast web once a day."
+    }
+  },
+  {
+    "id": "srd51:magic:cloak-of-displacement",
+    "name": "Cloak of displacement",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "You appear to stand nearby: attacks against you have disadvantage until you are hit."
+    }
+  },
+  {
+    "id": "srd51:magic:cloak-of-elvenkind",
+    "name": "Cloak of elvenkind",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Hood up: Wisdom (Perception) checks to see you have disadvantage; you have advantage to hide."
+    }
+  },
+  {
+    "id": "srd51:magic:cloak-of-protection",
+    "name": "Cloak of protection",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "+1 to AC and saving throws."
+    }
+  },
+  {
+    "id": "srd51:magic:cloak-of-the-bat",
+    "name": "Cloak of the bat",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Advantage on Stealth; in darkness, fly at 40 ft or turn into a bat."
+    }
+  },
+  {
+    "id": "srd51:magic:cloak-of-the-manta-ray",
+    "name": "Cloak of the manta ray",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Hood up: breathe underwater and swim at 60 ft."
+    }
+  },
+  {
+    "id": "srd51:magic:crystal-ball",
+    "name": "Crystal ball",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Cast scrying through it."
+    }
+  },
+  {
+    "id": "srd51:magic:crystal-ball-of-mind-reading",
+    "name": "Crystal ball of mind reading",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Cast scrying, and detect thoughts on creatures seen through it."
+    }
+  },
+  {
+    "id": "srd51:magic:crystal-ball-of-telepathy",
+    "name": "Crystal ball of telepathy",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Cast scrying, speak telepathically to those seen, and cast suggestion through it once a day."
+    }
+  },
+  {
+    "id": "srd51:magic:crystal-ball-of-true-seeing",
+    "name": "Crystal ball of true seeing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Cast scrying, with truesight around the sensor."
+    }
+  },
+  {
+    "id": "srd51:magic:cube-of-force",
+    "name": "Cube of force",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Press a face to raise a barrier of force; each face spends charges."
+    }
+  },
+  {
+    "id": "srd51:magic:cubic-gate",
+    "name": "Cubic gate",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "Each face is keyed to a plane: open a gate or plane shift to it."
+    }
+  },
+  {
+    "id": "srd51:magic:dagger-of-venom",
+    "name": "Dagger of venom",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (dagger)",
+      "rarity": "rare",
+      "summary": "+1 dagger; once a day coat it in poison for a hit that poisons and deals extra damage."
+    }
+  },
+  {
+    "id": "srd51:magic:dancing-sword",
+    "name": "Dancing sword",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Toss it into the air and it fights beside you on its own."
+    }
+  },
+  {
+    "id": "srd51:magic:decanter-of-endless-water",
+    "name": "Decanter of endless water",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Pours fresh or salt water on command: a stream, a fountain or a geyser."
+    }
+  },
+  {
+    "id": "srd51:magic:deck-of-illusions",
+    "name": "Deck of illusions",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Each card thrown becomes an illusion of a creature until dispelled."
+    }
+  },
+  {
+    "id": "srd51:magic:deck-of-many-things",
+    "name": "Deck of many things",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "Draw cards for wildly powerful effects, wonderful or ruinous."
+    }
+  },
+  {
+    "id": "srd51:magic:defender",
+    "name": "Defender",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "+3 sword; move some of its bonus from attacks to your AC each turn."
+    }
+  },
+  {
+    "id": "srd51:magic:demon-armor",
+    "name": "Demon armor",
+    "category": "magic",
+    "magic": {
+      "type": "armor (plate)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+1 AC, understand Abyssal, clawed gauntlets; cursed, and hard to take off."
+    }
+  },
+  {
+    "id": "srd51:magic:dimensional-shackles",
+    "name": "Dimensional shackles",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Bind a creature and stop it teleporting or travelling between planes."
+    }
+  },
+  {
+    "id": "srd51:magic:dragon-scale-mail",
+    "name": "Dragon scale mail",
+    "category": "magic",
+    "magic": {
+      "type": "armor (scale mail)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+1 AC, advantage against dragon fear and breath, resistance to one damage type, sense dragons once a day."
+    }
+  },
+  {
+    "id": "srd51:magic:dragon-slayer",
+    "name": "Dragon slayer",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "rare",
+      "summary": "+1 sword; extra damage against dragons."
+    }
+  },
+  {
+    "id": "srd51:magic:dust-of-disappearance",
+    "name": "Dust of disappearance",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Thrown in the air, it makes you and those near you invisible for a while."
+    }
+  },
+  {
+    "id": "srd51:magic:dust-of-dryness",
+    "name": "Dust of dryness",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Each pinch soaks up a cube of water; thrown, it harms water elementals."
+    }
+  },
+  {
+    "id": "srd51:magic:dust-of-sneezing-and-choking",
+    "name": "Dust of sneezing and choking",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Looks like dust of disappearance; anyone near it chokes and cannot breathe properly."
+    }
+  },
+  {
+    "id": "srd51:magic:dwarven-plate",
+    "name": "Dwarven plate",
+    "category": "magic",
+    "magic": {
+      "type": "armor (plate)",
+      "rarity": "very rare",
+      "summary": "+2 AC; you can shrug off being pushed or knocked over."
+    }
+  },
+  {
+    "id": "srd51:magic:dwarven-thrower",
+    "name": "Dwarven thrower",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (warhammer)",
+      "rarity": "very rare",
+      "attunement": "by a dwarf",
+      "summary": "+3 warhammer that returns when thrown, with extra damage against giants."
+    }
+  },
+  {
+    "id": "srd51:magic:efficient-quiver",
+    "name": "Efficient quiver",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Three compartments hold far more arrows, javelins and bows than they seem to."
+    }
+  },
+  {
+    "id": "srd51:magic:efreeti-bottle",
+    "name": "Efreeti bottle",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Unstopper it to release an efreeti, who may serve, grant wishes or attack."
+    }
+  },
+  {
+    "id": "srd51:magic:elemental-gem",
+    "name": "Elemental gem",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Break it to summon one kind of elemental, set by the gem."
+    }
+  },
+  {
+    "id": "srd51:magic:elixir-of-health",
+    "name": "Elixir of health",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Cures disease and removes blinded, deafened, paralyzed and poisoned."
+    }
+  },
+  {
+    "id": "srd51:magic:elven-chain",
+    "name": "Elven chain",
+    "category": "magic",
+    "magic": {
+      "type": "armor (chain shirt)",
+      "rarity": "rare",
+      "summary": "+1 AC, and counts as light armor; anyone proficient can wear it."
+    }
+  },
+  {
+    "id": "srd51:magic:eversmoking-bottle",
+    "name": "Eversmoking bottle",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Opened, it pours out thick smoke that fills the area around it."
+    }
+  },
+  {
+    "id": "srd51:magic:eyes-of-charming",
+    "name": "Eyes of charming",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Cast charm person through the lenses; three charges a day."
+    }
+  },
+  {
+    "id": "srd51:magic:eyes-of-minute-seeing",
+    "name": "Eyes of minute seeing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "See tiny things up close: advantage on Investigation checks within 1 ft."
+    }
+  },
+  {
+    "id": "srd51:magic:eyes-of-the-eagle",
+    "name": "Eyes of the eagle",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Advantage on sight-based Perception checks; see far in clear light."
+    }
+  },
+  {
+    "id": "srd51:magic:feather-token",
+    "name": "Feather token",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "A one-use token: an anchor, bird, fan, swan boat, tree or whip, by type."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-bronze-griffon",
+    "name": "Figurine of wondrous power, bronze griffon",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Becomes a griffon that serves you for a few hours."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-ebony-fly",
+    "name": "Figurine of wondrous power, ebony fly",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Becomes a giant fly you can ride."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-golden-lions",
+    "name": "Figurine of wondrous power, golden lions",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "A pair of statuettes that become lions."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-ivory-goats",
+    "name": "Figurine of wondrous power, ivory goats",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Three goats: one to ride, one to fight, one that terrifies."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-marble-elephant",
+    "name": "Figurine of wondrous power, marble elephant",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Becomes an elephant for up to a day."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-obsidian-steed",
+    "name": "Figurine of wondrous power, obsidian steed",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Becomes a nightmare, which may not stay loyal."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-onyx-dog",
+    "name": "Figurine of wondrous power, onyx dog",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Becomes a watchful mastiff that sees invisible things."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-serpentine-owl",
+    "name": "Figurine of wondrous power, serpentine owl",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Becomes a giant owl that can share what it sees."
+    }
+  },
+  {
+    "id": "srd51:magic:figurine-of-wondrous-power-silver-raven",
+    "name": "Figurine of wondrous power, silver raven",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Becomes a raven that can carry a spoken message."
+    }
+  },
+  {
+    "id": "srd51:magic:flame-tongue",
+    "name": "Flame tongue",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Speak to set the blade aflame: extra fire damage and bright light."
+    }
+  },
+  {
+    "id": "srd51:magic:folding-boat",
+    "name": "Folding boat",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "A small box that unfolds into a rowboat or a ship and back."
+    }
+  },
+  {
+    "id": "srd51:magic:frost-brand",
+    "name": "Frost brand",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Extra cold damage, resistance to fire, and it can put out flames."
+    }
+  },
+  {
+    "id": "srd51:magic:gauntlets-of-ogre-power",
+    "name": "Gauntlets of ogre power",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Strength becomes 19 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:gem-of-brightness",
+    "name": "Gem of brightness",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Shed light, flash a blinding ray, or a blinding cone; it has charges."
+    }
+  },
+  {
+    "id": "srd51:magic:gem-of-seeing",
+    "name": "Gem of seeing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Look through it for truesight; three charges a day."
+    }
+  },
+  {
+    "id": "srd51:magic:giant-slayer",
+    "name": "Giant slayer",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any axe or sword)",
+      "rarity": "rare",
+      "summary": "+1 weapon; extra damage against giants and may knock them prone."
+    }
+  },
+  {
+    "id": "srd51:magic:glamoured-studded-leather",
+    "name": "Glamoured studded leather",
+    "category": "magic",
+    "magic": {
+      "type": "armor (studded leather)",
+      "rarity": "rare",
+      "summary": "+1 AC; it can look like any clothing you like."
+    }
+  },
+  {
+    "id": "srd51:magic:gloves-of-missile-snaring",
+    "name": "Gloves of missile snaring",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Use your reaction to cut the damage of a ranged weapon hit, and maybe catch it."
+    }
+  },
+  {
+    "id": "srd51:magic:gloves-of-swimming-and-climbing",
+    "name": "Gloves of swimming and climbing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Climb and swim at full speed; +5 to Athletics checks for both."
+    }
+  },
+  {
+    "id": "srd51:magic:goggles-of-night",
+    "name": "Goggles of night",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Darkvision 60 ft, or 60 ft more if you have it already."
+    }
+  },
+  {
+    "id": "srd51:magic:hammer-of-thunderbolts",
+    "name": "Hammer of thunderbolts",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (maul)",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "+1 maul; with the right belt and gauntlets, a deadly thunder weapon against giants."
+    }
+  },
+  {
+    "id": "srd51:magic:handy-haversack",
+    "name": "Handy haversack",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "A backpack with roomy extradimensional pouches; what you want is always on top."
+    }
+  },
+  {
+    "id": "srd51:magic:hat-of-disguise",
+    "name": "Hat of disguise",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Cast disguise self at will."
+    }
+  },
+  {
+    "id": "srd51:magic:headband-of-intellect",
+    "name": "Headband of intellect",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Intelligence becomes 19 while worn."
+    }
+  },
+  {
+    "id": "srd51:magic:helm-of-brilliance",
+    "name": "Helm of brilliance",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Set with gems that cast light and fire spells; resistance to fire."
+    }
+  },
+  {
+    "id": "srd51:magic:helm-of-comprehending-languages",
+    "name": "Helm of comprehending languages",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Cast comprehend languages at will."
+    }
+  },
+  {
+    "id": "srd51:magic:helm-of-telepathy",
+    "name": "Helm of telepathy",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Cast detect thoughts, speak telepathically, and suggestion once a day."
+    }
+  },
+  {
+    "id": "srd51:magic:helm-of-teleportation",
+    "name": "Helm of teleportation",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Three charges: cast teleport."
+    }
+  },
+  {
+    "id": "srd51:magic:holy-avenger",
+    "name": "Holy avenger",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "legendary",
+      "attunement": "by a paladin",
+      "summary": "+3 sword; extra radiant damage to fiends and undead and an aura against spells."
+    }
+  },
+  {
+    "id": "srd51:magic:horn-of-blasting",
+    "name": "Horn of blasting",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Blow it to blast a cone of thunder; it can explode on the user."
+    }
+  },
+  {
+    "id": "srd51:magic:horn-of-valhalla-silver",
+    "name": "Horn of Valhalla, silver",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Once a week, summon spirit warriors (berserkers) to fight for you."
+    }
+  },
+  {
+    "id": "srd51:magic:horn-of-valhalla-brass",
+    "name": "Horn of Valhalla, brass",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Once a week, summon spirit warriors (berserkers) to fight for you."
+    }
+  },
+  {
+    "id": "srd51:magic:horn-of-valhalla-bronze",
+    "name": "Horn of Valhalla, bronze",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Once a week, summon spirit warriors (berserkers) to fight for you."
+    }
+  },
+  {
+    "id": "srd51:magic:horn-of-valhalla-iron",
+    "name": "Horn of Valhalla, iron",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "Once a week, summon spirit warriors (berserkers) to fight for you."
+    }
+  },
+  {
+    "id": "srd51:magic:horseshoes-of-a-zephyr",
+    "name": "Horseshoes of a zephyr",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "The horse wearing them can run over water and does not tire."
+    }
+  },
+  {
+    "id": "srd51:magic:horseshoes-of-speed",
+    "name": "Horseshoes of speed",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "The horse wearing them moves 30 ft faster."
+    }
+  },
+  {
+    "id": "srd51:magic:immovable-rod",
+    "name": "Immovable rod",
+    "category": "magic",
+    "magic": {
+      "type": "rod",
+      "rarity": "uncommon",
+      "summary": "Press the button: it stays fixed in place, holding up to 8,000 lb."
+    }
+  },
+  {
+    "id": "srd51:magic:instant-fortress",
+    "name": "Instant fortress",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "A small cube that grows into a stone tower on command."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-absorption",
+    "name": "Ioun stone, absorption",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; soaks up spells of 4th level or lower."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-agility",
+    "name": "Ioun stone, agility",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; +2 Dexterity (max 20)."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-awareness",
+    "name": "Ioun stone, awareness",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Orbits your head; you cannot be surprised."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-fortitude",
+    "name": "Ioun stone, fortitude",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; +2 Constitution (max 20)."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-greater-absorption",
+    "name": "Ioun stone, greater absorption",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Orbits your head; soaks up spells of 8th level or lower."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-insight",
+    "name": "Ioun stone, insight",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; +2 Wisdom (max 20)."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-intellect",
+    "name": "Ioun stone, intellect",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; +2 Intelligence (max 20)."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-leadership",
+    "name": "Ioun stone, leadership",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; +2 Charisma (max 20)."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-mastery",
+    "name": "Ioun stone, mastery",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Orbits your head; +1 proficiency bonus."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-protection",
+    "name": "Ioun stone, protection",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Orbits your head; +1 AC."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-regeneration",
+    "name": "Ioun stone, regeneration",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Orbits your head; regain hit points every hour."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-reserve",
+    "name": "Ioun stone, reserve",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Orbits your head; stores spells to cast later."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-strength",
+    "name": "Ioun stone, strength",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Orbits your head; +2 Strength (max 20)."
+    }
+  },
+  {
+    "id": "srd51:magic:ioun-stone-sustenance",
+    "name": "Ioun stone, sustenance",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Orbits your head; no need to eat or drink."
+    }
+  },
+  {
+    "id": "srd51:magic:iron-bands-of-bilarro",
+    "name": "Iron bands of Bilarro",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Thrown, the sphere unfolds into bands that restrain a creature."
+    }
+  },
+  {
+    "id": "srd51:magic:iron-flask",
+    "name": "Iron flask",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "Trap a creature from another plane inside, and later release it to serve you."
+    }
+  },
+  {
+    "id": "srd51:magic:javelin-of-lightning",
+    "name": "Javelin of lightning",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (javelin)",
+      "rarity": "uncommon",
+      "summary": "Once a day, thrown, it becomes a bolt of lightning on the way to its target."
+    }
+  },
+  {
+    "id": "srd51:magic:lantern-of-revealing",
+    "name": "Lantern of revealing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Its light shows invisible creatures and objects."
+    }
+  },
+  {
+    "id": "srd51:magic:luck-blade",
+    "name": "Luck blade",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "+1 sword and saves; reroll once a day; may hold a few wishes."
+    }
+  },
+  {
+    "id": "srd51:magic:mace-of-disruption",
+    "name": "Mace of disruption",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (mace)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Extra radiant damage to fiends and undead, which may be destroyed or frightened."
+    }
+  },
+  {
+    "id": "srd51:magic:mace-of-smiting",
+    "name": "Mace of smiting",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (mace)",
+      "rarity": "rare",
+      "summary": "+1 mace, more against constructs; a natural 20 deals heavy extra damage."
+    }
+  },
+  {
+    "id": "srd51:magic:mace-of-terror",
+    "name": "Mace of terror",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (mace)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Charges: release a wave of terror that frightens those near you."
+    }
+  },
+  {
+    "id": "srd51:magic:mantle-of-spell-resistance",
+    "name": "Mantle of spell resistance",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Advantage on saving throws against spells."
+    }
+  },
+  {
+    "id": "srd51:magic:manual-of-bodily-health",
+    "name": "Manual of bodily health",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Study it for days: Constitution and its maximum rise by 2."
+    }
+  },
+  {
+    "id": "srd51:magic:manual-of-gainful-exercise",
+    "name": "Manual of gainful exercise",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Study it for days: Strength and its maximum rise by 2."
+    }
+  },
+  {
+    "id": "srd51:magic:manual-of-golems",
+    "name": "Manual of golems",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Instructions for building one kind of golem."
+    }
+  },
+  {
+    "id": "srd51:magic:manual-of-quickness-of-action",
+    "name": "Manual of quickness of action",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Study it for days: Dexterity and its maximum rise by 2."
+    }
+  },
+  {
+    "id": "srd51:magic:mariner-s-armor",
+    "name": "Mariner's armor",
+    "category": "magic",
+    "magic": {
+      "type": "armor (light, medium or heavy)",
+      "rarity": "uncommon",
+      "summary": "Swim at your walking speed; if you start your turn underwater and down, you rise."
+    }
+  },
+  {
+    "id": "srd51:magic:marvelous-pigments",
+    "name": "Marvelous pigments",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Paint real objects, doors and terrain into being."
+    }
+  },
+  {
+    "id": "srd51:magic:medallion-of-thoughts",
+    "name": "Medallion of thoughts",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Charges: cast detect thoughts."
+    }
+  },
+  {
+    "id": "srd51:magic:mirror-of-life-trapping",
+    "name": "Mirror of life trapping",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Creatures looking into it may be trapped in its cells."
+    }
+  },
+  {
+    "id": "srd51:magic:mithral-armor",
+    "name": "Mithral armor",
+    "category": "magic",
+    "magic": {
+      "type": "armor (medium or heavy, not hide)",
+      "rarity": "uncommon",
+      "summary": "No Strength requirement and no disadvantage on Stealth."
+    }
+  },
+  {
+    "id": "srd51:magic:necklace-of-adaptation",
+    "name": "Necklace of adaptation",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Breathe normally anywhere; advantage against harmful gases."
+    }
+  },
+  {
+    "id": "srd51:magic:necklace-of-fireballs",
+    "name": "Necklace of fireballs",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Detach and throw beads to cast fireball."
+    }
+  },
+  {
+    "id": "srd51:magic:necklace-of-prayer-beads",
+    "name": "Necklace of prayer beads",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": "by a cleric, druid or paladin",
+      "summary": "Beads that cast bless, cure wounds and other spells."
+    }
+  },
+  {
+    "id": "srd51:magic:nine-lives-stealer",
+    "name": "Nine lives stealer",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+2 sword; on a critical hit it may kill outright. It has limited charges."
+    }
+  },
+  {
+    "id": "srd51:magic:oathbow",
+    "name": "Oathbow",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (longbow)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Name a sworn enemy: advantage and extra damage against it, worse against others."
+    }
+  },
+  {
+    "id": "srd51:magic:oil-of-etherealness",
+    "name": "Oil of etherealness",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Rubbed on, it puts you on the Ethereal Plane for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:oil-of-sharpness",
+    "name": "Oil of sharpness",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "very rare",
+      "summary": "Coats a slashing or piercing weapon: +3 to attack and damage for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:oil-of-slipperiness",
+    "name": "Oil of slipperiness",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Coat yourself to slip free like freedom of movement, or pour it as grease."
+    }
+  },
+  {
+    "id": "srd51:magic:pearl-of-power",
+    "name": "Pearl of power",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": "by a spellcaster",
+      "summary": "Once a day, regain one spent spell slot of 3rd level or lower."
+    }
+  },
+  {
+    "id": "srd51:magic:periapt-of-health",
+    "name": "Periapt of health",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Immune to catching any disease."
+    }
+  },
+  {
+    "id": "srd51:magic:periapt-of-proof-against-poison",
+    "name": "Periapt of proof against poison",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Immune to poison damage and the poisoned condition."
+    }
+  },
+  {
+    "id": "srd51:magic:periapt-of-wound-closure",
+    "name": "Periapt of wound closure",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Stabilise when dying; double the hit points you regain from Hit Dice."
+    }
+  },
+  {
+    "id": "srd51:magic:philter-of-love",
+    "name": "Philter of love",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "The drinker is charmed by the next creature they see."
+    }
+  },
+  {
+    "id": "srd51:magic:pipes-of-haunting",
+    "name": "Pipes of haunting",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Play them to frighten those who hear."
+    }
+  },
+  {
+    "id": "srd51:magic:pipes-of-the-sewers",
+    "name": "Pipes of the sewers",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Play them to call and calm swarms of rats."
+    }
+  },
+  {
+    "id": "srd51:magic:plate-armor-of-etherealness",
+    "name": "Plate armor of etherealness",
+    "category": "magic",
+    "magic": {
+      "type": "armor (plate)",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Once a day, become ethereal for up to 10 minutes."
+    }
+  },
+  {
+    "id": "srd51:magic:portable-hole",
+    "name": "Portable hole",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "A black cloth that opens into a 6-ft-deep hole to store things."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-animal-friendship",
+    "name": "Potion of animal friendship",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Cast animal friendship at will for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-clairvoyance",
+    "name": "Potion of clairvoyance",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Gain the effect of clairvoyance."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-climbing",
+    "name": "Potion of climbing",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "common",
+      "summary": "Climb at walking speed with advantage on climbing checks for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-diminution",
+    "name": "Potion of diminution",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Shrink as the reduce option of enlarge/reduce."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-flying",
+    "name": "Potion of flying",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "very rare",
+      "summary": "Fly at walking speed for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-gaseous-form",
+    "name": "Potion of gaseous form",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Become a gas, as the gaseous form spell, for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-hill-giant-strength",
+    "name": "Potion of hill giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Strength becomes 21 for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-frost-giant-strength",
+    "name": "Potion of frost giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Strength becomes 23 for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-stone-giant-strength",
+    "name": "Potion of stone giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Strength becomes 23 for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-fire-giant-strength",
+    "name": "Potion of fire giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Strength becomes 25 for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-cloud-giant-strength",
+    "name": "Potion of cloud giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "very rare",
+      "summary": "Strength becomes 27 for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-storm-giant-strength",
+    "name": "Potion of storm giant strength",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "legendary",
+      "summary": "Strength becomes 29 for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-growth",
+    "name": "Potion of growth",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Grow, as the enlarge option of enlarge/reduce."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-greater-healing",
+    "name": "Potion of greater healing",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Regain 4d4 + 4 hit points."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-superior-healing",
+    "name": "Potion of superior healing",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Regain 8d4 + 8 hit points."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-supreme-healing",
+    "name": "Potion of supreme healing",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "very rare",
+      "summary": "Regain 10d4 + 20 hit points."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-heroism",
+    "name": "Potion of heroism",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "10 temporary hit points and the effect of bless for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-invisibility",
+    "name": "Potion of invisibility",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "very rare",
+      "summary": "Invisible for an hour, until you attack or cast a spell."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-mind-reading",
+    "name": "Potion of mind reading",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "rare",
+      "summary": "Gain the effect of detect thoughts."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-poison",
+    "name": "Potion of poison",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Looks like a healing potion; poisons the drinker instead."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-resistance",
+    "name": "Potion of resistance",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Resistance to one damage type for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-speed",
+    "name": "Potion of speed",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "very rare",
+      "summary": "Gain the effect of haste for a minute."
+    }
+  },
+  {
+    "id": "srd51:magic:potion-of-water-breathing",
+    "name": "Potion of water breathing",
+    "category": "magic",
+    "magic": {
+      "type": "potion",
+      "rarity": "uncommon",
+      "summary": "Breathe underwater for an hour."
+    }
+  },
+  {
+    "id": "srd51:magic:restorative-ointment",
+    "name": "Restorative ointment",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "A jar of salve: each dose heals and cures poison or disease."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-animal-influence",
+    "name": "Ring of animal influence",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "summary": "Charges: cast animal friendship, fear on beasts, or speak with animals."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-djinni-summoning",
+    "name": "Ring of djinni summoning",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Summon a djinni that serves you for an hour a day."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-elemental-command",
+    "name": "Ring of elemental command",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Command one kind of elemental, with spells of that element."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-evasion",
+    "name": "Ring of evasion",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Charges: turn a failed Dexterity save into a success."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-feather-falling",
+    "name": "Ring of feather falling",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Fall slowly and take no falling damage."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-free-action",
+    "name": "Ring of free action",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Difficult terrain does not slow you; you cannot be paralyzed or restrained by magic."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-invisibility",
+    "name": "Ring of invisibility",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Turn invisible at will."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-jumping",
+    "name": "Ring of jumping",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Cast jump on yourself at will."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-mind-shielding",
+    "name": "Ring of mind shielding",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Your thoughts cannot be read and you cannot be lied to about your alignment."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-protection",
+    "name": "Ring of protection",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "+1 to AC and saving throws."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-regeneration",
+    "name": "Ring of regeneration",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Regain hit points over time and regrow lost body parts."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-resistance",
+    "name": "Ring of resistance",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Resistance to one damage type, set by the ring's gem."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-shooting-stars",
+    "name": "Ring of shooting stars",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "very rare",
+      "attunement": "outdoors at night",
+      "summary": "Light spells, faerie fire, ball lightning and shooting stars."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-spell-storing",
+    "name": "Ring of spell storing",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Holds up to five levels of spells, cast by whoever wears it."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-spell-turning",
+    "name": "Ring of spell turning",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Advantage against single-target spells, and may turn them back on the caster."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-swimming",
+    "name": "Ring of swimming",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "uncommon",
+      "summary": "Swim speed of 40 ft."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-telekinesis",
+    "name": "Ring of telekinesis",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Cast telekinesis at will."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-the-ram",
+    "name": "Ring of the ram",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Charges: a spectral ram that strikes creatures or objects."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-three-wishes",
+    "name": "Ring of three wishes",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "legendary",
+      "summary": "Three charges, each casting wish."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-warmth",
+    "name": "Ring of warmth",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Resistance to cold and comfortable in extreme cold."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-water-walking",
+    "name": "Ring of water walking",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "uncommon",
+      "summary": "Stand on and walk across liquid as if it were solid ground."
+    }
+  },
+  {
+    "id": "srd51:magic:ring-of-x-ray-vision",
+    "name": "Ring of X-ray vision",
+    "category": "magic",
+    "magic": {
+      "type": "ring",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "See into and through solid matter for a minute."
+    }
+  },
+  {
+    "id": "srd51:magic:robe-of-eyes",
+    "name": "Robe of eyes",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "See in every direction, see invisible things, darkvision."
+    }
+  },
+  {
+    "id": "srd51:magic:robe-of-scintillating-colors",
+    "name": "Robe of scintillating colors",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Shimmering colors stun those who look, and make you hard to hit."
+    }
+  },
+  {
+    "id": "srd51:magic:robe-of-stars",
+    "name": "Robe of stars",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+1 saves; throw stars as magic missile; travel the Astral Plane."
+    }
+  },
+  {
+    "id": "srd51:magic:robe-of-the-archmagi",
+    "name": "Robe of the archmagi",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": "by a sorcerer, warlock or wizard",
+      "summary": "Better AC, advantage against spells, and harder spell saves."
+    }
+  },
+  {
+    "id": "srd51:magic:robe-of-useful-items",
+    "name": "Robe of useful items",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Cloth patches that become real objects when pulled off."
+    }
+  },
+  {
+    "id": "srd51:magic:rod-of-absorption",
+    "name": "Rod of absorption",
+    "category": "magic",
+    "magic": {
+      "type": "rod",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Soak up spells aimed at you, and use their energy for your own."
+    }
+  },
+  {
+    "id": "srd51:magic:rod-of-alertness",
+    "name": "Rod of alertness",
+    "category": "magic",
+    "magic": {
+      "type": "rod",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Advantage on Perception and initiative; detection spells; a ward."
+    }
+  },
+  {
+    "id": "srd51:magic:rod-of-lordly-might",
+    "name": "Rod of lordly might",
+    "category": "magic",
+    "magic": {
+      "type": "rod",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "+3 mace that changes into other weapons and tools."
+    }
+  },
+  {
+    "id": "srd51:magic:rod-of-rulership",
+    "name": "Rod of rulership",
+    "category": "magic",
+    "magic": {
+      "type": "rod",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Once a day, command obedience from those who see it."
+    }
+  },
+  {
+    "id": "srd51:magic:rod-of-security",
+    "name": "Rod of security",
+    "category": "magic",
+    "magic": {
+      "type": "rod",
+      "rarity": "very rare",
+      "summary": "Take yourself and others to a demiplane paradise for a time."
+    }
+  },
+  {
+    "id": "srd51:magic:rope-of-climbing",
+    "name": "Rope of climbing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "60 ft of silk rope that moves, knots and fastens itself on command."
+    }
+  },
+  {
+    "id": "srd51:magic:rope-of-entanglement",
+    "name": "Rope of entanglement",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "30 ft of rope that restrains a creature on command."
+    }
+  },
+  {
+    "id": "srd51:magic:scarab-of-protection",
+    "name": "Scarab of protection",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Advantage against spells; can save you from necromancy."
+    }
+  },
+  {
+    "id": "srd51:magic:scimitar-of-speed",
+    "name": "Scimitar of speed",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (scimitar)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+2 scimitar; an extra attack with it as a bonus action."
+    }
+  },
+  {
+    "id": "srd51:magic:sentinel-shield",
+    "name": "Sentinel shield",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "uncommon",
+      "summary": "Advantage on initiative and Wisdom (Perception) checks."
+    }
+  },
+  {
+    "id": "srd51:magic:shield-plus1",
+    "name": "Shield, +1",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "uncommon",
+      "summary": "+1 to AC on top of the shield's normal bonus."
+    }
+  },
+  {
+    "id": "srd51:magic:shield-plus2",
+    "name": "Shield, +2",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "rare",
+      "summary": "+2 to AC on top of the shield's normal bonus."
+    }
+  },
+  {
+    "id": "srd51:magic:shield-plus3",
+    "name": "Shield, +3",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "very rare",
+      "summary": "+3 to AC on top of the shield's normal bonus."
+    }
+  },
+  {
+    "id": "srd51:magic:shield-of-missile-attraction",
+    "name": "Shield of missile attraction",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Resistance to ranged weapon damage; cursed, it draws ranged attacks to you."
+    }
+  },
+  {
+    "id": "srd51:magic:slippers-of-spider-climbing",
+    "name": "Slippers of spider climbing",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Walk on walls and ceilings with your hands free."
+    }
+  },
+  {
+    "id": "srd51:magic:sovereign-glue",
+    "name": "Sovereign glue",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "Bonds any two objects permanently."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-cantrip",
+    "name": "Spell scroll, cantrip",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "common",
+      "summary": "Holds one cantrip, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-1st-level",
+    "name": "Spell scroll, 1st level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "common",
+      "summary": "Holds one 1st-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-2nd-level",
+    "name": "Spell scroll, 2nd level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "uncommon",
+      "summary": "Holds one 2nd-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-3rd-level",
+    "name": "Spell scroll, 3rd level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "uncommon",
+      "summary": "Holds one 3rd-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-4th-level",
+    "name": "Spell scroll, 4th level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "rare",
+      "summary": "Holds one 4th-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-5th-level",
+    "name": "Spell scroll, 5th level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "rare",
+      "summary": "Holds one 5th-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-6th-level",
+    "name": "Spell scroll, 6th level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "very rare",
+      "summary": "Holds one 6th-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-7th-level",
+    "name": "Spell scroll, 7th level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "very rare",
+      "summary": "Holds one 7th-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-8th-level",
+    "name": "Spell scroll, 8th level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "very rare",
+      "summary": "Holds one 8th-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spell-scroll-9th-level",
+    "name": "Spell scroll, 9th level",
+    "category": "magic",
+    "magic": {
+      "type": "scroll",
+      "rarity": "legendary",
+      "summary": "Holds one 9th-level spell, cast from it once."
+    }
+  },
+  {
+    "id": "srd51:magic:spellguard-shield",
+    "name": "Spellguard shield",
+    "category": "magic",
+    "magic": {
+      "type": "armor (shield)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Advantage against spells, and spell attacks against you have disadvantage."
+    }
+  },
+  {
+    "id": "srd51:magic:sphere-of-annihilation",
+    "name": "Sphere of annihilation",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "A floating void that destroys whatever it touches."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-charming",
+    "name": "Staff of charming",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "rare",
+      "attunement": "by a bard, cleric, druid, sorcerer, warlock or wizard",
+      "summary": "Charges: charm person, command, comprehend languages; turns charms back."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-fire",
+    "name": "Staff of fire",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "very rare",
+      "attunement": "by a druid, sorcerer, warlock or wizard",
+      "summary": "Resistance to fire; charges for burning hands, fireball and wall of fire."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-frost",
+    "name": "Staff of frost",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "very rare",
+      "attunement": "by a druid, sorcerer, warlock or wizard",
+      "summary": "Resistance to cold; charges for cone of cold, fog cloud, ice storm and wall of ice."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-healing",
+    "name": "Staff of healing",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "rare",
+      "attunement": "by a bard, cleric or druid",
+      "summary": "Charges: cure wounds, lesser restoration, mass cure wounds."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-power",
+    "name": "Staff of power",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "very rare",
+      "attunement": "by a sorcerer, warlock or wizard",
+      "summary": "+2 staff, AC and saves; many attack spells; can be broken in a retributive strike."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-striking",
+    "name": "Staff of striking",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+3 quarterstaff; spend charges for extra force damage."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-swarming-insects",
+    "name": "Staff of swarming insects",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "rare",
+      "attunement": "by a bard, cleric, druid, sorcerer, warlock or wizard",
+      "summary": "Charges: giant insect, insect plague, or a cloud of insects around you."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-the-magi",
+    "name": "Staff of the magi",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "legendary",
+      "attunement": "by a sorcerer, warlock or wizard",
+      "summary": "+2 staff; absorbs spells; a great many spells; a retributive strike."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-the-python",
+    "name": "Staff of the python",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "uncommon",
+      "attunement": "by a cleric, druid or warlock",
+      "summary": "Throw it down to become a giant constrictor snake under your command."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-the-woodlands",
+    "name": "Staff of the woodlands",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "rare",
+      "attunement": "by a druid",
+      "summary": "+2 staff; nature spells; can become a tree."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-thunder-and-lightning",
+    "name": "Staff of thunder and lightning",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "+2 staff; once-a-day bursts of lightning and thunder."
+    }
+  },
+  {
+    "id": "srd51:magic:staff-of-withering",
+    "name": "Staff of withering",
+    "category": "magic",
+    "magic": {
+      "type": "staff",
+      "rarity": "rare",
+      "attunement": "by a cleric, druid or warlock",
+      "summary": "Spend a charge on a hit for necrotic damage and weakness."
+    }
+  },
+  {
+    "id": "srd51:magic:stone-of-controlling-earth-elementals",
+    "name": "Stone of controlling earth elementals",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "summary": "Once a day, summon an earth elemental."
+    }
+  },
+  {
+    "id": "srd51:magic:stone-of-good-luck-luckstone",
+    "name": "Stone of good luck (luckstone)",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "+1 to ability checks and saving throws."
+    }
+  },
+  {
+    "id": "srd51:magic:sun-blade",
+    "name": "Sun blade",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (longsword)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "A blade of sunlight: +2, radiant damage, extra against undead; it sheds sunlight."
+    }
+  },
+  {
+    "id": "srd51:magic:sword-of-life-stealing",
+    "name": "Sword of life stealing",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "On a natural 20, extra necrotic damage and you gain temporary hit points."
+    }
+  },
+  {
+    "id": "srd51:magic:sword-of-sharpness",
+    "name": "Sword of sharpness",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any slashing sword)",
+      "rarity": "very rare",
+      "attunement": true,
+      "summary": "Maximum damage against objects; a natural 20 can sever a limb."
+    }
+  },
+  {
+    "id": "srd51:magic:sword-of-wounding",
+    "name": "Sword of wounding",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any sword)",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Wounds it causes keep bleeding and resist healing."
+    }
+  },
+  {
+    "id": "srd51:magic:talisman-of-pure-good",
+    "name": "Talisman of pure good",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": "by a creature of good alignment",
+      "summary": "A holy symbol that can send an evil creature to its doom."
+    }
+  },
+  {
+    "id": "srd51:magic:talisman-of-the-sphere",
+    "name": "Talisman of the sphere",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "Better control over a sphere of annihilation."
+    }
+  },
+  {
+    "id": "srd51:magic:talisman-of-ultimate-evil",
+    "name": "Talisman of ultimate evil",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "attunement": "by a creature of evil alignment",
+      "summary": "An unholy symbol that can destroy a good creature."
+    }
+  },
+  {
+    "id": "srd51:magic:tome-of-clear-thought",
+    "name": "Tome of clear thought",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Study it for days: Intelligence and its maximum rise by 2."
+    }
+  },
+  {
+    "id": "srd51:magic:tome-of-leadership-and-influence",
+    "name": "Tome of leadership and influence",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Study it for days: Charisma and its maximum rise by 2."
+    }
+  },
+  {
+    "id": "srd51:magic:tome-of-understanding",
+    "name": "Tome of understanding",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "very rare",
+      "summary": "Study it for days: Wisdom and its maximum rise by 2."
+    }
+  },
+  {
+    "id": "srd51:magic:trident-of-fish-command",
+    "name": "Trident of fish command",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (trident)",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Charges: cast dominate beast on swimming beasts."
+    }
+  },
+  {
+    "id": "srd51:magic:universal-solvent",
+    "name": "Universal solvent",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "Dissolves any adhesive, sovereign glue included."
+    }
+  },
+  {
+    "id": "srd51:magic:vicious-weapon",
+    "name": "Vicious weapon",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any)",
+      "rarity": "rare",
+      "summary": "A natural 20 deals 7 extra damage."
+    }
+  },
+  {
+    "id": "srd51:magic:vorpal-sword",
+    "name": "Vorpal sword",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any slashing sword)",
+      "rarity": "legendary",
+      "attunement": true,
+      "summary": "+3 sword that ignores slashing resistance; a natural 20 can cut off a head."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-binding",
+    "name": "Wand of binding",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: hold monster or hold person; helps escape bonds."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-enemy-detection",
+    "name": "Wand of enemy detection",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Charges: sense the direction of hostile creatures."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-fear",
+    "name": "Wand of fear",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Charges: command a creature to flee, or a cone of fear."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-fireballs",
+    "name": "Wand of fireballs",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: cast fireball."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-lightning-bolts",
+    "name": "Wand of lightning bolts",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: cast lightning bolt."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-magic-detection",
+    "name": "Wand of magic detection",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "uncommon",
+      "summary": "Charges: cast detect magic."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-magic-missiles",
+    "name": "Wand of magic missiles",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "uncommon",
+      "summary": "Charges: cast magic missile."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-paralysis",
+    "name": "Wand of paralysis",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: a ray that can paralyze."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-polymorph",
+    "name": "Wand of polymorph",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "very rare",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: cast polymorph."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-secrets",
+    "name": "Wand of secrets",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "uncommon",
+      "summary": "Charges: sense nearby secret doors and traps."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-the-war-mage-plus1",
+    "name": "Wand of the war mage, +1",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "uncommon",
+      "attunement": "by a spellcaster",
+      "summary": "+1 to spell attack rolls, and ignore half cover."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-the-war-mage-plus2",
+    "name": "Wand of the war mage, +2",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": "by a spellcaster",
+      "summary": "+2 to spell attack rolls, and ignore half cover."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-the-war-mage-plus3",
+    "name": "Wand of the war mage, +3",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "very rare",
+      "attunement": "by a spellcaster",
+      "summary": "+3 to spell attack rolls, and ignore half cover."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-web",
+    "name": "Wand of web",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "uncommon",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: cast web."
+    }
+  },
+  {
+    "id": "srd51:magic:wand-of-wonder",
+    "name": "Wand of wonder",
+    "category": "magic",
+    "magic": {
+      "type": "wand",
+      "rarity": "rare",
+      "attunement": "by a spellcaster",
+      "summary": "Charges: a random magical effect, from fireball to a cloud of butterflies."
+    }
+  },
+  {
+    "id": "srd51:magic:weapon-plus1",
+    "name": "Weapon, +1",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any)",
+      "rarity": "uncommon",
+      "summary": "+1 to attack and damage rolls."
+    }
+  },
+  {
+    "id": "srd51:magic:weapon-plus2",
+    "name": "Weapon, +2",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any)",
+      "rarity": "rare",
+      "summary": "+2 to attack and damage rolls."
+    }
+  },
+  {
+    "id": "srd51:magic:weapon-plus3",
+    "name": "Weapon, +3",
+    "category": "magic",
+    "magic": {
+      "type": "weapon (any)",
+      "rarity": "very rare",
+      "summary": "+3 to attack and damage rolls."
+    }
+  },
+  {
+    "id": "srd51:magic:well-of-many-worlds",
+    "name": "Well of many worlds",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "legendary",
+      "summary": "A black cloth that opens a portal to another world."
+    }
+  },
+  {
+    "id": "srd51:magic:wind-fan",
+    "name": "Wind fan",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "summary": "Cast gust of wind; overuse may tear it."
+    }
+  },
+  {
+    "id": "srd51:magic:winged-boots",
+    "name": "Winged boots",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "uncommon",
+      "attunement": true,
+      "summary": "Fly at walking speed for up to 4 hours a day."
+    }
+  },
+  {
+    "id": "srd51:magic:wings-of-flying",
+    "name": "Wings of flying",
+    "category": "magic",
+    "magic": {
+      "type": "wondrous item",
+      "rarity": "rare",
+      "attunement": true,
+      "summary": "Once a day, sprout wings and fly at 60 ft for an hour."
+    }
+  }
+]

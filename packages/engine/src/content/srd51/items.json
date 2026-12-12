@@ -122,7 +122,14 @@
   { "id": "srd51:item:poison-basic-vial", "name": "Poison, basic (vial)", "category": "gear", "cost": "100 gp" },
   { "id": "srd51:item:pole-10-foot", "name": "Pole (10-foot)", "category": "gear", "cost": "5 cp", "weightLb": 7 },
   { "id": "srd51:item:pot-iron", "name": "Pot, iron", "category": "gear", "cost": "2 gp", "weightLb": 10 },
-  { "id": "srd51:item:potion-of-healing", "name": "Potion of healing", "category": "gear", "cost": "50 gp", "weightLb": 0.5 },
+  {
+    "id": "srd51:item:potion-of-healing",
+    "name": "Potion of healing",
+    "category": "gear",
+    "cost": "50 gp",
+    "weightLb": 0.5,
+    "magic": { "type": "potion", "rarity": "common", "summary": "Regain 2d4 + 2 hit points." }
+  },
   { "id": "srd51:item:ram-portable", "name": "Ram, portable", "category": "gear", "cost": "4 gp", "weightLb": 35 },
   { "id": "srd51:item:rations-1-day", "name": "Rations (1 day)", "category": "gear", "cost": "5 sp", "weightLb": 2 },
   { "id": "srd51:item:robes", "name": "Robes", "category": "gear", "cost": "1 gp", "weightLb": 4 },
