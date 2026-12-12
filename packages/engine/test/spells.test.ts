@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCharacter,
+  boardOf,
   linkedCharacterIds,
   monster,
   monsterInit,
@@ -38,7 +39,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(55);
+    expect(SPELLS).toHaveLength(56);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -69,7 +70,7 @@ describe('spell content', () => {
         t.start([15, 5, 10]);
         const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
         const tries: SceneIntent[] =
-          s.target.kind === 'sphere' || s.target.kind === 'cone'
+          s.target.kind === 'sphere' || s.target.kind === 'cone' || s.target.kind === 'cube'
             ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
             : [
                 { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
@@ -163,6 +164,42 @@ describe('casting', () => {
     expect(t.c('g2').hp).toBe(1);
     expect(t.c('g3').hp).toBe(7);
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'burning-hands' }, wiz)).toBe('no_action');
+  });
+
+  it('Thunderwave: a 15 ft cube out of the caster; those who fail take it all and are pushed 10 ft away, as far as the way is clear', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:thunderwave'] } });
+    t.monster(mob('goblin', 'g1'), 2, 1);
+    t.monster(mob('goblin', 'g2'), 4, 1);
+    t.monster(mob('goblin', 'g3'), 2, 4); /* south of the cube's band */
+    t.start([15, 1, 1, 1]);
+    /* 2d8 = 2, then Con saves (+0 vs DC 13): g1 rolls 5 (fails), g2 rolls 15 (saves). */
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'thunderwave', toward: sq(8, 1) }, [1, 1, 5, 15], wiz);
+    expect(ev(r, 'spell.cast')).toMatchObject({ area: ['g1', 'g2'], toward: sq(8, 1) });
+    expect([t.c('g1').hp, t.c('g2').hp, t.c('g3').hp]).toEqual([5, 6, 7]);
+    /* g1 goes east until g2 is in the way; g2 saved and stays. */
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g1', from: sq(2, 1), to: { x: 17, y: 7 }, ft: 5, stoppedBy: 'Goblin #2' });
+    expect(t.c('g2').pos).toEqual(sq(4, 1));
+    expect(r.filter((x) => x.event.type === 'pushed')).toHaveLength(1);
+  });
+
+  it('Thunderwave aimed along a column pushes up to a wall, and a diagonal cube sits off the caster’s corner', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:thunderwave'] } });
+    t.monster(mob('goblin', 'g'), 1, 3);
+    t.start([15, 1]);
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'thunderwave', toward: sq(1, 4) }, [1, 1, 5], wiz);
+    /* 10 ft south would put its base into the room's south wall: it stops 6 ft on. */
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g', from: sq(1, 3), to: { x: 7, y: 23 }, ft: 6, stoppedBy: 'wall' });
+    /* South-east: the cube starts at the caster's corner, so a creature beside it to the east is outside. */
+    const b = boardOf(t.w);
+    const s = spell('thunderwave')!;
+    const caster = b.creatures.wiz!;
+    const cells = spellArea(b, s, caster, null, { x: caster.pos.x + 10, y: caster.pos.y + 10 }).cells;
+    const w = b.map.width;
+    expect(cells.has((caster.pos.y + 1) * w + caster.pos.x + 1)).toBe(true);
+    expect(cells.has((caster.pos.y + 1) * w + caster.pos.x + 15)).toBe(true); /* the far east corner (the far south-east is behind the inner wall) */
+    expect(cells.has(caster.pos.y * w + caster.pos.x + 5)).toBe(false);
   });
 
   it('Cure Wounds heals by touch, adds the caster modifier, works outside combat, and does nothing to undead', () => {

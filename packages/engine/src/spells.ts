@@ -29,8 +29,12 @@ export interface EffectSpec {
 export type SpellStep =
   /** A spell attack roll against each target. */
   | { op: 'attack'; kind: 'melee' | 'ranged'; damage: DamageSpec[] }
-  /** Each target saves. Damage is rolled once for everyone; `effect` holds those who fail. */
-  | { op: 'save'; ability: Ability; half: boolean; damage?: DamageSpec[]; effect?: EffectSpec }
+  /**
+   * Each target saves. Damage is rolled once for everyone; `effect` holds
+   * those who fail; `pushFt` shoves those who fail straight away from the
+   * caster (Thunderwave), as far as the way is clear.
+   */
+  | { op: 'save'; ability: Ability; half: boolean; damage?: DamageSpec[]; effect?: EffectSpec; pushFt?: number }
   /** Damage that always hits (one roll per target entry: Magic Missile's darts). */
   | { op: 'damage'; damage: DamageSpec[] }
   | { op: 'heal'; dice: string; addMod: boolean; perSlot?: string; notTypes?: string[] }
@@ -56,7 +60,9 @@ export type TargetSpec =
   /** A sphere around a point in range. `spreads`: it flows around corners (Fireball). */
   | { kind: 'sphere'; radiusFt: number; spreads?: boolean }
   /** A cone from the caster. */
-  | { kind: 'cone'; lengthFt: number };
+  | { kind: 'cone'; lengthFt: number }
+  /** A cube coming out of the caster (one face against its base, or a corner for a diagonal), aimed at one of the eight compass points. */
+  | { kind: 'cube'; sizeFt: number };
 
 /**
  * Any spell a character can have: everything the sheet shows. Spells the
@@ -309,7 +315,46 @@ export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: C
     const cells = coneCells(board.map, caster.pos, caster.sizeFt, toward, t.lengthFt);
     return { cells, creatures: creaturesIn(board, cells, caster.id) };
   }
+  if (t.kind === 'cube') {
+    if (!isPt(toward) || (toward.x === caster.pos.x && toward.y === caster.pos.y))
+      throw new RuleError('invalid', `${s.name} needs a direction (a point to aim at)`);
+    const cells = cubeCells(board.map, caster.pos, caster.sizeFt, toward, t.sizeFt);
+    return { cells, creatures: creaturesIn(board, cells, caster.id) };
+  }
   throw new Error(`${s.id} has no area`);
+}
+
+/** The compass point (each of dx, dy is -1, 0 or 1) nearest the way from `from` to `toward`. */
+export function compass(from: Cell, toward: Cell): { dx: number; dy: number } {
+  const a = Math.atan2(toward.y - from.y, toward.x - from.x);
+  const k = Math.round(a / (Math.PI / 4));
+  return { dx: Math.round(Math.cos((k * Math.PI) / 4)), dy: Math.round(Math.sin((k * Math.PI) / 4)) };
+}
+
+/**
+ * A cube from the caster toward the compass point nearest `toward`. Straight
+ * (north, east...): its near face lies against the caster's base, centred on
+ * it. Diagonal: one corner sits at the caster's base, the cube out beyond it.
+ * Cells behind walls (no line of effect from the caster) are left out.
+ */
+function cubeCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, side: number): Set<number> {
+  const out = new Set<number>();
+  const { dx, dy } = compass(caster, toward);
+  const r = sizeFt / 2;
+  /* Along one axis: the band of offsets (cell centre minus caster centre) the cube covers. */
+  const band = (d: number): [number, number] =>
+    d > 0 ? [dx && dy ? 0.5 : r, (dx && dy ? 0.5 : r) + side] : d < 0 ? [-((dx && dy ? 0.5 : r) + side), -(dx && dy ? 0.5 : r)] : [-side / 2, side / 2];
+  const [x0, x1] = band(dx);
+  const [y0, y1] = band(dy);
+  for (let y = Math.max(0, Math.ceil(caster.y + y0)); y <= Math.min(map.height - 1, Math.floor(caster.y + y1)); y++)
+    for (let x = Math.max(0, Math.ceil(caster.x + x0)); x <= Math.min(map.width - 1, Math.floor(caster.x + x1)); x++) {
+      const ox = x - caster.x;
+      const oy = y - caster.y;
+      if (ox <= x0 || ox >= x1 || oy <= y0 || oy >= y1) continue;
+      if (stopsSpells(map, x, y) || !lineOfEffect(map, caster, { x, y })) continue;
+      out.add(y * map.width + x);
+    }
+  return out;
 }
 
 /** Is the creature a legal target by range (from the caster's edge to the target's) and line of effect? */

@@ -470,6 +470,39 @@ function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
   return null;
 }
 
+/**
+ * Where a creature shoved `ft` feet straight away from `from` ends up
+ * (Thunderwave). It goes a foot at a time and stops at the last point its
+ * base fits: before a wall, a ledge or a ramp's side (heights change only
+ * along a ramp), the map's edge, or another creature (no shoving through or
+ * onto anyone). `stoppedBy` names what cut it short; null if it went the
+ * whole way. A creature right on `from` goes nowhere.
+ */
+export function pushTo(board: Board, c: Creature, from: Cell, ft: number): { to: Cell; ft: number; stoppedBy: string | null } {
+  const dx = c.pos.x - from.x;
+  const dy = c.pos.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (!len || ft <= 0) return { to: { ...c.pos }, ft: 0, stoppedBy: null };
+  let at = c.pos;
+  let stoppedBy: string | null = null;
+  for (let k = 1; k <= ft; k++) {
+    const p = { x: Math.round(c.pos.x + (dx / len) * k), y: Math.round(c.pos.y + (dy / len) * k) };
+    if (p.x === at.x && p.y === at.y) continue;
+    const ground = footCells(p, c.sizeFt).map((q) => terrainAt(board.map, q.x, q.y));
+    const wall = ground.find((t) => !t?.walkable);
+    if (ground.some((t) => !t)) stoppedBy = 'the edge of the map';
+    else if (wall) stoppedBy = wall.name;
+    else if (straddles(board, p, c.sizeFt) || !heightStepOk(board, at, p)) stoppedBy = 'a drop';
+    else {
+      const other = Object.values(board.creatures).find((o) => o.id !== c.id && isAlive(o) && overlaps({ pos: p, sizeFt: c.sizeFt }, o));
+      if (other) stoppedBy = other.name;
+    }
+    if (stoppedBy) break;
+    at = p;
+  }
+  return { to: { ...at }, ft: Math.round(Math.hypot(at.x - c.pos.x, at.y - c.pos.y)), stoppedBy };
+}
+
 export interface PathOptions {
   /** Look for opportunity attacks (combat, mover in the fight, not disengaged). */
   provoke?: boolean;

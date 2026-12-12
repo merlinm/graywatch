@@ -97,13 +97,13 @@ export function spellOptions(world: World, actor: Actor, who: Creature, at: { cr
       else intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.creature.pos };
     } else {
       if (t.kind === 'sphere') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.point };
-      else if (t.kind === 'cone') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.point };
+      else if (t.kind === 'cone' || t.kind === 'cube') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.point };
       else continue;
     }
     let reason = dryRun(world, actor, intent);
     /* A spell for several targets is fine with one picked so far: the rest are chosen next. */
     if (reason && /takes( up to)? \d+ target/.test(reason)) reason = null;
-    const area = t.kind === 'sphere' ? `${t.radiusFt} ft radius` : t.kind === 'cone' ? `${t.lengthFt} ft cone` : '';
+    const area = areaText(s);
     out.push({ label: s.name, note: [s.level ? `level ${slot}` : 'cantrip', rangeText(s), area].filter(Boolean).join(' · '), reason, intent });
   }
   return out;
@@ -128,7 +128,12 @@ const CASTER_CODES = new Set([
 /** Why `who` cannot cast the spell with a slot of this level now, whatever it is aimed at; null if it can. */
 export function castReady(world: World, actor: Actor, who: Creature, s: SpellDef, slot: number): string | null {
   const t = s.target;
-  const aim = t.kind === 'sphere' ? { point: who.pos } : t.kind === 'cone' ? { toward: { x: who.pos.x + 5, y: who.pos.y } } : { targets: [] as string[] };
+  const aim =
+    t.kind === 'sphere'
+      ? { point: who.pos }
+      : t.kind === 'cone' || t.kind === 'cube'
+        ? { toward: { x: who.pos.x + 5, y: who.pos.y } }
+        : { targets: [] as string[] };
   const r = decideScene(world, { type: 'cast', casterId: who.id, spellId: s.id, slot, ...aim }, { actor, rng: seededRng(1), now: Date.now() });
   return r.ok || !CASTER_CODES.has(r.error.code) ? null : r.error.message;
 }
@@ -166,8 +171,10 @@ export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
   return rows;
 }
 
-const areaText = (s: SpellDef) =>
-  s.target.kind === 'sphere' ? `${s.target.radiusFt} ft radius` : s.target.kind === 'cone' ? `${s.target.lengthFt} ft cone` : '';
+function areaText(s: SpellDef): string {
+  const t = s.target;
+  return t.kind === 'sphere' ? `${t.radiusFt} ft radius` : t.kind === 'cone' ? `${t.lengthFt} ft cone` : t.kind === 'cube' ? `${t.sizeFt} ft cube` : '';
+}
 
 /** Where a move first leaves an enemy's reach, and who would get an opportunity attack. */
 export function provocation(board: Board, who: Creature, path: Cell[], inFight: boolean): { at: Cell; by: string[] } | null {

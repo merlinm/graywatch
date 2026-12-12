@@ -13,6 +13,7 @@ import {
   isIncapacitated,
   movementBudget,
   occupantsAt,
+  pushTo,
   validateMap,
   withinFt,
 } from './grid';
@@ -485,6 +486,12 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
           return { ...d, raw, ...adjustDamage(t, { dice: d.dice, bonus: d.bonus, type: d.type }, raw) };
         });
         dealDamage(c, sourceId, targetId, parts, false);
+      }
+      /* Shoved away (Thunderwave): forced movement, so no cost and no opportunity attacks. Even a creature dropped by the damage goes. */
+      if (then.push && !success && creatureOf(c.w, targetId)) {
+        const who = view(c, targetId);
+        const p = pushTo(board(c), who, then.push.from, then.push.ft);
+        if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...who.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
       }
       const fx = then.effect;
       if (fx) {
@@ -966,7 +973,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   const t = sp.target;
   let targets: string[] = [];
   let area: string[] | null = null;
-  if (t.kind === 'sphere' || t.kind === 'cone') {
+  if (t.kind === 'sphere' || t.kind === 'cone' || t.kind === 'cube') {
     area = spellArea(b, sp, who, i.point, i.toward).creatures;
     targets = area;
   } else {
@@ -1003,7 +1010,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     targets,
     area,
     point: t.kind === 'sphere' && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
-    toward: t.kind === 'cone' && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
+    toward: (t.kind === 'cone' || t.kind === 'cube') && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
   };
 }
 
@@ -1075,7 +1082,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
           if (!x || !isAlive(x) || x.death.dead) continue;
           /* Potent Cantrip: a cantrip's damage still halves on a success. */
           const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
-          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx });
+          const push = st.pushFt ? { push: { from: { ...caster.pos }, ft: st.pushFt } } : {};
+          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push });
         }
         if (fx?.concentration) settleConcentration(c, caster.id);
         break;

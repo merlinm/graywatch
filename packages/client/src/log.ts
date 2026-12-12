@@ -67,6 +67,10 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `Round ${p.round}: ${name(p.creatureId)}'s turn`;
     case 'moved':
       return `${name(p.creatureId)} moves ${p.costFt} ft`;
+    case 'pushed':
+      return p.ft > 0
+        ? `${name(p.creatureId)} is pushed ${p.ft} ft${p.stoppedBy ? ` (stopped by ${p.stoppedBy})` : ''}`
+        : `${name(p.creatureId)} isn't moved: ${p.stoppedBy} is in the way`;
     case 'move.stopped':
       return `${name(p.creatureId)} stops: ${p.reason}`;
     case 'stood':

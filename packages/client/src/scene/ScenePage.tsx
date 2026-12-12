@@ -329,7 +329,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const plan = planPath(actor.id, hover);
       return { path: plan?.path ?? null, area: null, warn: plan?.warn ?? null };
     }
-    if (castSpell && (castSpell.target.kind === 'sphere' || castSpell.target.kind === 'cone')) {
+    if (castSpell && (castSpell.target.kind === 'sphere' || castSpell.target.kind === 'cone' || castSpell.target.kind === 'cube')) {
       try {
         const sphere = castSpell.target.kind === 'sphere';
         return { path: null, area: spellArea(board, castSpell, actor, sphere ? hover : null, sphere ? null : hover).cells, warn: null };
@@ -417,7 +417,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (await submit({ type: 'move', creatureId: actor.id, path: plan.path })) setAction(null);
     } else if (action.kind === 'cast' && castSpell?.target.kind === 'sphere') {
       if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, point: p })) setAction(null);
-    } else if (action.kind === 'cast' && castSpell?.target.kind === 'cone') {
+    } else if (action.kind === 'cast' && (castSpell?.target.kind === 'cone' || castSpell?.target.kind === 'cube')) {
       if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, toward: p })) setAction(null);
     }
   };
@@ -657,6 +657,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!castSpell) return null;
     if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands.`;
     if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points.`;
+    if (castSpell.target.kind === 'cube') return `${castSpell.name}: click the way it faces (it snaps to the nearest of eight).`;
     if (!spellList.length) return `${castSpell.name}: nobody in range.`;
     return `${castSpell.name}: pick ${targetCount() > 1 ? `up to ${targetCount()} targets` : 'a target'}.`;
   })();

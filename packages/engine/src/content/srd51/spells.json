@@ -929,6 +929,8 @@
     "rangeText": "self (15-ft cube)",
     "concentration": false,
     "durationRounds": null,
+    "target": { "kind": "cube", "sizeFt": 15 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "2d8", "type": "thunder", "perSlot": "1d8" }], "pushFt": 10 }],
     "summary": "Creatures in a 15-ft cube from you make a Constitution save: 2d8 thunder and pushed 10 ft away, or half and no push. 1d8 more per slot level.",
     "classes": ["bard", "druid", "sorcerer", "wizard"]
   },
