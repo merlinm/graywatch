@@ -24,6 +24,7 @@ import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
+import { ShareSpell, spellMeta } from '../spellText';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { SwapSpellModal } from './SwapSpellModal';
@@ -41,23 +42,6 @@ const label = (id: string) =>
   SRD_CONTENT.weapons.find((s) => s.id === id)?.name ??
   words(id);
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
-const range = (s: SpellEntry) => s.rangeText ?? (typeof s.rangeFt === 'number' ? `${s.rangeFt} ft` : s.rangeFt);
-const duration = (s: SpellEntry) =>
-  s.duration ??
-  (s.durationRounds === null
-    ? 'instant'
-    : s.durationRounds >= 600
-      ? `${Math.round(s.durationRounds / 600)} hour${s.durationRounds >= 1200 ? 's' : ''}`
-      : s.durationRounds >= 10
-        ? `${Math.round(s.durationRounds / 10)} min`
-        : `${s.durationRounds} round${s.durationRounds === 1 ? '' : 's'}`);
-const casting = (s: SpellEntry) =>
-  s.castingTime === 'bonus'
-    ? 'bonus action'
-    : s.castingTime === 'action'
-      ? '1 action'
-      : (s.castingText ?? (s.castingTime === 'reaction' ? 'reaction' : 'longer'));
-
 /** The actions anyone can take in combat; "map" ones are played on the map, the rest are settled with the GM. */
 const STANDARD_ACTIONS: { name: string; text: string; map: boolean; needs?: 'spells' }[] = [
   { name: 'Attack', text: 'Make a weapon attack, or more than one if a feature says so.', map: true },
@@ -219,6 +203,19 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const sources = [...new Set(traits.map((f) => group(f.source)))];
   const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
   const scene = st.sceneId ? st.sceneId.split('.') : null;
+  /* A spell's "to chat" button posts to the map the character stands on. */
+  const shareWhy = scene ? undefined : `${sheet.name} is not on a map: place the token to post to its table`;
+  const share = (s: SpellEntry) =>
+    scene
+      ? async () => {
+          const r = await session.submit(
+            me.accountId,
+            { campaignId: Number(scene[0]), sceneId: Number(scene[1]) },
+            { type: 'spell.share', creatureId: String(characterId), spellId: s.id },
+          );
+          setNote(r.ok ? `${s.name} posted to the table's chat` : r.message);
+        }
+      : undefined;
 
   return (
     <div className="cs-page">
@@ -521,6 +518,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                     <div className="cs-row">
                       <b>{s.name}</b>
                       <Tag map={playable(s)} />
+                      <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
                     </div>
                     <div className="cs-sub">Cast as a bonus action. {s.summary}</div>
                   </li>
@@ -651,12 +649,9 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                           </b>
                           <span className="cs-school">{s.school}</span>
                           <Tag map={playable(s)} />
+                          <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
                         </div>
-                        <div className="cs-meta">
-                          {casting(s)} · {range(s)} · {duration(s)}
-                          {s.concentration ? ' · concentration' : ''}
-                          {s.ritual ? ' · ritual' : ''}
-                        </div>
+                        <div className="cs-meta">{spellMeta(s)}</div>
                         <div className="cs-sub">{s.summary}</div>
                       </li>
                     ))}

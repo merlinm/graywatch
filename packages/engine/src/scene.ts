@@ -235,6 +235,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.secretRolls = (s.secretRolls ?? []).filter((r) => r.rollId !== e.roll.rollId);
       break;
     case 'chat.said':
+    case 'spell.shared':
       break;
     case 'save.closed':
       s.prompts = s.prompts.filter((p) => p.id !== e.promptId);

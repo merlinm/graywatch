@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { StoredEvent } from '../api';
 import { describe, type LogContext } from '../log';
+import { SharedSpell } from '../spellText';
 
 export function RightPanel({
   log,
@@ -52,6 +53,12 @@ function Entry({
 }) {
   const text = describe(e, ctx);
   if (!text) return null;
+  if (e.type === 'spell.shared')
+    return (
+      <li className="chat spell">
+        <SharedSpell who={ctx.name(e.payload.creatureId)} spellId={e.payload.spellId} />
+      </li>
+    );
   if (e.type === 'chat.said')
     return (
       <li className="chat">

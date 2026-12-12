@@ -20,6 +20,7 @@ import {
 } from '@graywatch/engine';
 import { useState } from 'react';
 import { Pips } from '../character/Pips';
+import { ShareSpell } from '../spellText';
 import type { Action } from './actions';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -56,6 +57,8 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   const slotLevels = (c.spellcasting?.slots ?? []).map((n, l) => (l > 0 && n > 0 ? l : 0)).filter((l) => l > 0);
   const levels = [...new Set([...spells.map((s) => s.level), ...slotLevels])].sort((a, b) => a - b);
+  /* Post a spell's description to the log: for whoever controls the creature, or the GM. */
+  const share = (s: { id: string }) => (canAct || gm ? () => void submit({ type: 'spell.share', creatureId: c.id, spellId: s.id }) : undefined);
   const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
   const roll = (kind: 'ability' | 'save' | 'skill', key: string) => {
     if (!canAct) return;
@@ -215,6 +218,7 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                             <span className="row-num">with GM</span>
                             <span className="row-sub">{s.summary}</span>
                           </div>
+                          <ShareSpell spell={s} onShare={share(s)} />
                         </li>
                       );
                     return (
@@ -231,6 +235,7 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                           <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
                           <span className="row-sub">{s.summary}</span>
                         </button>
+                        <ShareSpell spell={s} onShare={share(s)} />
                       </li>
                     );
                   })}

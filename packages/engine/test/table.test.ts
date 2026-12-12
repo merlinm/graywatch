@@ -44,6 +44,19 @@ describe('dice roller and chat', () => {
     expect(t.refuse({ type: 'roll.reveal', rollId: e.rollId })).toBe('invalid');
   });
 
+  it("shares a spell's description to the log, for a creature one controls", () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    expect(ev(t.do({ type: 'spell.share', creatureId: 'ana', spellId: 'thunderwave' }, [], ana), 'spell.shared')).toEqual({
+      type: 'spell.shared',
+      by: 'u-ana',
+      creatureId: 'ana',
+      spellId: 'srd51:spell:thunderwave',
+    });
+    expect(t.refuse({ type: 'spell.share', creatureId: 'ana', spellId: 'banana' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'spell.share', creatureId: 'ana', spellId: 'thunderwave' }, player('bob'))).toBe('forbidden');
+  });
+
   it('chats, and replays', () => {
     const t = new Table();
     expect(ev(t.do({ type: 'chat', text: '  hello there ' }, [], ana), 'chat.said')).toEqual({ type: 'chat.said', by: 'u-ana', text: 'hello there' });

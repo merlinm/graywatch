@@ -1,6 +1,6 @@
 /* Events as lines of the table's log. */
 
-import { spell } from '@graywatch/engine';
+import { spell, spellEntry } from '@graywatch/engine';
 import type { StoredEvent } from './api';
 
 export type Names = (id: string) => string;
@@ -98,6 +98,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${p.creatureId ? name(p.creatureId) : who(p.by)}${p.label ? `, ${p.label}` : ''}: ${rolled(p as never)}`;
     case 'roll.revealed':
       return `GM reveals${p.roll.label ? ` ${p.roll.label}` : ' a roll'}${p.roll.creatureId ? ` (${name(p.roll.creatureId)})` : ''}: ${rolled(p.roll)}`;
+    case 'spell.shared':
+      return `${name(p.creatureId)} shares ${spellEntry(p.spellId)?.name ?? p.spellId}`;
     case 'chat.said':
       return p.text;
     case 'tempHp.gained':

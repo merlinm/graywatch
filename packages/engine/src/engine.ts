@@ -1933,6 +1933,13 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'chat.said', by: c.actor.userId, text });
   },
 
+  'spell.share'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    const entry = (typeof i.spellId === 'string' && spellEntry(i.spellId)) || fail('invalid', 'no such spell');
+    scene(c, { type: 'spell.shared', by: c.actor.userId, creatureId: who.id, spellId: entry.id });
+  },
+
   'action.undo'(c) {
     gmOnly(c);
     const entry = c.w.scene.undo.at(-1) ?? fail('invalid', 'nothing to undo this turn');

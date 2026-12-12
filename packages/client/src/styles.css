@@ -4839,3 +4839,53 @@ table.pointbuy .stepper button {
   border-color: rgba(52, 84, 140, 0.45);
   background: rgba(52, 84, 140, 0.1);
 }
+
+/* A spell's tiny "to chat" button, and the card it posts to the log. */
+.share-spell {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  opacity: 0.55;
+}
+.share-spell:hover:not(:disabled),
+.share-spell:focus-visible {
+  opacity: 1;
+  color: var(--ink);
+  background: rgba(201, 162, 74, 0.25);
+}
+.share-spell:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.cs-row .share-spell {
+  align-self: center;
+}
+.log li.chat.spell {
+  background: rgba(255, 250, 235, 0.8);
+  border: 1px solid rgba(138, 106, 42, 0.35);
+}
+.shared-spell .ss-head b {
+  font-size: 14px;
+}
+.shared-spell .ss-kind,
+.shared-spell .ss-by {
+  font-style: italic;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.shared-spell .ss-meta {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.shared-spell .ss-text {
+  margin: 3px 0;
+  line-height: 1.35;
+}
