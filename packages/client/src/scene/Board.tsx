@@ -207,10 +207,17 @@ function Swords({ x, y }: { x: number; y: number }) {
   );
 }
 
+/* Right button: moving this far pans the map; a release this soon that moved less than the flick distance is still a click. */
+const RIGHT_PAN_PX = 5;
+const RIGHT_CLICK_MS = 200;
+const RIGHT_FLICK_PX = 10;
+
 type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
   | { kind: 'paint' }
+  /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
+  | { kind: 'right'; x: number; y: number; ox: number; oy: number; t: number; panning: boolean; cell: Cell; id: string | null; at: { x: number; y: number } }
   | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; plan: { path: Cell[]; warn: Cell | null } | null; to: Cell | null };
 
 export function Board(props: BoardProps) {
@@ -231,6 +238,8 @@ export function Board(props: BoardProps) {
   const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
   const gesture = useRef<Gesture | null>(null);
+  /* When the right button last came up: the browser's own context menu event that may follow is then ignored. */
+  const rightUp = useRef(0);
   const fitted = useRef(false);
 
   useEffect(() => {
@@ -399,9 +408,24 @@ export function Board(props: BoardProps) {
   const tokenAt = (target: EventTarget | null) => ((target as Element | null)?.closest?.('[data-token]') as Element | null)?.getAttribute('data-token') ?? null;
 
   const onPointerDown = (e: React.PointerEvent) => {
-    /* Not for the right button: a capture would retarget the context menu to the viewport. */
-    if (e.button !== 0 && e.button !== 1) return;
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (e.button === 2) {
+      const r = viewport.current!.getBoundingClientRect();
+      gesture.current = {
+        kind: 'right',
+        x: e.clientX,
+        y: e.clientY,
+        ox: offset.x,
+        oy: offset.y,
+        t: performance.now(),
+        panning: false,
+        cell: feet(e),
+        id: tokenAt(e.target),
+        at: { x: e.clientX - r.left, y: e.clientY - r.top },
+      };
+      return;
+    }
     if (e.button === 1 || (e.button === 0 && props.tool === 'pan' && !props.aiming)) {
       gesture.current = { kind: 'pan', x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
       return;
@@ -432,7 +456,11 @@ export function Board(props: BoardProps) {
     }
     if (!g) return;
     if (g.kind === 'pan') setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
-    else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
+    else if (g.kind === 'right') {
+      if (!g.panning && Math.hypot(e.clientX - g.x, e.clientY - g.y) < RIGHT_PAN_PX) return;
+      g.panning = true;
+      setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
+    } else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
     else if (g.kind === 'paint') setPaint((r) => r && { from: r.from, to: p });
     else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
@@ -446,6 +474,16 @@ export function Board(props: BoardProps) {
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
+    if (g?.kind === 'right') {
+      rightUp.current = performance.now();
+      /* A quick flick that barely moved is still a click: the map goes back where it was. */
+      const quick = performance.now() - g.t < RIGHT_CLICK_MS && Math.hypot(e.clientX - g.x, e.clientY - g.y) < RIGHT_FLICK_PX;
+      if (g.panning && !quick) return;
+      if (g.panning) setOffset({ x: g.ox, y: g.oy });
+      setDrag(null);
+      props.onMenu(g.cell, g.id, g.at);
+      return;
+    }
     if (g?.kind === 'paint') {
       if (paint) {
         const b = paintBox(paint.from, feet(e));
@@ -586,6 +624,9 @@ export function Board(props: BoardProps) {
       }}
       onContextMenu={(e) => {
         e.preventDefault();
+        /* The right button is settled when it comes up (some systems send this on the way down, some after). */
+        if (gesture.current?.kind === 'right' || performance.now() - rightUp.current < 600) return;
+        /* Otherwise (the menu key, a long touch): the menu, here. */
         gesture.current = null;
         setDrag(null);
         const r = viewport.current!.getBoundingClientRect();

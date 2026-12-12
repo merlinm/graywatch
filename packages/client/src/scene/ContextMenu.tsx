@@ -36,7 +36,7 @@ function useHoverIntent() {
     hold();
     if (i === open) return;
     if (open === null) return setOpen(i);
-    timer.current = window.setTimeout(() => setOpen(i), 350);
+    timer.current = window.setTimeout(() => setOpen(i), 220);
   };
   const set = (i: number | null) => {
     hold();
