@@ -196,7 +196,7 @@ describe('casting', () => {
     expect(r.filter((x) => x.event.type === 'pushed')).toHaveLength(1);
   });
 
-  it('Thunderwave aimed along a column pushes up to a wall, and a diagonal cube sits off the caster’s corner', () => {
+  it('Thunderwave aimed along a column pushes up to a wall, and a cube aimed on the diagonal turns to face that way', () => {
     const t = new Table();
     t.hero('wiz', 1, 1, { spellcasting: { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:thunderwave'] } });
     t.monster(mob('goblin', 'g'), 1, 3);
@@ -204,15 +204,19 @@ describe('casting', () => {
     const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'thunderwave', toward: sq(1, 4) }, [1, 1, 5], wiz);
     /* 10 ft south would put its base into the room's south wall: it stops 6 ft on. */
     expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g', from: sq(1, 3), to: { x: 7, y: 23 }, ft: 6, stoppedBy: 'wall' });
-    /* South-east: the cube starts at the caster's corner, so a creature beside it to the east is outside. */
+    /* South-east: the cube turns to face that way, its near face against the caster's base. */
     const b = boardOf(t.w);
     const s = spell('thunderwave')!;
     const caster = b.creatures.wiz!;
     const cells = spellArea(b, s, caster, null, { x: caster.pos.x + 10, y: caster.pos.y + 10 }).cells;
     const w = b.map.width;
-    expect(cells.has((caster.pos.y + 1) * w + caster.pos.x + 1)).toBe(true);
-    expect(cells.has((caster.pos.y + 1) * w + caster.pos.x + 15)).toBe(true); /* the far east corner (the far south-east is behind the inner wall) */
-    expect(cells.has(caster.pos.y * w + caster.pos.x + 5)).toBe(false);
+    const has = (dx: number, dy: number) => cells.has((caster.pos.y + dy) * w + caster.pos.x + dx);
+    expect(has(7, 7)).toBe(true);
+    /* Its near corners reach round the caster's sides: 5 ft due east and due south. */
+    expect(has(5, 0)).toBe(true);
+    expect(has(0, 5)).toBe(true);
+    /* Past its near face (inside the caster's own square) is not in it. */
+    expect(has(1, 1)).toBe(false);
   });
 
   it('Cure Wounds heals by touch, adds the caster modifier, works outside combat, and does nothing to undead', () => {
@@ -233,6 +237,24 @@ describe('casting', () => {
 });
 
 describe('areas on the 1 ft grid', () => {
+  it('a cube turns to any angle; a creature is caught if any 1 ft square of its base is in it', () => {
+    const t = new Table({ rows: ['##########', '#........#', '#........#', '#........#', '#........#', '#........#', '#........#', '##########'] });
+    t.hero('wiz', 2, 2, { spellcasting: { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:thunderwave'] } });
+    /* Aimed 2:1 (about 27 degrees south of east), from (12, 12). */
+    t.do({ type: 'token.place', monster: mob('goblin', 'clip'), pos: { x: 14, y: 23 } });
+    t.do({ type: 'token.place', monster: mob('goblin', 'miss'), pos: { x: 26, y: 7 } });
+    const b = boardOf(t.w);
+    const caster = b.creatures.wiz!;
+    const area = spellArea(b, spell('thunderwave')!, caster, null, { x: caster.pos.x + 20, y: caster.pos.y + 10 });
+    const w = b.map.width;
+    const has = (x: number, y: number) => area.cells.has(y * w + x);
+    /* Its far corner, and a square just past its side. */
+    expect(has(24, 26)).toBe(true);
+    expect(has(17, 24)).toBe(false);
+    /* 'clip' has its centre outside, but the edge of its base inside: caught. 'miss' stands just past the other side. */
+    expect(area.creatures).toEqual(['clip']);
+  });
+
   const ROWS = ['##########', '#....#...#', '#........#', '#........#', '##########'];
 
   it('walls stop a plain sphere, but a spreading one flows around the corner', () => {

@@ -835,7 +835,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (castSpell.target.kind === 'point') return `${castSpell.name}: click where it goes.`;
     if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands.`;
     if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points.`;
-    if (castSpell.target.kind === 'cube') return `${castSpell.name}: click the way it faces (it snaps to the nearest of eight).`;
+    if (castSpell.target.kind === 'cube') return `${castSpell.name}: click the way it faces (it turns to any angle).`;
     if (castSpell.target.kind === 'square') return `${castSpell.name}: click where its centre goes.`;
     if (castSpell.target.kind === 'line') return `${castSpell.name}: click the way it runs.`;
     if (!spellList.length) return `${castSpell.name}: nobody in range.`;

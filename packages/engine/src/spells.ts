@@ -91,7 +91,7 @@ export type TargetSpec =
   | { kind: 'sphere'; radiusFt: number; spreads?: boolean }
   /** A cone from the caster. */
   | { kind: 'cone'; lengthFt: number }
-  /** A cube coming out of the caster (one face against its base, or a corner for a diagonal), aimed at one of the eight compass points. */
+  /** A cube coming out of the caster, one face against its base, turned to face any way it is aimed. */
   | { kind: 'cube'; sizeFt: number }
   /** A cube centred on a point in range, square to the grid (Faerie Fire). */
   | { kind: 'square'; sizeFt: number }
@@ -442,33 +442,27 @@ export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: C
   throw new Error(`${s.id} has no area`);
 }
 
-/** The compass point (each of dx, dy is -1, 0 or 1) nearest the way from `from` to `toward`. */
-export function compass(from: Cell, toward: Cell): { dx: number; dy: number } {
-  const a = Math.atan2(toward.y - from.y, toward.x - from.x);
-  const k = Math.round(a / (Math.PI / 4));
-  return { dx: Math.round(Math.cos((k * Math.PI) / 4)), dy: Math.round(Math.sin((k * Math.PI) / 4)) };
-}
-
 /**
- * A cube from the caster toward the compass point nearest `toward`. Straight
- * (north, east...): its near face lies against the caster's base, centred on
- * it. Diagonal: one corner sits at the caster's base, the cube out beyond it.
- * Cells behind walls (no line of effect from the caster) are left out.
+ * A cube from the caster, turned to face `toward` at any angle: its near
+ * face lies against the caster's base, centred on the line from the
+ * caster's centre to `toward`, and it reaches `side` feet out from there.
+ * It covers each 1 ft cell whose centre falls inside it; cells behind walls
+ * (no line of effect from the caster) are left out.
  */
 function cubeCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, side: number): Set<number> {
   const out = new Set<number>();
-  const { dx, dy } = compass(caster, toward);
-  const r = sizeFt / 2;
-  /* Along one axis: the band of offsets (cell centre minus caster centre) the cube covers. */
-  const band = (d: number): [number, number] =>
-    d > 0 ? [dx && dy ? 0.5 : r, (dx && dy ? 0.5 : r) + side] : d < 0 ? [-((dx && dy ? 0.5 : r) + side), -(dx && dy ? 0.5 : r)] : [-side / 2, side / 2];
-  const [x0, x1] = band(dx);
-  const [y0, y1] = band(dy);
-  for (let y = Math.max(0, Math.ceil(caster.y + y0)); y <= Math.min(map.height - 1, Math.floor(caster.y + y1)); y++)
-    for (let x = Math.max(0, Math.ceil(caster.x + x0)); x <= Math.min(map.width - 1, Math.floor(caster.x + x1)); x++) {
+  const len = Math.hypot(toward.x - caster.x, toward.y - caster.y) || 1;
+  const [ux, uy] = [(toward.x - caster.x) / len, (toward.y - caster.y) / len];
+  const near = sizeFt / 2;
+  /* Every cell it could reach lies within this distance of the caster's centre. */
+  const reach = Math.ceil(Math.hypot(near + side, side / 2)) + 1;
+  for (let y = Math.max(0, caster.y - reach); y <= Math.min(map.height - 1, caster.y + reach); y++)
+    for (let x = Math.max(0, caster.x - reach); x <= Math.min(map.width - 1, caster.x + reach); x++) {
       const ox = x - caster.x;
       const oy = y - caster.y;
-      if (ox <= x0 || ox >= x1 || oy <= y0 || oy >= y1) continue;
+      const along = ox * ux + oy * uy;
+      const across = -ox * uy + oy * ux;
+      if (along < near || along > near + side || Math.abs(across) > side / 2) continue;
       if (stopsSpells(map, x, y) || !lineOfEffect(map, caster, { x, y })) continue;
       out.add(y * map.width + x);
     }
