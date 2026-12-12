@@ -296,21 +296,15 @@ export function meleeReach(c: Creature): number | null {
   return melee.length ? Math.max(...melee.map((a) => a.reachFt ?? 5)) : null;
 }
 
-/** Does either base cover the other's centre? (A centre on the edge is not covered.) */
-export function coversCentre(a: Body, b: Body): boolean {
-  const d = Math.max(a.sizeFt, b.sizeFt);
-  return 4 * dist2(a.pos, b.pos) < d * d;
-}
-
 /**
  * Living creatures (other than `self`) in the way of a base of diameter `d`
  * at `pos`. Bases may not overlap, except for creatures on the same side as
- * `side` (when given): friends may crowd together as long as neither base
- * covers the other's centre.
+ * `side` (when given): friends may overlap freely, even stand on one spot.
+ * Walls and the map's edge still bound them (fits, checkPath).
  */
 export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string, side?: Side): Creature[] {
   return Object.values(board.creatures)
-    .filter((o) => o.id !== selfId && isAlive(o) && (o.side === side ? coversCentre({ pos, sizeFt: d }, o) : overlaps({ pos, sizeFt: d }, o)))
+    .filter((o) => o.id !== selfId && isAlive(o) && o.side !== side && overlaps({ pos, sizeFt: d }, o))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 

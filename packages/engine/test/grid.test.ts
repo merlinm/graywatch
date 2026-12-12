@@ -89,15 +89,16 @@ describe('movement paths', () => {
     expect(checkPath(t.board, t.c('ana'), [sq(2, 1)]).costFt).toBe(10);
   });
 
-  it('lets allies pass through but not stop, and hostiles block', () => {
+  it('lets allies pass through and stop on each other, walls still bound them, and hostiles block', () => {
     const t = new Table();
     t.hero('ana', 1, 1);
     t.hero('bo', 2, 1);
     t.monster(monsterInit(monster('goblin')!, { id: 'g' }), 2, 4);
     const ana = t.c('ana');
     expect(checkPath(t.board, ana, [sq(3, 1)]).costFt).toBe(10);
-    expect(() => checkPath(t.board, ana, [sq(2, 1)])).toThrow(/space/);
-    expect(() => checkPath(t.board, ana, [{ x: 13, y: 7 }])).toThrow(/space/); /* 1 ft into bo's base */
+    expect(checkPath(t.board, ana, [sq(2, 1)]).costFt).toBe(5);
+    expect(checkPath(t.board, ana, [{ x: 13, y: 7 }]).costFt).toBe(6); /* 1 ft into bo's base */
+    expect(() => checkPath(t.board, ana, [sq(2, 0)])).toThrow(/wall/);
     expect(() => checkPath(t.board, ana, [sq(1, 4), sq(3, 4)])).toThrow(/blocks/);
     expect(() => checkPath(t.board, t.c('g'), [sq(3, 3)])).toThrow(/wall/);
   });
