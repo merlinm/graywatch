@@ -438,6 +438,24 @@ function straightStepOk(board: Board, a: Cell, b: Cell): boolean {
   return dir === RAMP_NS ? a.y !== b.y : a.x !== b.x;
 }
 
+/**
+ * Would a base at `p` stand across a ledge or a ramp's side? Its footing
+ * (footCells: the base less the wall slack) must hold no two neighbouring
+ * cells a step couldn't join (see heightStepOk), so a creature can't hang
+ * half off a ramp's side or half over a drop: ledges are walls for bases.
+ */
+function straddles(board: Board, p: Cell, d: number): boolean {
+  if (!board.heights) return false;
+  const cells = footCells(p, d);
+  const w = board.map.width;
+  const inside = new Set(cells.map((q) => q.y * w + q.x));
+  for (const q of cells) {
+    if (inside.has(q.y * w + q.x + 1) && !straightStepOk(board, q, { x: q.x + 1, y: q.y })) return true;
+    if (inside.has((q.y + 1) * w + q.x) && !straightStepOk(board, q, { x: q.x, y: q.y + 1 })) return true;
+  }
+  return false;
+}
+
 /** Why the creature can't stand at `p` mid-move, or null if it can. Allies can be passed; hostiles block. */
 function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
   for (const cell of footCells(p, c.sizeFt)) {
@@ -445,6 +463,8 @@ function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
     if (!t) return new RuleError('blocked', `${p.x},${p.y} runs off the map`);
     if (!t.walkable) return new RuleError('blocked', `${t.name} at ${cell.x},${cell.y} is in the way`);
   }
+  if (straddles(board, p, c.sizeFt))
+    return new RuleError('blocked', `${c.name} can't stand across a ledge or a ramp's side at ${p.x},${p.y}: heights change only along a ramp or a ladder`);
   const hostile = occupantsAt(board, p, c.sizeFt, c.id).find((o) => isHostile(c, o));
   if (hostile) return new RuleError('blocked', `${hostile.name} blocks the way`);
   return null;

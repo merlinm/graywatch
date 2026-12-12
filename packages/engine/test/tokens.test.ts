@@ -183,7 +183,13 @@ describe('ramps', () => {
     expect(checkPath(b, at(6, 4), [sq(6, 2), sq(6, 1)]).costFt).toBe(15);
     /* Slanting in across the side is still the side; slanting in at the top end is the end. */
     expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 11 } }, [{ x: 25, y: 10 }])).toThrow(/ramp/);
-    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 9 } }, [{ x: 25, y: 10 }]).costFt).toBe(2);
+    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 26, y: 8 } }, [{ x: 27, y: 10 }]).costFt).toBe(3);
+    /* The whole base keeps to the ramp: not its centre on the outer column with the rest over the side. */
+    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 25, y: 8 } }, [{ x: 25, y: 12 }])).toThrow(/across a ledge or a ramp's side/);
+    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 26, y: 8 } }, [{ x: 26, y: 16 }]).costFt).toBe(8);
+    /* Nor over a drop: on high ground a base may lie 1 ft past the ledge, no more. */
+    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 37, y: 12 } }, [{ x: 37, y: 13 }]).costFt).toBe(1);
+    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 37, y: 12 } }, [{ x: 37, y: 14 }])).toThrow(/ledge/);
     /* The ladder has no sides: on from the west, off to the south. */
     expect(checkPath(b, at(7, 2), [sq(8, 2), sq(8, 3)]).costFt).toBe(20);
     /* Paths keep to the ends. */

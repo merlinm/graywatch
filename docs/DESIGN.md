@@ -771,7 +771,11 @@ Settled with the project owner (2026-12-11); colours come later.
   A **ramp** has a way up: a creature gets on and off only at its ends
   (its high end from high ground, its low end from low ground), never
   across its sides, which draw as ledges (`rampAxis`); a diagonal step
-  must work as two straight ones. Ladders have no sides.
+  must work as two straight ones. Ladders have no sides. The whole base
+  keeps to this, not just its centre: ledges and a ramp's sides are walls
+  for a base, with the same 1 ft of slack (its footing may hold no two
+  neighbouring cells a step couldn't join), so nobody slides down a ramp's
+  outer edge half over the side, or stands half over a drop.
   Ramps are ordinary movement, except a **ladder**: a ramp that joins high
   and low ground and is no more than 5 ft wide across the way from one
   to the other (`laddersOf`). Getting onto a ladder costs a flat 10 ft
