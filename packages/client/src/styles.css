@@ -1423,9 +1423,218 @@ table.pointbuy td.bonus-choice button {
     transform: translateY(-26px);
   }
 }
+/* Lightning: a strike, a crackle between three shapes, a white flash, sparks where it hit, and the map shaking. */
+.fx-lightning path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zap-glow {
+  stroke: #6fb8ff;
+  stroke-width: 24;
+  opacity: 0.5;
+  filter: blur(5px);
+}
+.zap-fork {
+  stroke: #cfe8ff;
+  stroke-width: 2;
+  opacity: 0.85;
+}
+.zap-body {
+  stroke: #a8dcff;
+  stroke-width: 8;
+}
+.fx-zap-0 .zap-body {
+  stroke-dasharray: 1;
+  animation: zap-strike linear both;
+}
+.zap-core {
+  stroke: #fff;
+  stroke-width: 3;
+}
+/* Where the bolt ends: a flare against the wall it struck, or at its full length. */
+.zap-end {
+  fill: #e8f5ff;
+  opacity: 0;
+  filter: blur(2px);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zap-spark 500ms ease-out both;
+}
+.fx-zap {
+  opacity: 0;
+  animation-fill-mode: both;
+  animation-timing-function: step-end;
+}
+.fx-zap-0 {
+  animation-name: zap-a;
+}
+.fx-zap-1 {
+  animation-name: zap-b;
+}
+.fx-zap-2 {
+  animation-name: zap-c;
+}
+@keyframes zap-strike {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* Each shape shows in its own slices of the bolt's life; the last flickers out. */
+@keyframes zap-a {
+  0% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0;
+  }
+  76% {
+    opacity: 0.6;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes zap-b {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0;
+  }
+  52% {
+    opacity: 1;
+  }
+  64% {
+    opacity: 0;
+  }
+  86% {
+    opacity: 0.4;
+  }
+  90%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes zap-c {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0;
+  }
+  64% {
+    opacity: 0.8;
+  }
+  76% {
+    opacity: 0;
+  }
+  94% {
+    opacity: 0.3;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+.fx-flash {
+  fill: #eef6ff;
+  opacity: 0;
+  animation-name: zap-flash;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+@keyframes zap-flash {
+  0% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.55;
+  }
+  14% {
+    opacity: 0.1;
+  }
+  20% {
+    opacity: 0.35;
+  }
+  45%,
+  100% {
+    opacity: 0;
+  }
+}
+.zap-spark {
+  fill: none;
+  stroke: #dff1ff;
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zap-spark 600ms ease-out both;
+}
+@keyframes zap-spark {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+    stroke-width: 6;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+    stroke-width: 0.5;
+  }
+}
+.fx-shake {
+  animation: zap-shake 360ms linear;
+}
+@keyframes zap-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-3px, 2px);
+  }
+  30% {
+    transform: translate(3px, -2px);
+  }
+  45% {
+    transform: translate(-2px, -1px);
+  }
+  60% {
+    transform: translate(2px, 1px);
+  }
+  80% {
+    transform: translate(-1px, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-fly {
     display: none;
+  }
+  .fx-shake,
+  .fx-flash,
+  .zap-spark {
+    animation: none;
+  }
+  .fx-zap {
+    animation-name: fx-fade;
   }
   .fx-float {
     animation-name: fx-fade;

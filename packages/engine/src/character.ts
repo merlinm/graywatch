@@ -1268,6 +1268,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     id: 'unarmed',
     name: 'Unarmed strike',
     kind: 'melee',
+    ability: martialDie && mods.dex > mods.str ? 'dex' : 'str',
     toHit: (martialDie ? Math.max(mods.str, mods.dex) : mods.str) + prof,
     reachFt: 5,
     damage: [{ dice: martialDie ?? '1', bonus: martialDie ? Math.max(mods.str, mods.dex) : mods.str, type: 'bludgeoning' }],

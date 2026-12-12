@@ -84,6 +84,8 @@ export interface Attack {
   id: string;
   name: string;
   kind: 'melee' | 'ranged';
+  /** The ability it is made with; when missing, melee counts as Strength and ranged as Dexterity. */
+  ability?: Ability;
   toHit: number;
   /** Melee reach in feet (default 5). */
   reachFt?: number;
@@ -154,6 +156,9 @@ export interface TurnBudget {
   dodging: boolean;
   /** Once-a-turn features used this turn (Sneak Attack), by id. */
   usedOnce?: string[];
+  /** Haste's extra action is spent; `hasteDashed`: it was spent on a Dash. */
+  hasteUsed?: boolean;
+  hasteDashed?: boolean;
 }
 
 export interface DeathState {
@@ -192,6 +197,9 @@ export interface CreatureStats {
   /** Base diameter in feet: 5 Small/Medium, 10 Large, 15 Huge, 20 Gargantuan (SIZE_FT). */
   sizeFt: number;
   ac: number;
+  /** A character wearing body armor, or carrying a shield (Mage Armor cares). Unknown for monsters. */
+  armored?: boolean;
+  shielded?: boolean;
   maxHp: number;
   speedFt: number;
   abilities: Record<Ability, number>;
@@ -252,8 +260,12 @@ export interface CreatureEffect {
   /** Ends when the caster loses concentration. */
   concentration: boolean;
   conditions: Condition[];
-  /** Dice added to the holder's rolls (Bless: 1d4). */
-  mods: { attackDice?: string; saveDice?: string };
+  /** What it does to the holder's numbers and choices. */
+  mods: EffectMods;
+  /** An effect the holder gains as this one ends, however it ends (Haste: a turn of lethargy). */
+  aftermath?: { name: string; mods: EffectMods } | null;
+  /** In combat: runs out as the holder ends a turn that started after this mark (see turnMark): "until after its next turn". */
+  untilTurnEnd?: number | null;
   /** The holder repeats the save at the end of each of its turns; a success frees it. */
   repeatSave: { ability: Ability; dc: number } | null;
   /** Taking damage frees the holder (Sleep). */
@@ -262,6 +274,29 @@ export interface CreatureEffect {
   endsAt: number | null;
   /** In combat it runs out as this creature's turn starts (the caster's: "until the start of your next turn"). */
   tickOn: string | null;
+}
+
+/** What lasting effects do to a creature, beyond conditions. */
+export interface EffectMods {
+  /** Dice added to the holder's attack rolls and saves (Bless: 1d4; Bane: -1d4). */
+  attackDice?: string;
+  saveDice?: string;
+  /** Unarmored AC base: AC is at least this + Dex modifier (+ shield), unless the holder wears armor (Mage Armor: 13). */
+  acBase?: number;
+  /** Added to AC (Haste: 2). */
+  acBonus?: number;
+  /** Speed multiplied by this (Haste: 2). */
+  speedTimes?: number;
+  /** Advantage on saves of these abilities (Haste: Dex). */
+  saveAdvantage?: Ability[];
+  /** Outlined in light: attacks against it have advantage, and being unseen does not help it (Faerie Fire). */
+  outlined?: boolean;
+  /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
+  weakened?: boolean;
+  /** One more action each turn: Dash, Disengage, or a single weapon attack (Haste). */
+  hasted?: boolean;
+  /** Cannot move or take actions (Haste wearing off). */
+  lethargic?: boolean;
 }
 
 export interface Concentration {
@@ -638,6 +673,11 @@ export interface Creature extends CreatureStats, Vitals {
   /** Dice that effects add to its attack rolls and saves, with the effect giving each. */
   attackDice: { effectId: string; dice: string }[];
   saveDice: { effectId: string; dice: string }[];
+  /** From effects (EffectMods): outlined, weakened, hasted, lethargic. */
+  outlined: boolean;
+  weakened: boolean;
+  hasted: boolean;
+  lethargic: boolean;
 }
 
 /** A map and the creatures on it: everything grid and rules functions need. */
@@ -906,7 +946,8 @@ export type SceneEvent =
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null }
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
-  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
+  /** `hasted`: Haste's extra action, not the creature's own. */
+  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; hasted?: boolean }
   | {
       type: 'attack.rolled';
       attackerId: string;
@@ -916,6 +957,8 @@ export type SceneEvent =
       reaction: boolean;
       /** A spell attack (Fire Bolt): the cast already paid for it, so it uses no attack of the Attack action. */
       spellId?: string;
+      /** Made with Haste's extra action: one weapon attack, not the Attack action. */
+      hasted?: boolean;
       bonusDice?: BonusDie[];
       roll: D20Roll;
       toHit: number;

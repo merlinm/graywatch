@@ -80,7 +80,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(a, 'prone')) dis.push('attacker prone');
   if (has(a, 'restrained')) dis.push('attacker restrained');
   if (has(a, 'frightened')) dis.push('attacker frightened');
-  if (has(a, 'invisible')) adv.push('attacker unseen');
+  if (has(a, 'invisible') && !a.outlined) adv.push('attacker unseen');
 
   if (has(t, 'blinded')) adv.push('target blinded');
   if (has(t, 'restrained')) adv.push('target restrained');
@@ -89,8 +89,9 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'petrified')) adv.push('target petrified');
   if (has(t, 'unconscious')) adv.push('target unconscious');
   if (has(t, 'prone')) (near ? adv : dis).push(near ? 'target prone, within 5 ft' : 'target prone, at range');
-  if (has(t, 'invisible')) dis.push('target unseen');
-  if (t.turn.dodging && !isIncapacitated(t) && !has(a, 'invisible')) dis.push('target dodging');
+  if (has(t, 'invisible') && !t.outlined) dis.push('target unseen');
+  if (t.outlined) adv.push('target outlined');
+  if (t.turn.dodging && !isIncapacitated(t) && !(has(a, 'invisible') && !a.outlined)) dis.push('target dodging');
 
   const mode = resolveMode(adv.length, dis.length);
   const autoCrit = near && (has(t, 'paralyzed') || has(t, 'unconscious'));

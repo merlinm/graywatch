@@ -6,6 +6,8 @@
  */
 
 import {
+  aimsAtPoint,
+  aimsToward,
   attackContext,
   checkPath,
   decideScene,
@@ -93,11 +95,11 @@ export function spellOptions(world: World, actor: Actor, who: Creature, at: { cr
       const id = at.creature.id;
       if (t.kind === 'darts') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: Array(targetCount(s, slot)).fill(id) };
       else if (t.kind === 'creatures') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: [id] };
-      else if (t.kind === 'sphere') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.creature.pos };
+      else if (aimsAtPoint(t)) intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.creature.pos };
       else intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.creature.pos };
     } else {
-      if (t.kind === 'sphere') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.point };
-      else if (t.kind === 'cone' || t.kind === 'cube') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.point };
+      if (aimsAtPoint(t)) intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, point: at.point };
+      else if (aimsToward(t)) intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, toward: at.point };
       else continue;
     }
     let reason = dryRun(world, actor, intent);
@@ -128,12 +130,7 @@ const CASTER_CODES = new Set([
 /** Why `who` cannot cast the spell with a slot of this level now, whatever it is aimed at; null if it can. */
 export function castReady(world: World, actor: Actor, who: Creature, s: SpellDef, slot: number): string | null {
   const t = s.target;
-  const aim =
-    t.kind === 'sphere'
-      ? { point: who.pos }
-      : t.kind === 'cone' || t.kind === 'cube'
-        ? { toward: { x: who.pos.x + 5, y: who.pos.y } }
-        : { targets: [] as string[] };
+  const aim = aimsAtPoint(t) ? { point: who.pos } : aimsToward(t) ? { toward: { x: who.pos.x + 5, y: who.pos.y } } : { targets: [] as string[] };
   const r = decideScene(world, { type: 'cast', casterId: who.id, spellId: s.id, slot, ...aim }, { actor, rng: seededRng(1), now: Date.now() });
   return r.ok || !CASTER_CODES.has(r.error.code) ? null : r.error.message;
 }
@@ -173,7 +170,11 @@ export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
 
 function areaText(s: SpellDef): string {
   const t = s.target;
-  return t.kind === 'sphere' ? `${t.radiusFt} ft radius` : t.kind === 'cone' ? `${t.lengthFt} ft cone` : t.kind === 'cube' ? `${t.sizeFt} ft cube` : '';
+  if (t.kind === 'sphere') return `${t.radiusFt} ft radius`;
+  if (t.kind === 'cone') return `${t.lengthFt} ft cone`;
+  if (t.kind === 'cube' || t.kind === 'square') return `${t.sizeFt} ft cube`;
+  if (t.kind === 'line') return `${t.lengthFt} ft line`;
+  return '';
 }
 
 /** Where a move first leaves an enemy's reach, and who would get an opportunity attack. */

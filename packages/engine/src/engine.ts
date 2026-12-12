@@ -24,6 +24,9 @@ import {
   defaultSlot,
   checkSpellTarget,
   isHostileSpell,
+  aimsAtPoint,
+  aimsToward,
+  isArea,
   rangeOf,
   scaleDice,
   spell,
@@ -306,7 +309,7 @@ function removeCondition(c: Ctx, target: Creature, condition: Condition) {
   if (view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.removed', targetId: target.id, condition });
 }
 
-function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean, attack?: Attack): DamageRecord[] {
+function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean, attack?: Attack, halve = false): DamageRecord[] {
   return parts.map((p, i) => {
     /* Savage Attacks, Brutal Critical: the weapon's die once more on a critical hit. */
     const r = rollDice(p.dice, c.rng, {
@@ -314,7 +317,8 @@ function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean
       ...(crit && i === 0 && attack?.critExtraDice ? { extraDice: attack.critExtraDice } : {}),
       ...(i === 0 && attack?.rerollBelow ? { rerollBelow: attack.rerollBelow } : {}),
     });
-    const raw = Math.max(0, r.total + p.bonus);
+    const whole = Math.max(0, r.total + p.bonus);
+    const raw = halve ? Math.floor(whole / 2) : whole;
     return { type: p.type, dice: p.dice, rolls: keptRolls(r), bonus: p.bonus, raw, ...adjustDamage(target, p, raw) };
   });
 }
@@ -569,7 +573,15 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
 }
 
 /** Rolls one attack and its consequences. Turn order and action economy are the caller's business. */
-function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: string | Attack, reaction: boolean, spellId?: string) {
+function resolveAttack(
+  c: Ctx,
+  attackerId: string,
+  targetId: string,
+  attackId: string | Attack,
+  reaction: boolean,
+  spellId?: string,
+  hasted = false,
+): 'hit' | 'crit' | 'miss' {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
   const t = view(c, targetId);
   const attacker = view(c, attackerId);
@@ -589,6 +601,7 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
     attackId: ctx.attack.id,
     reaction,
     ...(spellId ? { spellId } : {}),
+    ...(hasted ? { hasted } : {}),
     ...(bonusDice.length ? { bonusDice } : {}),
     roll,
     toHit: ctx.attack.toHit,
@@ -599,11 +612,14 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
     disadvantage: ctx.disadvantage,
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
   });
-  if (outcome === 'miss') return;
+  if (outcome === 'miss') return outcome;
   const crit = outcome === 'crit';
   const own = ctx.attack.damage[0]?.type;
   const parts = [...ctx.attack.damage, ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' }))];
-  dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack), crit);
+  /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
+  const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
+  const halve = !spellId && attacker.weakened && strength;
+  if (parts.length) dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack, halve), crit);
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
   if (rider && isAlive(after) && !after.death.dead && !after.conditions.includes(rider.condition) && !after.conditionImmune.includes(rider.condition))
@@ -611,6 +627,7 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
       op: 'condition',
       condition: rider.condition,
     });
+  return outcome;
 }
 
 /**
@@ -857,6 +874,7 @@ function makeEffect(c: Ctx, sp: SpellDef, caster: Creature, spec: EffectSpec, re
     endsOnDamage: spec.endsOnDamage ?? false,
     endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
     tickOn: sp.durationRounds === null ? null : caster.id,
+    ...(spec.aftermath ? { aftermath: structuredClone(spec.aftermath) } : {}),
   };
   if (fx.concentration)
     live(c, caster.id, {
@@ -879,11 +897,42 @@ function gainEffect(c: Ctx, targetId: string, fx: CreatureEffect) {
   for (const k of fx.conditions) addCondition(c, view(c, targetId), k, fx.caster.id);
 }
 
+/** Where combat stands, as one number that grows turn by turn. */
+const turnMark = (c: Ctx) => (c.w.scene.combat ? c.w.scene.combat.round * 1000 + c.w.scene.combat.turnIndex : 0);
+
+/**
+ * An effect ending leaves another behind (Haste: lethargy). In combat it
+ * lasts until the holder ends its next turn; outside combat, a round of time.
+ */
+function sufferAftermath(c: Ctx, holderId: string, fx: CreatureEffect) {
+  const after = fx.aftermath!;
+  const holder = creatureOf(c.w, holderId);
+  if (!holder || holder.death.dead) return;
+  const inFight = !!c.w.scene.combat && holder.inCombat;
+  const next: CreatureEffect = {
+    id: `${fx.id}-after`,
+    spellId: fx.spellId,
+    name: after.name,
+    caster: fx.caster,
+    concentration: false,
+    conditions: [],
+    mods: structuredClone(after.mods),
+    repeatSave: null,
+    endsOnDamage: false,
+    /* In combat, a backstop two rounds on; the holder's turn ending is what takes it away. */
+    endsAt: c.w.scene.clock + (inFight ? 12 : 6),
+    tickOn: null,
+    untilTurnEnd: inFight ? turnMark(c) : null,
+  };
+  gainEffect(c, holderId, next);
+}
+
 function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, fromCaster = false) {
   const fx = vitalsOf(c, holderId)?.effects.find((x) => x.id === effectId);
   if (!fx) return;
   live(c, holderId, { type: 'effect.lost', targetId: holderId, effectId, reason });
   for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
+  if (fx.aftermath) sufferAftermath(c, holderId, fx);
   if (!fx.concentration || fromCaster) return;
   const caster = local(c, fx.caster);
   const conc = caster ? vitalsOf(c, caster)!.concentration : null;
@@ -994,7 +1043,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     /* Out of combat any spell may be cast, harmful ones too: free of action cost, as the GM allows. */
     control(c, who);
   }
-  if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot cast right now`);
+  if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot cast right now`);
   const sc = who.spellcasting;
   if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
   if (inFight && sp.castingTime === 'longer') fail('wrong_mode', `${sp.name} takes ${sp.castingText ?? 'too long'} to cast: not in the middle of combat`);
@@ -1014,7 +1063,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   const t = sp.target;
   let targets: string[] = [];
   let area: string[] | null = null;
-  if (t.kind === 'sphere' || t.kind === 'cone' || t.kind === 'cube') {
+  if (isArea(t)) {
     area = spellArea(b, sp, who, i.point, i.toward).creatures;
     targets = area;
   } else {
@@ -1030,6 +1079,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
       const x = view(c, id);
       if (!isAlive(x) || x.death.dead) fail('target_dead', `${x.name} is dead`);
       if (t.kind === 'creatures' && t.types && !t.types.includes(x.creatureType)) fail('invalid', `${sp.name} only affects ${t.types.join(' or ')}s`);
+      if (t.kind === 'creatures' && t.unarmored && x.armored) fail('invalid', `${x.name} is wearing armor`);
       if (isHostileSpell(sp) && x.id === who.id) fail('invalid', `${who.name} cannot target themselves with ${sp.name}`);
       checkSpellTarget(b, sp, who, x);
     }
@@ -1050,8 +1100,8 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     cost,
     targets,
     area,
-    point: t.kind === 'sphere' && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
-    toward: (t.kind === 'cone' || t.kind === 'cube') && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
+    point: aimsAtPoint(t) && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
+    toward: aimsToward(t) && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
   };
 }
 
@@ -1104,7 +1154,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           attack.damage = st.damage.map((d) => ({ dice: scaleDice(d.dice, tier, d.perSlot, slot - sp.level), bonus: d.bonus ?? 0, type: d.type }));
           /* A feature's bonus goes on the first hit's damage, or on every hit's (Agonizing Blast). */
           const each = (caster.traits?.spellDamage ?? []).some((x) => x.eachHit && (!x.spells || x.spells.includes(sp.id)));
-          if (each || n === 0)
+          if (attack.damage.length && (each || n === 0))
             attack.damage[0] = {
               ...attack.damage[0]!,
               bonus:
@@ -1115,7 +1165,20 @@ function castSpell(c: Ctx, plan: CastPlan) {
                   st.damage.map((d) => d.type),
                 ),
             };
-          resolveAttack(c, caster.id, id, attack, false, sp.id);
+          const outcome = resolveAttack(c, caster.id, id, attack, false, sp.id);
+          /* A hit holds the target in the spell's effect (Ray of Enfeeblement). */
+          const after = creatureOf(c.w, id);
+          if (st.effect && outcome !== 'miss' && after && isAlive(after) && !after.death.dead) {
+            const fx = makeEffect(
+              c,
+              sp,
+              caster,
+              { ...st.effect, repeatSave: !!st.repeatSave },
+              st.repeatSave ? { ability: st.repeatSave, dc: sc.saveDc } : null,
+            );
+            gainEffect(c, id, fx);
+            if (fx.concentration) settleConcentration(c, caster.id);
+          }
         }
         break;
       }
@@ -1900,19 +1963,29 @@ const HANDLERS: Handlers = {
 
   action(c, i) {
     const who = acting(c, i.creatureId);
-    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
-    if (who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
     if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
+    if (who.turn.actionUsed) {
+      /* Haste's extra action: Dash or Disengage (Dodge is not one it allows). */
+      if (!who.hasted || who.turn.hasteUsed) fail('no_action', `${who.name} has already used their action`);
+      if (i.action === 'dodge') fail('no_action', `${who.name}'s hasted action cannot Dodge`);
+      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, hasted: true });
+      return;
+    }
     scene(c, { type: 'action.taken', creatureId: who.id, action: i.action });
   },
 
   attack(c, i) {
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
     const a = acting(c, i.attackerId);
-    if (a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
-    if (a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    const spent = (a.turn.attacksMade === 0 && a.turn.actionUsed) || a.turn.attacksMade >= a.attacksPerAction;
+    /* Haste's extra action: one weapon attack, once the creature's own action is spent. */
+    const hasted = spent && a.hasted && !a.turn.hasteUsed;
+    if (!hasted && a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
+    if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
     view(c, i.targetId);
-    resolveAttack(c, a.id, i.targetId, i.attackId, false);
+    resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted);
   },
 
   'reaction.respond'(c, i) {
@@ -1944,6 +2017,8 @@ const HANDLERS: Handlers = {
 
   'turn.end'(c, i) {
     const who = acting(c, i.creatureId);
+    /* Effects that last until after this creature's next turn (Haste's lethargy). */
+    for (const fx of [...who.effects]) if (fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, who.id, fx.id, 'its turn ended');
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...who.effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });

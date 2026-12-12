@@ -1,7 +1,7 @@
 import originalSpellsJson from './content/original/spells.json';
 import spellsJson from './content/srd51/spells.json';
 import { coveredCells, terrainAt, withinFt } from './grid';
-import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type GridMap } from './types';
+import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type EffectMods, type GridMap } from './types';
 
 /*
  * Spells as data. A spell names who or what it targets and a list of steps
@@ -20,15 +20,21 @@ export interface DamageSpec {
 /** What a lasting effect does to the creatures it holds. */
 export interface EffectSpec {
   conditions?: Condition[];
-  mods?: { attackDice?: string; saveDice?: string };
+  mods?: EffectMods;
+  /** What the holder gains as the effect ends (Haste: lethargy until after its next turn). */
+  aftermath?: { name: string; mods: EffectMods };
   /** The target repeats the spell's save at the end of each of its turns. */
   repeatSave?: boolean;
   endsOnDamage?: boolean;
 }
 
 export type SpellStep =
-  /** A spell attack roll against each target. */
-  | { op: 'attack'; kind: 'melee' | 'ranged'; damage: DamageSpec[] }
+  /**
+   * A spell attack roll against each target. `effect` holds a target it hits;
+   * with `repeatSave`, the target repeats that save at the end of each of its
+   * turns (Ray of Enfeeblement).
+   */
+  | { op: 'attack'; kind: 'melee' | 'ranged'; damage: DamageSpec[]; effect?: EffectSpec; repeatSave?: Ability }
   /**
    * Each target saves. Damage is rolled once for everyone; `effect` holds
    * those who fail; `pushFt` shoves those who fail straight away from the
@@ -58,6 +64,8 @@ export type TargetSpec =
       types?: string[];
       /** Every target within this many feet of every other. */
       withinFtOfEachOther?: number;
+      /** Only creatures not wearing armor (Mage Armor). */
+      unarmored?: boolean;
     }
   /** One entry per dart; a creature may be named more than once. */
   | { kind: 'darts'; count: number; perSlot: number }
@@ -66,7 +74,19 @@ export type TargetSpec =
   /** A cone from the caster. */
   | { kind: 'cone'; lengthFt: number }
   /** A cube coming out of the caster (one face against its base, or a corner for a diagonal), aimed at one of the eight compass points. */
-  | { kind: 'cube'; sizeFt: number };
+  | { kind: 'cube'; sizeFt: number }
+  /** A cube centred on a point in range, square to the grid (Faerie Fire). */
+  | { kind: 'square'; sizeFt: number }
+  /** A line from the caster's edge, aimed any way (Lightning Bolt). */
+  | { kind: 'line'; lengthFt: number; widthFt: number };
+
+/** Aimed by a point in range: the area is centred there. */
+export const aimsAtPoint = (t: TargetSpec): t is Extract<TargetSpec, { kind: 'sphere' | 'square' }> => t.kind === 'sphere' || t.kind === 'square';
+/** Aimed by a direction from the caster. */
+export const aimsToward = (t: TargetSpec): t is Extract<TargetSpec, { kind: 'cone' | 'cube' | 'line' }> =>
+  t.kind === 'cone' || t.kind === 'cube' || t.kind === 'line';
+/** An area spell: the engine finds who is in it. */
+export const isArea = (t: TargetSpec) => aimsAtPoint(t) || aimsToward(t);
 
 /**
  * Any spell a character can have: everything the sheet shows. Spells the
@@ -211,6 +231,44 @@ function sphereCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {
   return out;
 }
 
+/** A cube centred on a point, square to the grid: cells within half its side each way, in line of effect from the point. */
+function squareCells(map: GridMap, p: Cell, sizeFt: number): Set<number> {
+  const out = new Set<number>();
+  const h = sizeFt / 2;
+  for (let y = Math.max(0, Math.ceil(p.y - h)); y <= Math.min(map.height - 1, Math.floor(p.y + h - 1e-9)); y++)
+    for (let x = Math.max(0, Math.ceil(p.x - h)); x <= Math.min(map.width - 1, Math.floor(p.x + h - 1e-9)); x++)
+      if (!stopsSpells(map, x, y) && lineOfEffect(map, p, { x, y })) out.add(y * map.width + x);
+  return out;
+}
+
+/**
+ * A line from the edge of the caster's base toward a point, `widthFt` wide
+ * and `lengthFt` long. It stops at the first wall in its way: cells beyond
+ * one (no line of effect from the caster) are left out.
+ */
+function lineCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, lengthFt: number, widthFt: number): Set<number> {
+  const out = new Set<number>();
+  const dx = toward.x - caster.x;
+  const dy = toward.y - caster.y;
+  const len = Math.hypot(dx, dy);
+  const ux = dx / len;
+  const uy = dy / len;
+  const start = sizeFt / 2;
+  const end = start + lengthFt;
+  const reach = Math.ceil(end + widthFt);
+  for (let y = Math.max(0, caster.y - reach); y <= Math.min(map.height - 1, caster.y + reach); y++)
+    for (let x = Math.max(0, caster.x - reach); x <= Math.min(map.width - 1, caster.x + reach); x++) {
+      const ox = x - caster.x;
+      const oy = y - caster.y;
+      const along = ox * ux + oy * uy;
+      if (along <= start - 0.5 || along > end) continue;
+      if (Math.abs(ox * uy - oy * ux) > widthFt / 2) continue;
+      if (stopsSpells(map, x, y) || !lineOfEffect(map, caster, { x, y })) continue;
+      out.add(y * map.width + x);
+    }
+  return out;
+}
+
 /**
  * Cells a spreading sphere reaches: everything in plain sight of the point
  * (as sphereCells), plus cells reached around corners within the radius,
@@ -301,7 +359,7 @@ export interface AreaResult {
 export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: Cell | null, toward?: Cell | null): AreaResult {
   const t = s.target;
   const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
-  if (t.kind === 'sphere') {
+  if (t.kind === 'sphere' || t.kind === 'square') {
     if (!isPt(point)) throw new RuleError('invalid', `${s.name} needs a point (x, y in feet)`);
     if (point.x < 0 || point.y < 0 || point.x > board.map.width || point.y > board.map.height) throw new RuleError('invalid', 'that point is off the map');
     const range = rangeOf(s);
@@ -311,8 +369,19 @@ export function spellArea(board: Board, s: SpellDef, caster: Creature, point?: C
     if (4 * (dx * dx + dy * dy) > lim * lim) throw new RuleError('out_of_range', `that point is beyond ${s.name}'s ${range} ft range`);
     const cell = { x: Math.min(point.x, board.map.width - 1), y: Math.min(point.y, board.map.height - 1) };
     if (!lineOfEffect(board.map, caster.pos, cell)) throw new RuleError('blocked', 'something solid is in the way');
-    const cells = t.spreads ? spreadingCells(board.map, point, t.radiusFt) : sphereCells(board.map, point, t.radiusFt);
+    const cells =
+      t.kind === 'square'
+        ? squareCells(board.map, point, t.sizeFt)
+        : t.spreads
+          ? spreadingCells(board.map, point, t.radiusFt)
+          : sphereCells(board.map, point, t.radiusFt);
     return { cells, creatures: creaturesIn(board, cells, null) };
+  }
+  if (t.kind === 'line') {
+    if (!isPt(toward) || (toward.x === caster.pos.x && toward.y === caster.pos.y))
+      throw new RuleError('invalid', `${s.name} needs a direction (a point to aim at)`);
+    const cells = lineCells(board.map, caster.pos, caster.sizeFt, toward, t.lengthFt, t.widthFt);
+    return { cells, creatures: creaturesIn(board, cells, caster.id) };
   }
   if (t.kind === 'cone') {
     if (!isPt(toward) || (toward.x === caster.pos.x && toward.y === caster.pos.y))

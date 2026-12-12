@@ -24,10 +24,10 @@ import {
   type MapShape,
   type MapObject,
 } from '@graywatch/engine';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { DoorGlyph } from './DoorIcon';
-import { FLOAT_MS, type Fx } from './effects';
+import { FLOAT_MS, STRIKE_MS, type Fx } from './effects';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -245,6 +245,83 @@ function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
           </>
         )}
       </g>
+    </g>
+  );
+}
+
+/** A small seeded random source, so a bolt keeps its shape while it is on screen. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A jagged path from (x1, y1) to (x2, y2) in pixels, kinks every `step` px, each up to `amp` px off the straight line. */
+function jagged(rand: () => number, x1: number, y1: number, x2: number, y2: number, step: number, amp: number): [number, number][] {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const n = Math.max(2, Math.round(len / step));
+  const [nx, ny] = [-(y2 - y1) / len, (x2 - x1) / len];
+  const pts: [number, number][] = [[x1, y1]];
+  for (let i = 1; i < n; i++) {
+    const f = i / n;
+    const off = (rand() * 2 - 1) * amp;
+    pts.push([x1 + (x2 - x1) * f + nx * off, y1 + (y2 - y1) * f + ny * off]);
+  }
+  pts.push([x2, y2]);
+  return pts;
+}
+const pathOf = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+
+/**
+ * Lightning down a line: it strikes from the caster to the far end, then
+ * crackles, jumping between three shapes with forks spitting off, while the
+ * map flashes white and the struck creatures spark.
+ */
+function Lightning({ fx, w, h }: { fx: Extract<Fx, { kind: 'lightning' }>; w: number; h: number }) {
+  const shapes = useMemo(() => {
+    const rand = seeded(fx.seed);
+    const [x1, y1, x2, y2] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    return [0, 1, 2].map(() => {
+      const main = jagged(rand, x1, y1, x2, y2, 7 * PX * 0.9, 1.6 * PX);
+      /* Forks: a few short, crooked spurs off the main bolt, angled on along its way. */
+      const forks: string[] = [];
+      const count = 2 + Math.floor(rand() * Math.min(4, len / (12 * PX)));
+      for (let k = 0; k < count; k++) {
+        const [fx0, fy0] = main[1 + Math.floor(rand() * Math.max(1, main.length - 2))]!;
+        const a = ang + (rand() < 0.5 ? -1 : 1) * (0.35 + rand() * 0.6);
+        const l = (4 + rand() * 9) * PX;
+        forks.push(pathOf(jagged(rand, fx0, fy0, fx0 + Math.cos(a) * l, fy0 + Math.sin(a) * l, 2.5 * PX, 0.9 * PX)));
+      }
+      return { main: pathOf(main), forks };
+    });
+  }, [fx.seed, fx.from.x, fx.from.y, fx.to.x, fx.to.y]);
+  const t = { animationDuration: `${fx.duration}ms`, animationDelay: `${fx.delay}ms` };
+  return (
+    <g pointerEvents="none" className="fx-lightning">
+      <rect x={0} y={0} width={w} height={h} className="fx-flash" style={t} />
+      {shapes.map((s, i) => (
+        <g key={i} className={`fx-zap fx-zap-${i}`} style={t}>
+          <path d={s.main} className="zap-glow" />
+          {s.forks.map((f, k) => (
+            <path key={k} d={f} className="zap-fork" />
+          ))}
+          <path d={s.main} className="zap-body" pathLength={1} style={i === 0 ? { animationDuration: `${STRIKE_MS}ms` } : undefined} />
+          <path d={s.main} className="zap-core" />
+        </g>
+      ))}
+      <circle cx={cpx(fx.to.x)} cy={cpx(fx.to.y)} r={1.6 * PX} className="zap-end" style={{ animationDelay: `${fx.delay + STRIKE_MS}ms` }} />
+      {fx.hits.map((p, i) => (
+        <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
+          <circle r={2.2 * PX} className="zap-spark" style={{ animationDelay: `${fx.delay + STRIKE_MS}ms` }} />
+        </g>
+      ))}
     </g>
   );
 }
@@ -851,7 +928,7 @@ export function Board(props: BoardProps) {
         <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
         <canvas ref={gridCanvas} width={w} height={h} />
         {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
-        <svg ref={svg} width={w} height={h} data-testid="board">
+        <svg ref={svg} width={w} height={h} data-testid="board" className={props.fx.some((f) => f.kind === 'lightning') ? 'fx-shake' : undefined}>
           <defs>
             <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="3" />
@@ -990,7 +1067,15 @@ export function Board(props: BoardProps) {
             </g>
           )}
           {swords && <Swords x={swords.x} y={swords.y} />}
-          {props.fx.map((f) => (f.kind === 'shot' ? <Shot key={f.id} fx={f} /> : <Floater key={f.id} fx={f} />))}
+          {props.fx.map((f) =>
+            f.kind === 'shot' ? (
+              <Shot key={f.id} fx={f} />
+            ) : f.kind === 'lightning' ? (
+              <Lightning key={f.id} fx={f} w={w} h={h} />
+            ) : (
+              <Floater key={f.id} fx={f} />
+            ),
+          )}
           {ruler && (
             <g pointerEvents="none">
               <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />

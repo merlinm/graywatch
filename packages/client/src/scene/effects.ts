@@ -6,12 +6,18 @@
  * numbers because the log shows them too.
  */
 
-import { spell, type Board, type Cell } from '@graywatch/engine';
+import { spell, spellArea, type Board, type Cell } from '@graywatch/engine';
 import type { StoredEvent } from '../api';
 
 export type Fx =
   | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart'; delay: number; duration: number }
-  | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number };
+  | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
+  /** A bolt of lightning down a line (Lightning Bolt): `hits` are where it struck someone. */
+  | { id: number; kind: 'lightning'; from: Cell; to: Cell; hits: Cell[]; seed: number; delay: number; duration: number };
+
+/** How long a lightning bolt crackles; it strikes in its first STRIKE_MS. */
+export const LIGHTNING_MS = 1100;
+export const STRIKE_MS = 140;
 
 export const FLOAT_MS = 1400;
 let next = 1;
@@ -51,6 +57,37 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     out.push({ id: next++, kind: 'float', at: t.pos, text, tone, delay: (lands.get(targetId) ?? 0) + n * 220, rise: n * 12 });
   };
 
+  /* A line spell: the bolt runs from the caster's edge to the far end of its cells (a wall cuts it short). */
+  const bolt = (casterId: string, sp: NonNullable<ReturnType<typeof spell>>, toward: Cell, struck: string[]) => {
+    const caster = board.creatures[casterId];
+    if (!caster || sp.target.kind !== 'line') return;
+    const dx = toward.x - caster.pos.x;
+    const dy = toward.y - caster.pos.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const [ux, uy] = [dx / len, dy / len];
+    let far = caster.sizeFt / 2 + 1;
+    try {
+      const w = board.map.width;
+      for (const k of spellArea(board, sp, caster, null, toward).cells)
+        far = Math.max(far, ((k % w) - caster.pos.x) * ux + (Math.floor(k / w) - caster.pos.y) * uy);
+    } catch {
+      far = caster.sizeFt / 2 + sp.target.lengthFt;
+    }
+    const at = (d: number) => ({ x: caster.pos.x + ux * d, y: caster.pos.y + uy * d });
+    const hits = struck.map((id) => board.creatures[id]?.pos).filter((x): x is Cell => !!x);
+    out.push({
+      id: next++,
+      kind: 'lightning',
+      from: at(caster.sizeFt / 2),
+      to: at(far),
+      hits,
+      seed: Math.floor(Math.random() * 1e9),
+      delay: 0,
+      duration: LIGHTNING_MS,
+    });
+    for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, STRIKE_MS + 60));
+  };
+
   for (const e of events) {
     const p = e.payload;
     switch (e.type) {
@@ -64,8 +101,10 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         break;
       }
       case 'spell.cast': {
+        const sp = spell(p.spellId);
         /* Darts (Magic Missile) need no attack roll: one per target named, repeats included. */
-        if (spell(p.spellId)?.target.kind === 'darts') for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
+        if (sp?.target.kind === 'darts') for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
+        if (sp?.target.kind === 'line' && p.toward) bolt(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         break;
       }
       case 'damage.dealt':
@@ -80,4 +119,4 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
 }
 
 /** How long an effect stays on screen, so it can be removed afterwards. */
-export const lifetime = (fx: Fx) => fx.delay + (fx.kind === 'shot' ? fx.duration : FLOAT_MS) + 100;
+export const lifetime = (fx: Fx) => fx.delay + (fx.kind === 'float' ? FLOAT_MS : fx.duration) + 100;

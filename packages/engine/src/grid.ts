@@ -354,7 +354,7 @@ export function effectiveSpeed(c: Creature): number {
 }
 
 export function movementBudget(c: Creature): number {
-  return Math.max(0, effectiveSpeed(c) * (c.turn.dashed ? 2 : 1) - c.turn.movementUsedFt);
+  return Math.max(0, effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0)) - c.turn.movementUsedFt);
 }
 
 export function meleeReach(c: Creature): number | null {

@@ -98,6 +98,7 @@ export function weaponAttack(
     id: w.id.split(':').pop()!,
     name: w.name,
     kind: w.kind,
+    ability: mod === str && (w.kind === 'melee' || w.properties.includes('finesse')) ? 'str' : 'dex',
     toHit: mod + (who.proficient ? who.profBonus : 0),
     damage: [{ dice, bonus: mod, type: w.type }],
   };

@@ -117,13 +117,29 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
       <div className="hpbar">
         <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
       </div>
-      {(c.conditions.length > 0 || c.concentratingOn) && (
+      {(c.conditions.length > 0 || c.concentratingOn || c.hasted || c.lethargic || c.outlined || c.weakened) && (
         <div className="chips">
           {c.conditions.map((x) => (
             <span key={x} className="chip warn">
               {x}
             </span>
           ))}
+          {c.hasted && <span className="chip">hasted</span>}
+          {c.lethargic && (
+            <span className="chip warn" title="Haste ended: no moving or actions until after the next turn">
+              lethargic
+            </span>
+          )}
+          {c.outlined && (
+            <span className="chip warn" title="Outlined in light: attacks against it have advantage">
+              outlined
+            </span>
+          )}
+          {c.weakened && (
+            <span className="chip warn" title="Strength weapon attacks deal half damage">
+              weakened
+            </span>
+          )}
           {c.concentratingOn && <span className="chip">concentrating</span>}
         </div>
       )}
@@ -135,6 +151,11 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
               <span className={`pill ${t.actionUsed ? 'used' : ''}`}>Action</span>
               <span className={`pill ${t.bonusUsed ? 'used' : ''}`}>Bonus</span>
               <span className={`pill ${t.reactionUsed ? 'used' : ''}`}>Reaction</span>
+              {c.hasted && (
+                <span className={`pill ${t.hasteUsed ? 'used' : ''}`} title="Haste: Dash, Disengage, or one weapon attack">
+                  Hasted
+                </span>
+              )}
               {canAct && (
                 <button className="primary end" onClick={() => submit({ type: 'turn.end', creatureId: c.id })}>
                   End turn

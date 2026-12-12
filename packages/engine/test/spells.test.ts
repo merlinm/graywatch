@@ -6,7 +6,10 @@ import {
   monster,
   monsterInit,
   replayScene,
+  attackContext,
   decideScene,
+  movementBudget,
+  isArea,
   spell,
   spellArea,
   spellEntry,
@@ -39,7 +42,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(60);
+    expect(SPELLS).toHaveLength(65);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -70,13 +73,12 @@ describe('spell content', () => {
         /* A spell that takes minutes is cast outside combat. */
         if (s.castingTime !== 'longer') t.start([15, 5, 10]);
         const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
-        const tries: SceneIntent[] =
-          s.target.kind === 'sphere' || s.target.kind === 'cone' || s.target.kind === 'cube'
-            ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
-            : [
-                { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
-                { ...base, targets: ['bo'] },
-              ];
+        const tries: SceneIntent[] = isArea(s.target)
+          ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
+          : [
+              { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
+              { ...base, targets: ['bo'] },
+            ];
         const ok = tries.map((i) => decideScene(t.w, i, { actor: wiz, rng, now: t.now })).find((r) => r.ok);
         expect(ok, `${s.name} at slot ${slot}`).toBeDefined();
       }
@@ -665,6 +667,137 @@ describe('more spells', () => {
     t.do({ type: 'turn.end', creatureId: 'big' });
     t.do({ type: 'turn.end', creatureId: 'small' });
     expect(t.c('small').conditions).toEqual([]);
+    replays(t);
+  });
+});
+
+describe('more spells, second batch', () => {
+  const CASTER: Spellcasting = {
+    ...WIZARD,
+    spells: ['lightning-bolt', 'faerie-fire', 'mage-armor', 'ray-of-enfeeblement', 'haste'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0],
+  };
+
+  it('Lightning Bolt: a 100 ft line, 5 ft wide, any way it is aimed; walls stop it', () => {
+    const t = new Table({
+      rows: [
+        '#########################',
+        '#.......................#',
+        '#.......................#',
+        '#.......#...............#',
+        '#.......................#',
+        '#########################',
+      ],
+    });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'near'), 4, 1);
+    t.monster(mob('goblin', 'far'), 20, 1);
+    t.monster(mob('goblin', 'aside'), 4, 2);
+    t.monster(mob('goblin', 'behind'), 12, 3);
+    t.monster(mob('goblin', 'before'), 5, 3);
+    const c = t.board.creatures['wiz']!;
+    expect(spellArea(t.board, spell('lightning-bolt')!, c, null, sq(9, 1)).creatures).toEqual(['near', 'far']);
+    /* From the row of the pillar: the goblin before it is struck, the one past it is not. */
+    const low = { ...c, pos: sq(1, 3) };
+    expect(spellArea(t.board, spell('lightning-bolt')!, low, null, sq(12, 3)).creatures).toEqual(['before']);
+    t.start([15, 1, 1, 1, 1, 1]);
+    /* 8d6 = 8; the near goblin fails (1), the far one saves (20): 8 and 4. */
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'lightning-bolt', toward: sq(9, 1) }, [1, 1, 1, 1, 1, 1, 1, 1, 1, 20], wiz);
+    expect(ev(r, 'spell.cast')).toMatchObject({ area: ['near', 'far'], toward: sq(9, 1) });
+    expect(t.c('near').hp).toBe(0);
+    expect(t.c('far').hp).toBe(7 - 4);
+    replays(t);
+  });
+
+  it('Faerie Fire: those who fail are outlined; attacks against them have advantage, unseen or not', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 1, 3);
+    t.hero('bo', 6, 1, { conditions: ['invisible'] });
+    t.start([15, 1, 1]);
+    expect(attackContext(t.board, 'ana', 'bo', 'shortbow').disadvantage).toContain('target unseen');
+    /* Centred on Bo, 20 ft across: Ana and the wizard are outside it. Bo's Dex save, 1 + 1: fails. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'faerie-fire', point: sq(6, 1) }, [1], wiz);
+    expect(t.board.creatures['bo']!.outlined).toBe(true);
+    expect(t.board.creatures['ana']!.outlined).toBe(false);
+    const ctx = attackContext(t.board, 'ana', 'bo', 'shortbow');
+    expect(ctx.advantage).toContain('target outlined');
+    expect(ctx.disadvantage).not.toContain('target unseen');
+    expect(t.c('wiz').concentration?.name).toBe('Faerie Fire');
+  });
+
+  it('Mage Armor: AC 13 + Dex without armor; not on someone in armor', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER, ac: 11 });
+    t.hero('ana', 2, 1, { ac: 18, sheet: { armorWorn: 'srd51:armor:plate' } });
+    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'mage-armor', targets: ['ana'] }, wiz)).toBe('invalid');
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'mage-armor', targets: ['wiz'] }, [], wiz);
+    /* Dex 12: 13 + 1. */
+    expect(t.board.creatures['wiz']!.ac).toBe(14);
+    expect(t.c('wiz').effects[0]).toMatchObject({ name: 'Mage Armor', concentration: false, endsAt: 8 * 3600 });
+  });
+
+  it('Ray of Enfeeblement: a hit halves its Strength attacks; a Constitution save each turn ends it', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.start([15, 1, 10]);
+    /* A miss holds no one, and starts no concentration. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'ray-of-enfeeblement', targets: ['g'] }, [1], wiz);
+    expect(t.c('wiz').concentration).toBeNull();
+    expect(t.c('wiz').slotsUsed[2]).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'ray-of-enfeeblement', targets: ['g'] }, [15], wiz);
+    expect(t.board.creatures['g']!.weakened).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* Scimitar (Strength, for a monster's melee): 1d6 + 2 = 6, halved to 3. */
+    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 4]);
+    expect(ev(hit, 'damage.dealt')!.parts[0]).toMatchObject({ raw: 3 });
+    /* End of the goblin's turn: Con save 20 frees it. */
+    t.do({ type: 'turn.end', creatureId: 'g' }, [20]);
+    expect(t.board.creatures['g']!.weakened).toBe(false);
+  });
+
+  it('Haste: double speed, +2 AC, advantage on Dex saves, one more limited action; lethargy after', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.start([15, 10, 1]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'haste', targets: ['ana'] }, [], wiz);
+    const a = t.board.creatures['ana']!;
+    expect(a).toMatchObject({ hasted: true, ac: 18, speedFt: 60 });
+    expect(a.traits?.saveAdvantage).toMatchObject([{ abilities: ['dex'] }]);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* Ana's turn: her attack, then the hasted one; then no more. */
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [1], ana);
+    const extra = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [1], ana);
+    expect(ev(extra, 'attack.rolled')).toMatchObject({ hasted: true });
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('no_attacks_left');
+    expect(t.refuse({ type: 'action', creatureId: 'ana', action: 'dash' }, ana)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* Dash twice: 60 ft three times over. */
+    t.do({ type: 'action', creatureId: 'ana', action: 'dash' }, [], ana);
+    expect(t.refuse({ type: 'action', creatureId: 'ana', action: 'dodge' }, ana)).toBe('no_action');
+    t.do({ type: 'action', creatureId: 'ana', action: 'dash' }, [], ana);
+    expect(movementBudget(t.board.creatures['ana']!)).toBe(180);
+    /* The wizard drops it: Ana is lethargic until after her next turn. */
+    t.do({ type: 'effect.end', effectId: t.c('wiz').concentration!.effectId }, [], wiz);
+    expect(t.board.creatures['ana']).toMatchObject({ hasted: false, lethargic: true, speedFt: 0, ac: 16 });
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('incapacitated');
+    /* It ended during her own turn: this one does not count. */
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    expect(t.board.creatures['ana']!.lethargic).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    expect(t.refuse({ type: 'action', creatureId: 'ana', action: 'dash' }, ana)).toBe('incapacitated');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    expect(t.board.creatures['ana']!.lethargic).toBe(false);
     replays(t);
   });
 });

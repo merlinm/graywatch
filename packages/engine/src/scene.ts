@@ -312,6 +312,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'action.taken': {
       const turn = combat().turns[e.creatureId]!;
+      if (e.hasted) {
+        turn.hasteUsed = true;
+        if (e.action === 'dash') turn.hasteDashed = true;
+        if (e.action === 'disengage') turn.disengaged = true;
+        break;
+      }
       turn.actionUsed = true;
       if (e.action === 'dash') turn.dashed = true;
       if (e.action === 'dodge') turn.dodging = true;
@@ -323,6 +329,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       const turn = combat().turns[e.attackerId]!;
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (e.reaction) turn.reactionUsed = true;
+      else if (e.hasted) turn.hasteUsed = true;
       else {
         turn.actionUsed = true;
         turn.attacksMade += 1;
@@ -394,6 +401,8 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     creatureType: 'humanoid',
     sizeFt: SIZE_FT[sheet.size],
     ac: sheet.ac.value,
+    armored: !!sheet.armorWorn,
+    shielded: !!sheet.shield,
     maxHp: sheet.maxHp,
     speedFt: sheet.speedFt,
     abilities: sheet.abilities,
@@ -435,6 +444,10 @@ export function creatureOf(w: World, id: string): Creature | null {
     | 'concentratingOn'
     | 'attackDice'
     | 'saveDice'
+    | 'outlined'
+    | 'weakened'
+    | 'hasted'
+    | 'lethargic'
   >;
   if (t.kind === 'monster') {
     const m = w.scene.monsters[id];
@@ -459,8 +472,27 @@ export function creatureOf(w: World, id: string): Creature | null {
   const inCombat = !!c && c.order.includes(id);
   /* Effects that have run out but not yet been taken away (the creature was elsewhere when time passed) no longer count. */
   const active = body.effects.filter((fx) => fx.endsAt === null || fx.endsAt > w.scene.clock);
+  const mods = active.map((fx) => fx.mods);
+  const has = (k: 'outlined' | 'weakened' | 'hasted' | 'lethargic') => mods.some((m) => m[k]);
+  /* Mage Armor: a better unarmored base, never over armor. Then flat bonuses (Haste). */
+  let ac = body.ac;
+  const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
+  if (base && !body.armored) ac = Math.max(ac, base + Math.floor((body.abilities.dex - 10) / 2) + (body.shielded ? 2 : 0));
+  ac += mods.reduce((n, m) => n + (m.acBonus ?? 0), 0);
+  const speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), body.speedFt);
+  const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
+  const traits = advSaves.length
+    ? { ...(body.traits ?? {}), saveAdvantage: [...(body.traits?.saveAdvantage ?? []), { abilities: advSaves, source: 'spell' }] }
+    : body.traits;
   return {
     ...body,
+    ac,
+    speedFt,
+    ...(traits ? { traits } : {}),
+    outlined: has('outlined'),
+    weakened: has('weakened'),
+    hasted: has('hasted'),
+    lethargic: has('lethargic'),
     id,
     kind: t.kind,
     side: t.side,

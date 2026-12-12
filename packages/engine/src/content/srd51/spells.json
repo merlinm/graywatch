@@ -559,6 +559,8 @@
     "rangeFt": 60,
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "square", "sizeFt": 20 },
+    "steps": [{ "op": "save", "ability": "dex", "half": false, "effect": { "mods": { "outlined": true } } }],
     "summary": "Every creature and object in a 20-ft cube makes a Dexterity save or is outlined in light: attacks against it have advantage and it cannot be invisible.",
     "classes": ["druid"]
   },
@@ -805,6 +807,8 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": 4800,
+    "target": { "kind": "creatures", "count": 1, "unarmored": true },
+    "steps": [{ "op": "apply", "mods": { "acBase": 13 } }],
     "summary": "A willing creature without armor has AC 13 + its Dexterity modifier.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -1474,6 +1478,8 @@
     "rangeFt": 60,
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [], "effect": { "mods": { "weakened": true } }, "repeatSave": "con" }],
     "summary": "Ranged spell attack: on a hit, the target's Strength-based weapon attacks deal half damage. It repeats a Constitution save each turn.",
     "classes": ["warlock", "wizard"]
   },
@@ -1836,6 +1842,14 @@
     "rangeFt": 30,
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [
+      {
+        "op": "apply",
+        "mods": { "hasted": true, "speedTimes": 2, "acBonus": 2, "saveAdvantage": ["dex"] },
+        "aftermath": { "name": "Lethargic (Haste ended)", "mods": { "lethargic": true } }
+      }
+    ],
     "summary": "A willing creature doubles its speed, gains +2 AC, advantage on Dexterity saves and an extra limited action; lethargic for a turn when it ends.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -1861,6 +1875,8 @@
     "rangeText": "self (100-ft line)",
     "concentration": false,
     "durationRounds": null,
+    "target": { "kind": "line", "lengthFt": 100, "widthFt": 5 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "8d6", "type": "lightning", "perSlot": "1d6" }] }],
     "summary": "A 100-ft line: Dexterity save, 8d6 lightning or half. 1d6 more per slot level.",
     "classes": ["sorcerer", "wizard"]
   },
