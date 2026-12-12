@@ -82,6 +82,8 @@ export interface BoardProps {
   fx: Fx[];
   /** Objects placed on the map that the viewer may see (lights). */
   objects?: MapObject[];
+  /** The GM drags a placed object to a new cell. None: objects stay put. */
+  onMoveObject?(id: string, to: Cell): void;
   /** Fog of war and light, a value per 1 ft cell (viewCells: 0 never seen, 1 remembered, 2 bright, 3 dim, 4 dark); tint: the GM's light shading, not the players' black. Null: neither. */
   fog?: { cells: Uint8Array; tint: boolean } | null;
   exactHp(c: Creature): boolean;
@@ -281,6 +283,7 @@ type Gesture =
   | { kind: 'shape'; x: number; y: number }
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
   | { kind: 'right'; x: number; y: number; ox: number; oy: number; t: number; panning: boolean; cell: Cell; id: string | null; at: { x: number; y: number } }
+  | { kind: 'object'; id: string; x: number; y: number; dragging: boolean }
   | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; plan: { path: Cell[]; warn: Cell | null } | null; to: Cell | null };
 
 export function Board(props: BoardProps) {
@@ -325,6 +328,9 @@ export function Board(props: BoardProps) {
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
   /* The shape being drawn, in feet. */
+  /* A placed object being dragged (GM): where it would go. */
+  const [objDrag, setObjDrag] = useState<{ id: string; to: Cell } | null>(null);
+  const [overObj, setOverObj] = useState(false);
   const [sketch, setSketch] = useState<{ kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number } | null>(null);
   const heightCanvas = useRef<HTMLCanvasElement>(null);
   /* Lower ground, smaller token: high is full size. A flat map draws every token full size. */
@@ -574,8 +580,21 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'paint' };
       return;
     }
-    gesture.current = { kind: 'press', id: tokenAt(e.target), x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null };
+    const id = tokenAt(e.target);
+    /* The GM grabs a placed object under the pointer (a token there wins). */
+    const obj = !id && !props.aiming && props.tool === 'inspect' && props.onMoveObject ? objectNear(feet(e)) : undefined;
+    if (obj) {
+      gesture.current = { kind: 'object', id: obj.id, x: e.clientX, y: e.clientY, dragging: false };
+      return;
+    }
+    gesture.current = { kind: 'press', id, x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null };
   };
+  /* The nearest placed object within 2 ft of a point. */
+  const objectNear = (p: Cell) =>
+    (props.objects ?? [])
+      .map((o) => ({ o, d: Math.hypot(o.pos.x - p.x, o.pos.y - p.y) }))
+      .filter((x) => x.d <= 2)
+      .sort((a, b) => a.d - b.d)[0]?.o;
 
   const onPointerMove = (e: React.PointerEvent) => {
     const g = gesture.current;
@@ -585,7 +604,11 @@ export function Board(props: BoardProps) {
       const r = viewport.current!.getBoundingClientRect();
       setPointer({ x: e.clientX - r.left, y: e.clientY - r.top });
     }
-    if (!g) return;
+    if (!g) {
+      const over = !!props.onMoveObject && props.tool === 'inspect' && !props.aiming && !!objectNear(p);
+      if (over !== overObj) setOverObj(over);
+      return;
+    }
     if (g.kind === 'pan') setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
     else if (g.kind === 'right') {
       if (!g.panning && Math.hypot(e.clientX - g.x, e.clientY - g.y) < RIGHT_PAN_PX) return;
@@ -596,6 +619,10 @@ export function Board(props: BoardProps) {
     else if (g.kind === 'shape') {
       const sh = shapeOf(g, e);
       setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
+    } else if (g.kind === 'object') {
+      if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
+      g.dragging = true;
+      setObjDrag({ id: g.id, to: p });
     } else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -623,6 +650,14 @@ export function Board(props: BoardProps) {
       setSketch(null);
       if (sh.w > 0 && sh.h > 0) props.onShape?.(sh);
       else props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
+      return;
+    }
+    if (g?.kind === 'object') {
+      setObjDrag(null);
+      if (!g.dragging) return props.onPoint(feet(e));
+      const o = props.objects?.find((x) => x.id === g.id);
+      const to = feet(e);
+      if (o && (o.pos.x !== to.x || o.pos.y !== to.y)) props.onMoveObject?.(g.id, to);
       return;
     }
     if (g?.kind === 'paint') {
@@ -713,13 +748,17 @@ export function Board(props: BoardProps) {
     const next = i >= 0 ? pts[i + 1] : undefined;
     return next ? { x: (c(warn.x) + c(next.x)) / 2, y: (c(warn.y) + c(next.y)) / 2 } : { x: c(warn.x), y: c(warn.y) };
   })();
-  const cursor = props.aiming
-    ? 'crosshair'
-    : props.tool === 'pan'
-      ? 'grab'
-      : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape'
-        ? 'crosshair'
-        : 'default';
+  const cursor = objDrag
+    ? 'grabbing'
+    : props.aiming
+      ? 'crosshair'
+      : props.tool === 'pan'
+        ? 'grab'
+        : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape'
+          ? 'crosshair'
+          : overObj
+            ? 'grab'
+            : 'default';
   /* The feet the height tool would paint, corner to corner: with the 5 ft brush, whole squares. */
   const paintBox = (from: Cell, to: Cell) => {
     const k = props.paintFt;
@@ -790,9 +829,18 @@ export function Board(props: BoardProps) {
               <feGaussianBlur stdDeviation="2.5" />
             </filter>
           </defs>
-          {(props.objects ?? []).map((o) => (
-            <LightMark key={o.id} light={o} />
-          ))}
+          {(props.objects ?? []).map((o) =>
+            objDrag?.id === o.id ? (
+              <g key={o.id}>
+                <g opacity={0.35}>
+                  <LightMark light={o} />
+                </g>
+                <LightMark light={{ ...o, pos: objDrag.to }} />
+              </g>
+            ) : (
+              <LightMark key={o.id} light={o} />
+            ),
+          )}
           {props.shapes.map((sh) => (
             <ShapeMark key={sh.id} shape={sh} selected={sh.id === props.selectedShape} />
           ))}

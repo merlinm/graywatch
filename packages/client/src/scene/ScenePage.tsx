@@ -1147,6 +1147,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             paintFt={paintFt}
             shapes={shapes}
             objects={objects}
+            onMoveObject={gm ? (id, to) => void submit({ type: 'object.set', id, pos: to }) : undefined}
             shapeKind={shapeKind}
             shapeColor={shapeColor}
             selectedShape={shapePicked}
