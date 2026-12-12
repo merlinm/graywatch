@@ -1332,7 +1332,15 @@
       "levels": {
         "3": {
           "grants": {
+            "weaponProf": ["srd51:weapon:longsword", "srd51:weapon:longbow"],
             "features": [
+              {
+                "id": "kengo-weapons",
+                "name": "Kengo Weapons",
+                "summary": "You are proficient with the longsword and the longbow, and both count as monk weapons for you.",
+                "automated": true,
+                "data": { "monkWeapons": ["srd51:weapon:longsword", "srd51:weapon:longbow"] }
+              },
               {
                 "id": "kengo-guard",
                 "name": "Kengo Guard",

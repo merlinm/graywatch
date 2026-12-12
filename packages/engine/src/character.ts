@@ -86,6 +86,8 @@ export interface FeatureData {
   /** Temporary hit points on dropping a hostile creature: this ability's modifier plus the character's level (at least 1). */
   tempHpOnKill?: Ability;
   noMagicSleep?: boolean;
+  /** More weapons (by id) that count as monk weapons for this character (Kengo Weapons). */
+  monkWeapons?: string[];
   /** Kengo Disciple's techniques (CreatureTraits.kengo); features at later levels add to them. */
   kengo?: KengoTraits;
   immune?: DamageType[];
@@ -1164,9 +1166,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   for (const it of build.inventory ?? acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
   const weaponAtHand = (id: string) => !build.equipped?.weapons || build.equipped.weapons.includes(id);
 
-  /* Monk weapons: shortswords, and simple melee weapons that are neither two-handed nor heavy. */
+  /* Monk weapons: shortswords, simple melee weapons that are neither two-handed nor heavy, and any a feature adds. */
+  const extraMonk = new Set(acc.features.flatMap((f) => f.data?.monkWeapons ?? []));
   const monkWeapon = (w: WeaponDef) =>
     w.id === 'srd51:weapon:shortsword' ||
+    extraMonk.has(w.id) ||
     (w.category === 'simple' && w.kind === 'melee' && !w.properties.includes('two-handed') && !w.properties.includes('heavy'));
 
   /* Armor class */
@@ -1249,21 +1253,27 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const attacks: CharacterSheet['attacks'] = [];
   for (const w of content.weapons.filter((x) => inv.has(x.id) && weaponAtHand(x.id))) {
     const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
-    const main = weaponAttack(w, who);
+    /* Martial Arts on a monk weapon: Dexterity in place of Strength if better, and its die if bigger. */
+    const martial = (a: Attack): Attack => {
+      if (!martialDie || !monkWeapon(w)) return a;
+      /* Only a weapon swung with Strength: finesse and ranged weapons already use the better of the two, or Dexterity. */
+      const lift = a.ability !== 'str' || w.properties.includes('finesse') ? 0 : Math.max(0, mods.dex - mods.str);
+      return {
+        ...a,
+        ...(lift ? { ability: 'dex' as const } : {}),
+        toHit: a.toHit + lift,
+        damage: a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + lift, dice: dieSize(martialDie) > dieSize(d.dice) ? martialDie : d.dice } : d)),
+      };
+    };
+    const monk = monkWeapon(w) ? { monk: true } : {};
+    const main = martial(weaponAttack(w, who));
     if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
-    if (martialDie && monkWeapon(w)) {
-      const lift = w.properties.includes('finesse') ? 0 : Math.max(0, mods.dex - mods.str);
-      main.toHit += lift;
-      main.damage = main.damage.map((d, i) =>
-        i === 0 ? { ...d, bonus: d.bonus + lift, dice: dieSize(martialDie) > dieSize(d.dice) ? martialDie : d.dice } : d,
-      );
-    }
     if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
       main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
-    attacks.push({ ...main, ...(monkWeapon(w) ? { monk: true } : {}), source: w.id });
+    attacks.push({ ...main, ...monk, source: w.id });
     if (w.versatile && !shield) {
-      const two = weaponAttack(w, who, { twoHanded: true });
-      attacks.push({ ...two, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
+      const two = martial(weaponAttack(w, who, { twoHanded: true }));
+      attacks.push({ ...two, ...monk, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
     }
     if (w.kind === 'melee' && w.properties.includes('thrown') && w.rangeFt) {
       const thrown: Attack = { ...weaponAttack(w, who), id: `${main.id}-thrown`, name: `${w.name} (thrown)`, kind: 'ranged', rangeFt: w.rangeFt };
