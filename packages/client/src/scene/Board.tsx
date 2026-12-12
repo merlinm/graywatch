@@ -299,11 +299,11 @@ export function Board(props: BoardProps) {
     /* Alpha by what the viewer makes of each cell (never seen, remembered, bright, dim, dark); the GM's is a lighter blue-grey wash. */
     const [alpha, rgb] = fog.tint
       ? [
-          [110, 45, 0, 30, 60],
+          [110, 45, 0, 35, 70],
           [24, 30, 52],
         ]
       : [
-          [255, 150, 0, 70, 125],
+          [255, 150, 0, 80, 150],
           [6, 6, 12],
         ];
     for (let i = 0; i < fog.cells.length; i++) {
