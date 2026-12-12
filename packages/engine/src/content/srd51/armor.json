@@ -1,7 +1,15 @@
 [
   { "id": "srd51:armor:padded", "name": "Padded armor", "category": "light", "base": 11, "dexMax": null, "strength": 0, "stealthDisadvantage": true },
   { "id": "srd51:armor:leather", "name": "Leather armor", "category": "light", "base": 11, "dexMax": null, "strength": 0, "stealthDisadvantage": false },
-  { "id": "srd51:armor:studded-leather", "name": "Studded leather armor", "category": "light", "base": 12, "dexMax": null, "strength": 0, "stealthDisadvantage": false },
+  {
+    "id": "srd51:armor:studded-leather",
+    "name": "Studded leather armor",
+    "category": "light",
+    "base": 12,
+    "dexMax": null,
+    "strength": 0,
+    "stealthDisadvantage": false
+  },
   { "id": "srd51:armor:hide", "name": "Hide armor", "category": "medium", "base": 12, "dexMax": 2, "strength": 0, "stealthDisadvantage": false },
   { "id": "srd51:armor:chain-shirt", "name": "Chain shirt", "category": "medium", "base": 13, "dexMax": 2, "strength": 0, "stealthDisadvantage": false },
   { "id": "srd51:armor:scale-mail", "name": "Scale mail", "category": "medium", "base": 14, "dexMax": 2, "strength": 0, "stealthDisadvantage": true },

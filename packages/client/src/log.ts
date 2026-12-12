@@ -139,6 +139,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${name(p.targetId)} stops concentrating (${p.reason})`;
     case 'action.undone':
       return `Undone: ${p.label}`;
+    case 'scene.doorSet':
+      return p.open ? 'GM: a door opens' : 'GM: a door shuts';
     default:
       return null;
   }

@@ -6,6 +6,8 @@
  */
 
 import {
+  doorOpen,
+  doorsOf,
   HEIGHT_CODE,
   HEIGHT_SCALE,
   HEIGHT_SQUARE,
@@ -20,6 +22,7 @@ import {
 } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
+import { DoorGlyph } from './DoorIcon';
 import { FLOAT_MS, type Fx } from './effects';
 
 /** Screen pixels per foot at zoom 1. */
@@ -92,6 +95,8 @@ export interface BoardProps {
   /** A token dragged in from the token browser (GM), and the drag data type that marks one. */
   onDropToken?(key: string, p: Cell): void;
   dropType?: string;
+  /** The GM opens or shuts a door by clicking its icon. None: the icons only show. */
+  onDoor?(door: string, open: boolean): void;
   /** The scene's heights by 5 ft square (SceneState.heights); null: a flat map. */
   heights: string | null;
   /** Show where the heights are (shading and edges). */
@@ -528,6 +533,28 @@ export function Board(props: BoardProps) {
               <title>No way there within reach</title>
             </circle>
           )}
+          {doorsOf(map).map((d) => {
+            const open = doorOpen(map, d);
+            const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
+            const click = props.onDoor && !props.aiming && props.tool === 'inspect';
+            return (
+              <g
+                key={`door-${d.key}`}
+                className={click ? 'door-toggle' : undefined}
+                data-door={d.key}
+                transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
+                pointerEvents={click ? 'all' : 'none'}
+                onPointerDown={click ? (e) => e.stopPropagation() : undefined}
+                onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
+              >
+                <title>
+                  {open ? 'An open door' : 'A shut door'}
+                  {click ? (open ? ': click to shut it' : ': click to open it') : ''}
+                </title>
+                <DoorGlyph open={open} />
+              </g>
+            );
+          })}
           {Object.values(board.creatures).map((cr) => {
             const r = radius(cr);
             const cx = c(cr.pos.x);

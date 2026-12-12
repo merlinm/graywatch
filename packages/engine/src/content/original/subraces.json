@@ -5,7 +5,7 @@
       "name": "Ironhold dwarf",
       "summary": "Dwarves of the great mountain halls, raised in mail and drilled in the shield-wall.",
       "grants": {
-        "abilityBonus": {"str": 1},
+        "abilityBonus": { "str": 1 },
         "armorProf": ["light", "medium"],
         "features": [
           {
@@ -22,7 +22,7 @@
       "name": "Deepdelver dwarf",
       "summary": "Miners of the deepest roads, whose eyes drink the dark and whose hands read the stone.",
       "grants": {
-        "abilityBonus": {"int": 1},
+        "abilityBonus": { "int": 1 },
         "darkvisionFt": 120,
         "tools": ["masons-tools"],
         "features": [
@@ -42,10 +42,10 @@
       "name": "Greenwood elf",
       "summary": "Elves of the deep forests: swift, watchful, and gone between one leaf and the next.",
       "grants": {
-        "abilityBonus": {"wis": 1},
+        "abilityBonus": { "wis": 1 },
         "weaponProf": ["srd51:weapon:longbow", "srd51:weapon:shortbow", "srd51:weapon:spear"],
         "features": [
-          {"id": "greenwood-stride", "name": "Greenwood Stride", "summary": "Your speed is 35 ft.", "automated": true, "data": {"speedBonus": 5}},
+          { "id": "greenwood-stride", "name": "Greenwood Stride", "summary": "Your speed is 35 ft.", "automated": true, "data": { "speedBonus": 5 } },
           {
             "id": "leafshade",
             "name": "Leafshade",
@@ -60,11 +60,11 @@
       "name": "Starsong elf",
       "summary": "Elves who keep the night-watch songs, with a little starlight always about them.",
       "grants": {
-        "abilityBonus": {"cha": 1},
+        "abilityBonus": { "cha": 1 },
         "cantrips": ["srd51:spell:dancing-lights"],
         "castingAbility": "cha",
         "resist": ["radiant"],
-        "features": [{"id": "starsong", "name": "Starsong", "summary": "You know Dancing Lights (Charisma) and resist radiant damage.", "automated": true}]
+        "features": [{ "id": "starsong", "name": "Starsong", "summary": "You know Dancing Lights (Charisma) and resist radiant damage.", "automated": true }]
       }
     }
   ],
@@ -74,7 +74,7 @@
       "name": "Hearthstead halfling",
       "summary": "Halflings of the deep-cellared villages, sturdy on good food and better company.",
       "grants": {
-        "abilityBonus": {"con": 1},
+        "abilityBonus": { "con": 1 },
         "resist": ["poison"],
         "features": [
           {
@@ -82,7 +82,7 @@
             "name": "Hearty",
             "summary": "You resist poison damage, and have advantage on saves against poison.",
             "automated": true,
-            "data": {"saveAdvantage": {"vs": "poison"}}
+            "data": { "saveAdvantage": { "vs": "poison" } }
           }
         ]
       }
@@ -92,10 +92,10 @@
       "name": "Thistledown halfling",
       "summary": "Wanderers who follow the wind and the seasons, as light on their feet as seeds on the air.",
       "grants": {
-        "abilityBonus": {"wis": 1},
-        "features": [{"id": "windblown", "name": "Windblown", "summary": "Your speed is 30 ft.", "automated": true, "data": {"speedBonus": 5}}]
+        "abilityBonus": { "wis": 1 },
+        "features": [{ "id": "windblown", "name": "Windblown", "summary": "Your speed is 30 ft.", "automated": true, "data": { "speedBonus": 5 } }]
       },
-      "choices": [{"id": "skill", "label": "Thistledown lore: one skill", "kind": "skill", "count": 1, "from": ["nature", "survival", "animal-handling"]}]
+      "choices": [{ "id": "skill", "label": "Thistledown lore: one skill", "kind": "skill", "count": 1, "from": ["nature", "survival", "animal-handling"] }]
     }
   ],
   "srd51:race:gnome": [
@@ -104,10 +104,10 @@
       "name": "Thicket gnome",
       "summary": "Shy gnomes of the hedgerows and hollow trees, who talk with badgers and hide behind illusions.",
       "grants": {
-        "abilityBonus": {"dex": 1},
+        "abilityBonus": { "dex": 1 },
         "cantrips": ["srd51:spell:minor-illusion"],
         "features": [
-          {"id": "hedge-craft", "name": "Hedge-Craft", "summary": "You know Minor Illusion (Intelligence).", "automated": true},
+          { "id": "hedge-craft", "name": "Hedge-Craft", "summary": "You know Minor Illusion (Intelligence).", "automated": true },
           {
             "id": "small-talk",
             "name": "Small Talk",
@@ -122,7 +122,7 @@
       "name": "Glimmer gnome",
       "summary": "Gem-cutters and lamp-makers who see the light inside every stone.",
       "grants": {
-        "abilityBonus": {"wis": 1},
+        "abilityBonus": { "wis": 1 },
         "cantrips": ["srd51:spell:light"],
         "tools": ["jewelers-tools"],
         "features": [
@@ -154,7 +154,7 @@
           }
         ]
       },
-      "replaces": {"features": ["infernal-legacy"]}
+      "replaces": { "features": ["infernal-legacy"] }
     },
     {
       "id": "original:subrace:stormhorn-tiefling",
@@ -170,11 +170,11 @@
             "name": "Storm Legacy",
             "summary": "Instead of fire and the infernal legacy: you resist lightning, know Shocking Grasp (Charisma), and your speed is 35 ft.",
             "automated": true,
-            "data": {"speedBonus": 5}
+            "data": { "speedBonus": 5 }
           }
         ]
       },
-      "replaces": {"features": ["infernal-legacy"], "resist": ["fire"]}
+      "replaces": { "features": ["infernal-legacy"], "resist": ["fire"] }
     },
     {
       "id": "original:subrace:frostmantle-tiefling",
@@ -190,11 +190,11 @@
             "name": "Rime Legacy",
             "summary": "Instead of fire and the infernal legacy: you resist cold, know Ray of Frost (Charisma), and a skin of rime gives +1 AC when you wear no armor.",
             "automated": true,
-            "data": {"acBonus": {"value": 1, "when": "unarmored"}}
+            "data": { "acBonus": { "value": 1, "when": "unarmored" } }
           }
         ]
       },
-      "replaces": {"features": ["infernal-legacy"], "resist": ["fire"]}
+      "replaces": { "features": ["infernal-legacy"], "resist": ["fire"] }
     }
   ],
   "srd51:race:dragonborn": [
@@ -209,7 +209,7 @@
             "name": "Scaled Hide",
             "summary": "Without armor, your AC is 13 + your Dexterity modifier (a shield still counts).",
             "automated": true,
-            "data": {"acFormula": {"base": 13, "add": ["dex"]}}
+            "data": { "acFormula": { "base": 13, "add": ["dex"] } }
           }
         ]
       }
@@ -226,7 +226,7 @@
             "name": "Vestigial Wings",
             "summary": "Your speed is 35 ft and you are proficient in Perception.",
             "automated": true,
-            "data": {"speedBonus": 5}
+            "data": { "speedBonus": 5 }
           },
           {
             "id": "gliding-fall",
@@ -249,7 +249,7 @@
             "name": "Hoard-Sense",
             "summary": "You are quick to defend what is yours: +2 to initiative. You know the jeweler's trade.",
             "automated": true,
-            "data": {"initiative": 2}
+            "data": { "initiative": 2 }
           }
         ]
       }
@@ -267,12 +267,12 @@
             "name": "Trailborn",
             "summary": "Instead of two skills of your choice: your speed is 35 ft and you know Survival.",
             "automated": true,
-            "data": {"speedBonus": 5}
+            "data": { "speedBonus": 5 }
           }
         ],
         "skills": ["survival"]
       },
-      "replaces": {"choices": ["skills"]}
+      "replaces": { "choices": ["skills"] }
     },
     {
       "id": "original:subrace:twilight-half-elf",
@@ -291,7 +291,7 @@
           }
         ]
       },
-      "replaces": {"choices": ["skills"]}
+      "replaces": { "choices": ["skills"] }
     },
     {
       "id": "original:subrace:tidekin-half-elf",
@@ -309,7 +309,7 @@
           }
         ]
       },
-      "replaces": {"choices": ["skills"]}
+      "replaces": { "choices": ["skills"] }
     }
   ],
   "srd51:race:half-orc": [
@@ -325,7 +325,7 @@
             "name": "Long Stride",
             "summary": "Your speed is 35 ft and you know Animal Handling.",
             "automated": true,
-            "data": {"speedBonus": 5}
+            "data": { "speedBonus": 5 }
           }
         ]
       }
@@ -337,7 +337,7 @@
       "grants": {
         "resist": ["fire"],
         "tools": ["smiths-tools"],
-        "features": [{"id": "forge-tempered", "name": "Forge-Tempered", "summary": "You resist fire damage and know the smith's trade.", "automated": true}]
+        "features": [{ "id": "forge-tempered", "name": "Forge-Tempered", "summary": "You resist fire damage and know the smith's trade.", "automated": true }]
       }
     },
     {
@@ -347,7 +347,7 @@
       "grants": {
         "darkvisionFt": 120,
         "skills": ["perception"],
-        "features": [{"id": "moon-eyes", "name": "Moon-Eyes", "summary": "You see 120 ft in darkness and are proficient in Perception.", "automated": true}]
+        "features": [{ "id": "moon-eyes", "name": "Moon-Eyes", "summary": "You see 120 ft in darkness and are proficient in Perception.", "automated": true }]
       }
     }
   ]

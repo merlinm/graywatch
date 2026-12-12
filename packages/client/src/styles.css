@@ -4386,3 +4386,16 @@ table.pointbuy .stepper button {
   color: #2f5a2a;
   border-color: #7fa070;
 }
+
+/* Doors: their icon over the door colour; the GM clicks it to open or shut the door. */
+.door-toggle {
+  cursor: pointer;
+}
+.door-toggle:hover circle:first-child {
+  fill: #fff6d8;
+  stroke: #c9a24a;
+}
+.legend i .door-icon {
+  display: block;
+  margin: -1px;
+}

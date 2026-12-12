@@ -46,10 +46,7 @@
         "name": "Shortbow",
         "kind": "ranged",
         "toHit": 4,
-        "rangeFt": [
-          80,
-          320
-        ],
+        "rangeFt": [80, 320],
         "damage": [
           {
             "dice": "1d6",
@@ -153,15 +150,9 @@
     "profBonus": 2,
     "saveProfs": [],
     "resist": [],
-    "immune": [
-      "poison"
-    ],
-    "vulnerable": [
-      "bludgeoning"
-    ],
-    "conditionImmune": [
-      "poisoned"
-    ],
+    "immune": ["poison"],
+    "vulnerable": ["bludgeoning"],
+    "conditionImmune": ["poisoned"],
     "attacksPerAction": 1,
     "attacks": [
       {
@@ -183,10 +174,7 @@
         "name": "Shortbow",
         "kind": "ranged",
         "toHit": 4,
-        "rangeFt": [
-          80,
-          320
-        ],
+        "rangeFt": [80, 320],
         "damage": [
           {
             "dice": "1d6",
@@ -219,17 +207,11 @@
       "cha": 5
     },
     "profBonus": 2,
-    "saveProfs": [
-      "wis"
-    ],
+    "saveProfs": ["wis"],
     "resist": [],
-    "immune": [
-      "poison"
-    ],
+    "immune": ["poison"],
     "vulnerable": [],
-    "conditionImmune": [
-      "poisoned"
-    ],
+    "conditionImmune": ["poisoned"],
     "attacksPerAction": 1,
     "attacks": [
       {
@@ -302,10 +284,7 @@
         "name": "Javelin",
         "kind": "ranged",
         "toHit": 6,
-        "rangeFt": [
-          30,
-          120
-        ],
+        "rangeFt": [30, 120],
         "damage": [
           {
             "dice": "2d6",
@@ -365,15 +344,8 @@
       "saveDc": 12,
       "attackBonus": 4,
       "casterLevel": 1,
-      "spells": [
-        "srd51:spell:sacred-flame",
-        "srd51:spell:bless",
-        "srd51:spell:cure-wounds"
-      ],
-      "slots": [
-        0,
-        3
-      ]
+      "spells": ["srd51:spell:sacred-flame", "srd51:spell:bless", "srd51:spell:cure-wounds"],
+      "slots": [0, 3]
     },
     "traits": [
       {
@@ -404,10 +376,7 @@
       "cha": 11
     },
     "profBonus": 3,
-    "saveProfs": [
-      "int",
-      "wis"
-    ],
+    "saveProfs": ["int", "wis"],
     "resist": [],
     "immune": [],
     "vulnerable": [],
@@ -434,19 +403,8 @@
       "saveDc": 14,
       "attackBonus": 6,
       "casterLevel": 9,
-      "spells": [
-        "srd51:spell:fire-bolt",
-        "srd51:spell:magic-missile",
-        "srd51:spell:fireball"
-      ],
-      "slots": [
-        0,
-        4,
-        3,
-        3,
-        3,
-        1
-      ]
+      "spells": ["srd51:spell:fire-bolt", "srd51:spell:magic-missile", "srd51:spell:fireball"],
+      "slots": [0, 4, 3, 3, 3, 1]
     },
     "traits": [
       {

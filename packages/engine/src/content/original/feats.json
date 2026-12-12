@@ -10,11 +10,11 @@
           "name": "Ready for Anything",
           "summary": "Advantage on initiative rolls.",
           "automated": true,
-          "data": {"initiativeAdvantage": true}
+          "data": { "initiativeAdvantage": true }
         }
       ]
     },
-    "choices": [{"id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["dex", "wis"]}]
+    "choices": [{ "id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["dex", "wis"] }]
   },
   {
     "id": "graywatch:feat:hardy-frame",
@@ -22,8 +22,8 @@
     "summary": "Thick-boned and hard to put down: +1 Constitution and one more hit point every level.",
     "grants": {
       "hpPerLevel": 1,
-      "features": [{"id": "hardy-frame", "name": "Hardy Frame", "summary": "One more hit point for every level.", "automated": true, "data": {}}],
-      "abilityBonus": {"con": 1}
+      "features": [{ "id": "hardy-frame", "name": "Hardy Frame", "summary": "One more hit point for every level.", "automated": true, "data": {} }],
+      "abilityBonus": { "con": 1 }
     }
   },
   {
@@ -37,18 +37,18 @@
           "name": "Steadfast Heart",
           "summary": "Advantage on saves against being frightened.",
           "automated": true,
-          "data": {"saveAdvantage": {"vs": "frightened"}}
+          "data": { "saveAdvantage": { "vs": "frightened" } }
         },
         {
           "id": "steadfast-heart-charm",
           "name": "Steadfast Heart",
           "summary": "Advantage on saves against being charmed.",
           "automated": true,
-          "data": {"saveAdvantage": {"vs": "charmed"}}
+          "data": { "saveAdvantage": { "vs": "charmed" } }
         }
       ]
     },
-    "choices": [{"id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["wis", "cha"]}]
+    "choices": [{ "id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["wis", "cha"] }]
   },
   {
     "id": "graywatch:feat:heavy-hitter",
@@ -61,10 +61,10 @@
           "name": "Heavy Hitter",
           "summary": "+2 damage with a melee weapon held in two hands.",
           "automated": true,
-          "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "damage": 2}}
+          "data": { "weapon": { "kind": "melee", "needs": ["two-handed-grip"], "damage": 2 } }
         }
       ],
-      "abilityBonus": {"str": 1}
+      "abilityBonus": { "str": 1 }
     }
   },
   {
@@ -78,10 +78,10 @@
           "name": "Hawk's Eye",
           "summary": "Ranged weapon attacks score a critical hit on a 19 or 20.",
           "automated": true,
-          "data": {"weapon": {"kind": "ranged", "critOn": 19}}
+          "data": { "weapon": { "kind": "ranged", "critOn": 19 } }
         }
       ],
-      "abilityBonus": {"dex": 1}
+      "abilityBonus": { "dex": 1 }
     }
   },
   {
@@ -95,7 +95,7 @@
           "name": "Finish the Wounded",
           "summary": "Once a turn, 1d6 more weapon damage to a creature below its hit point maximum.",
           "automated": true,
-          "data": {"weapon": {"extra": {"dice": "1d6", "oncePerTurn": true, "when": "wounded"}}}
+          "data": { "weapon": { "extra": { "dice": "1d6", "oncePerTurn": true, "when": "wounded" } } }
         }
       ]
     }
@@ -111,10 +111,10 @@
           "name": "Mending Hands",
           "summary": "Healing spells of 1st level or higher restore 1 + the spell's level more.",
           "automated": true,
-          "data": {"healBonus": 1}
+          "data": { "healBonus": 1 }
         }
       ],
-      "abilityBonus": {"wis": 1}
+      "abilityBonus": { "wis": 1 }
     }
   }
 ]

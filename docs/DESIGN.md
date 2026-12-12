@@ -905,9 +905,15 @@ Settled with the project owner (2026-12-11); colours come later.
   by colour, with a legend saying what is passable, difficult or
   impassable), or **Overlay** (the picture with the terrain colours over
   it, opacity on a slider, 25% at first; the legend stays solid). Each
-  kind has its own hue and only walls are grey; floor is off-white. Shut
-  and open doors share one colour and one legend row, "door": shut, a
-  door is a wall, and the GM opens and shuts it. The 5 ft
+  kind has its own hue and only walls are grey; floor is off-white. Doors
+  share one wood colour, with an icon over each saying whether it is shut
+  or open; shut, a door is a wall. The GM opens or shuts one by clicking
+  its icon (`scene.door`, event `scene.doorSet`). A door is the door cells
+  that touch side by side, named by its first cell (`doorsOf`); the scene
+  keeps the doors the GM changed (`SceneState.doors`) and `boardOf` lays
+  them over the map's own terrain, so movement, sight and spells follow.
+  A door with anyone standing in it can't be shut. Locks, forcing a door
+  and the like stay with the GM. The 5 ft
   grid shows in all three. With no choice made, a map with a picture opens
   in Overlay and one without in Terrain. The panel folds to one small
   button; that is kept too.

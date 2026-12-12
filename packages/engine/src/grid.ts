@@ -154,6 +154,74 @@ export function mapFromRows(rows: string[], opts: { scale?: number; id?: string 
   return { id: opts.id ?? 'map', width: w * scale, height: rows.length * scale, terrain: out.join('') };
 }
 
+/**
+ * A door: door cells (shut or open) that touch side by side, named by the
+ * index of its first cell, row-major. Shut, a door is a wall; the GM opens
+ * and shuts it (scene.door), and the scene keeps what it did (SceneState.doors).
+ */
+export interface Door {
+  key: string;
+  /** Its bounds in feet. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  cells: number[];
+}
+
+const DOOR_CODES = new Set(['+', '/']);
+const doorCache = new WeakMap<GridMap, Door[]>();
+
+export function doorsOf(map: GridMap): Door[] {
+  const hit = doorCache.get(map);
+  if (hit) return hit;
+  const { width: W, terrain: t } = map;
+  const seen = new Uint8Array(t.length);
+  const doors: Door[] = [];
+  for (let i = 0; i < t.length; i++) {
+    if (seen[i] || !DOOR_CODES.has(t[i]!)) continue;
+    const cells: number[] = [];
+    const todo = [i];
+    seen[i] = 1;
+    while (todo.length) {
+      const j = todo.pop()!;
+      cells.push(j);
+      const x = j % W;
+      for (const k of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W])
+        if (k >= 0 && k < t.length && !seen[k] && DOOR_CODES.has(t[k]!)) ((seen[k] = 1), todo.push(k));
+    }
+    cells.sort((a, b) => a - b);
+    const xs = cells.map((j) => j % W);
+    const ys = cells.map((j) => (j - (j % W)) / W);
+    const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+    doors.push({ key: String(cells[0]), x: x0, y: y0, w: Math.max(...xs) - x0 + 1, h: Math.max(...ys) - y0 + 1, cells });
+  }
+  doorCache.set(map, doors);
+  return doors;
+}
+
+const openedCache = new WeakMap<GridMap, { sig: string; map: GridMap }>();
+
+/** The map with the scene's doors as the GM left them; the same object while nothing changes. */
+export function withDoors(map: GridMap, doors: Record<string, boolean> | null | undefined): GridMap {
+  if (!doors || !Object.keys(doors).length) return map;
+  const sig = Object.keys(doors)
+    .sort()
+    .map((k) => `${k}${doors[k] ? '/' : '+'}`)
+    .join(',');
+  const hit = openedCache.get(map);
+  if (hit?.sig === sig) return hit.map;
+  const t = map.terrain.split('');
+  for (const d of doorsOf(map)) if (d.key in doors) for (const j of d.cells) t[j] = doors[d.key] ? '/' : '+';
+  const out = { ...map, terrain: t.join('') };
+  doorCache.set(out, doorsOf(map));
+  openedCache.set(map, { sig, map: out });
+  return out;
+}
+
+/** Whether a door stands open on this map. */
+export const doorOpen = (map: GridMap, d: Door): boolean => map.terrain[d.cells[0]!] === '/';
+
 export function terrainAt(map: GridMap, x: number, y: number): TerrainInfo | null {
   if (x < 0 || y < 0 || x >= map.width || y >= map.height) return null;
   return TERRAIN[map.terrain[y * map.width + x]!] ?? null;

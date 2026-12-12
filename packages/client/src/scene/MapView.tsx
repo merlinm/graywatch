@@ -10,6 +10,7 @@
 import { laddersOf, TERRAIN, type GridMap } from '@graywatch/engine';
 import { useMemo } from 'react';
 import { TERRAIN_COLORS } from './Board';
+import { DoorIcon } from './DoorIcon';
 
 export type MapMode = 'picture' | 'terrain' | 'overlay';
 
@@ -39,9 +40,13 @@ export function saveMapView(p: MapViewPrefs) {
 /** With no choice made, a map with a picture opens in overlay, one without in terrain. */
 export const effectiveMode = (p: MapViewPrefs, hasPicture: boolean): MapMode => p.mode ?? (hasPicture ? 'overlay' : 'terrain');
 
+/** Legend order: passable ground, then doors (shut, open), then what blocks. */
+const order = (k: string) => (k === '+' ? 1 : k === '/' ? 2 : TERRAIN[k]!.walkable ? 0 : 3);
+
 /** How the legend describes a kind of terrain. */
 function rule(code: string): string {
-  if (code === '+') return 'shut, a wall; the GM opens and shuts it';
+  if (code === '+') return 'a wall until the GM opens it';
+  if (code === '/') return 'passable until the GM shuts it';
   const t = TERRAIN[code]!;
   if (!t.walkable) return t.blocksSight ? 'impassable, blocks sight' : 'impassable';
   if (t.difficult) return 'passable, difficult (double cost)';
@@ -68,11 +73,12 @@ export function MapView({
   const mode = effectiveMode(prefs, hasPicture);
   /* Only the kinds this map has, passable first. */
   const present = useMemo(() => {
-    /* Shut or open, a door is one entry: the GM opens and shuts it. */
-    const seen = new Set([...map.terrain].map((k) => (k === '/' ? '+' : k)));
+    /* Doors are two entries, shut and open, whichever the map shows now: the GM opens and shuts them. */
+    const seen = new Set(map.terrain);
+    if (seen.has('+') || seen.has('/')) (seen.add('+'), seen.add('/'));
     return Object.keys(TERRAIN)
       .filter((k) => seen.has(k))
-      .sort((a, b) => Number(TERRAIN[b]!.walkable) - Number(TERRAIN[a]!.walkable));
+      .sort((a, b) => order(a) - order(b));
   }, [map]);
   const modes: [MapMode, string][] = [
     ['picture', 'Picture'],
@@ -123,9 +129,9 @@ export function MapView({
           <ul>
             {present.map((k) => (
               <li key={k}>
-                <i style={{ background: TERRAIN_COLORS[k] }} />
+                <i style={{ background: TERRAIN_COLORS[k] }}>{(k === '+' || k === '/') && <DoorIcon open={k === '/'} size={14} />}</i>
                 <span>
-                  <b>{k === '+' ? 'door' : TERRAIN[k]!.name}</b> {rule(k)}
+                  <b>{k === '+' ? 'shut door' : TERRAIN[k]!.name}</b> {rule(k)}
                 </span>
               </li>
             ))}

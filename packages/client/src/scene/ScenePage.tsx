@@ -965,7 +965,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
         <main className="map-area">
           <Board
-            map={view.map}
+            map={board.map}
             board={board}
             tool={tool}
             aiming={!!action}
@@ -990,6 +990,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             heights={scene.heights ?? null}
             showHeights={tool === 'height' || viewMode !== 'picture'}
             paintLevel={paintLevel}
+            onDoor={gm ? (door, open) => void submit({ type: 'scene.door', door, open }) : undefined}
             onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
             onDropToken={gm ? dropToken : undefined}
             dropType={TOKEN_DRAG}
@@ -1003,7 +1004,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             }}
           />
 
-          {<MapView map={view.map} heights={scene.heights ?? null} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
+          {<MapView map={board.map} heights={scene.heights ?? null} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
             {TOOLS.filter((t) => gm || !t.gmOnly).map((t) => (

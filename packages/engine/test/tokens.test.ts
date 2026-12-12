@@ -1,7 +1,7 @@
 /* Tokens on the map: placing from a stat block, names numbered, pictures. */
 
 import { describe, expect, it } from 'vitest';
-import { heightAt, laddersOf, monster, monsterInit, replayScene, type SceneLogEvent } from '../src';
+import { boardOf, doorOpen, doorsOf, heightAt, laddersOf, monster, monsterInit, replayScene, type SceneIntent, type SceneLogEvent } from '../src';
 import { ev, player, sq, Table } from './helpers';
 
 const { id: _id, ...goblin } = monsterInit(monster('goblin')!, { id: 'x' });
@@ -107,5 +107,44 @@ describe('heights', () => {
     ).toEqual(t.w.scene);
     t.do({ type: 'scene.flatten' });
     expect(heightAt(t.w.scene, { x: 2, y: 2 })).toBeNull();
+  });
+});
+
+describe('doors', () => {
+  /* A wall between two rooms, a shut door in it at square (3, 1). */
+  const rows = ['#######', '#..+..#', '#..#..#', '#######'];
+  const key = String(5 * 35 + 15);
+
+  it('finds each door as one piece, named by its first cell', () => {
+    const t = new Table({ rows });
+    const doors = doorsOf(t.w.map!);
+    expect(doors).toHaveLength(1);
+    expect(doors[0]).toMatchObject({ key, x: 15, y: 5, w: 5, h: 5 });
+    expect(doors[0]!.cells).toHaveLength(25);
+  });
+
+  it('are opened and shut by the GM: shut, a wall; not on anyone standing in it', () => {
+    const t = new Table({ rows });
+    t.do({ type: 'token.place', monster: goblin, pos: sq(1, 1) });
+    const g = t.w.scene.tokenOrder[0]!;
+    const through = { type: 'move', creatureId: g, path: [sq(5, 1)] } as SceneIntent;
+    expect(t.refuse(through)).toBe('blocked');
+    expect(t.refuse({ type: 'scene.door', door: key, open: true }, player('ana'))).toBe('forbidden');
+    expect(t.refuse({ type: 'scene.door', door: '3', open: true })).toBe('invalid');
+    expect(t.refuse({ type: 'scene.door', door: key, open: false })).toBe('invalid');
+    const r = t.do({ type: 'scene.door', door: key, open: true });
+    expect(r.map((x) => x.event)).toEqual([{ type: 'scene.doorSet', door: key, open: true }]);
+    expect(doorOpen(boardOf(t.w).map, doorsOf(t.w.map!)[0]!)).toBe(true);
+    t.do({ type: 'move', creatureId: g, path: [sq(3, 1)] });
+    expect(t.refuse({ type: 'scene.door', door: key, open: false })).toBe('blocked');
+    t.do({ type: 'move', creatureId: g, path: [sq(5, 1)] });
+    t.do({ type: 'scene.door', door: key, open: false });
+    expect(t.refuse({ type: 'move', creatureId: g, path: [sq(1, 1)] })).toBe('blocked');
+    expect(
+      replayScene(
+        'sc-1',
+        t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent),
+      ),
+    ).toEqual(t.w.scene);
   });
 });

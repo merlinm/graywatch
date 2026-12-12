@@ -6,7 +6,7 @@
     "summary": "Born to a hall and a coat of arms, raised on etiquette, lineage and the quiet weight of expectation.",
     "grants": {
       "skills": ["history", "persuasion"],
-      "items": [{"id": "srd51:item:clothes-fine"}, {"id": "srd51:item:signet-ring"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 25}],
+      "items": [{ "id": "srd51:item:clothes-fine" }, { "id": "srd51:item:signet-ring" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 25 }],
       "features": [
         {
           "id": "noble-feature",
@@ -17,8 +17,8 @@
       ]
     },
     "choices": [
-      {"id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"]},
-      {"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}
+      { "id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"] },
+      { "id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any" }
     ]
   },
   {
@@ -29,12 +29,12 @@
     "grants": {
       "skills": ["arcana", "history"],
       "items": [
-        {"id": "srd51:item:book"},
-        {"id": "srd51:item:ink-1-ounce-bottle"},
-        {"id": "srd51:item:ink-pen"},
-        {"id": "srd51:item:common-clothes"},
-        {"id": "srd51:item:pouch"},
-        {"id": "srd51:item:gp", "qty": 10}
+        { "id": "srd51:item:book" },
+        { "id": "srd51:item:ink-1-ounce-bottle" },
+        { "id": "srd51:item:ink-pen" },
+        { "id": "srd51:item:common-clothes" },
+        { "id": "srd51:item:pouch" },
+        { "id": "srd51:item:gp", "qty": 10 }
       ],
       "features": [
         {
@@ -45,7 +45,7 @@
         }
       ]
     },
-    "choices": [{"id": "languages", "label": "Two languages", "kind": "language", "count": 2, "from": "any"}]
+    "choices": [{ "id": "languages", "label": "Two languages", "kind": "language", "count": 2, "from": "any" }]
   },
   {
     "id": "graywatch:background:vagabond",
@@ -55,11 +55,11 @@
     "grants": {
       "skills": ["survival", "sleight-of-hand"],
       "items": [
-        {"id": "srd51:item:clothes-travelers"},
-        {"id": "srd51:item:bedroll"},
-        {"id": "srd51:item:tinderbox"},
-        {"id": "srd51:item:pouch"},
-        {"id": "srd51:item:gp", "qty": 5}
+        { "id": "srd51:item:clothes-travelers" },
+        { "id": "srd51:item:bedroll" },
+        { "id": "srd51:item:tinderbox" },
+        { "id": "srd51:item:pouch" },
+        { "id": "srd51:item:gp", "qty": 5 }
       ],
       "features": [
         {
@@ -70,7 +70,7 @@
         }
       ]
     },
-    "choices": [{"id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"]}]
+    "choices": [{ "id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"] }]
   },
   {
     "id": "graywatch:background:man-at-arms",
@@ -79,7 +79,7 @@
     "summary": "You served in a lord's levy or a castle garrison, learning drill, the pike wall and how to sleep in the rain.",
     "grants": {
       "skills": ["athletics", "intimidation"],
-      "items": [{"id": "srd51:item:common-clothes"}, {"id": "srd51:item:whetstone"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "items": [{ "id": "srd51:item:common-clothes" }, { "id": "srd51:item:whetstone" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 10 }],
       "features": [
         {
           "id": "man-at-arms-feature",
@@ -89,7 +89,7 @@
         }
       ]
     },
-    "choices": [{"id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"]}]
+    "choices": [{ "id": "game", "label": "One gaming set", "kind": "tool", "count": 1, "from": ["dice-set", "playing-card-set"] }]
   },
   {
     "id": "graywatch:background:hedge-healer",
@@ -99,7 +99,7 @@
     "grants": {
       "skills": ["medicine", "nature"],
       "tools": ["herbalism-kit"],
-      "items": [{"id": "srd51:item:healers-kit"}, {"id": "srd51:item:common-clothes"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 8}],
+      "items": [{ "id": "srd51:item:healers-kit" }, { "id": "srd51:item:common-clothes" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 8 }],
       "features": [
         {
           "id": "hedge-healer-feature",
@@ -118,7 +118,7 @@
     "summary": "You served your years as an apprentice and carry your master's mark; now you travel to learn the craft in other towns.",
     "grants": {
       "skills": ["insight", "persuasion"],
-      "items": [{"id": "srd51:item:clothes-travelers"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 15}],
+      "items": [{ "id": "srd51:item:clothes-travelers" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 15 }],
       "features": [
         {
           "id": "journeyman-feature",
@@ -149,7 +149,7 @@
           "woodcarvers-tools"
         ]
       },
-      {"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}
+      { "id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any" }
     ]
   },
   {
@@ -159,7 +159,7 @@
     "summary": "Ballads of old kings, bawdy tavern songs and news set to verse: you sing for your supper from castle to crossroads.",
     "grants": {
       "skills": ["performance", "persuasion"],
-      "items": [{"id": "srd51:item:clothes-costume"}, {"id": "srd51:item:lute"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "items": [{ "id": "srd51:item:clothes-costume" }, { "id": "srd51:item:lute" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 10 }],
       "features": [
         {
           "id": "minstrel-feature",
@@ -187,11 +187,11 @@
     "grants": {
       "skills": ["religion", "survival"],
       "items": [
-        {"id": "srd51:item:robes"},
-        {"id": "srd51:item:waterskin"},
-        {"id": "srd51:item:holy-symbol-amulet"},
-        {"id": "srd51:item:pouch"},
-        {"id": "srd51:item:gp", "qty": 5}
+        { "id": "srd51:item:robes" },
+        { "id": "srd51:item:waterskin" },
+        { "id": "srd51:item:holy-symbol-amulet" },
+        { "id": "srd51:item:pouch" },
+        { "id": "srd51:item:gp", "qty": 5 }
       ],
       "features": [
         {
@@ -202,7 +202,7 @@
         }
       ]
     },
-    "choices": [{"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}]
+    "choices": [{ "id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any" }]
   },
   {
     "id": "graywatch:background:poacher",
@@ -212,7 +212,12 @@
     "grants": {
       "skills": ["stealth", "survival"],
       "tools": ["leatherworkers-tools"],
-      "items": [{"id": "srd51:item:hunting-trap"}, {"id": "srd51:item:clothes-travelers"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 5}],
+      "items": [
+        { "id": "srd51:item:hunting-trap" },
+        { "id": "srd51:item:clothes-travelers" },
+        { "id": "srd51:item:pouch" },
+        { "id": "srd51:item:gp", "qty": 5 }
+      ],
       "features": [
         {
           "id": "poacher-feature",
@@ -232,7 +237,7 @@
     "grants": {
       "skills": ["animal-handling", "athletics"],
       "tools": ["smiths-tools"],
-      "items": [{"id": "srd51:item:common-clothes"}, {"id": "srd51:item:whetstone"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "items": [{ "id": "srd51:item:common-clothes" }, { "id": "srd51:item:whetstone" }, { "id": "srd51:item:pouch" }, { "id": "srd51:item:gp", "qty": 10 }],
       "features": [
         {
           "id": "squire-feature",
@@ -252,7 +257,12 @@
     "grants": {
       "skills": ["sleight-of-hand", "stealth"],
       "tools": ["thieves-tools"],
-      "items": [{"id": "srd51:item:thieves-tools"}, {"id": "srd51:item:common-clothes"}, {"id": "srd51:item:pouch"}, {"id": "srd51:item:gp", "qty": 10}],
+      "items": [
+        { "id": "srd51:item:thieves-tools" },
+        { "id": "srd51:item:common-clothes" },
+        { "id": "srd51:item:pouch" },
+        { "id": "srd51:item:gp", "qty": 10 }
+      ],
       "features": [
         {
           "id": "cutpurse-feature",
@@ -273,13 +283,13 @@
       "skills": ["investigation", "history"],
       "tools": ["calligraphers-supplies"],
       "items": [
-        {"id": "srd51:item:ink-1-ounce-bottle"},
-        {"id": "srd51:item:ink-pen"},
-        {"id": "srd51:item:parchment-one-sheet", "qty": 10},
-        {"id": "srd51:item:sealing-wax"},
-        {"id": "srd51:item:common-clothes"},
-        {"id": "srd51:item:pouch"},
-        {"id": "srd51:item:gp", "qty": 10}
+        { "id": "srd51:item:ink-1-ounce-bottle" },
+        { "id": "srd51:item:ink-pen" },
+        { "id": "srd51:item:parchment-one-sheet", "qty": 10 },
+        { "id": "srd51:item:sealing-wax" },
+        { "id": "srd51:item:common-clothes" },
+        { "id": "srd51:item:pouch" },
+        { "id": "srd51:item:gp", "qty": 10 }
       ],
       "features": [
         {
@@ -290,6 +300,6 @@
         }
       ]
     },
-    "choices": [{"id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any"}]
+    "choices": [{ "id": "language", "label": "One language", "kind": "language", "count": 1, "from": "any" }]
   }
 ]

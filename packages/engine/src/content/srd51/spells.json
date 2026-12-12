@@ -8,8 +8,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 2, "upTo": true, "withinFtOfEachOther": 5},
-    "steps": [{"op": "save", "ability": "dex", "half": false, "damage": [{"dice": "1d6", "type": "acid"}]}],
+    "target": { "kind": "creatures", "count": 2, "upTo": true, "withinFtOfEachOther": 5 },
+    "steps": [{ "op": "save", "ability": "dex", "half": false, "damage": [{ "dice": "1d6", "type": "acid" }] }],
     "cantripScaling": true,
     "summary": "One creature, or two within 5 ft of each other, make a Dexterity save or take 1d6 acid. More dice at levels 5, 11, 17.",
     "classes": ["sorcerer", "wizard"]
@@ -23,8 +23,8 @@
     "rangeFt": 120,
     "concentration": false,
     "durationRounds": 1,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d8", "type": "necrotic"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "1d8", "type": "necrotic" }] }],
     "cantripScaling": true,
     "summary": "Ranged spell attack: 1d8 necrotic, and the target cannot regain hit points until your next turn (undead also have disadvantage attacking you). More dice at 5, 11, 17.",
     "classes": ["sorcerer", "warlock", "wizard"]
@@ -62,8 +62,8 @@
     "rangeFt": 120,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d10", "type": "force"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "1d10", "type": "force" }] }],
     "summary": "Ranged spell attack: a beam of 1d10 force. More beams at levels 5, 11 and 17, each its own attack: the map plays one beam per cast.",
     "classes": ["warlock"]
   },
@@ -76,8 +76,8 @@
     "rangeFt": 120,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d10", "type": "fire"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "1d10", "type": "fire" }] }],
     "cantripScaling": true,
     "summary": "Ranged spell attack; 1d10 fire on a hit. More dice at caster levels 5, 11 and 17.",
     "classes": ["sorcerer", "wizard"]
@@ -164,8 +164,8 @@
     "rangeFt": 10,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "con", "half": false, "damage": [{"dice": "1d12", "type": "poison"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "con", "half": false, "damage": [{ "dice": "1d12", "type": "poison" }] }],
     "cantripScaling": true,
     "summary": "One creature makes a Constitution save or takes 1d12 poison. More dice at 5, 11, 17.",
     "classes": ["druid", "sorcerer", "warlock", "wizard"]
@@ -192,8 +192,8 @@
     "rangeText": "self (thrown 30 ft)",
     "concentration": false,
     "durationRounds": 100,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d8", "type": "fire"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "1d8", "type": "fire" }] }],
     "cantripScaling": true,
     "summary": "A flame in your hand sheds light 10 ft; hurl it (ranged spell attack, 30 ft) for 1d8 fire, which ends the spell. More dice at 5, 11, 17.",
     "classes": ["druid"]
@@ -207,8 +207,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d8", "type": "cold"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "1d8", "type": "cold" }] }],
     "cantripScaling": true,
     "summary": "Ranged spell attack: 1d8 cold, and the target's speed drops by 10 ft until your next turn (the GM tracks the slow). More dice at 5, 11, 17.",
     "classes": ["sorcerer", "wizard"]
@@ -234,8 +234,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "dex", "half": false, "damage": [{"dice": "1d8", "type": "radiant"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "dex", "half": false, "damage": [{ "dice": "1d8", "type": "radiant" }] }],
     "cantripScaling": true,
     "summary": "Dexterity save or 1d8 radiant. Cover does not help. More dice at caster levels 5, 11 and 17.",
     "classes": ["cleric"]
@@ -261,8 +261,8 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "melee", "damage": [{"dice": "1d8", "type": "lightning"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "melee", "damage": [{ "dice": "1d8", "type": "lightning" }] }],
     "cantripScaling": true,
     "summary": "Melee spell attack: 1d8 lightning (advantage against metal armor), and the target cannot take reactions until its next turn. More dice at 5, 11, 17.",
     "classes": ["sorcerer", "wizard"]
@@ -312,8 +312,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "wis", "half": false, "damage": [{"dice": "1d4", "type": "psychic"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "damage": [{ "dice": "1d4", "type": "psychic" }] }],
     "cantripScaling": true,
     "summary": "A creature that can hear you makes a Wisdom save or takes 1d4 psychic and has disadvantage on its next attack roll (the GM applies that). More dice at 5, 11, 17.",
     "classes": ["bard"]
@@ -365,8 +365,8 @@
     "rangeFt": 30,
     "concentration": true,
     "durationRounds": 10,
-    "target": {"kind": "creatures", "count": 3, "perSlot": 1, "upTo": true},
-    "steps": [{"op": "apply", "mods": {"attackDice": "1d4", "saveDice": "1d4"}}],
+    "target": { "kind": "creatures", "count": 3, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "apply", "mods": { "attackDice": "1d4", "saveDice": "1d4" } }],
     "summary": "Up to three creatures add 1d4 to attack rolls and saving throws for up to a minute (concentration). One more creature per slot level above 1st.",
     "classes": ["cleric", "paladin"]
   },
@@ -379,8 +379,8 @@
     "rangeFt": "self",
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "cone", "lengthFt": 15},
-    "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "3d6", "type": "fire", "perSlot": "1d6"}]}],
+    "target": { "kind": "cone", "lengthFt": 15 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "3d6", "type": "fire", "perSlot": "1d6" }] }],
     "summary": "15 ft cone: Dexterity save, 3d6 fire, half on a success. 1d6 more per slot level above 1st.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -455,8 +455,8 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "heal", "dice": "1d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "heal", "dice": "1d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"] }],
     "summary": "A creature you touch regains 1d8 + your spellcasting modifier hit points; 1d8 more per slot level above 1st. No effect on undead or constructs.",
     "classes": ["bard", "cleric", "druid", "paladin", "ranger"]
   },
@@ -655,8 +655,8 @@
     "rangeFt": 120,
     "concentration": false,
     "durationRounds": 1,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "4d6", "type": "radiant", "perSlot": "1d6"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "4d6", "type": "radiant", "perSlot": "1d6" }] }],
     "summary": "Ranged spell attack: 4d6 radiant, and the next attack against the target before your next turn has advantage (the GM applies it). 1d6 more per slot level.",
     "classes": ["cleric"]
   },
@@ -669,8 +669,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "heal", "dice": "1d4", "addMod": true, "perSlot": "1d4", "notTypes": ["undead", "construct"]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "heal", "dice": "1d4", "addMod": true, "perSlot": "1d4", "notTypes": ["undead", "construct"] }],
     "summary": "A creature you can see regains 1d4 + your spellcasting modifier hit points. 1d4 more per slot level. No effect on undead or constructs.",
     "classes": ["bard", "cleric", "druid"]
   },
@@ -708,8 +708,8 @@
     "rangeFt": 30,
     "concentration": true,
     "durationRounds": 10,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "wis", "half": false, "effect": {"conditions": ["prone", "incapacitated"], "repeatSave": true}}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "conditions": ["prone", "incapacitated"], "repeatSave": true } }],
     "summary": "A creature makes a Wisdom save or falls prone, laughing and incapacitated. It repeats the save at the end of each of its turns.",
     "classes": ["bard", "wizard"]
   },
@@ -763,8 +763,8 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "melee", "damage": [{"dice": "3d10", "type": "necrotic", "perSlot": "1d10"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "melee", "damage": [{ "dice": "3d10", "type": "necrotic", "perSlot": "1d10" }] }],
     "summary": "Melee spell attack: 3d10 necrotic. 1d10 more per slot level.",
     "classes": ["cleric"]
   },
@@ -813,8 +813,8 @@
     "rangeFt": 120,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "darts", "count": 3, "perSlot": 1},
-    "steps": [{"op": "damage", "damage": [{"dice": "1d4", "bonus": 1, "type": "force"}]}],
+    "target": { "kind": "darts", "count": 3, "perSlot": 1 },
+    "steps": [{ "op": "damage", "damage": [{ "dice": "1d4", "bonus": 1, "type": "force" }] }],
     "summary": "Three darts that always hit, 1d4+1 force each, split among creatures in range as you like. One more dart per slot level above 1st.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -901,8 +901,8 @@
     "rangeFt": 90,
     "concentration": false,
     "durationRounds": 10,
-    "target": {"kind": "sphere", "radiusFt": 20},
-    "steps": [{"op": "sleep", "pool": "5d8", "perSlot": "2d8"}],
+    "target": { "kind": "sphere", "radiusFt": 20 },
+    "steps": [{ "op": "sleep", "pool": "5d8", "perSlot": "2d8" }],
     "summary": "Roll 5d8: creatures within 20 ft of a point fall unconscious, lowest current HP first, while the total lasts. Undead and creatures that can't be charmed are unaffected. A sleeper wakes on taking damage or when shaken awake. 2d8 more per slot level above 1st.",
     "classes": ["bard", "sorcerer", "wizard"]
   },
@@ -954,8 +954,8 @@
     "rangeFt": 90,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "4d4", "type": "acid", "perSlot": "1d4"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "4d4", "type": "acid", "perSlot": "1d4" }] }],
     "summary": "Ranged spell attack: 4d4 acid now and 2d4 acid at the end of the target's next turn (half and none on a miss; the GM adds the later damage). 1d4 more of each per slot level.",
     "classes": ["wizard"]
   },
@@ -1056,8 +1056,8 @@
     "rangeFt": 30,
     "concentration": false,
     "durationRounds": 10,
-    "target": {"kind": "creatures", "count": 1, "perSlot": 1, "upTo": true},
-    "steps": [{"op": "save", "ability": "con", "half": false, "effect": {"conditions": ["blinded"], "repeatSave": true}}],
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "save", "ability": "con", "half": false, "effect": { "conditions": ["blinded"], "repeatSave": true } }],
     "summary": "A creature makes a Constitution save or is blinded (or deafened, if you choose; the GM changes it) for 1 minute, repeating the save each turn. One more creature per slot level.",
     "classes": ["bard", "cleric", "sorcerer", "wizard"]
   },
@@ -1279,8 +1279,8 @@
     "rangeFt": 60,
     "concentration": true,
     "durationRounds": 10,
-    "target": {"kind": "creatures", "count": 1, "perSlot": 1, "upTo": true, "types": ["humanoid"], "withinFtOfEachOther": 30},
-    "steps": [{"op": "save", "ability": "wis", "half": false, "effect": {"conditions": ["paralyzed"], "repeatSave": true}}],
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true, "types": ["humanoid"], "withinFtOfEachOther": 30 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "conditions": ["paralyzed"], "repeatSave": true } }],
     "summary": "A humanoid makes a Wisdom save or is paralyzed for up to a minute (concentration); it repeats the save at the end of each of its turns. One more target per slot level above 2nd, all within 30 ft of each other.",
     "classes": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]
   },
@@ -1514,8 +1514,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "sphere", "radiusFt": 10},
-    "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "3d8", "type": "thunder", "perSlot": "1d8"}]}],
+    "target": { "kind": "sphere", "radiusFt": 10 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "3d8", "type": "thunder", "perSlot": "1d8" }] }],
     "summary": "A ringing noise in a 10-ft sphere: Constitution save, 3d8 thunder or half. 1d8 more per slot level.",
     "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
@@ -1774,8 +1774,8 @@
     "rangeFt": 150,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "sphere", "radiusFt": 20, "spreads": true},
-    "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "8d6", "type": "fire", "perSlot": "1d6"}]}],
+    "target": { "kind": "sphere", "radiusFt": 20, "spreads": true },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "8d6", "type": "fire", "perSlot": "1d6" }] }],
     "summary": "20 ft radius burst that spreads around corners: Dexterity save, 8d6 fire, half on a success. 1d6 more per slot level above 3rd.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -1888,8 +1888,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 6, "upTo": true},
-    "steps": [{"op": "heal", "dice": "1d4", "addMod": true, "perSlot": "1d4", "notTypes": ["undead", "construct"]}],
+    "target": { "kind": "creatures", "count": 6, "upTo": true },
+    "steps": [{ "op": "heal", "dice": "1d4", "addMod": true, "perSlot": "1d4", "notTypes": ["undead", "construct"] }],
     "summary": "Up to six creatures each regain 1d4 + your spellcasting modifier hit points. 1d4 more per slot level.",
     "classes": ["cleric"]
   },
@@ -2188,8 +2188,8 @@
     "rangeFt": 30,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "8d8", "type": "necrotic", "perSlot": "1d8"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "8d8", "type": "necrotic", "perSlot": "1d8" }] }],
     "summary": "A creature makes a Constitution save: 8d8 necrotic, half on a success (plants fail and take the most). 1d8 more per slot level.",
     "classes": ["druid", "sorcerer", "warlock", "wizard"]
   },
@@ -2410,8 +2410,18 @@
     "rangeFt": 300,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "sphere", "radiusFt": 20},
-    "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "2d8", "type": "bludgeoning", "perSlot": "1d8"}, {"dice": "4d6", "type": "cold"}]}],
+    "target": { "kind": "sphere", "radiusFt": 20 },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          { "dice": "2d8", "type": "bludgeoning", "perSlot": "1d8" },
+          { "dice": "4d6", "type": "cold" }
+        ]
+      }
+    ],
     "summary": "Hail in a 20-ft cylinder: Dexterity save, 2d8 bludgeoning and 4d6 cold or half; the ground is difficult terrain until your next turn. 1d8 more bludgeoning per slot level.",
     "classes": ["druid", "sorcerer", "wizard"]
   },
@@ -2623,8 +2633,8 @@
     "rangeText": "self (60-ft cone)",
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "cone", "lengthFt": 60},
-    "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "8d8", "type": "cold", "perSlot": "1d8"}]}],
+    "target": { "kind": "cone", "lengthFt": 60 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "8d8", "type": "cold", "perSlot": "1d8" }] }],
     "summary": "Creatures in a 60-ft cone make a Constitution save: 8d8 cold, half on a success. 1d8 more per slot level.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -2729,8 +2739,18 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "sphere", "radiusFt": 10},
-    "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "4d6", "type": "fire", "perSlot": "1d6"}, {"dice": "4d6", "type": "radiant"}]}],
+    "target": { "kind": "sphere", "radiusFt": 10 },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          { "dice": "4d6", "type": "fire", "perSlot": "1d6" },
+          { "dice": "4d6", "type": "radiant" }
+        ]
+      }
+    ],
     "summary": "A 10-ft-radius column of fire from above: Dexterity save, 4d6 fire and 4d6 radiant, half on a success. 1d6 more fire per slot level.",
     "classes": ["cleric"]
   },
@@ -2783,8 +2803,8 @@
     "rangeFt": 90,
     "concentration": true,
     "durationRounds": 10,
-    "target": {"kind": "creatures", "count": 1, "perSlot": 1, "upTo": true, "withinFtOfEachOther": 30},
-    "steps": [{"op": "save", "ability": "wis", "half": false, "effect": {"conditions": ["paralyzed"], "repeatSave": true}}],
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true, "withinFtOfEachOther": 30 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "conditions": ["paralyzed"], "repeatSave": true } }],
     "summary": "A creature makes a Wisdom save or is paralyzed, repeating the save at the end of each of its turns. One more creature per slot level.",
     "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
@@ -2822,8 +2842,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 6, "upTo": true, "withinFtOfEachOther": 60},
-    "steps": [{"op": "heal", "dice": "3d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"]}],
+    "target": { "kind": "creatures", "count": 6, "upTo": true, "withinFtOfEachOther": 60 },
+    "steps": [{ "op": "heal", "dice": "3d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"] }],
     "summary": "Up to six creatures within 60 ft of each other each regain 3d8 + your spellcasting modifier hit points. 1d8 more per slot level.",
     "classes": ["bard", "cleric", "druid"]
   },
@@ -3034,8 +3054,8 @@
     "rangeFt": 150,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "sphere", "radiusFt": 60},
-    "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "8d6", "type": "necrotic", "perSlot": "2d6"}]}],
+    "target": { "kind": "sphere", "radiusFt": 60 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "8d6", "type": "necrotic", "perSlot": "2d6" }] }],
     "summary": "Creatures in a 60-ft sphere make a Constitution save: 8d6 necrotic, half on a success. 2d6 more per slot level.",
     "classes": ["sorcerer", "warlock", "wizard"]
   },
@@ -3088,8 +3108,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "dex", "half": false, "damage": [{"dice": "10d6", "bonus": 40, "type": "force", "perSlot": "3d6"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "dex", "half": false, "damage": [{ "dice": "10d6", "bonus": 40, "type": "force", "perSlot": "3d6" }] }],
     "summary": "A creature makes a Dexterity save or takes 10d6 + 40 force; at 0 hit points it turns to dust. 3d6 more per slot level.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -3155,8 +3175,8 @@
     "rangeFt": 300,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "sphere", "radiusFt": 60},
-    "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "10d6", "type": "cold", "perSlot": "1d6"}]}],
+    "target": { "kind": "sphere", "radiusFt": 60 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "10d6", "type": "cold", "perSlot": "1d6" }] }],
     "summary": "A globe of cold bursts in a 60-ft sphere: Constitution save, 10d6 cold or half. 1d6 more per slot level.",
     "classes": ["wizard"]
   },
@@ -3195,8 +3215,8 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "target": {"kind": "creatures", "count": 1},
-    "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "14d6", "type": "necrotic"}]}],
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "14d6", "type": "necrotic" }] }],
     "summary": "A creature makes a Constitution save: 14d6 necrotic, half on a success; it also lowers the hit point maximum (the GM applies that).",
     "classes": ["cleric"]
   },

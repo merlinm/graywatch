@@ -14,7 +14,7 @@
             "name": "Danger Sense",
             "summary": "Advantage on Dexterity saves against effects you can see, unless blinded, deafened or incapacitated.",
             "automated": true,
-            "data": {"saveAdvantage": {"abilities": ["dex"], "unlessBlinded": true}}
+            "data": { "saveAdvantage": { "abilities": ["dex"], "unlessBlinded": true } }
           }
         ]
       },
@@ -28,7 +28,7 @@
             "name": "Rage",
             "summary": "Bonus action, 3 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
             "automated": false,
-            "uses": {"max": 3, "per": "long"}
+            "uses": { "max": 3, "per": "long" }
           }
         ]
       },
@@ -58,7 +58,7 @@
         }
       ]
     },
-    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "4": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "5": {
       "grants": {
         "features": [
@@ -67,14 +67,14 @@
             "name": "Extra Attack",
             "summary": "Attack twice when you take the Attack action.",
             "automated": true,
-            "data": {"attacksPerAction": 2}
+            "data": { "attacksPerAction": 2 }
           },
           {
             "id": "fast-movement",
             "name": "Fast Movement",
             "summary": "+10 ft speed while not wearing heavy armor.",
             "automated": true,
-            "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+            "data": { "speedBonus": 10, "speedWhen": "not-heavy" }
           }
         ]
       },
@@ -88,7 +88,7 @@
             "name": "Rage",
             "summary": "Bonus action, 4 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
             "automated": false,
-            "uses": {"max": 4, "per": "long"}
+            "uses": { "max": 4, "per": "long" }
           }
         ]
       },
@@ -116,13 +116,13 @@
             "name": "Feral Instinct",
             "summary": "Advantage on initiative rolls; if surprised, you can still act on your first turn by entering a rage.",
             "automated": true,
-            "data": {"initiativeAdvantage": true}
+            "data": { "initiativeAdvantage": true }
           }
         ]
       },
       "choices": []
     },
-    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "8": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "9": {
       "grants": {
         "features": [
@@ -131,14 +131,14 @@
             "name": "Rage",
             "summary": "Bonus action, 4 per long rest: +3 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
             "automated": false,
-            "uses": {"max": 4, "per": "long"}
+            "uses": { "max": 4, "per": "long" }
           },
           {
             "id": "brutal-critical",
             "name": "Brutal Critical",
             "summary": "Roll one extra weapon damage die on a critical hit with a melee attack.",
             "automated": true,
-            "data": {"weapon": {"kind": "melee", "not": ["unarmed"], "critDice": 1}}
+            "data": { "weapon": { "kind": "melee", "not": ["unarmed"], "critDice": 1 } }
           }
         ]
       },
@@ -183,11 +183,11 @@
             "name": "Rage",
             "summary": "Bonus action, 5 per long rest: +3 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute.",
             "automated": false,
-            "uses": {"max": 5, "per": "long"}
+            "uses": { "max": 5, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     }
   },
   "srd51:class:bard": {
@@ -199,7 +199,7 @@
             "name": "Jack of All Trades",
             "summary": "Add half your proficiency bonus, rounded down, to ability checks that don't already include it (initiative too).",
             "automated": true,
-            "data": {"halfProficiency": true}
+            "data": { "halfProficiency": true }
           },
           {
             "id": "song-of-rest",
@@ -209,13 +209,13 @@
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-1"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-1" }]
     },
     "3": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-2"},
-        {"id": "expertise", "label": "Expertise: two skills", "kind": "expertise", "count": 2, "from": "proficient"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-2" },
+        { "id": "expertise", "label": "Expertise: two skills", "kind": "expertise", "count": 2, "from": "proficient" },
         {
           "id": "college",
           "label": "Bard college",
@@ -225,7 +225,7 @@
             {
               "id": "lore",
               "label": "College of Lore",
-              "choices": [{"id": "skills", "label": "Three skills", "kind": "skill", "count": 3}],
+              "choices": [{ "id": "skills", "label": "Three skills", "kind": "skill", "count": 3 }],
               "grants": {
                 "features": [
                   {
@@ -245,9 +245,9 @@
     "4": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-2"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:bard:0-0"}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-2" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:bard:0-0" }
       ]
     },
     "5": {
@@ -258,7 +258,7 @@
             "name": "Bardic Inspiration",
             "summary": "As a bonus action, give a creature within 60 ft that can hear you a d8: once within 10 minutes it adds the die to an ability check, attack roll or saving throw, after seeing the roll. Uses: your Charisma modifier (at least 1), back after a short or long rest.",
             "automated": false,
-            "uses": {"max": 0, "per": "short", "plusMod": "cha"}
+            "uses": { "max": 0, "per": "short", "plusMod": "cha" }
           },
           {
             "id": "font-of-inspiration",
@@ -268,7 +268,7 @@
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-3"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-3" }]
     },
     "6": {
       "grants": {
@@ -281,7 +281,7 @@
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-3"}],
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-3" }],
       "bySubclass": {
         "lore": {
           "choices": [
@@ -296,12 +296,12 @@
         }
       }
     },
-    "7": {"grants": {}, "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-4"}]},
+    "7": { "grants": {}, "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-4" }] },
     "8": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-4"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-4" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }
       ]
     },
     "9": {
@@ -315,7 +315,7 @@
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-5"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-5" }]
     },
     "10": {
       "grants": {
@@ -325,18 +325,18 @@
             "name": "Bardic Inspiration",
             "summary": "As a bonus action, give a creature within 60 ft that can hear you a d10: once within 10 minutes it adds the die to an ability check, attack roll or saving throw, after seeing the roll. Uses: your Charisma modifier (at least 1), back after a short or long rest.",
             "automated": false,
-            "uses": {"max": 0, "per": "short", "plusMod": "cha"}
+            "uses": { "max": 0, "per": "short", "plusMod": "cha" }
           }
         ]
       },
       "choices": [
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:bard:0-0"},
-        {"id": "expertise", "label": "Expertise: two skills", "kind": "expertise", "count": 2, "from": "proficient"},
-        {"id": "secrets", "label": "Magical Secrets: spells from any class", "kind": "spell", "count": 2, "from": "spells:any:0-5"}
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:bard:0-0" },
+        { "id": "expertise", "label": "Expertise: two skills", "kind": "expertise", "count": 2, "from": "proficient" },
+        { "id": "secrets", "label": "Magical Secrets: spells from any class", "kind": "spell", "count": 2, "from": "spells:any:0-5" }
       ]
     },
-    "11": {"grants": {}, "choices": [{"id": "spells", "label": "3 spells you know", "kind": "spell", "count": 3, "from": "spells:bard:1-6"}]},
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "11": { "grants": {}, "choices": [{ "id": "spells", "label": "3 spells you know", "kind": "spell", "count": 3, "from": "spells:bard:1-6" }] },
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:cleric": {
     "2": {
@@ -347,7 +347,7 @@
             "name": "Channel Divinity",
             "summary": "1 use per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
             "automated": false,
-            "uses": {"max": 1, "per": "short"}
+            "uses": { "max": 1, "per": "short" }
           }
         ]
       },
@@ -367,12 +367,16 @@
         }
       }
     },
-    "3": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:lesser-restoration", "srd51:spell:spiritual-weapon"]}}}},
+    "3": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": { "life": { "grants": { "spells": ["srd51:spell:lesser-restoration", "srd51:spell:spiritual-weapon"] } } }
+    },
     "4": {
       "grants": {},
       "choices": [
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0"}
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0" }
       ]
     },
     "5": {
@@ -387,7 +391,7 @@
         ]
       },
       "choices": [],
-      "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:beacon-of-hope", "srd51:spell:revivify"]}}}
+      "bySubclass": { "life": { "grants": { "spells": ["srd51:spell:beacon-of-hope", "srd51:spell:revivify"] } } }
     },
     "6": {
       "grants": {
@@ -397,7 +401,7 @@
             "name": "Channel Divinity",
             "summary": "2 uses per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
             "automated": false,
-            "uses": {"max": 2, "per": "short"}
+            "uses": { "max": 2, "per": "short" }
           }
         ]
       },
@@ -417,7 +421,7 @@
         }
       }
     },
-    "7": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:death-ward", "srd51:spell:guardian-of-faith"]}}}},
+    "7": { "grants": {}, "choices": [], "bySubclass": { "life": { "grants": { "spells": ["srd51:spell:death-ward", "srd51:spell:guardian-of-faith"] } } } },
     "8": {
       "grants": {
         "features": [
@@ -429,7 +433,7 @@
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}],
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }],
       "bySubclass": {
         "life": {
           "grants": {
@@ -439,14 +443,14 @@
                 "name": "Divine Strike",
                 "summary": "Once on each of your turns, when you hit a creature with a weapon attack, deal an extra 1d8 radiant damage.",
                 "automated": true,
-                "data": {"weapon": {"not": ["unarmed"], "extra": {"dice": "1d8", "type": "radiant", "oncePerTurn": true}}}
+                "data": { "weapon": { "not": ["unarmed"], "extra": { "dice": "1d8", "type": "radiant", "oncePerTurn": true } } }
               }
             ]
           }
         }
       }
     },
-    "9": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:raise-dead"]}}}},
+    "9": { "grants": {}, "choices": [], "bySubclass": { "life": { "grants": { "spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:raise-dead"] } } } },
     "10": {
       "grants": {
         "features": [
@@ -458,7 +462,7 @@
           }
         ]
       },
-      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0"}]
+      "choices": [{ "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0" }]
     },
     "11": {
       "grants": {
@@ -473,7 +477,7 @@
       },
       "choices": []
     },
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:druid": {
     "2": {
@@ -484,7 +488,7 @@
             "name": "Wild Shape",
             "summary": "As an action, take the form of a beast you have seen of challenge 1/4 or lower that has no flying or swimming speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
             "automated": false,
-            "uses": {"max": 2, "per": "short"}
+            "uses": { "max": 2, "per": "short" }
           }
         ]
       },
@@ -505,11 +509,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             },
             {
               "id": "land-coast",
@@ -521,11 +525,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             },
             {
               "id": "land-desert",
@@ -537,11 +541,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             },
             {
               "id": "land-forest",
@@ -553,11 +557,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             },
             {
               "id": "land-grassland",
@@ -569,11 +573,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             },
             {
               "id": "land-mountain",
@@ -585,11 +589,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             },
             {
               "id": "land-swamp",
@@ -601,11 +605,11 @@
                     "name": "Natural Recovery",
                     "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
                     "automated": false,
-                    "uses": {"max": 1, "per": "long"}
+                    "uses": { "max": 1, "per": "long" }
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+              "choices": [{ "id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }]
             }
           ],
           "subclass": true
@@ -616,13 +620,13 @@
       "grants": {},
       "choices": [],
       "bySubclass": {
-        "land-arctic": {"grants": {"spells": ["srd51:spell:hold-person", "srd51:spell:spike-growth"]}},
-        "land-coast": {"grants": {"spells": ["srd51:spell:mirror-image", "srd51:spell:misty-step"]}},
-        "land-desert": {"grants": {"spells": ["srd51:spell:blur", "srd51:spell:silence"]}},
-        "land-forest": {"grants": {"spells": ["srd51:spell:barkskin", "srd51:spell:spider-climb"]}},
-        "land-grassland": {"grants": {"spells": ["srd51:spell:invisibility", "srd51:spell:pass-without-trace"]}},
-        "land-mountain": {"grants": {"spells": ["srd51:spell:spider-climb", "srd51:spell:spike-growth"]}},
-        "land-swamp": {"grants": {"spells": ["srd51:spell:acid-arrow", "srd51:spell:darkness"]}}
+        "land-arctic": { "grants": { "spells": ["srd51:spell:hold-person", "srd51:spell:spike-growth"] } },
+        "land-coast": { "grants": { "spells": ["srd51:spell:mirror-image", "srd51:spell:misty-step"] } },
+        "land-desert": { "grants": { "spells": ["srd51:spell:blur", "srd51:spell:silence"] } },
+        "land-forest": { "grants": { "spells": ["srd51:spell:barkskin", "srd51:spell:spider-climb"] } },
+        "land-grassland": { "grants": { "spells": ["srd51:spell:invisibility", "srd51:spell:pass-without-trace"] } },
+        "land-mountain": { "grants": { "spells": ["srd51:spell:spider-climb", "srd51:spell:spike-growth"] } },
+        "land-swamp": { "grants": { "spells": ["srd51:spell:acid-arrow", "srd51:spell:darkness"] } }
       }
     },
     "4": {
@@ -633,26 +637,26 @@
             "name": "Wild Shape",
             "summary": "As an action, take the form of a beast you have seen of challenge 1/2 or lower that has no flying speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
             "automated": false,
-            "uses": {"max": 2, "per": "short"}
+            "uses": { "max": 2, "per": "short" }
           }
         ]
       },
       "choices": [
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }
       ]
     },
     "5": {
       "grants": {},
       "choices": [],
       "bySubclass": {
-        "land-arctic": {"grants": {"spells": ["srd51:spell:sleet-storm", "srd51:spell:slow"]}},
-        "land-coast": {"grants": {"spells": ["srd51:spell:water-breathing", "srd51:spell:water-walk"]}},
-        "land-desert": {"grants": {"spells": ["srd51:spell:create-food-and-water", "srd51:spell:protection-from-energy"]}},
-        "land-forest": {"grants": {"spells": ["srd51:spell:call-lightning", "srd51:spell:plant-growth"]}},
-        "land-grassland": {"grants": {"spells": ["srd51:spell:daylight", "srd51:spell:haste"]}},
-        "land-mountain": {"grants": {"spells": ["srd51:spell:lightning-bolt", "srd51:spell:meld-into-stone"]}},
-        "land-swamp": {"grants": {"spells": ["srd51:spell:water-walk", "srd51:spell:stinking-cloud"]}}
+        "land-arctic": { "grants": { "spells": ["srd51:spell:sleet-storm", "srd51:spell:slow"] } },
+        "land-coast": { "grants": { "spells": ["srd51:spell:water-breathing", "srd51:spell:water-walk"] } },
+        "land-desert": { "grants": { "spells": ["srd51:spell:create-food-and-water", "srd51:spell:protection-from-energy"] } },
+        "land-forest": { "grants": { "spells": ["srd51:spell:call-lightning", "srd51:spell:plant-growth"] } },
+        "land-grassland": { "grants": { "spells": ["srd51:spell:daylight", "srd51:spell:haste"] } },
+        "land-mountain": { "grants": { "spells": ["srd51:spell:lightning-bolt", "srd51:spell:meld-into-stone"] } },
+        "land-swamp": { "grants": { "spells": ["srd51:spell:water-walk", "srd51:spell:stinking-cloud"] } }
       }
     },
     "6": {
@@ -749,13 +753,13 @@
       "grants": {},
       "choices": [],
       "bySubclass": {
-        "land-arctic": {"grants": {"spells": ["srd51:spell:freedom-of-movement", "srd51:spell:ice-storm"]}},
-        "land-coast": {"grants": {"spells": ["srd51:spell:control-water", "srd51:spell:freedom-of-movement"]}},
-        "land-desert": {"grants": {"spells": ["srd51:spell:blight", "srd51:spell:hallucinatory-terrain"]}},
-        "land-forest": {"grants": {"spells": ["srd51:spell:divination", "srd51:spell:freedom-of-movement"]}},
-        "land-grassland": {"grants": {"spells": ["srd51:spell:divination", "srd51:spell:freedom-of-movement"]}},
-        "land-mountain": {"grants": {"spells": ["srd51:spell:stone-shape", "srd51:spell:stoneskin"]}},
-        "land-swamp": {"grants": {"spells": ["srd51:spell:freedom-of-movement", "srd51:spell:locate-creature"]}}
+        "land-arctic": { "grants": { "spells": ["srd51:spell:freedom-of-movement", "srd51:spell:ice-storm"] } },
+        "land-coast": { "grants": { "spells": ["srd51:spell:control-water", "srd51:spell:freedom-of-movement"] } },
+        "land-desert": { "grants": { "spells": ["srd51:spell:blight", "srd51:spell:hallucinatory-terrain"] } },
+        "land-forest": { "grants": { "spells": ["srd51:spell:divination", "srd51:spell:freedom-of-movement"] } },
+        "land-grassland": { "grants": { "spells": ["srd51:spell:divination", "srd51:spell:freedom-of-movement"] } },
+        "land-mountain": { "grants": { "spells": ["srd51:spell:stone-shape", "srd51:spell:stoneskin"] } },
+        "land-swamp": { "grants": { "spells": ["srd51:spell:freedom-of-movement", "srd51:spell:locate-creature"] } }
       }
     },
     "8": {
@@ -766,28 +770,28 @@
             "name": "Wild Shape",
             "summary": "As an action, take the form of a beast you have seen of challenge 1 or lower, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
             "automated": false,
-            "uses": {"max": 2, "per": "short"}
+            "uses": { "max": 2, "per": "short" }
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     },
     "9": {
       "grants": {},
       "choices": [],
       "bySubclass": {
-        "land-arctic": {"grants": {"spells": ["srd51:spell:commune-with-nature", "srd51:spell:cone-of-cold"]}},
-        "land-coast": {"grants": {"spells": ["srd51:spell:conjure-elemental", "srd51:spell:scrying"]}},
-        "land-desert": {"grants": {"spells": ["srd51:spell:insect-plague", "srd51:spell:wall-of-stone"]}},
-        "land-forest": {"grants": {"spells": ["srd51:spell:commune-with-nature", "srd51:spell:tree-stride"]}},
-        "land-grassland": {"grants": {"spells": ["srd51:spell:dream", "srd51:spell:insect-plague"]}},
-        "land-mountain": {"grants": {"spells": ["srd51:spell:passwall", "srd51:spell:wall-of-stone"]}},
-        "land-swamp": {"grants": {"spells": ["srd51:spell:insect-plague", "srd51:spell:scrying"]}}
+        "land-arctic": { "grants": { "spells": ["srd51:spell:commune-with-nature", "srd51:spell:cone-of-cold"] } },
+        "land-coast": { "grants": { "spells": ["srd51:spell:conjure-elemental", "srd51:spell:scrying"] } },
+        "land-desert": { "grants": { "spells": ["srd51:spell:insect-plague", "srd51:spell:wall-of-stone"] } },
+        "land-forest": { "grants": { "spells": ["srd51:spell:commune-with-nature", "srd51:spell:tree-stride"] } },
+        "land-grassland": { "grants": { "spells": ["srd51:spell:dream", "srd51:spell:insect-plague"] } },
+        "land-mountain": { "grants": { "spells": ["srd51:spell:passwall", "srd51:spell:wall-of-stone"] } },
+        "land-swamp": { "grants": { "spells": ["srd51:spell:insect-plague", "srd51:spell:scrying"] } }
       }
     },
     "10": {
       "grants": {},
-      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}],
+      "choices": [{ "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0" }],
       "bySubclass": {
         "land-arctic": {
           "grants": {
@@ -797,7 +801,7 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
@@ -810,7 +814,7 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
@@ -823,7 +827,7 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
@@ -836,7 +840,7 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
@@ -849,7 +853,7 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
@@ -862,7 +866,7 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
@@ -875,15 +879,15 @@
                 "name": "Nature's Ward",
                 "summary": "You are immune to poison and disease, and elementals and fey cannot charm or frighten you (that part with the GM).",
                 "automated": true,
-                "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+                "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
               }
             ]
           }
         }
       }
     },
-    "11": {"grants": {}, "choices": []},
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "11": { "grants": {}, "choices": [] },
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:fighter": {
     "2": {
@@ -894,7 +898,7 @@
             "name": "Action Surge",
             "summary": "Once per short or long rest, take one additional action on your turn.",
             "automated": false,
-            "uses": {"max": 1, "per": "short"}
+            "uses": { "max": 1, "per": "short" }
           }
         ]
       },
@@ -919,7 +923,7 @@
                     "name": "Improved Critical",
                     "summary": "Your weapon attacks score a critical hit on a roll of 19 or 20.",
                     "automated": true,
-                    "data": {"weapon": {"critOn": 19}}
+                    "data": { "weapon": { "critOn": 19 } }
                   }
                 ]
               }
@@ -929,7 +933,7 @@
         }
       ]
     },
-    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "4": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "5": {
       "grants": {
         "features": [
@@ -938,13 +942,13 @@
             "name": "Extra Attack",
             "summary": "Attack twice when you take the Attack action.",
             "automated": true,
-            "data": {"attacksPerAction": 2}
+            "data": { "attacksPerAction": 2 }
           }
         ]
       },
       "choices": []
     },
-    "6": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "6": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "7": {
       "grants": {},
       "choices": [],
@@ -963,7 +967,7 @@
         }
       }
     },
-    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "8": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "9": {
       "grants": {
         "features": [
@@ -972,7 +976,7 @@
             "name": "Indomitable",
             "summary": "Reroll a saving throw you fail; you must use the new roll.",
             "automated": false,
-            "uses": {"max": 1, "per": "long"}
+            "uses": { "max": 1, "per": "long" }
           }
         ]
       },
@@ -993,12 +997,14 @@
                 {
                   "id": "archery",
                   "label": "Archery",
-                  "grants": {"features": [{"id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true}]}
+                  "grants": {
+                    "features": [{ "id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true }]
+                  }
                 },
                 {
                   "id": "defense",
                   "label": "Defense",
-                  "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+                  "grants": { "features": [{ "id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true }] }
                 },
                 {
                   "id": "dueling",
@@ -1024,7 +1030,7 @@
                         "name": "Great Weapon Fighting",
                         "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
                         "automated": true,
-                        "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "reroll": 2}}
+                        "data": { "weapon": { "kind": "melee", "needs": ["two-handed-grip"], "reroll": 2 } }
                       }
                     ]
                   }
@@ -1071,13 +1077,13 @@
             "name": "Extra Attack",
             "summary": "Attack three times when you take the Attack action.",
             "automated": true,
-            "data": {"attacksPerAction": 3}
+            "data": { "attacksPerAction": 3 }
           }
         ]
       },
       "choices": []
     },
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:monk": {
     "2": {
@@ -1088,14 +1094,14 @@
             "name": "Ki",
             "summary": "2 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 2, "per": "short"}
+            "uses": { "max": 2, "per": "short" }
           },
           {
             "id": "unarmored-movement",
             "name": "Unarmored Movement",
             "summary": "+10 ft speed while wearing no armor and carrying no shield.",
             "automated": true,
-            "data": {"speedBonus": 10, "speedWhen": "unarmored"}
+            "data": { "speedBonus": 10, "speedWhen": "unarmored" }
           }
         ]
       },
@@ -1109,7 +1115,7 @@
             "name": "Ki",
             "summary": "3 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 3, "per": "short"}
+            "uses": { "max": 3, "per": "short" }
           },
           {
             "id": "deflect-missiles",
@@ -1153,7 +1159,7 @@
             "name": "Ki",
             "summary": "4 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 4, "per": "short"}
+            "uses": { "max": 4, "per": "short" }
           },
           {
             "id": "slow-fall",
@@ -1163,7 +1169,7 @@
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     },
     "5": {
       "grants": {
@@ -1173,21 +1179,21 @@
             "name": "Ki",
             "summary": "5 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 5, "per": "short"}
+            "uses": { "max": 5, "per": "short" }
           },
           {
             "id": "martial-arts",
             "name": "Martial Arts",
             "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d6 if that is more; after the Attack action, one unarmed strike as a bonus action.",
             "automated": true,
-            "data": {"die": "1d6"}
+            "data": { "die": "1d6" }
           },
           {
             "id": "extra-attack",
             "name": "Extra Attack",
             "summary": "Attack twice when you take the Attack action.",
             "automated": true,
-            "data": {"attacksPerAction": 2}
+            "data": { "attacksPerAction": 2 }
           },
           {
             "id": "stunning-strike",
@@ -1207,14 +1213,14 @@
             "name": "Ki",
             "summary": "6 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 6, "per": "short"}
+            "uses": { "max": 6, "per": "short" }
           },
           {
             "id": "unarmored-movement",
             "name": "Unarmored Movement",
             "summary": "+15 ft speed while wearing no armor and carrying no shield.",
             "automated": true,
-            "data": {"speedBonus": 15, "speedWhen": "unarmored"}
+            "data": { "speedBonus": 15, "speedWhen": "unarmored" }
           },
           {
             "id": "ki-empowered-strikes",
@@ -1234,7 +1240,7 @@
                 "name": "Wholeness of Body",
                 "summary": "Action: regain hit points equal to three times your monk level.",
                 "automated": false,
-                "uses": {"max": 1, "per": "long"}
+                "uses": { "max": 1, "per": "long" }
               }
             ]
           }
@@ -1249,14 +1255,14 @@
             "name": "Ki",
             "summary": "7 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 7, "per": "short"}
+            "uses": { "max": 7, "per": "short" }
           },
           {
             "id": "evasion",
             "name": "Evasion",
             "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
             "automated": true,
-            "data": {"evasion": true}
+            "data": { "evasion": true }
           },
           {
             "id": "stillness-of-mind",
@@ -1276,11 +1282,11 @@
             "name": "Ki",
             "summary": "8 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 8, "per": "short"}
+            "uses": { "max": 8, "per": "short" }
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     },
     "9": {
       "grants": {
@@ -1290,7 +1296,7 @@
             "name": "Ki",
             "summary": "9 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 9, "per": "short"}
+            "uses": { "max": 9, "per": "short" }
           },
           {
             "id": "unarmored-movement-2",
@@ -1310,21 +1316,21 @@
             "name": "Ki",
             "summary": "10 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 10, "per": "short"}
+            "uses": { "max": 10, "per": "short" }
           },
           {
             "id": "unarmored-movement",
             "name": "Unarmored Movement",
             "summary": "+20 ft speed while wearing no armor and carrying no shield.",
             "automated": true,
-            "data": {"speedBonus": 20, "speedWhen": "unarmored"}
+            "data": { "speedBonus": 20, "speedWhen": "unarmored" }
           },
           {
             "id": "purity-of-body",
             "name": "Purity of Body",
             "summary": "Immune to disease and poison.",
             "automated": true,
-            "data": {"immune": ["poison"], "conditionImmune": ["poisoned"]}
+            "data": { "immune": ["poison"], "conditionImmune": ["poisoned"] }
           }
         ]
       },
@@ -1338,14 +1344,14 @@
             "name": "Ki",
             "summary": "11 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 11, "per": "short"}
+            "uses": { "max": 11, "per": "short" }
           },
           {
             "id": "martial-arts",
             "name": "Martial Arts",
             "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d8 if that is more; after the Attack action, one unarmed strike as a bonus action.",
             "automated": true,
-            "data": {"die": "1d8"}
+            "data": { "die": "1d8" }
           }
         ]
       },
@@ -1373,11 +1379,11 @@
             "name": "Ki",
             "summary": "12 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
             "automated": false,
-            "uses": {"max": 12, "per": "short"}
+            "uses": { "max": 12, "per": "short" }
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     }
   },
   "srd51:class:paladin": {
@@ -1408,7 +1414,7 @@
             {
               "id": "defense",
               "label": "Defense",
-              "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+              "grants": { "features": [{ "id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true }] }
             },
             {
               "id": "dueling",
@@ -1434,7 +1440,7 @@
                     "name": "Great Weapon Fighting",
                     "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
                     "automated": true,
-                    "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "reroll": 2}}
+                    "data": { "weapon": { "kind": "melee", "needs": ["two-handed-grip"], "reroll": 2 } }
                   }
                 ]
               }
@@ -1460,13 +1466,13 @@
     "3": {
       "grants": {
         "features": [
-          {"id": "divine-health", "name": "Divine Health", "summary": "You are immune to disease.", "automated": false},
+          { "id": "divine-health", "name": "Divine Health", "summary": "You are immune to disease.", "automated": false },
           {
             "id": "channel-divinity-paladin",
             "name": "Channel Divinity",
             "summary": "One use per short or long rest, on one of your oath's options.",
             "automated": false,
-            "uses": {"max": 1, "per": "short"}
+            "uses": { "max": 1, "per": "short" }
           }
         ]
       },
@@ -1503,7 +1509,7 @@
         }
       ]
     },
-    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "4": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "5": {
       "grants": {
         "features": [
@@ -1512,12 +1518,12 @@
             "name": "Extra Attack",
             "summary": "Attack twice when you take the Attack action.",
             "automated": true,
-            "data": {"attacksPerAction": 2}
+            "data": { "attacksPerAction": 2 }
           }
         ]
       },
       "choices": [],
-      "bySubclass": {"devotion": {"grants": {"spells": ["srd51:spell:lesser-restoration", "srd51:spell:zone-of-truth"]}}}
+      "bySubclass": { "devotion": { "grants": { "spells": ["srd51:spell:lesser-restoration", "srd51:spell:zone-of-truth"] } } }
     },
     "6": {
       "grants": {
@@ -1550,8 +1556,8 @@
         }
       }
     },
-    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
-    "9": {"grants": {}, "choices": [], "bySubclass": {"devotion": {"grants": {"spells": ["srd51:spell:beacon-of-hope", "srd51:spell:dispel-magic"]}}}},
+    "8": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
+    "9": { "grants": {}, "choices": [], "bySubclass": { "devotion": { "grants": { "spells": ["srd51:spell:beacon-of-hope", "srd51:spell:dispel-magic"] } } } },
     "10": {
       "grants": {
         "features": [
@@ -1573,13 +1579,13 @@
             "name": "Improved Divine Smite",
             "summary": "Every hit with a melee weapon deals an extra 1d8 radiant (added to Divine Smite when you use it).",
             "automated": true,
-            "data": {"weapon": {"kind": "melee", "not": ["unarmed"], "extra": {"dice": "1d8", "type": "radiant"}}}
+            "data": { "weapon": { "kind": "melee", "not": ["unarmed"], "extra": { "dice": "1d8", "type": "radiant" } } }
           }
         ]
       },
       "choices": []
     },
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:ranger": {
     "2": {
@@ -1603,12 +1609,12 @@
             {
               "id": "archery",
               "label": "Archery",
-              "grants": {"features": [{"id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true}]}
+              "grants": { "features": [{ "id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true }] }
             },
             {
               "id": "defense",
               "label": "Defense",
-              "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+              "grants": { "features": [{ "id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true }] }
             },
             {
               "id": "dueling",
@@ -1640,7 +1646,7 @@
             }
           ]
         },
-        {"id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:ranger:1-1"}
+        { "id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:ranger:1-1" }
       ]
     },
     "3": {
@@ -1655,7 +1661,7 @@
         ]
       },
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-1"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-1" },
         {
           "id": "archetype",
           "label": "Ranger archetype",
@@ -1682,7 +1688,7 @@
                             "name": "Colossus Slayer",
                             "summary": "Once per turn, when you hit a creature that is below its hit point maximum with a weapon attack, it takes an extra 1d8 damage.",
                             "automated": true,
-                            "data": {"weapon": {"not": ["unarmed"], "extra": {"dice": "1d8", "oncePerTurn": true, "when": "wounded"}}}
+                            "data": { "weapon": { "not": ["unarmed"], "extra": { "dice": "1d8", "oncePerTurn": true, "when": "wounded" } } }
                           }
                         ]
                       }
@@ -1724,7 +1730,7 @@
         }
       ]
     },
-    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "4": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "5": {
       "grants": {
         "features": [
@@ -1733,11 +1739,11 @@
             "name": "Extra Attack",
             "summary": "Attack twice when you take the Attack action.",
             "automated": true,
-            "data": {"attacksPerAction": 2}
+            "data": { "attacksPerAction": 2 }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-2"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-2" }]
     },
     "6": {
       "grants": {},
@@ -1761,7 +1767,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "beasts",
@@ -1776,7 +1782,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "celestials",
@@ -1791,7 +1797,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "constructs",
@@ -1806,7 +1812,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "dragons",
@@ -1821,7 +1827,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "elementals",
@@ -1836,7 +1842,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "fey",
@@ -1851,7 +1857,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "fiends",
@@ -1866,7 +1872,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "giants",
@@ -1881,7 +1887,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "monstrosities",
@@ -1896,7 +1902,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "oozes",
@@ -1911,7 +1917,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "plants",
@@ -1926,7 +1932,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "undead",
@@ -1941,7 +1947,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             },
             {
               "id": "humanoids",
@@ -1956,7 +1962,7 @@
                   }
                 ]
               },
-              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
             }
           ]
         },
@@ -2084,7 +2090,7 @@
     },
     "7": {
       "grants": {},
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-2"}],
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-2" }],
       "bySubclass": {
         "hunter": {
           "choices": [
@@ -2132,7 +2138,7 @@
                         "name": "Steel Will",
                         "summary": "Advantage on saving throws against being frightened.",
                         "automated": true,
-                        "data": {"saveAdvantage": {"vs": "frightened"}}
+                        "data": { "saveAdvantage": { "vs": "frightened" } }
                       }
                     ]
                   }
@@ -2154,9 +2160,9 @@
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     },
-    "9": {"grants": {}, "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-3"}]},
+    "9": { "grants": {}, "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-3" }] },
     "10": {
       "grants": {
         "features": [
@@ -2293,7 +2299,7 @@
     },
     "11": {
       "grants": {},
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-3"}],
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-3" }],
       "bySubclass": {
         "hunter": {
           "choices": [
@@ -2337,11 +2343,13 @@
         }
       }
     },
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:rogue": {
     "2": {
-      "grants": {"features": [{"id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false}]},
+      "grants": {
+        "features": [{ "id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false }]
+      },
       "choices": []
     },
     "3": {
@@ -2352,7 +2360,7 @@
             "name": "Sneak Attack",
             "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
             "automated": true,
-            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "2d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
+            "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "2d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           }
         ]
       },
@@ -2388,7 +2396,7 @@
         }
       ]
     },
-    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "4": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "5": {
       "grants": {
         "features": [
@@ -2397,7 +2405,7 @@
             "name": "Sneak Attack",
             "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
             "automated": true,
-            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "3d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
+            "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "3d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           },
           {
             "id": "uncanny-dodge",
@@ -2429,20 +2437,20 @@
             "name": "Sneak Attack",
             "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
             "automated": true,
-            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "4d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
+            "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "4d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           },
           {
             "id": "evasion",
             "name": "Evasion",
             "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
             "automated": true,
-            "data": {"evasion": true}
+            "data": { "evasion": true }
           }
         ]
       },
       "choices": []
     },
-    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "8": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "9": {
       "grants": {
         "features": [
@@ -2451,7 +2459,7 @@
             "name": "Sneak Attack",
             "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
             "automated": true,
-            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "5d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
+            "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "5d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           }
         ]
       },
@@ -2471,7 +2479,7 @@
         }
       }
     },
-    "10": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "10": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] },
     "11": {
       "grants": {
         "features": [
@@ -2480,7 +2488,7 @@
             "name": "Sneak Attack",
             "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
             "automated": true,
-            "data": {"weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "6d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
+            "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "6d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           },
           {
             "id": "reliable-talent",
@@ -2492,7 +2500,7 @@
       },
       "choices": []
     },
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+    "12": { "grants": {}, "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }] }
   },
   "srd51:class:sorcerer": {
     "2": {
@@ -2503,11 +2511,11 @@
             "name": "Font of Magic",
             "summary": "2 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 2, "per": "long"}
+            "uses": { "max": 2, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-1"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-1" }]
     },
     "3": {
       "grants": {
@@ -2517,12 +2525,12 @@
             "name": "Font of Magic",
             "summary": "3 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 3, "per": "long"}
+            "uses": { "max": 3, "per": "long" }
           }
         ]
       },
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-2"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-2" },
         {
           "id": "metamagic",
           "label": "Metamagic",
@@ -2653,14 +2661,14 @@
             "name": "Font of Magic",
             "summary": "4 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 4, "per": "long"}
+            "uses": { "max": 4, "per": "long" }
           }
         ]
       },
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-2"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:sorcerer:0-0"}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-2" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:sorcerer:0-0" }
       ]
     },
     "5": {
@@ -2671,11 +2679,11 @@
             "name": "Font of Magic",
             "summary": "5 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 5, "per": "long"}
+            "uses": { "max": 5, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-3"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-3" }]
     },
     "6": {
       "grants": {
@@ -2685,11 +2693,11 @@
             "name": "Font of Magic",
             "summary": "6 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 6, "per": "long"}
+            "uses": { "max": 6, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-3"}],
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-3" }],
       "bySubclass": {
         "draconic": {
           "grants": {
@@ -2699,7 +2707,7 @@
                 "name": "Elemental Affinity",
                 "summary": "When you cast a spell that deals your ancestor's damage type, add your Charisma modifier to one damage roll of it; you can also spend 1 sorcery point to resist that type for an hour.",
                 "automated": true,
-                "data": {"spellDamage": {"types": "ancestor", "add": "cha"}}
+                "data": { "spellDamage": { "types": "ancestor", "add": "cha" } }
               }
             ]
           }
@@ -2714,11 +2722,11 @@
             "name": "Font of Magic",
             "summary": "7 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 7, "per": "long"}
+            "uses": { "max": 7, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-4"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-4" }]
     },
     "8": {
       "grants": {
@@ -2728,13 +2736,13 @@
             "name": "Font of Magic",
             "summary": "8 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 8, "per": "long"}
+            "uses": { "max": 8, "per": "long" }
           }
         ]
       },
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-4"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-4" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }
       ]
     },
     "9": {
@@ -2745,11 +2753,11 @@
             "name": "Font of Magic",
             "summary": "9 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 9, "per": "long"}
+            "uses": { "max": 9, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-5"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-5" }]
     },
     "10": {
       "grants": {
@@ -2759,13 +2767,13 @@
             "name": "Font of Magic",
             "summary": "10 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 10, "per": "long"}
+            "uses": { "max": 10, "per": "long" }
           }
         ]
       },
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-5"},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:sorcerer:0-0"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-5" },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:sorcerer:0-0" },
         {
           "id": "metamagic",
           "label": "Another Metamagic option",
@@ -2896,11 +2904,11 @@
             "name": "Font of Magic",
             "summary": "11 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 11, "per": "long"}
+            "uses": { "max": 11, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-6"}]
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-6" }]
     },
     "12": {
       "grants": {
@@ -2910,18 +2918,18 @@
             "name": "Font of Magic",
             "summary": "12 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
             "automated": false,
-            "uses": {"max": 12, "per": "long"}
+            "uses": { "max": 12, "per": "long" }
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+      "choices": [{ "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }]
     }
   },
   "srd51:class:warlock": {
     "2": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-1"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-1" },
         {
           "id": "invocations",
           "label": "Eldritch invocations",
@@ -2938,7 +2946,7 @@
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
                     "automated": true,
-                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
+                    "data": { "spellDamage": { "spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true } }
                   }
                 ]
               }
@@ -2961,7 +2969,9 @@
               "id": "beast-speech",
               "label": "Beast Speech",
               "grants": {
-                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3012,7 +3022,9 @@
               "id": "eldritch-sight",
               "label": "Eldritch Sight",
               "grants": {
-                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3033,7 +3045,9 @@
               "id": "eyes-of-the-rune-keeper",
               "label": "Eyes of the Rune Keeper",
               "grants": {
-                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false }
+                ]
               }
             },
             {
@@ -3082,7 +3096,9 @@
               "id": "misty-visions",
               "label": "Misty Visions",
               "grants": {
-                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3134,7 +3150,7 @@
     "3": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-2"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-2" },
         {
           "id": "pact",
           "label": "Pact boon",
@@ -3183,7 +3199,9 @@
                   }
                 ]
               },
-              "choices": [{"id": "cantrips", "label": "Book of Shadows: three cantrips from any class", "kind": "cantrip", "count": 3, "from": "spells:any:0-0"}]
+              "choices": [
+                { "id": "cantrips", "label": "Book of Shadows: three cantrips from any class", "kind": "cantrip", "count": 3, "from": "spells:any:0-0" }
+              ]
             }
           ]
         }
@@ -3192,15 +3210,15 @@
     "4": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-2"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:warlock:0-0"}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-2" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:warlock:0-0" }
       ]
     },
     "5": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-3"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-3" },
         {
           "id": "invocations",
           "label": "Another eldritch invocation",
@@ -3217,7 +3235,7 @@
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
                     "automated": true,
-                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
+                    "data": { "spellDamage": { "spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true } }
                   }
                 ]
               }
@@ -3240,7 +3258,9 @@
               "id": "beast-speech",
               "label": "Beast Speech",
               "grants": {
-                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3291,7 +3311,9 @@
               "id": "eldritch-sight",
               "label": "Eldritch Sight",
               "grants": {
-                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3312,7 +3334,9 @@
               "id": "eyes-of-the-rune-keeper",
               "label": "Eyes of the Rune Keeper",
               "grants": {
-                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false }
+                ]
               }
             },
             {
@@ -3361,7 +3385,9 @@
               "id": "misty-visions",
               "label": "Misty Visions",
               "grants": {
-                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3458,7 +3484,7 @@
                     "name": "Thirsting Blade",
                     "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
                     "automated": false,
-                    "data": {"note": "pact weapon only"}
+                    "data": { "note": "pact weapon only" }
                   }
                 ]
               }
@@ -3469,7 +3495,7 @@
     },
     "6": {
       "grants": {},
-      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-3"}],
+      "choices": [{ "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-3" }],
       "bySubclass": {
         "fiend": {
           "grants": {
@@ -3479,7 +3505,7 @@
                 "name": "Dark One's Own Luck",
                 "summary": "Once per short or long rest, add a d10 to one ability check or saving throw, after seeing the roll but before the result is known.",
                 "automated": false,
-                "uses": {"max": 1, "per": "short"}
+                "uses": { "max": 1, "per": "short" }
               }
             ]
           }
@@ -3489,7 +3515,7 @@
     "7": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-4"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-4" },
         {
           "id": "invocations",
           "label": "Another eldritch invocation",
@@ -3506,7 +3532,7 @@
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
                     "automated": true,
-                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
+                    "data": { "spellDamage": { "spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true } }
                   }
                 ]
               }
@@ -3529,7 +3555,9 @@
               "id": "beast-speech",
               "label": "Beast Speech",
               "grants": {
-                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3580,7 +3608,9 @@
               "id": "eldritch-sight",
               "label": "Eldritch Sight",
               "grants": {
-                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3601,7 +3631,9 @@
               "id": "eyes-of-the-rune-keeper",
               "label": "Eyes of the Rune Keeper",
               "grants": {
-                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false }
+                ]
               }
             },
             {
@@ -3650,7 +3682,9 @@
               "id": "misty-visions",
               "label": "Misty Visions",
               "grants": {
-                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3747,7 +3781,7 @@
                     "name": "Thirsting Blade",
                     "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
                     "automated": false,
-                    "data": {"note": "pact weapon only"}
+                    "data": { "note": "pact weapon only" }
                   }
                 ]
               }
@@ -3801,14 +3835,14 @@
     "8": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-4"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-4" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }
       ]
     },
     "9": {
       "grants": {},
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-5"},
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-5" },
         {
           "id": "invocations",
           "label": "Another eldritch invocation",
@@ -3825,7 +3859,7 @@
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
                     "automated": true,
-                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
+                    "data": { "spellDamage": { "spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true } }
                   }
                 ]
               }
@@ -3848,7 +3882,9 @@
               "id": "beast-speech",
               "label": "Beast Speech",
               "grants": {
-                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3899,7 +3935,9 @@
               "id": "eldritch-sight",
               "label": "Eldritch Sight",
               "grants": {
-                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -3920,7 +3958,9 @@
               "id": "eyes-of-the-rune-keeper",
               "label": "Eyes of the Rune Keeper",
               "grants": {
-                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false }
+                ]
               }
             },
             {
@@ -3969,7 +4009,9 @@
               "id": "misty-visions",
               "label": "Misty Visions",
               "grants": {
-                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -4066,7 +4108,7 @@
                     "name": "Thirsting Blade",
                     "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
                     "automated": false,
-                    "data": {"note": "pact weapon only"}
+                    "data": { "note": "pact weapon only" }
                   }
                 ]
               }
@@ -4175,7 +4217,7 @@
     },
     "10": {
       "grants": {},
-      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:warlock:0-0"}],
+      "choices": [{ "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:warlock:0-0" }],
       "bySubclass": {
         "fiend": {
           "choices": [
@@ -4394,13 +4436,20 @@
             "name": "Mystic Arcanum (6th level)",
             "summary": "Cast your chosen 6th-level warlock spell once without a slot; then again after a long rest.",
             "automated": false,
-            "uses": {"max": 1, "per": "long"}
+            "uses": { "max": 1, "per": "long" }
           }
         ]
       },
       "choices": [
-        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-5"},
-        {"id": "arcanum", "label": "Mystic Arcanum: a 6th-level warlock spell", "kind": "spell", "count": 1, "from": "spells:warlock:6-6", "beyondSlots": true}
+        { "id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-5" },
+        {
+          "id": "arcanum",
+          "label": "Mystic Arcanum: a 6th-level warlock spell",
+          "kind": "spell",
+          "count": 1,
+          "from": "spells:warlock:6-6",
+          "beyondSlots": true
+        }
       ]
     },
     "12": {
@@ -4422,7 +4471,7 @@
                     "name": "Agonizing Blast",
                     "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
                     "automated": true,
-                    "data": {"spellDamage": {"spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true}}
+                    "data": { "spellDamage": { "spells": ["srd51:spell:eldritch-blast"], "add": "cha", "eachHit": true } }
                   }
                 ]
               }
@@ -4445,7 +4494,9 @@
               "id": "beast-speech",
               "label": "Beast Speech",
               "grants": {
-                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -4496,7 +4547,9 @@
               "id": "eldritch-sight",
               "label": "Eldritch Sight",
               "grants": {
-                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -4517,7 +4570,9 @@
               "id": "eyes-of-the-rune-keeper",
               "label": "Eyes of the Rune Keeper",
               "grants": {
-                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+                "features": [
+                  { "id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false }
+                ]
               }
             },
             {
@@ -4566,7 +4621,9 @@
               "id": "misty-visions",
               "label": "Misty Visions",
               "grants": {
-                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+                "features": [
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                ]
               }
             },
             {
@@ -4663,7 +4720,7 @@
                     "name": "Thirsting Blade",
                     "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
                     "automated": false,
-                    "data": {"note": "pact weapon only"}
+                    "data": { "note": "pact weapon only" }
                   }
                 ]
               }
@@ -4782,7 +4839,7 @@
             }
           ]
         },
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }
       ]
     }
   },
@@ -4790,7 +4847,7 @@
     "2": {
       "grants": {},
       "choices": [
-        {"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-1"},
+        { "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-1" },
         {
           "id": "tradition",
           "label": "Arcane tradition",
@@ -4822,19 +4879,25 @@
         }
       ]
     },
-    "3": {"grants": {}, "choices": [{"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-2"}]},
+    "3": {
+      "grants": {},
+      "choices": [{ "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-2" }]
+    },
     "4": {
       "grants": {},
       "choices": [
-        {"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-2"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:wizard:0-0"}
+        { "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-2" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:wizard:0-0" }
       ]
     },
-    "5": {"grants": {}, "choices": [{"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-3"}]},
+    "5": {
+      "grants": {},
+      "choices": [{ "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-3" }]
+    },
     "6": {
       "grants": {},
-      "choices": [{"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-3"}],
+      "choices": [{ "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-3" }],
       "bySubclass": {
         "evocation": {
           "grants": {
@@ -4844,27 +4907,33 @@
                 "name": "Potent Cantrip",
                 "summary": "Creatures that succeed on a save against your damaging cantrips still take half its damage, but none of its other effects.",
                 "automated": true,
-                "data": {"potentCantrip": true}
+                "data": { "potentCantrip": true }
               }
             ]
           }
         }
       }
     },
-    "7": {"grants": {}, "choices": [{"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-4"}]},
+    "7": {
+      "grants": {},
+      "choices": [{ "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-4" }]
+    },
     "8": {
       "grants": {},
       "choices": [
-        {"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-4"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+        { "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-4" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }
       ]
     },
-    "9": {"grants": {}, "choices": [{"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-5"}]},
+    "9": {
+      "grants": {},
+      "choices": [{ "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-5" }]
+    },
     "10": {
       "grants": {},
       "choices": [
-        {"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-5"},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:wizard:0-0"}
+        { "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-5" },
+        { "id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:wizard:0-0" }
       ],
       "bySubclass": {
         "evocation": {
@@ -4875,19 +4944,22 @@
                 "name": "Empowered Evocation",
                 "summary": "Add your Intelligence modifier to one damage roll of any wizard evocation spell you cast.",
                 "automated": true,
-                "data": {"spellDamage": {"school": "evocation", "add": "int"}}
+                "data": { "spellDamage": { "school": "evocation", "add": "int" } }
               }
             ]
           }
         }
       }
     },
-    "11": {"grants": {}, "choices": [{"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-6"}]},
+    "11": {
+      "grants": {},
+      "choices": [{ "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-6" }]
+    },
     "12": {
       "grants": {},
       "choices": [
-        {"id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-6"},
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+        { "id": "spellbook", "label": "Two spells for your spellbook", "kind": "spell", "count": 2, "from": "spells:wizard:1-6" },
+        { "id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1 }
       ]
     }
   }

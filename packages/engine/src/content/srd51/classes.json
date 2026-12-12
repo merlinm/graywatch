@@ -10,14 +10,14 @@
     "levels": {
       "1": {
         "grants": {
-          "items": [{"id": "srd51:pack:explorers"}, {"id": "srd51:weapon:javelin", "qty": 4}],
+          "items": [{ "id": "srd51:pack:explorers" }, { "id": "srd51:weapon:javelin", "qty": 4 }],
           "features": [
             {
               "id": "rage",
               "name": "Rage",
               "summary": "Bonus action, 2 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves.",
               "automated": false,
-              "uses": {"max": 2, "per": "long"}
+              "uses": { "max": 2, "per": "long" }
             },
             {
               "id": "unarmored-defense-barbarian",
@@ -41,11 +41,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "greataxe", "label": "Greataxe", "grants": {"items": [{"id": "srd51:weapon:greataxe"}]}},
+              { "id": "greataxe", "label": "Greataxe", "grants": { "items": [{ "id": "srd51:weapon:greataxe" }] } },
               {
                 "id": "martial",
                 "label": "Any martial melee weapon",
-                "choices": [{"id": "weapon", "label": "Martial melee weapon", "kind": "weapon", "count": 1, "from": "weapons:martial-melee"}]
+                "choices": [{ "id": "weapon", "label": "Martial melee weapon", "kind": "weapon", "count": 1, "from": "weapons:martial-melee" }]
               }
             ]
           },
@@ -55,11 +55,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "handaxes", "label": "Two handaxes", "grants": {"items": [{"id": "srd51:weapon:handaxe", "qty": 2}]}},
+              { "id": "handaxes", "label": "Two handaxes", "grants": { "items": [{ "id": "srd51:weapon:handaxe", "qty": 2 }] } },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           }
@@ -78,7 +78,20 @@
     "spellcasting": {
       "ability": "cha",
       "list": "bard",
-      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "slots": [
+        [2],
+        [3],
+        [4, 2],
+        [4, 3],
+        [4, 3, 2],
+        [4, 3, 3],
+        [4, 3, 3, 1],
+        [4, 3, 3, 2],
+        [4, 3, 3, 3, 1],
+        [4, 3, 3, 3, 2],
+        [4, 3, 3, 3, 2, 1],
+        [4, 3, 3, 3, 2, 1]
+      ],
       "prepares": "known"
     },
     "levels": {
@@ -96,13 +109,13 @@
               "name": "Bardic Inspiration",
               "summary": "As a bonus action, give a creature within 60 ft that can hear you a d6: once within 10 minutes it adds the die to an ability check, attack roll or saving throw, after seeing the roll. Uses: your Charisma modifier (at least 1), back after a long rest.",
               "automated": false,
-              "uses": {"max": 0, "per": "long", "plusMod": "cha"}
+              "uses": { "max": 0, "per": "long", "plusMod": "cha" }
             }
           ],
-          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:dagger"}]
+          "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:weapon:dagger" }]
         },
         "choices": [
-          {"id": "skills", "label": "Three skills", "kind": "skill", "count": 3},
+          { "id": "skills", "label": "Three skills", "kind": "skill", "count": 3 },
           {
             "id": "instruments",
             "label": "Three musical instruments",
@@ -110,20 +123,20 @@
             "count": 3,
             "from": ["bagpipes", "drum", "dulcimer", "flute", "lute", "lyre", "horn", "pan-flute", "shawm", "viol"]
           },
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:bard:0-0"},
-          {"id": "spells", "label": "4 spells you know", "kind": "spell", "count": 4, "from": "spells:bard:1-1"},
+          { "id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:bard:0-0" },
+          { "id": "spells", "label": "4 spells you know", "kind": "spell", "count": 4, "from": "spells:bard:1-1" },
           {
             "id": "equip-1",
             "label": "Weapon",
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "rapier", "label": "Rapier", "grants": {"items": [{"id": "srd51:weapon:rapier"}]}},
-              {"id": "longsword", "label": "Longsword", "grants": {"items": [{"id": "srd51:weapon:longsword"}]}},
+              { "id": "rapier", "label": "Rapier", "grants": { "items": [{ "id": "srd51:weapon:rapier" }] } },
+              { "id": "longsword", "label": "Longsword", "grants": { "items": [{ "id": "srd51:weapon:longsword" }] } },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           },
@@ -133,8 +146,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "diplomats", "label": "Diplomat's pack", "grants": {"items": [{"id": "srd51:pack:diplomats"}]}},
-              {"id": "entertainers", "label": "Entertainer's pack", "grants": {"items": [{"id": "srd51:pack:entertainers"}]}}
+              { "id": "diplomats", "label": "Diplomat's pack", "grants": { "items": [{ "id": "srd51:pack:diplomats" }] } },
+              { "id": "entertainers", "label": "Entertainer's pack", "grants": { "items": [{ "id": "srd51:pack:entertainers" }] } }
             ]
           },
           {
@@ -143,16 +156,16 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "bagpipes", "label": "Bagpipes", "grants": {"items": [{"id": "srd51:item:bagpipes"}]}},
-              {"id": "drum", "label": "Drum", "grants": {"items": [{"id": "srd51:item:drum"}]}},
-              {"id": "dulcimer", "label": "Dulcimer", "grants": {"items": [{"id": "srd51:item:dulcimer"}]}},
-              {"id": "flute", "label": "Flute", "grants": {"items": [{"id": "srd51:item:flute"}]}},
-              {"id": "lute", "label": "Lute", "grants": {"items": [{"id": "srd51:item:lute"}]}},
-              {"id": "lyre", "label": "Lyre", "grants": {"items": [{"id": "srd51:item:lyre"}]}},
-              {"id": "horn", "label": "Horn", "grants": {"items": [{"id": "srd51:item:horn"}]}},
-              {"id": "pan-flute", "label": "Pan flute", "grants": {"items": [{"id": "srd51:item:pan-flute"}]}},
-              {"id": "shawm", "label": "Shawm", "grants": {"items": [{"id": "srd51:item:shawm"}]}},
-              {"id": "viol", "label": "Viol", "grants": {"items": [{"id": "srd51:item:viol"}]}}
+              { "id": "bagpipes", "label": "Bagpipes", "grants": { "items": [{ "id": "srd51:item:bagpipes" }] } },
+              { "id": "drum", "label": "Drum", "grants": { "items": [{ "id": "srd51:item:drum" }] } },
+              { "id": "dulcimer", "label": "Dulcimer", "grants": { "items": [{ "id": "srd51:item:dulcimer" }] } },
+              { "id": "flute", "label": "Flute", "grants": { "items": [{ "id": "srd51:item:flute" }] } },
+              { "id": "lute", "label": "Lute", "grants": { "items": [{ "id": "srd51:item:lute" }] } },
+              { "id": "lyre", "label": "Lyre", "grants": { "items": [{ "id": "srd51:item:lyre" }] } },
+              { "id": "horn", "label": "Horn", "grants": { "items": [{ "id": "srd51:item:horn" }] } },
+              { "id": "pan-flute", "label": "Pan flute", "grants": { "items": [{ "id": "srd51:item:pan-flute" }] } },
+              { "id": "shawm", "label": "Shawm", "grants": { "items": [{ "id": "srd51:item:shawm" }] } },
+              { "id": "viol", "label": "Viol", "grants": { "items": [{ "id": "srd51:item:viol" }] } }
             ]
           }
         ]
@@ -170,7 +183,20 @@
     "spellcasting": {
       "ability": "wis",
       "list": "cleric",
-      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "slots": [
+        [2],
+        [3],
+        [4, 2],
+        [4, 3],
+        [4, 3, 2],
+        [4, 3, 3],
+        [4, 3, 3, 1],
+        [4, 3, 3, 2],
+        [4, 3, 3, 3, 1],
+        [4, 3, 3, 3, 2],
+        [4, 3, 3, 3, 2, 1],
+        [4, 3, 3, 3, 2, 1]
+      ],
       "prepares": "list"
     },
     "levels": {
@@ -184,11 +210,11 @@
               "automated": false
             }
           ],
-          "items": [{"id": "srd51:armor:shield"}, {"id": "srd51:item:holy-symbol"}]
+          "items": [{ "id": "srd51:armor:shield" }, { "id": "srd51:item:holy-symbol" }]
         },
         "choices": [
-          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["history", "insight", "medicine", "persuasion", "religion"]},
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 3, "from": "spells:cleric:0-0"},
+          { "id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["history", "insight", "medicine", "persuasion", "religion"] },
+          { "id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 3, "from": "spells:cleric:0-0" },
           {
             "id": "domain",
             "label": "Divine domain",
@@ -207,7 +233,7 @@
                       "name": "Disciple of Life",
                       "summary": "When a spell of 1st level or higher restores hit points, the creature regains an extra 2 + the spell's level.",
                       "automated": true,
-                      "data": {"healBonus": 2}
+                      "data": { "healBonus": 2 }
                     }
                   ]
                 }
@@ -221,8 +247,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "mace", "label": "Mace", "grants": {"items": [{"id": "srd51:weapon:mace"}]}},
-              {"id": "warhammer", "label": "Warhammer (if proficient)", "grants": {"items": [{"id": "srd51:weapon:warhammer"}]}}
+              { "id": "mace", "label": "Mace", "grants": { "items": [{ "id": "srd51:weapon:mace" }] } },
+              { "id": "warhammer", "label": "Warhammer (if proficient)", "grants": { "items": [{ "id": "srd51:weapon:warhammer" }] } }
             ]
           },
           {
@@ -231,9 +257,9 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "scale-mail", "label": "Scale mail", "grants": {"items": [{"id": "srd51:armor:scale-mail"}]}},
-              {"id": "leather", "label": "Leather armor", "grants": {"items": [{"id": "srd51:armor:leather"}]}},
-              {"id": "chain-mail", "label": "Chain mail (if proficient)", "grants": {"items": [{"id": "srd51:armor:chain-mail"}]}}
+              { "id": "scale-mail", "label": "Scale mail", "grants": { "items": [{ "id": "srd51:armor:scale-mail" }] } },
+              { "id": "leather", "label": "Leather armor", "grants": { "items": [{ "id": "srd51:armor:leather" }] } },
+              { "id": "chain-mail", "label": "Chain mail (if proficient)", "grants": { "items": [{ "id": "srd51:armor:chain-mail" }] } }
             ]
           },
           {
@@ -245,12 +271,12 @@
               {
                 "id": "crossbow",
                 "label": "Light crossbow and 20 bolts",
-                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+                "grants": { "items": [{ "id": "srd51:weapon:light-crossbow" }, { "id": "srd51:item:crossbow-bolts", "qty": 20 }] }
               },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           },
@@ -260,8 +286,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "priests", "label": "Priest's pack", "grants": {"items": [{"id": "srd51:pack:priests"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "priests", "label": "Priest's pack", "grants": { "items": [{ "id": "srd51:pack:priests" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -290,7 +316,20 @@
     "spellcasting": {
       "ability": "wis",
       "list": "druid",
-      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "slots": [
+        [2],
+        [3],
+        [4, 2],
+        [4, 3],
+        [4, 3, 2],
+        [4, 3, 3],
+        [4, 3, 3, 1],
+        [4, 3, 3, 2],
+        [4, 3, 3, 3, 1],
+        [4, 3, 3, 3, 2],
+        [4, 3, 3, 3, 2, 1],
+        [4, 3, 3, 3, 2, 1]
+      ],
       "prepares": "list"
     },
     "levels": {
@@ -310,7 +349,7 @@
               "automated": false
             }
           ],
-          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:pack:explorers"}, {"id": "srd51:item:druidic-focus-sprig-of-mistletoe"}]
+          "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:pack:explorers" }, { "id": "srd51:item:druidic-focus-sprig-of-mistletoe" }]
         },
         "choices": [
           {
@@ -320,18 +359,18 @@
             "count": 2,
             "from": ["arcana", "animal-handling", "insight", "medicine", "nature", "perception", "religion", "survival"]
           },
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:druid:0-0"},
+          { "id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:druid:0-0" },
           {
             "id": "equip-1",
             "label": "Shield or weapon",
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "shield", "label": "Wooden shield", "grants": {"items": [{"id": "srd51:armor:shield"}]}},
+              { "id": "shield", "label": "Wooden shield", "grants": { "items": [{ "id": "srd51:armor:shield" }] } },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           },
@@ -341,11 +380,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "scimitar", "label": "Scimitar", "grants": {"items": [{"id": "srd51:weapon:scimitar"}]}},
+              { "id": "scimitar", "label": "Scimitar", "grants": { "items": [{ "id": "srd51:weapon:scimitar" }] } },
               {
                 "id": "simple",
                 "label": "Any simple melee weapon",
-                "choices": [{"id": "weapon", "label": "Simple melee weapon", "kind": "weapon", "count": 1, "from": "weapons:simple-melee"}]
+                "choices": [{ "id": "weapon", "label": "Simple melee weapon", "kind": "weapon", "count": 1, "from": "weapons:simple-melee" }]
               }
             ]
           }
@@ -370,7 +409,7 @@
               "name": "Second Wind",
               "summary": "Bonus action, once per short or long rest: regain 1d10 + fighter level hit points.",
               "automated": false,
-              "uses": {"max": 1, "per": "short"}
+              "uses": { "max": 1, "per": "short" }
             }
           ]
         },
@@ -391,12 +430,14 @@
               {
                 "id": "archery",
                 "label": "Archery",
-                "grants": {"features": [{"id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true}]}
+                "grants": {
+                  "features": [{ "id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true }]
+                }
               },
               {
                 "id": "defense",
                 "label": "Defense",
-                "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+                "grants": { "features": [{ "id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true }] }
               },
               {
                 "id": "dueling",
@@ -422,7 +463,7 @@
                       "name": "Great Weapon Fighting",
                       "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
                       "automated": true,
-                      "data": {"weapon": {"kind": "melee", "needs": ["two-handed-grip"], "reroll": 2}}
+                      "data": { "weapon": { "kind": "melee", "needs": ["two-handed-grip"], "reroll": 2 } }
                     }
                   ]
                 }
@@ -463,11 +504,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "chain", "label": "Chain mail", "grants": {"items": [{"id": "srd51:armor:chain-mail"}]}},
+              { "id": "chain", "label": "Chain mail", "grants": { "items": [{ "id": "srd51:armor:chain-mail" }] } },
               {
                 "id": "leather-bow",
                 "label": "Leather armor, longbow and 20 arrows",
-                "grants": {"items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:longbow"}, {"id": "srd51:item:arrows", "qty": 20}]}
+                "grants": { "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:weapon:longbow" }, { "id": "srd51:item:arrows", "qty": 20 }] }
               }
             ]
           },
@@ -480,13 +521,15 @@
               {
                 "id": "weapon-shield",
                 "label": "A martial weapon and a shield",
-                "grants": {"items": [{"id": "srd51:armor:shield"}]},
-                "choices": [{"id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial"}]
+                "grants": { "items": [{ "id": "srd51:armor:shield" }] },
+                "choices": [{ "id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial" }]
               },
               {
                 "id": "two-weapons",
                 "label": "Two martial weapons",
-                "choices": [{"id": "weapons", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true}]
+                "choices": [
+                  { "id": "weapons", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true }
+                ]
               }
             ]
           },
@@ -499,9 +542,9 @@
               {
                 "id": "crossbow",
                 "label": "Light crossbow and 20 bolts",
-                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+                "grants": { "items": [{ "id": "srd51:weapon:light-crossbow" }, { "id": "srd51:item:crossbow-bolts", "qty": 20 }] }
               },
-              {"id": "handaxes", "label": "Two handaxes", "grants": {"items": [{"id": "srd51:weapon:handaxe", "qty": 2}]}}
+              { "id": "handaxes", "label": "Two handaxes", "grants": { "items": [{ "id": "srd51:weapon:handaxe", "qty": 2 }] } }
             ]
           },
           {
@@ -510,8 +553,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -529,20 +572,26 @@
     "levels": {
       "1": {
         "grants": {
-          "items": [{"id": "srd51:weapon:dart", "qty": 10}],
+          "items": [{ "id": "srd51:weapon:dart", "qty": 10 }],
           "features": [
-            {"id": "unarmored-defense-monk", "name": "Unarmored Defense", "summary": "Without armor or a shield, AC is 10 + Dex + Wis.", "automated": true},
+            { "id": "unarmored-defense-monk", "name": "Unarmored Defense", "summary": "Without armor or a shield, AC is 10 + Dex + Wis.", "automated": true },
             {
               "id": "martial-arts",
               "name": "Martial Arts",
               "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d4 if that is more; after the Attack action, one unarmed strike as a bonus action.",
               "automated": true,
-              "data": {"die": "1d4"}
+              "data": { "die": "1d4" }
             }
           ]
         },
         "choices": [
-          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]},
+          {
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]
+          },
           {
             "id": "tool",
             "label": "One artisan's tool or musical instrument",
@@ -577,11 +626,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}},
+              { "id": "shortsword", "label": "Shortsword", "grants": { "items": [{ "id": "srd51:weapon:shortsword" }] } },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           },
@@ -591,8 +640,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -623,17 +672,17 @@
               "name": "Divine Sense",
               "summary": "As an action, until the end of your next turn, you know the location and type of any celestial, fiend or undead within 60 ft that is not behind total cover, and sense consecrated or desecrated places. Uses: 1 + your Charisma modifier per long rest.",
               "automated": false,
-              "uses": {"max": 1, "per": "long", "plusMod": "cha"}
+              "uses": { "max": 1, "per": "long", "plusMod": "cha" }
             },
             {
               "id": "lay-on-hands",
               "name": "Lay on Hands",
               "summary": "A pool of healing, five times your paladin level, refilled by a long rest. As an action, touch a creature to restore hit points from the pool, or spend 5 to cure one disease or neutralize one poison. Not on undead or constructs.",
               "automated": false,
-              "uses": {"max": 0, "per": "long", "perLevel": 5}
+              "uses": { "max": 0, "per": "long", "perLevel": 5 }
             }
           ],
-          "items": [{"id": "srd51:armor:chain-mail"}, {"id": "srd51:item:holy-symbol"}]
+          "items": [{ "id": "srd51:armor:chain-mail" }, { "id": "srd51:item:holy-symbol" }]
         },
         "choices": [
           {
@@ -652,13 +701,15 @@
               {
                 "id": "shield",
                 "label": "A martial weapon and a shield",
-                "grants": {"items": [{"id": "srd51:armor:shield"}]},
-                "choices": [{"id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial"}]
+                "grants": { "items": [{ "id": "srd51:armor:shield" }] },
+                "choices": [{ "id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial" }]
               },
               {
                 "id": "two",
                 "label": "Two martial weapons",
-                "choices": [{"id": "weapon", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true}]
+                "choices": [
+                  { "id": "weapon", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true }
+                ]
               }
             ]
           },
@@ -668,11 +719,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "javelins", "label": "Five javelins", "grants": {"items": [{"id": "srd51:weapon:javelin", "qty": 5}]}},
+              { "id": "javelins", "label": "Five javelins", "grants": { "items": [{ "id": "srd51:weapon:javelin", "qty": 5 }] } },
               {
                 "id": "simple",
                 "label": "Any simple melee weapon",
-                "choices": [{"id": "weapon", "label": "Simple melee weapon", "kind": "weapon", "count": 1, "from": "weapons:simple-melee"}]
+                "choices": [{ "id": "weapon", "label": "Simple melee weapon", "kind": "weapon", "count": 1, "from": "weapons:simple-melee" }]
               }
             ]
           },
@@ -682,8 +733,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "priests", "label": "Priest's pack", "grants": {"items": [{"id": "srd51:pack:priests"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "priests", "label": "Priest's pack", "grants": { "items": [{ "id": "srd51:pack:priests" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -706,7 +757,7 @@
     },
     "levels": {
       "1": {
-        "grants": {"items": [{"id": "srd51:weapon:longbow"}, {"id": "srd51:item:quiver"}, {"id": "srd51:item:arrows", "qty": 20}]},
+        "grants": { "items": [{ "id": "srd51:weapon:longbow" }, { "id": "srd51:item:quiver" }, { "id": "srd51:item:arrows", "qty": 20 }] },
         "choices": [
           {
             "id": "skills",
@@ -734,7 +785,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "beasts",
@@ -749,7 +800,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "celestials",
@@ -764,7 +815,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "constructs",
@@ -779,7 +830,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "dragons",
@@ -794,7 +845,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "elementals",
@@ -809,7 +860,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "fey",
@@ -824,7 +875,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "fiends",
@@ -839,7 +890,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "giants",
@@ -854,7 +905,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "monstrosities",
@@ -869,7 +920,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "oozes",
@@ -884,7 +935,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "plants",
@@ -899,7 +950,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "undead",
@@ -914,7 +965,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               },
               {
                 "id": "humanoids",
@@ -929,7 +980,7 @@
                     }
                   ]
                 },
-                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+                "choices": [{ "id": "language", "label": "A language they speak", "kind": "language", "count": 1 }]
               }
             ]
           },
@@ -1059,8 +1110,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "scale-mail", "label": "Scale mail", "grants": {"items": [{"id": "srd51:armor:scale-mail"}]}},
-              {"id": "leather", "label": "Leather armor", "grants": {"items": [{"id": "srd51:armor:leather"}]}}
+              { "id": "scale-mail", "label": "Scale mail", "grants": { "items": [{ "id": "srd51:armor:scale-mail" }] } },
+              { "id": "leather", "label": "Leather armor", "grants": { "items": [{ "id": "srd51:armor:leather" }] } }
             ]
           },
           {
@@ -1069,11 +1120,13 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "shortswords", "label": "Two shortswords", "grants": {"items": [{"id": "srd51:weapon:shortsword", "qty": 2}]}},
+              { "id": "shortswords", "label": "Two shortswords", "grants": { "items": [{ "id": "srd51:weapon:shortsword", "qty": 2 }] } },
               {
                 "id": "simple",
                 "label": "Two simple melee weapons",
-                "choices": [{"id": "weapon", "label": "Two simple melee weapons", "kind": "weapon", "count": 2, "from": "weapons:simple-melee", "allowDuplicates": true}]
+                "choices": [
+                  { "id": "weapon", "label": "Two simple melee weapons", "kind": "weapon", "count": 2, "from": "weapons:simple-melee", "allowDuplicates": true }
+                ]
               }
             ]
           },
@@ -1083,8 +1136,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -1102,7 +1155,7 @@
     "levels": {
       "1": {
         "grants": {
-          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:dagger", "qty": 2}, {"id": "srd51:item:thieves-tools"}],
+          "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:weapon:dagger", "qty": 2 }, { "id": "srd51:item:thieves-tools" }],
           "languages": [],
           "features": [
             {
@@ -1110,9 +1163,12 @@
               "name": "Sneak Attack",
               "summary": "Once per turn, +1d6 damage with a finesse or ranged weapon when you have advantage or an ally is next to the target.",
               "automated": true,
-              "data": {"dice": "1d6", "weapon": {"needs": ["finesse", "ammunition"], "extra": {"dice": "1d6", "oncePerTurn": true, "when": "advantage-or-ally"}}}
+              "data": {
+                "dice": "1d6",
+                "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "1d6", "oncePerTurn": true, "when": "advantage-or-ally" } }
+              }
             },
-            {"id": "thieves-cant", "name": "Thieves' Cant", "summary": "A secret mix of dialect, jargon and code known to rogues.", "automated": false}
+            { "id": "thieves-cant", "name": "Thieves' Cant", "summary": "A secret mix of dialect, jargon and code known to rogues.", "automated": false }
           ]
         },
         "choices": [
@@ -1148,8 +1204,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "rapier", "label": "Rapier", "grants": {"items": [{"id": "srd51:weapon:rapier"}]}},
-              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}}
+              { "id": "rapier", "label": "Rapier", "grants": { "items": [{ "id": "srd51:weapon:rapier" }] } },
+              { "id": "shortsword", "label": "Shortsword", "grants": { "items": [{ "id": "srd51:weapon:shortsword" }] } }
             ]
           },
           {
@@ -1161,9 +1217,9 @@
               {
                 "id": "shortbow",
                 "label": "Shortbow, quiver and 20 arrows",
-                "grants": {"items": [{"id": "srd51:weapon:shortbow"}, {"id": "srd51:item:quiver"}, {"id": "srd51:item:arrows", "qty": 20}]}
+                "grants": { "items": [{ "id": "srd51:weapon:shortbow" }, { "id": "srd51:item:quiver" }, { "id": "srd51:item:arrows", "qty": 20 }] }
               },
-              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}}
+              { "id": "shortsword", "label": "Shortsword", "grants": { "items": [{ "id": "srd51:weapon:shortsword" }] } }
             ]
           },
           {
@@ -1172,9 +1228,9 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "burglars", "label": "Burglar's pack", "grants": {"items": [{"id": "srd51:pack:burglars"}]}},
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "burglars", "label": "Burglar's pack", "grants": { "items": [{ "id": "srd51:pack:burglars" }] } },
+              { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -1192,7 +1248,20 @@
     "spellcasting": {
       "ability": "cha",
       "list": "sorcerer",
-      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "slots": [
+        [2],
+        [3],
+        [4, 2],
+        [4, 3],
+        [4, 3, 2],
+        [4, 3, 3],
+        [4, 3, 3, 1],
+        [4, 3, 3, 2],
+        [4, 3, 3, 3, 1],
+        [4, 3, 3, 3, 2],
+        [4, 3, 3, 3, 2, 1],
+        [4, 3, 3, 3, 2, 1]
+      ],
       "prepares": "known"
     },
     "levels": {
@@ -1206,7 +1275,7 @@
               "automated": false
             }
           ],
-          "items": [{"id": "srd51:weapon:dagger", "qty": 2}]
+          "items": [{ "id": "srd51:weapon:dagger", "qty": 2 }]
         },
         "choices": [
           {
@@ -1254,7 +1323,7 @@
                               "name": "Dragon Ancestor: Black",
                               "summary": "Your ancestor's damage type is acid. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "acid"}
+                              "data": { "damageType": "acid" }
                             }
                           ]
                         }
@@ -1269,7 +1338,7 @@
                               "name": "Dragon Ancestor: Blue",
                               "summary": "Your ancestor's damage type is lightning. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "lightning"}
+                              "data": { "damageType": "lightning" }
                             }
                           ]
                         }
@@ -1284,7 +1353,7 @@
                               "name": "Dragon Ancestor: Brass",
                               "summary": "Your ancestor's damage type is fire. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "fire"}
+                              "data": { "damageType": "fire" }
                             }
                           ]
                         }
@@ -1299,7 +1368,7 @@
                               "name": "Dragon Ancestor: Bronze",
                               "summary": "Your ancestor's damage type is lightning. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "lightning"}
+                              "data": { "damageType": "lightning" }
                             }
                           ]
                         }
@@ -1314,7 +1383,7 @@
                               "name": "Dragon Ancestor: Copper",
                               "summary": "Your ancestor's damage type is acid. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "acid"}
+                              "data": { "damageType": "acid" }
                             }
                           ]
                         }
@@ -1329,7 +1398,7 @@
                               "name": "Dragon Ancestor: Gold",
                               "summary": "Your ancestor's damage type is fire. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "fire"}
+                              "data": { "damageType": "fire" }
                             }
                           ]
                         }
@@ -1344,7 +1413,7 @@
                               "name": "Dragon Ancestor: Green",
                               "summary": "Your ancestor's damage type is poison. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "poison"}
+                              "data": { "damageType": "poison" }
                             }
                           ]
                         }
@@ -1359,7 +1428,7 @@
                               "name": "Dragon Ancestor: Red",
                               "summary": "Your ancestor's damage type is fire. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "fire"}
+                              "data": { "damageType": "fire" }
                             }
                           ]
                         }
@@ -1374,7 +1443,7 @@
                               "name": "Dragon Ancestor: Silver",
                               "summary": "Your ancestor's damage type is cold. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "cold"}
+                              "data": { "damageType": "cold" }
                             }
                           ]
                         }
@@ -1389,7 +1458,7 @@
                               "name": "Dragon Ancestor: White",
                               "summary": "Your ancestor's damage type is cold. Double your proficiency bonus on Charisma checks with dragons.",
                               "automated": false,
-                              "data": {"damageType": "cold"}
+                              "data": { "damageType": "cold" }
                             }
                           ]
                         }
@@ -1401,8 +1470,8 @@
             ],
             "subclass": true
           },
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 4, "from": "spells:sorcerer:0-0"},
-          {"id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:sorcerer:1-1"},
+          { "id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 4, "from": "spells:sorcerer:0-0" },
+          { "id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:sorcerer:1-1" },
           {
             "id": "equip-1",
             "label": "Weapon",
@@ -1412,12 +1481,12 @@
               {
                 "id": "crossbow",
                 "label": "Light crossbow and 20 bolts",
-                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+                "grants": { "items": [{ "id": "srd51:weapon:light-crossbow" }, { "id": "srd51:item:crossbow-bolts", "qty": 20 }] }
               },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           },
@@ -1427,8 +1496,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "pouch", "label": "Component pouch", "grants": {"items": [{"id": "srd51:item:component-pouch"}]}},
-              {"id": "focus", "label": "Arcane focus", "grants": {"items": [{"id": "srd51:item:arcane-focus"}]}}
+              { "id": "pouch", "label": "Component pouch", "grants": { "items": [{ "id": "srd51:item:component-pouch" }] } },
+              { "id": "focus", "label": "Arcane focus", "grants": { "items": [{ "id": "srd51:item:arcane-focus" }] } }
             ]
           },
           {
@@ -1437,8 +1506,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]
@@ -1471,7 +1540,7 @@
               "automated": false
             }
           ],
-          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:dagger", "qty": 2}]
+          "items": [{ "id": "srd51:armor:leather" }, { "id": "srd51:weapon:dagger", "qty": 2 }]
         },
         "choices": [
           {
@@ -1508,7 +1577,7 @@
                       "name": "Dark One's Blessing",
                       "summary": "When you bring a hostile creature to 0 hit points, gain temporary hit points equal to your Charisma modifier + warlock level (at least 1).",
                       "automated": true,
-                      "data": {"tempHpOnKill": "cha"}
+                      "data": { "tempHpOnKill": "cha" }
                     }
                   ]
                 }
@@ -1523,8 +1592,8 @@
             "count": 2,
             "from": ["arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"]
           },
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:warlock:0-0"},
-          {"id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:warlock:1-1"},
+          { "id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:warlock:0-0" },
+          { "id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:warlock:1-1" },
           {
             "id": "equip-1",
             "label": "Weapon",
@@ -1534,12 +1603,12 @@
               {
                 "id": "crossbow",
                 "label": "Light crossbow and 20 bolts",
-                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+                "grants": { "items": [{ "id": "srd51:weapon:light-crossbow" }, { "id": "srd51:item:crossbow-bolts", "qty": 20 }] }
               },
               {
                 "id": "simple",
                 "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+                "choices": [{ "id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }]
               }
             ]
           },
@@ -1549,8 +1618,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "pouch", "label": "Component pouch", "grants": {"items": [{"id": "srd51:item:component-pouch"}]}},
-              {"id": "focus", "label": "Arcane focus", "grants": {"items": [{"id": "srd51:item:arcane-focus"}]}}
+              { "id": "pouch", "label": "Component pouch", "grants": { "items": [{ "id": "srd51:item:component-pouch" }] } },
+              { "id": "focus", "label": "Arcane focus", "grants": { "items": [{ "id": "srd51:item:arcane-focus" }] } }
             ]
           },
           {
@@ -1559,11 +1628,11 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "scholars", "label": "Scholar's pack", "grants": {"items": [{"id": "srd51:pack:scholars"}]}},
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}}
+              { "id": "scholars", "label": "Scholar's pack", "grants": { "items": [{ "id": "srd51:pack:scholars" }] } },
+              { "id": "dungeoneers", "label": "Dungeoneer's pack", "grants": { "items": [{ "id": "srd51:pack:dungeoneers" }] } }
             ]
           },
-          {"id": "weapon", "label": "Another simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}
+          { "id": "weapon", "label": "Another simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple" }
         ]
       }
     }
@@ -1579,7 +1648,20 @@
     "spellcasting": {
       "ability": "int",
       "list": "wizard",
-      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "slots": [
+        [2],
+        [3],
+        [4, 2],
+        [4, 3],
+        [4, 3, 2],
+        [4, 3, 3],
+        [4, 3, 3, 1],
+        [4, 3, 3, 2],
+        [4, 3, 3, 3, 1],
+        [4, 3, 3, 3, 2],
+        [4, 3, 3, 3, 2, 1],
+        [4, 3, 3, 3, 2, 1]
+      ],
       "prepares": "spellbook"
     },
     "levels": {
@@ -1597,10 +1679,10 @@
               "name": "Arcane Recovery",
               "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your wizard level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
               "automated": false,
-              "uses": {"max": 1, "per": "long"}
+              "uses": { "max": 1, "per": "long" }
             }
           ],
-          "items": [{"id": "srd51:item:spellbook"}]
+          "items": [{ "id": "srd51:item:spellbook" }]
         },
         "choices": [
           {
@@ -1610,16 +1692,16 @@
             "count": 2,
             "from": ["arcana", "history", "insight", "investigation", "medicine", "religion"]
           },
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 3, "from": "spells:wizard:0-0"},
-          {"id": "spellbook", "label": "6 spells for your spellbook", "kind": "spell", "count": 6, "from": "spells:wizard:1-1"},
+          { "id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 3, "from": "spells:wizard:0-0" },
+          { "id": "spellbook", "label": "6 spells for your spellbook", "kind": "spell", "count": 6, "from": "spells:wizard:1-1" },
           {
             "id": "equip-1",
             "label": "Weapon",
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "quarterstaff", "label": "Quarterstaff", "grants": {"items": [{"id": "srd51:weapon:quarterstaff"}]}},
-              {"id": "dagger", "label": "Dagger", "grants": {"items": [{"id": "srd51:weapon:dagger"}]}}
+              { "id": "quarterstaff", "label": "Quarterstaff", "grants": { "items": [{ "id": "srd51:weapon:quarterstaff" }] } },
+              { "id": "dagger", "label": "Dagger", "grants": { "items": [{ "id": "srd51:weapon:dagger" }] } }
             ]
           },
           {
@@ -1628,8 +1710,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "pouch", "label": "Component pouch", "grants": {"items": [{"id": "srd51:item:component-pouch"}]}},
-              {"id": "focus", "label": "Arcane focus", "grants": {"items": [{"id": "srd51:item:arcane-focus"}]}}
+              { "id": "pouch", "label": "Component pouch", "grants": { "items": [{ "id": "srd51:item:component-pouch" }] } },
+              { "id": "focus", "label": "Arcane focus", "grants": { "items": [{ "id": "srd51:item:arcane-focus" }] } }
             ]
           },
           {
@@ -1638,8 +1720,8 @@
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "scholars", "label": "Scholar's pack", "grants": {"items": [{"id": "srd51:pack:scholars"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+              { "id": "scholars", "label": "Scholar's pack", "grants": { "items": [{ "id": "srd51:pack:scholars" }] } },
+              { "id": "explorers", "label": "Explorer's pack", "grants": { "items": [{ "id": "srd51:pack:explorers" }] } }
             ]
           }
         ]

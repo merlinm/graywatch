@@ -481,6 +481,11 @@ export interface SceneState {
    * laddersOf), which costs double and is no place to end a turn.
    */
   heights?: string | null;
+  /**
+   * Doors the GM has opened or shut, by door (see doorsOf): true open,
+   * false shut. A door not listed stays as the map draws it.
+   */
+  doors?: Record<string, boolean>;
   mode: 'free' | 'combat';
   tokens: Record<string, Token>;
   /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
@@ -579,6 +584,8 @@ export type SceneIntent =
   | { type: 'scene.height'; from: Cell; to: Cell; level: Height }
   /** Takes every height away: the map is flat again. */
   | { type: 'scene.flatten' }
+  /** Opens or shuts a door (its key from doorsOf). */
+  | { type: 'scene.door'; door: string; open: boolean }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
   | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
   | { type: 'token.remove'; tokenId: string }
@@ -736,6 +743,7 @@ export type SceneEvent =
   /** Squares (not feet): x, y of the top-left one, and how many across and down. */
   | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height }
   | { type: 'scene.flattened' }
+  | { type: 'scene.doorSet'; door: string; open: boolean }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

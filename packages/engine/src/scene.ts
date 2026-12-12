@@ -13,7 +13,7 @@ import {
   type SceneState,
 } from './types';
 import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
-import { HEIGHT_CODE, heightGrid, SIZE_FT } from './grid';
+import { HEIGHT_CODE, heightGrid, SIZE_FT, withDoors } from './grid';
 
 /**
  * Everything an intent on a scene can read and change: the scene, and the
@@ -127,6 +127,9 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'scene.flattened':
       s.heights = null;
+      break;
+    case 'scene.doorSet':
+      s.doors = { ...(s.doors ?? {}), [e.door]: e.open };
       break;
     case 'token.placed':
       s.tokens[e.token.id] = structuredClone(e.token);
@@ -414,7 +417,7 @@ export function boardOf(w: World): Board {
   if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
-  return { map: w.map, creatures, heights: w.scene.heights ?? null };
+  return { map: withDoors(w.map, w.scene.doors), creatures, heights: w.scene.heights ?? null };
 }
 
 /** Character ids standing in the scene. */

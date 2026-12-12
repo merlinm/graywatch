@@ -2,6 +2,9 @@ import { DiceError, keptRolls, rollD20, rollDice, type D20Roll, type RollMode } 
 import { SRD_CONTENT } from './character';
 import {
   checkPath,
+  coveredCells,
+  doorOpen,
+  doorsOf,
   effectiveSpeed,
   fits,
   HEIGHT_SQUARE,
@@ -1424,6 +1427,20 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     if (!c.w.scene.heights) fail('invalid', 'the map is already flat');
     scene(c, { type: 'scene.flattened' });
+  },
+
+  'scene.door'(c, i) {
+    gmOnly(c);
+    if (typeof i.open !== 'boolean') fail('invalid', 'open is true or false');
+    const map = board(c).map;
+    const door = doorsOf(map).find((d) => d.key === i.door) ?? fail('invalid', 'no door there');
+    if (doorOpen(map, door) === i.open) fail('invalid', i.open ? 'the door is already open' : 'the door is already shut');
+    if (!i.open) {
+      const cells = new Set(door.cells);
+      const inWay = Object.values(board(c).creatures).find((cr) => coveredCells(cr.pos, cr.sizeFt).some((p) => cells.has(p.y * map.width + p.x)));
+      if (inWay) fail('blocked', `${inWay.name} stands in the doorway`);
+    }
+    scene(c, { type: 'scene.doorSet', door: door.key, open: i.open });
   },
 
   'scene.background'(c, i) {
