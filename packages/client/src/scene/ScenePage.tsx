@@ -112,7 +112,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* What the GM's encounter panel shows: the entire map or an encounter. */
   const [encView, setEncView] = useState<string>(ENTIRE_MAP);
   const [timeMenu, setTimeMenu] = useState(false);
-  const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'spells' | 'sheet'>('encounter');
+  const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
   /* A player's left panel: their creature's sheet, or the spell library. */
   const [library, setLibrary] = useState(false);
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
@@ -935,17 +935,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   >
                     Tokens
                   </button>
-                  <button role="tab" aria-selected={gmTab === 'spells'} className={gmTab === 'spells' ? 'on' : ''} onClick={() => setGmTab('spells')}>
-                    Spells
-                  </button>
                   <button role="tab" aria-selected={gmTab === 'sheet'} className={gmTab === 'sheet' ? 'on' : ''} onClick={() => setGmTab('sheet')}>
                     {actor ? actor.name : 'Sheet'}
                   </button>
                 </div>
                 <div className="panel-scroll">
-                  {gmTab === 'spells' ? (
-                    <SpellLibrary onShare={shareSpell} />
-                  ) : gmTab === 'tokens' ? (
+                  {gmTab === 'tokens' ? (
                     <Tokens
                       hidden={placeHidden}
                       onHidden={setPlaceHidden}
