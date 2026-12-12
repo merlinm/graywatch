@@ -154,6 +154,12 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `Undone: ${p.label}`;
     case 'scene.doorSet':
       return p.open ? 'GM: a door opens' : 'GM: a door shuts';
+    case 'object.added':
+      return `GM: places a ${String(p.object.name).toLowerCase()}`;
+    case 'object.removed':
+      return 'GM: takes a light away';
+    case 'object.set':
+      return p.after.lit === true ? 'A light is lit' : p.after.lit === false ? 'A light goes out' : 'GM: moves a light';
     case 'fog.set':
       return p.on ? 'GM: fog of war covers the map' : 'GM: the fog of war lifts';
     case 'fog.paused':

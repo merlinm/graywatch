@@ -67,8 +67,8 @@ export const partyEyes = (board: Board): Creature[] =>
   Object.values(board.creatures).filter((c) => c.side === 'party' && !c.hidden && !c.death.dead && !c.conditions.includes('unconscious'));
 
 /** Where a light shines: 2 bright, 1 dim, 0 not at all (keeps the brighter of what `out` has). */
-export function shine(map: GridMap, o: Cell, kind: LightKind, out: Uint8Array): void {
-  const { brightFt, dimFt } = LIGHTS[kind];
+export function shine(map: GridMap, o: Cell, reachOf: { brightFt: number; dimFt: number }, out: Uint8Array): void {
+  const { brightFt, dimFt } = reachOf;
   const reach = brightFt + dimFt;
   const lit = new Uint8Array(out.length);
   viewshed(map, o, reach, lit);
@@ -83,11 +83,12 @@ export function shine(map: GridMap, o: Cell, kind: LightKind, out: Uint8Array): 
     }
 }
 
-/** How lit each cell is by the lights creatures carry (and any extra ones: a light carried along a path): 2 bright, 1 dim, 0 none. Hidden creatures' lights do not show. */
+/** How lit each cell is by the lights creatures carry and those placed on the map (and any extra ones: a light carried along a path): 2 bright, 1 dim, 0 none. Hidden creatures' lights do not show. */
 export function lightCells(board: Board, extra: { light: LightKind; at: Cell }[] = []): Uint8Array {
   const out = new Uint8Array(board.map.width * board.map.height);
-  for (const c of Object.values(board.creatures)) if (c.light && !c.hidden) shine(board.map, c.pos, c.light, out);
-  for (const e of extra) shine(board.map, e.at, e.light, out);
+  for (const c of Object.values(board.creatures)) if (c.light && !c.hidden) shine(board.map, c.pos, LIGHTS[c.light], out);
+  for (const o of board.objects ?? []) if (o.kind === 'light' && o.lit) shine(board.map, o.pos, o, out);
+  for (const e of extra) shine(board.map, e.at, LIGHTS[e.light], out);
   return out;
 }
 

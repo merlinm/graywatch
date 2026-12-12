@@ -22,6 +22,7 @@ import {
   type GridMap,
   type Height,
   type MapShape,
+  type MapObject,
 } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
@@ -79,6 +80,8 @@ export interface BoardProps {
   marks: (Mark & { color: string })[];
   /** Projectiles and floating numbers, while they play. */
   fx: Fx[];
+  /** Objects placed on the map that the viewer may see (lights). */
+  objects?: MapObject[];
   /** Fog of war and light, a value per 1 ft cell (viewCells: 0 never seen, 1 remembered, 2 bright, 3 dim, 4 dark); tint: the GM's light shading, not the players' black. Null: neither. */
   fog?: { cells: Uint8Array; tint: boolean } | null;
   exactHp(c: Creature): boolean;
@@ -787,6 +790,9 @@ export function Board(props: BoardProps) {
               <feGaussianBlur stdDeviation="2.5" />
             </filter>
           </defs>
+          {(props.objects ?? []).map((o) => (
+            <LightMark key={o.id} light={o} />
+          ))}
           {props.shapes.map((sh) => (
             <ShapeMark key={sh.id} shape={sh} selected={sh.id === props.selectedShape} />
           ))}
@@ -938,5 +944,27 @@ export function Board(props: BoardProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** A placed light: a flame in a disc, glowing while lit. */
+function LightMark({ light }: { light: MapObject }) {
+  const x = (light.pos.x + 0.5) * PX;
+  const y = (light.pos.y + 0.5) * PX;
+  const r = 1.6 * PX;
+  return (
+    <g className={`map-light ${light.lit ? 'lit' : 'out'}`} pointerEvents="none">
+      <title>
+        {light.name}
+        {light.lit ? '' : ' (out)'}
+      </title>
+      {light.lit && <circle cx={x} cy={y} r={r * 1.7} fill="rgba(255, 196, 90, 0.35)" filter="url(#token-glow)" />}
+      <circle cx={x} cy={y} r={r} fill={light.lit ? '#3a2410' : '#2a2620'} stroke={light.lit ? '#ffcf5a' : '#8a8270'} strokeWidth={1.5} />
+      <path
+        transform={`translate(${x - r * 0.62} ${y - r * 0.72}) scale(${(r * 1.24) / 24})`}
+        d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 1 4 3 5 0-4-1-7 0-10z"
+        fill={light.lit ? '#ffcf5a' : '#8a8270'}
+      />
+    </g>
   );
 }

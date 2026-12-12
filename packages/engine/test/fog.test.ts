@@ -120,4 +120,40 @@ describe('the fog of war', () => {
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
+
+  it('placed lights: the GM places, moves and removes them; anyone lights or douses them', () => {
+    const t = new Table({ rows: ROOMS });
+    t.hero('ana', 1, 2);
+    t.do({ type: 'scene.light', level: 'dark' });
+    const door = doorsOf(t.w.map!)[0]!;
+    t.do({ type: 'scene.door', door: door.key, open: true });
+    t.do({ type: 'fog.set', on: true });
+    const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
+    const brazier = { type: 'object.add', kind: 'light', pos: sq(9, 2), name: 'Brazier', brightFt: 15, dimFt: 15 } as const;
+    expect(t.refuse(brazier, ana)).toBe('forbidden');
+    expect(t.refuse({ ...brazier, pos: { x: 999, y: 0 } })).toBe('invalid');
+    expect(t.refuse({ ...brazier, brightFt: 0, dimFt: 0 })).toBe('invalid');
+    t.do(brazier);
+    const id = t.w.scene.objects![0]!.id;
+    expect(id).toBe('ob1');
+    /* Its patch shows from across the room, through the open door. */
+    expect(isRevealed(sq(9, 2))).toBe(true);
+    expect(lightCells(t.board)[at(sq(9, 2))]).toBe(2);
+
+    /* A player douses it; the GM moves it; dousing twice is refused. */
+    t.do({ type: 'object.set', id, lit: false }, [], ana);
+    expect(lightCells(t.board)[at(sq(9, 2))]).toBe(0);
+    expect(t.refuse({ type: 'object.set', id, lit: false }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'object.set', id, pos: sq(8, 1) }, ana)).toBe('forbidden');
+    t.do({ type: 'object.set', id, pos: sq(8, 1), lit: true });
+    expect(t.w.scene.objects![0]!).toMatchObject({ pos: sq(8, 1), lit: true });
+    expect(t.refuse({ type: 'object.remove', id }, ana)).toBe('forbidden');
+    t.do({ type: 'object.remove', id });
+    expect(t.w.scene.objects).toEqual([]);
+    t.do(brazier);
+    expect(t.w.scene.objects![0]!.id).toBe('ob2');
+
+    const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
 });

@@ -9,6 +9,7 @@ import {
   lightCells,
   viewCells,
   LIGHTS,
+  PLACED_LIGHTS,
   type LightKind,
   partySight,
   seenBoard,
@@ -107,6 +108,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [shapeKind, setShapeKind] = useState<'rect' | 'circle'>('rect');
   const [shapeColor, setShapeColor] = useState<string>(SHAPE_COLORS[0]);
   const [pickedShape, setPickedShape] = useState<string | null>(null);
+  /* The GM moving a placed object: the next click on the map puts it there. */
+  const [movingObj, setMovingObj] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
@@ -281,6 +284,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (e.key === 'Escape') {
         setAction(null);
         setInspect(null);
+        setMovingObj(null);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'v')) {
@@ -438,6 +442,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
 
   const onPoint = async (p: Cell) => {
+    if (movingObj) {
+      const id = movingObj;
+      setMovingObj(null);
+      void submit({ type: 'object.set', id, pos: p });
+      return;
+    }
     if (!actor || !action) return setInspect(null);
     if (action.kind === 'move') {
       const plan = planPath(actor.id, p);
@@ -529,6 +539,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
   const picked = gm && selected ? board?.creatures[selected] : undefined;
   const shapes = scene.shapes ?? [];
+  /* Placed objects players can see: any where they have looked (all, with no fog). */
+  const objects = (scene.objects ?? []).filter((o) => !fog || fog.tint || fog.cells[o.pos.y * board.map.width + o.pos.x] !== 0);
+  const objectAt = (p: Cell) =>
+    objects
+      .filter((o) => Math.hypot(o.pos.x - p.x, o.pos.y - p.y) <= 3)
+      .sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.y - p.y) - Math.hypot(b.pos.x - p.x, b.pos.y - p.y))[0];
   /* Whoever drew a shape, and the GM, may take it away. */
   const canRemoveShape = (id: string) => gm || shapes.find((x) => x.id === id)?.by === me_.userId;
   const removeShape = (id: string) => {
@@ -684,6 +700,29 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
     if (gm && clip) items.push({ label: `Paste ${clip.name}`, note: clip.hidden ? 'hidden · Ctrl+V' : 'Ctrl+V', run: () => paste(menu.p) });
     items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
+    /* A placed light here (one the viewer has seen): light or douse it; the GM moves or removes it. */
+    const obj = objectAt(menu.p);
+    if (obj) {
+      const what = obj.name.toLowerCase();
+      const flip: SceneIntent = { type: 'object.set', id: obj.id, lit: !obj.lit };
+      items.push({ label: obj.lit ? `Douse the ${what}` : `Light the ${what}`, reason: dryRun(world, me_, flip), run: run(flip) });
+      if (gm) {
+        items.push({ label: `Move the ${what}…`, note: 'then click where', run: () => setMovingObj(obj.id) });
+        items.push({ label: `Remove the ${what}`, run: run({ type: 'object.remove', id: obj.id }) });
+      }
+    }
+    if (gm) {
+      const lights: Option[] = PLACED_LIGHTS.map((l) => {
+        const intent: SceneIntent = { type: 'object.add', kind: 'light', pos: menu.p, name: l.name, brightFt: l.brightFt, dimFt: l.dimFt };
+        return {
+          label: l.name,
+          note: l.brightFt ? `bright ${l.brightFt} ft, dim ${l.dimFt} ft more` : `dim ${l.dimFt} ft`,
+          reason: dryRun(world, me_, intent),
+          intent,
+        };
+      });
+      items.push({ label: 'Place a light', sub: lights, pick: (o) => o.intent && submit(o.intent) });
+    }
     const sh = shapeAt(shapes, { x: menu.p.x + 0.5, y: menu.p.y + 0.5 });
     if (sh)
       items.push({
@@ -709,6 +748,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }
 
   const hint = (() => {
+    if (movingObj) return `Click where the ${(scene?.objects ?? []).find((o) => o.id === movingObj)?.name.toLowerCase() ?? 'light'} goes (Esc: leave it).`;
     if (!action) return null;
     if (action.kind === 'move') return `Click where ${actor?.name ?? 'it'} should go (or drag the token).`;
     if (action.kind === 'attack') {
@@ -1106,6 +1146,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             paintLevel={paintLevel}
             paintFt={paintFt}
             shapes={shapes}
+            objects={objects}
             shapeKind={shapeKind}
             shapeColor={shapeColor}
             selectedShape={shapePicked}

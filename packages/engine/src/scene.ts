@@ -156,6 +156,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.shapes = [...(s.shapes ?? []), structuredClone(e.shape)];
       s.shapeSeq = Math.max(s.shapeSeq ?? 0, Number(e.shape.id.slice(2)) || 0);
       break;
+    case 'object.added':
+      s.objects = [...(s.objects ?? []), structuredClone(e.object)];
+      s.objectSeq = Math.max(s.objectSeq ?? 0, Number(e.object.id.slice(2)) || 0);
+      break;
+    case 'object.removed':
+      s.objects = (s.objects ?? []).filter((x) => x.id !== e.id);
+      break;
+    case 'object.set':
+      s.objects = (s.objects ?? []).map((x) => (x.id === e.id ? { ...x, ...structuredClone(e.after) } : x));
+      break;
     case 'shape.removed':
       s.shapes = (s.shapes ?? []).filter((x) => x.id !== e.id);
       break;
@@ -470,7 +480,7 @@ export function boardOf(w: World): Board {
   if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
-  return { map: withDoors(w.map, w.scene.doors), creatures, heights: upgradeHeights(w.map, w.scene.heights) };
+  return { map: withDoors(w.map, w.scene.doors), creatures, heights: upgradeHeights(w.map, w.scene.heights), objects: w.scene.objects ?? [] };
 }
 
 /** Character ids standing in the scene. */

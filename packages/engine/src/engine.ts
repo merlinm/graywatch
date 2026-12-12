@@ -40,6 +40,7 @@ import {
   ABILITIES,
   CONDITIONS,
   LIGHTS,
+  MAX_OBJECTS,
   INCAPACITATING,
   RuleError,
   type Ability,
@@ -48,6 +49,7 @@ import {
   type BonusDie,
   type Board,
   type Cell,
+  type GridMap,
   type CombatFields,
   type Condition,
   type ConditionalDamage,
@@ -1451,6 +1453,13 @@ type Handlers = { [K in SceneIntent['type']]: (c: Ctx, i: Extract<SceneIntent, {
 
 const isCell = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
 
+/** A cell on the map, or a refusal. */
+function cellIn(map: GridMap, p: unknown): Cell {
+  if (!isCell(p)) return fail('invalid', 'pos needs integer x and y');
+  if (p.x < 0 || p.y < 0 || p.x >= map.width || p.y >= map.height) fail('invalid', 'that is off the map');
+  return { x: p.x, y: p.y };
+}
+
 const HANDLERS: Handlers = {
   'scene.create'(c, i) {
     gmOnly(c);
@@ -1552,6 +1561,48 @@ const HANDLERS: Handlers = {
     const shape = (c.w.scene.shapes ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such shape');
     if (c.actor.role !== 'gm' && shape.by !== c.actor.userId) fail('forbidden', 'only whoever drew it, or the GM, can take it away');
     scene(c, { type: 'shape.removed', id: shape.id });
+  },
+
+  'object.add'(c, i) {
+    gmOnly(c);
+    if (i.kind !== 'light') fail('invalid', 'only lights can be placed so far');
+    const map = board(c).map;
+    const pos = cellIn(map, i.pos);
+    const ft = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 120 ? v : fail('invalid', 'a light reaches 0 to 120 ft'));
+    const [brightFt, dimFt] = [ft(i.brightFt), ft(i.dimFt)];
+    if (brightFt + dimFt === 0) fail('invalid', 'a light must reach some way');
+    const name = typeof i.name === 'string' && i.name.trim() ? i.name.trim().slice(0, 40) : 'Light';
+    const objects = c.w.scene.objects ?? [];
+    if (objects.length >= MAX_OBJECTS) fail('invalid', `at most ${MAX_OBJECTS} objects on a map: take some away first`);
+    const id = `ob${(c.w.scene.objectSeq ?? 0) + 1}`;
+    scene(c, { type: 'object.added', object: { id, kind: 'light', pos, name, brightFt, dimFt, lit: true } });
+  },
+
+  'object.remove'(c, i) {
+    gmOnly(c);
+    const o = (c.w.scene.objects ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such object');
+    scene(c, { type: 'object.removed', id: o.id });
+  },
+
+  'object.set'(c, i) {
+    const o = (c.w.scene.objects ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such object');
+    const before: { pos?: Cell; lit?: boolean } = {};
+    const after: { pos?: Cell; lit?: boolean } = {};
+    if (i.pos !== undefined) {
+      gmOnly(c);
+      const pos = cellIn(board(c).map, i.pos);
+      if (pos.x !== o.pos.x || pos.y !== o.pos.y) [before.pos, after.pos] = [o.pos, pos];
+    }
+    if (i.lit !== undefined) {
+      if (typeof i.lit !== 'boolean') fail('invalid', 'lit is true or false');
+      if (i.lit !== o.lit) [before.lit, after.lit] = [o.lit, i.lit];
+    }
+    if (!Object.keys(after).length)
+      fail(
+        'invalid',
+        i.lit !== undefined ? (o.lit ? `the ${o.name.toLowerCase()} is already lit` : `the ${o.name.toLowerCase()} is already out`) : 'nothing to change',
+      );
+    scene(c, { type: 'object.set', id: o.id, before, after });
   },
 
   'scene.door'(c, i) {

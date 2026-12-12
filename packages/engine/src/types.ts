@@ -490,6 +490,35 @@ export interface FogState {
   revealed: string | null;
 }
 
+/**
+ * Something placed on the map that is part of the scene, not a creature: so
+ * far, a light (a brazier, a torch in a sconce). The GM places, moves and
+ * removes them; anyone may light or douse a light.
+ */
+export interface MapLight {
+  id: string;
+  kind: 'light';
+  pos: Cell;
+  name: string;
+  /** Bright light out to this, dim for `dimFt` beyond. */
+  brightFt: number;
+  dimFt: number;
+  lit: boolean;
+}
+export type MapObject = MapLight;
+/** At most this many objects on one map. */
+export const MAX_OBJECTS = 200;
+/** Lights the GM can place, by what they are. */
+export const PLACED_LIGHTS: { name: string; brightFt: number; dimFt: number }[] = [
+  { name: 'Candle', brightFt: 5, dimFt: 5 },
+  { name: 'Torch', brightFt: 20, dimFt: 20 },
+  { name: 'Lantern', brightFt: 30, dimFt: 30 },
+  { name: 'Brazier', brightFt: 15, dimFt: 15 },
+  { name: 'Campfire', brightFt: 20, dimFt: 20 },
+  { name: 'Glowing crystal', brightFt: 0, dimFt: 15 },
+  { name: 'Light (cantrip)', brightFt: 20, dimFt: 20 },
+];
+
 /** The colours a shape on the map may take. */
 export const SHAPE_COLORS = ['#d64545', '#e0a030', '#3f8f4f', '#3a6fc4', '#8a55c0', '#222222', '#f2efe6'] as const;
 /** At most this many shapes on one map. */
@@ -553,6 +582,10 @@ export interface SceneState {
   shapes?: MapShape[];
   /** The last shape number handed out (ids are sh1, sh2, …). */
   shapeSeq?: number;
+  /** Objects placed on the map (lights). */
+  objects?: MapObject[];
+  /** The last object number handed out (ids are ob1, ob2, …). */
+  objectSeq?: number;
   mode: 'free' | 'combat';
   tokens: Record<string, Token>;
   /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
@@ -613,6 +646,8 @@ export interface Board {
   creatures: Record<string, Creature>;
   /** The scene's heights (SceneState.heights): ladders cost extra movement. Missing or null: flat. */
   heights?: string | null;
+  /** Objects on the map (placed lights). */
+  objects?: MapObject[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -660,6 +695,12 @@ export type SceneIntent =
   | { type: 'shape.add'; kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number; color: string }
   /** Takes a shape away (whoever drew it, or the GM). */
   | { type: 'shape.remove'; id: string }
+  /** Places a light on the map (GM). */
+  | { type: 'object.add'; kind: 'light'; pos: Cell; name: string; brightFt: number; dimFt: number }
+  /** Takes an object off the map (GM). */
+  | { type: 'object.remove'; id: string }
+  /** Moves an object (GM), or lights or douses a light (anyone). */
+  | { type: 'object.set'; id: string; pos?: Cell; lit?: boolean }
   /** The GM: fog of war on or off (what was revealed is kept either way). */
   | { type: 'fog.set'; on: boolean }
   /** The GM: party moves stop revealing (paused) or start again, revealing what the party sees from where it stands. */
@@ -836,6 +877,9 @@ export type SceneEvent =
   | { type: 'scene.doorSet'; door: string; open: boolean }
   | { type: 'shape.added'; shape: MapShape }
   | { type: 'shape.removed'; id: string }
+  | { type: 'object.added'; object: MapObject }
+  | { type: 'object.removed'; id: string }
+  | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }
   | { type: 'fog.paused'; paused: boolean }
   | { type: 'fog.reset' }
