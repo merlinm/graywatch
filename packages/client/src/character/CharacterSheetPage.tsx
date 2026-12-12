@@ -319,18 +319,15 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             </div>
             <figcaption>Speed</figcaption>
           </figure>
-          <figure className="cs-medal-wrap">
+          <figure
+            className="cs-medal-wrap"
+            title={sheet.darkvisionFt ? `Sees in dim light within ${sheet.darkvisionFt} ft as if bright, and in darkness as if dim` : 'No darkvision'}
+          >
             <div className="cs-medal">
-              <b>{fmt(sheet.profBonus)}</b>
+              <b>{sheet.darkvisionFt || '—'}</b>
+              {sheet.darkvisionFt > 0 && <small>feet</small>}
             </div>
-            <figcaption>Proficiency</figcaption>
-          </figure>
-          <figure className="cs-medal-wrap" title={`${live ? live.hitDice : sheet.level} of ${sheet.level} hit dice left (d${sheet.hitDie})`}>
-            <div className="cs-medal">
-              <b>{live ? live.hitDice : sheet.level}</b>
-              <small>d{sheet.hitDie}</small>
-            </div>
-            <figcaption>Hit dice</figcaption>
+            <figcaption>Darkvision</figcaption>
           </figure>
           <figure className="cs-medal-wrap" title="10 + Perception: what you notice without rolling">
             <div className="cs-medal">
@@ -371,6 +368,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           </Sub>
           <Sub title="Proficiencies" className="cs-sp-prof">
             <dl className="cs-profs">
+              <dt>Bonus</dt>
+              <dd>{fmt(sheet.profBonus)}</dd>
               <dt>Armor</dt>
               <dd className="cap">{sheet.armorProf.join(', ') || 'none'}</dd>
               <dt>Weapons</dt>

@@ -640,7 +640,8 @@ Settled with the project owner (2026-12-11); colours come later.
   sheet", in a new tab). For the character's owner; a draft has no sheet.
 - **Fitted to the screen**: a banner (name, lineage, class, background,
   alignment; medallions for hit points with a ring, AC, initiative, speed,
-  proficiency, hit dice, passive Perception) over six parchment panels:
+  darkvision, passive Perception; the proficiency bonus is listed under
+  Proficiencies, hit dice are spent from Short rest) over six parchment panels:
   abilities, skills and proficiencies; actions (attacks, the standard
   actions, bonus actions, reactions, features with uses); spells (ability,
   save DC, attack bonus, slots, spells by level); features and feats;
