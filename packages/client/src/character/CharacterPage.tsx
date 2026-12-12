@@ -31,7 +31,8 @@ import {
   type LevelHp,
 } from '@graywatch/engine';
 import { ClassCallout, SubclassCallout } from './ClassGuide';
-import { Emblem } from './Emblem';
+import { Emblem, emblemGlow } from './Emblem';
+import { Crumbs, SubTabs, TileGrid, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
@@ -150,30 +151,35 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     else await reload();
   };
 
-  const sections: [string, string, number | null][] = [
-    ['name', 'Name', build.details.name.trim() ? 0 : 1],
-    ['race', 'Race', build.race ? (race?.subraces.length && !build.subrace ? 1 : 0) : 1],
-    ['class', 'Class', build.classId ? 0 : 1],
-    ['abilities', 'Ability scores', (build.abilities ? 0 : 1) + derived.pending.filter((p) => p.kind === 'ability').length],
-    ['background', 'Background', build.background ? 0 : 1],
-    [
-      'choices',
-      'Choices',
-      derived.pending.filter(
-        (p) => p.kind !== 'ability' && !isEquipment(p.id) && ['race/', 'subrace/', 'class/', 'background/'].some((x) => p.id.startsWith(x)),
-      ).length,
-    ],
-    ['details', 'Story', 0],
+  const choiceList = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c.id));
+  const groups = choiceGroups(choiceList, derived.pending);
+  const [tab, setTab] = useState('race');
+  const [subTab, setSubTab] = useState<string | null>(null);
+  const sub = groups.find((g) => g.id === subTab) ?? groups[0];
+
+  const crumbs: Crumb[] = [
+    { id: 'race', label: 'Race', left: build.race ? (race?.subraces.length && !build.subrace ? 1 : 0) : 1 },
+    { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
+    { id: 'abilities', label: 'Abilities', left: (build.abilities ? 0 : 1) + derived.pending.filter((p) => p.kind === 'ability').length },
+    { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
+    { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
+    { id: 'story', label: 'Name & story', left: build.details.name.trim() ? 0 : 1 },
+    { id: 'finish', label: 'Finish', left: null },
   ];
+  const at = crumbs.findIndex((c) => c.id === tab);
+  const go = (id: string) => {
+    setTab(id);
+    document.getElementById('editor-tab')?.scrollTo({ top: 0 });
+  };
 
   return (
-    <div className="page wide editor">
+    <div className="page wide editor fitted">
       <div className="editor-head">
         <Portrait
           characterId={view.characterId}
           art={view.state.portrait}
           name={build.details.name.trim() || 'New character'}
-          size={64}
+          size={48}
           submit={async (i) => {
             const e = await submit(i);
             await reload();
@@ -185,110 +191,154 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
           {saved === 'saved' ? 'Draft saved' : saved === 'saving' ? 'Saving…' : 'Unsaved changes'}
         </span>
       </div>
-      <nav className="steps" aria-label="Sections">
-        {sections.map(([id, text, left]) => (
-          <a
-            key={id}
-            href={`#/character/${view.characterId}`}
-            onClick={(e) => (e.preventDefault(), document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth' }))}
-          >
-            <span className={left ? 'dot open' : 'dot done'} aria-hidden>
-              {left ? left : '✓'}
-            </span>
-            {text}
-          </a>
-        ))}
-      </nav>
+      <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" />
       <div className="editor-grid">
-        <div className="editor-main">
-          <Section id="name" title="Name">
-            <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
-          </Section>
-
-          <Section id="race" title="Race">
-            <OptionGrid
-              options={SRD_CONTENT.races.map((r) => ({ id: r.id, label: r.name, note: `${r.speedFt} ft, ${r.size}` }))}
-              value={build.race}
-              onPick={(id) =>
-                change((b) => ({
-                  ...dropChoices(b, 'race/', 'subrace/'),
-                  race: id,
-                  subrace:
-                    SRD_CONTENT.races.find((r) => r.id === id)?.subraces.length === 1 ? SRD_CONTENT.races.find((r) => r.id === id)!.subraces[0]!.id : null,
-                }))
-              }
-            />
-            {race && race.subraces.length > 0 && (
+        <div className="editor-pane">
+          <section className="editor-section tab-panel" id="editor-tab" role="tabpanel" aria-labelledby={`crumb-${tab}`}>
+            {tab === 'race' && (
               <>
-                <h4>Subrace</h4>
-                <OptionGrid
-                  options={race.subraces.map((s) => ({ id: s.id, label: s.name }))}
-                  value={build.subrace}
-                  onPick={(id) => change((b) => ({ ...dropChoices(b, 'subrace/'), subrace: id }))}
+                <h3>Choose your race</h3>
+                <TileGrid
+                  label="Race"
+                  tiles={SRD_CONTENT.races.map((r) => ({ id: r.id, label: r.name, note: `${r.speedFt} ft · ${r.size}` }))}
+                  value={build.race}
+                  onPick={(id) =>
+                    change((b) => ({
+                      ...dropChoices(b, 'race/', 'subrace/'),
+                      race: id,
+                      subrace:
+                        SRD_CONTENT.races.find((r) => r.id === id)?.subraces.length === 1 ? SRD_CONTENT.races.find((r) => r.id === id)!.subraces[0]!.id : null,
+                    }))
+                  }
+                />
+                {race && race.subraces.length > 1 && (
+                  <>
+                    <h4>Subrace</h4>
+                    <TileGrid
+                      label="Subrace"
+                      size="small"
+                      tiles={race.subraces.map((x) => ({ id: x.id, label: x.name }))}
+                      value={build.subrace}
+                      onPick={(id) => change((b) => ({ ...dropChoices(b, 'subrace/'), subrace: id }))}
+                    />
+                  </>
+                )}
+                {race && (
+                  <div className="class-callout">
+                    <div className="callout-head">
+                      <b>{race.name}</b>
+                      {race.subraces.find((x) => x.id === build.subrace) && race.subraces.length > 1 && (
+                        <span className="muted"> {race.subraces.find((x) => x.id === build.subrace)!.name}</span>
+                      )}
+                    </div>
+                    <Traits grants={[race.grants, race.subraces.find((x) => x.id === build.subrace)?.grants]} />
+                  </div>
+                )}
+              </>
+            )}
+
+            {tab === 'class' && (
+              <>
+                <h3>Choose your class</h3>
+                <TileGrid
+                  label="Class"
+                  tiles={SRD_CONTENT.classes.map((c) => ({
+                    id: c.id,
+                    label: c.name,
+                    note: classIntro(c.id)?.tagline,
+                    icon: <Emblem classId={c.id} size={64} />,
+                    glow: emblemGlow(c.id),
+                  }))}
+                  value={build.classId}
+                  onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
+                  onPreview={setClassPreview}
+                />
+                {(() => {
+                  /* Hovering a class shows it; otherwise the one picked. */
+                  const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
+                  return shown ? <ClassCallout cls={shown} preview={shown !== cls} /> : <p className="muted small">Point at a class to read about it.</p>;
+                })()}
+                {cls && <p className="muted small">Levels 1 to {maxClassLevel(cls)} are available so far.</p>}
+              </>
+            )}
+
+            {tab === 'abilities' && (
+              <>
+                <h3>Ability scores</h3>
+                <PointBuy
+                  build={build}
+                  sheetAbilities={derived.sheet.abilities}
+                  choices={derived.choices.filter((c) => c.kind === 'ability')}
+                  change={change}
                 />
               </>
             )}
-            {race && <Traits grants={[race.grants, race.subraces.find((s) => s.id === build.subrace)?.grants]} />}
-          </Section>
 
-          <Section id="class" title="Class">
-            <OptionGrid
-              options={SRD_CONTENT.classes.map((c) => ({
-                id: c.id,
-                label: c.name,
-                note: classIntro(c.id)?.tagline ?? `d${c.hitDie} hit die`,
-                icon: <Emblem classId={c.id} size={40} />,
-              }))}
-              value={build.classId}
-              onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
-              onPreview={setClassPreview}
-            />
-            {(() => {
-              /* Hovering a class shows it; otherwise the one picked. */
-              const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
-              return shown ? <ClassCallout cls={shown} preview={shown !== cls} /> : <p className="muted small">Point at a class to read about it.</p>;
-            })()}
-            {cls && <p className="muted small">Levels 1 to {maxClassLevel(cls)} are available so far.</p>}
-          </Section>
+            {tab === 'background' && (
+              <>
+                <h3>Background</h3>
+                <TileGrid
+                  label="Background"
+                  tiles={BACKGROUNDS.map((b) => ({ id: b.id, label: b.name }))}
+                  value={build.background}
+                  onPick={(id) => change((b) => ({ ...dropChoices(b, 'background/'), background: id }))}
+                />
+                <p className="muted small">The SRD has one background. Anything else about where your character comes from goes in the backstory.</p>
+              </>
+            )}
 
-          <Section id="abilities" title="Ability scores">
-            <PointBuy build={build} sheetAbilities={derived.sheet.abilities} choices={derived.choices.filter((c) => c.kind === 'ability')} change={change} />
-          </Section>
+            {tab === 'choices' && (
+              <>
+                <h3>Choices</h3>
+                {groups.length === 0 ? (
+                  <p className="muted">Pick a race, class and background first; their choices appear here.</p>
+                ) : (
+                  <>
+                    <SubTabs tabs={groups} current={sub!.id} onGo={setSubTab} />
+                    {/* Ability score choices (a half-elf's +1s) sit in the point buy table; starting equipment is filled in. */}
+                    <ChoiceList
+                      choices={choiceList.filter((c) => groupOf(c) === sub!.id)}
+                      build={build}
+                      sheet={derived.sheet}
+                      errors={derived.errors}
+                      change={change}
+                    />
+                  </>
+                )}
+              </>
+            )}
 
-          <Section id="background" title="Background">
-            <OptionGrid
-              options={BACKGROUNDS.map((b) => ({ id: b.id, label: b.name }))}
-              value={build.background}
-              onPick={(id) => change((b) => ({ ...dropChoices(b, 'background/'), background: id }))}
-            />
-            <p className="muted small">The SRD has one background. Anything else about where your character comes from goes in the backstory.</p>
-          </Section>
+            {tab === 'story' && (
+              <>
+                <h3>Name & story</h3>
+                <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
+                <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
+              </>
+            )}
 
-          <Section id="choices" title="Choices">
-            {derived.choices.length === 0 && <p className="muted">Pick a race, class and background first; their choices appear here.</p>}
-            {/* Ability score choices (a half-elf's +1s) sit in the point buy table instead. */}
-            {/* Starting equipment is filled in; the sheet's inventory changes it later. */}
-            <ChoiceList
-              choices={derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c.id))}
-              build={build}
-              sheet={derived.sheet}
-              errors={derived.errors}
-              change={change}
-            />
-          </Section>
-
-          <Section id="details" title="Story">
-            <p className="muted small">Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.</p>
-            <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
-          </Section>
-
-          <div className="finish">
-            <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
-            {error && <p className="error">{error}</p>}
-            <button className="primary" disabled={!derived.complete || saved === 'saving'} onClick={finish}>
-              Finish character
+            {tab === 'finish' && (
+              <div className="finish">
+                <h3>Finish</h3>
+                <p className="muted small">Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.</p>
+                <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
+                {error && <p className="error">{error}</p>}
+                <button className="primary big" disabled={!derived.complete || saved === 'saving'} onClick={finish}>
+                  Finish character
+                </button>
+                {!derived.complete && <span className="muted"> Finish opens once nothing is left to choose.</span>}
+              </div>
+            )}
+          </section>
+          <div className="pane-foot">
+            <button disabled={at <= 0} onClick={() => go(crumbs[at - 1]!.id)}>
+              ‹ {crumbs[at - 1]?.label ?? 'Back'}
             </button>
-            {!derived.complete && <span className="muted"> Finish opens once nothing is left to choose.</span>}
+            {error && tab !== 'finish' && <span className="error small">{error}</span>}
+            {at < crumbs.length - 1 && (
+              <button className="primary" onClick={() => go(crumbs[at + 1]!.id)}>
+                {crumbs[at + 1]!.label} ›
+              </button>
+            )}
           </div>
         </div>
         <aside className="editor-sheet">
@@ -354,14 +404,22 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
       </div>
     ) : null;
 
+  const [tab, setTab] = useState(s.levelsGranted > 0 ? 'level' : 'story');
+  const crumbs: Crumb[] = [
+    { id: 'level', label: `Level ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
+    { id: 'story', label: 'Name & story', left: edited ? 1 : null },
+    { id: 'campaign', label: 'Campaign', left: null },
+    { id: 'history', label: 'Levels taken', left: null },
+  ];
+
   return (
-    <div className="page wide editor">
+    <div className="page wide editor fitted">
       <div className="editor-head">
         <Portrait
           characterId={view.characterId}
           art={view.state.portrait}
           name={sheet.name}
-          size={64}
+          size={48}
           submit={async (i) => {
             const e = await submit(i);
             await reload();
@@ -376,161 +434,169 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
           Open character sheet
         </a>
       </div>
-      {error && <p className="error">{error}</p>}
+      <Crumbs crumbs={crumbs} current={tab} onGo={setTab} label="Sections" />
       <div className="editor-grid">
-        <div className="editor-main">
-          <Section id="name" title="Name">
-            <NameField value={details.name} onChange={(name) => setDetails((x) => ({ ...x, name }))} />
-            <SaveDetails />
-          </Section>
-
-          <Section id="level" title={`Level ${sheet.level}`}>
-            {!cls ? null : !levelling ? (
+        <div className="editor-pane">
+          <section className="editor-section tab-panel" id="editor-tab" role="tabpanel" aria-labelledby={`crumb-${tab}`}>
+            {error && <p className="error">{error}</p>}
+            {tab === 'level' && (
               <>
-                {view.campaign && s.levelsGranted > 0 && <p>Your GM has granted {s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.</p>}
-                <div className="row-actions">
-                  {canLevel ? (
-                    <button className="primary" disabled={busy} onClick={() => setLevelling(true)}>
-                      Level up to {next}
-                    </button>
-                  ) : (
-                    <span className="muted">
-                      {cls.name} level {next} is not available yet.
-                    </span>
-                  )}
-                  {s.levels.length > 1 && (
-                    <button
-                      disabled={busy}
-                      title="Takes back the last level: its hit points, hit die and choices"
-                      onClick={() =>
-                        window.confirm(`Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`) &&
-                        void run({ type: 'character.levelDown' })
-                      }
-                    >
-                      Level down to {s.levels.length - 1}
-                    </button>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="levelup">
-                <h4>Hit points</h4>
-                <div className="radio-row" role="radiogroup" aria-label="Hit points">
-                  <label>
-                    <input type="radio" checked={hp === 'average'} onChange={() => setHp('average')} /> Take the average ({average})
-                  </label>
-                  <label>
-                    <input type="radio" checked={hp === 'roll'} onChange={() => setHp('roll')} /> Roll a d{cls.hitDie} (the server rolls, once)
-                  </label>
-                  <label>
-                    <input type="radio" checked={hp === 'entered'} onChange={() => setHp('entered')} /> I rolled
-                    <input
-                      type="number"
-                      min={1}
-                      max={cls.hitDie}
-                      value={entered}
-                      aria-label="Your roll"
-                      onFocus={() => setHp('entered')}
-                      onChange={(e) => setEntered(e.target.value)}
-                      className="tiny"
+                <h3>Level {sheet.level}</h3>
+                {!cls ? null : !levelling ? (
+                  <>
+                    {view.campaign && s.levelsGranted > 0 && <p>Your GM has granted {s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.</p>}
+                    <div className="row-actions">
+                      {canLevel ? (
+                        <button className="primary" disabled={busy} onClick={() => setLevelling(true)}>
+                          Level up to {next}
+                        </button>
+                      ) : (
+                        <span className="muted">
+                          {cls.name} level {next} is not available yet.
+                        </span>
+                      )}
+                      {s.levels.length > 1 && (
+                        <button
+                          disabled={busy}
+                          title="Takes back the last level: its hit points, hit die and choices"
+                          onClick={() =>
+                            window.confirm(`Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`) &&
+                            void run({ type: 'character.levelDown' })
+                          }
+                        >
+                          Level down to {s.levels.length - 1}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="levelup">
+                    <h4>Hit points</h4>
+                    <div className="radio-row" role="radiogroup" aria-label="Hit points">
+                      <label>
+                        <input type="radio" checked={hp === 'average'} onChange={() => setHp('average')} /> Take the average ({average})
+                      </label>
+                      <label>
+                        <input type="radio" checked={hp === 'roll'} onChange={() => setHp('roll')} /> Roll a d{cls.hitDie} (the server rolls, once)
+                      </label>
+                      <label>
+                        <input type="radio" checked={hp === 'entered'} onChange={() => setHp('entered')} /> I rolled
+                        <input
+                          type="number"
+                          min={1}
+                          max={cls.hitDie}
+                          value={entered}
+                          aria-label="Your roll"
+                          onFocus={() => setHp('entered')}
+                          onChange={(e) => setEntered(e.target.value)}
+                          className="tiny"
+                        />
+                      </label>
+                    </div>
+                    <p className="muted small">Plus your Constitution modifier ({fmt(sheet.mods.con)}) and any per-level bonus.</p>
+                    {newChoices.length > 0 && <h4>New choices</h4>}
+                    <ChoiceList
+                      choices={newChoices}
+                      build={levelBuild}
+                      sheet={preview!.sheet}
+                      errors={preview!.errors}
+                      change={(f) => {
+                        const b = f(structuredClone(levelBuild));
+                        setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => k.startsWith(levelChoicePrefix(next)))));
+                      }}
                     />
-                  </label>
-                </div>
-                <p className="muted small">Plus your Constitution modifier ({fmt(sheet.mods.con)}) and any per-level bonus.</p>
-                {newChoices.length > 0 && <h4>New choices</h4>}
-                <ChoiceList
-                  choices={newChoices}
-                  build={levelBuild}
-                  sheet={preview!.sheet}
-                  errors={preview!.errors}
-                  change={(f) => {
-                    const b = f(structuredClone(levelBuild));
-                    setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => k.startsWith(levelChoicePrefix(next)))));
-                  }}
-                />
-                {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
-                <div className="row-actions">
-                  <button
-                    className="primary"
-                    disabled={busy || !preview?.complete || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= cls.hitDie))}
-                    onClick={() =>
-                      run({ type: 'character.levelUp', choices: levelChoices, hp: hpIntent }, () => {
-                        setLevelling(false);
-                        setLevelChoices({});
-                      })
-                    }
-                  >
-                    Become level {next}
-                  </button>
-                  <button className="link" onClick={() => (setLevelling(false), setLevelChoices({}))}>
-                    cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </Section>
-
-          <Section id="campaign" title="Campaign">
-            {view.campaign ? (
-              <>
-                <p>
-                  {view.campaign.status === 'pending' ? 'Waiting for the GM to approve it in ' : 'Playing in '}
-                  <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>.
-                </p>
-                {view.campaign.warnings.length > 0 && (
-                  <div className="warnings">
-                    <b>Outside the campaign's rules</b> (the GM decides):
-                    <ul>
-                      {view.campaign.warnings.map((w) => (
-                        <li key={w}>{w}</li>
-                      ))}
-                    </ul>
+                    {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
+                    <div className="row-actions">
+                      <button
+                        className="primary"
+                        disabled={busy || !preview?.complete || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= cls.hitDie))}
+                        onClick={() =>
+                          run({ type: 'character.levelUp', choices: levelChoices, hp: hpIntent }, () => {
+                            setLevelling(false);
+                            setLevelChoices({});
+                          })
+                        }
+                      >
+                        Become level {next}
+                      </button>
+                      <button className="link" onClick={() => (setLevelling(false), setLevelChoices({}))}>
+                        cancel
+                      </button>
+                    </div>
                   </div>
                 )}
-                <button
-                  disabled={busy || !!s.sceneId}
-                  title={s.sceneId ? 'The GM must take it off the scene first' : undefined}
-                  onClick={() => run({ type: 'character.detach' })}
-                >
-                  Leave the campaign
-                </button>
               </>
-            ) : joinable.length ? (
-              <div className="row-actions">
-                <select aria-label="Campaign to join" value={joinId} onChange={(e) => setJoinId(e.target.value)}>
-                  <option value="">Choose a campaign…</option>
-                  {joinable.map((c) => (
-                    <option key={c.campaignId} value={c.campaignId}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <button className="primary" disabled={!joinId || busy} onClick={() => run({ type: 'character.attach', campaignId: joinId })}>
-                  Ask to join
-                </button>
-              </div>
-            ) : (
-              <p className="muted">Not in a campaign. Open an invite link from a GM to join one.</p>
             )}
-          </Section>
-
-          <Section id="details" title="Story">
-            <DetailsFields details={details} onChange={(d) => setDetails((x) => ({ ...x, ...d }))} />
-            <SaveDetails />
-          </Section>
-
-          <Section id="levels" title="Levels taken">
-            <ol className="plain levels">
-              {s.levels.map((l, i) => (
-                <li key={i}>
-                  Level {i + 1}: {nameOf(l.classId)},{' '}
-                  {i === 0
-                    ? 'maximum hit points'
-                    : `${l.hp} hit points (${l.hpMethod === 'average' ? 'average' : l.hpMethod === 'rolled' ? 'rolled' : 'entered'})`}
-                </li>
-              ))}
-            </ol>
-          </Section>
+            {tab === 'story' && (
+              <>
+                <h3>Name & story</h3>
+                <NameField value={details.name} onChange={(name) => setDetails((x) => ({ ...x, name }))} />
+                <DetailsFields details={details} onChange={(d) => setDetails((x) => ({ ...x, ...d }))} />
+                <SaveDetails />
+              </>
+            )}
+            {tab === 'campaign' && (
+              <>
+                <h3>Campaign</h3>
+                {view.campaign ? (
+                  <>
+                    <p>
+                      {view.campaign.status === 'pending' ? 'Waiting for the GM to approve it in ' : 'Playing in '}
+                      <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>.
+                    </p>
+                    {view.campaign.warnings.length > 0 && (
+                      <div className="warnings">
+                        <b>Outside the campaign's rules</b> (the GM decides):
+                        <ul>
+                          {view.campaign.warnings.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    <button
+                      disabled={busy || !!s.sceneId}
+                      title={s.sceneId ? 'The GM must take it off the scene first' : undefined}
+                      onClick={() => run({ type: 'character.detach' })}
+                    >
+                      Leave the campaign
+                    </button>
+                  </>
+                ) : joinable.length ? (
+                  <div className="row-actions">
+                    <select aria-label="Campaign to join" value={joinId} onChange={(e) => setJoinId(e.target.value)}>
+                      <option value="">Choose a campaign…</option>
+                      {joinable.map((c) => (
+                        <option key={c.campaignId} value={c.campaignId}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button className="primary" disabled={!joinId || busy} onClick={() => run({ type: 'character.attach', campaignId: joinId })}>
+                      Ask to join
+                    </button>
+                  </div>
+                ) : (
+                  <p className="muted">Not in a campaign. Open an invite link from a GM to join one.</p>
+                )}
+              </>
+            )}
+            {tab === 'history' && (
+              <>
+                <h3>Levels taken</h3>
+                <ol className="plain levels">
+                  {s.levels.map((l, i) => (
+                    <li key={i}>
+                      Level {i + 1}: {nameOf(l.classId)},{' '}
+                      {i === 0
+                        ? 'maximum hit points'
+                        : `${l.hp} hit points (${l.hpMethod === 'average' ? 'average' : l.hpMethod === 'rolled' ? 'rolled' : 'entered'})`}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </section>
         </div>
         <aside className="editor-sheet">
           {preview ? <SheetPreview sheet={preview.sheet} caption={`Preview at level ${next}`} /> : <SheetPreview sheet={edited ? editPreview.sheet : sheet} />}
@@ -541,49 +607,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
 }
 
 /* ---------------------------------------------------------------- pieces */
-
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={`sec-${id}`} className="card editor-section" aria-labelledby={`h-${id}`}>
-      <h3 id={`h-${id}`}>{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function OptionGrid({
-  options,
-  value,
-  onPick,
-  onPreview,
-}: {
-  options: { id: string; label: string; note?: string; icon?: React.ReactNode }[];
-  value: string | null;
-  onPick: (id: string) => void;
-  /** The option pointed at or focused, and null when none is. */
-  onPreview?: (id: string | null) => void;
-}) {
-  return (
-    <div className="option-grid" role="radiogroup" onMouseLeave={() => onPreview?.(null)}>
-      {options.map((o) => (
-        <button
-          key={o.id}
-          role="radio"
-          aria-checked={value === o.id}
-          className={`${value === o.id ? 'on' : ''} ${o.icon ? 'with-emblem' : ''}`}
-          onClick={() => (onPick(o.id), onPreview?.(null))}
-          onMouseEnter={() => onPreview?.(o.id)}
-          onFocus={() => onPreview?.(o.id)}
-          onBlur={() => onPreview?.(null)}
-        >
-          {o.icon}
-          <span>{o.label}</span>
-          {o.note && <small>{o.note}</small>}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Traits({
   grants,
@@ -774,6 +797,19 @@ const SOURCE: [string, string][] = [
 const sourceOf = (id: string) =>
   id.startsWith('class@') ? `Class level ${id.slice(6, id.indexOf('/'))}` : (SOURCE.find(([p]) => id.startsWith(p))?.[1] ?? 'Other');
 
+/** The Choices tab's sub-tab a choice sits in: where it comes from, with spells apart. */
+const groupOf = (c: ChoicePoint) => (c.kind === 'cantrip' || c.kind === 'spell' ? 'Spells' : sourceOf(c.id));
+function choiceGroups(choices: ChoicePoint[], pending: { id: string }[]): Crumb[] {
+  const ids: string[] = [];
+  for (const c of choices) if (!ids.includes(groupOf(c))) ids.push(groupOf(c));
+  ids.sort((a, b) => Number(a === 'Spells') - Number(b === 'Spells'));
+  return ids.map((id) => ({
+    id,
+    label: id,
+    left: choices.filter((c) => groupOf(c) === id).filter((c) => pending.some((p) => p.id === c.id)).length,
+  }));
+}
+
 /** For a spell pick: its level and school, and whether the engine plays it on the map. */
 const spellNote = (c: ChoicePoint, id: string) => {
   if (c.kind !== 'cantrip' && c.kind !== 'spell') return undefined;
@@ -859,6 +895,21 @@ function ChoiceList({
                   );
                 })}
               </div>
+            ) : c.subclass && cls ? (
+              <TileGrid
+                label={c.label}
+                tiles={c.options.map((o) => ({
+                  id: o.id,
+                  label: o.label,
+                  note: o.note,
+                  tag: o.source === 'original' ? 'Graywatch original' : undefined,
+                  icon: <Emblem classId={cls.id} subclassId={o.id} size={56} />,
+                  glow: emblemGlow(cls.id, o.id),
+                }))}
+                value={picked[0]}
+                onPick={(id) => set(c, [id])}
+                onPreview={(id) => setPreview(id ? { choice: c.id, option: id } : null)}
+              />
             ) : (
               <div className={`option-grid ${c.options.length > 12 ? 'dense' : ''}`} role={c.count === 1 ? 'radiogroup' : 'group'} aria-label={c.label}>
                 {c.options.map((o) => {
@@ -869,16 +920,11 @@ function ChoiceList({
                       key={o.id}
                       role={c.count === 1 ? 'radio' : 'checkbox'}
                       aria-checked={on}
-                      className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''} ${c.subclass && cls ? 'with-emblem' : ''}`}
+                      className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''}`}
                       title={clash(o.id)?.message ?? (already ? 'You already have this' : (o.note ?? spellNote(c, o.id)))}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
-                      {...(c.subclass && {
-                        onMouseEnter: () => setPreview({ choice: c.id, option: o.id }),
-                        onFocus: () => setPreview({ choice: c.id, option: o.id }),
-                      })}
                     >
-                      {c.subclass && cls && <Emblem classId={cls.id} subclassId={o.id} size={40} />}
                       <span>
                         {o.label}
                         {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
@@ -911,7 +957,9 @@ function ChoiceList({
 function NameField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
   return (
     <div className="fields name-field">
-      <input aria-label="Name" value={value} maxLength={80} placeholder="What is your character called?" onChange={(e) => onChange(e.target.value)} />
+      <label>
+        Name <input value={value} maxLength={80} placeholder="What is your character called?" onChange={(e) => onChange(e.target.value)} />
+      </label>
     </div>
   );
 }

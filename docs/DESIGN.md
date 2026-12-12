@@ -415,7 +415,13 @@ or other known caster's extra options), and every one plays on the map.
 Subclass skills are a small choice, not a grant, so one already held never
 blocks a level-up.
 
-The class picker explains what it offers. Pointing at a class shows a few
+The character editor fills the window: a breadcrumb of tabs (race, class,
+abilities, background, choices, name and story, finish; for a finished
+character: level, story, campaign, levels taken), the tab and the live sheet
+each scrolling on their own, and Back and Next under the tab. Choices are
+split into sub-tabs by where they come from, spells apart. Race, class,
+background and subclass are picked from game-like tiles (`TileGrid`). Below
+900px wide the editor stacks and scrolls as a page. The class picker explains what it offers. Pointing at a class shows a few
 lines about it (`content/original/intros.json`, our own words, with a
 tagline and its key abilities), its proficiencies and casting, and a table of
 levels from `progression(cls)`: features, the choices that matter (a style,

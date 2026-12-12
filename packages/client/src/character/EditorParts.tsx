@@ -1,0 +1,113 @@
+/*
+ * The character editor's frame: a breadcrumb of tabs across the top, and the
+ * game-like tiles its big picks (race, class, background, subclass) are
+ * made with.
+ */
+
+import type { CSSProperties, ReactNode } from 'react';
+
+export interface Crumb {
+  id: string;
+  label: string;
+  /** How much is left to choose there (0: done; null: nothing to count). */
+  left: number | null;
+}
+
+/** Tabs as a breadcrumb: each step numbered, ticked when done, the current one lit. */
+export function Crumbs({ crumbs, current, onGo, label }: { crumbs: Crumb[]; current: string; onGo: (id: string) => void; label: string }) {
+  return (
+    <nav className="crumbs" aria-label={label}>
+      <ol role="tablist">
+        {crumbs.map((c, i) => (
+          <li key={c.id}>
+            <button
+              role="tab"
+              id={`crumb-${c.id}`}
+              aria-selected={c.id === current}
+              aria-controls={`tab-${c.id}`}
+              className={`crumb ${c.id === current ? 'current' : ''} ${c.left === 0 ? 'done' : c.left ? 'open' : ''}`}
+              onClick={() => onGo(c.id)}
+            >
+              <span className="crumb-mark" aria-hidden>
+                {c.left === 0 ? '✓' : c.left ? c.left : i + 1}
+              </span>
+              {c.label}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** Smaller tabs inside a tab (the Choices tab's sources). */
+export function SubTabs({ tabs, current, onGo }: { tabs: Crumb[]; current: string; onGo: (id: string) => void }) {
+  return (
+    <div className="subtabs" role="tablist">
+      {tabs.map((t) => (
+        <button key={t.id} role="tab" aria-selected={t.id === current} className={t.id === current ? 'current' : ''} onClick={() => onGo(t.id)}>
+          {t.label}
+          {t.left ? <span className="need-badge">{t.left}</span> : t.left === 0 ? <span className="done-badge">✓</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export interface Tile {
+  id: string;
+  label: string;
+  note?: string;
+  icon?: ReactNode;
+  /** The colour it glows in when pointed at or chosen. */
+  glow?: string;
+  tag?: string;
+  disabled?: boolean;
+  title?: string;
+}
+
+/** Big picks as game tiles: lift and glow on hover, a pulsing gilt frame and a ribbon once chosen. */
+export function TileGrid({
+  tiles,
+  value,
+  onPick,
+  onPreview,
+  label,
+  size = 'normal',
+}: {
+  tiles: Tile[];
+  value: string | null | undefined;
+  onPick: (id: string) => void;
+  onPreview?: (id: string | null) => void;
+  label: string;
+  size?: 'normal' | 'small';
+}) {
+  return (
+    <div className={`tile-grid ${size}`} role="radiogroup" aria-label={label} onMouseLeave={() => onPreview?.(null)}>
+      {tiles.map((t) => {
+        const on = value === t.id;
+        return (
+          <button
+            key={t.id}
+            role="radio"
+            aria-checked={on}
+            disabled={t.disabled}
+            title={t.title ?? t.note}
+            className={`tile ${on ? 'chosen' : ''} ${t.icon ? '' : 'plain'}`}
+            style={t.glow ? ({ '--glow': t.glow } as CSSProperties) : undefined}
+            onClick={() => (onPick(t.id), onPreview?.(null))}
+            onMouseEnter={() => onPreview?.(t.id)}
+            onFocus={() => onPreview?.(t.id)}
+            onBlur={() => onPreview?.(null)}
+          >
+            {t.icon && <span className="tile-icon">{t.icon}</span>}
+            <span className="tile-name">{t.label}</span>
+            {t.tag && <span className="tile-tag">{t.tag}</span>}
+            {t.note && <span className="tile-note">{t.note}</span>}
+            {on && <span className="tile-ribbon">Chosen</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

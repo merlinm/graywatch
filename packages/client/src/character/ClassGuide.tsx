@@ -33,7 +33,7 @@ const ORDINAL = [
   '20th',
 ];
 const proficiency = (level: number) => 2 + Math.floor((level - 1) / 4);
-const tidy = (s: string) => s.replace(/-/g, ' ');
+const tidy = (s: string) => s.split(':').pop()!.replace(/-/g, ' ');
 
 export function ClassCallout({ cls, preview }: { cls: ClassDef; preview?: boolean }) {
   const intro = classIntro(cls.id);

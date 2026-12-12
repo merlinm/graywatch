@@ -412,6 +412,9 @@ function look(classId: string, subclassId?: string) {
   return { motif: sub?.motif ?? cls.motif, palette: sub?.palette ?? cls.palette };
 }
 
+/** The emblem's light colour: a tile glows in it. */
+export const emblemGlow = (classId: string, subclassId?: string) => look(classId, subclassId).palette.light;
+
 export function Emblem({ classId, subclassId, size = 48, title }: { classId: string; subclassId?: string; size?: number; title?: string }) {
   const id = useId().replace(/:/g, '');
   const { motif, palette } = look(classId, subclassId);
