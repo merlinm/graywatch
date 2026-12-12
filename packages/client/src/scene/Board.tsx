@@ -13,6 +13,9 @@ import {
   heightAt,
   heightGrid,
   laddersList,
+  RAMP_EW,
+  RAMP_NS,
+  rampAxis,
   type Board as RulesBoard,
   type Cell,
   type Creature,
@@ -275,12 +278,21 @@ export function Board(props: BoardProps) {
         (ticks.moveTo(tx, ty), ticks.lineTo(tx + nx * T, ty + ny * T));
       }
     };
-    /* Edges between neighbouring cells, joined into runs where the step stays the same. */
+    /*
+     * Edges between neighbouring cells, joined into runs where the step stays
+     * the same. A ramp's sides can't be crossed: they draw as ledges, and only
+     * its ends as dashed ramp edges.
+     */
+    const axis = rampAxis(map, hs);
+    const step = (i: number, j: number, across: number) => {
+      const d = rank(hs[i]) - rank(hs[j]);
+      return d && axis[i] !== axis[j] && (axis[i] || axis[j]) !== across ? 2 * Math.sign(d) : d;
+    };
     for (let x = 0; x + 1 < cols; x++) {
       let run = 0;
       let from = 0;
       for (let y = 0; y <= rows; y++) {
-        const d = y < rows ? rank(hs[y * cols + x]) - rank(hs[y * cols + x + 1]) : 0;
+        const d = y < rows ? step(y * cols + x, y * cols + x + 1, RAMP_EW) : 0;
         if (d === run) continue;
         if (run) edge((x + 1) * S, from * S, (x + 1) * S, y * S, Math.sign(run), 0, Math.abs(run) === 2);
         ((run = d), (from = y));
@@ -290,7 +302,7 @@ export function Board(props: BoardProps) {
       let run = 0;
       let from = 0;
       for (let x = 0; x <= cols; x++) {
-        const d = x < cols ? rank(hs[y * cols + x]) - rank(hs[(y + 1) * cols + x]) : 0;
+        const d = x < cols ? step(y * cols + x, (y + 1) * cols + x, RAMP_NS) : 0;
         if (d === run) continue;
         if (run) edge(from * S, (y + 1) * S, x * S, (y + 1) * S, 0, Math.sign(run), Math.abs(run) === 2);
         ((run = d), (from = x));
@@ -572,7 +584,8 @@ export function Board(props: BoardProps) {
       <div className="zoomer" style={{ width: w, height: h, transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}>
         {props.background && <img className="map-picture" src={props.background} alt="" draggable={false} width={w} height={h} />}
         <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
-        <canvas ref={heightCanvas} width={w} height={h} />
+        {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
+        <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
         <canvas ref={gridCanvas} width={w} height={h} />
         <svg ref={svg} width={w} height={h} data-testid="board">
           <defs>

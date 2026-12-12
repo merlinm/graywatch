@@ -763,6 +763,10 @@ Settled with the project owner (2026-12-11); colours come later.
   A **ledge** (high ground beside low) can't be crossed: no step goes
   straight from high to low or back, so moves and paths go by a ramp
   (the ground under a creature's centre decides which side it is on).
+  A **ramp** has a way up: a creature gets on and off only at its ends
+  (its high end from high ground, its low end from low ground), never
+  across its sides, which draw as ledges (`rampAxis`); a diagonal step
+  must work as two straight ones. Ladders have no sides.
   Ramps are ordinary movement, except a **ladder**: a ramp that joins high
   and low ground and is no more than 5 ft wide across the way from one
   to the other (`laddersOf`). Getting onto a ladder costs a flat 10 ft
@@ -770,8 +774,10 @@ Settled with the project owner (2026-12-11); colours come later.
   on it; moving along it and getting off cost nothing more. On a ladder a
   creature is at either height, high or low, so it may end its turn there. Heights show by contour, not colour:
   a ledge (high beside low) is a hard line with hachures falling to the
-  low side, a ramp's edge is dashed, a ladder is drawn as rungs; in the
-  terrain and overlay views and while painting.
+  low side, a ramp's end is dashed, a ladder is drawn as rungs; in the
+  terrain and overlay views and while painting. They follow the terrain
+  colours' opacity (Overlay's slider; a map's picture often draws them
+  already), but show in full while the GM paints heights.
 - **Hidden means hidden.** Players get no sight of a hidden token, its
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).

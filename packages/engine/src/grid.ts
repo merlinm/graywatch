@@ -87,13 +87,19 @@ export interface Ladder {
   eastWest: boolean;
 }
 
-let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: ReadonlySet<number> } | null = null;
+/** A ramp cell's way up: none (not a directed ramp), north–south or east–west. */
+export const RAMP_NONE = 0;
+export const RAMP_NS = 1;
+export const RAMP_EW = 2;
+
+let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: ReadonlySet<number>; axis: Uint8Array } | null = null;
 
 /**
- * Ladders: every ramp (medium ground, joined side to side) that touches
- * both high and low ground and is at most LADDER_FT wide across the way
- * from high to low. Wider ramps, and medium ground that does not join high
- * to low, are ordinary ground.
+ * Ramps and ladders: medium ground, joined side to side, that touches both
+ * high and low ground. One at most LADDER_FT wide across the way from high
+ * to low is a ladder (no sides: on and off from any edge); a wider one is a
+ * directed ramp, entered only at its ends (see rampAxis). Medium ground
+ * that does not join high to low is ordinary ground.
  */
 export function laddersList(map: { width: number; height: number }, heights: string | null | undefined): Ladder[] {
   if (!heights) return [];
@@ -102,6 +108,7 @@ export function laddersList(map: { width: number; height: number }, heights: str
   const med = HEIGHT_CODE.medium;
   const seen = new Uint8Array(cols * rows);
   const list: Ladder[] = [];
+  const axis = new Uint8Array(cols * rows);
   for (let start = 0; start < cols * rows; start++) {
     if (seen[start] || heights[start] !== med) continue;
     /* One ramp: its cells, and the high and low cells beside it. */
@@ -144,8 +151,9 @@ export function laddersList(map: { width: number; height: number }, heights: str
     const northSouth = Math.abs(hy / hn - ly / ln) >= Math.abs(hx / hn - lx / ln);
     const across = northSouth ? x1 - x0 + 1 : y1 - y0 + 1;
     if (across <= LADDER_FT) list.push({ cells: ramp, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, eastWest: !northSouth });
+    else for (const i of ramp) axis[i] = northSouth ? RAMP_NS : RAMP_EW;
   }
-  ladderMemo = { key: heights, w: map.width, h: map.height, list, set: new Set(list.flatMap((l) => l.cells)) };
+  ladderMemo = { key: heights, w: map.width, h: map.height, list, set: new Set(list.flatMap((l) => l.cells)), axis };
   return list;
 }
 
@@ -154,6 +162,12 @@ export function laddersOf(map: { width: number; height: number }, heights: strin
   if (!heights) return new Set();
   laddersList(map, heights);
   return ladderMemo!.set;
+}
+
+/** Each height cell's ramp direction (RAMP_NONE, RAMP_NS, RAMP_EW); ladders and level ground are none. */
+export function rampAxis(map: { width: number; height: number }, heights: string): Uint8Array {
+  laddersList(map, heights);
+  return ladderMemo!.axis;
 }
 
 /** Is the point (in feet) on a ladder? */
@@ -389,14 +403,34 @@ function difficultAt(map: GridMap, p: Cell): boolean {
 }
 
 /**
- * A ledge between two neighbouring points: one on high ground, the other on
- * low. Nobody steps straight down or up one; the way between is a ramp.
+ * Can a step go from one point to its neighbour, as far as heights go? Not
+ * over a ledge (high beside low: the way between is a ramp or a ladder),
+ * and not onto or off a ramp across its sides: a ramp is entered and left
+ * only at its ends, along its way up. Ladders have no sides. A diagonal
+ * step must be possible as two straight ones, one way round or the other.
  */
-function ledgeBetween(board: Board, a: Cell, b: Cell): boolean {
-  if (!board.heights) return false;
+function heightStepOk(board: Board, a: Cell, b: Cell): boolean {
+  if (!board.heights) return true;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (dx && dy) {
+    const c1 = { x: b.x, y: a.y };
+    const c2 = { x: a.x, y: b.y };
+    return (straightStepOk(board, a, c1) && straightStepOk(board, c1, b)) || (straightStepOk(board, a, c2) && straightStepOk(board, c2, b));
+  }
+  return straightStepOk(board, a, b);
+}
+
+function straightStepOk(board: Board, a: Cell, b: Cell): boolean {
   const ha = heightAt(board, a);
   const hb = heightAt(board, b);
-  return (ha === 'high' && hb === 'low') || (ha === 'low' && hb === 'high');
+  if ((ha === 'high' && hb === 'low') || (ha === 'low' && hb === 'high')) return false;
+  const axis = rampAxis(board.map, board.heights!);
+  const ra = axis[heightSquare(board.map, a)]!;
+  const rb = axis[heightSquare(board.map, b)]!;
+  if (ra === rb) return true;
+  const dir = ra || rb;
+  return dir === RAMP_NS ? a.y !== b.y : a.x !== b.x;
 }
 
 /** Why the creature can't stand at `p` mid-move, or null if it can. Allies can be passed; hostiles block. */
@@ -474,7 +508,8 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
       const p = pts[k]!;
       const blocked = blockedAt(board, c, p);
       if (blocked) throw blocked;
-      if (ledgeBetween(board, prev, p)) throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: high and low ground join only by a ramp`);
+      if (!heightStepOk(board, prev, p))
+        throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: heights change only by a ramp, entered at its ends, or a ladder`);
       mults += 1 + extraAt(board, p) + crawl;
       const climb = ladderStep(board, prev, p);
       flat += climb;
@@ -505,7 +540,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
 function clearLine(board: Board, c: Creature, a: Cell, b: Cell): boolean {
   let prev = a;
   return samples(a, b).every((p) => {
-    const ok = !blockedAt(board, c, p) && !ledgeBetween(board, prev, p);
+    const ok = !blockedAt(board, c, p) && heightStepOk(board, prev, p);
     prev = p;
     return ok;
   });
@@ -596,7 +631,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
         const nx = x + dx;
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !passable(nx, ny)) continue;
-        if (ledgeBetween(board, { x, y }, { x: nx, y: ny })) continue;
+        if (!heightStepOk(board, { x, y }, { x: nx, y: ny })) continue;
         const step = (dx && dy ? Math.SQRT2 : 1) * (1 + extraAt(board, { x: nx, y: ny }) + crawl) + ladderStep(board, { x, y }, { x: nx, y: ny });
         const nk = key(nx, ny);
         const nd = d + step;

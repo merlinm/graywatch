@@ -161,7 +161,7 @@ export function MapView({
               <li>
                 <i className="legend-ramp" />
                 <span>
-                  <b>Ramp</b> a dashed edge: ordinary movement between heights, mid-size tokens
+                  <b>Ramp</b> on and off only at its dashed ends; its sides are ledges. Mid-size tokens
                 </span>
               </li>
               {laddersOf(map, heights).size > 0 && (

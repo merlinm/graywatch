@@ -165,6 +165,34 @@ describe('ledges', () => {
   });
 });
 
+describe('ramps', () => {
+  it('are entered and left only at their ends, along the way up; ladders from any side', () => {
+    const t = new Table();
+    t.hero('ana', 7, 2);
+    /* Low ground in the south-east; a ramp 10 ft wide climbing north from it; a ladder square beside. */
+    t.do({ type: 'scene.height', ...box(5, 3, 8, 4), level: 'low' });
+    t.do({ type: 'scene.height', ...box(5, 2, 6, 2), level: 'medium' });
+    t.do({ type: 'scene.height', ...box(8, 2, 8, 2), level: 'medium' });
+    const b = boardOf(t.w);
+    const at = (x: number, y: number) => ({ ...b.creatures.ana!, pos: sq(x, y) });
+    /* Onto the ramp from its side: blocked, from either side. */
+    expect(() => checkPath(b, at(7, 2), [sq(6, 2)])).toThrow(/ramp/);
+    expect(() => checkPath(b, at(4, 2), [sq(5, 2)])).toThrow(/ramp/);
+    /* At its ends: from high ground at the top, and off to low ground at the foot. */
+    expect(checkPath(b, at(5, 1), [sq(5, 2), sq(5, 3)]).costFt).toBe(10);
+    expect(checkPath(b, at(6, 4), [sq(6, 2), sq(6, 1)]).costFt).toBe(15);
+    /* Slanting in across the side is still the side; slanting in at the top end is the end. */
+    expect(() => checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 11 } }, [{ x: 25, y: 10 }])).toThrow(/ramp/);
+    expect(checkPath(b, { ...b.creatures.ana!, pos: { x: 24, y: 9 } }, [{ x: 25, y: 10 }]).costFt).toBe(3); /* a diagonal foot, by rubble: doubled */
+    /* The ladder has no sides: on from the west, off to the south. */
+    expect(checkPath(b, at(7, 2), [sq(8, 2), sq(8, 3)]).costFt).toBe(20);
+    /* Paths keep to the ends. */
+    const route = findPath(b, 'ana', sq(5, 2))!;
+    expect(route.path.every((p) => !(p.y >= 10 && p.y < 15 && p.x === 29))).toBe(true);
+    expect(route.costFt).toBeGreaterThan(10);
+  });
+});
+
 describe('heights from before 1 ft', () => {
   it('replays 5 ft square events and spreads a 5 ft square snapshot to feet', () => {
     const map = { width: 12, height: 7 };
