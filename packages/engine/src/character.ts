@@ -26,6 +26,7 @@ import {
   type Condition,
   type ConditionalDamage,
   type CreatureTraits,
+  type KengoTraits,
   type DamageType,
   type SaveThreat,
   type Spellcasting,
@@ -65,7 +66,8 @@ export interface FeatureData {
   /** Armor class without armor: base + these abilities' modifiers (the best such formula counts). `noShield`: not with a shield either. */
   acFormula?: { base: number; add: Ability[]; noShield?: boolean };
   /** Added to armor class: always, only in armor, or only without it. */
-  acBonus?: { value: number; when?: 'armored' | 'unarmored' };
+  /** `monk-weapon`: no armor, no shield, and a monk weapon at hand (Kengo Guard). */
+  acBonus?: { value: number; when?: 'armored' | 'unarmored' | 'monk-weapon' };
   /** Riders on attacks (weapon attacks and the unarmed strike), each feature its own. */
   weapon?: WeaponRider;
   /** Added to initiative: a number, or an ability's modifier (at least 0). */
@@ -84,6 +86,8 @@ export interface FeatureData {
   /** Temporary hit points on dropping a hostile creature: this ability's modifier plus the character's level (at least 1). */
   tempHpOnKill?: Ability;
   noMagicSleep?: boolean;
+  /** Kengo Disciple's techniques (CreatureTraits.kengo); features at later levels add to them. */
+  kengo?: KengoTraits;
   immune?: DamageType[];
   conditionImmune?: Condition[];
 }
@@ -1160,6 +1164,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   for (const it of build.inventory ?? acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
   const weaponAtHand = (id: string) => !build.equipped?.weapons || build.equipped.weapons.includes(id);
 
+  /* Monk weapons: shortswords, and simple melee weapons that are neither two-handed nor heavy. */
+  const monkWeapon = (w: WeaponDef) =>
+    w.id === 'srd51:weapon:shortsword' ||
+    (w.category === 'simple' && w.kind === 'melee' && !w.properties.includes('two-handed') && !w.properties.includes('heavy'));
+
   /* Armor class */
   const has = (fid: string) => acc.features.some((f) => f.id === fid);
   const attacksPerAction = Math.max(1, ...acc.features.map((f) => (typeof f.data?.attacksPerAction === 'number' ? f.data.attacksPerAction : 1)));
@@ -1217,6 +1226,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   for (const f of acc.features) {
     const b = f.data?.acBonus;
     if (!b || (b.when === 'armored' && !worn) || (b.when === 'unarmored' && worn)) continue;
+    if (b.when === 'monk-weapon' && (worn || shield || !content.weapons.some((w) => inv.has(w.id) && weaponAtHand(w.id) && monkWeapon(w)))) continue;
     acValue += b.value;
     parts.push(`${f.name} ${b.value}`);
   }
@@ -1235,9 +1245,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   /* Attacks. Martial Arts: Dexterity if better, and its die if bigger, for unarmed strikes and monk weapons. */
   const martialDie = acc.features.find((f) => f.id === 'martial-arts')?.data?.die as string | undefined;
   const dieSize = (d: string) => Number(d.split('d')[1] ?? 1);
-  const monkWeapon = (w: WeaponDef) =>
-    w.id === 'srd51:weapon:shortsword' ||
-    (w.category === 'simple' && w.kind === 'melee' && !w.properties.includes('two-handed') && !w.properties.includes('heavy'));
   const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
   const attacks: CharacterSheet['attacks'] = [];
   for (const w of content.weapons.filter((x) => inv.has(x.id) && weaponAtHand(x.id))) {
@@ -1253,7 +1260,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
     if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
       main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
-    attacks.push({ ...main, source: w.id });
+    attacks.push({ ...main, ...(monkWeapon(w) ? { monk: true } : {}), source: w.id });
     if (w.versatile && !shield) {
       const two = weaponAttack(w, who, { twoHanded: true });
       attacks.push({ ...two, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
@@ -1272,6 +1279,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     toHit: (martialDie ? Math.max(mods.str, mods.dex) : mods.str) + prof,
     reachFt: 5,
     damage: [{ dice: martialDie ?? '1', bonus: martialDie ? Math.max(mods.str, mods.dex) : mods.str, type: 'bludgeoning' }],
+    monk: true,
     source: 'basic',
   });
 
@@ -1328,6 +1336,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (d.initiativeAdvantage) traits.initiativeAdvantage = true;
     if (d.potentCantrip) traits.potentCantrip = true;
     if (d.noMagicSleep) traits.noMagicSleep = true;
+    if (d.kengo) traits.kengo = { ...traits.kengo, ...structuredClone(d.kengo) };
     if (typeof d.healBonus === 'number') traits.healBonus = Math.max(traits.healBonus ?? 0, d.healBonus);
     if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + level);
     if (d.spellDamage) {

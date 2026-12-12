@@ -582,11 +582,20 @@ function resolveAttack(
   attackId: string | Attack,
   reaction: boolean,
   spellId?: string,
-  hasted = false,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | null = null,
 ): 'hit' | 'crit' | 'miss' {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
   const t = view(c, targetId);
   const attacker = view(c, attackerId);
+  /* Bracing Shot: a steadied ranged weapon attack hits more surely, and harder. */
+  const brace = attacker.traits?.kengo?.bracingShot;
+  const braced = !spellId && !reaction && !!brace && attacker.turn.braced && ctx.attack.kind === 'ranged';
+  if (braced)
+    ctx.attack = {
+      ...ctx.attack,
+      toHit: ctx.attack.toHit + brace!.toHit,
+      damage: ctx.attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + brace!.damage } : d)),
+    };
   const roll = d20(c, attacker, ctx.mode);
   const bonusDice = rollBonusDice(c, attacker.attackDice);
   const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
@@ -603,7 +612,8 @@ function resolveAttack(
     attackId: ctx.attack.id,
     reaction,
     ...(spellId ? { spellId } : {}),
-    ...(hasted ? { hasted } : {}),
+    ...(how ? { [how]: true } : {}),
+    ...(braced ? { braced } : {}),
     ...(bonusDice.length ? { bonusDice } : {}),
     roll,
     toHit: ctx.attack.toHit,
@@ -966,6 +976,27 @@ function zonesAtTurnStart(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
   if (!x) return;
   for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && inZone(c, z, x)) zoneTouch(c, z, id);
+}
+
+/* ---------------- ki (Kengo Disciple) ---------------- */
+
+const kiLeft = (who: Creature) => (who.kiMax ?? 0) - (who.usesSpent?.ki ?? 0);
+
+function spendKi(c: Ctx, who: Creature, n: number, reason: string) {
+  if (kiLeft(who) < n) fail('no_ki', `${who.name} has no ki points left`);
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'ki', used: (who.usesSpent?.ki ?? 0) + n, reason });
+}
+
+/** Follow-Through: its attacks spent, once a turn, 1 ki for one more attack at a creature it has not attacked this turn. */
+function followThrough(c: Ctx, a: Creature, targetId: string, attackId: string, spent: boolean) {
+  if (!a.traits?.kengo?.followThrough) fail('invalid', `${a.name} has no Follow-Through`);
+  if (!spent || a.turn.attacksMade === 0) fail('invalid', `Follow-Through comes after ${a.name}'s attacks with the Attack action`);
+  if (a.turn.followThrough) fail('no_attacks_left', 'Follow-Through is once a turn');
+  if ((a.turn.targets ?? []).includes(targetId)) fail('invalid', `Follow-Through needs a creature ${a.name} has not attacked this turn`);
+  view(c, targetId);
+  attackContext(board(c), a.id, targetId, attackId);
+  spendKi(c, a, 1, 'Follow-Through');
+  resolveAttack(c, a.id, targetId, attackId, false, undefined, 'followThrough');
 }
 
 /** Where combat stands, as one number that grows turn by turn. */
@@ -2132,11 +2163,53 @@ const HANDLERS: Handlers = {
     if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
     const spent = (a.turn.attacksMade === 0 && a.turn.actionUsed) || a.turn.attacksMade >= a.attacksPerAction;
     /* Haste's extra action: one weapon attack, once the creature's own action is spent. */
+    if (i.followThrough) return followThrough(c, a, i.targetId, i.attackId, spent);
     const hasted = spent && a.hasted && !a.turn.hasteUsed;
     if (!hasted && a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
     if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
     view(c, i.targetId);
-    resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted);
+    resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted ? 'hasted' : null);
+  },
+
+  brace(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'Bracing Shot is for a turn in combat');
+    const a = acting(c, i.creatureId);
+    if (!a.traits?.kengo?.bracingShot) fail('invalid', `${a.name} has no Bracing Shot`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.turn.braced) fail('invalid', `${a.name} is already braced`);
+    if (a.turn.movementUsedFt > 0) fail('invalid', `${a.name} has already moved this turn`);
+    scene(c, { type: 'braced', creatureId: a.id });
+  },
+
+  whirlwind(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'Whirlwind is for a turn in combat');
+    const a = acting(c, i.creatureId);
+    if (!a.traits?.kengo?.whirlwind) fail('invalid', `${a.name} has no Whirlwind`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
+    const attack = a.attacks.find((x) => x.id === i.attackId) ?? fail('unknown_attack', 'no such attack');
+    if (attack.kind !== 'melee' || !attack.monk) fail('invalid', 'Whirlwind takes a melee monk weapon (or an unarmed strike)');
+    /* Every enemy it could attack with it now: within reach, and seen or not, as an attack would allow. */
+    const targets = c.w.scene.tokenOrder.filter((id) => {
+      if (id === a.id) return false;
+      const t = creatureOf(c.w, id);
+      if (!t || !isAlive(t) || t.death.dead || !isHostile(a, t)) return false;
+      try {
+        attackContext(board(c), a.id, id, attack.id);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (!targets.length) fail('out_of_reach', `no enemy is within ${a.name}'s reach`);
+    spendKi(c, a, 1, 'Whirlwind');
+    scene(c, { type: 'whirlwind.started', creatureId: a.id, attackId: attack.id, targets });
+    for (const id of targets)
+      for (let k = 0; k < 2; k++) {
+        const t = creatureOf(c.w, id);
+        if (!t || !isAlive(t) || t.death.dead) break;
+        resolveAttack(c, a.id, id, attack.id, false, undefined, 'whirlwind');
+      }
   },
 
   'reaction.respond'(c, i) {

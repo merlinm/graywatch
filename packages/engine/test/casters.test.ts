@@ -282,11 +282,13 @@ describe('warlock', () => {
 describe("Graywatch's own subclasses", () => {
   const all = Object.entries(originalSubclasses as Record<string, OriginalSubclass[]>);
 
-  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass)', () => {
+  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks: four)', () => {
     expect(all.map(([c]) => c).sort()).toEqual(SRD_CONTENT.classes.map((c) => c.id).sort());
     for (const [classId, subs] of all) {
       if (classId === C('wizard')) {
         expect(subs.map((s) => s.id)).toEqual(['glass', 'abjuration', 'conjuration', 'divination', 'enchantment', 'illusion', 'necromancy', 'transmutation']);
+      } else if (classId === C('monk')) {
+        expect(subs.map((s) => s.id)).toEqual(['iron-bell', 'lantern-moth', 'serpent', 'kengo']);
       } else {
         expect(subs.length).toBeGreaterThanOrEqual(2);
         expect(subs.length).toBeLessThanOrEqual(3);
@@ -335,6 +337,13 @@ describe("Graywatch's own subclasses", () => {
     expect(atk(siege, 'Greataxe').damage[0]!.bonus).toBe(atk(autoBuild(C('barbarian'), 10), 'Greataxe').damage[0]!.bonus + 2);
     /* A Starborn sorcerer's skin: 13 + Dex with no armor (Dex 14). */
     expect(autoBuild(C('sorcerer'), 1, 'starborn').sheet.ac.value).toBe(15);
+    /* A Kengo Disciple: +2 AC holding a monk weapon (no armor, no shield); Whirlwind from 6th level. */
+    const kengo3 = autoBuild(C('monk'), 3, 'kengo').sheet;
+    expect(kengo3.attacks.some((a) => a.monk && a.name !== 'Unarmed strike')).toBe(true);
+    expect(kengo3.ac.value).toBe(autoBuild(C('monk'), 3).sheet.ac.value + 2);
+    expect(kengo3.traits?.kengo).toEqual({ followThrough: true, bracingShot: { toHit: 2, damage: 5 } });
+    expect(autoBuild(C('monk'), 6, 'kengo').sheet.traits?.kengo).toMatchObject({ whirlwind: true });
+    expect(atk(autoBuild(C('monk'), 3, 'kengo'), 'Unarmed strike').monk).toBe(true);
     /* A Serpent monk's unarmed strikes reach 10 ft. */
     expect(atk(autoBuild(C('monk'), 3, 'serpent'), 'Unarmed strike').reachFt).toBe(10);
     /* Initiative: plus Charisma +3 (15, +1 for a human) for a Masks bard's Spotlight. */

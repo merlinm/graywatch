@@ -70,6 +70,13 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
   };
   const on = (a: Action) => action && JSON.stringify({ ...action, targets: undefined }) === JSON.stringify({ ...a, targets: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
+  /* Kengo Disciple: what it can do on its turn, and the ki it has for it. */
+  const kengo = c.traits?.kengo;
+  const kiLeft = (c.kiMax ?? 0) - (c.usesSpent?.ki ?? 0);
+  /* Whirlwind's weapon: the best melee monk weapon at hand, else the fists. */
+  const whirlWith = c.attacks
+    .filter((a) => a.kind === 'melee' && a.monk)
+    .sort((a, b) => (a.id === 'unarmed' ? 1 : 0) - (b.id === 'unarmed' ? 1 : 0) || b.toHit - a.toHit)[0];
   const subtitle = sheet
     ? `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
     : `${titleCase(c.creatureType)}${c.kind === 'monster' ? ' · monster' : ''}`;
@@ -186,6 +193,25 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
               </button>
             ))}
             {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
+            {kengo?.bracingShot && inCombat && (
+              <button
+                className={t.braced ? 'on' : ''}
+                disabled={t.braced || t.movementUsedFt > 0}
+                title={`Give up your movement this turn: ranged weapon attacks +${kengo.bracingShot.toHit} to hit, +${kengo.bracingShot.damage} damage`}
+                onClick={() => submit({ type: 'brace', creatureId: c.id })}
+              >
+                {t.braced ? 'Braced' : 'Bracing Shot'}
+              </button>
+            )}
+            {kengo?.whirlwind && inCombat && whirlWith && (
+              <button
+                disabled={t.actionUsed || kiLeft < 1}
+                title={`Your action and 1 ki (${kiLeft} left): two ${whirlWith.name} attacks against every enemy within reach`}
+                onClick={() => submit({ type: 'whirlwind', creatureId: c.id, attackId: whirlWith.id })}
+              >
+                Whirlwind
+              </button>
+            )}
             {zones.map((z) => (
               <button
                 key={z.id}

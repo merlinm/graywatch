@@ -168,6 +168,17 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'zone.added':
       s.zones = [...(s.zones ?? []), structuredClone(e.zone)];
       break;
+    case 'braced': {
+      const turn = combat().turns[e.creatureId]!;
+      turn.braced = true;
+      break;
+    }
+    case 'whirlwind.started': {
+      const turn = combat().turns[e.creatureId]!;
+      /* The action is spent on it, with no attacks made by the Attack action: no Attack after it. */
+      turn.actionUsed = true;
+      break;
+    }
     case 'zone.acted': {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
@@ -347,7 +358,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.spellId) break;
       const turn = combat().turns[e.attackerId]!;
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
+      if (!e.reaction && !(turn.targets ?? []).includes(e.targetId)) turn.targets = [...(turn.targets ?? []), e.targetId];
       if (e.reaction) turn.reactionUsed = true;
+      else if (e.whirlwind) break;
+      else if (e.followThrough) turn.followThrough = true;
       else if (e.hasted) turn.hasteUsed = true;
       else {
         turn.actionUsed = true;
@@ -437,13 +451,10 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     spellcasting: sheet.spellcasting ? structuredClone(sheet.spellcasting) : null,
     ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
     ...(sheet.darkvisionFt ? { darkvisionFt: sheet.darkvisionFt } : {}),
+    ...(sheet.features.some((f) => f.id === 'ki' && f.uses) ? { kiMax: sheet.features.find((f) => f.id === 'ki')!.uses!.max } : {}),
   };
 }
 
-/**
- * The creature standing on token `id`: the token joined with its monster or
- * character and its turn state. Read-only; never mutate the result.
- */
 /** Does a slowing zone (Spirit Guardians) hold this token, an enemy of its caster? */
 function zoneSlows(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
   if (!z.slows) return false;
@@ -453,6 +464,10 @@ function zoneSlows(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
   return Math.hypot(t.pos.x - o.x, t.pos.y - o.y) <= z.radiusFt + sizeFt / 2;
 }
 
+/**
+ * The creature standing on token `id`: the token joined with its monster or
+ * character and its turn state. Read-only; never mutate the result.
+ */
 export function creatureOf(w: World, id: string): Creature | null {
   const t = w.scene.tokens[id];
   if (!t) return null;

@@ -58,7 +58,7 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
 import { Sheet } from './Sheet';
-import { attackOptions, attackTargets, castMenu, dryRun, provocation, spellOptions, type Option } from './targeting';
+import { attackOptions, attackTargets, castMenu, dryRun, followThroughNow, provocation, spellOptions, type Option } from './targeting';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
 const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: boolean }[] = [
@@ -439,8 +439,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   const onToken = async (id: string) => {
     if (action?.kind === 'attack' && actor && id !== actor.id) {
-      const ok = await submit({ type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId });
-      if (ok && actor.attacksPerAction <= 1) setAction(null);
+      const follow = followThroughNow(actor);
+      const ok = await submit({ type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId, ...(follow ? { followThrough: true } : {}) });
+      /* A Kengo Disciple may follow through next: keep the attack picked. */
+      if (ok && (follow || (actor.attacksPerAction <= 1 && !actor.traits?.kengo?.followThrough))) setAction(null);
       return;
     }
     if (action?.kind === 'cast' && castSpell && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')) {
@@ -816,6 +818,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (action.kind === 'attack') {
       const a = actor?.attacks.find((x) => x.id === action.attackId);
       const range = a?.kind === 'ranged' && a.rangeFt ? a.rangeFt[1] : (a?.reachFt ?? 5);
+      if (actor && followThroughNow(actor))
+        return attackList.length
+          ? `${a?.name}: Follow-Through (1 ki) — attack someone new?`
+          : `${a?.name}: no one new to follow through on within ${range} ft.`;
       return attackList.length ? `${a?.name}: attack whom?` : `${a?.name}: nothing to attack within ${range} ft.`;
     }
     if (action.kind === 'zone') {

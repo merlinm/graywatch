@@ -1324,6 +1324,53 @@
           }
         }
       }
+    },
+    {
+      "id": "kengo",
+      "label": "Way of the Kengo Disciple",
+      "summary": "Sword-saints who make their weapon part of the body: a guarded stance, a second cut for a second foe, a steadied shot, and at last a whirling storm of blades.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "kengo-guard",
+                "name": "Kengo Guard",
+                "summary": "+2 AC while you wear no armor, carry no shield and hold a monk weapon.",
+                "automated": true,
+                "data": { "acBonus": { "value": 2, "when": "monk-weapon" } }
+              },
+              {
+                "id": "follow-through",
+                "name": "Follow-Through",
+                "summary": "Once a turn, when your attacks with the Attack action are spent, spend 1 ki point for one more attack against a creature you have not attacked this turn.",
+                "automated": true,
+                "data": { "kengo": { "followThrough": true } }
+              },
+              {
+                "id": "bracing-shot",
+                "name": "Bracing Shot",
+                "summary": "Before you move on your turn, you can give up your movement for that turn: until it ends, your ranged weapon attacks get +2 to hit and deal 5 extra damage.",
+                "automated": true,
+                "data": { "kengo": { "bracingShot": { "toHit": 2, "damage": 5 } } }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "whirlwind",
+                "name": "Whirlwind",
+                "summary": "As your action, spend 1 ki point to whirl a melee monk weapon (or your fists): two attacks against every enemy within your reach.",
+                "automated": true,
+                "data": { "kengo": { "whirlwind": true } }
+              }
+            ]
+          }
+        }
+      }
     }
   ],
   "srd51:class:paladin": [

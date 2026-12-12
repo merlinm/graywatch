@@ -95,6 +95,8 @@ export interface Attack {
   onHit?: SaveRider;
   /** Lowest natural d20 that is a critical hit (default 20). */
   critOn?: number;
+  /** Made with a monk weapon or an unarmed strike (Kengo Disciple's Whirlwind). */
+  monk?: boolean;
   /** Extra weapon damage dice on a critical hit (Savage Attacks, Brutal Critical). */
   critExtraDice?: number;
   /** Damage dice of this many or less are rolled again, once (Great Weapon Fighting: 2). */
@@ -139,6 +141,17 @@ export interface CreatureTraits {
   tempHpOnKill?: number;
   /** Magic can't put it to sleep (Fey Ancestry). */
   noMagicSleep?: boolean;
+  /** Kengo Disciple: ki for one more attack at a new target; giving up movement to steady ranged shots; a whirling attack on every foe in reach. */
+  kengo?: KengoTraits;
+}
+
+export interface KengoTraits {
+  /** Once a turn, its attacks spent, 1 ki buys one more attack against a creature it has not attacked this turn. */
+  followThrough?: boolean;
+  /** Before moving, it may give up its movement: its ranged weapon attacks gain this much to hit and damage until the turn ends. */
+  bracingShot?: { toHit: number; damage: number };
+  /** For its action and 1 ki: two attacks with a melee monk weapon against every enemy within reach. */
+  whirlwind?: boolean;
 }
 /** What a save is against, for advantages that only count against some things. */
 export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened';
@@ -156,6 +169,12 @@ export interface TurnBudget {
   dodging: boolean;
   /** Once-a-turn features used this turn (Sneak Attack), by id. */
   usedOnce?: string[];
+  /** Who it has attacked this turn (Follow-Through needs someone new). */
+  targets?: string[];
+  /** Follow-Through used this turn. */
+  followThrough?: boolean;
+  /** Gave up its movement for a steady aim (Bracing Shot). */
+  braced?: boolean;
   /** Haste's extra action is spent; `hasteDashed`: it was spent on a Dash. */
   hasteUsed?: boolean;
   hasteDashed?: boolean;
@@ -218,6 +237,8 @@ export interface CreatureStats {
   traits?: CreatureTraits;
   /** How far it sees in the dark; missing: no darkvision. */
   darkvisionFt?: number;
+  /** Ki points it has at most (a monk); spent ones are in Vitals.usesSpent.ki. */
+  kiMax?: number;
 }
 
 /** What changes as a creature is hurt, healed, afflicted and spends its resources. */
@@ -234,6 +255,8 @@ export interface Vitals {
   concentration: Concentration | null;
   /** Added to the hit point maximum (Aid), or taken from it; 0 or missing when nothing changes it. */
   maxHpBonus?: number;
+  /** A character's limited-use features spent (ki), by feature id. */
+  usesSpent?: Record<string, number>;
 }
 
 /**
@@ -806,7 +829,12 @@ export type SceneIntent =
   | { type: 'move'; creatureId: string; path: Cell[] }
   | { type: 'stand'; creatureId: string }
   | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
-  | { type: 'attack'; attackerId: string; targetId: string; attackId: string }
+  /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
+  | { type: 'attack'; attackerId: string; targetId: string; attackId: string; followThrough?: boolean }
+  /** Give up this turn's movement to steady ranged shots (Bracing Shot). */
+  | { type: 'brace'; creatureId: string }
+  /** The action and 1 ki: two attacks against every enemy within reach (Whirlwind). */
+  | { type: 'whirlwind'; creatureId: string; attackId: string }
   | { type: 'reaction.respond'; reactionId: string; creatureId: string; take: boolean; attackId?: string }
   | { type: 'reaction.expire'; reactionId: string }
   | { type: 'turn.end'; creatureId: string }
@@ -887,6 +915,8 @@ export type LiveEvent =
   | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number; roll?: { dice: string; rolls: number[]; bonus: number } }
   /** Temporary hit points from a feature (Dark One's Blessing): they replace fewer, never stack. */
   | { type: 'tempHp.gained'; targetId: string; before: number; after: number; source: string }
+  /** A character spends uses of a feature in play (ki for Whirlwind): `used` is the new total spent. */
+  | { type: 'uses.spent'; targetId: string; featureId: string; used: number; reason: string }
   | { type: 'condition.added'; targetId: string; condition: Condition; sourceId: string | null }
   | { type: 'condition.removed'; targetId: string; condition: Condition }
   | { type: 'creature.downed'; creatureId: string; dying: boolean }
@@ -923,6 +953,7 @@ export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'concentration.changed',
   'concentration.ended',
   'tempHp.gained',
+  'uses.spent',
 ];
 
 export interface InitiativeRoll {
@@ -991,6 +1022,8 @@ export type SceneEvent =
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */
   | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; hasted?: boolean }
+  | { type: 'braced'; creatureId: string }
+  | { type: 'whirlwind.started'; creatureId: string; attackId: string; targets: string[] }
   | {
       type: 'attack.rolled';
       attackerId: string;
@@ -1002,6 +1035,10 @@ export type SceneEvent =
       spellId?: string;
       /** Made with Haste's extra action: one weapon attack, not the Attack action. */
       hasted?: boolean;
+      /** Follow-Through's extra attack, or one of a Whirlwind's; `braced`: Bracing Shot added to it. */
+      followThrough?: boolean;
+      whirlwind?: boolean;
+      braced?: boolean;
       bonusDice?: BonusDie[];
       roll: D20Roll;
       toHit: number;
@@ -1088,6 +1125,7 @@ export type RuleErrorCode =
   | 'cannot_move'
   | 'unknown_spell'
   | 'no_slot'
+  | 'no_ki'
   | 'save_pending';
 
 export class RuleError extends Error {

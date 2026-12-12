@@ -77,10 +77,21 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} stands up`;
     case 'action.taken':
       return `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
+    case 'braced':
+      return `${name(p.creatureId)} plants their feet for a Bracing Shot (no more moving this turn)`;
+    case 'whirlwind.started':
+      return `${name(p.creatureId)} spins into a Whirlwind against ${p.targets.map(name).join(', ')}`;
+    case 'uses.spent':
+      return `${name(p.targetId)} spends ki on ${p.reason}`;
+    case 'zone.added':
+      return p.zone.kind === 'storm' ? `A storm cloud gathers (${p.zone.name})` : null;
+    case 'zone.moved':
+      return 'The moonbeam moves';
     case 'attack.rolled': {
       const what = p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : ''}${what} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.hasted ? 'hasted: ' : '';
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;

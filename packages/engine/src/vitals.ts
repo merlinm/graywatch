@@ -28,6 +28,7 @@ export function pickVitals(v: Vitals): Vitals {
     effects: structuredClone(v.effects ?? []),
     concentration: structuredClone(v.concentration ?? null),
     maxHpBonus: v.maxHpBonus ?? 0,
+    usesSpent: { ...(v.usesSpent ?? {}) },
   };
 }
 
@@ -78,10 +79,14 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       if (after.effects !== undefined) v.effects = after.effects;
       if (after.concentration !== undefined) v.concentration = after.concentration;
       if (after.maxHpBonus !== undefined) v.maxHpBonus = after.maxHpBonus;
+      if (after.usesSpent !== undefined) v.usesSpent = after.usesSpent;
       break;
     }
     case 'effect.gained':
       v.effects = [...(v.effects ?? []).filter((x) => x.id !== e.effect.id), structuredClone(e.effect)];
+      break;
+    case 'uses.spent':
+      v.usesSpent = { ...(v.usesSpent ?? {}), [e.featureId]: e.used };
       break;
     case 'effect.lost':
       v.effects = (v.effects ?? []).filter((x) => x.id !== e.effectId);

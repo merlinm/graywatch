@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { monster, monsterInit, weapon, weaponAttack, type Attack, type CreatureTraits } from '../src';
+import {
+  applyCharacter,
+  monster,
+  monsterInit,
+  movementBudget,
+  replayScene,
+  weapon,
+  weaponAttack,
+  type Attack,
+  type CharacterEvent,
+  type CreatureTraits,
+  type SceneLogEvent,
+} from '../src';
 import { CLERIC, ev, player, sq, Table, WIZARD } from './helpers';
 
 /* Features that once said "with the GM" and now run in the engine. */
@@ -166,5 +178,111 @@ describe('spells', () => {
     t.start([15, 1, 10]);
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'sleep', point: sq(5, 1) }, [1, 1, 1, 1, 1], wiz);
     expect(t.c('ana').effects).toEqual([]);
+  });
+});
+
+/** Every stream replays from its own events to exactly what the table holds. */
+function replays(t: Table) {
+  const sceneEvents = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+  expect(replayScene(t.w.scene.id, sceneEvents)).toEqual(t.w.scene);
+  for (const id of Object.keys(t.initial)) {
+    const evs = t.log.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
+    expect(evs.reduce((s, e) => applyCharacter(s, e), t.initial[id]!)).toEqual(t.w.characters[id]);
+  }
+}
+
+describe('Kengo Disciple', () => {
+  const kai = player('kai');
+  const KI = { id: 'ki', name: 'Ki', summary: 'ki', automated: false, uses: { max: 3, per: 'short' as const }, source: 'test' };
+  const blade = { ...weaponAttack(weapon('shortsword')!, { abilities, profBonus: 2, proficient: true }), monk: true };
+  const bow = weaponAttack(weapon('shortbow')!, { abilities, profBonus: 2, proficient: true });
+  const kengo = (ki = 3) => ({
+    attacks: [blade, bow],
+    sheet: {
+      traits: { kengo: { followThrough: true, bracingShot: { toHit: 2, damage: 5 }, whirlwind: true } },
+      features: [{ ...KI, uses: { max: ki, per: 'short' as const } }],
+    },
+  });
+
+  it('Follow-Through: its attacks spent, 1 ki for one more at someone new, once a turn', () => {
+    const t = new Table();
+    t.hero('kai', 2, 1, kengo());
+    t.monster(mob('goblin', 'g1', 40), 3, 1);
+    t.monster(mob('goblin', 'g2', 40), 3, 2);
+    t.start([20, 1, 1]);
+    /* Not before its attacks are made. */
+    expect(t.refuse({ type: 'attack', attackerId: 'kai', targetId: 'g2', attackId: 'shortsword', followThrough: true }, kai)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'kai', targetId: 'g1', attackId: 'shortsword' }, [15, 1], kai);
+    expect(t.refuse({ type: 'attack', attackerId: 'kai', targetId: 'g2', attackId: 'shortsword' }, kai)).toBe('no_attacks_left');
+    /* Someone new, not the same goblin again. */
+    expect(t.refuse({ type: 'attack', attackerId: 'kai', targetId: 'g1', attackId: 'shortsword', followThrough: true }, kai)).toBe('invalid');
+    const r = t.do({ type: 'attack', attackerId: 'kai', targetId: 'g2', attackId: 'shortsword', followThrough: true }, [15, 1], kai);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ followThrough: true, targetId: 'g2' });
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'ki', used: 1 });
+    expect(t.c('kai').usesSpent?.ki).toBe(1);
+    expect(t.w.characters['kai']!.live!.usesSpent?.ki).toBe(1);
+    expect(t.refuse({ type: 'attack', attackerId: 'kai', targetId: 'g2', attackId: 'shortsword', followThrough: true }, kai)).toBe('no_attacks_left');
+    replays(t);
+  });
+
+  it('Follow-Through needs ki', () => {
+    const t = new Table();
+    t.hero('kai', 2, 1, kengo(0));
+    t.monster(mob('goblin', 'g1', 40), 3, 1);
+    t.monster(mob('goblin', 'g2', 40), 3, 2);
+    t.start([20, 1, 1]);
+    t.do({ type: 'attack', attackerId: 'kai', targetId: 'g1', attackId: 'shortsword' }, [15, 1], kai);
+    expect(t.refuse({ type: 'attack', attackerId: 'kai', targetId: 'g2', attackId: 'shortsword', followThrough: true }, kai)).toBe('no_ki');
+  });
+
+  it('Bracing Shot: no moving this turn, but +2 to hit and +5 damage with ranged weapons', () => {
+    const t = new Table();
+    t.hero('kai', 1, 1, kengo());
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    expect(t.refuse({ type: 'brace', creatureId: 'kai' }, kai)).toBe('wrong_mode');
+    t.start([20, 1]);
+    t.do({ type: 'brace', creatureId: 'kai' }, [], kai);
+    expect(movementBudget(t.c('kai'))).toBe(0);
+    expect(t.refuse({ type: 'move', creatureId: 'kai', path: [sq(2, 1)] }, kai)).toBeTruthy();
+    /* 10 + 3 + 2 = 15 hits AC 15; 1d6 (1) + 1 + 5. */
+    const r = t.do({ type: 'attack', attackerId: 'kai', targetId: 'g', attackId: 'shortbow' }, [10, 1], kai);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ braced: true, toHit: 5, outcome: 'hit' });
+    expect(ev(r, 'damage.dealt').total).toBe(7);
+    t.do({ type: 'turn.end', creatureId: 'kai' }, [], kai);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* A new turn: movement back; and once moved, no bracing. */
+    expect(movementBudget(t.c('kai'))).toBe(30);
+    t.do({ type: 'move', creatureId: 'kai', path: [sq(2, 1)] }, [], kai);
+    expect(t.refuse({ type: 'brace', creatureId: 'kai' }, kai)).toBe('invalid');
+    replays(t);
+  });
+
+  it('Whirlwind: the action and 1 ki, two attacks on every enemy within reach; friends and the far-off are spared', () => {
+    const t = new Table();
+    t.hero('kai', 2, 2, kengo(1));
+    t.hero('ana', 1, 2);
+    t.monster(mob('goblin', 'g1', 40), 1, 1);
+    t.monster(mob('goblin', 'g2', 40), 3, 2);
+    t.monster(mob('goblin', 'g3', 40), 2, 3);
+    t.monster(mob('goblin', 'far', 40), 6, 2);
+    t.start([20, 1, 1, 1, 1, 1]);
+    expect(t.refuse({ type: 'whirlwind', creatureId: 'kai', attackId: 'shortbow' }, kai)).toBe('invalid');
+    /* Six attacks: the first hits (15, 1 damage), the rest miss. */
+    const r = t.do({ type: 'whirlwind', creatureId: 'kai', attackId: 'shortsword' }, [15, 1, 1, 1, 1, 1, 1], kai);
+    expect(ev(r, 'whirlwind.started')).toMatchObject({ targets: ['g1', 'g2', 'g3'] });
+    const rolled = r.filter((e) => e.event.type === 'attack.rolled').map((e) => (e.event as { targetId: string }).targetId);
+    expect(rolled).toEqual(['g1', 'g1', 'g2', 'g2', 'g3', 'g3']);
+    expect(t.c('g1').hp).toBe(36);
+    expect(t.c('kai').usesSpent?.ki).toBe(1);
+    expect(t.refuse({ type: 'attack', attackerId: 'kai', targetId: 'g1', attackId: 'shortsword' }, kai)).toBe('no_action');
+    replays(t);
+  });
+
+  it('Whirlwind needs ki left', () => {
+    const t = new Table();
+    t.hero('kai', 2, 2, kengo(0));
+    t.monster(mob('goblin', 'g1', 40), 3, 2);
+    t.start([20, 1]);
+    expect(t.refuse({ type: 'whirlwind', creatureId: 'kai', attackId: 'shortsword' }, kai)).toBe('no_ki');
   });
 });

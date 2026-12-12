@@ -43,10 +43,21 @@ export function dryRun(world: World, actor: Actor, intent: SceneIntent): string 
 
 const longRange = (a: { kind: string; rangeFt?: [number, number] }, dist: number) => a.kind === 'ranged' && !!a.rangeFt && dist > a.rangeFt[0];
 
+/**
+ * Is the next attack `who` makes a Follow-Through (Kengo Disciple): its
+ * attacks with the Attack action spent, and Haste's extra one too?
+ */
+export function followThroughNow(who: Creature): boolean {
+  const t = who.turn;
+  if (!who.traits?.kengo?.followThrough || t.followThrough || t.attacksMade === 0 || t.attacksMade < who.attacksPerAction) return false;
+  return !(who.hasted && !t.hasteUsed);
+}
+
 /** The attacks `who` has against `target`, each allowed or not, with why. */
 export function attackOptions(world: World, actor: Actor, board: Board, who: Creature, target: Creature): Option[] {
+  const follow = followThroughNow(who);
   return who.attacks.map((a) => {
-    const intent: SceneIntent = { type: 'attack', attackerId: who.id, targetId: target.id, attackId: a.id };
+    const intent: SceneIntent = { type: 'attack', attackerId: who.id, targetId: target.id, attackId: a.id, ...(follow ? { followThrough: true } : {}) };
     let note = a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
     try {
       const ctx = attackContext(board, who.id, target.id, a.id);
@@ -59,7 +70,7 @@ export function attackOptions(world: World, actor: Actor, board: Board, who: Cre
     } catch {
       /* the dry run below gives the reason */
     }
-    return { label: a.name, note, reason: dryRun(world, actor, intent), intent };
+    return { label: follow ? `${a.name} · Follow-Through (1 ki)` : a.name, note, reason: dryRun(world, actor, intent), intent };
   });
 }
 
@@ -127,6 +138,7 @@ const CASTER_CODES = new Set([
   'incapacitated',
   'no_action',
   'no_slot',
+  'no_ki',
   'locked',
 ]);
 
