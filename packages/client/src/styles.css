@@ -118,6 +118,10 @@ button.link {
   color: var(--gilt-light);
   letter-spacing: 0.02em;
 }
+.topbar .players-here {
+  padding: 3px 10px;
+  font-size: 0.9em;
+}
 /* The GM's switch: is the campaign open to players? */
 .topbar .open-toggle {
   padding: 3px 10px;

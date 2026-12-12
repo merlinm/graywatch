@@ -409,14 +409,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [board, fullBoard, view, gm],
   );
 
-  /* While the campaign is open, the players follow the GM: whichever map the GM opens is theirs. */
-  useEffect(() => {
-    if (!gm || !campaignOpen || playersAt === null || playersAt === sceneId) return;
-    void api('POST', `/campaigns/${campaignId}/current`, { sceneId }).then(
-      () => setPlayersAt(sceneId),
-      (err) => setError((err as Error).message),
-    );
-  }, [gm, campaignOpen, playersAt, sceneId, campaignId]);
   /* The GM opens the campaign to the players, on this map, or closes it. */
   const setOpenTo = (open: boolean) =>
     void api<{ open: boolean; currentSceneId: number | null }>('POST', `/campaigns/${campaignId}/open`, { open, sceneId }).then(
@@ -943,12 +935,27 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 aria-pressed={campaignOpen}
                 title={
                   campaignOpen
-                    ? 'Players see the map you have open, and follow you from map to map. Click to close the campaign to them.'
+                    ? 'Players see the map you moved them to. Click to close the campaign to them.'
                     : 'Players see no map. Click to open the campaign to them, on this map.'
                 }
                 onClick={() => setOpenTo(!campaignOpen)}
               >
                 {campaignOpen ? 'Open to players' : 'Closed to players'}
+              </button>
+            )}
+            {/* The GM can look at (and set up) another map while the players stay where they are. */}
+            {playersAt !== null && playersAt !== sceneId && (
+              <button
+                className="players-here"
+                title="Players see only the map they are on: move them to this one"
+                onClick={() =>
+                  void api('POST', `/campaigns/${campaignId}/current`, { sceneId }).then(
+                    () => setPlayersAt(sceneId),
+                    (err) => setError((err as Error).message),
+                  )
+                }
+              >
+                Move players here
               </button>
             )}
           </>
