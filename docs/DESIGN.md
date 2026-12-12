@@ -777,8 +777,8 @@ Settled with the project owner (2026-12-11); colours come later.
   neighbouring cells a step couldn't join), so nobody slides down a ramp's
   outer edge half over the side, or stands half over a drop.
   Ramps are ordinary movement, except a **ladder**: a ramp that joins high
-  and low ground and is no more than 5 ft wide across the way from one
-  to the other (`laddersOf`). Getting onto a ladder costs a flat 10 ft
+  and low ground and is no more than 5 ft from top to bottom, along the
+  way from one to the other, however wide (`laddersOf`). Getting onto a ladder costs a flat 10 ft
   extra (`LADDER_PENALTY_FT`), paid each time a step goes from off it to
   on it; moving along it and getting off cost nothing more. On a ladder a
   creature is at either height, high or low, so it may end its turn there. Heights show by contour, not colour:

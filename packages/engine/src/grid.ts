@@ -40,7 +40,7 @@ const HEIGHT_OF: Record<string, Height> = { '0': 'low', '1': 'medium', '2': 'hig
 export const HEIGHT_SCALE: Record<Height, number> = { high: 1, medium: 0.9, low: 0.8 };
 /** Heights were once kept by 5 ft square; older scenes and events still say so. */
 export const LEGACY_HEIGHT_SQUARE = 5;
-/** A ramp this narrow or narrower (in feet, across the way up) is a ladder. */
+/** A ramp this short or shorter (in feet, from top to bottom: along the way up) is a ladder, however wide. */
 export const LADDER_FT = 5;
 
 /** Cells across and down the map's height grid: one per foot, as the terrain. */
@@ -96,8 +96,8 @@ let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: Readon
 
 /**
  * Ramps and ladders: medium ground, joined side to side, that touches both
- * high and low ground. One at most LADDER_FT wide across the way from high
- * to low is a ladder (no sides: on and off from any edge); a wider one is a
+ * high and low ground. One at most LADDER_FT from top to bottom (along the
+ * way from high to low), however wide, is a ladder (no sides: on and off from any edge); a wider one is a
  * directed ramp, entered only at its ends (see rampAxis). Medium ground
  * that does not join high to low is ordinary ground.
  */
@@ -149,8 +149,8 @@ export function laddersList(map: { width: number; height: number }, heights: str
     if (!hn || !ln) continue;
     /* The way from high to low: across rows (north–south) or across columns (east–west). */
     const northSouth = Math.abs(hy / hn - ly / ln) >= Math.abs(hx / hn - lx / ln);
-    const across = northSouth ? x1 - x0 + 1 : y1 - y0 + 1;
-    if (across <= LADDER_FT) list.push({ cells: ramp, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, eastWest: !northSouth });
+    const along = northSouth ? y1 - y0 + 1 : x1 - x0 + 1;
+    if (along <= LADDER_FT) list.push({ cells: ramp, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, eastWest: !northSouth });
     else for (const i of ramp) axis[i] = northSouth ? RAMP_NS : RAMP_EW;
   }
   ladderMemo = { key: heights, w: map.width, h: map.height, list, set: new Set(list.flatMap((l) => l.cells)), axis };

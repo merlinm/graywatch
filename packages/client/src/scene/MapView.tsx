@@ -168,7 +168,7 @@ export function MapView({
                 <li>
                   <i className="legend-ladder" />
                   <span>
-                    <b>Ladder</b> a ramp no more than 5 ft wide: 10 ft extra to get onto it; on it, a creature is at either height
+                    <b>Ladder</b> a ramp no more than 5 ft from top to bottom, however wide: 10 ft extra to get onto it; on it, a creature is at either height
                   </span>
                 </li>
               )}

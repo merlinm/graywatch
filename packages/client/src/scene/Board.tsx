@@ -328,7 +328,7 @@ export function Board(props: BoardProps) {
       else g.translate(l.x * S, l.y * S);
       const across = (l.eastWest ? l.h : l.w) * S;
       const along = (l.eastWest ? l.w : l.h) * S;
-      const inset = across * 0.2;
+      const inset = Math.min(across * 0.2, S);
       g.beginPath();
       (g.moveTo(inset, 0), g.lineTo(inset, along), g.moveTo(across - inset, 0), g.lineTo(across - inset, along));
       for (let k = S; k < along; k += S) (g.moveTo(inset, k), g.lineTo(across - inset, k));

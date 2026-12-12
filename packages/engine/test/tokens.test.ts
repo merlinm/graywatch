@@ -88,7 +88,7 @@ const cellsOf = (x0: number, y0: number, x1: number, y1: number) => {
 };
 
 describe('heights', () => {
-  it('make a ramp 5 ft wide from high to low a ladder: 10 ft extra to get onto it, and a fine place to end a turn', () => {
+  it('make a ramp no more than 5 ft from top to bottom a ladder: 10 ft extra to get onto it, and a fine place to end a turn', () => {
     const t = new Table();
     const ana = player('ana');
     t.hero('ana', 3, 1);
@@ -105,8 +105,10 @@ describe('heights', () => {
     expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [sq(5, 1)] }, [], ana), 'moved')).toMatchObject({ costFt: 5 });
     /* Back on, from below: 10 ft again. */
     expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 22, y: 7 }] }, [], ana), 'moved')).toMatchObject({ costFt: 15 });
-    /* Three squares wide, it is a ramp: ordinary ground. */
-    t.do({ type: 'scene.height', ...box(4, 0, 4, 3), level: 'medium' });
+    /* However wide, it stays a ladder; 10 ft from top to bottom, it is a ramp: ordinary ground. */
+    t.do({ type: 'scene.height', ...box(4, 1, 4, 3), level: 'medium' });
+    expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(75);
+    t.do({ type: 'scene.height', ...box(3, 1, 3, 3), level: 'medium' });
     expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(0);
   });
 
@@ -169,9 +171,9 @@ describe('ramps', () => {
   it('are entered and left only at their ends, along the way up; ladders from any side', () => {
     const t = new Table();
     t.hero('ana', 7, 2);
-    /* Low ground in the south-east; a ramp 10 ft wide climbing north from it; a ladder square beside. */
+    /* Low ground in the south-east; a ramp 10 ft wide and 7 ft long climbing north from it; a ladder square beside. */
     t.do({ type: 'scene.height', ...box(5, 3, 8, 4), level: 'low' });
-    t.do({ type: 'scene.height', ...box(5, 2, 6, 2), level: 'medium' });
+    t.do({ type: 'scene.height', from: { x: 25, y: 8 }, to: { x: 34, y: 14 }, level: 'medium' });
     t.do({ type: 'scene.height', ...box(8, 2, 8, 2), level: 'medium' });
     const b = boardOf(t.w);
     const at = (x: number, y: number) => ({ ...b.creatures.ana!, pos: sq(x, y) });
@@ -215,14 +217,14 @@ describe('heights from before 1 ft', () => {
     expect(heightAt(s, { x: 4, y: 0 })).toBe('high');
   });
 
-  it('a ladder is a ramp at most 5 ft wide across the way up', () => {
+  it('a ladder is a ramp at most 5 ft from top to bottom, however wide', () => {
     const t = new Table();
     t.do({ type: 'scene.height', ...box(5, 0, 9, 5), level: 'low' });
-    /* 3 ft deep between high (west) and low (east), 5 ft across: a ladder. */
-    t.do({ type: 'scene.height', from: { x: 22, y: 5 }, to: { x: 24, y: 9 }, level: 'medium' });
-    expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(15);
-    /* 6 ft across: a ramp. */
+    /* 3 ft from high (west) to low (east), 6 ft across: a ladder. */
     t.do({ type: 'scene.height', from: { x: 22, y: 5 }, to: { x: 24, y: 10 }, level: 'medium' });
+    expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(18);
+    /* 6 ft from top to bottom: a ramp. */
+    t.do({ type: 'scene.height', from: { x: 19, y: 5 }, to: { x: 24, y: 10 }, level: 'medium' });
     expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(0);
   });
 });
