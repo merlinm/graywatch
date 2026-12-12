@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   boardOf,
+  checkPath,
+  findPath,
   doorOpen,
   doorsOf,
   heightAt,
@@ -132,6 +134,30 @@ describe('heights', () => {
     ).toEqual(t.w.scene);
     t.do({ type: 'scene.flatten' });
     expect(heightAt(t.w.scene, { x: 2, y: 2 })).toBeNull();
+  });
+});
+
+describe('ledges', () => {
+  it('are crossed only by a ramp: a move straight from high to low, or back, is blocked; paths go round by the ramp', () => {
+    const t = new Table();
+    const ana = player('ana');
+    t.hero('ana', 4, 4);
+    /* Low ground east of x 25; a ramp 10 ft wide joins it at the top, squares (4, 1) and (4, 2). */
+    t.do({ type: 'scene.height', ...box(5, 0, 9, 5), level: 'low' });
+    t.do({ type: 'scene.height', ...box(4, 1, 4, 2), level: 'medium' });
+    t.start([10]);
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(5, 4)] }, ana)).toBe('blocked');
+    const b = boardOf(t.w);
+    expect(() => checkPath(b, b.creatures.ana!, [sq(5, 4)])).toThrow(/ledge/);
+    /* Round the wall and over the ramp: well past the 5 ft straight step. */
+    const route = findPath(b, 'ana', sq(5, 4))!;
+    expect(route).not.toBeNull();
+    expect(route.costFt).toBeGreaterThan(20);
+    expect(checkPath(b, b.creatures.ana!, route.path).costFt).toBe(route.costFt);
+    /* Off the ramp, either way, is ordinary ground. */
+    const onRamp = { ...b.creatures.ana!, pos: sq(4, 1) };
+    expect(checkPath(b, onRamp, [sq(5, 1)]).costFt).toBe(5);
+    expect(checkPath(b, onRamp, [sq(3, 1)]).costFt).toBe(5);
   });
 });
 

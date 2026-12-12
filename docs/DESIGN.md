@@ -760,6 +760,9 @@ Settled with the project owner (2026-12-11); colours come later.
   read that way, and migration 008 spread stored snapshots to feet
   (`upgradeHeights` does the same in the engine). Seen from above, lower ground
   draws tokens smaller: full size on high, 90% on a ramp, 80% on low.
+  A **ledge** (high ground beside low) can't be crossed: no step goes
+  straight from high to low or back, so moves and paths go by a ramp
+  (the ground under a creature's centre decides which side it is on).
   Ramps are ordinary movement, except a **ladder**: a ramp that joins high
   and low ground and is no more than 5 ft wide across the way from one
   to the other (`laddersOf`). Climbing a ladder costs double (10 ft per 5 ft,

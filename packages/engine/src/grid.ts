@@ -384,6 +384,17 @@ function difficultAt(map: GridMap, p: Cell): boolean {
   return false;
 }
 
+/**
+ * A ledge between two neighbouring points: one on high ground, the other on
+ * low. Nobody steps straight down or up one; the way between is a ramp.
+ */
+function ledgeBetween(board: Board, a: Cell, b: Cell): boolean {
+  if (!board.heights) return false;
+  const ha = heightAt(board, a);
+  const hb = heightAt(board, b);
+  return (ha === 'high' && hb === 'low') || (ha === 'low' && hb === 'high');
+}
+
 /** Why the creature can't stand at `p` mid-move, or null if it can. Allies can be passed; hostiles block. */
 function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
   for (const cell of coveredCells(p, c.sizeFt)) {
@@ -457,6 +468,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
       const p = pts[k]!;
       const blocked = blockedAt(board, c, p);
       if (blocked) throw blocked;
+      if (ledgeBetween(board, prev, p)) throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: high and low ground join only by a ramp`);
       mults += 1 + extraAt(board, p) + crawl;
       const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);
       for (const id of leaves) provoked.add(id);
@@ -483,7 +495,12 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
 
 /** Can the creature move straight from a to b? (For smoothing; no costs.) */
 function clearLine(board: Board, c: Creature, a: Cell, b: Cell): boolean {
-  return samples(a, b).every((p) => !blockedAt(board, c, p));
+  let prev = a;
+  return samples(a, b).every((p) => {
+    const ok = !blockedAt(board, c, p) && !ledgeBetween(board, prev, p);
+    prev = p;
+    return ok;
+  });
 }
 
 /** Binary min-heap of [priority, key]. */
@@ -571,6 +588,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
         const nx = x + dx;
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !passable(nx, ny)) continue;
+        if (ledgeBetween(board, { x, y }, { x: nx, y: ny })) continue;
         const step = (dx && dy ? Math.SQRT2 : 1) * (1 + extraAt(board, { x: nx, y: ny }) + crawl);
         const nk = key(nx, ny);
         const nd = d + step;
