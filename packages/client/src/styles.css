@@ -1795,21 +1795,29 @@ button.token-row .row-sub {
 .cs-banner {
   flex: none;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-rows: auto auto;
+  grid-template-columns: auto auto 1fr auto;
   align-items: center;
-  column-gap: 24px;
-  padding: 8px 20px 12px;
+  column-gap: 20px;
+  padding: 6px 18px;
   border-bottom: 2px solid var(--gilt-dark);
   box-shadow:
     0 2px 0 #0008,
     inset 0 -1px 0 rgba(255, 220, 150, 0.2);
 }
+.cs-identity {
+  grid-column: 1;
+  grid-row: 1;
+}
+/* The links stack in a narrow column beside the name, to keep the banner one row high. */
 .cs-nav {
-  grid-column: 1 / -1;
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
-  gap: 18px;
-  font-size: 13px;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(201, 162, 74, 0.35);
+  font-size: 12px;
   font-variant: small-caps;
   letter-spacing: 0.06em;
 }
@@ -1822,8 +1830,8 @@ button.token-row .row-sub {
   text-decoration: underline;
 }
 .cs-identity h1 {
-  margin: 2px 0 0;
-  font-size: 34px;
+  margin: 0;
+  font-size: 24px;
   line-height: 1.1;
   font-weight: 700;
   font-variant: small-caps;
@@ -1836,68 +1844,74 @@ button.token-row .row-sub {
 .cs-lineage {
   color: #d8c39a;
   font-style: italic;
-  font-size: 15px;
+  font-size: 13px;
 }
 .cs-medals {
-  grid-column: 3;
+  grid-column: 4;
+  grid-row: 1;
   display: flex;
-  gap: 10px;
+  gap: 6px;
+  align-items: stretch;
 }
-.cs-medal {
-  position: relative;
-  width: 74px;
-  height: 74px;
+/* Banner stats are a strip of parchment tiles: value and unit on one line, the label under them. */
+.cs-medal-wrap {
+  margin: 0;
+  min-width: 60px;
+  padding: 3px 9px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fbf1d6, #e7d3a4 60%, #c9ad72);
-  border: 3px double var(--gilt-dark);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  background: radial-gradient(circle at 35% 30%, #fbf1d6, #e7d3a4 70%, #d4b980);
   box-shadow:
-    0 0 0 2px #2a1a0e,
-    0 0 0 3px var(--gilt),
-    0 4px 10px rgba(0, 0, 0, 0.6);
+    0 0 0 1px #2a1a0e,
+    0 0 0 2px rgba(201, 162, 74, 0.6),
+    0 3px 8px rgba(0, 0, 0, 0.55);
+}
+.cs-medal-wrap:first-child,
+.cs-rest + .cs-medal-wrap {
+  border-bottom: 3px solid var(--crimson);
+}
+.cs-medal-wrap:has(button.cs-medal:hover:not(:disabled)) {
+  background: radial-gradient(circle at 35% 30%, #fff8e4, #efdcae 70%, #dcc28a);
+  box-shadow:
+    0 0 0 1px #2a1a0e,
+    0 0 0 2px var(--gilt-light),
+    0 0 12px rgba(241, 211, 138, 0.55);
+}
+.cs-medal-wrap figcaption {
+  font-size: 10px;
+  line-height: 1.1;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+.cs-medal {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
 }
 .cs-medal b {
-  font-size: 22px;
-  line-height: 1;
+  font-size: 19px;
+  line-height: 1.1;
 }
-.cs-medal b small {
-  font-size: 11px;
+.cs-medal > small,
+.cs-medal.hp > em {
+  font-size: 10px;
+  line-height: 1;
   color: var(--ink-soft);
 }
-.cs-medal span {
-  margin-top: 3px;
-  font-size: 9px;
-  font-variant: small-caps;
-  letter-spacing: 0.05em;
-  color: var(--ink-soft);
-  text-align: center;
-  line-height: 1;
-}
-.cs-medal.shield {
-  border-radius: 12px 12px 50% 50% / 12px 12px 60% 60%;
-}
-.cs-medal.hp {
-  width: 86px;
-  height: 86px;
-}
-.cs-medal.hp svg {
-  position: absolute;
-  inset: 2px;
-  transform: rotate(-90deg);
-}
-.cs-medal.hp circle {
-  fill: none;
-  stroke-width: 2.6;
-}
-.cs-medal.hp .track {
-  stroke: rgba(139, 30, 26, 0.18);
-}
-.cs-medal.hp .fill {
-  stroke: var(--crimson);
-  stroke-linecap: round;
+.cs-medal.hp > em {
+  font-style: normal;
+  color: #2f5a8a;
 }
 .cs-medal.hp b {
   color: var(--crimson);
@@ -2127,7 +2141,7 @@ button.token-row .row-sub {
 }
 .cs-score {
   flex: none;
-  width: 72px;
+  width: 76px;
   height: 84px;
   box-sizing: border-box;
   display: flex;
@@ -2302,8 +2316,20 @@ button.token-row .row-sub {
   .cs-banner {
     grid-template-columns: 1fr;
   }
+  .cs-identity,
+  .cs-nav {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .cs-nav {
+    flex-direction: row;
+    gap: 18px;
+    padding-left: 0;
+    border-left: none;
+  }
   .cs-medals {
     grid-column: 1;
+    grid-row: auto;
     flex-wrap: wrap;
     margin-top: 8px;
   }
@@ -2764,13 +2790,6 @@ button.cs-medal {
   color: var(--ink);
   cursor: pointer;
 }
-button.cs-medal:hover:not(:disabled) {
-  background: radial-gradient(circle at 35% 30%, #fff8e4, #efdcae 60%, #d4b87a);
-  box-shadow:
-    0 0 0 2px #2a1a0e,
-    0 0 0 3px var(--gilt-light),
-    0 0 14px rgba(241, 211, 138, 0.55);
-}
 button.cs-medal:disabled {
   cursor: default;
 }
@@ -2892,48 +2911,6 @@ button.cs-medal:disabled {
   padding: 5px 16px;
 }
 
-/* Badge labels sit under the badges, on the leather, so they never spill out of them. */
-.cs-medal-wrap {
-  margin: 0;
-  width: 80px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-.cs-medal-wrap:first-child {
-  width: 90px;
-}
-.cs-medal-wrap figcaption {
-  font-size: 11px;
-  line-height: 1.1;
-  font-variant: small-caps;
-  letter-spacing: 0.06em;
-  text-align: center;
-  color: var(--on-leather);
-  text-shadow: 0 1px 0 #000;
-}
-.cs-medal b {
-  font-size: 24px;
-}
-.cs-medal > small {
-  font-size: 10px;
-  line-height: 1;
-  color: var(--ink-soft);
-}
-.cs-medal.hp > small {
-  margin-top: 1px;
-}
-.cs-medal.hp > em {
-  font-size: 9px;
-  font-style: normal;
-  line-height: 1;
-  color: #2f5a8a;
-}
-.cs-medals {
-  align-items: flex-start;
-}
-
 /* ---------- resources ticked by hand ---------- */
 .pip-row {
   display: inline-flex;
@@ -2980,14 +2957,13 @@ button.cs-medal:disabled {
 .features li .pip-row {
   margin-left: 6px;
 }
-/* Rest, left of the hit point medallion, level with the medallions' middle */
+/* Rest, left of the hit point tile */
 .cs-rest {
-  align-self: flex-start;
-  margin-top: 23px;
+  align-self: center;
 }
 .cs-rest button {
-  padding: 6px 14px;
-  font-size: 14px;
+  padding: 3px 10px;
+  font-size: 13px;
   font-variant: small-caps;
   letter-spacing: 0.06em;
 }
@@ -3158,7 +3134,7 @@ div.row.gm .row-num {
   padding: 0;
 }
 .cs-medal.inspire b {
-  font-size: 30px;
+  font-size: 20px;
   color: #9a8a6a;
 }
 .cs-medal.inspire.on b {

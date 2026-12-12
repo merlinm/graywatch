@@ -183,7 +183,6 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const sources = [...new Set(traits.map((f) => group(f.source)))];
   const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
   const scene = st.sceneId ? st.sceneId.split('.') : null;
-  const hpFrac = live ? Math.max(0, Math.min(1, live.hp / maxHp)) : 1;
 
   return (
     <div className="cs-page">
@@ -285,10 +284,6 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               onClick={() => setHpOpen(true)}
               title={live ? `${live.hp} of ${maxHp} hit points: click to take damage, heal or change them` : `${sheet.maxHp} hit points`}
             >
-              <svg viewBox="0 0 36 36" aria-hidden="true">
-                <circle cx="18" cy="18" r="15.5" className="track" />
-                <circle cx="18" cy="18" r="15.5" className="fill" strokeDasharray={`${hpFrac * 97.4} 97.4`} />
-              </svg>
               <b>{live ? live.hp : sheet.maxHp}</b>
               <small>of {maxHp}</small>
               {live?.tempHp ? <em>+{live.tempHp} temp</em> : null}

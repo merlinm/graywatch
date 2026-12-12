@@ -652,9 +652,10 @@ Settled with the project owner (2026-12-11); colours come later.
 - **`#/character/N/sheet`**, opened from the character's page ("Open
   character sheet") and, for a player, from their sheet on the map ("Full
   sheet", in a new tab). For the character's owner; a draft has no sheet.
-- **Fitted to the screen**: a banner (name, lineage, class, background,
-  alignment; medallions for hit points with a ring, AC, initiative, speed,
-  darkvision, passive Perception, inspiration; a Rest button to the left;
+- **Fitted to the screen**: a one-row banner (name, lineage, class, background,
+  alignment; the page links stacked beside the name; a strip of parchment
+  stat tiles for hit points, AC, initiative, speed, darkvision, passive
+  Perception, inspiration; a Rest button to the left;
   the proficiency bonus is listed under
   Proficiencies, hit dice are spent from Short rest) over six parchment panels:
   abilities, skills and proficiencies; actions (attacks, the standard
@@ -674,7 +675,7 @@ Settled with the project owner (2026-12-11); colours come later.
 - It reads the sheet frozen at finalize or level-up and the live hit
   points, hit dice and slots. The one thing it changes is hit points (below);
   other edits stay on the character's page.
-- **Hit points by hand**: the hit point medallion, and the HP box on the
+- **Hit points by hand**: the hit point tile, and the HP box on the
   map's sidebar, open one window: take damage, heal, set temporary hit
   points, set a bonus to the maximum (Aid), or set current hit points. It is
   the intent `character.hp {op, amount}` on the character's own stream, for
@@ -692,7 +693,7 @@ Settled with the project owner (2026-12-11); colours come later.
   `character.resource {resource: 'slot:N' | 'feature:<id>' | 'hit-dice',
   used}`, for the owner or the GM; spent uses are live state
   (`usesSpent`). Hit dice are not ticked on the sheet; resting manages them.
-- **Inspiration**: the banner's star medallion toggles it
+- **Inspiration**: the banner's star tile toggles it
   (`character.inspiration {on}`, owner or GM; live state `inspiration`), lit
   while the character has it.
 - **Rests** (`character.rest {kind, hitDice?}`): one Rest button opens a
