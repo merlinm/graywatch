@@ -68,6 +68,291 @@
     }
   },
   {
+    "id": "srd51:class:bard",
+    "name": "Bard",
+    "hitDie": 8,
+    "saveProfs": ["dex", "cha"],
+    "armorProf": ["light"],
+    "weaponProf": ["simple", "srd51:weapon:hand-crossbow", "srd51:weapon:longsword", "srd51:weapon:rapier", "srd51:weapon:shortsword"],
+    "tools": [],
+    "spellcasting": {
+      "ability": "cha",
+      "list": "bard",
+      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "prepares": "known"
+    },
+    "levels": {
+      "1": {
+        "grants": {
+          "features": [
+            {
+              "id": "spellcasting-bard",
+              "name": "Spellcasting",
+              "summary": "You cast bard spells with Charisma, using a musical instrument as your focus. You know a set number of spells, learning more as you level; you can cast any you know with your slots, and rituals you know as rituals.",
+              "automated": false
+            },
+            {
+              "id": "bardic-inspiration",
+              "name": "Bardic Inspiration",
+              "summary": "As a bonus action, give a creature within 60 ft that can hear you a d6: once within 10 minutes it adds the die to an ability check, attack roll or saving throw, after seeing the roll. Uses: your Charisma modifier (at least 1), back after a long rest.",
+              "automated": false,
+              "uses": {"max": 0, "per": "long", "plusMod": "cha"}
+            }
+          ],
+          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:dagger"}]
+        },
+        "choices": [
+          {"id": "skills", "label": "Three skills", "kind": "skill", "count": 3},
+          {
+            "id": "instruments",
+            "label": "Three musical instruments",
+            "kind": "tool",
+            "count": 3,
+            "from": ["bagpipes", "drum", "dulcimer", "flute", "lute", "lyre", "horn", "pan-flute", "shawm", "viol"]
+          },
+          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:bard:0-0"},
+          {"id": "spells", "label": "4 spells you know", "kind": "spell", "count": 4, "from": "spells:bard:1-1"},
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "rapier", "label": "Rapier", "grants": {"items": [{"id": "srd51:weapon:rapier"}]}},
+              {"id": "longsword", "label": "Longsword", "grants": {"items": [{"id": "srd51:weapon:longsword"}]}},
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "diplomats", "label": "Diplomat's pack", "grants": {"items": [{"id": "srd51:pack:diplomats"}]}},
+              {"id": "entertainers", "label": "Entertainer's pack", "grants": {"items": [{"id": "srd51:pack:entertainers"}]}}
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Instrument",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "bagpipes", "label": "Bagpipes", "grants": {"items": [{"id": "srd51:item:bagpipes"}]}},
+              {"id": "drum", "label": "Drum", "grants": {"items": [{"id": "srd51:item:drum"}]}},
+              {"id": "dulcimer", "label": "Dulcimer", "grants": {"items": [{"id": "srd51:item:dulcimer"}]}},
+              {"id": "flute", "label": "Flute", "grants": {"items": [{"id": "srd51:item:flute"}]}},
+              {"id": "lute", "label": "Lute", "grants": {"items": [{"id": "srd51:item:lute"}]}},
+              {"id": "lyre", "label": "Lyre", "grants": {"items": [{"id": "srd51:item:lyre"}]}},
+              {"id": "horn", "label": "Horn", "grants": {"items": [{"id": "srd51:item:horn"}]}},
+              {"id": "pan-flute", "label": "Pan flute", "grants": {"items": [{"id": "srd51:item:pan-flute"}]}},
+              {"id": "shawm", "label": "Shawm", "grants": {"items": [{"id": "srd51:item:shawm"}]}},
+              {"id": "viol", "label": "Viol", "grants": {"items": [{"id": "srd51:item:viol"}]}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "srd51:class:cleric",
+    "name": "Cleric",
+    "hitDie": 8,
+    "saveProfs": ["wis", "cha"],
+    "armorProf": ["light", "medium", "shield"],
+    "weaponProf": ["simple"],
+    "tools": [],
+    "spellcasting": {
+      "ability": "wis",
+      "list": "cleric",
+      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "prepares": "list"
+    },
+    "levels": {
+      "1": {
+        "grants": {
+          "features": [
+            {
+              "id": "spellcasting-cleric",
+              "name": "Spellcasting",
+              "summary": "You cast cleric spells with Wisdom. Each day, after a long rest, prepare a number of cleric spells equal to your Wisdom modifier + cleric level; your domain spells are always prepared. You can cast prepared rituals as rituals, and use a holy symbol as your focus.",
+              "automated": false
+            }
+          ],
+          "items": [{"id": "srd51:armor:shield"}, {"id": "srd51:item:holy-symbol"}]
+        },
+        "choices": [
+          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["history", "insight", "medicine", "persuasion", "religion"]},
+          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 3, "from": "spells:cleric:0-0"},
+          {
+            "id": "domain",
+            "label": "Divine domain",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "life",
+                "label": "Life Domain",
+                "grants": {
+                  "armorProf": ["heavy"],
+                  "spells": ["srd51:spell:bless", "srd51:spell:cure-wounds"],
+                  "features": [
+                    {
+                      "id": "disciple-of-life",
+                      "name": "Disciple of Life",
+                      "summary": "When a spell of 1st level or higher restores hit points, the creature regains an extra 2 + the spell's level.",
+                      "automated": false
+                    }
+                  ]
+                }
+              }
+            ],
+            "subclass": true
+          },
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "mace", "label": "Mace", "grants": {"items": [{"id": "srd51:weapon:mace"}]}},
+              {"id": "warhammer", "label": "Warhammer (if proficient)", "grants": {"items": [{"id": "srd51:weapon:warhammer"}]}}
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Armor",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "scale-mail", "label": "Scale mail", "grants": {"items": [{"id": "srd51:armor:scale-mail"}]}},
+              {"id": "leather", "label": "Leather armor", "grants": {"items": [{"id": "srd51:armor:leather"}]}},
+              {"id": "chain-mail", "label": "Chain mail (if proficient)", "grants": {"items": [{"id": "srd51:armor:chain-mail"}]}}
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Second weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "crossbow",
+                "label": "Light crossbow and 20 bolts",
+                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+              },
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-4",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "priests", "label": "Priest's pack", "grants": {"items": [{"id": "srd51:pack:priests"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "srd51:class:druid",
+    "name": "Druid",
+    "hitDie": 8,
+    "saveProfs": ["int", "wis"],
+    "armorProf": ["light", "medium", "shield"],
+    "weaponProf": [
+      "srd51:weapon:club",
+      "srd51:weapon:dagger",
+      "srd51:weapon:dart",
+      "srd51:weapon:javelin",
+      "srd51:weapon:mace",
+      "srd51:weapon:quarterstaff",
+      "srd51:weapon:scimitar",
+      "srd51:weapon:sickle",
+      "srd51:weapon:sling",
+      "srd51:weapon:spear"
+    ],
+    "tools": ["herbalism-kit"],
+    "spellcasting": {
+      "ability": "wis",
+      "list": "druid",
+      "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
+      "prepares": "list"
+    },
+    "levels": {
+      "1": {
+        "grants": {
+          "features": [
+            {
+              "id": "druidic",
+              "name": "Druidic",
+              "summary": "You know Druidic, the secret language of druids, and can leave hidden messages in it that only druids notice.",
+              "automated": false
+            },
+            {
+              "id": "spellcasting-druid",
+              "name": "Spellcasting",
+              "summary": "You cast druid spells with Wisdom, using a druidic focus. Each day, after a long rest, prepare a number of druid spells equal to your Wisdom modifier + druid level. You can cast prepared rituals as rituals. Druids will not wear armor or carry shields made of metal.",
+              "automated": false
+            }
+          ],
+          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:pack:explorers"}, {"id": "srd51:item:druidic-focus-sprig-of-mistletoe"}]
+        },
+        "choices": [
+          {
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["arcana", "animal-handling", "insight", "medicine", "nature", "perception", "religion", "survival"]
+          },
+          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:druid:0-0"},
+          {
+            "id": "equip-1",
+            "label": "Shield or weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "shield", "label": "Wooden shield", "grants": {"items": [{"id": "srd51:armor:shield"}]}},
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Melee weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "scimitar", "label": "Scimitar", "grants": {"items": [{"id": "srd51:weapon:scimitar"}]}},
+              {
+                "id": "simple",
+                "label": "Any simple melee weapon",
+                "choices": [{"id": "weapon", "label": "Simple melee weapon", "kind": "weapon", "count": 1, "from": "weapons:simple-melee"}]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "srd51:class:fighter",
     "name": "Fighter",
     "hitDie": 10,
@@ -232,6 +517,579 @@
     }
   },
   {
+    "id": "srd51:class:monk",
+    "name": "Monk",
+    "hitDie": 8,
+    "saveProfs": ["str", "dex"],
+    "armorProf": [],
+    "weaponProf": ["simple", "srd51:weapon:shortsword"],
+    "tools": [],
+    "levels": {
+      "1": {
+        "grants": {
+          "items": [{"id": "srd51:weapon:dart", "qty": 10}],
+          "features": [
+            {"id": "unarmored-defense-monk", "name": "Unarmored Defense", "summary": "Without armor or a shield, AC is 10 + Dex + Wis.", "automated": true},
+            {
+              "id": "martial-arts",
+              "name": "Martial Arts",
+              "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d4 if that is more; after the Attack action, one unarmed strike as a bonus action.",
+              "automated": true,
+              "data": {"die": "1d4"}
+            }
+          ]
+        },
+        "choices": [
+          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]},
+          {
+            "id": "tool",
+            "label": "One artisan's tool or musical instrument",
+            "kind": "tool",
+            "count": 1,
+            "from": [
+              "alchemists-supplies",
+              "brewers-supplies",
+              "calligraphers-supplies",
+              "carpenters-tools",
+              "cartographers-tools",
+              "cobblers-tools",
+              "cooks-utensils",
+              "glassblowers-tools",
+              "jewelers-tools",
+              "leatherworkers-tools",
+              "masons-tools",
+              "painters-supplies",
+              "potters-tools",
+              "smiths-tools",
+              "tinkers-tools",
+              "weavers-tools",
+              "woodcarvers-tools",
+              "lute",
+              "flute",
+              "drum"
+            ]
+          },
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}},
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "srd51:class:paladin",
+    "name": "Paladin",
+    "hitDie": 10,
+    "saveProfs": ["wis", "cha"],
+    "armorProf": ["light", "medium", "heavy", "shield"],
+    "weaponProf": ["simple", "martial"],
+    "tools": [],
+    "spellcasting": {
+      "ability": "cha",
+      "list": "paladin",
+      "slots": [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3]],
+      "prepares": "list",
+      "halfLevel": true
+    },
+    "levels": {
+      "1": {
+        "grants": {
+          "features": [
+            {
+              "id": "divine-sense",
+              "name": "Divine Sense",
+              "summary": "As an action, until the end of your next turn, you know the location and type of any celestial, fiend or undead within 60 ft that is not behind total cover, and sense consecrated or desecrated places. Uses: 1 + your Charisma modifier per long rest.",
+              "automated": false,
+              "uses": {"max": 1, "per": "long", "plusMod": "cha"}
+            },
+            {
+              "id": "lay-on-hands",
+              "name": "Lay on Hands",
+              "summary": "A pool of healing, five times your paladin level, refilled by a long rest. As an action, touch a creature to restore hit points from the pool, or spend 5 to cure one disease or neutralize one poison. Not on undead or constructs.",
+              "automated": false,
+              "uses": {"max": 0, "per": "long", "perLevel": 5}
+            }
+          ],
+          "items": [{"id": "srd51:armor:chain-mail"}, {"id": "srd51:item:holy-symbol"}]
+        },
+        "choices": [
+          {
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["athletics", "insight", "intimidation", "medicine", "persuasion", "religion"]
+          },
+          {
+            "id": "equip-1",
+            "label": "Weapons",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "shield",
+                "label": "A martial weapon and a shield",
+                "grants": {"items": [{"id": "srd51:armor:shield"}]},
+                "choices": [{"id": "weapon", "label": "Martial weapon", "kind": "weapon", "count": 1, "from": "weapons:martial"}]
+              },
+              {
+                "id": "two",
+                "label": "Two martial weapons",
+                "choices": [{"id": "weapon", "label": "Two martial weapons", "kind": "weapon", "count": 2, "from": "weapons:martial", "allowDuplicates": true}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Second weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "javelins", "label": "Five javelins", "grants": {"items": [{"id": "srd51:weapon:javelin", "qty": 5}]}},
+              {
+                "id": "simple",
+                "label": "Any simple melee weapon",
+                "choices": [{"id": "weapon", "label": "Simple melee weapon", "kind": "weapon", "count": 1, "from": "weapons:simple-melee"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "priests", "label": "Priest's pack", "grants": {"items": [{"id": "srd51:pack:priests"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "srd51:class:ranger",
+    "name": "Ranger",
+    "hitDie": 10,
+    "saveProfs": ["str", "dex"],
+    "armorProf": ["light", "medium", "shield"],
+    "weaponProf": ["simple", "martial"],
+    "tools": [],
+    "spellcasting": {
+      "ability": "wis",
+      "list": "ranger",
+      "slots": [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3]],
+      "prepares": "known"
+    },
+    "levels": {
+      "1": {
+        "grants": {"items": [{"id": "srd51:weapon:longbow"}, {"id": "srd51:item:quiver"}, {"id": "srd51:item:arrows", "qty": 20}]},
+        "choices": [
+          {
+            "id": "skills",
+            "label": "Three skills",
+            "kind": "skill",
+            "count": 3,
+            "from": ["animal-handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"]
+          },
+          {
+            "id": "favored-enemy",
+            "label": "Favored enemy",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "aberrations",
+                "label": "Aberrations",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-aberrations",
+                      "name": "Favored Enemy: Aberrations",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "beasts",
+                "label": "Beasts",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-beasts",
+                      "name": "Favored Enemy: Beasts",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "celestials",
+                "label": "Celestials",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-celestials",
+                      "name": "Favored Enemy: Celestials",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "constructs",
+                "label": "Constructs",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-constructs",
+                      "name": "Favored Enemy: Constructs",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "dragons",
+                "label": "Dragons",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-dragons",
+                      "name": "Favored Enemy: Dragons",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "elementals",
+                "label": "Elementals",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-elementals",
+                      "name": "Favored Enemy: Elementals",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "fey",
+                "label": "Fey",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-fey",
+                      "name": "Favored Enemy: Fey",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "fiends",
+                "label": "Fiends",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-fiends",
+                      "name": "Favored Enemy: Fiends",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "giants",
+                "label": "Giants",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-giants",
+                      "name": "Favored Enemy: Giants",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "monstrosities",
+                "label": "Monstrosities",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-monstrosities",
+                      "name": "Favored Enemy: Monstrosities",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "oozes",
+                "label": "Oozes",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-oozes",
+                      "name": "Favored Enemy: Oozes",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "plants",
+                "label": "Plants",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-plants",
+                      "name": "Favored Enemy: Plants",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "undead",
+                "label": "Undead",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-undead",
+                      "name": "Favored Enemy: Undead",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              },
+              {
+                "id": "humanoids",
+                "label": "Two kinds of humanoid (such as gnolls and orcs)",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-enemy-humanoids",
+                      "name": "Favored Enemy: Two kinds of humanoid (such as gnolls and orcs)",
+                      "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                      "automated": false
+                    }
+                  ]
+                },
+                "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+              }
+            ]
+          },
+          {
+            "id": "favored-terrain",
+            "label": "Favored terrain",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "arctic",
+                "label": "Arctic",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-arctic",
+                      "name": "Natural Explorer: Arctic",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "coast",
+                "label": "Coast",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-coast",
+                      "name": "Natural Explorer: Coast",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "desert",
+                "label": "Desert",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-desert",
+                      "name": "Natural Explorer: Desert",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "forest",
+                "label": "Forest",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-forest",
+                      "name": "Natural Explorer: Forest",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "grassland",
+                "label": "Grassland",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-grassland",
+                      "name": "Natural Explorer: Grassland",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mountain",
+                "label": "Mountain",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-mountain",
+                      "name": "Natural Explorer: Mountain",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "swamp",
+                "label": "Swamp",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-swamp",
+                      "name": "Natural Explorer: Swamp",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "underdark",
+                "label": "Underdark",
+                "grants": {
+                  "features": [
+                    {
+                      "id": "favored-terrain-underdark",
+                      "name": "Natural Explorer: Underdark",
+                      "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                      "automated": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "equip-1",
+            "label": "Armor",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "scale-mail", "label": "Scale mail", "grants": {"items": [{"id": "srd51:armor:scale-mail"}]}},
+              {"id": "leather", "label": "Leather armor", "grants": {"items": [{"id": "srd51:armor:leather"}]}}
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Melee weapons",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "shortswords", "label": "Two shortswords", "grants": {"items": [{"id": "srd51:weapon:shortsword", "qty": 2}]}},
+              {
+                "id": "simple",
+                "label": "Two simple melee weapons",
+                "choices": [{"id": "weapon", "label": "Two simple melee weapons", "kind": "weapon", "count": 2, "from": "weapons:simple-melee", "allowDuplicates": true}]
+              }
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
+              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "srd51:class:rogue",
     "name": "Rogue",
     "hitDie": 8,
@@ -322,165 +1180,230 @@
     }
   },
   {
-    "id": "srd51:class:monk",
-    "name": "Monk",
-    "hitDie": 8,
-    "saveProfs": ["str", "dex"],
+    "id": "srd51:class:sorcerer",
+    "name": "Sorcerer",
+    "hitDie": 6,
+    "saveProfs": ["con", "cha"],
     "armorProf": [],
-    "weaponProf": ["simple", "srd51:weapon:shortsword"],
-    "tools": [],
-    "levels": {
-      "1": {
-        "grants": {
-          "items": [{"id": "srd51:weapon:dart", "qty": 10}],
-          "features": [
-            {"id": "unarmored-defense-monk", "name": "Unarmored Defense", "summary": "Without armor or a shield, AC is 10 + Dex + Wis.", "automated": true},
-            {
-              "id": "martial-arts",
-              "name": "Martial Arts",
-              "summary": "Unarmed strikes and monk weapons (shortsword, simple melee weapons that are not two-handed or heavy) use Dexterity if it is higher and deal 1d4 if that is more; after the Attack action, one unarmed strike as a bonus action.",
-              "automated": true,
-              "data": {"die": "1d4"}
-            }
-          ]
-        },
-        "choices": [
-          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]},
-          {
-            "id": "tool",
-            "label": "One artisan's tool or musical instrument",
-            "kind": "tool",
-            "count": 1,
-            "from": [
-              "alchemists-supplies",
-              "brewers-supplies",
-              "calligraphers-supplies",
-              "carpenters-tools",
-              "cartographers-tools",
-              "cobblers-tools",
-              "cooks-utensils",
-              "glassblowers-tools",
-              "jewelers-tools",
-              "leatherworkers-tools",
-              "masons-tools",
-              "painters-supplies",
-              "potters-tools",
-              "smiths-tools",
-              "tinkers-tools",
-              "weavers-tools",
-              "woodcarvers-tools",
-              "lute",
-              "flute",
-              "drum"
-            ]
-          },
-          {
-            "id": "equip-1",
-            "label": "Weapon",
-            "kind": "option",
-            "count": 1,
-            "options": [
-              {"id": "shortsword", "label": "Shortsword", "grants": {"items": [{"id": "srd51:weapon:shortsword"}]}},
-              {
-                "id": "simple",
-                "label": "Any simple weapon",
-                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
-              }
-            ]
-          },
-          {
-            "id": "equip-2",
-            "label": "Pack",
-            "kind": "option",
-            "count": 1,
-            "options": [
-              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
-              {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
-            ]
-          }
-        ]
-      }
-    }
-  },
-  {
-    "id": "srd51:class:cleric",
-    "name": "Cleric",
-    "hitDie": 8,
-    "saveProfs": ["wis", "cha"],
-    "armorProf": ["light", "medium", "shield"],
-    "weaponProf": ["simple"],
+    "weaponProf": ["srd51:weapon:dagger", "srd51:weapon:dart", "srd51:weapon:sling", "srd51:weapon:quarterstaff", "srd51:weapon:light-crossbow"],
     "tools": [],
     "spellcasting": {
-      "ability": "wis",
-      "list": "cleric",
+      "ability": "cha",
+      "list": "sorcerer",
       "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1]],
-      "prepares": "list"
+      "prepares": "known"
     },
     "levels": {
       "1": {
         "grants": {
           "features": [
             {
-              "id": "spellcasting-cleric",
+              "id": "spellcasting-sorcerer",
               "name": "Spellcasting",
-              "summary": "You cast cleric spells with Wisdom. Each day, after a long rest, prepare a number of cleric spells equal to your Wisdom modifier + cleric level; your domain spells are always prepared. You can cast prepared rituals as rituals, and use a holy symbol as your focus.",
+              "summary": "You cast sorcerer spells with Charisma, using an arcane focus. You know a set number of spells, learning more as you level, and can cast any you know with your slots.",
               "automated": false
             }
           ],
-          "items": [{"id": "srd51:armor:shield"}, {"id": "srd51:item:holy-symbol"}]
+          "items": [{"id": "srd51:weapon:dagger", "qty": 2}]
         },
         "choices": [
-          {"id": "skills", "label": "Two skills", "kind": "skill", "count": 2, "from": ["history", "insight", "medicine", "persuasion", "religion"]},
-          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 3, "from": "spells:cleric:0-0"},
           {
-            "id": "domain",
-            "label": "Divine domain",
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["arcana", "deception", "insight", "intimidation", "persuasion", "religion"]
+          },
+          {
+            "id": "origin",
+            "label": "Sorcerous origin",
             "kind": "option",
             "count": 1,
             "options": [
               {
-                "id": "life",
-                "label": "Life Domain",
+                "id": "draconic",
+                "label": "Draconic Bloodline",
                 "grants": {
-                  "armorProf": ["heavy"],
-                  "spells": ["srd51:spell:bless", "srd51:spell:cure-wounds"],
+                  "languages": ["draconic"],
+                  "hpPerLevel": 1,
                   "features": [
                     {
-                      "id": "disciple-of-life",
-                      "name": "Disciple of Life",
-                      "summary": "When a spell of 1st level or higher restores hit points, the creature regains an extra 2 + the spell's level.",
-                      "automated": false
+                      "id": "draconic-resilience",
+                      "name": "Draconic Resilience",
+                      "summary": "Your hit point maximum rises by 1 for each sorcerer level. Without armor, your AC is 13 + your Dexterity modifier (a shield still adds).",
+                      "automated": true
                     }
                   ]
-                }
+                },
+                "choices": [
+                  {
+                    "id": "ancestor",
+                    "label": "Dragon ancestor",
+                    "kind": "option",
+                    "count": 1,
+                    "options": [
+                      {
+                        "id": "black",
+                        "label": "Black dragon (acid)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Black",
+                              "summary": "Your ancestor's damage type is acid. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "acid"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "blue",
+                        "label": "Blue dragon (lightning)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Blue",
+                              "summary": "Your ancestor's damage type is lightning. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "lightning"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "brass",
+                        "label": "Brass dragon (fire)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Brass",
+                              "summary": "Your ancestor's damage type is fire. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "fire"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "bronze",
+                        "label": "Bronze dragon (lightning)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Bronze",
+                              "summary": "Your ancestor's damage type is lightning. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "lightning"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "copper",
+                        "label": "Copper dragon (acid)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Copper",
+                              "summary": "Your ancestor's damage type is acid. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "acid"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "gold",
+                        "label": "Gold dragon (fire)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Gold",
+                              "summary": "Your ancestor's damage type is fire. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "fire"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "green",
+                        "label": "Green dragon (poison)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Green",
+                              "summary": "Your ancestor's damage type is poison. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "poison"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "red",
+                        "label": "Red dragon (fire)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Red",
+                              "summary": "Your ancestor's damage type is fire. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "fire"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "silver",
+                        "label": "Silver dragon (cold)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: Silver",
+                              "summary": "Your ancestor's damage type is cold. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "cold"}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "white",
+                        "label": "White dragon (cold)",
+                        "grants": {
+                          "features": [
+                            {
+                              "id": "dragon-ancestor",
+                              "name": "Dragon Ancestor: White",
+                              "summary": "Your ancestor's damage type is cold. Double your proficiency bonus on Charisma checks with dragons.",
+                              "automated": false,
+                              "data": {"damageType": "cold"}
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
               }
             ],
             "subclass": true
           },
+          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 4, "from": "spells:sorcerer:0-0"},
+          {"id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:sorcerer:1-1"},
           {
             "id": "equip-1",
             "label": "Weapon",
-            "kind": "option",
-            "count": 1,
-            "options": [
-              {"id": "mace", "label": "Mace", "grants": {"items": [{"id": "srd51:weapon:mace"}]}},
-              {"id": "warhammer", "label": "Warhammer (if proficient)", "grants": {"items": [{"id": "srd51:weapon:warhammer"}]}}
-            ]
-          },
-          {
-            "id": "equip-2",
-            "label": "Armor",
-            "kind": "option",
-            "count": 1,
-            "options": [
-              {"id": "scale-mail", "label": "Scale mail", "grants": {"items": [{"id": "srd51:armor:scale-mail"}]}},
-              {"id": "leather", "label": "Leather armor", "grants": {"items": [{"id": "srd51:armor:leather"}]}},
-              {"id": "chain-mail", "label": "Chain mail (if proficient)", "grants": {"items": [{"id": "srd51:armor:chain-mail"}]}}
-            ]
-          },
-          {
-            "id": "equip-3",
-            "label": "Second weapon",
             "kind": "option",
             "count": 1,
             "options": [
@@ -497,15 +1420,147 @@
             ]
           },
           {
-            "id": "equip-4",
+            "id": "equip-2",
+            "label": "Spellcasting focus",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "pouch", "label": "Component pouch", "grants": {"items": [{"id": "srd51:item:component-pouch"}]}},
+              {"id": "focus", "label": "Arcane focus", "grants": {"items": [{"id": "srd51:item:arcane-focus"}]}}
+            ]
+          },
+          {
+            "id": "equip-3",
             "label": "Pack",
             "kind": "option",
             "count": 1,
             "options": [
-              {"id": "priests", "label": "Priest's pack", "grants": {"items": [{"id": "srd51:pack:priests"}]}},
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}},
               {"id": "explorers", "label": "Explorer's pack", "grants": {"items": [{"id": "srd51:pack:explorers"}]}}
             ]
           }
+        ]
+      }
+    }
+  },
+  {
+    "id": "srd51:class:warlock",
+    "name": "Warlock",
+    "hitDie": 8,
+    "saveProfs": ["wis", "cha"],
+    "armorProf": ["light"],
+    "weaponProf": ["simple"],
+    "tools": [],
+    "spellcasting": {
+      "ability": "cha",
+      "list": "warlock",
+      "slots": [[1], [2], [0, 2], [0, 2], [0, 0, 2], [0, 0, 2], [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 0, 0, 2], [0, 0, 0, 0, 2], [0, 0, 0, 0, 3], [0, 0, 0, 0, 3]],
+      "prepares": "known",
+      "pact": true
+    },
+    "levels": {
+      "1": {
+        "grants": {
+          "features": [
+            {
+              "id": "pact-magic",
+              "name": "Pact Magic",
+              "summary": "You cast warlock spells with Charisma, using an arcane focus. Your spell slots are all of one level, rising as you do, and every one comes back after a short or long rest. You know a set number of spells, learning more as you level.",
+              "automated": false
+            }
+          ],
+          "items": [{"id": "srd51:armor:leather"}, {"id": "srd51:weapon:dagger", "qty": 2}]
+        },
+        "choices": [
+          {
+            "id": "patron",
+            "label": "Otherworldly patron",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "fiend",
+                "label": "The Fiend",
+                "grants": {
+                  "spellList": [
+                    "srd51:spell:burning-hands",
+                    "srd51:spell:command",
+                    "srd51:spell:blindness-deafness",
+                    "srd51:spell:scorching-ray",
+                    "srd51:spell:fireball",
+                    "srd51:spell:stinking-cloud",
+                    "srd51:spell:fire-shield",
+                    "srd51:spell:wall-of-fire",
+                    "srd51:spell:flame-strike",
+                    "srd51:spell:hallow"
+                  ],
+                  "features": [
+                    {
+                      "id": "expanded-spells-fiend",
+                      "name": "Expanded Spell List",
+                      "summary": "Burning hands, command, blindness/deafness, scorching ray, fireball, stinking cloud, fire shield, wall of fire, flame strike and hallow count as warlock spells you can learn.",
+                      "automated": true
+                    },
+                    {
+                      "id": "dark-ones-blessing",
+                      "name": "Dark One's Blessing",
+                      "summary": "When you bring a hostile creature to 0 hit points, gain temporary hit points equal to your Charisma modifier + warlock level (at least 1). Set them with the hit point window.",
+                      "automated": false
+                    }
+                  ]
+                }
+              }
+            ],
+            "subclass": true
+          },
+          {
+            "id": "skills",
+            "label": "Two skills",
+            "kind": "skill",
+            "count": 2,
+            "from": ["arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"]
+          },
+          {"id": "cantrips", "label": "Cantrips", "kind": "cantrip", "count": 2, "from": "spells:warlock:0-0"},
+          {"id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:warlock:1-1"},
+          {
+            "id": "equip-1",
+            "label": "Weapon",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {
+                "id": "crossbow",
+                "label": "Light crossbow and 20 bolts",
+                "grants": {"items": [{"id": "srd51:weapon:light-crossbow"}, {"id": "srd51:item:crossbow-bolts", "qty": 20}]}
+              },
+              {
+                "id": "simple",
+                "label": "Any simple weapon",
+                "choices": [{"id": "weapon", "label": "Simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}]
+              }
+            ]
+          },
+          {
+            "id": "equip-2",
+            "label": "Spellcasting focus",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "pouch", "label": "Component pouch", "grants": {"items": [{"id": "srd51:item:component-pouch"}]}},
+              {"id": "focus", "label": "Arcane focus", "grants": {"items": [{"id": "srd51:item:arcane-focus"}]}}
+            ]
+          },
+          {
+            "id": "equip-3",
+            "label": "Pack",
+            "kind": "option",
+            "count": 1,
+            "options": [
+              {"id": "scholars", "label": "Scholar's pack", "grants": {"items": [{"id": "srd51:pack:scholars"}]}},
+              {"id": "dungeoneers", "label": "Dungeoneer's pack", "grants": {"items": [{"id": "srd51:pack:dungeoneers"}]}}
+            ]
+          },
+          {"id": "weapon", "label": "Another simple weapon", "kind": "weapon", "count": 1, "from": "weapons:simple"}
         ]
       }
     }
@@ -516,7 +1571,7 @@
     "hitDie": 6,
     "saveProfs": ["int", "wis"],
     "armorProf": [],
-    "weaponProf": ["dagger", "dart", "sling", "quarterstaff", "light-crossbow"],
+    "weaponProf": ["srd51:weapon:dagger", "srd51:weapon:dart", "srd51:weapon:sling", "srd51:weapon:quarterstaff", "srd51:weapon:light-crossbow"],
     "tools": [],
     "spellcasting": {
       "ability": "int",

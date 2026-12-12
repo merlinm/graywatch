@@ -12,7 +12,7 @@
     "steps": [{"op": "save", "ability": "dex", "half": false, "damage": [{"dice": "1d6", "type": "acid"}]}],
     "cantripScaling": true,
     "summary": "One creature, or two within 5 ft of each other, make a Dexterity save or take 1d6 acid. More dice at levels 5, 11, 17.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:chill-touch",
@@ -27,7 +27,7 @@
     "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d8", "type": "necrotic"}]}],
     "cantripScaling": true,
     "summary": "Ranged spell attack: 1d8 necrotic, and the target cannot regain hit points until your next turn (undead also have disadvantage attacking you). More dice at 5, 11, 17.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:dancing-lights",
@@ -39,7 +39,33 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Up to four torch-like lights (or one glowing figure) that you move up to 60 ft as a bonus action.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:druidcraft",
+    "name": "Druidcraft",
+    "level": 0,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": 30,
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "Small nature tricks: predict the weather for a day, make a flower bloom, a harmless sensory effect, or light or snuff a small flame.",
+    "classes": ["druid"]
+  },
+  {
+    "id": "srd51:spell:eldritch-blast",
+    "name": "Eldritch Blast",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": 120,
+    "concentration": false,
+    "durationRounds": null,
+    "target": {"kind": "creatures", "count": 1},
+    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d10", "type": "force"}]}],
+    "summary": "Ranged spell attack: a beam of 1d10 force. More beams at levels 5, 11 and 17, each its own attack: the map plays one beam per cast.",
+    "classes": ["warlock"]
   },
   {
     "id": "srd51:spell:fire-bolt",
@@ -54,7 +80,7 @@
     "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d10", "type": "fire"}]}],
     "cantripScaling": true,
     "summary": "Ranged spell attack; 1d10 fire on a hit. More dice at caster levels 5, 11 and 17.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:guidance",
@@ -66,7 +92,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A willing creature adds 1d4 to one ability check of its choice before the spell ends.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
   },
   {
     "id": "srd51:spell:light",
@@ -78,7 +104,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "An object sheds bright light 20 ft and dim light 20 ft more. A hostile creature holding it may make a Dexterity save to avoid it.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:mage-hand",
@@ -90,7 +116,7 @@
     "concentration": false,
     "durationRounds": 10,
     "summary": "A spectral hand manipulates objects up to 10 lb within 30 ft; it cannot attack or use magic items.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:mending",
@@ -103,7 +129,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Repairs a single break or tear in an object, no larger than 1 ft in any dimension.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:message",
@@ -115,7 +141,7 @@
     "concentration": false,
     "durationRounds": 1,
     "summary": "Whisper a message to a creature in range; only it hears, and it can whisper back.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:minor-illusion",
@@ -127,7 +153,7 @@
     "concentration": false,
     "durationRounds": 10,
     "summary": "A sound or a still image up to a 5-ft cube. Investigating it with an Intelligence (Investigation) check against your DC can reveal it.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:poison-spray",
@@ -142,7 +168,7 @@
     "steps": [{"op": "save", "ability": "con", "half": false, "damage": [{"dice": "1d12", "type": "poison"}]}],
     "cantripScaling": true,
     "summary": "One creature makes a Constitution save or takes 1d12 poison. More dice at 5, 11, 17.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:prestidigitation",
@@ -154,7 +180,23 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "Small magical tricks: sparks, clean or soil, chill or warm, flavor, a mark, a trinket illusion. Up to three at once.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:produce-flame",
+    "name": "Produce Flame",
+    "level": 0,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 30,
+    "rangeText": "self (thrown 30 ft)",
+    "concentration": false,
+    "durationRounds": 100,
+    "target": {"kind": "creatures", "count": 1},
+    "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d8", "type": "fire"}]}],
+    "cantripScaling": true,
+    "summary": "A flame in your hand sheds light 10 ft; hurl it (ranged spell attack, 30 ft) for 1d8 fire, which ends the spell. More dice at 5, 11, 17.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:ray-of-frost",
@@ -169,7 +211,7 @@
     "steps": [{"op": "attack", "kind": "ranged", "damage": [{"dice": "1d8", "type": "cold"}]}],
     "cantripScaling": true,
     "summary": "Ranged spell attack: 1d8 cold, and the target's speed drops by 10 ft until your next turn (the GM tracks the slow). More dice at 5, 11, 17.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:resistance",
@@ -181,7 +223,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A willing creature adds 1d4 to one saving throw of its choice before the spell ends.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
   },
   {
     "id": "srd51:spell:sacred-flame",
@@ -199,6 +241,18 @@
     "classes": ["cleric"]
   },
   {
+    "id": "srd51:spell:shillelagh",
+    "name": "Shillelagh",
+    "level": 0,
+    "school": "transmutation",
+    "castingTime": "bonus",
+    "rangeFt": "touch",
+    "concentration": false,
+    "durationRounds": 10,
+    "summary": "Your club or quarterstaff becomes magical: attacks and damage with it use your spellcasting ability, and its damage die is a d8. Bonus action; the GM applies it.",
+    "classes": ["druid"]
+  },
+  {
     "id": "srd51:spell:shocking-grasp",
     "name": "Shocking Grasp",
     "level": 0,
@@ -211,7 +265,7 @@
     "steps": [{"op": "attack", "kind": "melee", "damage": [{"dice": "1d8", "type": "lightning"}]}],
     "cantripScaling": true,
     "summary": "Melee spell attack: 1d8 lightning (advantage against metal armor), and the target cannot take reactions until its next turn. More dice at 5, 11, 17.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:spare-the-dying",
@@ -247,7 +301,22 @@
     "concentration": true,
     "durationRounds": 1,
     "summary": "You gain advantage on your first attack roll against one creature on your next turn.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:vicious-mockery",
+    "name": "Vicious Mockery",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": false,
+    "durationRounds": null,
+    "target": {"kind": "creatures", "count": 1},
+    "steps": [{"op": "save", "ability": "wis", "half": false, "damage": [{"dice": "1d4", "type": "psychic"}]}],
+    "cantripScaling": true,
+    "summary": "A creature that can hear you makes a Wisdom save or takes 1d4 psychic and has disadvantage on its next attack roll (the GM applies that). More dice at 5, 11, 17.",
+    "classes": ["bard"]
   },
   {
     "id": "srd51:spell:alarm",
@@ -261,7 +330,19 @@
     "durationRounds": 4800,
     "ritual": true,
     "summary": "Wards a door, window or up to a 20-ft cube; you are alerted (mentally or by a bell) when a creature you did not name enters.",
-    "classes": ["wizard"]
+    "classes": ["ranger", "wizard"]
+  },
+  {
+    "id": "srd51:spell:animal-friendship",
+    "name": "Animal Friendship",
+    "level": 1,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 30,
+    "concentration": false,
+    "durationRounds": 14400,
+    "summary": "A beast with Intelligence 3 or less makes a Wisdom save or is charmed by you for a day. One more beast per slot level.",
+    "classes": ["bard", "druid", "ranger"]
   },
   {
     "id": "srd51:spell:bane",
@@ -273,7 +354,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Up to three creatures make a Charisma save or subtract 1d4 from attack rolls and saving throws. One more creature per slot level above 1st.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric"]
   },
   {
     "id": "srd51:spell:bless",
@@ -287,7 +368,7 @@
     "target": {"kind": "creatures", "count": 3, "perSlot": 1, "upTo": true},
     "steps": [{"op": "apply", "mods": {"attackDice": "1d4", "saveDice": "1d4"}}],
     "summary": "Up to three creatures add 1d4 to attack rolls and saving throws for up to a minute (concentration). One more creature per slot level above 1st.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:burning-hands",
@@ -301,7 +382,7 @@
     "target": {"kind": "cone", "lengthFt": 15},
     "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "3d6", "type": "fire", "perSlot": "1d6"}]}],
     "summary": "15 ft cone: Dexterity save, 3d6 fire, half on a success. 1d6 more per slot level above 1st.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:charm-person",
@@ -313,7 +394,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "A humanoid makes a Wisdom save (with advantage if you are fighting it) or regards you as a friendly acquaintance. It knows afterwards. One more creature per slot level.",
-    "classes": ["wizard"]
+    "classes": ["bard", "druid", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:color-spray",
@@ -326,7 +407,7 @@
     "concentration": false,
     "durationRounds": 1,
     "summary": "Roll 6d10: creatures in the cone, lowest hit points first, are blinded until your next turn while the total lasts. 2d10 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:command",
@@ -338,7 +419,7 @@
     "concentration": false,
     "durationRounds": 1,
     "summary": "One word of command (approach, drop, flee, grovel, halt): the creature makes a Wisdom save or obeys on its next turn. One more creature per slot level.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:comprehend-languages",
@@ -351,7 +432,7 @@
     "durationRounds": 600,
     "ritual": true,
     "summary": "You understand any spoken language you hear and any written language you touch.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:create-or-destroy-water",
@@ -363,7 +444,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Create or destroy up to 10 gallons of water, or rain or fog in a 30-ft cube. 10 gallons more per slot level.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
   },
   {
     "id": "srd51:spell:cure-wounds",
@@ -377,7 +458,7 @@
     "target": {"kind": "creatures", "count": 1},
     "steps": [{"op": "heal", "dice": "1d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"]}],
     "summary": "A creature you touch regains 1d8 + your spellcasting modifier hit points; 1d8 more per slot level above 1st. No effect on undead or constructs.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid", "paladin", "ranger"]
   },
   {
     "id": "srd51:spell:detect-evil-and-good",
@@ -389,7 +470,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "You sense aberrations, celestials, elementals, fey, fiends and undead within 30 ft, and hallowed or desecrated places.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:detect-magic",
@@ -402,7 +483,7 @@
     "durationRounds": 100,
     "ritual": true,
     "summary": "You sense magic within 30 ft, and can see the aura and school of magic around a creature or object you can see.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:detect-poison-and-disease",
@@ -415,7 +496,7 @@
     "durationRounds": 100,
     "ritual": true,
     "summary": "You sense poisons, poisonous creatures and diseases within 30 ft, and what kind each is.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "paladin", "ranger"]
   },
   {
     "id": "srd51:spell:disguise-self",
@@ -427,7 +508,31 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "You look different, clothes and gear included, within a foot of your height. An Investigation check against your DC sees through it.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:divine-favor",
+    "name": "Divine Favor",
+    "level": 1,
+    "school": "evocation",
+    "castingTime": "bonus",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "Your weapon attacks deal an extra 1d4 radiant on a hit while the spell lasts. Bonus action; the GM applies it.",
+    "classes": ["paladin"]
+  },
+  {
+    "id": "srd51:spell:entangle",
+    "name": "Entangle",
+    "level": 1,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 90,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "Weeds and vines fill a 20-ft square, making it difficult terrain; creatures in it make a Strength save or are restrained. A restrained creature can spend its action on a Strength check to escape.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:expeditious-retreat",
@@ -439,7 +544,19 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "You can take the Dash action as a bonus action on each of your turns.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:faerie-fire",
+    "name": "Faerie Fire",
+    "level": 1,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "Every creature and object in a 20-ft cube makes a Dexterity save or is outlined in light: attacks against it have advantage and it cannot be invisible.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:false-life",
@@ -451,7 +568,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "You gain 1d4 + 4 temporary hit points (5 more per slot level). Set them with the hit point window.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:feather-fall",
@@ -464,7 +581,7 @@
     "concentration": false,
     "durationRounds": 10,
     "summary": "Up to five falling creatures descend 60 ft a round and take no falling damage.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:find-familiar",
@@ -503,7 +620,19 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A 20-ft-radius sphere of fog heavily obscures its area. Radius 20 ft more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["druid", "ranger", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:goodberry",
+    "name": "Goodberry",
+    "level": 1,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": "touch",
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "Up to ten berries; eating one takes an action, restores 1 hit point and feeds a creature for a day. They lose their magic after a day.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:grease",
@@ -543,7 +672,32 @@
     "target": {"kind": "creatures", "count": 1},
     "steps": [{"op": "heal", "dice": "1d4", "addMod": true, "perSlot": "1d4", "notTypes": ["undead", "construct"]}],
     "summary": "A creature you can see regains 1d4 + your spellcasting modifier hit points. 1d4 more per slot level. No effect on undead or constructs.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid"]
+  },
+  {
+    "id": "srd51:spell:hellish-rebuke",
+    "name": "Hellish Rebuke",
+    "level": 1,
+    "school": "evocation",
+    "castingTime": "reaction",
+    "castingText": "when a creature within 60 ft that you can see damages you",
+    "rangeFt": 60,
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "When a creature that damaged you is within 60 ft, it makes a Dexterity save: 2d10 fire, half on a success. 1d10 more per slot level.",
+    "classes": ["warlock"]
+  },
+  {
+    "id": "srd51:spell:heroism",
+    "name": "Heroism",
+    "level": 1,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": "touch",
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "A willing creature is immune to being frightened and gains temporary hit points equal to your spellcasting modifier at the start of each of its turns. One more creature per slot level.",
+    "classes": ["bard", "paladin"]
   },
   {
     "id": "srd51:spell:hideous-laughter",
@@ -557,7 +711,19 @@
     "target": {"kind": "creatures", "count": 1},
     "steps": [{"op": "save", "ability": "wis", "half": false, "effect": {"conditions": ["prone", "incapacitated"], "repeatSave": true}}],
     "summary": "A creature makes a Wisdom save or falls prone, laughing and incapacitated. It repeats the save at the end of each of its turns.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
+  },
+  {
+    "id": "srd51:spell:hunters-mark",
+    "name": "Hunter's Mark",
+    "level": 1,
+    "school": "divination",
+    "castingTime": "bonus",
+    "rangeFt": 90,
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "Mark a creature: your weapon hits on it deal an extra 1d6, and you have advantage on Perception and Survival checks to find it. Move the mark as a bonus action when it drops to 0. Longer at higher slots.",
+    "classes": ["ranger"]
   },
   {
     "id": "srd51:spell:identify",
@@ -571,7 +737,7 @@
     "durationRounds": null,
     "ritual": true,
     "summary": "Learn an item's properties and how to use them, or the spells affecting a creature or object you touch.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:illusory-script",
@@ -586,7 +752,7 @@
     "duration": "10 days",
     "ritual": true,
     "summary": "Writing only those you choose can read; others see something else or gibberish.",
-    "classes": ["wizard"]
+    "classes": ["bard", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:inflict-wounds",
@@ -612,7 +778,7 @@
     "concentration": false,
     "durationRounds": 10,
     "summary": "A creature's jump distance is tripled.",
-    "classes": ["wizard"]
+    "classes": ["druid", "ranger", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:longstrider",
@@ -624,7 +790,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "A creature's speed rises by 10 ft. One more creature per slot level.",
-    "classes": ["wizard"]
+    "classes": ["bard", "druid", "ranger", "wizard"]
   },
   {
     "id": "srd51:spell:mage-armor",
@@ -636,7 +802,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "A willing creature without armor has AC 13 + its Dexterity modifier.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:magic-missile",
@@ -650,7 +816,7 @@
     "target": {"kind": "darts", "count": 3, "perSlot": 1},
     "steps": [{"op": "damage", "damage": [{"dice": "1d4", "bonus": 1, "type": "force"}]}],
     "summary": "Three darts that always hit, 1d4+1 force each, split among creatures in range as you like. One more dart per slot level above 1st.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:protection-from-evil-and-good",
@@ -662,7 +828,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "Aberrations, celestials, elementals, fey, fiends and undead have disadvantage attacking the target, and cannot charm, frighten or possess it.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "paladin", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:purify-food-and-drink",
@@ -675,7 +841,7 @@
     "durationRounds": null,
     "ritual": true,
     "summary": "Food and drink in a 5-ft sphere are made free of poison and disease.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "paladin"]
   },
   {
     "id": "srd51:spell:sanctuary",
@@ -700,7 +866,7 @@
     "concentration": false,
     "durationRounds": 1,
     "summary": "+5 AC until your next turn, the triggering attack included, and no damage from magic missile.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:shield-of-faith",
@@ -712,7 +878,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "A creature gains +2 AC.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:silent-image",
@@ -724,7 +890,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "A silent visual illusion up to a 15-ft cube that you can move. An Investigation check against your DC sees through it.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:sleep",
@@ -738,7 +904,20 @@
     "target": {"kind": "sphere", "radiusFt": 20},
     "steps": [{"op": "sleep", "pool": "5d8", "perSlot": "2d8"}],
     "summary": "Roll 5d8: creatures within 20 ft of a point fall unconscious, lowest current HP first, while the total lasts. Undead and creatures that can't be charmed are unaffected. A sleeper wakes on taking damage or when shaken awake. 2d8 more per slot level above 1st.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:speak-with-animals",
+    "name": "Speak with Animals",
+    "level": 1,
+    "school": "divination",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 100,
+    "ritual": true,
+    "summary": "You can understand and talk with beasts. Most know little, but can tell you about nearby places and creatures.",
+    "classes": ["bard", "druid", "ranger"]
   },
   {
     "id": "srd51:spell:thunderwave",
@@ -751,7 +930,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Creatures in a 15-ft cube from you make a Constitution save: 2d8 thunder and pushed 10 ft away, or half and no push. 1d8 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["bard", "druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:unseen-servant",
@@ -764,7 +943,7 @@
     "durationRounds": 600,
     "ritual": true,
     "summary": "An invisible, mindless force does simple tasks you command: fetch, clean, mend, fold, light fires, serve.",
-    "classes": ["wizard"]
+    "classes": ["bard", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:acid-arrow",
@@ -790,7 +969,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "Up to three creatures' hit point maximum and current hit points rise by 5 (5 more per slot level). Set it with the Max HP tab of the hit point window.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:alter-self",
@@ -802,7 +981,20 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "Change yourself: breathe and swim underwater, change your appearance, or grow natural weapons (1d6, magical, +1 to hit and damage).",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:animal-messenger",
+    "name": "Animal Messenger",
+    "level": 2,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 30,
+    "concentration": false,
+    "durationRounds": 14400,
+    "ritual": true,
+    "summary": "A Tiny beast carries a message of up to 25 words to a place and person you describe, travelling up to 50 miles a day. Longer at higher slots.",
+    "classes": ["bard", "druid", "ranger"]
   },
   {
     "id": "srd51:spell:arcane-lock",
@@ -844,6 +1036,18 @@
     "classes": ["cleric"]
   },
   {
+    "id": "srd51:spell:barkskin",
+    "name": "Barkskin",
+    "level": 2,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": "touch",
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "A willing creature's skin turns bark-hard: its AC is at least 16, whatever armor it wears.",
+    "classes": ["druid", "ranger"]
+  },
+  {
     "id": "srd51:spell:blindness-deafness",
     "name": "Blindness/Deafness",
     "level": 2,
@@ -855,7 +1059,7 @@
     "target": {"kind": "creatures", "count": 1, "perSlot": 1, "upTo": true},
     "steps": [{"op": "save", "ability": "con", "half": false, "effect": {"conditions": ["blinded"], "repeatSave": true}}],
     "summary": "A creature makes a Constitution save or is blinded (or deafened, if you choose; the GM changes it) for 1 minute, repeating the save each turn. One more creature per slot level.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:blur",
@@ -867,7 +1071,19 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Attackers have disadvantage against you unless they don't rely on sight.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:branding-smite",
+    "name": "Branding Smite",
+    "level": 2,
+    "school": "evocation",
+    "castingTime": "bonus",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "Your next weapon hit deals an extra 2d6 radiant and makes the target shed light; it cannot be invisible. 1d6 more per slot level. Bonus action.",
+    "classes": ["paladin"]
   },
   {
     "id": "srd51:spell:calm-emotions",
@@ -879,7 +1095,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Humanoids in a 20-ft sphere make a Charisma save or lose charm and fright effects, or become indifferent to creatures they were hostile to.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric"]
   },
   {
     "id": "srd51:spell:continual-flame",
@@ -904,7 +1120,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "Magical darkness fills a 15-ft sphere; darkvision cannot see through it and nonmagical light cannot light it.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:darkvision",
@@ -916,7 +1132,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "A willing creature gains darkvision out to 60 ft.",
-    "classes": ["wizard"]
+    "classes": ["druid", "ranger", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:detect-thoughts",
@@ -928,7 +1144,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Read the surface thoughts of creatures within 30 ft, and probe deeper with a contest the target can resist with a Wisdom save.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:enhance-ability",
@@ -940,7 +1156,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A creature gains a boon: advantage on checks of one ability, with extra benefits (temporary hit points, no falling damage and so on). One more creature per slot level.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid", "sorcerer"]
   },
   {
     "id": "srd51:spell:enlarge-reduce",
@@ -952,7 +1168,32 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature or object doubles in size (+1d4 weapon damage, advantage on Strength) or halves (-1d4, disadvantage). Unwilling targets make a Constitution save.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:enthrall",
+    "name": "Enthrall",
+    "level": 2,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": false,
+    "durationRounds": 10,
+    "summary": "Creatures of your choice that can hear you make a Wisdom save or have disadvantage on Perception checks to notice anyone but you. Those fighting you succeed automatically.",
+    "classes": ["bard", "warlock"]
+  },
+  {
+    "id": "srd51:spell:find-steed",
+    "name": "Find Steed",
+    "level": 2,
+    "school": "conjuration",
+    "castingTime": "longer",
+    "castingText": "10 minutes",
+    "rangeFt": 30,
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "A loyal spirit takes the form of a warhorse, pony, camel, elk or mastiff to serve as your mount; you can share spells that target only you with it.",
+    "classes": ["paladin"]
   },
   {
     "id": "srd51:spell:find-traps",
@@ -964,7 +1205,19 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "You sense whether there is a trap within range and in sight, though not where it is.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "ranger"]
+  },
+  {
+    "id": "srd51:spell:flame-blade",
+    "name": "Flame Blade",
+    "level": 2,
+    "school": "evocation",
+    "castingTime": "bonus",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 100,
+    "summary": "A fiery scimitar forms in your hand; melee spell attacks with it deal 3d6 fire. It sheds light 10 ft. More damage at higher slots. Bonus action.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:flaming-sphere",
@@ -976,7 +1229,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A 5-ft ball of fire; creatures ending a turn next to it or rammed by it make a Dexterity save: 2d6 fire, half on a success. 1d6 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["druid", "wizard"]
   },
   {
     "id": "srd51:spell:gentle-repose",
@@ -1003,7 +1256,19 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A 60-ft line of wind: creatures make a Strength save or are pushed 15 ft away; it is difficult terrain toward you.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:heat-metal",
+    "name": "Heat Metal",
+    "level": 2,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "A metal object glows red-hot: a creature touching it takes 2d8 fire, and one holding or wearing it may drop it or suffer disadvantage. Repeat the damage as a bonus action. 1d8 more per slot level.",
+    "classes": ["bard", "druid"]
   },
   {
     "id": "srd51:spell:hold-person",
@@ -1017,7 +1282,7 @@
     "target": {"kind": "creatures", "count": 1, "perSlot": 1, "upTo": true, "types": ["humanoid"], "withinFtOfEachOther": 30},
     "steps": [{"op": "save", "ability": "wis", "half": false, "effect": {"conditions": ["paralyzed"], "repeatSave": true}}],
     "summary": "A humanoid makes a Wisdom save or is paralyzed for up to a minute (concentration); it repeats the save at the end of each of its turns. One more target per slot level above 2nd, all within 30 ft of each other.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:invisibility",
@@ -1029,7 +1294,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A creature becomes invisible until it attacks or casts a spell. One more creature per slot level.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:knock",
@@ -1041,7 +1306,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "An object that is locked, stuck or barred opens, with a knock heard 300 ft away.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:lesser-restoration",
@@ -1053,7 +1318,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "End one disease or one of blinded, deafened, paralyzed or poisoned on a creature. Remove the condition on its sheet.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid", "paladin", "ranger"]
   },
   {
     "id": "srd51:spell:levitate",
@@ -1065,7 +1330,20 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "A creature or object up to 500 lb rises up to 20 ft and hangs there; an unwilling creature makes a Constitution save.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:locate-animals-or-plants",
+    "name": "Locate Animals or Plants",
+    "level": 2,
+    "school": "divination",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "ritual": true,
+    "summary": "Name a kind of beast or plant: you learn the direction and distance to the nearest one within 5 miles.",
+    "classes": ["bard", "druid", "ranger"]
   },
   {
     "id": "srd51:spell:locate-object",
@@ -1077,7 +1355,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "Sense the direction of an object you know within 1,000 ft. Lead blocks it.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "paladin", "ranger", "wizard"]
   },
   {
     "id": "srd51:spell:magic-mouth",
@@ -1092,7 +1370,7 @@
     "duration": "until dispelled",
     "ritual": true,
     "summary": "An object speaks a message of up to 25 words when a condition you set is met.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:magic-weapon",
@@ -1104,7 +1382,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A nonmagical weapon becomes +1 to attack and damage (+2 with a 4th-level slot, +3 with 6th).",
-    "classes": ["wizard"]
+    "classes": ["paladin", "wizard"]
   },
   {
     "id": "srd51:spell:mirror-image",
@@ -1116,7 +1394,7 @@
     "concentration": false,
     "durationRounds": 10,
     "summary": "Three illusory duplicates; an attack against you may hit one instead (AC 10 + your Dexterity modifier).",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:misty-step",
@@ -1128,7 +1406,31 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Teleport up to 30 ft to a space you can see. Move your token there.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:moonbeam",
+    "name": "Moonbeam",
+    "level": 2,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": 120,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "A 5-ft-radius, 40-ft-high cylinder of moonlight: creatures entering it or starting a turn there make a Constitution save, 2d10 radiant or half. Move it 60 ft as an action. 1d10 more per slot level.",
+    "classes": ["druid"]
+  },
+  {
+    "id": "srd51:spell:pass-without-trace",
+    "name": "Pass Without Trace",
+    "level": 2,
+    "school": "abjuration",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "You and companions within 30 ft gain +10 to Dexterity (Stealth) checks and cannot be tracked except by magic.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:prayer-of-healing",
@@ -1153,7 +1455,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "Neutralize one poison on a creature; it has advantage on saves against poison and resistance to poison damage.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "paladin", "ranger"]
   },
   {
     "id": "srd51:spell:ray-of-enfeeblement",
@@ -1165,7 +1467,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Ranged spell attack: on a hit, the target's Strength-based weapon attacks deal half damage. It repeats a Constitution save each turn.",
-    "classes": ["wizard"]
+    "classes": ["warlock", "wizard"]
   },
   {
     "id": "srd51:spell:rope-trick",
@@ -1189,7 +1491,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Three rays, one ranged spell attack each, 2d6 fire on a hit; aim them at one target or several. One more ray per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:see-invisibility",
@@ -1201,7 +1503,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "You see invisible creatures and objects, and into the Ethereal Plane.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:shatter",
@@ -1215,7 +1517,7 @@
     "target": {"kind": "sphere", "radiusFt": 10},
     "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "3d8", "type": "thunder", "perSlot": "1d8"}]}],
     "summary": "A ringing noise in a 10-ft sphere: Constitution save, 3d8 thunder or half. 1d8 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:silence",
@@ -1228,7 +1530,7 @@
     "durationRounds": 100,
     "ritual": true,
     "summary": "No sound in a 20-ft sphere; creatures inside are deafened and cannot cast spells with verbal components.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "ranger"]
   },
   {
     "id": "srd51:spell:spider-climb",
@@ -1240,7 +1542,19 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A creature climbs walls and ceilings with its hands free, at its walking speed.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:spike-growth",
+    "name": "Spike Growth",
+    "level": 2,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": 150,
+    "concentration": true,
+    "durationRounds": 100,
+    "summary": "A 20-ft-radius area grows hidden thorns: difficult terrain, and 2d4 piercing for every 5 ft a creature moves through it.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:spiritual-weapon",
@@ -1264,7 +1578,7 @@
     "concentration": true,
     "durationRounds": 4800,
     "summary": "Suggest a reasonable course of action; the creature makes a Wisdom save or follows it.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:warding-bond",
@@ -1288,7 +1602,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "Sticky webs fill a 20-ft cube; creatures there make a Dexterity save or are restrained, escaping with a Strength check.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:zone-of-truth",
@@ -1300,7 +1614,7 @@
     "concentration": false,
     "durationRounds": 100,
     "summary": "Creatures in a 15-ft sphere make a Charisma save or cannot knowingly lie.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "paladin"]
   },
   {
     "id": "srd51:spell:animate-dead",
@@ -1337,7 +1651,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature makes a Wisdom save or is cursed: disadvantage on one ability, disadvantage attacking you, losing turns, or extra necrotic damage from you.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "wizard"]
   },
   {
     "id": "srd51:spell:blink",
@@ -1349,7 +1663,19 @@
     "concentration": false,
     "durationRounds": 10,
     "summary": "At the end of each of your turns, roll: on 11 or higher you vanish to the Ethereal Plane until your next turn.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:call-lightning",
+    "name": "Call Lightning",
+    "level": 3,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 120,
+    "concentration": true,
+    "durationRounds": 100,
+    "summary": "A storm cloud overhead: each turn, as an action, call a bolt to a point below it; creatures within 5 ft make a Dexterity save, 3d10 lightning or half. Stronger outdoors in a storm. 1d10 more per slot level.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:clairvoyance",
@@ -1363,7 +1689,19 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "An invisible sensor at a place you know lets you see or hear there.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:conjure-animals",
+    "name": "Conjure Animals",
+    "level": 3,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "Fey spirits take the form of beasts: one of challenge 2, two of 1, four of 1/2 or eight of 1/4. They obey your commands; the GM picks the stat blocks. More at higher slots.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:counterspell",
@@ -1376,7 +1714,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Interrupt a spell: one of 3rd level or lower fails; higher ones need an ability check (DC 10 + its level). Higher slots stop higher spells.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:create-food-and-water",
@@ -1388,7 +1726,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Food and water for fifteen humanoids or five steeds for 24 hours.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "paladin"]
   },
   {
     "id": "srd51:spell:daylight",
@@ -1400,7 +1738,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "A 60-ft sphere of bright light, dim light 60 ft more; it dispels darkness of 3rd level or lower.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "paladin", "ranger", "sorcerer"]
   },
   {
     "id": "srd51:spell:dispel-magic",
@@ -1412,7 +1750,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "End spells of 3rd level or lower on a creature, object or effect; higher ones need an ability check (DC 10 + its level).",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "paladin", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:fear",
@@ -1425,7 +1763,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Creatures in the cone make a Wisdom save or drop what they hold and are frightened, dashing away from you.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:fireball",
@@ -1439,7 +1777,7 @@
     "target": {"kind": "sphere", "radiusFt": 20, "spreads": true},
     "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "8d6", "type": "fire", "perSlot": "1d6"}]}],
     "summary": "20 ft radius burst that spreads around corners: Dexterity save, 8d6 fire, half on a success. 1d6 more per slot level above 3rd.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:fly",
@@ -1451,7 +1789,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "A willing creature gains a flying speed of 60 ft. One more creature per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:gaseous-form",
@@ -1463,7 +1801,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A willing creature becomes a misty cloud: flies 10 ft, resists nonmagical damage, slips through cracks.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:glyph-of-warding",
@@ -1477,7 +1815,7 @@
     "durationRounds": null,
     "duration": "until dispelled or triggered",
     "summary": "A hidden glyph that, when triggered, explodes (5d8 of a type you pick, Dexterity save for half) or casts a stored spell.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "wizard"]
   },
   {
     "id": "srd51:spell:haste",
@@ -1489,7 +1827,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A willing creature doubles its speed, gains +2 AC, advantage on Dexterity saves and an extra limited action; lethargic for a turn when it ends.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:hypnotic-pattern",
@@ -1501,7 +1839,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Creatures seeing a 30-ft cube of colors make a Wisdom save or are charmed and incapacitated until shaken or hurt.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:lightning-bolt",
@@ -1514,7 +1852,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "A 100-ft line: Dexterity save, 8d6 lightning or half. 1d6 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:magic-circle",
@@ -1527,7 +1865,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "A cylinder that celestials, elementals, fey, fiends or undead (you choose) cannot willingly enter, and in which they have disadvantage.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "paladin", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:major-image",
@@ -1539,7 +1877,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "An illusion up to a 20-ft cube with sound, smell and temperature that you can animate.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:mass-healing-word",
@@ -1578,7 +1916,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "A creature, place or object cannot be found by divination magic or scrying sensors.",
-    "classes": ["wizard"]
+    "classes": ["bard", "ranger", "wizard"]
   },
   {
     "id": "srd51:spell:phantom-steed",
@@ -1595,6 +1933,18 @@
     "classes": ["wizard"]
   },
   {
+    "id": "srd51:spell:plant-growth",
+    "name": "Plant Growth",
+    "level": 3,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": 150,
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "Plants within 100 ft of a point become thick and overgrown (movement costs 4 ft per foot), or, over 8 hours, a half-mile circle of land becomes richly fertile for a year.",
+    "classes": ["bard", "druid", "ranger"]
+  },
+  {
     "id": "srd51:spell:protection-from-energy",
     "name": "Protection from Energy",
     "level": 3,
@@ -1604,7 +1954,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A creature resists acid, cold, fire, lightning or thunder (you choose).",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "druid", "ranger", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:remove-curse",
@@ -1616,7 +1966,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Ends every curse on a creature or object; a cursed item's owner can let go of it.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "paladin", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:revivify",
@@ -1628,7 +1978,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "A creature dead no longer than a minute returns with 1 hit point (300 gp of diamonds consumed). Set its hit points after.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:sending",
@@ -1641,7 +1991,7 @@
     "concentration": false,
     "durationRounds": 1,
     "summary": "Send 25 words to a creature you know, anywhere; it can answer at once.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "wizard"]
   },
   {
     "id": "srd51:spell:sleet-storm",
@@ -1653,7 +2003,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A 40-ft cylinder of sleet: heavily obscured, difficult terrain; Dexterity save or fall prone; concentration checks to keep spells.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:slow",
@@ -1665,7 +2015,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Up to six creatures in a 40-ft cube make a Wisdom save or are slowed: half speed, -2 AC and Dexterity saves, fewer actions.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:speak-with-dead",
@@ -1677,7 +2027,19 @@
     "concentration": false,
     "durationRounds": 100,
     "summary": "A corpse answers up to five questions with what it knew in life.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric"]
+  },
+  {
+    "id": "srd51:spell:speak-with-plants",
+    "name": "Speak with Plants",
+    "level": 3,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 100,
+    "summary": "Plants within 30 ft understand you and answer; you can ask about the past day and have them make or clear difficult terrain.",
+    "classes": ["bard", "druid", "ranger"]
   },
   {
     "id": "srd51:spell:spirit-guardians",
@@ -1702,7 +2064,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A 20-ft sphere of gas; creatures starting their turn there make a Constitution save or spend the turn retching.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:tiny-hut",
@@ -1717,7 +2079,7 @@
     "durationRounds": 4800,
     "ritual": true,
     "summary": "A dome of force shelters you and up to nine Medium creatures; nothing else passes through.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:tongues",
@@ -1729,7 +2091,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "A creature understands any spoken language and is understood by any creature that knows a language.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:vampiric-touch",
@@ -1741,7 +2103,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Melee spell attack each turn: 3d6 necrotic, and you regain half the damage dealt. 1d6 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["warlock", "wizard"]
   },
   {
     "id": "srd51:spell:water-breathing",
@@ -1754,7 +2116,7 @@
     "durationRounds": 14400,
     "ritual": true,
     "summary": "Up to ten willing creatures can breathe underwater.",
-    "classes": ["wizard"]
+    "classes": ["druid", "ranger", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:water-walk",
@@ -1767,7 +2129,19 @@
     "durationRounds": 600,
     "ritual": true,
     "summary": "Up to ten willing creatures walk on liquid surfaces as if solid ground.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "ranger", "sorcerer"]
+  },
+  {
+    "id": "srd51:spell:wind-wall",
+    "name": "Wind Wall",
+    "level": 3,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": 120,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "A wall of strong wind up to 50 ft long and 15 ft high: creatures in it make a Strength save, 3d8 bludgeoning or half; it blocks fog, small flyers and arrows.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:arcane-eye",
@@ -1779,7 +2153,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "An invisible floating eye with darkvision that you move 30 ft a round and see through.",
-    "classes": ["wizard"]
+    "classes": ["cleric", "wizard"]
   },
   {
     "id": "srd51:spell:banishment",
@@ -1791,7 +2165,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature makes a Charisma save or is sent to a harmless demiplane (or home, for good, if it is from another plane). One more creature per slot level.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "paladin", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:black-tentacles",
@@ -1817,7 +2191,19 @@
     "target": {"kind": "creatures", "count": 1},
     "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "8d8", "type": "necrotic", "perSlot": "1d8"}]}],
     "summary": "A creature makes a Constitution save: 8d8 necrotic, half on a success (plants fail and take the most). 1d8 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:compulsion",
+    "name": "Compulsion",
+    "level": 4,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 30,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "Creatures of your choice within 30 ft make a Wisdom save or must use their movement to go in a direction you choose as a bonus action each turn.",
+    "classes": ["bard"]
   },
   {
     "id": "srd51:spell:confusion",
@@ -1829,7 +2215,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Creatures in a 10-ft sphere make a Wisdom save or act at random each turn, repeating the save each turn.",
-    "classes": ["wizard"]
+    "classes": ["bard", "druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:conjure-minor-elementals",
@@ -1842,7 +2228,19 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "Elementals of a challenge rating you choose appear and obey you. The GM brings the creatures.",
-    "classes": ["wizard"]
+    "classes": ["druid", "wizard"]
+  },
+  {
+    "id": "srd51:spell:conjure-woodland-beings",
+    "name": "Conjure Woodland Beings",
+    "level": 4,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "Fey creatures appear: one of challenge 2, two of 1, four of 1/2 or eight of 1/4. They are friendly and obey your commands; the GM picks the stat blocks. More at higher slots.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:control-water",
@@ -1854,7 +2252,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "Command water in a 100-ft cube: flood, part, redirect it, or make a whirlpool.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "druid", "wizard"]
   },
   {
     "id": "srd51:spell:death-ward",
@@ -1866,7 +2264,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "The first time the creature would drop to 0 hit points it drops to 1 instead, or an instant-death effect fails.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:dimension-door",
@@ -1878,7 +2276,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Teleport up to 500 ft, with one willing creature next to you.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:divination",
@@ -1891,7 +2289,19 @@
     "durationRounds": null,
     "ritual": true,
     "summary": "Ask your god one question about something in the next seven days; the GM answers truthfully, perhaps cryptically.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
+  },
+  {
+    "id": "srd51:spell:dominate-beast",
+    "name": "Dominate Beast",
+    "level": 4,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 60,
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "A beast makes a Wisdom save or is charmed and takes your telepathic commands; it repeats the save each time it takes damage. Longer at higher slots.",
+    "classes": ["druid", "sorcerer"]
   },
   {
     "id": "srd51:spell:fabricate",
@@ -1940,7 +2350,19 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "Difficult terrain, spells and magic cannot slow or paralyze the creature or restrain it; escaping grapples is easy.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid", "ranger"]
+  },
+  {
+    "id": "srd51:spell:giant-insect",
+    "name": "Giant Insect",
+    "level": 4,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": 30,
+    "concentration": true,
+    "durationRounds": 100,
+    "summary": "Turn up to ten centipedes, three spiders, five wasps or one scorpion into giant versions that obey your commands.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:greater-invisibility",
@@ -1952,7 +2374,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature is invisible even while it attacks and casts spells.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:guardian-of-faith",
@@ -1977,7 +2399,7 @@
     "concentration": false,
     "durationRounds": 14400,
     "summary": "Natural terrain in a 150-ft cube looks, sounds and smells like other terrain.",
-    "classes": ["wizard"]
+    "classes": ["bard", "druid", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:ice-storm",
@@ -1991,7 +2413,7 @@
     "target": {"kind": "sphere", "radiusFt": 20},
     "steps": [{"op": "save", "ability": "dex", "half": true, "damage": [{"dice": "2d8", "type": "bludgeoning", "perSlot": "1d8"}, {"dice": "4d6", "type": "cold"}]}],
     "summary": "Hail in a 20-ft cylinder: Dexterity save, 2d8 bludgeoning and 4d6 cold or half; the ground is difficult terrain until your next turn. 1d8 more bludgeoning per slot level.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:locate-creature",
@@ -2003,7 +2425,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "Sense the direction of a creature you know within 1,000 ft. Running water blocks it.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "paladin", "ranger", "wizard"]
   },
   {
     "id": "srd51:spell:phantasmal-killer",
@@ -2027,7 +2449,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A creature turns into a beast of its challenge rating or lower; unwilling ones make a Wisdom save.",
-    "classes": ["wizard"]
+    "classes": ["bard", "druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:private-sanctum",
@@ -2076,7 +2498,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Shape a stone object or section of stone up to 5 ft into any form.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "druid", "wizard"]
   },
   {
     "id": "srd51:spell:stoneskin",
@@ -2088,7 +2510,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "A willing creature resists nonmagical bludgeoning, piercing and slashing damage.",
-    "classes": ["wizard"]
+    "classes": ["druid", "ranger", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:wall-of-fire",
@@ -2100,7 +2522,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A wall of fire: creatures in it make a Dexterity save, 5d8 fire or half; one side burns those who end a turn near it. 1d8 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:animate-objects",
@@ -2112,7 +2534,19 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Up to ten small objects come to life and attack as you command. The GM brings the creatures.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:antilife-shell",
+    "name": "Antilife Shell",
+    "level": 5,
+    "school": "abjuration",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "A 10-ft barrier moves with you: creatures other than undead and constructs cannot pass or reach through it.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:arcane-hand",
@@ -2127,6 +2561,19 @@
     "classes": ["wizard"]
   },
   {
+    "id": "srd51:spell:awaken",
+    "name": "Awaken",
+    "level": 5,
+    "school": "transmutation",
+    "castingTime": "longer",
+    "castingText": "8 hours",
+    "rangeFt": "touch",
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "A beast or plant of Intelligence 3 or less gains Intelligence 10, speech and (plants) the ability to move; it is charmed by you for 30 days.",
+    "classes": ["bard", "druid"]
+  },
+  {
     "id": "srd51:spell:cloudkill",
     "name": "Cloudkill",
     "level": 5,
@@ -2136,7 +2583,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "A 20-ft sphere of poison fog that drifts away from you: Constitution save, 5d8 poison or half. 1d8 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:commune",
@@ -2153,6 +2600,20 @@
     "classes": ["cleric"]
   },
   {
+    "id": "srd51:spell:commune-with-nature",
+    "name": "Commune with Nature",
+    "level": 5,
+    "school": "divination",
+    "castingTime": "longer",
+    "castingText": "1 minute",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "ritual": true,
+    "summary": "You learn up to three facts about the land within 3 miles (outdoors) or 300 ft (underground): terrain, water, plants, creatures, celestials, fiends and undead, and the like.",
+    "classes": ["druid", "ranger"]
+  },
+  {
     "id": "srd51:spell:cone-of-cold",
     "name": "Cone of Cold",
     "level": 5,
@@ -2165,7 +2626,7 @@
     "target": {"kind": "cone", "lengthFt": 60},
     "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "8d8", "type": "cold", "perSlot": "1d8"}]}],
     "summary": "Creatures in a 60-ft cone make a Constitution save: 8d8 cold, half on a success. 1d8 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:conjure-elemental",
@@ -2178,7 +2639,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "An elemental from a large source of its element obeys you while you concentrate. The GM brings the creature.",
-    "classes": ["wizard"]
+    "classes": ["druid", "wizard"]
   },
   {
     "id": "srd51:spell:contact-other-plane",
@@ -2192,7 +2653,7 @@
     "durationRounds": 10,
     "ritual": true,
     "summary": "Ask an otherworldly entity five questions, at the risk of psychic damage and madness (DC 15 Intelligence save).",
-    "classes": ["wizard"]
+    "classes": ["warlock", "wizard"]
   },
   {
     "id": "srd51:spell:contagion",
@@ -2205,7 +2666,7 @@
     "durationRounds": null,
     "duration": "7 days",
     "summary": "Melee spell attack: the target is poisoned, then may catch a magical disease of your choice after failing three Constitution saves.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
   },
   {
     "id": "srd51:spell:creation",
@@ -2219,7 +2680,7 @@
     "durationRounds": null,
     "duration": "special",
     "summary": "Create a nonliving object of vegetable or mineral matter up to a 5-ft cube; how long it lasts depends on the material.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:dispel-evil-and-good",
@@ -2231,7 +2692,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Celestials, elementals, fey, fiends and undead have disadvantage attacking you; you can break enchantments or send one home.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "paladin"]
   },
   {
     "id": "srd51:spell:dominate-person",
@@ -2243,7 +2704,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A humanoid makes a Wisdom save or is charmed and obeys your telepathic commands; damage lets it save again.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:dream",
@@ -2257,7 +2718,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "Speak with a sleeping creature in its dreams, or send it a nightmare that denies it rest.",
-    "classes": ["wizard"]
+    "classes": ["bard", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:flame-strike",
@@ -2285,7 +2746,7 @@
     "durationRounds": null,
     "duration": "30 days",
     "summary": "A creature makes a Wisdom save or must follow your command, taking 5d10 psychic each day it disobeys.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "paladin", "wizard"]
   },
   {
     "id": "srd51:spell:greater-restoration",
@@ -2297,7 +2758,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "End one level of exhaustion, a charm, a petrification, a curse, an ability score reduction or a maximum hit point reduction.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid"]
   },
   {
     "id": "srd51:spell:hallow",
@@ -2325,7 +2786,7 @@
     "target": {"kind": "creatures", "count": 1, "perSlot": 1, "upTo": true, "withinFtOfEachOther": 30},
     "steps": [{"op": "save", "ability": "wis", "half": false, "effect": {"conditions": ["paralyzed"], "repeatSave": true}}],
     "summary": "A creature makes a Wisdom save or is paralyzed, repeating the save at the end of each of its turns. One more creature per slot level.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:insect-plague",
@@ -2337,7 +2798,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "Locusts fill a 20-ft sphere: difficult terrain, lightly obscured; Constitution save, 4d10 piercing or half. 1d10 more per slot level.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid", "sorcerer"]
   },
   {
     "id": "srd51:spell:legend-lore",
@@ -2350,7 +2811,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Learn the significant lore about a famous person, place or object.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "wizard"]
   },
   {
     "id": "srd51:spell:mass-cure-wounds",
@@ -2364,7 +2825,7 @@
     "target": {"kind": "creatures", "count": 6, "upTo": true, "withinFtOfEachOther": 60},
     "steps": [{"op": "heal", "dice": "3d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"]}],
     "summary": "Up to six creatures within 60 ft of each other each regain 3d8 + your spellcasting modifier hit points. 1d8 more per slot level.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid"]
   },
   {
     "id": "srd51:spell:mislead",
@@ -2376,7 +2837,7 @@
     "concentration": true,
     "durationRounds": 600,
     "summary": "You turn invisible while an illusory double of you walks and talks as you direct.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:modify-memory",
@@ -2388,7 +2849,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature makes a Wisdom save or you reshape its memory of an event in the past 24 hours.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:passwall",
@@ -2413,7 +2874,7 @@
     "concentration": false,
     "durationRounds": 14400,
     "summary": "A celestial, elemental, fey or fiend makes a Charisma save or must serve you.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "wizard"]
   },
   {
     "id": "srd51:spell:raise-dead",
@@ -2426,7 +2887,20 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "A creature dead no longer than 10 days returns with 1 hit point and a penalty that fades over four long rests (500 gp diamond).",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "paladin"]
+  },
+  {
+    "id": "srd51:spell:reincarnate",
+    "name": "Reincarnate",
+    "level": 5,
+    "school": "transmutation",
+    "castingTime": "longer",
+    "castingText": "1 hour",
+    "rangeFt": "touch",
+    "concentration": false,
+    "durationRounds": null,
+    "summary": "A creature dead no more than 10 days returns in a new adult body: roll for its new race. It keeps its mind and abilities.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:scrying",
@@ -2439,7 +2913,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "See and hear a creature on the same plane through a sensor; it makes a Wisdom save modified by how well you know it.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "druid", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:seeming",
@@ -2451,7 +2925,7 @@
     "concentration": false,
     "durationRounds": 4800,
     "summary": "Change the appearance of any number of creatures you can see; unwilling ones make a Charisma save.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:telekinesis",
@@ -2463,7 +2937,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "Move a creature (contest against its Strength) or an object up to 1,000 lb within 60 ft.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:telepathic-bond",
@@ -2489,7 +2963,19 @@
     "concentration": false,
     "durationRounds": 1,
     "summary": "A circle that opens a portal to a permanent teleportation circle whose sigils you know.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:tree-stride",
+    "name": "Tree Stride",
+    "level": 5,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 10,
+    "summary": "Step into a living tree and out of another of the same kind within 500 ft, once per turn while the spell lasts.",
+    "classes": ["druid", "ranger"]
   },
   {
     "id": "srd51:spell:wall-of-force",
@@ -2513,7 +2999,7 @@
     "concentration": true,
     "durationRounds": 100,
     "summary": "A wall of stone panels; kept for the full duration, it becomes permanent.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:blade-barrier",
@@ -2537,7 +3023,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "A bolt hits a target and leaps to three more within 30 ft: Dexterity save each, 10d8 lightning or half. One more leap per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:circle-of-death",
@@ -2551,7 +3037,20 @@
     "target": {"kind": "sphere", "radiusFt": 60},
     "steps": [{"op": "save", "ability": "con", "half": true, "damage": [{"dice": "8d6", "type": "necrotic", "perSlot": "2d6"}]}],
     "summary": "Creatures in a 60-ft sphere make a Constitution save: 8d6 necrotic, half on a success. 2d6 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "warlock", "wizard"]
+  },
+  {
+    "id": "srd51:spell:conjure-fey",
+    "name": "Conjure Fey",
+    "level": 6,
+    "school": "conjuration",
+    "castingTime": "longer",
+    "castingText": "1 minute",
+    "rangeFt": 90,
+    "concentration": true,
+    "durationRounds": 600,
+    "summary": "A fey creature of challenge 6 or lower, or a fey spirit in the form of a beast, obeys you; if your concentration breaks it turns hostile. Higher challenge at higher slots.",
+    "classes": ["druid", "warlock"]
   },
   {
     "id": "srd51:spell:contingency",
@@ -2578,7 +3077,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "Up to three corpses become ghouls under your control (more, and stronger undead, with higher slots).",
-    "classes": ["cleric", "wizard"]
+    "classes": ["cleric", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:disintegrate",
@@ -2592,7 +3091,7 @@
     "target": {"kind": "creatures", "count": 1},
     "steps": [{"op": "save", "ability": "dex", "half": false, "damage": [{"dice": "10d6", "bonus": 40, "type": "force", "perSlot": "3d6"}]}],
     "summary": "A creature makes a Dexterity save or takes 10d6 + 40 force; at 0 hit points it turns to dust. 3d6 more per slot level.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:eyebite",
@@ -2604,7 +3103,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Each turn, a creature you see makes a Wisdom save or falls asleep, panics, or sickens, as you choose.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:find-the-path",
@@ -2618,7 +3117,7 @@
     "durationRounds": null,
     "duration": "1 day",
     "summary": "Know the shortest, most direct route to a fixed place you are familiar with.",
-    "classes": ["cleric"]
+    "classes": ["bard", "cleric", "druid"]
   },
   {
     "id": "srd51:spell:flesh-to-stone",
@@ -2630,7 +3129,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature makes a Constitution save or is restrained, then turns to stone after three failed saves.",
-    "classes": ["wizard"]
+    "classes": ["warlock", "wizard"]
   },
   {
     "id": "srd51:spell:forbiddance",
@@ -2672,7 +3171,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "Spells of 5th level or lower cast from outside cannot affect anything inside.",
-    "classes": ["wizard"]
+    "classes": ["sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:guards-and-wards",
@@ -2685,7 +3184,7 @@
     "concentration": false,
     "durationRounds": 14400,
     "summary": "Fog, webs, locked doors, confusing stairs and more protect a building up to 2,500 square feet.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:harm",
@@ -2711,7 +3210,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "A creature regains 70 hit points and is cured of blindness, deafness and disease. 10 more per slot level. Use the hit point window.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
   },
   {
     "id": "srd51:spell:heroes-feast",
@@ -2724,7 +3223,7 @@
     "concentration": false,
     "durationRounds": null,
     "summary": "A feast for twelve: cured of disease and poison, immune to poison and fear, advantage on Wisdom saves, +2d10 maximum hit points for 24 hours.",
-    "classes": ["cleric"]
+    "classes": ["cleric", "druid"]
   },
   {
     "id": "srd51:spell:instant-summons",
@@ -2751,7 +3250,7 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A creature dances: disadvantage on Dexterity saves and its attacks, advantage for attackers; it saves each turn to stop.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:magic-jar",
@@ -2777,7 +3276,7 @@
     "concentration": false,
     "durationRounds": 14400,
     "summary": "Up to twelve creatures make a Wisdom save or follow a reasonable course of action you suggest.",
-    "classes": ["wizard"]
+    "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:move-earth",
@@ -2789,7 +3288,7 @@
     "concentration": true,
     "durationRounds": 1200,
     "summary": "Reshape dirt, sand or clay in a 40-ft square every 10 minutes.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
   },
   {
     "id": "srd51:spell:planar-ally",
@@ -2815,7 +3314,7 @@
     "durationRounds": null,
     "duration": "until dispelled",
     "summary": "An illusion of up to a 30-ft cube that plays out when a condition you set is met.",
-    "classes": ["wizard"]
+    "classes": ["bard", "wizard"]
   },
   {
     "id": "srd51:spell:sunbeam",
@@ -2828,7 +3327,19 @@
     "concentration": true,
     "durationRounds": 10,
     "summary": "A 60-ft beam each turn: Constitution save, 6d8 radiant and blinded, or half and not blinded.",
-    "classes": ["wizard"]
+    "classes": ["druid", "sorcerer", "wizard"]
+  },
+  {
+    "id": "srd51:spell:transport-via-plants",
+    "name": "Transport via Plants",
+    "level": 6,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 10,
+    "concentration": false,
+    "durationRounds": 1,
+    "summary": "Link a Large or bigger plant within 10 ft to one you have seen on the same plane: creatures can step between them for a round.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:true-seeing",
@@ -2840,7 +3351,7 @@
     "concentration": false,
     "durationRounds": 600,
     "summary": "A creature sees through darkness, invisibility and illusions, and into the Ethereal Plane, out to 120 ft.",
-    "classes": ["cleric", "wizard"]
+    "classes": ["bard", "cleric", "sorcerer", "warlock", "wizard"]
   },
   {
     "id": "srd51:spell:wall-of-ice",
@@ -2853,6 +3364,31 @@
     "durationRounds": 100,
     "summary": "A wall of ice; creatures where it appears make a Dexterity save, 10d6 cold or half; it can be broken.",
     "classes": ["wizard"]
+  },
+  {
+    "id": "srd51:spell:wall-of-thorns",
+    "name": "Wall of Thorns",
+    "level": 6,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": 120,
+    "concentration": true,
+    "durationRounds": 100,
+    "summary": "A wall of thorny brush up to 60 ft long blocks sight: creatures caught in it make a Dexterity save, 7d8 piercing or half, and moving through it hurts. 1d8 more per slot level.",
+    "classes": ["druid"]
+  },
+  {
+    "id": "srd51:spell:wind-walk",
+    "name": "Wind Walk",
+    "level": 6,
+    "school": "transmutation",
+    "castingTime": "longer",
+    "castingText": "1 minute",
+    "rangeFt": 30,
+    "concentration": false,
+    "durationRounds": 4800,
+    "summary": "You and up to ten willing creatures become clouds: flying speed 300 ft, resistant to nonmagical weapons, but unable to act except to change back.",
+    "classes": ["druid"]
   },
   {
     "id": "srd51:spell:word-of-recall",

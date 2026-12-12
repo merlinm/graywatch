@@ -11,6 +11,7 @@ import {
   findPath,
   movementBudget,
   numbered,
+  defaultSlot,
   spell,
   spellArea,
   targetCount as spellTargets,
@@ -448,8 +449,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const i = o.intent as Extract<SceneIntent, { type: 'cast' }>;
       const sp = spell(i.spellId);
       /* Several creatures (Bless): start targeting with this one chosen. */
-      if (sp?.target.kind === 'creatures' && spellTargets(sp, i.slot ?? sp.level) > 1)
-        setAction({ kind: 'cast', spellId: sp.id, slot: i.slot ?? sp.level, targets: i.targets ?? [] });
+      const slot = i.slot ?? defaultSlot(who?.spellcasting?.slots ?? [], sp?.level ?? 0);
+      if (sp?.target.kind === 'creatures' && spellTargets(sp, slot) > 1) setAction({ kind: 'cast', spellId: sp.id, slot, targets: i.targets ?? [] });
       else submit(i);
     };
     const castHover = (o: Option | null) => {

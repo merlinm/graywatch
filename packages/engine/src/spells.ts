@@ -112,6 +112,17 @@ export const spellEntry = (id: string) => SPELL_LIST.find((s) => s.id === sid(id
 /** A spell does harm (attack, damage, save, sleep): only cast in combat, at creatures, like an attack. */
 export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply');
 
+/**
+ * The slot a spell is cast with unless the caster says otherwise: its own
+ * level, or for a caster with no slots of that level (a warlock's are all
+ * one level) the lowest level above it that has slots.
+ */
+export function defaultSlot(slots: readonly number[], level: number): number {
+  if (level === 0 || (slots[level] ?? 0) > 0) return level;
+  const up = slots.findIndex((n, l) => l > level && n > 0);
+  return up > 0 ? up : level;
+}
+
 /** Cantrip dice multiplier by caster level. */
 export const cantripTier = (casterLevel: number) => (casterLevel >= 17 ? 4 : casterLevel >= 11 ? 3 : casterLevel >= 5 ? 2 : 1);
 

@@ -35,9 +35,9 @@ function replays(t: Table) {
 
 describe('spell content', () => {
   it('every spell is well formed', () => {
-    expect(SPELL_LIST.length).toBe(225);
+    expect(SPELL_LIST.length).toBe(268);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(32);
+    expect(SPELLS).toHaveLength(35);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^srd51:spell:[a-z-]+$/);
       expect(s.classes.length).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('spell content', () => {
     }
     expect(spell('fireball')!.level).toBe(3);
     expect(spell('wish')).toBeUndefined();
-    expect(spellEntry('raise-dead')).toMatchObject({ level: 5, classes: ['cleric'] });
+    expect(spellEntry('raise-dead')).toMatchObject({ level: 5, classes: ['bard', 'cleric', 'paladin'] });
     expect(spell('raise-dead')).toBeUndefined();
   });
 

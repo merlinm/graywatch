@@ -134,7 +134,8 @@ export function SheetPreview({ sheet, caption }: { sheet: CharacterSheet; captio
             {sheet.casting?.spellbook.length ? (
               <>
                 <br />
-                <b>Spellbook:</b> {sheet.casting.spellbook.map((id) => spellEntry(id)?.name ?? id).join(', ')}
+                <b>{sheet.casting.prepares === 'known' ? 'Spells known' : 'Spellbook'}:</b>{' '}
+                {sheet.casting.spellbook.map((id) => spellEntry(id)?.name ?? id).join(', ')}
               </>
             ) : null}
           </p>

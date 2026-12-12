@@ -59,7 +59,21 @@ describe('demo seed', () => {
         `SELECT name, build->>'classId' AS cls, level, scene_id, state->'campaign'->>'status' AS status FROM gw.character ORDER BY character_id`,
       )
     ).rows;
-    expect(party.map((c) => c.cls.replace('srd51:class:', '')).sort()).toEqual(['barbarian', 'cleric', 'fighter', 'fighter', 'monk', 'rogue', 'wizard']);
+    expect(party.map((c) => c.cls.replace('srd51:class:', '')).sort()).toEqual([
+      'barbarian',
+      'bard',
+      'cleric',
+      'druid',
+      'fighter',
+      'fighter',
+      'monk',
+      'paladin',
+      'ranger',
+      'rogue',
+      'sorcerer',
+      'warlock',
+      'wizard',
+    ]);
     expect(party.every((c) => c.scene_id !== null && c.status === 'approved')).toBe(true);
   });
 

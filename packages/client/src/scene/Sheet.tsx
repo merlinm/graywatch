@@ -6,6 +6,7 @@
 
 import {
   ABILITIES,
+  defaultSlot,
   movementBudget,
   playable,
   spellEntry,
@@ -222,7 +223,9 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                           className={`row ${active ? 'on' : ''}`}
                           disabled={!canAct || !castable}
                           title={s.summary}
-                          onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: l, targets: [] })}
+                          onClick={() =>
+                            onAction(active ? null : { kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], l), targets: [] })
+                          }
                         >
                           <span className="row-name">{s.name}</span>
                           <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>

@@ -2,7 +2,8 @@
  * A row of marks for a resource with a few uses: spell slots, Second Wind,
  * hit dice. Filled marks are left, hollow ones spent. With onSet, each mark
  * is a button: clicking a filled mark spends down to it, clicking a hollow
- * one gives back up to it.
+ * one gives back up to it. A big pool (Lay on Hands) is a count with − and +
+ * instead of a mark per point.
  */
 
 export function Pips({
@@ -19,6 +20,29 @@ export function Pips({
   className?: string;
 }) {
   const left = Math.max(0, max - used);
+  if (max > 12)
+    return (
+      <span
+        className={`pip-row pip-count ${className}`}
+        role="group"
+        aria-label={`${label}: ${left} of ${max} left`}
+        title={`${label}: ${left} of ${max} left`}
+      >
+        {onSet && (
+          <button type="button" aria-label={`Spend 1 ${label}`} disabled={left === 0} onClick={() => onSet(used + 1)}>
+            −
+          </button>
+        )}
+        <b>
+          {left}/{max}
+        </b>
+        {onSet && (
+          <button type="button" aria-label={`Give back 1 ${label}`} disabled={used === 0} onClick={() => onSet(used - 1)}>
+            +
+          </button>
+        )}
+      </span>
+    );
   return (
     <span className={`pip-row ${className}`} role="group" aria-label={`${label}: ${left} of ${max} left`} title={`${label}: ${left} of ${max} left`}>
       {Array.from({ length: max }, (_, i) =>

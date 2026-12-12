@@ -1,0 +1,231 @@
+/* Bard, druid, paladin, ranger, sorcerer and warlock: spells known, half casters, pact magic. */
+
+import { describe, expect, it } from 'vitest';
+import { deriveSheet, SRD_CONTENT, type CharacterBuild } from '../src/character';
+import { decideCharacter, emptyCharacter, monster, monsterInit, type CharacterEvent, type CharacterIntent, type CharacterState } from '../src';
+import { scriptedRng } from '../src/rng';
+import { ev, Table, WIZARD } from './helpers';
+
+const levels = (classId: string, n: number) => Array.from({ length: n }, () => ({ classId, hp: 5 }));
+const sp = (...ids: string[]) => ids.map((id) => `srd51:spell:${id}`);
+const C = (name: string) => `srd51:class:${name}`;
+
+const build = (classId: string, choices: Record<string, string[]> = {}, base?: CharacterBuild['abilities']): CharacterBuild => ({
+  race: 'srd51:race:human',
+  subrace: null,
+  classId,
+  background: 'srd51:background:acolyte',
+  abilities: base ?? { method: 'standard-array', base: { str: 8, dex: 14, con: 13, int: 10, wis: 12, cha: 15 } },
+  choices: { 'background/languages': ['elvish', 'giant'], 'race/language': ['dwarvish'], ...choices },
+  details: { name: 'Wren' },
+});
+
+/*
+ * Makes every choice a class offers up to `level`, taking the first options
+ * that don't repeat a pick or a proficiency already held, until nothing is
+ * pending. Proves each class can be built to 12th level as the content stands.
+ */
+function autoBuild(classId: string, level: number): ReturnType<typeof deriveSheet> {
+  const b = build(classId);
+  const opts = { levels: levels(classId, level) };
+  for (let round = 0; round < 60; round++) {
+    const r = deriveSheet(b, opts);
+    const open = r.pending.filter((p) => p.options.length);
+    if (!open.length) return r;
+    const used = new Set([
+      ...Object.values(b.choices).flat(),
+      ...Object.keys(r.sheet.skills).filter((s) => r.sheet.skills[s]!.proficient),
+      ...r.sheet.languages,
+      ...r.sheet.tools,
+    ]);
+    for (const p of open) {
+      /* Expertise picks among skills already held: only another expertise pick rules one out. */
+      const taken =
+        p.kind === 'expertise'
+          ? new Set(
+              Object.entries(b.choices)
+                .filter(([k]) => k.endsWith('/expertise'))
+                .flatMap(([, v]) => v),
+            )
+          : used;
+      const fresh = ['skill', 'language', 'tool', 'tool-or-language', 'cantrip', 'spell', 'expertise'].includes(p.kind);
+      b.choices[p.id] = p.options
+        .filter((o) => !fresh || !taken.has(o.id))
+        .slice(0, p.count)
+        .map((o) => o.id);
+      for (const id of b.choices[p.id]!) used.add(id);
+    }
+  }
+  throw new Error(`${classId}: choices never settle: ${JSON.stringify(deriveSheet(b, opts).pending.map((p) => [p.id, p.picked, p.options.length]))}`);
+}
+
+describe('the SRD classes', () => {
+  it('has all twelve', () => {
+    expect(SRD_CONTENT.classes.map((c) => c.name)).toEqual([
+      'Barbarian',
+      'Bard',
+      'Cleric',
+      'Druid',
+      'Fighter',
+      'Monk',
+      'Paladin',
+      'Ranger',
+      'Rogue',
+      'Sorcerer',
+      'Warlock',
+      'Wizard',
+    ]);
+  });
+
+  for (const name of ['bard', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock'])
+    it(`builds a ${name} from 1st to 12th level`, () => {
+      for (const n of [1, 2, 3, 5, 11, 12]) {
+        const r = autoBuild(C(name), n);
+        expect(r.errors, `${name} ${n}`).toEqual([]);
+        expect(r.complete, `${name} ${n}`).toBe(true);
+      }
+    });
+});
+
+describe('spells known', () => {
+  it('a bard casts what it knows, learns more each level, and takes Magical Secrets from any list', () => {
+    const one = autoBuild(C('bard'), 1).sheet;
+    expect(one.casting).toMatchObject({ prepares: 'known', maxSpellLevel: 1, preparable: [], preparedMax: 4 });
+    expect(one.casting!.prepared).toHaveLength(4);
+    expect(one.spellcasting!.spells).toEqual(expect.arrayContaining(one.casting!.prepared));
+    /* Bardic Inspiration: Charisma 16 (+3) uses. */
+    expect(one.features.find((f) => f.id === 'bardic-inspiration')?.uses).toEqual({ max: 3, per: 'long' });
+
+    const ten = autoBuild(C('bard'), 10);
+    const secrets = ten.choices.find((c) => c.id === 'class@10/secrets')!;
+    expect(secrets.options.map((o) => o.id)).toEqual(expect.arrayContaining(sp('fireball', 'cure-wounds', 'eldritch-blast')));
+    /* 12 from the table, 2 Magical Secrets, and the College of Lore's 2 more. */
+    expect(ten.sheet.casting!.prepared).toHaveLength(16);
+    expect(ten.sheet.features.find((f) => f.id === 'bardic-inspiration')?.uses).toEqual({ max: 3, per: 'short' });
+  });
+
+  it('Jack of All Trades adds half proficiency to checks without it, initiative included', () => {
+    const two = autoBuild(C('bard'), 2).sheet;
+    /* Dex 15 (+2), proficiency 2: +1 more. */
+    expect(two.initiative).toBe(3);
+    const untrained = Object.values(two.skills).find((s) => !s.proficient && s.ability === 'int')!;
+    expect(untrained.bonus).toBe(0 + 1);
+  });
+
+  it('a repeated spell is refused, in words for a class that knows its spells', () => {
+    const b = build(C('sorcerer'), {
+      'class/origin': ['draconic'],
+      'class/origin=draconic/ancestor': ['red'],
+      'class/spells': sp('magic-missile', 'shield'),
+      'class@2/spells': sp('shield'),
+    });
+    const r = deriveSheet(b, { levels: levels(C('sorcerer'), 2) });
+    expect(r.errors.map((e) => e.message)).toContain('you already know Shield: pick another spell');
+  });
+
+  it('a ranger has no spells at 1st level and learns two at 2nd', () => {
+    expect(autoBuild(C('ranger'), 1).sheet.casting).toBeNull();
+    const two = autoBuild(C('ranger'), 2).sheet;
+    expect(two.casting).toMatchObject({ prepares: 'known', maxSpellLevel: 1 });
+    expect(two.casting!.prepared).toHaveLength(2);
+    expect(two.spellcasting!.slots.slice(0, 3)).toEqual([0, 2, 0]);
+    expect(autoBuild(C('ranger'), 5).sheet.attacksPerAction).toBe(2);
+  });
+});
+
+describe('half casters that prepare', () => {
+  it('a paladin prepares Charisma + half its level, keeps its oath spells prepared, and lays on hands', () => {
+    expect(autoBuild(C('paladin'), 1).sheet.casting).toBeNull();
+    const five = autoBuild(C('paladin'), 5).sheet;
+    expect(five.spellcasting!.slots.slice(0, 4)).toEqual([0, 4, 2, 0]);
+    /* Cha 16 (+3) + 2. */
+    expect(five.casting).toMatchObject({ prepares: 'list', maxSpellLevel: 2, preparedMax: 5 });
+    expect(five.casting!.always).toEqual(sp('protection-from-evil-and-good', 'sanctuary', 'lesser-restoration', 'zone-of-truth'));
+    expect(five.features.find((f) => f.id === 'lay-on-hands')?.uses).toEqual({ max: 25, per: 'long' });
+    expect(five.features.find((f) => f.id === 'divine-sense')?.uses).toEqual({ max: 4, per: 'long' });
+    expect(five.attacksPerAction).toBe(2);
+  });
+});
+
+describe('druid circles', () => {
+  it('a Circle of the Land druid has its land’s spells always prepared', () => {
+    const b = build(
+      C('druid'),
+      {
+        'class/skills': ['nature', 'survival'],
+        'class/cantrips': sp('druidcraft', 'produce-flame'),
+        'class/equip-1': ['shield'],
+        'class/equip-2': ['scimitar'],
+        'class@2/circle': ['land-forest'],
+        'class@2/circle=land-forest/cantrips': sp('shillelagh'),
+      },
+      { method: 'standard-array', base: { str: 8, dex: 14, con: 13, int: 10, wis: 15, cha: 12 } },
+    );
+    const r = deriveSheet(b, { levels: levels(C('druid'), 3) });
+    expect(r.errors).toEqual([]);
+    expect(r.complete).toBe(true);
+    expect(r.sheet.subclass).toBe('Circle of the Land (Forest)');
+    expect(r.sheet.casting!.always).toEqual(sp('barkskin', 'spider-climb'));
+    expect(r.sheet.casting!.preparable).toContain('srd51:spell:moonbeam');
+    expect(r.sheet.features.find((f) => f.id === 'wild-shape')?.uses).toEqual({ max: 2, per: 'short' });
+  });
+});
+
+describe('sorcerer', () => {
+  it('a draconic sorcerer has AC 13 + Dex unarmored and an extra hit point a level', () => {
+    const plain = autoBuild(C('sorcerer'), 3).sheet;
+    expect(plain.subclass).toBe('Draconic Bloodline');
+    /* Dex 15 (+2). */
+    expect(plain.ac).toMatchObject({ value: 15 });
+    expect(plain.ac.breakdown).toMatch(/Draconic Resilience/);
+    /* d6 6 + 2 levels of 5, + (Con 14 +2, +1) x 3. */
+    expect(plain.maxHp).toBe(6 + 10 + 9);
+    expect(plain.features.find((f) => f.id === 'font-of-magic')?.uses).toEqual({ max: 3, per: 'long' });
+  });
+});
+
+describe('warlock', () => {
+  it('pact slots are all one level, and the patron adds spells to learn', () => {
+    const one = autoBuild(C('warlock'), 1);
+    expect(one.sheet.spellcasting!.slots.slice(0, 2)).toEqual([0, 1]);
+    const known = one.choices.find((c) => c.id === 'class/spells')!;
+    expect(known.options.map((o) => o.id)).toEqual(expect.arrayContaining(sp('burning-hands', 'command', 'hellish-rebuke')));
+    const five = autoBuild(C('warlock'), 5).sheet;
+    expect(five.spellcasting!.slots).toEqual([0, 0, 0, 2, 0, 0, 0, 0, 0, 0]);
+    expect(five.casting).toMatchObject({ pact: true, maxSpellLevel: 3 });
+    const eleven = autoBuild(C('warlock'), 11).sheet;
+    /* The Mystic Arcanum spell is known though there is no 6th-level slot. */
+    const arcanum = eleven.casting!.prepared.filter((id) => SRD_CONTENT.spells.find((s) => s.id === id)!.level === 6);
+    expect(arcanum).toHaveLength(1);
+  });
+
+  it('pact slots come back on a short rest', () => {
+    let s: CharacterState = emptyCharacter('ch-1');
+    const log: CharacterEvent[] = [];
+    const go = (intent: CharacterIntent) => {
+      const r = decideCharacter(s, intent, { actor: { userId: 'u-owner' }, rng: scriptedRng([]) });
+      if (!r.ok) throw new Error(r.error.message);
+      s = r.state;
+      log.push(...r.events);
+    };
+    go({ type: 'character.create', name: 'Wren' });
+    const one = autoBuild(C('warlock'), 1);
+    go({ type: 'character.saveDraft', build: { ...build(C('warlock')), choices: Object.fromEntries(one.choices.map((c) => [c.id, c.picked])) } });
+    go({ type: 'character.finalize' });
+    go({ type: 'character.resource', resource: 'slot:1', used: 1 });
+    expect(s.live!.slotsUsed![1]).toBe(1);
+    go({ type: 'character.rest', kind: 'short' });
+    expect(s.live!.slotsUsed![1]).toBe(0);
+  });
+
+  it('casting with pact slots uses the pact slot level unless told otherwise', () => {
+    const t = new Table();
+    t.hero('wl', 1, 1, { spellcasting: { ...WIZARD, spells: sp('magic-missile'), slots: [0, 0, 0, 2, 0, 0, 0, 0, 0, 0] } });
+    t.monster(monsterInit(monster('goblin')!, { id: 'g', hp: 50 }), 3, 1);
+    t.start([15, 10]);
+    /* A 3rd-level slot: five darts. */
+    const r = t.do({ type: 'cast', casterId: 'wl', spellId: 'magic-missile', targets: ['g', 'g', 'g', 'g', 'g'] }, [1, 1, 1, 1, 1]);
+    expect(ev(r, 'spell.cast')).toMatchObject({ slot: 3 });
+    expect(t.c('wl').slotsUsed[3]).toBe(1);
+  });
+});

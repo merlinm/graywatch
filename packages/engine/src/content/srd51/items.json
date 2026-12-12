@@ -50,6 +50,22 @@
     "name": "Scholar's pack",
     "contents": ["backpack", "book of lore", "bottle of ink", "ink pen", "10 sheets of parchment", "little bag of sand", "small knife"]
   },
+  {
+    "id": "srd51:pack:diplomats",
+    "name": "Diplomat's pack",
+    "contents": ["chest", "2 cases for maps and scrolls", "fine clothes", "bottle of ink", "ink pen", "lamp", "2 flasks of oil", "5 sheets of paper", "vial of perfume", "sealing wax", "soap"]
+  },
+  { "id": "srd51:pack:entertainers", "name": "Entertainer's pack", "contents": ["backpack", "bedroll", "2 costumes", "5 candles", "5 days of rations", "waterskin", "disguise kit"] },
+  { "id": "srd51:item:bagpipes", "name": "Bagpipes", "category": "musical instrument" },
+  { "id": "srd51:item:drum", "name": "Drum", "category": "musical instrument" },
+  { "id": "srd51:item:dulcimer", "name": "Dulcimer", "category": "musical instrument" },
+  { "id": "srd51:item:flute", "name": "Flute", "category": "musical instrument" },
+  { "id": "srd51:item:lute", "name": "Lute", "category": "musical instrument" },
+  { "id": "srd51:item:lyre", "name": "Lyre", "category": "musical instrument" },
+  { "id": "srd51:item:horn", "name": "Horn", "category": "musical instrument" },
+  { "id": "srd51:item:pan-flute", "name": "Pan flute", "category": "musical instrument" },
+  { "id": "srd51:item:shawm", "name": "Shawm", "category": "musical instrument" },
+  { "id": "srd51:item:viol", "name": "Viol", "category": "musical instrument" },
   { "id": "srd51:item:spellbook", "name": "Spellbook" },
   { "id": "srd51:item:component-pouch", "name": "Component pouch" },
   { "id": "srd51:item:arcane-focus", "name": "Arcane focus" },

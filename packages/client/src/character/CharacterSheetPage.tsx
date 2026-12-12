@@ -536,7 +536,15 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   })}
                 </div>
               )}
-              {sheet.casting && (
+              {sheet.casting?.prepares === 'known' && (
+                <div className="cs-prepared">
+                  <span>
+                    <b>{sheet.casting.prepared.length}</b> spells known{sheet.casting.always.length ? ` · ${sheet.casting.always.length} always (✦)` : ''}
+                    {sheet.casting.pact ? ' · slots come back on a short rest' : ''}
+                  </span>
+                </div>
+              )}
+              {sheet.casting && sheet.casting.prepares !== 'known' && (
                 <div className="cs-prepared">
                   <span>
                     <b>

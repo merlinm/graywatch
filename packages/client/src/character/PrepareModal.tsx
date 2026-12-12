@@ -1,7 +1,8 @@
 /*
- * Choosing the spells prepared today. A cleric picks from the whole cleric
- * list, a wizard from the spellbook, up to the class's limit. Spells always
- * prepared (a domain's) are shown ticked and do not count.
+ * Choosing the spells prepared today. A cleric, druid or paladin picks from
+ * the whole class list, a wizard from the spellbook, up to the class's limit.
+ * Spells always prepared (a domain's, circle's or oath's) are shown ticked
+ * and do not count.
  */
 
 import { useMemo, useState } from 'react';
@@ -60,11 +61,11 @@ export function PrepareModal({
           Prepare spells <span>· {name}</span>
         </h2>
         <p className="hp-hint">
-          {casting.prepares === 'spellbook' ? 'From your spellbook' : 'From the whole cleric list'}, up to {ordinal(casting.maxSpellLevel)} level.{' '}
+          {casting.prepares === 'spellbook' ? 'From your spellbook' : `From the whole ${casting.list} list`}, up to {ordinal(casting.maxSpellLevel)} level.{' '}
           <b className={full ? '' : 'need'}>
             {picked.length} of {casting.preparedMax}
           </b>{' '}
-          prepared{casting.always.length ? '; domain spells are always prepared and do not count' : ''}.
+          prepared{casting.always.length ? '; spells your domain, circle or oath gives are always prepared and do not count' : ''}.
         </p>
         <input
           className="prep-filter"

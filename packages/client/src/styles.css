@@ -2954,6 +2954,30 @@ button.cs-medal:disabled {
 .pip-row button:hover {
   box-shadow: 0 0 0 2px rgba(201, 162, 74, 0.7);
 }
+/* A big pool as a count: − 25/25 + */
+.pip-row.pip-count {
+  gap: 6px;
+}
+.pip-row.pip-count button {
+  width: 18px;
+  height: 18px;
+  line-height: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--crimson);
+  border: 1px solid rgba(138, 106, 42, 0.6);
+  border-radius: 50%;
+  background: var(--parch);
+}
+.pip-row.pip-count button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pip-row.pip-count b {
+  font-size: 12px;
+  min-width: 34px;
+  text-align: center;
+}
 .features li .pip-row {
   margin-left: 6px;
 }

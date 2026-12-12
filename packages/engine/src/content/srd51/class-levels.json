@@ -187,6 +187,693 @@
       "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
     }
   },
+  "srd51:class:bard": {
+    "2": {
+      "grants": {
+        "features": [
+          {
+            "id": "jack-of-all-trades",
+            "name": "Jack of All Trades",
+            "summary": "Add half your proficiency bonus, rounded down, to ability checks that don't already include it (initiative too).",
+            "automated": true,
+            "data": {"halfProficiency": true}
+          },
+          {
+            "id": "song-of-rest",
+            "name": "Song of Rest",
+            "summary": "During a short rest, allies who hear you perform and spend hit dice regain an extra 1d6 hit points.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-1"}]
+    },
+    "3": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-2"},
+        {"id": "expertise", "label": "Expertise: two skills", "kind": "expertise", "count": 2, "from": "proficient"},
+        {
+          "id": "college",
+          "label": "Bard college",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "lore",
+              "label": "College of Lore",
+              "choices": [{"id": "skills", "label": "Three skills", "kind": "skill", "count": 3}],
+              "grants": {
+                "features": [
+                  {
+                    "id": "cutting-words",
+                    "name": "Cutting Words",
+                    "summary": "When a creature within 60 ft that you can see makes an attack roll, ability check or damage roll, spend a use of Bardic Inspiration as a reaction to subtract the die from it, after the roll but before the result is known. Creatures immune to charm are unaffected.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ],
+          "subclass": true
+        }
+      ]
+    },
+    "4": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-2"},
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:bard:0-0"}
+      ]
+    },
+    "5": {
+      "grants": {
+        "features": [
+          {
+            "id": "bardic-inspiration",
+            "name": "Bardic Inspiration",
+            "summary": "As a bonus action, give a creature within 60 ft that can hear you a d8: once within 10 minutes it adds the die to an ability check, attack roll or saving throw, after seeing the roll. Uses: your Charisma modifier (at least 1), back after a short or long rest.",
+            "automated": false,
+            "uses": {"max": 0, "per": "short", "plusMod": "cha"}
+          },
+          {
+            "id": "font-of-inspiration",
+            "name": "Font of Inspiration",
+            "summary": "Your Bardic Inspiration comes back after a short or long rest.",
+            "automated": true
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-3"}]
+    },
+    "6": {
+      "grants": {
+        "features": [
+          {
+            "id": "countercharm",
+            "name": "Countercharm",
+            "summary": "As an action, perform until the end of your next turn: you and friendly creatures within 30 ft that can hear you have advantage on saves against being frightened or charmed.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-3"}],
+      "bySubclass": {
+        "lore": {
+          "choices": [
+            {
+              "id": "additional-secrets",
+              "label": "Additional Magical Secrets: two spells from any class",
+              "kind": "spell",
+              "count": 2,
+              "from": "spells:any:0-3"
+            }
+          ]
+        }
+      }
+    },
+    "7": {"grants": {}, "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-4"}]},
+    "8": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-4"},
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+      ]
+    },
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "song-of-rest",
+            "name": "Song of Rest",
+            "summary": "During a short rest, allies who hear you perform and spend hit dice regain an extra 1d8 hit points.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:bard:1-5"}]
+    },
+    "10": {
+      "grants": {
+        "features": [
+          {
+            "id": "bardic-inspiration",
+            "name": "Bardic Inspiration",
+            "summary": "As a bonus action, give a creature within 60 ft that can hear you a d10: once within 10 minutes it adds the die to an ability check, attack roll or saving throw, after seeing the roll. Uses: your Charisma modifier (at least 1), back after a short or long rest.",
+            "automated": false,
+            "uses": {"max": 0, "per": "short", "plusMod": "cha"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:bard:0-0"},
+        {"id": "expertise", "label": "Expertise: two skills", "kind": "expertise", "count": 2, "from": "proficient"},
+        {"id": "secrets", "label": "Magical Secrets: spells from any class", "kind": "spell", "count": 2, "from": "spells:any:0-5"}
+      ]
+    },
+    "11": {"grants": {}, "choices": [{"id": "spells", "label": "3 spells you know", "kind": "spell", "count": 3, "from": "spells:bard:1-6"}]},
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
+  "srd51:class:cleric": {
+    "2": {
+      "grants": {
+        "features": [
+          {
+            "id": "channel-divinity",
+            "name": "Channel Divinity",
+            "summary": "1 use per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
+            "automated": false,
+            "uses": {"max": 1, "per": "short"}
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "life": {
+          "grants": {
+            "features": [
+              {
+                "id": "preserve-life",
+                "name": "Channel Divinity: Preserve Life",
+                "summary": "As an action, divide up to five times your cleric level in hit points among creatures within 30 ft, raising none above half its maximum. Not on undead or constructs.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "3": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:lesser-restoration", "srd51:spell:spiritual-weapon"]}}}},
+    "4": {
+      "grants": {},
+      "choices": [
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0"}
+      ]
+    },
+    "5": {
+      "grants": {
+        "features": [
+          {
+            "id": "destroy-undead",
+            "name": "Destroy Undead",
+            "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 1/2 or lower.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:beacon-of-hope", "srd51:spell:revivify"]}}}
+    },
+    "6": {
+      "grants": {
+        "features": [
+          {
+            "id": "channel-divinity",
+            "name": "Channel Divinity",
+            "summary": "2 uses per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
+            "automated": false,
+            "uses": {"max": 2, "per": "short"}
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "life": {
+          "grants": {
+            "features": [
+              {
+                "id": "blessed-healer",
+                "name": "Blessed Healer",
+                "summary": "When a spell of 1st level or higher you cast restores hit points to another creature, you regain 2 + the spell's level.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "7": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:death-ward", "srd51:spell:guardian-of-faith"]}}}},
+    "8": {
+      "grants": {
+        "features": [
+          {
+            "id": "destroy-undead",
+            "name": "Destroy Undead",
+            "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 1 or lower.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}],
+      "bySubclass": {
+        "life": {
+          "grants": {
+            "features": [
+              {
+                "id": "divine-strike",
+                "name": "Divine Strike",
+                "summary": "Once on each of your turns, when you hit a creature with a weapon attack, deal an extra 1d8 radiant damage.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "9": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:raise-dead"]}}}},
+    "10": {
+      "grants": {
+        "features": [
+          {
+            "id": "divine-intervention",
+            "name": "Divine Intervention",
+            "summary": "As an action, call on your deity: roll percentile dice, and on a roll of your cleric level or lower the GM chooses how your deity helps. On success, wait 7 days before trying again; otherwise, after a long rest.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0"}]
+    },
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "destroy-undead",
+            "name": "Destroy Undead",
+            "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 2 or lower.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
+  "srd51:class:druid": {
+    "2": {
+      "grants": {
+        "features": [
+          {
+            "id": "wild-shape",
+            "name": "Wild Shape",
+            "summary": "As an action, take the form of a beast you have seen of challenge 1/4 or lower that has no flying or swimming speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
+            "automated": false,
+            "uses": {"max": 2, "per": "short"}
+          }
+        ]
+      },
+      "choices": [
+        {
+          "id": "circle",
+          "label": "Druid circle",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "land-arctic",
+              "label": "Circle of the Land (Arctic)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            },
+            {
+              "id": "land-coast",
+              "label": "Circle of the Land (Coast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            },
+            {
+              "id": "land-desert",
+              "label": "Circle of the Land (Desert)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            },
+            {
+              "id": "land-forest",
+              "label": "Circle of the Land (Forest)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            },
+            {
+              "id": "land-grassland",
+              "label": "Circle of the Land (Grassland)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            },
+            {
+              "id": "land-mountain",
+              "label": "Circle of the Land (Mountain)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            },
+            {
+              "id": "land-swamp",
+              "label": "Circle of the Land (Swamp)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "natural-recovery",
+                    "name": "Natural Recovery",
+                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
+                    "automated": false,
+                    "uses": {"max": 1, "per": "long"}
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Bonus cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}]
+            }
+          ],
+          "subclass": true
+        }
+      ]
+    },
+    "3": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "land-arctic": {"grants": {"spells": ["srd51:spell:hold-person", "srd51:spell:spike-growth"]}},
+        "land-coast": {"grants": {"spells": ["srd51:spell:mirror-image", "srd51:spell:misty-step"]}},
+        "land-desert": {"grants": {"spells": ["srd51:spell:blur", "srd51:spell:silence"]}},
+        "land-forest": {"grants": {"spells": ["srd51:spell:barkskin", "srd51:spell:spider-climb"]}},
+        "land-grassland": {"grants": {"spells": ["srd51:spell:invisibility", "srd51:spell:pass-without-trace"]}},
+        "land-mountain": {"grants": {"spells": ["srd51:spell:spider-climb", "srd51:spell:spike-growth"]}},
+        "land-swamp": {"grants": {"spells": ["srd51:spell:acid-arrow", "srd51:spell:darkness"]}}
+      }
+    },
+    "4": {
+      "grants": {
+        "features": [
+          {
+            "id": "wild-shape",
+            "name": "Wild Shape",
+            "summary": "As an action, take the form of a beast you have seen of challenge 1/2 or lower that has no flying speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
+            "automated": false,
+            "uses": {"max": 2, "per": "short"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}
+      ]
+    },
+    "5": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "land-arctic": {"grants": {"spells": ["srd51:spell:sleet-storm", "srd51:spell:slow"]}},
+        "land-coast": {"grants": {"spells": ["srd51:spell:water-breathing", "srd51:spell:water-walk"]}},
+        "land-desert": {"grants": {"spells": ["srd51:spell:create-food-and-water", "srd51:spell:protection-from-energy"]}},
+        "land-forest": {"grants": {"spells": ["srd51:spell:call-lightning", "srd51:spell:plant-growth"]}},
+        "land-grassland": {"grants": {"spells": ["srd51:spell:daylight", "srd51:spell:haste"]}},
+        "land-mountain": {"grants": {"spells": ["srd51:spell:lightning-bolt", "srd51:spell:meld-into-stone"]}},
+        "land-swamp": {"grants": {"spells": ["srd51:spell:water-walk", "srd51:spell:stinking-cloud"]}}
+      }
+    },
+    "6": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "land-arctic": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-coast": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-desert": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-forest": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-grassland": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-mountain": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-swamp": {
+          "grants": {
+            "features": [
+              {
+                "id": "lands-stride",
+                "name": "Land's Stride",
+                "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "7": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "land-arctic": {"grants": {"spells": ["srd51:spell:freedom-of-movement", "srd51:spell:ice-storm"]}},
+        "land-coast": {"grants": {"spells": ["srd51:spell:control-water", "srd51:spell:freedom-of-movement"]}},
+        "land-desert": {"grants": {"spells": ["srd51:spell:blight", "srd51:spell:hallucinatory-terrain"]}},
+        "land-forest": {"grants": {"spells": ["srd51:spell:divination", "srd51:spell:freedom-of-movement"]}},
+        "land-grassland": {"grants": {"spells": ["srd51:spell:divination", "srd51:spell:freedom-of-movement"]}},
+        "land-mountain": {"grants": {"spells": ["srd51:spell:stone-shape", "srd51:spell:stoneskin"]}},
+        "land-swamp": {"grants": {"spells": ["srd51:spell:freedom-of-movement", "srd51:spell:locate-creature"]}}
+      }
+    },
+    "8": {
+      "grants": {
+        "features": [
+          {
+            "id": "wild-shape",
+            "name": "Wild Shape",
+            "summary": "As an action, take the form of a beast you have seen of challenge 1 or lower, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
+            "automated": false,
+            "uses": {"max": 2, "per": "short"}
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+    },
+    "9": {
+      "grants": {},
+      "choices": [],
+      "bySubclass": {
+        "land-arctic": {"grants": {"spells": ["srd51:spell:commune-with-nature", "srd51:spell:cone-of-cold"]}},
+        "land-coast": {"grants": {"spells": ["srd51:spell:conjure-elemental", "srd51:spell:scrying"]}},
+        "land-desert": {"grants": {"spells": ["srd51:spell:insect-plague", "srd51:spell:wall-of-stone"]}},
+        "land-forest": {"grants": {"spells": ["srd51:spell:commune-with-nature", "srd51:spell:tree-stride"]}},
+        "land-grassland": {"grants": {"spells": ["srd51:spell:dream", "srd51:spell:insect-plague"]}},
+        "land-mountain": {"grants": {"spells": ["srd51:spell:passwall", "srd51:spell:wall-of-stone"]}},
+        "land-swamp": {"grants": {"spells": ["srd51:spell:insect-plague", "srd51:spell:scrying"]}}
+      }
+    },
+    "10": {
+      "grants": {},
+      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:druid:0-0"}],
+      "bySubclass": {
+        "land-arctic": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-coast": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-desert": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-forest": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-grassland": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-mountain": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "land-swamp": {
+          "grants": {
+            "features": [
+              {
+                "id": "natures-ward",
+                "name": "Nature's Ward",
+                "summary": "You cannot be charmed or frightened by elementals or fey, and you are immune to poison and disease.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "11": {"grants": {}, "choices": []},
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
   "srd51:class:fighter": {
     "2": {
       "grants": {
@@ -372,155 +1059,6 @@
             "summary": "Attack three times when you take the Attack action.",
             "automated": true,
             "data": {"attacksPerAction": 3}
-          }
-        ]
-      },
-      "choices": []
-    },
-    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
-  },
-  "srd51:class:rogue": {
-    "2": {
-      "grants": {"features": [{"id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false}]},
-      "choices": []
-    },
-    "3": {
-      "grants": {
-        "features": [
-          {
-            "id": "sneak-attack",
-            "name": "Sneak Attack",
-            "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
-          }
-        ]
-      },
-      "choices": [
-        {
-          "id": "archetype",
-          "label": "Roguish archetype",
-          "kind": "option",
-          "count": 1,
-          "options": [
-            {
-              "id": "thief",
-              "label": "Thief",
-              "grants": {
-                "features": [
-                  {
-                    "id": "fast-hands",
-                    "name": "Fast Hands",
-                    "summary": "Cunning Action can also make a Sleight of Hand check, use thieves' tools, or take the Use an Object action.",
-                    "automated": false
-                  },
-                  {
-                    "id": "second-story-work",
-                    "name": "Second-Story Work",
-                    "summary": "Climbing costs no extra movement, and running jumps go farther by your Dexterity modifier in feet.",
-                    "automated": false
-                  }
-                ]
-              }
-            }
-          ],
-          "subclass": true
-        }
-      ]
-    },
-    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
-    "5": {
-      "grants": {
-        "features": [
-          {
-            "id": "sneak-attack",
-            "name": "Sneak Attack",
-            "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
-          },
-          {
-            "id": "uncanny-dodge",
-            "name": "Uncanny Dodge",
-            "summary": "When an attacker you can see hits you, use your reaction to halve the damage.",
-            "automated": false
-          }
-        ]
-      },
-      "choices": []
-    },
-    "6": {
-      "grants": {},
-      "choices": [
-        {
-          "id": "expertise",
-          "label": "Expertise: two more of your skill proficiencies, or one and thieves' tools",
-          "kind": "expertise",
-          "count": 2,
-          "from": "proficient+thieves-tools"
-        }
-      ]
-    },
-    "7": {
-      "grants": {
-        "features": [
-          {
-            "id": "sneak-attack",
-            "name": "Sneak Attack",
-            "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
-          },
-          {
-            "id": "evasion",
-            "name": "Evasion",
-            "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
-            "automated": false
-          }
-        ]
-      },
-      "choices": []
-    },
-    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
-    "9": {
-      "grants": {
-        "features": [
-          {
-            "id": "sneak-attack",
-            "name": "Sneak Attack",
-            "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
-          }
-        ]
-      },
-      "choices": [],
-      "bySubclass": {
-        "thief": {
-          "grants": {
-            "features": [
-              {
-                "id": "supreme-sneak",
-                "name": "Supreme Sneak",
-                "summary": "Advantage on Stealth checks if you move no more than half your speed on the turn.",
-                "automated": false
-              }
-            ]
-          }
-        }
-      }
-    },
-    "10": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
-    "11": {
-      "grants": {
-        "features": [
-          {
-            "id": "sneak-attack",
-            "name": "Sneak Attack",
-            "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
-            "automated": false
-          },
-          {
-            "id": "reliable-talent",
-            "name": "Reliable Talent",
-            "summary": "On an ability check that uses a skill you are proficient in, treat a d20 roll of 9 or lower as a 10.",
-            "automated": false
           }
         ]
       },
@@ -822,106 +1360,168 @@
       "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
     }
   },
-  "srd51:class:cleric": {
+  "srd51:class:paladin": {
     "2": {
       "grants": {
         "features": [
           {
-            "id": "channel-divinity",
+            "id": "spellcasting-paladin",
+            "name": "Spellcasting",
+            "summary": "You cast paladin spells with Charisma, using a holy symbol as your focus. Each day, after a long rest, prepare a number of paladin spells equal to your Charisma modifier + half your paladin level (at least 1); your oath spells are always prepared.",
+            "automated": false
+          },
+          {
+            "id": "divine-smite",
+            "name": "Divine Smite",
+            "summary": "When you hit with a melee weapon attack, spend a spell slot to deal an extra 2d8 radiant, plus 1d8 per slot level above 1st (at most 5d8), and 1d8 more against undead or fiends. Tick the slot off by hand.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [
+        {
+          "id": "style",
+          "label": "Fighting style",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "defense",
+              "label": "Defense",
+              "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+            },
+            {
+              "id": "dueling",
+              "label": "Dueling",
+              "grants": {
+                "features": [
+                  {
+                    "id": "style-dueling",
+                    "name": "Dueling",
+                    "summary": "+2 damage with a melee weapon held in one hand and no other weapon.",
+                    "automated": true
+                  }
+                ]
+              }
+            },
+            {
+              "id": "great-weapon",
+              "label": "Great Weapon Fighting",
+              "grants": {
+                "features": [
+                  {
+                    "id": "style-great-weapon",
+                    "name": "Great Weapon Fighting",
+                    "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "protection",
+              "label": "Protection",
+              "grants": {
+                "features": [
+                  {
+                    "id": "style-protection",
+                    "name": "Protection",
+                    "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "3": {
+      "grants": {
+        "features": [
+          {"id": "divine-health", "name": "Divine Health", "summary": "You are immune to disease.", "automated": false},
+          {
+            "id": "channel-divinity-paladin",
             "name": "Channel Divinity",
-            "summary": "1 use per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
+            "summary": "One use per short or long rest, on one of your oath's options.",
             "automated": false,
             "uses": {"max": 1, "per": "short"}
           }
         ]
       },
-      "choices": [],
-      "bySubclass": {
-        "life": {
-          "grants": {
-            "features": [
-              {
-                "id": "preserve-life",
-                "name": "Channel Divinity: Preserve Life",
-                "summary": "As an action, divide up to five times your cleric level in hit points among creatures within 30 ft, raising none above half its maximum. Not on undead or constructs.",
-                "automated": false
-              }
-            ]
-          }
-        }
-      }
-    },
-    "3": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:lesser-restoration", "srd51:spell:spiritual-weapon"]}}}},
-    "4": {
-      "grants": {},
       "choices": [
-        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
-        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0"}
+        {
+          "id": "oath",
+          "label": "Sacred oath",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "devotion",
+              "label": "Oath of Devotion",
+              "grants": {
+                "spells": ["srd51:spell:protection-from-evil-and-good", "srd51:spell:sanctuary"],
+                "features": [
+                  {
+                    "id": "sacred-weapon",
+                    "name": "Channel Divinity: Sacred Weapon",
+                    "summary": "As an action, for 1 minute your weapon adds your Charisma modifier (at least 1) to attack rolls, sheds bright light 20 ft, and counts as magical.",
+                    "automated": false
+                  },
+                  {
+                    "id": "turn-the-unholy",
+                    "name": "Channel Divinity: Turn the Unholy",
+                    "summary": "As an action, each fiend or undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ],
+          "subclass": true
+        }
       ]
     },
+    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
     "5": {
       "grants": {
         "features": [
           {
-            "id": "destroy-undead",
-            "name": "Destroy Undead",
-            "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 1/2 or lower.",
-            "automated": false
+            "id": "extra-attack",
+            "name": "Extra Attack",
+            "summary": "Attack twice when you take the Attack action.",
+            "automated": true,
+            "data": {"attacksPerAction": 2}
           }
         ]
       },
       "choices": [],
-      "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:beacon-of-hope", "srd51:spell:revivify"]}}}
+      "bySubclass": {"devotion": {"grants": {"spells": ["srd51:spell:lesser-restoration", "srd51:spell:zone-of-truth"]}}}
     },
     "6": {
       "grants": {
         "features": [
           {
-            "id": "channel-divinity",
-            "name": "Channel Divinity",
-            "summary": "2 uses per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
-            "automated": false,
-            "uses": {"max": 2, "per": "short"}
-          }
-        ]
-      },
-      "choices": [],
-      "bySubclass": {
-        "life": {
-          "grants": {
-            "features": [
-              {
-                "id": "blessed-healer",
-                "name": "Blessed Healer",
-                "summary": "When a spell of 1st level or higher you cast restores hit points to another creature, you regain 2 + the spell's level.",
-                "automated": false
-              }
-            ]
-          }
-        }
-      }
-    },
-    "7": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:death-ward", "srd51:spell:guardian-of-faith"]}}}},
-    "8": {
-      "grants": {
-        "features": [
-          {
-            "id": "destroy-undead",
-            "name": "Destroy Undead",
-            "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 1 or lower.",
+            "id": "aura-of-protection",
+            "name": "Aura of Protection",
+            "summary": "While you are conscious, you and friendly creatures within 10 ft add your Charisma modifier (at least +1) to saving throws.",
             "automated": false
           }
         ]
       },
-      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}],
+      "choices": []
+    },
+    "7": {
+      "grants": {},
+      "choices": [],
       "bySubclass": {
-        "life": {
+        "devotion": {
           "grants": {
             "features": [
               {
-                "id": "divine-strike",
-                "name": "Divine Strike",
-                "summary": "Once on each of your turns, when you hit a creature with a weapon attack, deal an extra 1d8 radiant damage.",
+                "id": "aura-of-devotion",
+                "name": "Aura of Devotion",
+                "summary": "While you are conscious, you and friendly creatures within 10 ft cannot be charmed.",
                 "automated": false
               }
             ]
@@ -929,27 +1529,28 @@
         }
       }
     },
-    "9": {"grants": {}, "choices": [], "bySubclass": {"life": {"grants": {"spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:raise-dead"]}}}},
+    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "9": {"grants": {}, "choices": [], "bySubclass": {"devotion": {"grants": {"spells": ["srd51:spell:beacon-of-hope", "srd51:spell:dispel-magic"]}}}},
     "10": {
       "grants": {
         "features": [
           {
-            "id": "divine-intervention",
-            "name": "Divine Intervention",
-            "summary": "As an action, call on your deity: roll percentile dice, and on a roll of your cleric level or lower the GM chooses how your deity helps. On success, wait 7 days before trying again; otherwise, after a long rest.",
+            "id": "aura-of-courage",
+            "name": "Aura of Courage",
+            "summary": "While you are conscious, you and friendly creatures within 10 ft cannot be frightened.",
             "automated": false
           }
         ]
       },
-      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:cleric:0-0"}]
+      "choices": []
     },
     "11": {
       "grants": {
         "features": [
           {
-            "id": "destroy-undead",
-            "name": "Destroy Undead",
-            "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 2 or lower.",
+            "id": "improved-divine-smite",
+            "name": "Improved Divine Smite",
+            "summary": "Every hit with a melee weapon deals an extra 1d8 radiant (added to Divine Smite when you use it).",
             "automated": false
           }
         ]
@@ -957,6 +1558,3190 @@
       "choices": []
     },
     "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
+  "srd51:class:ranger": {
+    "2": {
+      "grants": {
+        "features": [
+          {
+            "id": "spellcasting-ranger",
+            "name": "Spellcasting",
+            "summary": "You cast ranger spells with Wisdom. You know a set number of spells, learning more as you level, and can cast any you know with your slots.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [
+        {
+          "id": "style",
+          "label": "Fighting style",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "archery",
+              "label": "Archery",
+              "grants": {"features": [{"id": "style-archery", "name": "Archery", "summary": "+2 to attack rolls with ranged weapons.", "automated": true}]}
+            },
+            {
+              "id": "defense",
+              "label": "Defense",
+              "grants": {"features": [{"id": "style-defense", "name": "Defense", "summary": "+1 AC while wearing armor.", "automated": true}]}
+            },
+            {
+              "id": "dueling",
+              "label": "Dueling",
+              "grants": {
+                "features": [
+                  {
+                    "id": "style-dueling",
+                    "name": "Dueling",
+                    "summary": "+2 damage with a melee weapon held in one hand and no other weapon.",
+                    "automated": true
+                  }
+                ]
+              }
+            },
+            {
+              "id": "two-weapon",
+              "label": "Two-Weapon Fighting",
+              "grants": {
+                "features": [
+                  {
+                    "id": "style-two-weapon",
+                    "name": "Two-Weapon Fighting",
+                    "summary": "Add your ability modifier to the damage of your off-hand attack.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {"id": "spells", "label": "2 spells you know", "kind": "spell", "count": 2, "from": "spells:ranger:1-1"}
+      ]
+    },
+    "3": {
+      "grants": {
+        "features": [
+          {
+            "id": "primeval-awareness",
+            "name": "Primeval Awareness",
+            "summary": "As an action, spend a spell slot: for 1 minute per slot level you sense whether aberrations, celestials, dragons, elementals, fey, fiends or undead are within 1 mile (6 miles in your favored terrain), but not where or how many.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-1"},
+        {
+          "id": "archetype",
+          "label": "Ranger archetype",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "hunter",
+              "label": "Hunter",
+              "choices": [
+                {
+                  "id": "prey",
+                  "label": "Hunter's Prey",
+                  "kind": "option",
+                  "count": 1,
+                  "options": [
+                    {
+                      "id": "colossus-slayer",
+                      "label": "Colossus Slayer",
+                      "grants": {
+                        "features": [
+                          {
+                            "id": "colossus-slayer",
+                            "name": "Colossus Slayer",
+                            "summary": "Once per turn, when you hit a creature that is below its hit point maximum with a weapon attack, it takes an extra 1d8 damage.",
+                            "automated": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "giant-killer",
+                      "label": "Giant Killer",
+                      "grants": {
+                        "features": [
+                          {
+                            "id": "giant-killer",
+                            "name": "Giant Killer",
+                            "summary": "When a Large or larger creature within 5 ft hits or misses you, you can use your reaction to attack it right after.",
+                            "automated": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "horde-breaker",
+                      "label": "Horde Breaker",
+                      "grants": {
+                        "features": [
+                          {
+                            "id": "horde-breaker",
+                            "name": "Horde Breaker",
+                            "summary": "Once per turn, when you make a weapon attack, you can attack a second creature within 5 ft of the first with the same weapon.",
+                            "automated": false
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "subclass": true
+        }
+      ]
+    },
+    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "5": {
+      "grants": {
+        "features": [
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack",
+            "summary": "Attack twice when you take the Attack action.",
+            "automated": true,
+            "data": {"attacksPerAction": 2}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-2"}]
+    },
+    "6": {
+      "grants": {},
+      "choices": [
+        {
+          "id": "favored-enemy-2",
+          "label": "Another favored enemy",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "aberrations",
+              "label": "Aberrations",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-aberrations",
+                    "name": "Favored Enemy: Aberrations",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "beasts",
+              "label": "Beasts",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-beasts",
+                    "name": "Favored Enemy: Beasts",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "celestials",
+              "label": "Celestials",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-celestials",
+                    "name": "Favored Enemy: Celestials",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "constructs",
+              "label": "Constructs",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-constructs",
+                    "name": "Favored Enemy: Constructs",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "dragons",
+              "label": "Dragons",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-dragons",
+                    "name": "Favored Enemy: Dragons",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "elementals",
+              "label": "Elementals",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-elementals",
+                    "name": "Favored Enemy: Elementals",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "fey",
+              "label": "Fey",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-fey",
+                    "name": "Favored Enemy: Fey",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "fiends",
+              "label": "Fiends",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-fiends",
+                    "name": "Favored Enemy: Fiends",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "giants",
+              "label": "Giants",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-giants",
+                    "name": "Favored Enemy: Giants",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "monstrosities",
+              "label": "Monstrosities",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-monstrosities",
+                    "name": "Favored Enemy: Monstrosities",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "oozes",
+              "label": "Oozes",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-oozes",
+                    "name": "Favored Enemy: Oozes",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "plants",
+              "label": "Plants",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-plants",
+                    "name": "Favored Enemy: Plants",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "undead",
+              "label": "Undead",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-undead",
+                    "name": "Favored Enemy: Undead",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            },
+            {
+              "id": "humanoids",
+              "label": "Two kinds of humanoid (such as gnolls and orcs)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-enemy-2-humanoids",
+                    "name": "Favored Enemy: Two kinds of humanoid (such as gnolls and orcs)",
+                    "summary": "Advantage on Wisdom (Survival) checks to track them and on Intelligence checks to recall information about them.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "language", "label": "A language they speak", "kind": "language", "count": 1}]
+            }
+          ]
+        },
+        {
+          "id": "favored-terrain-2",
+          "label": "Another favored terrain",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "arctic",
+              "label": "Arctic",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-arctic",
+                    "name": "Natural Explorer: Arctic",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "coast",
+              "label": "Coast",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-coast",
+                    "name": "Natural Explorer: Coast",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "desert",
+              "label": "Desert",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-desert",
+                    "name": "Natural Explorer: Desert",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "forest",
+              "label": "Forest",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-forest",
+                    "name": "Natural Explorer: Forest",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "grassland",
+              "label": "Grassland",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-grassland",
+                    "name": "Natural Explorer: Grassland",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mountain",
+              "label": "Mountain",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-mountain",
+                    "name": "Natural Explorer: Mountain",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "swamp",
+              "label": "Swamp",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-swamp",
+                    "name": "Natural Explorer: Swamp",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "underdark",
+              "label": "Underdark",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-2-underdark",
+                    "name": "Natural Explorer: Underdark",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "7": {
+      "grants": {},
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-2"}],
+      "bySubclass": {
+        "hunter": {
+          "choices": [
+            {
+              "id": "tactics",
+              "label": "Defensive Tactics",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "escape-the-horde",
+                  "label": "Escape the Horde",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "escape-the-horde",
+                        "name": "Escape the Horde",
+                        "summary": "Opportunity attacks against you have disadvantage.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "multiattack-defense",
+                  "label": "Multiattack Defense",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "multiattack-defense",
+                        "name": "Multiattack Defense",
+                        "summary": "When a creature hits you with an attack, you gain +4 AC against its other attacks this turn.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "steel-will",
+                  "label": "Steel Will",
+                  "grants": {
+                    "features": [{"id": "steel-will", "name": "Steel Will", "summary": "Advantage on saving throws against being frightened.", "automated": false}]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "8": {
+      "grants": {
+        "features": [
+          {
+            "id": "lands-stride",
+            "name": "Land's Stride",
+            "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+    },
+    "9": {"grants": {}, "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-3"}]},
+    "10": {
+      "grants": {
+        "features": [
+          {
+            "id": "hide-in-plain-sight",
+            "name": "Hide in Plain Sight",
+            "summary": "Spend 1 minute camouflaging yourself against natural ground or a wall: while you stay still, Dexterity (Stealth) checks to hide get +10.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [
+        {
+          "id": "favored-terrain-3",
+          "label": "A third favored terrain",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "arctic",
+              "label": "Arctic",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-arctic",
+                    "name": "Natural Explorer: Arctic",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "coast",
+              "label": "Coast",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-coast",
+                    "name": "Natural Explorer: Coast",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "desert",
+              "label": "Desert",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-desert",
+                    "name": "Natural Explorer: Desert",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "forest",
+              "label": "Forest",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-forest",
+                    "name": "Natural Explorer: Forest",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "grassland",
+              "label": "Grassland",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-grassland",
+                    "name": "Natural Explorer: Grassland",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mountain",
+              "label": "Mountain",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-mountain",
+                    "name": "Natural Explorer: Mountain",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "swamp",
+              "label": "Swamp",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-swamp",
+                    "name": "Natural Explorer: Swamp",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "underdark",
+              "label": "Underdark",
+              "grants": {
+                "features": [
+                  {
+                    "id": "favored-terrain-3-underdark",
+                    "name": "Natural Explorer: Underdark",
+                    "summary": "In this terrain: double proficiency on Intelligence and Wisdom checks about it that use a skill you are proficient in; difficult terrain doesn't slow your group's travel; you can't get lost except by magic; you stay alert to danger while doing other things; you can move stealthily alone at a normal pace; you forage twice the food; and tracking tells you exact numbers, sizes and timing.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "11": {
+      "grants": {},
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:ranger:1-3"}],
+      "bySubclass": {
+        "hunter": {
+          "choices": [
+            {
+              "id": "multiattack",
+              "label": "Multiattack",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "volley",
+                  "label": "Volley",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "volley",
+                        "name": "Volley",
+                        "summary": "As an action, make a ranged attack against every creature within 10 ft of a point in your weapon's range, each with its own roll and its own ammunition.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "whirlwind-attack",
+                  "label": "Whirlwind Attack",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "whirlwind-attack",
+                        "name": "Whirlwind Attack",
+                        "summary": "As an action, make a melee attack against every creature within 5 ft of you, each with its own roll.",
+                        "automated": false
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
+  "srd51:class:rogue": {
+    "2": {
+      "grants": {"features": [{"id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false}]},
+      "choices": []
+    },
+    "3": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [
+        {
+          "id": "archetype",
+          "label": "Roguish archetype",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "thief",
+              "label": "Thief",
+              "grants": {
+                "features": [
+                  {
+                    "id": "fast-hands",
+                    "name": "Fast Hands",
+                    "summary": "Cunning Action can also make a Sleight of Hand check, use thieves' tools, or take the Use an Object action.",
+                    "automated": false
+                  },
+                  {
+                    "id": "second-story-work",
+                    "name": "Second-Story Work",
+                    "summary": "Climbing costs no extra movement, and running jumps go farther by your Dexterity modifier in feet.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ],
+          "subclass": true
+        }
+      ]
+    },
+    "4": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "5": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          },
+          {
+            "id": "uncanny-dodge",
+            "name": "Uncanny Dodge",
+            "summary": "When an attacker you can see hits you, use your reaction to halve the damage.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "6": {
+      "grants": {},
+      "choices": [
+        {
+          "id": "expertise",
+          "label": "Expertise: two more of your skill proficiencies, or one and thieves' tools",
+          "kind": "expertise",
+          "count": 2,
+          "from": "proficient+thieves-tools"
+        }
+      ]
+    },
+    "7": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          },
+          {
+            "id": "evasion",
+            "name": "Evasion",
+            "summary": "When a Dexterity save would halve damage, you take none on a success and half on a failure.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "8": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": [],
+      "bySubclass": {
+        "thief": {
+          "grants": {
+            "features": [
+              {
+                "id": "supreme-sneak",
+                "name": "Supreme Sneak",
+                "summary": "Advantage on Stealth checks if you move no more than half your speed on the turn.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "10": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]},
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "automated": false
+          },
+          {
+            "id": "reliable-talent",
+            "name": "Reliable Talent",
+            "summary": "On an ability check that uses a skill you are proficient in, treat a d20 roll of 9 or lower as a 10.",
+            "automated": false
+          }
+        ]
+      },
+      "choices": []
+    },
+    "12": {"grants": {}, "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]}
+  },
+  "srd51:class:sorcerer": {
+    "2": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "2 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 2, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-1"}]
+    },
+    "3": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "3 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 3, "per": "long"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-2"},
+        {
+          "id": "metamagic",
+          "label": "Metamagic",
+          "kind": "option",
+          "count": 2,
+          "options": [
+            {
+              "id": "careful",
+              "label": "Careful Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-careful",
+                    "name": "Careful Spell",
+                    "summary": "1 sorcery point: when you cast a spell that forces saves, up to your Charisma modifier (at least 1) of the creatures you choose succeed automatically.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "distant",
+              "label": "Distant Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-distant",
+                    "name": "Distant Spell",
+                    "summary": "1 sorcery point: double a spell's range, or make a touch spell's range 30 ft.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "empowered",
+              "label": "Empowered Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-empowered",
+                    "name": "Empowered Spell",
+                    "summary": "1 sorcery point: reroll up to your Charisma modifier (at least 1) of a spell's damage dice, keeping the new rolls. Works alongside other Metamagic.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "extended",
+              "label": "Extended Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-extended",
+                    "name": "Extended Spell",
+                    "summary": "1 sorcery point: double a spell's duration of 1 minute or longer, up to 24 hours.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heightened",
+              "label": "Heightened Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-heightened",
+                    "name": "Heightened Spell",
+                    "summary": "3 sorcery points: one target of the spell has disadvantage on its first save against it.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "quickened",
+              "label": "Quickened Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-quickened",
+                    "name": "Quickened Spell",
+                    "summary": "2 sorcery points: cast a spell whose casting time is 1 action as a bonus action.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "subtle",
+              "label": "Subtle Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-subtle",
+                    "name": "Subtle Spell",
+                    "summary": "1 sorcery point: cast a spell without verbal or somatic components.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "twinned",
+              "label": "Twinned Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-twinned",
+                    "name": "Twinned Spell",
+                    "summary": "Sorcery points equal to the spell's level (1 for a cantrip): a spell that targets one creature and can't target more also targets a second creature in range.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "4 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 4, "per": "long"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-2"},
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:sorcerer:0-0"}
+      ]
+    },
+    "5": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "5 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 5, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-3"}]
+    },
+    "6": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "6 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 6, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-3"}],
+      "bySubclass": {
+        "draconic": {
+          "grants": {
+            "features": [
+              {
+                "id": "elemental-affinity",
+                "name": "Elemental Affinity",
+                "summary": "When you cast a spell that deals your ancestor's damage type, add your Charisma modifier to one damage roll of it; you can also spend 1 sorcery point to resist that type for an hour.",
+                "automated": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "7": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "7 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 7, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-4"}]
+    },
+    "8": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "8 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 8, "per": "long"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-4"},
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+      ]
+    },
+    "9": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "9 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 9, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-5"}]
+    },
+    "10": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "10 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 10, "per": "long"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-5"},
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:sorcerer:0-0"},
+        {
+          "id": "metamagic",
+          "label": "Another Metamagic option",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "careful",
+              "label": "Careful Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-careful",
+                    "name": "Careful Spell",
+                    "summary": "1 sorcery point: when you cast a spell that forces saves, up to your Charisma modifier (at least 1) of the creatures you choose succeed automatically.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "distant",
+              "label": "Distant Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-distant",
+                    "name": "Distant Spell",
+                    "summary": "1 sorcery point: double a spell's range, or make a touch spell's range 30 ft.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "empowered",
+              "label": "Empowered Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-empowered",
+                    "name": "Empowered Spell",
+                    "summary": "1 sorcery point: reroll up to your Charisma modifier (at least 1) of a spell's damage dice, keeping the new rolls. Works alongside other Metamagic.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "extended",
+              "label": "Extended Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-extended",
+                    "name": "Extended Spell",
+                    "summary": "1 sorcery point: double a spell's duration of 1 minute or longer, up to 24 hours.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heightened",
+              "label": "Heightened Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-heightened",
+                    "name": "Heightened Spell",
+                    "summary": "3 sorcery points: one target of the spell has disadvantage on its first save against it.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "quickened",
+              "label": "Quickened Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-quickened",
+                    "name": "Quickened Spell",
+                    "summary": "2 sorcery points: cast a spell whose casting time is 1 action as a bonus action.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "subtle",
+              "label": "Subtle Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-subtle",
+                    "name": "Subtle Spell",
+                    "summary": "1 sorcery point: cast a spell without verbal or somatic components.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "twinned",
+              "label": "Twinned Spell",
+              "grants": {
+                "features": [
+                  {
+                    "id": "metamagic-twinned",
+                    "name": "Twinned Spell",
+                    "summary": "Sorcery points equal to the spell's level (1 for a cantrip): a spell that targets one creature and can't target more also targets a second creature in range.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "11 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 11, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:sorcerer:1-6"}]
+    },
+    "12": {
+      "grants": {
+        "features": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic",
+            "summary": "12 sorcery points per long rest. As a bonus action, spend points to create a spell slot (1st: 2, 2nd: 3, 3rd: 5, 4th: 6, 5th: 7; up to 5th) or turn a slot into points equal to its level. Created slots vanish after a long rest; tick slots and points by hand.",
+            "automated": false,
+            "uses": {"max": 12, "per": "long"}
+          }
+        ]
+      },
+      "choices": [{"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}]
+    }
+  },
+  "srd51:class:warlock": {
+    "2": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-1"},
+        {
+          "id": "invocations",
+          "label": "Eldritch invocations",
+          "kind": "option",
+          "count": 2,
+          "options": [
+            {
+              "id": "agonizing-blast",
+              "label": "Agonizing Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-agonizing-blast",
+                    "name": "Agonizing Blast",
+                    "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "armor-of-shadows",
+              "label": "Armor of Shadows",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-armor-of-shadows",
+                    "name": "Armor of Shadows",
+                    "summary": "Cast mage armor on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "beast-speech",
+              "label": "Beast Speech",
+              "grants": {
+                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "beguiling-influence",
+              "label": "Beguiling Influence",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-beguiling-influence",
+                    "name": "Beguiling Influence",
+                    "summary": "Proficiency in Deception and Persuasion.",
+                    "automated": true
+                  }
+                ],
+                "skills": ["deception", "persuasion"]
+              }
+            },
+            {
+              "id": "book-of-ancient-secrets",
+              "label": "Book of Ancient Secrets (needs Pact of the Tome)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-book-of-ancient-secrets",
+                    "name": "Book of Ancient Secrets",
+                    "summary": "Write rituals in your Book of Shadows: two 1st-level rituals from any class now, and more you find (of up to half your warlock level), cast only as rituals. Needs Pact of the Tome.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "devils-sight",
+              "label": "Devil's Sight",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-devils-sight",
+                    "name": "Devil's Sight",
+                    "summary": "See normally in darkness, magical or not, out to 120 ft.",
+                    "automated": true
+                  }
+                ],
+                "darkvisionFt": 120
+              }
+            },
+            {
+              "id": "eldritch-sight",
+              "label": "Eldritch Sight",
+              "grants": {
+                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "eldritch-spear",
+              "label": "Eldritch Spear (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-eldritch-spear",
+                    "name": "Eldritch Spear",
+                    "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "eyes-of-the-rune-keeper",
+              "label": "Eyes of the Rune Keeper",
+              "grants": {
+                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+              }
+            },
+            {
+              "id": "fiendish-vigor",
+              "label": "Fiendish Vigor",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-fiendish-vigor",
+                    "name": "Fiendish Vigor",
+                    "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gaze-of-two-minds",
+              "label": "Gaze of Two Minds",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-gaze-of-two-minds",
+                    "name": "Gaze of Two Minds",
+                    "summary": "As an action, touch a willing humanoid and see and hear through its senses until the end of your next turn (keep it going with an action each turn).",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mask-of-many-faces",
+              "label": "Mask of Many Faces",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mask-of-many-faces",
+                    "name": "Mask of Many Faces",
+                    "summary": "Cast disguise self at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "misty-visions",
+              "label": "Misty Visions",
+              "grants": {
+                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "repelling-blast",
+              "label": "Repelling Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-repelling-blast",
+                    "name": "Repelling Blast",
+                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thief-of-five-fates",
+              "label": "Thief of Five Fates",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thief-of-five-fates",
+                    "name": "Thief of Five Fates",
+                    "summary": "Cast bane once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "voice-of-the-chain-master",
+              "label": "Voice of the Chain Master (needs Pact of the Chain)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-voice-of-the-chain-master",
+                    "name": "Voice of the Chain Master",
+                    "summary": "Talk telepathically with your familiar and see and hear through it at any distance on the same plane, and speak through it. Needs Pact of the Chain.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "3": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-2"},
+        {
+          "id": "pact",
+          "label": "Pact boon",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "chain",
+              "label": "Pact of the Chain",
+              "grants": {
+                "spells": ["srd51:spell:find-familiar"],
+                "features": [
+                  {
+                    "id": "pact-of-the-chain",
+                    "name": "Pact of the Chain",
+                    "summary": "You know find familiar and can cast it as a ritual. Your familiar can be an imp, pseudodragon, quasit or sprite, and can attack with its reaction when you give up one of your attacks.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blade",
+              "label": "Pact of the Blade",
+              "grants": {
+                "features": [
+                  {
+                    "id": "pact-of-the-blade",
+                    "name": "Pact of the Blade",
+                    "summary": "As an action, create a melee pact weapon of any form in your hand (you are proficient with it; it counts as magical), or bind a magic weapon to you as it. It vanishes if it leaves you for a minute.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "tome",
+              "label": "Pact of the Tome",
+              "grants": {
+                "features": [
+                  {
+                    "id": "pact-of-the-tome",
+                    "name": "Pact of the Tome",
+                    "summary": "Your Book of Shadows holds three cantrips from any class, which count as warlock spells for you. Ask your patron for a new book if you lose it.",
+                    "automated": false
+                  }
+                ]
+              },
+              "choices": [{"id": "cantrips", "label": "Book of Shadows: three cantrips from any class", "kind": "cantrip", "count": 3, "from": "spells:any:0-0"}]
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-2"},
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1},
+        {"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:warlock:0-0"}
+      ]
+    },
+    "5": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-3"},
+        {
+          "id": "invocations",
+          "label": "Another eldritch invocation",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "agonizing-blast",
+              "label": "Agonizing Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-agonizing-blast",
+                    "name": "Agonizing Blast",
+                    "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "armor-of-shadows",
+              "label": "Armor of Shadows",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-armor-of-shadows",
+                    "name": "Armor of Shadows",
+                    "summary": "Cast mage armor on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "beast-speech",
+              "label": "Beast Speech",
+              "grants": {
+                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "beguiling-influence",
+              "label": "Beguiling Influence",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-beguiling-influence",
+                    "name": "Beguiling Influence",
+                    "summary": "Proficiency in Deception and Persuasion.",
+                    "automated": true
+                  }
+                ],
+                "skills": ["deception", "persuasion"]
+              }
+            },
+            {
+              "id": "book-of-ancient-secrets",
+              "label": "Book of Ancient Secrets (needs Pact of the Tome)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-book-of-ancient-secrets",
+                    "name": "Book of Ancient Secrets",
+                    "summary": "Write rituals in your Book of Shadows: two 1st-level rituals from any class now, and more you find (of up to half your warlock level), cast only as rituals. Needs Pact of the Tome.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "devils-sight",
+              "label": "Devil's Sight",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-devils-sight",
+                    "name": "Devil's Sight",
+                    "summary": "See normally in darkness, magical or not, out to 120 ft.",
+                    "automated": true
+                  }
+                ],
+                "darkvisionFt": 120
+              }
+            },
+            {
+              "id": "eldritch-sight",
+              "label": "Eldritch Sight",
+              "grants": {
+                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "eldritch-spear",
+              "label": "Eldritch Spear (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-eldritch-spear",
+                    "name": "Eldritch Spear",
+                    "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "eyes-of-the-rune-keeper",
+              "label": "Eyes of the Rune Keeper",
+              "grants": {
+                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+              }
+            },
+            {
+              "id": "fiendish-vigor",
+              "label": "Fiendish Vigor",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-fiendish-vigor",
+                    "name": "Fiendish Vigor",
+                    "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gaze-of-two-minds",
+              "label": "Gaze of Two Minds",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-gaze-of-two-minds",
+                    "name": "Gaze of Two Minds",
+                    "summary": "As an action, touch a willing humanoid and see and hear through its senses until the end of your next turn (keep it going with an action each turn).",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mask-of-many-faces",
+              "label": "Mask of Many Faces",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mask-of-many-faces",
+                    "name": "Mask of Many Faces",
+                    "summary": "Cast disguise self at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "misty-visions",
+              "label": "Misty Visions",
+              "grants": {
+                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "repelling-blast",
+              "label": "Repelling Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-repelling-blast",
+                    "name": "Repelling Blast",
+                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thief-of-five-fates",
+              "label": "Thief of Five Fates",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thief-of-five-fates",
+                    "name": "Thief of Five Fates",
+                    "summary": "Cast bane once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "voice-of-the-chain-master",
+              "label": "Voice of the Chain Master (needs Pact of the Chain)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-voice-of-the-chain-master",
+                    "name": "Voice of the Chain Master",
+                    "summary": "Talk telepathically with your familiar and see and hear through it at any distance on the same plane, and speak through it. Needs Pact of the Chain.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mire-the-mind",
+              "label": "Mire the Mind (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mire-the-mind",
+                    "name": "Mire the Mind",
+                    "summary": "Cast slow once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "one-with-shadows",
+              "label": "One with Shadows (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-one-with-shadows",
+                    "name": "One with Shadows",
+                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sign-of-ill-omen",
+              "label": "Sign of Ill Omen (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sign-of-ill-omen",
+                    "name": "Sign of Ill Omen",
+                    "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thirsting-blade",
+              "label": "Thirsting Blade (needs Pact of the Blade) (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thirsting-blade",
+                    "name": "Thirsting Blade",
+                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": false,
+                    "data": {"note": "pact weapon only"}
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "6": {
+      "grants": {},
+      "choices": [{"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-3"}],
+      "bySubclass": {
+        "fiend": {
+          "grants": {
+            "features": [
+              {
+                "id": "dark-ones-own-luck",
+                "name": "Dark One's Own Luck",
+                "summary": "Once per short or long rest, add a d10 to one ability check or saving throw, after seeing the roll but before the result is known.",
+                "automated": false,
+                "uses": {"max": 1, "per": "short"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    "7": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-4"},
+        {
+          "id": "invocations",
+          "label": "Another eldritch invocation",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "agonizing-blast",
+              "label": "Agonizing Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-agonizing-blast",
+                    "name": "Agonizing Blast",
+                    "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "armor-of-shadows",
+              "label": "Armor of Shadows",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-armor-of-shadows",
+                    "name": "Armor of Shadows",
+                    "summary": "Cast mage armor on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "beast-speech",
+              "label": "Beast Speech",
+              "grants": {
+                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "beguiling-influence",
+              "label": "Beguiling Influence",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-beguiling-influence",
+                    "name": "Beguiling Influence",
+                    "summary": "Proficiency in Deception and Persuasion.",
+                    "automated": true
+                  }
+                ],
+                "skills": ["deception", "persuasion"]
+              }
+            },
+            {
+              "id": "book-of-ancient-secrets",
+              "label": "Book of Ancient Secrets (needs Pact of the Tome)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-book-of-ancient-secrets",
+                    "name": "Book of Ancient Secrets",
+                    "summary": "Write rituals in your Book of Shadows: two 1st-level rituals from any class now, and more you find (of up to half your warlock level), cast only as rituals. Needs Pact of the Tome.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "devils-sight",
+              "label": "Devil's Sight",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-devils-sight",
+                    "name": "Devil's Sight",
+                    "summary": "See normally in darkness, magical or not, out to 120 ft.",
+                    "automated": true
+                  }
+                ],
+                "darkvisionFt": 120
+              }
+            },
+            {
+              "id": "eldritch-sight",
+              "label": "Eldritch Sight",
+              "grants": {
+                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "eldritch-spear",
+              "label": "Eldritch Spear (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-eldritch-spear",
+                    "name": "Eldritch Spear",
+                    "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "eyes-of-the-rune-keeper",
+              "label": "Eyes of the Rune Keeper",
+              "grants": {
+                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+              }
+            },
+            {
+              "id": "fiendish-vigor",
+              "label": "Fiendish Vigor",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-fiendish-vigor",
+                    "name": "Fiendish Vigor",
+                    "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gaze-of-two-minds",
+              "label": "Gaze of Two Minds",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-gaze-of-two-minds",
+                    "name": "Gaze of Two Minds",
+                    "summary": "As an action, touch a willing humanoid and see and hear through its senses until the end of your next turn (keep it going with an action each turn).",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mask-of-many-faces",
+              "label": "Mask of Many Faces",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mask-of-many-faces",
+                    "name": "Mask of Many Faces",
+                    "summary": "Cast disguise self at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "misty-visions",
+              "label": "Misty Visions",
+              "grants": {
+                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "repelling-blast",
+              "label": "Repelling Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-repelling-blast",
+                    "name": "Repelling Blast",
+                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thief-of-five-fates",
+              "label": "Thief of Five Fates",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thief-of-five-fates",
+                    "name": "Thief of Five Fates",
+                    "summary": "Cast bane once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "voice-of-the-chain-master",
+              "label": "Voice of the Chain Master (needs Pact of the Chain)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-voice-of-the-chain-master",
+                    "name": "Voice of the Chain Master",
+                    "summary": "Talk telepathically with your familiar and see and hear through it at any distance on the same plane, and speak through it. Needs Pact of the Chain.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mire-the-mind",
+              "label": "Mire the Mind (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mire-the-mind",
+                    "name": "Mire the Mind",
+                    "summary": "Cast slow once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "one-with-shadows",
+              "label": "One with Shadows (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-one-with-shadows",
+                    "name": "One with Shadows",
+                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sign-of-ill-omen",
+              "label": "Sign of Ill Omen (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sign-of-ill-omen",
+                    "name": "Sign of Ill Omen",
+                    "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thirsting-blade",
+              "label": "Thirsting Blade (needs Pact of the Blade) (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thirsting-blade",
+                    "name": "Thirsting Blade",
+                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": false,
+                    "data": {"note": "pact weapon only"}
+                  }
+                ]
+              }
+            },
+            {
+              "id": "bewitching-whispers",
+              "label": "Bewitching Whispers (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-bewitching-whispers",
+                    "name": "Bewitching Whispers",
+                    "summary": "Cast compulsion once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "dreadful-word",
+              "label": "Dreadful Word (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-dreadful-word",
+                    "name": "Dreadful Word",
+                    "summary": "Cast confusion once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sculptor-of-flesh",
+              "label": "Sculptor of Flesh (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sculptor-of-flesh",
+                    "name": "Sculptor of Flesh",
+                    "summary": "Cast polymorph once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "8": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-4"},
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+      ]
+    },
+    "9": {
+      "grants": {},
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-5"},
+        {
+          "id": "invocations",
+          "label": "Another eldritch invocation",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "agonizing-blast",
+              "label": "Agonizing Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-agonizing-blast",
+                    "name": "Agonizing Blast",
+                    "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "armor-of-shadows",
+              "label": "Armor of Shadows",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-armor-of-shadows",
+                    "name": "Armor of Shadows",
+                    "summary": "Cast mage armor on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "beast-speech",
+              "label": "Beast Speech",
+              "grants": {
+                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "beguiling-influence",
+              "label": "Beguiling Influence",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-beguiling-influence",
+                    "name": "Beguiling Influence",
+                    "summary": "Proficiency in Deception and Persuasion.",
+                    "automated": true
+                  }
+                ],
+                "skills": ["deception", "persuasion"]
+              }
+            },
+            {
+              "id": "book-of-ancient-secrets",
+              "label": "Book of Ancient Secrets (needs Pact of the Tome)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-book-of-ancient-secrets",
+                    "name": "Book of Ancient Secrets",
+                    "summary": "Write rituals in your Book of Shadows: two 1st-level rituals from any class now, and more you find (of up to half your warlock level), cast only as rituals. Needs Pact of the Tome.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "devils-sight",
+              "label": "Devil's Sight",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-devils-sight",
+                    "name": "Devil's Sight",
+                    "summary": "See normally in darkness, magical or not, out to 120 ft.",
+                    "automated": true
+                  }
+                ],
+                "darkvisionFt": 120
+              }
+            },
+            {
+              "id": "eldritch-sight",
+              "label": "Eldritch Sight",
+              "grants": {
+                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "eldritch-spear",
+              "label": "Eldritch Spear (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-eldritch-spear",
+                    "name": "Eldritch Spear",
+                    "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "eyes-of-the-rune-keeper",
+              "label": "Eyes of the Rune Keeper",
+              "grants": {
+                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+              }
+            },
+            {
+              "id": "fiendish-vigor",
+              "label": "Fiendish Vigor",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-fiendish-vigor",
+                    "name": "Fiendish Vigor",
+                    "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gaze-of-two-minds",
+              "label": "Gaze of Two Minds",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-gaze-of-two-minds",
+                    "name": "Gaze of Two Minds",
+                    "summary": "As an action, touch a willing humanoid and see and hear through its senses until the end of your next turn (keep it going with an action each turn).",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mask-of-many-faces",
+              "label": "Mask of Many Faces",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mask-of-many-faces",
+                    "name": "Mask of Many Faces",
+                    "summary": "Cast disguise self at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "misty-visions",
+              "label": "Misty Visions",
+              "grants": {
+                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "repelling-blast",
+              "label": "Repelling Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-repelling-blast",
+                    "name": "Repelling Blast",
+                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thief-of-five-fates",
+              "label": "Thief of Five Fates",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thief-of-five-fates",
+                    "name": "Thief of Five Fates",
+                    "summary": "Cast bane once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "voice-of-the-chain-master",
+              "label": "Voice of the Chain Master (needs Pact of the Chain)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-voice-of-the-chain-master",
+                    "name": "Voice of the Chain Master",
+                    "summary": "Talk telepathically with your familiar and see and hear through it at any distance on the same plane, and speak through it. Needs Pact of the Chain.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mire-the-mind",
+              "label": "Mire the Mind (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mire-the-mind",
+                    "name": "Mire the Mind",
+                    "summary": "Cast slow once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "one-with-shadows",
+              "label": "One with Shadows (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-one-with-shadows",
+                    "name": "One with Shadows",
+                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sign-of-ill-omen",
+              "label": "Sign of Ill Omen (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sign-of-ill-omen",
+                    "name": "Sign of Ill Omen",
+                    "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thirsting-blade",
+              "label": "Thirsting Blade (needs Pact of the Blade) (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thirsting-blade",
+                    "name": "Thirsting Blade",
+                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": false,
+                    "data": {"note": "pact weapon only"}
+                  }
+                ]
+              }
+            },
+            {
+              "id": "bewitching-whispers",
+              "label": "Bewitching Whispers (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-bewitching-whispers",
+                    "name": "Bewitching Whispers",
+                    "summary": "Cast compulsion once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "dreadful-word",
+              "label": "Dreadful Word (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-dreadful-word",
+                    "name": "Dreadful Word",
+                    "summary": "Cast confusion once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sculptor-of-flesh",
+              "label": "Sculptor of Flesh (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sculptor-of-flesh",
+                    "name": "Sculptor of Flesh",
+                    "summary": "Cast polymorph once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ascendant-step",
+              "label": "Ascendant Step (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-ascendant-step",
+                    "name": "Ascendant Step",
+                    "summary": "Cast levitate on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "minions-of-chaos",
+              "label": "Minions of Chaos (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-minions-of-chaos",
+                    "name": "Minions of Chaos",
+                    "summary": "Cast conjure elemental once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "otherworldly-leap",
+              "label": "Otherworldly Leap (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-otherworldly-leap",
+                    "name": "Otherworldly Leap",
+                    "summary": "Cast jump on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "whispers-of-the-grave",
+              "label": "Whispers of the Grave (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-whispers-of-the-grave",
+                    "name": "Whispers of the Grave",
+                    "summary": "Cast speak with dead at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "10": {
+      "grants": {},
+      "choices": [{"id": "cantrips", "label": "A new cantrip", "kind": "cantrip", "count": 1, "from": "spells:warlock:0-0"}],
+      "bySubclass": {
+        "fiend": {
+          "choices": [
+            {
+              "id": "resilience",
+              "label": "Fiendish Resilience: a damage type to resist",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "acid",
+                  "label": "Acid",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to acid damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["acid"]
+                  }
+                },
+                {
+                  "id": "bludgeoning",
+                  "label": "Bludgeoning",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to bludgeoning damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["bludgeoning"]
+                  }
+                },
+                {
+                  "id": "cold",
+                  "label": "Cold",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to cold damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["cold"]
+                  }
+                },
+                {
+                  "id": "fire",
+                  "label": "Fire",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to fire damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["fire"]
+                  }
+                },
+                {
+                  "id": "force",
+                  "label": "Force",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to force damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["force"]
+                  }
+                },
+                {
+                  "id": "lightning",
+                  "label": "Lightning",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to lightning damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["lightning"]
+                  }
+                },
+                {
+                  "id": "necrotic",
+                  "label": "Necrotic",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to necrotic damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["necrotic"]
+                  }
+                },
+                {
+                  "id": "piercing",
+                  "label": "Piercing",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to piercing damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["piercing"]
+                  }
+                },
+                {
+                  "id": "poison",
+                  "label": "Poison",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to poison damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["poison"]
+                  }
+                },
+                {
+                  "id": "psychic",
+                  "label": "Psychic",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to psychic damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["psychic"]
+                  }
+                },
+                {
+                  "id": "radiant",
+                  "label": "Radiant",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to radiant damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["radiant"]
+                  }
+                },
+                {
+                  "id": "slashing",
+                  "label": "Slashing",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to slashing damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["slashing"]
+                  }
+                },
+                {
+                  "id": "thunder",
+                  "label": "Thunder",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "fiendish-resilience",
+                        "name": "Fiendish Resilience",
+                        "summary": "Resistance to thunder damage (not from magical or silvered weapons); choose again after a short or long rest.",
+                        "automated": true
+                      }
+                    ],
+                    "resist": ["thunder"]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "11": {
+      "grants": {
+        "features": [
+          {
+            "id": "mystic-arcanum",
+            "name": "Mystic Arcanum (6th level)",
+            "summary": "Cast your chosen 6th-level warlock spell once without a slot; then again after a long rest.",
+            "automated": false,
+            "uses": {"max": 1, "per": "long"}
+          }
+        ]
+      },
+      "choices": [
+        {"id": "spells", "label": "A new spell you know", "kind": "spell", "count": 1, "from": "spells:warlock:1-5"},
+        {"id": "arcanum", "label": "Mystic Arcanum: a 6th-level warlock spell", "kind": "spell", "count": 1, "from": "spells:warlock:6-6", "beyondSlots": true}
+      ]
+    },
+    "12": {
+      "grants": {},
+      "choices": [
+        {
+          "id": "invocations",
+          "label": "Another eldritch invocation",
+          "kind": "option",
+          "count": 1,
+          "options": [
+            {
+              "id": "agonizing-blast",
+              "label": "Agonizing Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-agonizing-blast",
+                    "name": "Agonizing Blast",
+                    "summary": "Add your Charisma modifier to the damage of each eldritch blast beam that hits. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "armor-of-shadows",
+              "label": "Armor of Shadows",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-armor-of-shadows",
+                    "name": "Armor of Shadows",
+                    "summary": "Cast mage armor on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "beast-speech",
+              "label": "Beast Speech",
+              "grants": {
+                "features": [{"id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "beguiling-influence",
+              "label": "Beguiling Influence",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-beguiling-influence",
+                    "name": "Beguiling Influence",
+                    "summary": "Proficiency in Deception and Persuasion.",
+                    "automated": true
+                  }
+                ],
+                "skills": ["deception", "persuasion"]
+              }
+            },
+            {
+              "id": "book-of-ancient-secrets",
+              "label": "Book of Ancient Secrets (needs Pact of the Tome)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-book-of-ancient-secrets",
+                    "name": "Book of Ancient Secrets",
+                    "summary": "Write rituals in your Book of Shadows: two 1st-level rituals from any class now, and more you find (of up to half your warlock level), cast only as rituals. Needs Pact of the Tome.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "devils-sight",
+              "label": "Devil's Sight",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-devils-sight",
+                    "name": "Devil's Sight",
+                    "summary": "See normally in darkness, magical or not, out to 120 ft.",
+                    "automated": true
+                  }
+                ],
+                "darkvisionFt": 120
+              }
+            },
+            {
+              "id": "eldritch-sight",
+              "label": "Eldritch Sight",
+              "grants": {
+                "features": [{"id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "eldritch-spear",
+              "label": "Eldritch Spear (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-eldritch-spear",
+                    "name": "Eldritch Spear",
+                    "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "eyes-of-the-rune-keeper",
+              "label": "Eyes of the Rune Keeper",
+              "grants": {
+                "features": [{"id": "invocation-eyes-of-the-rune-keeper", "name": "Eyes of the Rune Keeper", "summary": "You can read all writing.", "automated": false}]
+              }
+            },
+            {
+              "id": "fiendish-vigor",
+              "label": "Fiendish Vigor",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-fiendish-vigor",
+                    "name": "Fiendish Vigor",
+                    "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gaze-of-two-minds",
+              "label": "Gaze of Two Minds",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-gaze-of-two-minds",
+                    "name": "Gaze of Two Minds",
+                    "summary": "As an action, touch a willing humanoid and see and hear through its senses until the end of your next turn (keep it going with an action each turn).",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mask-of-many-faces",
+              "label": "Mask of Many Faces",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mask-of-many-faces",
+                    "name": "Mask of Many Faces",
+                    "summary": "Cast disguise self at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "misty-visions",
+              "label": "Misty Visions",
+              "grants": {
+                "features": [{"id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false}]
+              }
+            },
+            {
+              "id": "repelling-blast",
+              "label": "Repelling Blast (needs eldritch blast)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-repelling-blast",
+                    "name": "Repelling Blast",
+                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thief-of-five-fates",
+              "label": "Thief of Five Fates",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thief-of-five-fates",
+                    "name": "Thief of Five Fates",
+                    "summary": "Cast bane once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "voice-of-the-chain-master",
+              "label": "Voice of the Chain Master (needs Pact of the Chain)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-voice-of-the-chain-master",
+                    "name": "Voice of the Chain Master",
+                    "summary": "Talk telepathically with your familiar and see and hear through it at any distance on the same plane, and speak through it. Needs Pact of the Chain.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mire-the-mind",
+              "label": "Mire the Mind (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-mire-the-mind",
+                    "name": "Mire the Mind",
+                    "summary": "Cast slow once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "one-with-shadows",
+              "label": "One with Shadows (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-one-with-shadows",
+                    "name": "One with Shadows",
+                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sign-of-ill-omen",
+              "label": "Sign of Ill Omen (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sign-of-ill-omen",
+                    "name": "Sign of Ill Omen",
+                    "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "thirsting-blade",
+              "label": "Thirsting Blade (needs Pact of the Blade) (level 5)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-thirsting-blade",
+                    "name": "Thirsting Blade",
+                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": false,
+                    "data": {"note": "pact weapon only"}
+                  }
+                ]
+              }
+            },
+            {
+              "id": "bewitching-whispers",
+              "label": "Bewitching Whispers (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-bewitching-whispers",
+                    "name": "Bewitching Whispers",
+                    "summary": "Cast compulsion once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "dreadful-word",
+              "label": "Dreadful Word (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-dreadful-word",
+                    "name": "Dreadful Word",
+                    "summary": "Cast confusion once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sculptor-of-flesh",
+              "label": "Sculptor of Flesh (level 7)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-sculptor-of-flesh",
+                    "name": "Sculptor of Flesh",
+                    "summary": "Cast polymorph once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ascendant-step",
+              "label": "Ascendant Step (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-ascendant-step",
+                    "name": "Ascendant Step",
+                    "summary": "Cast levitate on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "minions-of-chaos",
+              "label": "Minions of Chaos (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-minions-of-chaos",
+                    "name": "Minions of Chaos",
+                    "summary": "Cast conjure elemental once with a warlock slot; then again after a long rest.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "otherworldly-leap",
+              "label": "Otherworldly Leap (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-otherworldly-leap",
+                    "name": "Otherworldly Leap",
+                    "summary": "Cast jump on yourself at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "whispers-of-the-grave",
+              "label": "Whispers of the Grave (level 9)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-whispers-of-the-grave",
+                    "name": "Whispers of the Grave",
+                    "summary": "Cast speak with dead at will, without a slot.",
+                    "automated": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "lifedrinker",
+              "label": "Lifedrinker (needs Pact of the Blade) (level 12)",
+              "grants": {
+                "features": [
+                  {
+                    "id": "invocation-lifedrinker",
+                    "name": "Lifedrinker",
+                    "summary": "Hits with your pact weapon deal extra necrotic damage equal to your Charisma modifier (at least 1). Needs Pact of the Blade.",
+                    "automated": false
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {"id": "asi", "label": "Ability score improvement or a feat", "kind": "asi", "count": 1}
+      ]
+    }
   },
   "srd51:class:wizard": {
     "2": {

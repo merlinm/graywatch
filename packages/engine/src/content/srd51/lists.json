@@ -65,7 +65,14 @@
     { "id": "playing-card-set", "name": "Playing card set", "group": "gaming" },
     { "id": "lute", "name": "Lute", "group": "instrument" },
     { "id": "flute", "name": "Flute", "group": "instrument" },
-    { "id": "drum", "name": "Drum", "group": "instrument" }
+    { "id": "drum", "name": "Drum", "group": "instrument" },
+    { "id": "bagpipes", "name": "Bagpipes", "group": "instrument" },
+    { "id": "dulcimer", "name": "Dulcimer", "group": "instrument" },
+    { "id": "lyre", "name": "Lyre", "group": "instrument" },
+    { "id": "horn", "name": "Horn", "group": "instrument" },
+    { "id": "pan-flute", "name": "Pan flute", "group": "instrument" },
+    { "id": "shawm", "name": "Shawm", "group": "instrument" },
+    { "id": "viol", "name": "Viol", "group": "instrument" }
   ],
   "wizardCantrips": [
     { "id": "srd51:spell:acid-splash", "name": "Acid Splash" },

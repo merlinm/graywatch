@@ -27,7 +27,12 @@ export interface FeatureGrant {
   summary: string;
   /** false: shown on the sheet, not yet enforced by the engine. */
   automated: boolean;
-  uses?: { max: number; per: 'short' | 'long' };
+  /**
+   * Uses between rests. The sheet works out the number: `max`, plus the
+   * modifier of `plusMod` (Bardic Inspiration: Charisma, at least 1 in all),
+   * plus `perLevel` for each character level (Lay on Hands: 5).
+   */
+  uses?: { max: number; per: 'short' | 'long'; plusMod?: Ability; perLevel?: number };
   data?: Record<string, unknown>;
 }
 export interface ItemGrant {
@@ -49,6 +54,8 @@ export interface Grants {
   features?: FeatureGrant[];
   /** Spells always prepared, not counted against the number prepared (a cleric's domain spells). */
   spells?: string[];
+  /** Spells added to the class's list for this character to learn (a warlock patron's expanded spells). */
+  spellList?: string[];
 }
 /**
  * asi: an ability score improvement or a feat (the engine lays out the options, feats from Content.feats).
@@ -68,7 +75,10 @@ export interface ChoiceDef {
   label: string;
   kind: ChoiceKind;
   count: number;
-  /** Explicit ids, or a token: any | list:<name> | weapons:<simple|martial|martial-melee> | spells:<class>:<min>-<max> | proficient+thieves-tools */
+  /**
+   * Explicit ids, or a token: any | list:<name> | weapons:<simple|simple-melee|martial|martial-melee> |
+   * spells:<class or any>:<min>-<max> | proficient (skills) | proficient+thieves-tools
+   */
   from?: string[] | string;
   options?: OptionDef[];
   allowDuplicates?: boolean;
@@ -76,6 +86,8 @@ export interface ChoiceDef {
   amount?: number;
   /** This choice picks the subclass: later levels' bySubclass grants follow it. */
   subclass?: boolean;
+  /** Spells chosen here stay known above the character's slots (a warlock's Mystic Arcanum). */
+  beyondSlots?: boolean;
 }
 export interface RaceDef {
   id: string;
@@ -105,8 +117,16 @@ export interface ClassCasting {
   list: string;
   /** Spell slots by class level (index 0 = 1st level), one number per spell level from 1st. */
   slots: number[][];
-  /** Prepares each day from the whole class list (cleric) or from the spells in a spellbook (wizard). */
-  prepares: 'list' | 'spellbook';
+  /**
+   * Prepares each day from the whole class list (cleric, druid, paladin) or
+   * from the spells in a spellbook (wizard); or knows a set of spells, chosen
+   * as it levels, and casts any of them (bard, ranger, sorcerer, warlock).
+   */
+  prepares: 'list' | 'spellbook' | 'known';
+  /** Prepares ability modifier + half its level, not its whole level (paladin). */
+  halfLevel?: boolean;
+  /** Pact Magic: every slot is the same level and comes back on a short rest (warlock). */
+  pact?: boolean;
 }
 export interface ClassLevelDef {
   grants: Grants;
@@ -402,17 +422,20 @@ export interface SheetItem {
 export interface SheetCasting {
   list: string;
   ability: Ability;
-  prepares: 'list' | 'spellbook';
+  prepares: 'list' | 'spellbook' | 'known';
+  /** Slots come back on a short rest (Pact Magic). */
+  pact?: boolean;
   /** The highest spell level the character has slots for. */
   maxSpellLevel: number;
-  /** How many spells can be prepared: ability modifier + level, at least 1. */
+  /** How many spells can be prepared: ability modifier + level, at least 1. For a class that knows its spells, how many it knows. */
   preparedMax: number;
+  /** Prepared spells; for a class that knows its spells, every one it knows. */
   prepared: string[];
   /** Always prepared, not counted (domain spells). */
   always: string[];
-  /** A wizard's spellbook. */
+  /** A wizard's spellbook, or the spells a class that knows its spells has learned. */
   spellbook: string[];
-  /** What can be prepared now. */
+  /** What can be prepared now (nothing, for a class that knows its spells). */
   preparable: string[];
 }
 
@@ -482,6 +505,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     features: [] as SheetFeature[],
     cantrips: [] as string[],
     spellbook: [] as string[],
+    beyondSlots: [] as string[],
+    spellList: [] as string[],
     always: [] as string[],
     expertise: [] as string[],
   };
@@ -489,6 +514,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   /* Options taken that need minimum scores (feats), checked once the scores are known. */
   const requirements: { path: string; label: string; requires: Partial<Record<Ability, number>> }[] = [];
 
+  const cls = content.classes.find((c) => c.id === build.classId);
   const note = (map: Map<string, string[]>, id: string, source: string) => map.set(id, [...(map.get(id) ?? []), source]);
   const grant = (g: Grants | undefined, source: string) => {
     if (!g) return;
@@ -504,6 +530,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     acc.hpPerLevel += g.hpPerLevel ?? 0;
     acc.items.push(...(g.items ?? []));
     for (const id of g.spells ?? []) if (!acc.always.includes(id)) acc.always.push(id);
+    for (const id of g.spellList ?? []) if (!acc.spellList.includes(id)) acc.spellList.push(id);
     /* A later level's feature replaces an earlier one with the same id (Rage 3/day, Sneak Attack 2d6). */
     for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
   };
@@ -528,15 +555,16 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
                   : [];
     else if (from.startsWith('list:')) ids = (content.lists[from.slice(5)] ?? []).map((x) => x.id);
     else if (from.startsWith('weapons:')) {
-      const f = from.slice(8);
-      ids = content.weapons
-        .filter((w) => (f === 'simple' ? w.category === 'simple' : f === 'martial' ? w.category === 'martial' : w.category === 'martial' && w.kind === 'melee'))
-        .map((w) => w.id);
+      const [category, kind] = from.slice(8).split('-') as [string, string | undefined];
+      ids = content.weapons.filter((w) => w.category === category && (!kind || w.kind === kind)).map((w) => w.id);
     } else if (from.startsWith('spells:')) {
       const [, list, range] = from.split(':');
       const [lo, hi] = (range ?? '0-9').split('-').map(Number) as [number, number];
-      ids = content.spells.filter((sp) => sp.classes.includes(list!) && sp.level >= lo && sp.level <= hi).map((sp) => sp.id);
-    } else if (from === 'proficient+thieves-tools') ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
+      /* A class's own list, plus what its features add to it (a warlock patron's expanded spells). */
+      const onList = (sp: SpellEntry) => list === 'any' || sp.classes.includes(list!) || (list === cls?.spellcasting?.list && acc.spellList.includes(sp.id));
+      ids = content.spells.filter((sp) => onList(sp) && sp.level >= lo && sp.level <= hi).map((sp) => sp.id);
+    } else if (from === 'proficient') ids = [...acc.skills.keys()];
+    else if (from === 'proficient+thieves-tools') ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
     else ids = [];
     return ids.map((id) => ({ id, label: label(id) }));
   };
@@ -635,8 +663,16 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
           acc.cantrips.push(id);
           break;
         case 'spell':
-          if (acc.spellbook.includes(id)) errors.push({ path, option: id, message: `${label(id)} is already in your spellbook: pick another spell` });
-          acc.spellbook.push(id);
+          if (acc.spellbook.includes(id) || acc.beyondSlots.includes(id))
+            errors.push({
+              path,
+              option: id,
+              message:
+                cls?.spellcasting?.prepares === 'spellbook'
+                  ? `${label(id)} is already in your spellbook: pick another spell`
+                  : `you already know ${label(id)}: pick another spell`,
+            });
+          (def.beyondSlots ? acc.beyondSlots : acc.spellbook).push(id);
           break;
         case 'expertise':
           acc.expertise.push(id);
@@ -699,7 +735,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   /* Class: 1st level, then each level taken since. Multiclassing is not supported yet. */
   const level = Math.max(1, opts.levels?.length ?? 1);
   let subclassName: string | null = null;
-  const cls = content.classes.find((c) => c.id === build.classId);
   if (!build.classId) top('class', 'Class', content.classes);
   else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
   if (cls) {
@@ -780,11 +815,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const prof = proficiencyBonus(level);
   const saves = {} as Record<Ability, number>;
   for (const a of ABILITIES) saves[a] = mods[a] + (acc.saves.has(a) ? prof : 0);
+  /* Jack of All Trades: half the proficiency bonus, rounded down, on ability checks that don't already add it. */
+  const halfProf = acc.features.some((f) => f.data?.halfProficiency) ? Math.floor(prof / 2) : 0;
   const skills: CharacterSheet['skills'] = {};
   for (const s of content.skills) {
     const proficient = acc.skills.has(s.id);
     const expertise = proficient && acc.expertise.includes(s.id);
-    skills[s.id] = { ability: s.ability, proficient, expertise, bonus: mods[s.ability] + (proficient ? prof : 0) + (expertise ? prof : 0) };
+    skills[s.id] = { ability: s.ability, proficient, expertise, bonus: mods[s.ability] + (proficient ? prof : halfProf) + (expertise ? prof : 0) };
   }
   const hitDie = cls?.hitDie ?? 8;
   const laterHp = (opts.levels ?? []).slice(1).reduce((t, l) => t + l.hp, 0);
@@ -824,6 +861,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   } else if (has('unarmored-defense-monk') && !shield) {
     acValue = 10 + mods.dex + mods.wis;
     parts.push(`10 + Dex ${mods.dex} + Wis ${mods.wis} (Unarmored Defense)`);
+  } else if (has('draconic-resilience')) {
+    acValue = 13 + mods.dex;
+    parts.push(`13 + Dex ${mods.dex} (Draconic Resilience)`);
   } else {
     acValue = 10 + mods.dex;
     parts.push(`10 + Dex ${mods.dex}`);
@@ -898,20 +938,27 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   let casting: SheetCasting | null = null;
   let spellcasting: Spellcasting | null = null;
   const cc = cls?.spellcasting;
-  if (cc) {
-    const row = cc.slots[Math.min(level, cc.slots.length) - 1] ?? [];
+  const row = cc ? (cc.slots[Math.min(level, cc.slots.length) - 1] ?? []) : [];
+  /* A half caster has no spells before 2nd level: no casting yet. */
+  if (cc && row.some((n) => n > 0)) {
     const maxSpellLevel = row.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
-    const always = acc.always.filter((id) => (content.spells.find((sp) => sp.id === id)?.level ?? 99) <= maxSpellLevel);
+    const upTo = (ids: string[]) => ids.filter((id) => (content.spells.find((sp) => sp.id === id)?.level ?? 99) <= maxSpellLevel);
+    const always = upTo(acc.always);
+    const known = cc.prepares === 'known';
     const preparable =
       cc.prepares === 'spellbook'
-        ? acc.spellbook.filter((id) => (content.spells.find((sp) => sp.id === id)?.level ?? 99) <= maxSpellLevel)
-        : content.spells.filter((sp) => sp.classes.includes(cc.list) && sp.level >= 1 && sp.level <= maxSpellLevel).map((sp) => sp.id);
-    const preparedMax = Math.max(1, mods[cc.ability] + level);
-    const prepared = [...new Set(build.prepared ?? [])].filter((id) => preparable.includes(id) && !always.includes(id)).slice(0, preparedMax);
+        ? upTo(acc.spellbook)
+        : known
+          ? []
+          : content.spells.filter((sp) => sp.classes.includes(cc.list) && sp.level >= 1 && sp.level <= maxSpellLevel).map((sp) => sp.id);
+    const learned = known ? [...upTo(acc.spellbook).filter((id) => !always.includes(id)), ...acc.beyondSlots] : [];
+    const preparedMax = known ? learned.length : Math.max(1, mods[cc.ability] + (cc.halfLevel ? Math.floor(level / 2) : level));
+    const prepared = known ? learned : [...new Set(build.prepared ?? [])].filter((id) => preparable.includes(id) && !always.includes(id)).slice(0, preparedMax);
     casting = {
       list: cc.list,
       ability: cc.ability,
       prepares: cc.prepares,
+      ...(cc.pact ? { pact: true } : {}),
       maxSpellLevel,
       preparedMax,
       prepared,
@@ -964,7 +1011,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     saves,
     skills,
     passivePerception: 10 + (skills.perception?.bonus ?? mods.wis),
-    initiative: mods.dex,
+    initiative: mods.dex + halfProf,
     hitDie,
     maxHp,
     attacksPerAction,
@@ -981,7 +1028,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     spellcasting,
     casting,
     attacks,
-    features: acc.features,
+    features: acc.features.map((f) =>
+      f.uses && (f.uses.plusMod || f.uses.perLevel)
+        ? { ...f, uses: { max: Math.max(1, f.uses.max + (f.uses.plusMod ? mods[f.uses.plusMod] : 0) + (f.uses.perLevel ?? 0) * level), per: f.uses.per } }
+        : f,
+    ),
     items,
   };
   return { sheet, choices, pending, errors, complete: pending.length === 0 && errors.length === 0 };

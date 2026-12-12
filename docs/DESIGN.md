@@ -393,12 +393,13 @@ sheet is always derived.
   finished character's page offers level-up (with a preview of the new
   sheet), description and armor edits, and joining or leaving a campaign.
 
-Content so far: all nine SRD races and their subraces; Barbarian, Fighter,
-Rogue and Monk at levels 1 to 12, each with its SRD subclass (Berserker,
-Champion, Thief, Way of the Open Hand); Cleric (Life) and Wizard
-(Evocation) with spells to 6th level; the Grappler feat; Acolyte; SRD armor,
-weapons, packs, adventuring gear and magic items. The cap is level 12. The other
-spellcasting classes come next.
+Content so far: all nine SRD races and their subraces; all twelve SRD
+classes at levels 1 to 12, each with its SRD subclass (Berserker Path,
+College of Lore, Life Domain, Circle of the Land, Champion, Way of the Open
+Hand, Oath of Devotion, Hunter, Thief, Draconic Bloodline, The Fiend, School
+of Evocation), with spells to 6th level; the Grappler feat; Acolyte; SRD
+armor, weapons, packs, musical instruments, adventuring gear and magic items.
+The cap is level 12.
 
 Content is filed by source (`engine/src/sources.ts`). Every weapon, armor
 and item definition carries `source`, which is also the first part of its id:
@@ -420,10 +421,17 @@ item's rarity, or `none`). The item search filters by source and rarity.
   Strength 13) is checked against the finished scores. Picks made before
   feats existed (two ability ids) still read as the improvement. Feat
   features carry `data.feat` and show under Feats on the sheet.
-- **Automated class numbers**: Unarmored Defense (Barbarian, Monk), Martial
-  Arts (Dexterity and its die for unarmed strikes and monk weapons), speed
-  from Fast Movement and Unarmored Movement, attacks per action (two, three
-  at Fighter 11). Most other features are listed for the GM to rule on.
+- **Automated class numbers**: Unarmored Defense (Barbarian, Monk), Draconic
+  Resilience (AC 13 + Dex, +1 hit point a level), Martial Arts (Dexterity and
+  its die for unarmed strikes and monk weapons), speed from Fast Movement and
+  Unarmored Movement, attacks per action (two, three at Fighter 11), fighting
+  styles that change numbers (Archery, Defense, Dueling), Jack of All Trades
+  (half proficiency on skills and initiative without it). Most other
+  features are listed for the GM to rule on.
+- **Uses that grow**: a feature's `uses` can add an ability modifier
+  (`plusMod`: Bardic Inspiration, Divine Sense) or a number per level
+  (`perLevel`: Lay on Hands, 5 a level); the sheet works out the number. A
+  pool over 12 shows as a count with − and + instead of a mark per use.
 - Content JSON is kept short-objects-on-one-line;
   `packages/engine/scripts/format-content.py` writes it that way.
 
@@ -723,25 +731,42 @@ Settled with the project owner (2026-12-11); colours come later.
   (the engine plays it) or "with the GM" (cast at the table: its slot is
   ticked by hand; the map refuses to cast it). Domain spells are marked ✦.
   "Prepare spells…" picks today's prepared spells (`character.prepare
-  {spells}`, owner only): a cleric from the whole cleric list, a wizard from
-  the spellbook, up to the highest slot level, at most ability modifier +
-  level; always-prepared spells do not count.
+  {spells}`, owner only): a cleric, druid or paladin from the whole class
+  list, a wizard from the spellbook, up to the highest slot level, at most
+  ability modifier + level (+ half level for a paladin); always-prepared
+  spells do not count. A class that knows its spells (bard, ranger,
+  sorcerer, warlock) shows how many it knows instead, and prepares nothing.
 
 ## Spellcasting classes
 
 - `ClassDef.spellcasting {ability, list, slots, prepares: 'list' |
-  'spellbook'}`: the slot table by class level, and where prepared spells
-  come from. Cleric (Life Domain) and Wizard (School of Evocation) to level
-  12, as full casters.
-- Choices: `cantrip` (cantrips known: 3, then +1 at 4 and 10) and `spell`
-  (a wizard's spellbook: 6 at 1st level, then 2 a level), drawing from
-  `spells:<class>:<min>-<max>`. A spell picked twice is an error.
+  'spellbook' | 'known', halfLevel?, pact?}`: the slot table by class level,
+  and where spells come from.
+  - Prepare from the class list: Cleric, Druid, and Paladin (`halfLevel`:
+    Charisma + half its level).
+  - Prepare from a spellbook: Wizard.
+  - Know a set number, learned as `spell` choices each level, and cast any
+    of them: Bard, Ranger, Sorcerer, Warlock. Swapping a known spell on
+    levelling up is not offered yet.
+  - Full casters (bard, cleric, druid, sorcerer, wizard), half casters
+    (paladin and ranger: no spells at 1st level, slots from 2nd), and Pact
+    Magic (warlock, `pact`: every slot one level, back on a short rest).
+- Choices: `cantrip` and `spell`, drawing from `spells:<class>:<min>-<max>`,
+  or `spells:any:...` for spells from any class (Magical Secrets, the Pact
+  of the Tome's cantrips). A spell picked twice is an error. A warlock
+  patron's `Grants.spellList` adds spells to what the warlock can learn
+  (The Fiend's expanded list). A `beyondSlots` choice keeps its spell above
+  the character's slot level (Mystic Arcanum, cast with its once-a-day use).
+- Casting on the map uses the spell's own level unless the caster says
+  otherwise; a caster with no slots of that level (a warlock) uses its
+  lowest higher one (`defaultSlot`).
 - `Grants.spells` are always prepared (domain spells, by subclass and
   level). `build.prepared` holds today's picks; the sheet drops any the
   class no longer allows. `sheet.casting` tells the client what can be
   prepared and how many.
-- The spell list holds every SRD cleric and wizard spell to 6th level (225).
-  32 have targets and steps the engine plays; the rest carry casting time,
+- The spell list holds every SRD spell to 6th level on any class's list
+  (268), each tagged with the class lists it is on. 35 have targets and
+  steps the engine plays (Eldritch Blast plays one beam a cast); the rest carry casting time,
   range and duration in words and are settled with the GM. Summaries are in
   Graywatch's own words.
 
@@ -888,8 +913,9 @@ code. Where it comes from matters:
    primitives (attack, save, damage, heal, lasting effect, sleep pool), areas
    on the 1 ft grid, concentration, durations, repeat saves, player-rolled
    saves; nine SRD spells; SRD Acolyte and Mage.
-6. **Next: spellcasting classes, level-up and rests:** Cleric and Wizard
-   (spells known/prepared, slots by level); more spells and class features
+6. **Done:** all twelve SRD classes to level 12, with spells known or
+   prepared, slots by level, pact magic and rests. **Next:** swapping a
+   known spell on levelling up; more spells and class features
    on the same primitives (reaction spells such as Shield use the reaction
    window); level-up for them (milestone grants and the level-up step for
    martial classes are done); multiclass prerequisites and proficiencies; short and long rests (which

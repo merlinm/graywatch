@@ -682,7 +682,8 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
     if (!Number.isInteger(dice) || dice < 0 || dice > live.hitDice)
       fail('invalid', `hit dice to spend: a whole number from 0 to ${live.hitDice} (the dice ${sheet.name} has left)`);
     if (dice > 0 && live.hp === 0) fail('invalid', 'spending hit dice needs at least 1 hit point');
-    const slotsUsed = [...(live.slotsUsed ?? freshSlots())];
+    /* Pact Magic slots come back on a short rest. */
+    const slotsUsed = sheet.casting?.pact ? freshSlots() : [...(live.slotsUsed ?? freshSlots())];
     if (!dice) return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed, usesSpent });
     /* Each die: its roll + the Constitution modifier, never less than 0. */
     const con = abilityMod(sheet.abilities.con);

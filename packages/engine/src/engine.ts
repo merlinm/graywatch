@@ -5,6 +5,7 @@ import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
 import {
   cantripTier,
+  defaultSlot,
   checkSpellTarget,
   isHostileSpell,
   rangeOf,
@@ -859,7 +860,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
 
   let slot = 0;
   if (sp.level > 0) {
-    slot = i.slot ?? sp.level;
+    slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
     const left = (sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0);
     if (left <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
