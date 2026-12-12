@@ -77,6 +77,8 @@ import {
   type UndoEntry,
   type Vitals,
   type Side,
+  MAX_SHAPES,
+  SHAPE_COLORS,
 } from './types';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
@@ -1465,6 +1467,28 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     if (!c.w.scene.heights) fail('invalid', 'the map is already flat');
     scene(c, { type: 'scene.flattened' });
+  },
+
+  'shape.add'(c, i) {
+    if (i.kind !== 'rect' && i.kind !== 'circle') fail('invalid', 'a shape is a rect or a circle');
+    if (!(SHAPE_COLORS as readonly string[]).includes(i.color)) fail('invalid', 'not one of the shape colours');
+    const map = board(c).map;
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : fail('invalid', 'a shape needs x, y, w and h in feet'));
+    const [x, y, w, h] = [n(i.x), n(i.y), n(i.w), n(i.h)];
+    if (w < 1 || h < 1) fail('invalid', 'a shape is at least 1 ft across');
+    if (i.kind === 'circle' && w !== h) fail('invalid', 'a circle is as wide as it is tall');
+    if (x + w <= 0 || y + h <= 0 || x >= map.width || y >= map.height) fail('invalid', 'the shape is off the map');
+    if (w > map.width * 2 || h > map.height * 2) fail('invalid', 'the shape is far larger than the map');
+    const shapes = c.w.scene.shapes ?? [];
+    if (shapes.length >= MAX_SHAPES) fail('invalid', `at most ${MAX_SHAPES} shapes on a map: take some away first`);
+    const id = `sh${(c.w.scene.shapeSeq ?? 0) + 1}`;
+    scene(c, { type: 'shape.added', shape: { id, kind: i.kind, x, y, w, h, color: i.color, by: c.actor.userId } });
+  },
+
+  'shape.remove'(c, i) {
+    const shape = (c.w.scene.shapes ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such shape');
+    if (c.actor.role !== 'gm' && shape.by !== c.actor.userId) fail('forbidden', 'only whoever drew it, or the GM, can take it away');
+    scene(c, { type: 'shape.removed', id: shape.id });
   },
 
   'scene.door'(c, i) {

@@ -66,3 +66,27 @@ describe('dice roller and chat', () => {
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
 });
+
+describe('shapes on the map', () => {
+  it('anyone draws; whoever drew it or the GM takes it away; it replays', () => {
+    const t = new Table();
+    const bob = player('bob');
+    const a = ev(t.do({ type: 'shape.add', kind: 'rect', x: 10, y: 5, w: 15, h: 20, color: '#d64545' }, [], ana), 'shape.added');
+    expect(a.shape).toEqual({ id: 'sh1', kind: 'rect', x: 10, y: 5, w: 15, h: 20, color: '#d64545', by: 'u-ana' });
+    const b = ev(t.do({ type: 'shape.add', kind: 'circle', x: 0, y: 0, w: 20, h: 20, color: '#3a6fc4' }, [], bob), 'shape.added');
+    expect(b.shape.id).toBe('sh2');
+    expect(t.refuse({ type: 'shape.add', kind: 'circle', x: 0, y: 0, w: 20, h: 10, color: '#3a6fc4' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'shape.add', kind: 'rect', x: 0, y: 0, w: 5, h: 5, color: 'hotpink' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'shape.add', kind: 'rect', x: 9999, y: 0, w: 5, h: 5, color: '#d64545' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'shape.add', kind: 'rect', x: 0, y: 0, w: 0, h: 5, color: '#d64545' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'shape.remove', id: 'sh2' }, ana)).toBe('forbidden');
+    t.do({ type: 'shape.remove', id: 'sh1' }, [], ana);
+    t.do({ type: 'shape.remove', id: 'sh2' }, [], GM);
+    expect(t.w.scene.shapes).toEqual([]);
+    expect(t.refuse({ type: 'shape.remove', id: 'sh2' }, GM)).toBe('invalid');
+    /* Numbers are never reused, even after a removal. */
+    expect(ev(t.do({ type: 'shape.add', kind: 'rect', x: 1, y: 1, w: 5, h: 5, color: '#222222' }, [], ana), 'shape.added').shape.id).toBe('sh3');
+    const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+});

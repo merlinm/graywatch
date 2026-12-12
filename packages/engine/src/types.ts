@@ -462,6 +462,27 @@ export interface SceneSettings {
 /** Ground height. Lower ground is drawn smaller, as seen from above. */
 export type Height = 'low' | 'medium' | 'high';
 
+/** The colours a shape on the map may take. */
+export const SHAPE_COLORS = ['#d64545', '#e0a030', '#3f8f4f', '#3a6fc4', '#8a55c0', '#222222', '#f2efe6'] as const;
+/** At most this many shapes on one map. */
+export const MAX_SHAPES = 300;
+
+/**
+ * A shape drawn on the map: for the eye only, it changes no rule. In feet
+ * from the map's top left corner; a circle fills its box (w = h).
+ */
+export interface MapShape {
+  id: string;
+  kind: 'rect' | 'circle';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  /** Who drew it (a user id): they and the GM may take it away. */
+  by: string;
+}
+
 export interface SceneState {
   id: string;
   campaignId: string | null;
@@ -496,6 +517,10 @@ export interface SceneState {
    * false shut. A door not listed stays as the map draws it.
    */
   doors?: Record<string, boolean>;
+  /** Shapes drawn on the map, oldest (lowest) first. Missing: none. */
+  shapes?: MapShape[];
+  /** The last shape number handed out (ids are sh1, sh2, …). */
+  shapeSeq?: number;
   mode: 'free' | 'combat';
   tokens: Record<string, Token>;
   /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
@@ -597,6 +622,10 @@ export type SceneIntent =
   | { type: 'scene.flatten' }
   /** Opens or shuts a door (its key from doorsOf). */
   | { type: 'scene.door'; door: string; open: boolean }
+  /** Draws a shape on the map (anyone at the table). */
+  | { type: 'shape.add'; kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number; color: string }
+  /** Takes a shape away (whoever drew it, or the GM). */
+  | { type: 'shape.remove'; id: string }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
   | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
   | { type: 'token.remove'; tokenId: string }
@@ -762,6 +791,8 @@ export type SceneEvent =
   | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height; ft?: 1 }
   | { type: 'scene.flattened' }
   | { type: 'scene.doorSet'; door: string; open: boolean }
+  | { type: 'shape.added'; shape: MapShape }
+  | { type: 'shape.removed'; id: string }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

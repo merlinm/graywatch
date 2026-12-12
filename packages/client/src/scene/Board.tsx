@@ -21,6 +21,7 @@ import {
   type Creature,
   type GridMap,
   type Height,
+  type MapShape,
 } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
@@ -31,7 +32,7 @@ import { FLOAT_MS, type Fx } from './effects';
 export const PX = 10;
 
 /** 'height' (GM): drag over squares to paint them at the chosen height. */
-export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height';
+export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height' | 'shape';
 
 /**
  * Terrain colours, shared with the map legend: one hue each, and walls the
@@ -113,8 +114,64 @@ export interface BoardProps {
   onPaintHeight?(from: Cell, to: Cell): void;
   /** A line beside the pointer while aiming (targets left to pick); null for none. */
   follower?: string | null;
+  /** Shapes drawn on the map (SceneState.shapes), oldest first. */
+  shapes: MapShape[];
+  /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
+  shapeKind: 'rect' | 'circle';
+  shapeColor: string;
+  /** The shape picked with the shape tool, outlined. */
+  selectedShape: string | null;
+  /** The shape tool drew one. */
+  onShape?(s: { kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number }): void;
+  /** The shape tool clicked without drawing: the shape there, or none. */
+  onPickShape?(id: string | null): void;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
+}
+
+/** The shape under a point (in feet), the topmost (newest) first. */
+export function shapeAt(shapes: MapShape[], p: { x: number; y: number }): MapShape | null {
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const s = shapes[i]!;
+    const inside =
+      s.kind === 'circle'
+        ? Math.hypot(p.x - (s.x + s.w / 2), p.y - (s.y + s.h / 2)) <= s.w / 2
+        : p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h;
+    if (inside) return s;
+  }
+  return null;
+}
+
+/** A shape's size in words: "15 × 20 ft", "20 ft radius". */
+export const shapeSize = (s: { kind: 'rect' | 'circle'; w: number; h: number }) => (s.kind === 'circle' ? `${s.w / 2} ft radius` : `${s.w} × ${s.h} ft`);
+
+/** A shape on the map: a see-through fill and its outline; the picked one outlined again, dashed. `label`: its size beside it (while drawing). */
+function ShapeMark({ shape: s, selected, label }: { shape: MapShape; selected: boolean; label?: boolean }) {
+  const common = { fill: s.color, fillOpacity: 0.18, stroke: s.color, strokeWidth: 2.5, pointerEvents: 'none' as const };
+  const pick = { fill: 'none', stroke: '#fff', strokeWidth: 2, strokeDasharray: '7 5', pointerEvents: 'none' as const };
+  const x = s.x * PX;
+  const y = s.y * PX;
+  const w = s.w * PX;
+  const h = s.h * PX;
+  return (
+    <g className="map-shape">
+      {s.kind === 'circle' ? <circle cx={x + w / 2} cy={y + h / 2} r={w / 2} {...common} /> : <rect x={x} y={y} width={w} height={h} {...common} />}
+      {selected &&
+        (s.kind === 'circle' ? (
+          <circle cx={x + w / 2} cy={y + h / 2} r={w / 2 + 3} {...pick} />
+        ) : (
+          <rect x={x - 3} y={y - 3} width={w + 6} height={h + 6} {...pick} />
+        ))}
+      {label && (
+        <g pointerEvents="none">
+          <rect x={x + w + 6} y={y + h - 22} width={shapeSize(s).length * 7.4 + 12} height={22} rx={4} fill="#111" />
+          <text x={x + w + 12} y={y + h - 6} fontSize={13} fontWeight={700} fill="#fff">
+            {shapeSize(s)}
+          </text>
+        </g>
+      )}
+    </g>
+  );
 }
 
 /** A token's picture, cut to its circle; greyed when it is down. */
@@ -216,6 +273,7 @@ type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
   | { kind: 'paint' }
+  | { kind: 'shape'; x: number; y: number }
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
   | { kind: 'right'; x: number; y: number; ox: number; oy: number; t: number; panning: boolean; cell: Cell; id: string | null; at: { x: number; y: number } }
   | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; plan: { path: Cell[]; warn: Cell | null } | null; to: Cell | null };
@@ -232,6 +290,8 @@ export function Board(props: BoardProps) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
+  /* The shape being drawn, in feet. */
+  const [sketch, setSketch] = useState<{ kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number } | null>(null);
   const heightCanvas = useRef<HTMLCanvasElement>(null);
   /* Lower ground, smaller token: high is full size. A flat map draws every token full size. */
   const scaleAt = (p: Cell) => HEIGHT_SCALE[heightAt({ map, heights: props.heights }, p) ?? 'high'];
@@ -395,6 +455,7 @@ export function Board(props: BoardProps) {
   useEffect(() => {
     if (props.tool !== 'ruler') setRuler(null);
     if (props.tool !== 'height') setPaint(null);
+    if (props.tool !== 'shape') setSketch(null);
   }, [props.tool]);
 
   /** The foot under the pointer. */
@@ -404,6 +465,37 @@ export function Board(props: BoardProps) {
       x: Math.min(map.width - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * map.width))),
       y: Math.min(map.height - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * map.height))),
     };
+  };
+  /** The point under the pointer, in feet (not rounded to a cell). */
+  const at = (e: { clientX: number; clientY: number }) => {
+    const r = svg.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * map.width, y: ((e.clientY - r.top) / r.height) * map.height };
+  };
+  /*
+   * The shape a drag draws: corners on the 5 ft grid (Alt: any foot). A box
+   * from corner to corner, Shift making it square; a circle out from its
+   * centre, its radius in whole squares.
+   */
+  const shapeOf = (from: { x: number; y: number }, e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }) => {
+    const step = e.altKey ? 1 : 5;
+    const snap = (v: number) => Math.round(v / step) * step;
+    const to = at(e);
+    if (props.shapeKind === 'circle') {
+      const cx = snap(from.x);
+      const cy = snap(from.y);
+      const r = snap(Math.hypot(to.x - cx, to.y - cy));
+      return { kind: 'circle' as const, x: cx - r, y: cy - r, w: 2 * r, h: 2 * r };
+    }
+    const x0 = snap(from.x);
+    const y0 = snap(from.y);
+    let dx = snap(to.x) - x0;
+    let dy = snap(to.y) - y0;
+    if (e.shiftKey) {
+      const side = Math.max(Math.abs(dx), Math.abs(dy));
+      dx = (dx < 0 ? -1 : 1) * side;
+      dy = (dy < 0 ? -1 : 1) * side;
+    }
+    return { kind: 'rect' as const, x: Math.min(x0, x0 + dx), y: Math.min(y0, y0 + dy), w: Math.abs(dx), h: Math.abs(dy) };
   };
   const tokenAt = (target: EventTarget | null) => ((target as Element | null)?.closest?.('[data-token]') as Element | null)?.getAttribute('data-token') ?? null;
 
@@ -437,6 +529,11 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'ruler' };
       return;
     }
+    if (props.tool === 'shape' && !props.aiming && props.onShape) {
+      const p = at(e);
+      gesture.current = { kind: 'shape', x: p.x, y: p.y };
+      return;
+    }
     if (props.tool === 'height' && !props.aiming && props.onPaintHeight) {
       const p = feet(e);
       setPaint({ from: p, to: p });
@@ -462,7 +559,10 @@ export function Board(props: BoardProps) {
       setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
     } else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
     else if (g.kind === 'paint') setPaint((r) => r && { from: r.from, to: p });
-    else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
+    else if (g.kind === 'shape') {
+      const sh = shapeOf(g, e);
+      setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
+    } else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
       g.to = p;
@@ -482,6 +582,13 @@ export function Board(props: BoardProps) {
       if (g.panning) setOffset({ x: g.ox, y: g.oy });
       setDrag(null);
       props.onMenu(g.cell, g.id, g.at);
+      return;
+    }
+    if (g?.kind === 'shape') {
+      const sh = shapeOf(g, e);
+      setSketch(null);
+      if (sh.w > 0 && sh.h > 0) props.onShape?.(sh);
+      else props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
       return;
     }
     if (g?.kind === 'paint') {
@@ -576,7 +683,7 @@ export function Board(props: BoardProps) {
     ? 'crosshair'
     : props.tool === 'pan'
       ? 'grab'
-      : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height'
+      : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape'
         ? 'crosshair'
         : 'default';
   /* The feet the height tool would paint, corner to corner: with the 5 ft brush, whole squares. */
@@ -648,6 +755,10 @@ export function Board(props: BoardProps) {
               <feGaussianBlur stdDeviation="2.5" />
             </filter>
           </defs>
+          {props.shapes.map((sh) => (
+            <ShapeMark key={sh.id} shape={sh} selected={sh.id === props.selectedShape} />
+          ))}
+          {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
           {paintRect && (
             <rect
               x={paintRect.x}

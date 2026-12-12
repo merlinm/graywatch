@@ -134,6 +134,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.flattened':
       s.heights = null;
       break;
+    case 'shape.added':
+      s.shapes = [...(s.shapes ?? []), structuredClone(e.shape)];
+      s.shapeSeq = Math.max(s.shapeSeq ?? 0, Number(e.shape.id.slice(2)) || 0);
+      break;
+    case 'shape.removed':
+      s.shapes = (s.shapes ?? []).filter((x) => x.id !== e.id);
+      break;
     case 'scene.doorSet':
       s.doors = { ...(s.doors ?? {}), [e.door]: e.open };
       break;

@@ -13,6 +13,7 @@ import {
   numbered,
   defaultSlot,
   spell,
+  SHAPE_COLORS,
   spellArea,
   targetCount as spellTargets,
   type Actor,
@@ -31,7 +32,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, type Tool } from './Board';
+import { Board, hpBand, shapeAt, shapeSize, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { Brand } from '../nav';
@@ -53,6 +54,7 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: bo
   { tool: 'ping', label: 'Ping', key: 'p', icon: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z' },
   { tool: 'ruler', label: 'Ruler', key: 'r', icon: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2' },
   { tool: 'pan', label: 'Drag the map', key: 'h', icon: 'M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3' },
+  { tool: 'shape', label: 'Draw shapes', key: 's', icon: 'M3 3h10v10H3zM13 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z' },
   { tool: 'height', label: 'Paint heights', key: 'e', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
 ];
 const LEVELS: { level: Height; label: string; note: string }[] = [
@@ -95,6 +97,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [tool, setTool] = useState<Tool>('inspect');
   const [paintLevel, setPaintLevel] = useState<Height>('low');
   const [paintFt, setPaintFt] = useState<1 | 5>(5);
+  /* The shape tool: what it draws, in which colour, and the shape picked. */
+  const [shapeKind, setShapeKind] = useState<'rect' | 'circle'>('rect');
+  const [shapeColor, setShapeColor] = useState<string>(SHAPE_COLORS[0]);
+  const [pickedShape, setPickedShape] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
@@ -502,7 +508,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       void submit({ type: 'token.remove', tokenId: id });
   };
   const picked = gm && selected ? board?.creatures[selected] : undefined;
-  keys.current.remove = picked ? () => removeToken(picked.id) : null;
+  const shapes = scene.shapes ?? [];
+  /* Whoever drew a shape, and the GM, may take it away. */
+  const canRemoveShape = (id: string) => gm || shapes.find((x) => x.id === id)?.by === me_.userId;
+  const removeShape = (id: string) => {
+    if (pickedShape === id) setPickedShape(null);
+    void submit({ type: 'shape.remove', id });
+  };
+  const shapePicked = tool === 'shape' && pickedShape && shapes.some((x) => x.id === pickedShape) ? pickedShape : null;
+  keys.current.remove = shapePicked && canRemoveShape(shapePicked) ? () => removeShape(shapePicked) : picked ? () => removeToken(picked.id) : null;
   keys.current.copy = picked?.kind === 'monster' ? () => copyToken(picked.id) : null;
   keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
   const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: artFor(dragging, monsterArt) } : null;
@@ -632,6 +646,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
     if (gm && clip) items.push({ label: `Paste ${clip.name}`, note: clip.hidden ? 'hidden · Ctrl+V' : 'Ctrl+V', run: () => paste(menu.p) });
     items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
+    const sh = shapeAt(shapes, { x: menu.p.x + 0.5, y: menu.p.y + 0.5 });
+    if (sh)
+      items.push({
+        label: `Delete ${sh.kind === 'circle' ? 'circle' : 'rectangle'}`,
+        note: shapeSize(sh),
+        reason: canRemoveShape(sh.id) ? null : 'Only whoever drew it, or the GM',
+        run: () => removeShape(sh.id),
+      });
     return { title: 'Here', subtitle: who ? `${Math.round(Math.hypot(who.pos.x - menu.p.x, who.pos.y - menu.p.y))} ft from ${who.name}` : undefined, items };
   };
 
@@ -1051,6 +1073,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             showHeights={tool === 'height' || viewMode !== 'picture'}
             paintLevel={paintLevel}
             paintFt={paintFt}
+            shapes={shapes}
+            shapeKind={shapeKind}
+            shapeColor={shapeColor}
+            selectedShape={shapePicked}
+            onShape={(sh) => void submit({ type: 'shape.add', ...sh, color: shapeColor })}
+            onPickShape={setPickedShape}
             showDoors={showDoors(mapView, !!scene.background)}
             onDoor={gm ? (door, open) => void submit({ type: 'scene.door', door, open }) : undefined}
             onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
@@ -1127,6 +1155,57 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 Flat map
               </button>
               <span className="muted">{paintFt === 5 ? 'Drag over squares to paint them.' : 'Drag to paint, a foot at a time.'}</span>
+            </div>
+          )}
+
+          {/* The shape tool's choices: what a drag draws, its colour, and taking the picked one away. */}
+          {tool === 'shape' && (
+            <div className="height-palette shape-palette" role="group" aria-label="Shapes">
+              <span className="seg" role="radiogroup" aria-label="Shape">
+                {(
+                  [
+                    ['rect', 'Rectangle', 'Drag corner to corner; hold Shift for a square'],
+                    ['circle', 'Circle', 'Drag out from the centre'],
+                  ] as const
+                ).map(([k, label, note]) => (
+                  <button
+                    key={k}
+                    role="radio"
+                    aria-checked={shapeKind === k}
+                    className={shapeKind === k ? 'on' : ''}
+                    title={note}
+                    onClick={() => setShapeKind(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+              <span className="shape-colors" role="radiogroup" aria-label="Colour">
+                {SHAPE_COLORS.map((col) => (
+                  <button
+                    key={col}
+                    role="radio"
+                    aria-checked={shapeColor === col}
+                    aria-label={col}
+                    className={`shape-swatch ${shapeColor === col ? 'on' : ''}`}
+                    style={{ background: col }}
+                    onClick={() => setShapeColor(col)}
+                  />
+                ))}
+              </span>
+              {shapePicked && (
+                <button
+                  className="link"
+                  disabled={!canRemoveShape(shapePicked)}
+                  title={canRemoveShape(shapePicked) ? 'Delete (Del)' : 'Only whoever drew it, or the GM'}
+                  onClick={() => removeShape(shapePicked)}
+                >
+                  Delete it
+                </button>
+              )}
+              <span className="muted">
+                {shapeKind === 'circle' ? 'Drag from the centre.' : 'Drag corner to corner, Shift for a square.'} Alt: off the grid. Click one to pick it.
+              </span>
             </div>
           )}
 
