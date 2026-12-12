@@ -153,10 +153,8 @@ describe('gateway', () => {
       intent: {
         type: 'move',
         creatureId: String(brannoc),
-        path: [
-          { x: 12, y: 32 },
-          { x: 17, y: 32 },
-        ],
+        /* Into the shallow water beside him: the squares above hold the rest of the party. */
+        path: [{ x: 22, y: 37 }],
       },
     };
     const r = (await alice.call('POST', '/api/intents', move)).body;

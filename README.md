@@ -19,10 +19,11 @@ docker compose up --build
 ```
 
 Then open http://localhost:8080. The first start seeds a demo table: a GM,
-two players (Alice and Bob) with a fighter each, and two maps with
+two players (Alice and Bob) sharing a party of one character of every class
+(barbarian, cleric, two fighters, monk, rogue, wizard), and two maps with
 pictures: the crypt hall (goblins, a priest and a hidden skeleton) and the
 flooded ossuary (the undead), each with an encounter ready to start. A demo
-seeded by an older version gets the maps, pictures and encounters it lacks
+seeded by an older version gets the maps, pictures, encounters and party members it lacks
 on the next start, so after pulling, rebuild:
 `docker compose up --build`. Sign in as anyone with the
 development sign-in (it lets anyone who can reach the port sign in as

@@ -518,7 +518,9 @@ WebSocket feed and the built client.
   record every die.
 
 The demo seed (`GRAYWATCH_SEED=1`, only into an empty database) makes a GM,
-two players with a fighter each, and a crypt scene, for local testing.
+two players sharing a level-1 character of every class (two fighters), and
+two maps with encounters, for local testing. An older demo is topped up on
+start with whatever it lacks, the party members included (by name).
 
 ## Client layout
 

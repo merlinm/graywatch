@@ -1,13 +1,13 @@
 /*
  * A demo table for local testing: a GM and two players, a campaign, a
- * character each, and two maps with pictures: the crypt hall (goblins and a
+ * character of every class (two fighters), and two maps with pictures: the crypt hall (goblins and a
  * priest, where the party stands) and the flooded ossuary (the undead), each
  * with an encounter of every monster on it and all the players.
  * Runs only on an empty database (no accounts yet); topUpDemo brings a demo
- * seeded before a map was added up to date.
+ * seeded before a map or the rest of the party was added up to date.
  */
 
-import { mapFromRows, monster, monsterInit, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
+import { mapFromRows, monster, monsterInit, type Ability, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
 import type pg from 'pg';
 import {
   createAccount,
@@ -97,6 +97,34 @@ export async function topUpDemo(pool: pg.Pool): Promise<string[]> {
     }
     return actor;
   };
+  /* The rest of the party, where a demo has players named Alice and Bob and the character is missing. */
+  const have = new Set((await pool.query<{ name: string }>(`SELECT name FROM gw.character WHERE campaign_id = $1`, [campaignId])).rows.map((r) => r.name));
+  const players = new Map(
+    (
+      await pool.query<{ account_id: number; display_name: string }>(
+        `SELECT a.account_id, a.display_name
+           FROM gw.campaign_member m
+           JOIN gw.account a ON a.account_id = m.account_id
+          WHERE m.campaign_id = $1 AND m.role = 'player'`,
+        [campaignId],
+      )
+    ).rows.map((r) => [r.display_name, Number(r.account_id)]),
+  );
+  const crypt = scenes.find((s) => s.name === CRYPT.name);
+  const owners = new Map<number, () => Actor>();
+  for (const p of PARTY) {
+    const name = p.build.details.name;
+    const accountId = players.get(p.owner);
+    if (have.has(name) || accountId === undefined) continue;
+    if (!owners.has(accountId)) {
+      const sessionId = await openSession(pool, accountId);
+      let next = 0;
+      owners.set(accountId, () => ({ accountId, sessionId, intentNo: ++next }));
+    }
+    await addCharacter(pool, campaignId, owners.get(accountId)!, await gm(), p.build, crypt ? { sceneId: Number(crypt.scene_id), at: p.at } : undefined);
+    changed.push(`added ${name}`);
+  }
+
   for (const map of [CRYPT, OSSUARY]) {
     const scene = scenes.find((s) => s.name === map.name);
     if (!scene) {
@@ -155,6 +183,177 @@ const highElfFighter = (name: string): CharacterBuild => {
   return b;
 };
 
+const sp = (...ids: string[]) => ids.map((id) => `srd51:spell:${id}`);
+const acolyte = (
+  race: string,
+  subrace: string | null,
+  classId: string,
+  base: Record<Ability, number>,
+  choices: Record<string, string[]>,
+  name: string,
+  prepared?: string[],
+): CharacterBuild => ({
+  race,
+  subrace,
+  classId: `srd51:class:${classId}`,
+  background: 'srd51:background:acolyte',
+  abilities: { method: 'standard-array', base },
+  choices,
+  details: { name },
+  ...(prepared ? { prepared } : {}),
+});
+
+/* The rest of the party, one of each other class, with who plays them and where they stand in the crypt hall. */
+const PARTY: { owner: 'Alice' | 'Bob'; build: CharacterBuild; at: [number, number] }[] = [
+  {
+    owner: 'Alice',
+    at: [1, 6],
+    build: acolyte(
+      'srd51:race:half-orc',
+      null,
+      'barbarian',
+      { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+      {
+        'class/skills': ['athletics', 'survival'],
+        'class/equip-1': ['greataxe'],
+        'class/equip-2': ['handaxes'],
+        'background/languages': ['dwarvish', 'giant'],
+      },
+      'Torga Ashmane',
+    ),
+  },
+  {
+    owner: 'Bob',
+    at: [2, 6],
+    build: acolyte(
+      'srd51:race:halfling',
+      'srd51:subrace:lightfoot',
+      'rogue',
+      { str: 8, dex: 15, con: 14, int: 13, wis: 12, cha: 10 },
+      {
+        'class/skills': ['acrobatics', 'deception', 'perception', 'stealth'],
+        'class/expertise': ['stealth', 'thieves-tools'],
+        'class/equip-1': ['rapier'],
+        'class/equip-2': ['shortbow'],
+        'class/equip-3': ['burglars'],
+        'background/languages': ['elvish', 'dwarvish'],
+      },
+      'Wren Quickfoot',
+    ),
+  },
+  {
+    owner: 'Bob',
+    at: [3, 6],
+    build: acolyte(
+      'srd51:race:human',
+      null,
+      'monk',
+      { str: 10, dex: 15, con: 13, int: 8, wis: 14, cha: 12 },
+      {
+        'race/language': ['elvish'],
+        'class/skills': ['acrobatics', 'stealth'],
+        'class/tool': ['flute'],
+        'class/equip-1': ['shortsword'],
+        'class/equip-2': ['explorers'],
+        'background/languages': ['dwarvish', 'giant'],
+      },
+      'Brother Oslo',
+    ),
+  },
+  {
+    owner: 'Alice',
+    at: [1, 7],
+    build: acolyte(
+      'srd51:race:dwarf',
+      'srd51:subrace:hill-dwarf',
+      'cleric',
+      { str: 13, dex: 10, con: 14, int: 8, wis: 15, cha: 12 },
+      {
+        'race/tool': ['masons-tools'],
+        'class/skills': ['history', 'medicine'],
+        'class/cantrips': sp('sacred-flame', 'guidance', 'spare-the-dying'),
+        'class/domain': ['life'],
+        'class/equip-1': ['mace'],
+        'class/equip-2': ['chain-mail'],
+        'class/equip-3': ['crossbow'],
+        'class/equip-4': ['priests'],
+        'background/languages': ['elvish', 'giant'],
+      },
+      'Hilde Stonehearth',
+      sp('healing-word', 'guiding-bolt', 'shield-of-faith', 'sanctuary'),
+    ),
+  },
+  {
+    owner: 'Bob',
+    at: [1, 8],
+    build: acolyte(
+      'srd51:race:gnome',
+      'srd51:subrace:rock-gnome',
+      'wizard',
+      { str: 8, dex: 13, con: 14, int: 15, wis: 12, cha: 10 },
+      {
+        'class/skills': ['arcana', 'investigation'],
+        'class/cantrips': sp('fire-bolt', 'ray-of-frost', 'light'),
+        'class/spellbook': sp('magic-missile', 'shield', 'sleep', 'burning-hands', 'mage-armor', 'detect-magic'),
+        'class/equip-1': ['quarterstaff'],
+        'class/equip-2': ['pouch'],
+        'class/equip-3': ['scholars'],
+        'background/languages': ['elvish', 'dwarvish'],
+      },
+      'Fizzwick',
+      sp('magic-missile', 'shield', 'sleep', 'burning-hands'),
+    ),
+  },
+];
+
+/**
+ * Makes a finished character for its owner, joins it to the campaign with the
+ * GM's approval, and stands it on the scene if there is one.
+ */
+async function addCharacter(
+  pool: pg.Pool,
+  campaignId: number,
+  owner: () => Actor,
+  gm: () => Actor,
+  build: CharacterBuild,
+  place?: { sceneId: number; at: [number, number] },
+): Promise<string> {
+  const { characterId } = await createCharacter(pool, { ...owner(), name: build.details.name ?? '' });
+  const act = async (by: () => Actor, intent: CharacterIntent) => ok(await submitCharacterIntent(pool, { ...by(), characterId, intent }), intent.type);
+  await act(owner, { type: 'character.saveDraft', build });
+  await act(owner, { type: 'character.finalize' });
+  await act(owner, { type: 'character.attach', campaignId: String(campaignId) });
+  await act(gm, { type: 'character.approve' });
+  if (place) {
+    /* Its square, or the nearest free one if something already stands there. */
+    const [x0, y0] = place.at;
+    const around = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+      [2, 0],
+      [0, 2],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+    ];
+    let r: Awaited<ReturnType<typeof submitSceneIntent>> | undefined;
+    for (const [dx, dy] of around) {
+      const intent: SceneIntent = { type: 'token.place', characterId: String(characterId), pos: sq(x0 + dx!, y0 + dy!) };
+      r = await submitSceneIntent(pool, { ...gm(), campaignId, sceneId: place.sceneId, intent });
+      if (r.ok || r.code !== 'occupied') break;
+    }
+    ok(r!, 'token.place');
+  }
+  return String(characterId);
+}
+
 /** Seeds the demo if the database has no accounts. Returns whether it did. */
 export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   const n = (await pool.query<{ n: number }>('SELECT count(*)::INT AS n FROM gw.account')).rows[0]!.n;
@@ -175,17 +374,8 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
   await joinCampaign(pool, campaignId, alice.accountId, 'player');
   await joinCampaign(pool, campaignId, bob.accountId, 'player');
 
-  const makeCharacter = async (who: typeof alice, build: CharacterBuild) => {
-    const { characterId } = await createCharacter(pool, { ...who.actor(), name: build.details.name ?? '' });
-    const act = async (by: typeof alice, intent: CharacterIntent) => ok(await submitCharacterIntent(pool, { ...by.actor(), characterId, intent }), intent.type);
-    await act(who, { type: 'character.saveDraft', build });
-    await act(who, { type: 'character.finalize' });
-    await act(who, { type: 'character.attach', campaignId: String(campaignId) });
-    await act(gm, { type: 'character.approve' });
-    return String(characterId);
-  };
-  const brannoc = await makeCharacter(alice, dwarfFighter('Brannoc'));
-  const sylvaine = await makeCharacter(bob, highElfFighter('Sylvaine'));
+  const brannoc = await addCharacter(pool, campaignId, alice.actor, gm.actor, dwarfFighter('Brannoc'));
+  const sylvaine = await addCharacter(pool, campaignId, bob.actor, gm.actor, highElfFighter('Sylvaine'));
 
   const { sceneId } = await createScene(pool, {
     campaignId,
@@ -204,6 +394,7 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
     { type: 'token.place', monster: mob('skeleton', 'sk1'), pos: sq(4, 2), hidden: true },
   ];
   for (const intent of steps) ok(await submitSceneIntent(pool, { ...gm.actor(), campaignId, sceneId, intent }), intent.type);
+  for (const p of PARTY) await addCharacter(pool, campaignId, (p.owner === 'Alice' ? alice : bob).actor, gm.actor, p.build, { sceneId, at: p.at });
   await addEncounter(pool, campaignId, sceneId, CRYPT, gm.actor);
 
   await addOssuary(pool, campaignId, gm.actor);

@@ -53,5 +53,22 @@ describe('demo seed', () => {
       expect(state.encounters![0]!.allCharacters).toBe(true);
     }
     expect(await topUpDemo(pool)).toEqual([]);
+    /* A character of every class, all approved in the campaign and standing in the crypt hall. */
+    const party = (
+      await pool.query<{ name: string; cls: string; level: number; scene_id: number | null; status: string }>(
+        `SELECT name, build->>'classId' AS cls, level, scene_id, state->'campaign'->>'status' AS status FROM gw.character ORDER BY character_id`,
+      )
+    ).rows;
+    expect(party.map((c) => c.cls.replace('srd51:class:', '')).sort()).toEqual(['barbarian', 'cleric', 'fighter', 'fighter', 'monk', 'rogue', 'wizard']);
+    expect(party.every((c) => c.scene_id !== null && c.status === 'approved')).toBe(true);
+  });
+
+  it('tops up a demo seeded before the rest of the party', async () => {
+    await resetDb(pool);
+    await seedDemo(pool);
+    /* As if those two were never made: the top-up goes by name. */
+    await pool.query(`UPDATE gw.character SET name = name || ' (old)' WHERE name IN ('Fizzwick', 'Brother Oslo')`);
+    expect(await topUpDemo(pool)).toEqual(['added Brother Oslo', 'added Fizzwick']);
+    expect(await topUpDemo(pool)).toEqual([]);
   });
 });
