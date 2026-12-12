@@ -442,7 +442,42 @@ export function Board(props: BoardProps) {
    * sit under the tokens, so a neighbour's token covers the bar reaching
    * into its space; the selected token's bar is drawn on top.
    */
-  const barOnTop = (cr: Creature) => cr.id === props.selectedId || cr.id === props.inspectId;
+  const chosen = (cr: Creature) => cr.id === props.selectedId || cr.id === props.inspectId;
+  /** A token: its rings, its base or picture; the chosen one lifts off the map with a halo. */
+  const token = (cr: Creature) => {
+    const r = radius(cr);
+    const cx = c(cr.pos.x);
+    const cy = c(cr.pos.y);
+    const exact = props.exactHp(cr);
+    return (
+      <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
+        {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
+        {chosen(cr) && (
+          <>
+            {/* The chosen token lifts off the map: a shadow under it, a bright halo round it. */}
+            <circle cx={cx} cy={cy + 4} r={r + 2} fill="#000" opacity={0.75} filter="url(#token-lift)" />
+            <circle cx={cx} cy={cy} r={r + 6} fill="none" stroke="#ffe7a0" strokeWidth={9} opacity={0.9} filter="url(#token-glow)" />
+            <circle cx={cx} cy={cy} r={r + 4.5} fill="none" stroke="#1a1408" strokeWidth={2} />
+            <circle cx={cx} cy={cy} r={r + 2.2} fill="none" stroke="#fff8dc" strokeWidth={3} />
+          </>
+        )}
+        <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
+        {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
+        {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
+          <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
+        )}
+        {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
+        {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
+        <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
+      </g>
+    );
+  };
+  /** A name above its token, small and whole. */
+  const nameOf = (cr: Creature) => (
+    <text key={`name-${cr.id}`} className="token-name" x={c(cr.pos.x)} y={c(cr.pos.y) - radius(cr) - 3} opacity={cr.hidden ? 0.6 : 1}>
+      {cr.name}
+    </text>
+  );
   const hpBar = (cr: Creature) => {
     const r = radius(cr);
     const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
@@ -521,6 +556,14 @@ export function Board(props: BoardProps) {
         <canvas ref={heightCanvas} width={w} height={h} />
         <canvas ref={gridCanvas} width={w} height={h} />
         <svg ref={svg} width={w} height={h} data-testid="board">
+          <defs>
+            <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" />
+            </filter>
+            <filter id="token-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.5" />
+            </filter>
+          </defs>
           {paintRect && (
             <rect
               x={paintRect.x}
@@ -573,42 +616,22 @@ export function Board(props: BoardProps) {
               </g>
             );
           })}
-          {/* Hit point bars under every token, but the chosen one's. */}
+          {/*
+           * Layers: hit point bars under the tokens, the tokens, their names; then the
+           * chosen token with its bar and name, on top of everything.
+           */}
           {Object.values(board.creatures)
-            .filter((cr) => !barOnTop(cr))
+            .filter((cr) => !chosen(cr))
             .map(hpBar)}
-          {Object.values(board.creatures).map((cr) => {
-            const r = radius(cr);
-            const cx = c(cr.pos.x);
-            const cy = c(cr.pos.y);
-            const exact = props.exactHp(cr);
-            const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
-            return (
-              <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
-                {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
-                {(props.selectedId === cr.id || props.inspectId === cr.id) && <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#111" strokeWidth={2} />}
-                <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
-                {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
-                {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
-                  <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
-                )}
-                {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
-                {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
-                <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
-              </g>
-            );
-          })}
-          {/* The chosen token's hit point bar, on top of every token. */}
-          {Object.values(board.creatures).filter(barOnTop).map(hpBar)}
-          {/* Names above the tokens, small and whole, drawn after every token so none hides a neighbour's. */}
-          {Object.values(board.creatures).map((cr) => {
-            const r = radius(cr);
-            return (
-              <text key={`name-${cr.id}`} className="token-name" x={c(cr.pos.x)} y={c(cr.pos.y) - r - 3} opacity={cr.hidden ? 0.6 : 1}>
-                {cr.name}
-              </text>
-            );
-          })}
+          {Object.values(board.creatures)
+            .filter((cr) => !chosen(cr))
+            .map(token)}
+          {Object.values(board.creatures)
+            .filter((cr) => !chosen(cr))
+            .map(nameOf)}
+          {Object.values(board.creatures)
+            .filter(chosen)
+            .map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
           {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
           {drag &&
             board.creatures[drag.id] &&
@@ -617,7 +640,7 @@ export function Board(props: BoardProps) {
               const r = radius(cr, drag.to);
               return (
                 <g className="drag-ghost" opacity={0.55} pointerEvents="none">
-                  <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />
+                  <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
                   {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
                   <text className="token-name" x={c(drag.to.x)} y={c(drag.to.y) - r - 3}>
                     {cr.name}
