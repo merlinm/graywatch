@@ -24,6 +24,7 @@ import { nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
+import { SwapSpellModal } from './SwapSpellModal';
 import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
 
@@ -130,6 +131,7 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
 function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
   const [hpOpen, setHpOpen] = useState(false);
   const [prepOpen, setPrepOpen] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
   const [restOpen, setRestOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -228,6 +230,22 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                 { characterId },
                 kind === 'short' ? { type: 'character.rest', kind, hitDice } : { type: 'character.rest', kind },
               );
+              reload();
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
+        />
+      )}
+      {swapOpen && live && (
+        <SwapSpellModal
+          name={sheet.name}
+          state={st}
+          onClose={() => setSwapOpen(false)}
+          onSwap={async (from, to) => {
+            try {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.swapSpell', from, to });
               reload();
               return r.ok ? null : r.message;
             } catch (err) {
@@ -542,6 +560,11 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                     <b>{sheet.casting.prepared.length}</b> spells known{sheet.casting.always.length ? ` · ${sheet.casting.always.length} always (✦)` : ''}
                     {sheet.casting.pact ? ' · slots come back on a short rest' : ''}
                   </span>
+                  {live && (
+                    <button type="button" onClick={() => setSwapOpen(true)}>
+                      Swap a spell…
+                    </button>
+                  )}
                 </div>
               )}
               {sheet.casting && sheet.casting.prepares !== 'known' && (

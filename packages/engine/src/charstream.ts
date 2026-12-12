@@ -99,6 +99,11 @@ export type CharacterIntent =
   | { type: 'character.inventory'; op: 'equip'; item: string; on: boolean }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
   | { type: 'character.prepare'; spells: string[] }
+  /**
+   * A class that knows its spells (bard, ranger, sorcerer, warlock) swaps one
+   * for another, at any time: the GM keeps to the rules on when, if they wish.
+   */
+  | { type: 'character.swapSpell'; from: string; to: string }
   /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
   | { type: 'character.hp'; op: HpOp; amount: number }
   /** Spell slots, feature uses and hit dice by hand: whatever the engine counted, they can tick them off or back. */
@@ -583,6 +588,26 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (prepared.length > casting!.preparedMax) fail('invalid', `you can prepare ${casting!.preparedMax} spells`);
         const build: CharacterBuild = { ...s.build, prepared };
         const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, content });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
+      case 'character.swapSpell': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
+        if (s.sheet?.casting?.prepares !== 'known') fail('invalid', 'only a class that knows its spells swaps them');
+        const content = ctx.content ?? SRD_CONTENT;
+        const opts = { rolled: s.rolled, levels: s.levels, content };
+        const name = (id: unknown) => content.spells.find((sp) => sp.id === id)?.name ?? String(id).slice(0, 80);
+        /* The choice that holds the spell: one level's spells known, Magical Secrets, a Mystic Arcanum. */
+        const at = deriveSheet(s.build, opts).choices.find((c) => c.kind === 'spell' && c.picked.includes(String(intent.from)));
+        if (!at) fail('invalid', `${name(intent.from)} is not a spell you chose`);
+        if (intent.to === intent.from) fail('invalid', 'nothing changes');
+        const build: CharacterBuild = {
+          ...s.build,
+          choices: { ...s.build.choices, [at!.id]: at!.picked.map((id) => (id === intent.from ? String(intent.to) : id)) },
+        };
+        const r = deriveSheet(build, opts);
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;

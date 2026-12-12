@@ -218,6 +218,50 @@ describe('warlock', () => {
     expect(s.live!.slotsUsed![1]).toBe(0);
   });
 
+  it('a known spell can be swapped at any time, for anything the slots reach now', () => {
+    let s: CharacterState = emptyCharacter('ch-1');
+    const go = (intent: CharacterIntent) => {
+      const r = decideCharacter(s, intent, { actor: { userId: 'u-owner' }, rng: scriptedRng([]) });
+      if (!r.ok) return r.error.message;
+      s = r.state;
+      return null;
+    };
+    go({ type: 'character.create', name: 'Wren' });
+    const one = autoBuild(C('warlock'), 1);
+    go({ type: 'character.saveDraft', build: { ...build(C('warlock')), choices: Object.fromEntries(one.choices.map((c) => [c.id, c.picked])) } });
+    go({ type: 'character.finalize' });
+    const [first, second] = s.sheet!.casting!.prepared;
+    expect(go({ type: 'character.swapSpell', from: first!, to: 'srd51:spell:hellish-rebuke' })).toBeNull();
+    expect(s.sheet!.casting!.prepared).toEqual(expect.arrayContaining(['srd51:spell:hellish-rebuke', second!]));
+    expect(s.sheet!.casting!.prepared).not.toContain(first);
+    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:hellish-rebuke', to: second! })).toMatch(/chosen twice|already know/);
+    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:fireball', to: first! })).toMatch(/not a spell you chose/);
+    /* 2nd-level spells are beyond a 1st-level warlock's slots. */
+    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:hellish-rebuke', to: 'srd51:spell:hold-person' })).toMatch(/is not an option/);
+    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:hellish-rebuke', to: first! })).toBeNull();
+
+    /* A 1st-level pick, seen at 5th level, may become a 3rd-level spell (the Fiend's Fireball). */
+    const five = deriveSheet(
+      { ...build(C('warlock')), choices: Object.fromEntries(one.choices.map((c) => [c.id, c.picked])) },
+      { levels: levels(C('warlock'), 5) },
+    );
+    expect(five.choices.find((c) => c.id === 'class/spells')!.options.map((o) => o.id)).toContain('srd51:spell:fireball');
+  });
+
+  it('a class that prepares its spells does not swap them', () => {
+    let s: CharacterState = emptyCharacter('ch-1');
+    const go = (intent: CharacterIntent) => {
+      const r = decideCharacter(s, intent, { actor: { userId: 'u-owner' }, rng: scriptedRng([]) });
+      if (r.ok) s = r.state;
+      return r.ok ? null : r.error.message;
+    };
+    go({ type: 'character.create', name: 'Moss' });
+    const one = autoBuild(C('druid'), 1);
+    go({ type: 'character.saveDraft', build: { ...build(C('druid')), choices: Object.fromEntries(one.choices.map((c) => [c.id, c.picked])) } });
+    go({ type: 'character.finalize' });
+    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:entangle', to: 'srd51:spell:goodberry' })).toMatch(/only a class that knows its spells/);
+  });
+
   it('casting with pact slots uses the pact slot level unless told otherwise', () => {
     const t = new Table();
     t.hero('wl', 1, 1, { spellcasting: { ...WIZARD, spells: sp('magic-missile'), slots: [0, 0, 0, 2, 0, 0, 0, 0, 0, 0] } });

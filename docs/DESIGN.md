@@ -746,8 +746,10 @@ Settled with the project owner (2026-12-11); colours come later.
     Charisma + half its level).
   - Prepare from a spellbook: Wizard.
   - Know a set number, learned as `spell` choices each level, and cast any
-    of them: Bard, Ranger, Sorcerer, Warlock. Swapping a known spell on
-    levelling up is not offered yet.
+    of them: Bard, Ranger, Sorcerer, Warlock. The owner may swap a known
+    spell for another at any time (`character.swapSpell`), for any spell of
+    that choice's list their slots reach now; the rules' "one on levelling
+    up" is left to the GM.
   - Full casters (bard, cleric, druid, sorcerer, wizard), half casters
     (paladin and ranger: no spells at 1st level, slots from 2nd), and Pact
     Magic (warlock, `pact`: every slot one level, back on a short rest).
@@ -914,8 +916,8 @@ code. Where it comes from matters:
    on the 1 ft grid, concentration, durations, repeat saves, player-rolled
    saves; nine SRD spells; SRD Acolyte and Mage.
 6. **Done:** all twelve SRD classes to level 12, with spells known or
-   prepared, slots by level, pact magic and rests. **Next:** swapping a
-   known spell on levelling up; more spells and class features
+   prepared, slots by level, pact magic and rests. A known spell can be
+   swapped at any time. **Next:** more spells and class features
    on the same primitives (reaction spells such as Shield use the reaction
    window); level-up for them (milestone grants and the level-up step for
    martial classes are done); multiclass prerequisites and proficiencies; short and long rests (which

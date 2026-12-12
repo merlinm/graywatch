@@ -515,6 +515,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const requirements: { path: string; label: string; requires: Partial<Record<Ability, number>> }[] = [];
 
   const cls = content.classes.find((c) => c.id === build.classId);
+  const level = Math.max(1, opts.levels?.length ?? 1);
+  /* The highest spell level the class's slots reach now: a class that knows its spells can learn up to it whenever it changes one. */
+  const slotsNow = cls?.spellcasting?.slots[Math.min(level, cls.spellcasting.slots.length) - 1] ?? [];
+  const maxSlotLevel = slotsNow.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
   const note = (map: Map<string, string[]>, id: string, source: string) => map.set(id, [...(map.get(id) ?? []), source]);
   const grant = (g: Grants | undefined, source: string) => {
     if (!g) return;
@@ -559,7 +563,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       ids = content.weapons.filter((w) => w.category === category && (!kind || w.kind === kind)).map((w) => w.id);
     } else if (from.startsWith('spells:')) {
       const [, list, range] = from.split(':');
-      const [lo, hi] = (range ?? '0-9').split('-').map(Number) as [number, number];
+      const [lo, top] = (range ?? '0-9').split('-').map(Number) as [number, number];
+      const hi = def.kind === 'spell' && cls?.spellcasting?.prepares === 'known' && !def.beyondSlots ? Math.max(top, maxSlotLevel) : top;
       /* A class's own list, plus what its features add to it (a warlock patron's expanded spells). */
       const onList = (sp: SpellEntry) => list === 'any' || sp.classes.includes(list!) || (list === cls?.spellcasting?.list && acc.spellList.includes(sp.id));
       ids = content.spells.filter((sp) => onList(sp) && sp.level >= lo && sp.level <= hi).map((sp) => sp.id);
@@ -733,7 +738,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   }
 
   /* Class: 1st level, then each level taken since. Multiclassing is not supported yet. */
-  const level = Math.max(1, opts.levels?.length ?? 1);
   let subclassName: string | null = null;
   if (!build.classId) top('class', 'Class', content.classes);
   else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
