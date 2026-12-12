@@ -149,6 +149,14 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `Undone: ${p.label}`;
     case 'scene.doorSet':
       return p.open ? 'GM: a door opens' : 'GM: a door shuts';
+    case 'fog.set':
+      return p.on ? 'GM: fog of war covers the map' : 'GM: the fog of war lifts';
+    case 'fog.paused':
+      return p.paused ? 'GM: the fog stays put for now' : 'GM: the fog clears as you explore again';
+    case 'fog.reset':
+      return 'GM: the fog covers everything again';
+    case 'scene.lit':
+      return `GM: the light is now ${p.level === 'dark' ? 'darkness' : p.level}`;
     default:
       return null;
   }

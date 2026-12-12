@@ -208,6 +208,8 @@ export interface CreatureStats {
   spellcasting: Spellcasting | null;
   /** What its features do in play (characters only). */
   traits?: CreatureTraits;
+  /** How far it sees in the dark; missing: no darkvision. */
+  darkvisionFt?: number;
 }
 
 /** What changes as a creature is hurt, healed, afflicted and spends its resources. */
@@ -462,6 +464,21 @@ export interface SceneSettings {
 /** Ground height. Lower ground is drawn smaller, as seen from above. */
 export type Height = 'low' | 'medium' | 'high';
 
+/** A map's light: bright (day), dim (dusk, moonlight) or dark (a dungeon, a moonless night). */
+export type LightLevel = 'bright' | 'dim' | 'dark';
+
+/**
+ * The fog of war on a map: while on, players see only what the party has
+ * revealed. Party tokens reveal what they see as they move, unless the GM
+ * has paused it. revealed: one character per 1 ft cell, '1' revealed;
+ * null: nothing yet.
+ */
+export interface FogState {
+  on: boolean;
+  paused: boolean;
+  revealed: string | null;
+}
+
 /** The colours a shape on the map may take. */
 export const SHAPE_COLORS = ['#d64545', '#e0a030', '#3f8f4f', '#3a6fc4', '#8a55c0', '#222222', '#f2efe6'] as const;
 /** At most this many shapes on one map. */
@@ -517,6 +534,10 @@ export interface SceneState {
    * false shut. A door not listed stays as the map draws it.
    */
   doors?: Record<string, boolean>;
+  /** The map's light. Missing: bright. */
+  light?: LightLevel;
+  /** The fog of war. Missing: off, nothing revealed. */
+  fog?: FogState;
   /** Shapes drawn on the map, oldest (lowest) first. Missing: none. */
   shapes?: MapShape[];
   /** The last shape number handed out (ids are sh1, sh2, …). */
@@ -626,6 +647,14 @@ export type SceneIntent =
   | { type: 'shape.add'; kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number; color: string }
   /** Takes a shape away (whoever drew it, or the GM). */
   | { type: 'shape.remove'; id: string }
+  /** The GM: fog of war on or off (what was revealed is kept either way). */
+  | { type: 'fog.set'; on: boolean }
+  /** The GM: party moves stop revealing (paused) or start again, revealing what the party sees from where it stands. */
+  | { type: 'fog.pause'; paused: boolean }
+  /** The GM: cover the whole map again. */
+  | { type: 'fog.reset' }
+  /** The GM: the map's light. */
+  | { type: 'scene.light'; level: LightLevel }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
   | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
   | { type: 'token.remove'; tokenId: string }
@@ -793,6 +822,12 @@ export type SceneEvent =
   | { type: 'scene.doorSet'; door: string; open: boolean }
   | { type: 'shape.added'; shape: MapShape }
   | { type: 'shape.removed'; id: string }
+  | { type: 'fog.set'; on: boolean }
+  | { type: 'fog.paused'; paused: boolean }
+  | { type: 'fog.reset' }
+  /** Cells the party has now seen: runs of (first cell, count), row-major. */
+  | { type: 'fog.revealed'; runs: number[] }
+  | { type: 'scene.lit'; level: LightLevel }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

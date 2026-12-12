@@ -79,6 +79,8 @@ export interface BoardProps {
   marks: (Mark & { color: string })[];
   /** Projectiles and floating numbers, while they play. */
   fx: Fx[];
+  /** Fog of war, a value per 1 ft cell (0 never seen, 1 remembered, 2 in sight); tint: the GM's light shading, not the players' black. Null: no fog. */
+  fog?: { cells: Uint8Array; tint: boolean } | null;
   exactHp(c: Creature): boolean;
   canDrag(id: string): boolean;
   planPath(id: string, to: Cell): { path: Cell[]; warn: Cell | null } | null;
@@ -283,8 +285,30 @@ export function Board(props: BoardProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const gridCanvas = useRef<HTMLCanvasElement>(null);
+  const fogCanvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
+
+  /* Fog: one canvas pixel per 1 ft cell, stretched (smoothly, so its edges are soft) over the map. */
+  const fog = props.fog ?? null;
+  useEffect(() => {
+    const cv = fogCanvas.current;
+    if (!cv || !fog) return;
+    const ctx = cv.getContext('2d')!;
+    const img = ctx.createImageData(props.map.width, props.map.height);
+    /* Alpha for never seen and remembered cells; the GM's tint is a blue-grey wash. */
+    const [a0, a1, rgb] = fog.tint ? [110, 45, [24, 30, 52]] : [255, 150, [6, 6, 10]];
+    for (let i = 0; i < fog.cells.length; i++) {
+      const v = fog.cells[i]!;
+      img.data[i * 4] = rgb[0]!;
+      img.data[i * 4 + 1] = rgb[1]!;
+      img.data[i * 4 + 2] = rgb[2]!;
+      img.data[i * 4 + 3] = v === 2 ? 0 : v === 1 ? a1 : a0;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [fog, props.map.width, props.map.height]);
+  /* Players see no door where they have never looked. */
+  const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);
   /* The pointer within the viewport, for the follower. */
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -746,6 +770,7 @@ export function Board(props: BoardProps) {
         {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
         <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
         <canvas ref={gridCanvas} width={w} height={h} />
+        {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
         <svg ref={svg} width={w} height={h} data-testid="board">
           <defs>
             <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
@@ -791,6 +816,7 @@ export function Board(props: BoardProps) {
           )}
           {props.showDoors !== false &&
             doorsOf(map).map((d) => {
+              if (doorHidden(d)) return null;
               const open = doorOpen(map, d);
               const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
               const click = props.onDoor && !props.aiming && props.tool === 'inspect';

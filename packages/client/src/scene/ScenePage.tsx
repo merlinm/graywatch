@@ -6,6 +6,9 @@
  */
 
 import {
+  fogCells,
+  partySight,
+  seenBoard,
   boardOf,
   distanceFt,
   findPath,
@@ -231,9 +234,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return () => clearTimeout(t);
   }, [marks]);
 
-  const board = useMemo(() => (view?.map ? boardOf({ scene: view.scene, characters: view.characters, map: view.map }) : null), [view]);
-  boardRef.current = board;
+  const fullBoard = useMemo(() => (view?.map ? boardOf({ scene: view.scene, characters: view.characters, map: view.map }) : null), [view]);
   const gm = view?.role === 'gm';
+  /* Fog: what the party sees now, and the board as players see it (others only where in sight). The GM may look as they do. */
+  const [asPlayers, setAsPlayers] = useState(false);
+  const fogOn = !!view?.scene.fog?.on;
+  const light = view?.scene.light ?? 'bright';
+  const sight = useMemo(() => (fogOn && fullBoard ? partySight(fullBoard, light) : null), [fogOn, fullBoard, light]);
+  const fogView = !gm || asPlayers;
+  const board = useMemo(() => (sight && fullBoard && fogView ? seenBoard(fullBoard, sight) : fullBoard), [sight, fullBoard, fogView]);
+  const fog = useMemo(() => (sight && view ? { cells: fogCells(sight, view.scene.fog?.revealed), tint: !fogView } : null), [sight, view, fogView]);
+  boardRef.current = board;
   gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
@@ -351,11 +362,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   const logCtx: LogContext = useMemo(
     () => ({
-      name: (id) => board?.creatures[id]?.name ?? view?.characters[id]?.sheet?.name ?? 'someone',
+      name: (id) => board?.creatures[id]?.name ?? (fullBoard?.creatures[id] ? 'something' : (view?.characters[id]?.sheet?.name ?? 'someone')),
       who: (userId) => view?.members.find((m) => String(m.accountId) === userId)?.displayName ?? 'someone',
       exactHp: (id) => gm || board?.creatures[id]?.kind !== 'monster',
     }),
-    [board, view, gm],
+    [board, fullBoard, view, gm],
   );
 
   if (error && !view) return <p className="error">{error}</p>;
@@ -1073,6 +1084,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             warn={preview.warn}
             area={menuArea ?? preview.area}
             fx={fx}
+            fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
             canDrag={(id) => mine(id) && !action}
@@ -1109,7 +1121,32 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             follower={follower}
           />
 
-          {<MapView map={board.map} heights={scene.heights ?? null} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
+          {
+            <MapView
+              map={board.map}
+              heights={scene.heights ?? null}
+              prefs={mapView}
+              hasPicture={!!scene.background}
+              gm={gm}
+              onPrefs={changeMapView}
+              fog={
+                gm
+                  ? {
+                      on: fogOn,
+                      paused: !!scene.fog?.paused,
+                      revealed: !!scene.fog?.revealed,
+                      light,
+                      asPlayers,
+                      onFog: (on) => void submit({ type: 'fog.set', on }),
+                      onPause: (paused) => void submit({ type: 'fog.pause', paused }),
+                      onReset: () => void submit({ type: 'fog.reset' }),
+                      onLight: (level) => light !== level && void submit({ type: 'scene.light', level }),
+                      onAsPlayers: setAsPlayers,
+                    }
+                  : undefined
+              }
+            />
+          }
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
             {TOOLS.filter((t) => gm || !t.gmOnly).map((t) => (
@@ -1241,7 +1278,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               {combat.turnIndex < 0 && <span className="init-chip active">unseen</span>}
               {combat.order.map((id) => {
                 const c = board.creatures[id];
-                if (!c) return null;
+                if (!c)
+                  return fullBoard?.creatures[id] ? (
+                    <span key={id} className={`init-chip ${id === activeId ? 'active' : ''}`} title="Out of sight">
+                      ?
+                    </span>
+                  ) : null;
                 return (
                   <button key={id} className={`init-chip ${id === activeId ? 'active' : ''} ${c.hp <= 0 ? 'down' : ''}`} onClick={() => onToken(id)}>
                     <i className={`dot ${c.side}`} />

@@ -5117,3 +5117,20 @@ table.pointbuy .stepper button {
 .spells-page .card {
   padding: 14px 18px;
 }
+.zoomer canvas.fog {
+  pointer-events: none;
+}
+.fogpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+.fogpanel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}

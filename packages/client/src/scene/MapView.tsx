@@ -7,7 +7,7 @@
  * Map pictures are managed on the campaign page.
  */
 
-import { laddersOf, TERRAIN, type GridMap } from '@graywatch/engine';
+import { laddersOf, TERRAIN, type GridMap, type LightLevel } from '@graywatch/engine';
 import { useMemo } from 'react';
 import { TERRAIN_COLORS } from './Board';
 import { DoorIcon } from './DoorIcon';
@@ -66,6 +66,7 @@ export function MapView({
   hasPicture,
   gm,
   onPrefs,
+  fog,
 }: {
   map: GridMap;
   /** The scene's heights; null: flat. */
@@ -74,6 +75,8 @@ export function MapView({
   hasPicture: boolean;
   gm: boolean;
   onPrefs(p: MapViewPrefs): void;
+  /** The GM's fog and light controls; none for players. */
+  fog?: FogControls;
 }) {
   const mode = effectiveMode(prefs, hasPicture);
   /* Only the kinds this map has, passable first. */
@@ -96,6 +99,7 @@ export function MapView({
       <div className="mapview collapsed" aria-label="Map view">
         <button className="mapview-toggle" aria-expanded={false} title="Show the map view panel" onClick={() => onPrefs({ ...prefs, collapsed: false })}>
           ▸ {label}
+          {fog?.on && <span title={fog.paused ? 'Fog on, revealing paused' : 'Fog on'}> · fog{fog.paused ? ' ⏸' : ''}</span>}
         </button>
       </div>
     );
@@ -138,6 +142,7 @@ export function MapView({
         </label>
       )}
       {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}
+      {fog && <FogPanel {...fog} />}
       {mode !== 'picture' && (
         <div className="legend">
           <ul>
@@ -176,6 +181,74 @@ export function MapView({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+export interface FogControls {
+  on: boolean;
+  paused: boolean;
+  /** Anything revealed yet (reset has something to cover). */
+  revealed: boolean;
+  light: LightLevel;
+  asPlayers: boolean;
+  onFog(on: boolean): void;
+  onPause(paused: boolean): void;
+  onReset(): void;
+  onLight(level: LightLevel): void;
+  onAsPlayers(on: boolean): void;
+}
+
+const LIGHTS: [LightLevel, string, string][] = [
+  ['bright', 'Bright', 'Everyone sees as far as walls allow'],
+  ['dim', 'Dim', 'Sight is still unlimited (lights come later)'],
+  ['dark', 'Dark', 'Only darkvision sees, as far as it reaches'],
+];
+
+/** The GM's fog of war: on or off, pause revealing, cover it all again; the map's light; look as the players do. */
+function FogPanel(f: FogControls) {
+  return (
+    <div className="fogpanel">
+      <div className="fogpanel-row">
+        <label className="mapview-doors">
+          <input type="checkbox" checked={f.on} onChange={(e) => f.onFog(e.currentTarget.checked)} />
+          Fog of war
+        </label>
+        {f.on && (
+          <button
+            className={`small ${f.paused ? 'on' : ''}`}
+            aria-pressed={f.paused}
+            title={f.paused ? 'Party moves reveal nothing until you resume' : 'Stop party moves revealing the map'}
+            onClick={() => f.onPause(!f.paused)}
+          >
+            {f.paused ? '▶ Resume' : '⏸ Pause'}
+          </button>
+        )}
+      </div>
+      {f.on && f.paused && <p className="mapview-note">Revealing is paused: resuming reveals only what the party sees from where it stands then.</p>}
+      <div className="fogpanel-row">
+        <label className="mapview-doors">
+          <input type="checkbox" checked={f.asPlayers} disabled={!f.on} onChange={(e) => f.onAsPlayers(e.currentTarget.checked)} />
+          See as players
+        </label>
+        <button
+          className="small"
+          disabled={!f.revealed}
+          title="Cover the whole map again"
+          onClick={() => {
+            if (confirm('Cover the whole map with fog again? Everything revealed is forgotten.')) f.onReset();
+          }}
+        >
+          Reset
+        </button>
+      </div>
+      <div className="seg" role="radiogroup" aria-label="Light">
+        {LIGHTS.map(([l, text, hint]) => (
+          <button key={l} role="radio" aria-checked={f.light === l} className={f.light === l ? 'on' : ''} title={hint} onClick={() => f.onLight(l)}>
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

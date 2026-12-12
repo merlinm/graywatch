@@ -1,3 +1,4 @@
+import { addRuns } from './sight';
 import type { CharacterSheet } from './character';
 import { applyCharacterInPlace, type CharacterEvent, type CharacterState } from './charstream';
 import {
@@ -133,6 +134,23 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'scene.flattened':
       s.heights = null;
+      break;
+    case 'fog.set':
+      s.fog = { ...(s.fog ?? { paused: false, revealed: null }), on: e.on };
+      break;
+    case 'fog.paused':
+      s.fog = { ...(s.fog ?? { on: false, revealed: null }), paused: e.paused };
+      break;
+    case 'fog.reset':
+      if (s.fog) s.fog = { ...s.fog, revealed: null };
+      break;
+    case 'fog.revealed': {
+      const f = s.fog ?? { on: true, paused: false, revealed: null };
+      s.fog = { ...f, revealed: addRuns(f.revealed, s.map.width * s.map.height, e.runs) };
+      break;
+    }
+    case 'scene.lit':
+      s.light = e.level;
       break;
     case 'shape.added':
       s.shapes = [...(s.shapes ?? []), structuredClone(e.shape)];
@@ -377,6 +395,7 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     conditionImmune: sheet.conditionImmune ?? [],
     spellcasting: sheet.spellcasting ? structuredClone(sheet.spellcasting) : null,
     ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
+    ...(sheet.darkvisionFt ? { darkvisionFt: sheet.darkvisionFt } : {}),
   };
 }
 

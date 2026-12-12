@@ -80,6 +80,7 @@ import {
   MAX_SHAPES,
   SHAPE_COLORS,
 } from './types';
+import { newlyRevealed, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
 /* ================================================================== */
@@ -141,11 +142,45 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
     }
     handler!(c, intent);
     if (UNDOABLE.has(intent.type)) checkpoint(c, world, intent.type);
+    if (intent.type !== 'scene.create') revealFog(c, events);
   } catch (err) {
     if (err instanceof RuleError) return { ok: false, error: { code: err.code, message: err.message } };
     throw err;
   }
   return { ok: true, events, world: w };
+}
+
+/* ---------------- the fog of war ---------------- */
+
+/** How often along a path the party looks around as it walks, in feet. */
+const LOOK_EVERY_FT = 5;
+
+/**
+ * With the fog on and not paused: whatever the party now sees, from where
+ * each stands and along every path walked in this intent, is revealed.
+ */
+function revealFog(c: Ctx, events: Routed[]) {
+  const f = c.w.scene.fog;
+  if (!f?.on || f.paused) return;
+  const b = board(c);
+  const light = c.w.scene.light ?? 'bright';
+  const eyes = new Set(partyEyes(b).map((x) => x.id));
+  const along: { creature: Creature; at: Cell }[] = [];
+  for (const r of events) {
+    if (r.event.type !== 'moved' || !eyes.has(r.event.creatureId)) continue;
+    const who = b.creatures[r.event.creatureId]!;
+    /* Waypoints joined by straight lines: look around every few feet along each. */
+    const points = [r.event.from, ...r.event.path];
+    for (let k = 1; k < points.length; k++) {
+      const a = points[k - 1]!;
+      const z = points[k]!;
+      const len = Math.hypot(z.x - a.x, z.y - a.y);
+      for (let d = 0; d < len; d += LOOK_EVERY_FT)
+        along.push({ creature: who, at: { x: Math.round(a.x + ((z.x - a.x) * d) / len), y: Math.round(a.y + ((z.y - a.y) * d) / len) } });
+    }
+  }
+  const runs = newlyRevealed(partySight(b, light, along), f.revealed);
+  if (runs.length) scene(c, { type: 'fog.revealed', runs });
 }
 
 /* ---------------- emitting ---------------- */
@@ -1467,6 +1502,33 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     if (!c.w.scene.heights) fail('invalid', 'the map is already flat');
     scene(c, { type: 'scene.flattened' });
+  },
+
+  'fog.set'(c, i) {
+    gmOnly(c);
+    if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+    if ((c.w.scene.fog?.on ?? false) === i.on) fail('invalid', i.on ? 'the fog is already on' : 'the fog is already off');
+    scene(c, { type: 'fog.set', on: i.on });
+  },
+
+  'fog.pause'(c, i) {
+    gmOnly(c);
+    if (typeof i.paused !== 'boolean') fail('invalid', 'paused is true or false');
+    if ((c.w.scene.fog?.paused ?? false) === i.paused) fail('invalid', i.paused ? 'revealing is already paused' : 'revealing is not paused');
+    scene(c, { type: 'fog.paused', paused: i.paused });
+  },
+
+  'fog.reset'(c) {
+    gmOnly(c);
+    if (!c.w.scene.fog?.revealed) fail('invalid', 'nothing has been revealed');
+    scene(c, { type: 'fog.reset' });
+  },
+
+  'scene.light'(c, i) {
+    gmOnly(c);
+    if (!['bright', 'dim', 'dark'].includes(i.level)) fail('invalid', 'the light is bright, dim or dark');
+    if ((c.w.scene.light ?? 'bright') === i.level) fail('invalid', `the map is already ${i.level}`);
+    scene(c, { type: 'scene.lit', level: i.level });
   },
 
   'shape.add'(c, i) {
