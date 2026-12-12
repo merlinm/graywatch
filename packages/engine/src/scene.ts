@@ -13,7 +13,7 @@ import {
   type SceneState,
 } from './types';
 import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
-import { HEIGHT_CODE, heightGrid, SIZE_FT, withDoors } from './grid';
+import { HEIGHT_CODE, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
 
 /**
  * Everything an intent on a scene can read and change: the scene, and the
@@ -120,8 +120,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'scene.heightPainted': {
       const { cols, rows } = heightGrid(s.map);
-      const cells = (s.heights ?? HEIGHT_CODE.high.repeat(cols * rows)).split('');
-      for (let y = e.y; y < Math.min(rows, e.y + e.h); y++) for (let x = e.x; x < Math.min(cols, e.x + e.w); x++) cells[y * cols + x] = HEIGHT_CODE[e.level];
+      const cells = (upgradeHeights(s.map, s.heights) ?? HEIGHT_CODE.high.repeat(cols * rows)).split('');
+      /* Events from before heights went to 1 ft count in 5 ft squares. */
+      const k = e.ft ?? LEGACY_HEIGHT_SQUARE;
+      for (let y = e.y * k; y < Math.min(rows, (e.y + e.h) * k); y++)
+        for (let x = e.x * k; x < Math.min(cols, (e.x + e.w) * k); x++) cells[y * cols + x] = HEIGHT_CODE[e.level];
       s.heights = cells.join('');
       break;
     }
@@ -417,7 +420,7 @@ export function boardOf(w: World): Board {
   if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
-  return { map: withDoors(w.map, w.scene.doors), creatures, heights: w.scene.heights ?? null };
+  return { map: withDoors(w.map, w.scene.doors), creatures, heights: upgradeHeights(w.map, w.scene.heights) };
 }
 
 /** Character ids standing in the scene. */

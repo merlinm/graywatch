@@ -93,6 +93,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [hpFor, setHpFor] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('inspect');
   const [paintLevel, setPaintLevel] = useState<Height>('low');
+  const [paintFt, setPaintFt] = useState<1 | 5>(5);
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
@@ -997,6 +998,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             heights={scene.heights ?? null}
             showHeights={tool === 'height' || viewMode !== 'picture'}
             paintLevel={paintLevel}
+            paintFt={paintFt}
             showDoors={showDoors(mapView, !!scene.background)}
             onDoor={gm ? (door, open) => void submit({ type: 'scene.door', door, open }) : undefined}
             onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
@@ -1046,6 +1048,20 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   {l.label}
                 </button>
               ))}
+              <span className="seg height-brush" role="radiogroup" aria-label="Brush">
+                {([5, 1] as const).map((ft) => (
+                  <button
+                    key={ft}
+                    role="radio"
+                    aria-checked={paintFt === ft}
+                    className={paintFt === ft ? 'on' : ''}
+                    title={ft === 5 ? 'Paint whole 5 ft squares' : 'Paint foot by foot, for edges off the grid'}
+                    onClick={() => setPaintFt(ft)}
+                  >
+                    {ft} ft
+                  </button>
+                ))}
+              </span>
               <button
                 className="link"
                 disabled={!scene.heights}
@@ -1056,7 +1072,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               >
                 Flat map
               </button>
-              <span className="muted">Drag over squares to paint them.</span>
+              <span className="muted">{paintFt === 5 ? 'Drag over squares to paint them.' : 'Drag to paint, a foot at a time.'}</span>
             </div>
           )}
 

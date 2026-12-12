@@ -34,54 +34,88 @@ export const TERRAIN: Record<string, TerrainInfo> = {
 
 /* ------------------------------------------------------------ heights */
 
-/** The size of the squares heights are painted on, in feet. */
-export const HEIGHT_SQUARE = 5;
 export const HEIGHT_CODE: Record<Height, string> = { low: '0', medium: '1', high: '2' };
 const HEIGHT_OF: Record<string, Height> = { '0': 'low', '1': 'medium', '2': 'high' };
 /** How big a token is drawn on each height, against its full size: lower ground is further from the eye. */
 export const HEIGHT_SCALE: Record<Height, number> = { high: 1, medium: 0.9, low: 0.8 };
+/** Heights were once kept by 5 ft square; older scenes and events still say so. */
+export const LEGACY_HEIGHT_SQUARE = 5;
+/** A ramp this narrow or narrower (in feet, across the way up) is a ladder. */
+export const LADDER_FT = 5;
 
-/** Squares across and down the map's height grid. */
+/** Cells across and down the map's height grid: one per foot, as the terrain. */
 export function heightGrid(map: { width: number; height: number }): { cols: number; rows: number } {
-  return { cols: Math.ceil(map.width / HEIGHT_SQUARE), rows: Math.ceil(map.height / HEIGHT_SQUARE) };
+  return { cols: map.width, rows: map.height };
 }
-
-/** The height of the square a point (in feet) is in; null on a flat map. Unpainted squares of a map with heights are medium. */
-export function heightAt(scene: { map: { width: number; height: number }; heights?: string | null }, p: Cell): Height | null {
-  if (!scene.heights) return null;
-  const { cols, rows } = heightGrid(scene.map);
-  const x = Math.min(cols - 1, Math.max(0, Math.floor(p.x / HEIGHT_SQUARE)));
-  const y = Math.min(rows - 1, Math.max(0, Math.floor(p.y / HEIGHT_SQUARE)));
-  return HEIGHT_OF[scene.heights[y * cols + x]!] ?? 'high';
-}
-
-/** The index of the height square a point (in feet) is in. */
-export function heightSquare(map: { width: number; height: number }, p: Cell): number {
-  const { cols, rows } = heightGrid(map);
-  return Math.min(rows - 1, Math.max(0, Math.floor(p.y / HEIGHT_SQUARE))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(p.x / HEIGHT_SQUARE)));
-}
-
-let ladderMemo: { key: string; w: number; h: number; set: ReadonlySet<number> } | null = null;
 
 /**
- * Ladders: the squares of every ramp (a run of medium squares, joined side
- * to side) that touches both high and low ground and is one square (5 ft)
- * wide across the way from high to low. Wider ramps, and medium ground
- * that does not join high to low, are ordinary ground.
+ * Heights in the 1 ft grid. Heights kept by 5 ft square (scenes from before
+ * heights went to 1 ft) are spread to the feet each square covers; anything
+ * else is returned as it is.
  */
-export function laddersOf(map: { width: number; height: number }, heights: string | null | undefined): ReadonlySet<number> {
-  if (!heights) return new Set();
-  if (ladderMemo && ladderMemo.key === heights && ladderMemo.w === map.width && ladderMemo.h === map.height) return ladderMemo.set;
+export function upgradeHeights(map: { width: number; height: number }, heights: string | null | undefined): string | null {
+  if (!heights) return heights ?? null;
+  const { width, height } = map;
+  const S = LEGACY_HEIGHT_SQUARE;
+  const cols = Math.ceil(width / S);
+  if (heights.length === width * height || heights.length !== cols * Math.ceil(height / S)) return heights;
+  const out: string[] = new Array(width * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) out[y * width + x] = heights[Math.floor(y / S) * cols + Math.floor(x / S)]!;
+  return out.join('');
+}
+
+/** The height of the foot a point (in feet) is in; null on a flat map. Unpainted ground of a map with heights is high. */
+export function heightAt(scene: { map: { width: number; height: number }; heights?: string | null }, p: Cell): Height | null {
+  if (!scene.heights) return null;
+  return HEIGHT_OF[scene.heights[heightSquare(scene.map, p)]!] ?? 'high';
+}
+
+/** The index of the height cell a point (in feet) is in; past the edge counts as the edge. */
+export function heightSquare(map: { width: number; height: number }, p: Cell): number {
+  const { cols, rows } = heightGrid(map);
+  return Math.min(rows - 1, Math.max(0, Math.floor(p.y))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(p.x)));
+}
+
+/** One ladder: its cells, its bounds in feet, and which way it climbs. */
+export interface Ladder {
+  cells: number[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** True: it climbs east–west (high ground on one side, low on the other); false: north–south. */
+  eastWest: boolean;
+}
+
+let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: ReadonlySet<number> } | null = null;
+
+/**
+ * Ladders: every ramp (medium ground, joined side to side) that touches
+ * both high and low ground and is at most LADDER_FT wide across the way
+ * from high to low. Wider ramps, and medium ground that does not join high
+ * to low, are ordinary ground.
+ */
+export function laddersList(map: { width: number; height: number }, heights: string | null | undefined): Ladder[] {
+  if (!heights) return [];
+  if (ladderMemo && ladderMemo.key === heights && ladderMemo.w === map.width && ladderMemo.h === map.height) return ladderMemo.list;
   const { cols, rows } = heightGrid(map);
   const med = HEIGHT_CODE.medium;
   const seen = new Uint8Array(cols * rows);
-  const out = new Set<number>();
+  const list: Ladder[] = [];
   for (let start = 0; start < cols * rows; start++) {
     if (seen[start] || heights[start] !== med) continue;
-    /* One ramp: its squares, and the high and low squares beside it. */
+    /* One ramp: its cells, and the high and low cells beside it. */
     const ramp: number[] = [];
-    const high: number[] = [];
-    const low: number[] = [];
+    let hx = 0,
+      hy = 0,
+      hn = 0,
+      lx = 0,
+      ly = 0,
+      ln = 0;
+    let x0 = cols,
+      y0 = rows,
+      x1 = -1,
+      y1 = -1;
     const todo = [start];
     seen[start] = 1;
     while (todo.length) {
@@ -89,6 +123,7 @@ export function laddersOf(map: { width: number; height: number }, heights: strin
       ramp.push(i);
       const x = i % cols;
       const y = (i - x) / cols;
+      ((x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y)));
       for (const [nx, ny] of [
         [x - 1, y],
         [x + 1, y],
@@ -100,20 +135,25 @@ export function laddersOf(map: { width: number; height: number }, heights: strin
         const code = heights[n];
         if (code === med) {
           if (!seen[n]) ((seen[n] = 1), todo.push(n));
-        } else (code === HEIGHT_CODE.high ? high : low).push(n);
+        } else if (code === HEIGHT_CODE.high) ((hx += nx), (hy += ny), hn++);
+        else ((lx += nx), (ly += ny), ln++);
       }
     }
-    if (!high.length || !low.length) continue;
+    if (!hn || !ln) continue;
     /* The way from high to low: across rows (north–south) or across columns (east–west). */
-    const mean = (xs: number[], f: (i: number) => number) => xs.reduce((a, i) => a + f(i), 0) / xs.length;
-    const col = (i: number) => i % cols;
-    const row = (i: number) => Math.floor(i / cols);
-    const northSouth = Math.abs(mean(high, row) - mean(low, row)) >= Math.abs(mean(high, col) - mean(low, col));
-    const across = new Set(ramp.map(northSouth ? col : row));
-    if (across.size === 1) for (const i of ramp) out.add(i);
+    const northSouth = Math.abs(hy / hn - ly / ln) >= Math.abs(hx / hn - lx / ln);
+    const across = northSouth ? x1 - x0 + 1 : y1 - y0 + 1;
+    if (across <= LADDER_FT) list.push({ cells: ramp, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, eastWest: !northSouth });
   }
-  ladderMemo = { key: heights, w: map.width, h: map.height, set: out };
-  return out;
+  ladderMemo = { key: heights, w: map.width, h: map.height, list, set: new Set(list.flatMap((l) => l.cells)) };
+  return list;
+}
+
+/** The cells of every ladder (see laddersList). */
+export function laddersOf(map: { width: number; height: number }, heights: string | null | undefined): ReadonlySet<number> {
+  if (!heights) return new Set();
+  laddersList(map, heights);
+  return ladderMemo!.set;
 }
 
 /** Is the point (in feet) on a ladder? */

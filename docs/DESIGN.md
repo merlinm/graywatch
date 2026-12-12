@@ -750,14 +750,19 @@ Settled with the project owner (2026-12-11); colours come later.
 - **Names are numbered by the engine.** A second Goblin on a scene is
   "Goblin #2"; numbers go on from the highest ever used on that scene
   (`nameCounts`), so a number never means two creatures in the log.
-- **Heights.** The GM paints ground height on the scene's 5 ft squares
-  with the height tool (`scene.height`; `scene.flatten` makes it flat
-  again): high, ramp (medium) or low. A scene never painted is flat. On a
-  painted one, unpainted squares are high. Seen from above, lower ground
+- **Heights.** The GM paints ground height foot by foot, like the
+  terrain, with the height tool (`scene.height`, a rectangle of 1 ft
+  cells; `scene.flatten` makes it flat again): high, ramp (medium) or
+  low. The tool's brush paints whole 5 ft squares or, switched to 1 ft,
+  single feet, for edges off the grid. A scene never painted is flat. On a
+  painted one, unpainted ground is high. Scenes and events from before
+  heights went to 1 ft counted in 5 ft squares: events without `ft` are
+  read that way, and migration 008 spread stored snapshots to feet
+  (`upgradeHeights` does the same in the engine). Seen from above, lower ground
   draws tokens smaller: full size on high, 90% on a ramp, 80% on low.
   Ramps are ordinary movement, except a **ladder**: a ramp that joins high
-  and low ground and is one square (5 ft) wide across the way from one to
-  the other (`laddersOf`). Climbing a ladder costs double (10 ft per 5 ft,
+  and low ground and is no more than 5 ft wide across the way from one
+  to the other (`laddersOf`). Climbing a ladder costs double (10 ft per 5 ft,
   stacking with difficult terrain), and a creature may not end its turn
   on one; the GM may end it anyway. Heights show by contour, not colour:
   a ledge (high beside low) is a hard line with hachures falling to the

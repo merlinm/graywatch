@@ -7,7 +7,6 @@ import {
   doorsOf,
   effectiveSpeed,
   fits,
-  HEIGHT_SQUARE,
   heightGrid,
   isAlive,
   isHostile,
@@ -1417,10 +1416,10 @@ const HANDLERS: Handlers = {
     if (!isCell(i.from) || !isCell(i.to)) fail('invalid', 'from and to need integer x and y');
     if (!['low', 'medium', 'high'].includes(i.level)) fail('invalid', 'level is low, medium or high');
     const { cols, rows } = heightGrid(c.w.scene.map);
-    const sq = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v / HEIGHT_SQUARE)));
-    const [x0, x1] = [sq(i.from.x, cols), sq(i.to.x, cols)].sort((a, b) => a - b) as [number, number];
-    const [y0, y1] = [sq(i.from.y, rows), sq(i.to.y, rows)].sort((a, b) => a - b) as [number, number];
-    scene(c, { type: 'scene.heightPainted', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, level: i.level });
+    const at = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v)));
+    const [x0, x1] = [at(i.from.x, cols), at(i.to.x, cols)].sort((a, b) => a - b) as [number, number];
+    const [y0, y1] = [at(i.from.y, rows), at(i.to.y, rows)].sort((a, b) => a - b) as [number, number];
+    scene(c, { type: 'scene.heightPainted', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, level: i.level, ft: 1 });
   },
 
   'scene.flatten'(c) {

@@ -168,7 +168,7 @@ export function MapView({
                 <li>
                   <i className="legend-ladder" />
                   <span>
-                    <b>Ladder</b> a ramp 5 ft wide: double cost to climb; no ending a turn on it
+                    <b>Ladder</b> a ramp no more than 5 ft wide: double cost to climb; no ending a turn on it
                   </span>
                 </li>
               )}

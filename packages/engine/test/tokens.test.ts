@@ -1,7 +1,19 @@
 /* Tokens on the map: placing from a stat block, names numbered, pictures. */
 
 import { describe, expect, it } from 'vitest';
-import { boardOf, doorOpen, doorsOf, heightAt, laddersOf, monster, monsterInit, replayScene, type SceneIntent, type SceneLogEvent } from '../src';
+import {
+  boardOf,
+  doorOpen,
+  doorsOf,
+  heightAt,
+  laddersOf,
+  upgradeHeights,
+  monster,
+  monsterInit,
+  replayScene,
+  type SceneIntent,
+  type SceneLogEvent,
+} from '../src';
 import { ev, player, sq, Table } from './helpers';
 
 const { id: _id, ...goblin } = monsterInit(monster('goblin')!, { id: 'x' });
@@ -65,14 +77,22 @@ describe('map picture', () => {
   });
 });
 
+/* The corners of squares x0..x1 by y0..y1, for scene.height; and their cells on a 50 ft wide map. */
+const box = (x0: number, y0: number, x1: number, y1: number) => ({ from: { x: x0 * 5, y: y0 * 5 }, to: { x: x1 * 5 + 4, y: y1 * 5 + 4 } });
+const cellsOf = (x0: number, y0: number, x1: number, y1: number) => {
+  const out: number[] = [];
+  for (let y = y0 * 5; y < (y1 + 1) * 5; y++) for (let x = x0 * 5; x < (x1 + 1) * 5; x++) out.push(y * 50 + x);
+  return out;
+};
+
 describe('heights', () => {
   it('make a ramp one square wide from high to low a ladder: double cost to climb, and no place to end a turn', () => {
     const t = new Table();
     const ana = player('ana');
     t.hero('ana', 3, 1);
-    t.do({ type: 'scene.height', from: sq(5, 0), to: sq(9, 5), level: 'low' });
-    t.do({ type: 'scene.height', from: sq(4, 1), to: sq(4, 1), level: 'medium' });
-    expect([...laddersOf(t.w.map!, t.w.scene.heights)]).toEqual([1 * 10 + 4]);
+    t.do({ type: 'scene.height', ...box(5, 0, 9, 5), level: 'low' });
+    t.do({ type: 'scene.height', ...box(4, 1, 4, 1), level: 'medium' });
+    expect([...laddersOf(t.w.map!, t.w.scene.heights)].sort((a, b) => a - b)).toEqual(cellsOf(4, 1, 4, 1));
     t.start([10]);
     /* 5 ft to the middle of the ladder square, 3 of them on it. */
     expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 22, y: 7 }] }, [], ana), 'moved')).toMatchObject({ costFt: 8 });
@@ -80,23 +100,28 @@ describe('heights', () => {
     expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [sq(5, 1)] }, [], ana), 'moved')).toMatchObject({ costFt: 7 });
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
     /* Three squares wide, it is a ramp: ordinary ground. */
-    t.do({ type: 'scene.height', from: sq(4, 0), to: sq(4, 3), level: 'medium' });
+    t.do({ type: 'scene.height', ...box(4, 0, 4, 3), level: 'medium' });
     expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(0);
   });
 
-  it('are painted by the GM on 5 ft squares; a map with none is flat', () => {
+  it('are painted by the GM foot by foot; a map with none is flat', () => {
     const t = new Table();
     expect(heightAt(t.w.scene, { x: 7, y: 7 })).toBeNull();
     expect(t.refuse({ type: 'scene.flatten' })).toBe('invalid');
     expect(t.refuse({ type: 'scene.height', from: { x: 0, y: 0 }, to: { x: 9, y: 4 }, level: 'high' }, player('u-1'))).toBe('forbidden');
     expect(t.refuse({ type: 'scene.height', from: { x: 0, y: 0 }, to: { x: 9, y: 4 }, level: 'deep' as never })).toBe('invalid');
-    /* Corners in either order; each covers the square it falls in. */
+    /* Corners in either order, both inside; one foot at a time if need be. */
     t.do({ type: 'scene.height', from: { x: 9, y: 4 }, to: { x: 0, y: 0 }, level: 'high' });
-    t.do({ type: 'scene.height', from: { x: 12, y: 12 }, to: { x: 12, y: 12 }, level: 'low' });
+    t.do({ type: 'scene.height', from: { x: 12, y: 12 }, to: { x: 14, y: 13 }, level: 'low' });
+    t.do({ type: 'scene.height', from: { x: 13, y: 13 }, to: { x: 13, y: 13 }, level: 'medium' });
     expect(heightAt(t.w.scene, { x: 2, y: 2 })).toBe('high');
-    expect(heightAt(t.w.scene, { x: 7, y: 3 })).toBe('high');
-    expect(heightAt(t.w.scene, { x: 12, y: 2 })).toBe('high'); /* unpainted squares are high */
-    expect(heightAt(t.w.scene, { x: 10, y: 14 })).toBe('low');
+    expect(heightAt(t.w.scene, { x: 12, y: 2 })).toBe('high'); /* unpainted ground is high */
+    expect(heightAt(t.w.scene, { x: 12, y: 12 })).toBe('low');
+    expect(heightAt(t.w.scene, { x: 14.9, y: 12.5 })).toBe('low');
+    expect(heightAt(t.w.scene, { x: 15, y: 12 })).toBe('high');
+    expect(heightAt(t.w.scene, { x: 11, y: 12 })).toBe('high');
+    expect(heightAt(t.w.scene, { x: 13, y: 13 })).toBe('medium');
+    expect(heightAt(t.w.scene, { x: 13, y: 14 })).toBe('high');
     /* Past the edge counts as the edge square. */
     expect(heightAt(t.w.scene, { x: -3, y: -3 })).toBe('high');
     expect(
@@ -107,6 +132,34 @@ describe('heights', () => {
     ).toEqual(t.w.scene);
     t.do({ type: 'scene.flatten' });
     expect(heightAt(t.w.scene, { x: 2, y: 2 })).toBeNull();
+  });
+});
+
+describe('heights from before 1 ft', () => {
+  it('replays 5 ft square events and spreads a 5 ft square snapshot to feet', () => {
+    const map = { width: 12, height: 7 };
+    /* 3 by 2 squares: the last column and row are part squares. */
+    expect(upgradeHeights(map, '012' + '210')).toBe('000001111122'.repeat(5) + '222221111100'.repeat(2));
+    expect(upgradeHeights(map, '2'.repeat(84))).toBe('2'.repeat(84));
+    expect(upgradeHeights(map, null)).toBeNull();
+    const old = { type: 'scene.heightPainted', x: 1, y: 0, w: 1, h: 1, level: 'low' } as SceneLogEvent;
+    const t = new Table();
+    const s = replayScene(t.w.scene.id, [...t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent), old]);
+    expect(heightAt(s, { x: 5, y: 0 })).toBe('low');
+    expect(heightAt(s, { x: 9, y: 4 })).toBe('low');
+    expect(heightAt(s, { x: 10, y: 4 })).toBe('high');
+    expect(heightAt(s, { x: 4, y: 0 })).toBe('high');
+  });
+
+  it('a ladder is a ramp at most 5 ft wide across the way up', () => {
+    const t = new Table();
+    t.do({ type: 'scene.height', ...box(5, 0, 9, 5), level: 'low' });
+    /* 3 ft deep between high (west) and low (east), 5 ft across: a ladder. */
+    t.do({ type: 'scene.height', from: { x: 22, y: 5 }, to: { x: 24, y: 9 }, level: 'medium' });
+    expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(15);
+    /* 6 ft across: a ramp. */
+    t.do({ type: 'scene.height', from: { x: 22, y: 5 }, to: { x: 24, y: 10 }, level: 'medium' });
+    expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(0);
   });
 });
 

@@ -10,10 +10,9 @@ import {
   doorsOf,
   HEIGHT_CODE,
   HEIGHT_SCALE,
-  HEIGHT_SQUARE,
   heightAt,
   heightGrid,
-  laddersOf,
+  laddersList,
   type Board as RulesBoard,
   type Cell,
   type Creature,
@@ -99,12 +98,14 @@ export interface BoardProps {
   onDoor?(door: string, open: boolean): void;
   /** Draw the door icons (the viewer can hide them over the map's picture). */
   showDoors?: boolean;
-  /** The scene's heights by 5 ft square (SceneState.heights); null: a flat map. */
+  /** The scene's heights by 1 ft cell (SceneState.heights); null: a flat map. */
   heights: string | null;
   /** Show where the heights are (shading and edges). */
   showHeights: boolean;
   /** The height the height tool paints. */
   paintLevel: Height;
+  /** The height brush: whole 5 ft squares, or single feet. */
+  paintFt: 1 | 5;
   /** The height tool let go: paint from one corner to the other. */
   onPaintHeight?(from: Cell, to: Cell): void;
   /** Right click: what is under the pointer, and where on screen. */
@@ -256,59 +257,69 @@ export function Board(props: BoardProps) {
     const hs = props.heights;
     if (!hs || !props.showHeights) return;
     const { cols, rows } = heightGrid(map);
-    const S = HEIGHT_SQUARE * PX;
+    const S = PX;
     const rank = (code: string | undefined) => (code === HEIGHT_CODE.high ? 2 : code === HEIGHT_CODE.low ? 0 : 1);
     const ledges = new Path2D();
     const ticks = new Path2D();
     const slopes = new Path2D();
-    const T = S * 0.16;
-    /* The edge from (x0,y0) to (x1,y1); (nx,ny) points to the lower side. */
+    const T = 8;
+    /* An edge from (x0,y0) to (x1,y1); (nx,ny) points to the lower side; hachures about every 12 px. */
     const edge = (x0: number, y0: number, x1: number, y1: number, nx: number, ny: number, ledge: boolean) => {
       const path = ledge ? ledges : slopes;
       (path.moveTo(x0, y0), path.lineTo(x1, y1));
       if (!ledge) return;
-      for (let k = 1; k < 4; k++) {
-        const tx = x0 + ((x1 - x0) * k) / 4;
-        const ty = y0 + ((y1 - y0) * k) / 4;
+      const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 12.5));
+      for (let k = 0; k < n; k++) {
+        const tx = x0 + ((x1 - x0) * (k + 0.5)) / n;
+        const ty = y0 + ((y1 - y0) * (k + 0.5)) / n;
         (ticks.moveTo(tx, ty), ticks.lineTo(tx + nx * T, ty + ny * T));
       }
     };
-    for (let y = 0; y < rows; y++)
-      for (let x = 0; x < cols; x++) {
-        const here = rank(hs[y * cols + x]);
-        if (x + 1 < cols) {
-          const d = here - rank(hs[y * cols + x + 1]);
-          if (d) edge((x + 1) * S, y * S, (x + 1) * S, (y + 1) * S, Math.sign(d), 0, Math.abs(d) === 2);
-        }
-        if (y + 1 < rows) {
-          const d = here - rank(hs[(y + 1) * cols + x]);
-          if (d) edge(x * S, (y + 1) * S, (x + 1) * S, (y + 1) * S, 0, Math.sign(d), Math.abs(d) === 2);
-        }
+    /* Edges between neighbouring cells, joined into runs where the step stays the same. */
+    for (let x = 0; x + 1 < cols; x++) {
+      let run = 0;
+      let from = 0;
+      for (let y = 0; y <= rows; y++) {
+        const d = y < rows ? rank(hs[y * cols + x]) - rank(hs[y * cols + x + 1]) : 0;
+        if (d === run) continue;
+        if (run) edge((x + 1) * S, from * S, (x + 1) * S, y * S, Math.sign(run), 0, Math.abs(run) === 2);
+        ((run = d), (from = y));
       }
+    }
+    for (let y = 0; y + 1 < rows; y++) {
+      let run = 0;
+      let from = 0;
+      for (let x = 0; x <= cols; x++) {
+        const d = x < cols ? rank(hs[y * cols + x]) - rank(hs[(y + 1) * cols + x]) : 0;
+        if (d === run) continue;
+        if (run) edge(from * S, (y + 1) * S, x * S, (y + 1) * S, 0, Math.sign(run), Math.abs(run) === 2);
+        ((run = d), (from = x));
+      }
+    }
     g.lineCap = 'round';
     g.strokeStyle = 'rgba(40, 25, 10, 0.9)';
     g.lineWidth = 3;
     g.stroke(ledges);
     g.lineWidth = 1.5;
     g.stroke(ticks);
-    g.setLineDash([S * 0.12, S * 0.1]);
+    g.setLineDash([6, 5]);
     g.strokeStyle = 'rgba(40, 25, 10, 0.7)';
     g.stroke(slopes);
     g.setLineDash([]);
-    /* Ladders: rails and rungs, the rungs across the way up. */
+    /* Ladders: two rails the way up, rungs across them every foot. */
     g.strokeStyle = 'rgba(92, 58, 24, 0.95)';
     g.lineWidth = 2;
-    for (const i of laddersOf(map, hs)) {
-      const x = i % cols;
-      const y = (i - x) / cols;
-      const side = (dx: number) => (x + dx >= 0 && x + dx < cols ? hs[y * cols + x + dx] : undefined);
-      const eastWest = side(-1) !== side(1) && side(-1) !== HEIGHT_CODE.medium && side(1) !== HEIGHT_CODE.medium;
+    for (const l of laddersList(map, hs)) {
       g.save();
-      g.translate((x + 0.5) * S, (y + 0.5) * S);
-      if (eastWest) g.rotate(Math.PI / 2);
+      /* Draw as if it climbs north–south: x across, y the way up. */
+      if (l.eastWest) g.transform(0, 1, 1, 0, l.x * S, l.y * S);
+      else g.translate(l.x * S, l.y * S);
+      const across = (l.eastWest ? l.h : l.w) * S;
+      const along = (l.eastWest ? l.w : l.h) * S;
+      const inset = across * 0.2;
       g.beginPath();
-      (g.moveTo(-S * 0.3, -S / 2), g.lineTo(-S * 0.3, S / 2), g.moveTo(S * 0.3, -S / 2), g.lineTo(S * 0.3, S / 2));
-      for (let k = 1; k < 5; k++) (g.moveTo(-S * 0.3, -S / 2 + (k * S) / 5), g.lineTo(S * 0.3, -S / 2 + (k * S) / 5));
+      (g.moveTo(inset, 0), g.lineTo(inset, along), g.moveTo(across - inset, 0), g.lineTo(across - inset, along));
+      for (let k = S; k < along; k += S) (g.moveTo(inset, k), g.lineTo(across - inset, k));
       g.stroke();
       g.restore();
     }
@@ -416,7 +427,10 @@ export function Board(props: BoardProps) {
     const g = gesture.current;
     gesture.current = null;
     if (g?.kind === 'paint') {
-      if (paint) props.onPaintHeight?.(paint.from, feet(e));
+      if (paint) {
+        const b = paintBox(paint.from, feet(e));
+        props.onPaintHeight?.(b.from, b.to);
+      }
       setPaint(null);
       return;
     }
@@ -507,16 +521,19 @@ export function Board(props: BoardProps) {
       : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height'
         ? 'crosshair'
         : 'default';
-  /* The squares the height tool would paint, in px. */
+  /* The feet the height tool would paint, corner to corner: with the 5 ft brush, whole squares. */
+  const paintBox = (from: Cell, to: Cell) => {
+    const k = props.paintFt;
+    const at = (v: number, n: number, end: boolean) => Math.min(n - 1, Math.max(0, Math.floor(Math.floor(v) / k) * k + (end ? k - 1 : 0)));
+    const [ax, bx] = [from.x, to.x].sort((a, b) => a - b) as [number, number];
+    const [ay, by] = [from.y, to.y].sort((a, b) => a - b) as [number, number];
+    return { from: { x: at(ax, map.width, false), y: at(ay, map.height, false) }, to: { x: at(bx, map.width, true), y: at(by, map.height, true) } };
+  };
   const paintRect =
     paint &&
     (() => {
-      const S = HEIGHT_SQUARE * PX;
-      const { cols, rows } = heightGrid(map);
-      const sq = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v / HEIGHT_SQUARE)));
-      const [x0, x1] = [sq(paint.from.x, cols), sq(paint.to.x, cols)].sort((a, b) => a - b) as [number, number];
-      const [y0, y1] = [sq(paint.from.y, rows), sq(paint.to.y, rows)].sort((a, b) => a - b) as [number, number];
-      return { x: x0 * S, y: y0 * S, w: (x1 - x0 + 1) * S, h: (y1 - y0 + 1) * S };
+      const b = paintBox(paint.from, paint.to);
+      return { x: b.from.x * PX, y: b.from.y * PX, w: (b.to.x - b.from.x + 1) * PX, h: (b.to.y - b.from.y + 1) * PX };
     })();
   const dist = ruler ? Math.round(Math.hypot(ruler.to.x - ruler.from.x, ruler.to.y - ruler.from.y)) : 0;
   const now = Date.now();

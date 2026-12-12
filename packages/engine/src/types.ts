@@ -473,8 +473,8 @@ export interface SceneState {
   /** The picture under the map (`c<n>`, a campaign picture, or `builtin/<file>`), stretched over its whole extent. None: terrain only. */
   background?: string | null;
   /**
-   * Ground height by 5 ft square, row-major over the map's squares (see
-   * heightAt): '0' low, '1' medium, '2' high. Missing or null: the map is
+   * Ground height by 1 ft cell, row-major like the terrain (see heightAt);
+   * scenes from before kept it by 5 ft square (see upgradeHeights): '0' low, '1' medium, '2' high. Missing or null: the map is
    * flat and has no heights; squares the GM has not painted are high.
    * Lower ground draws tokens smaller (as seen from above). Medium is a
    * ramp between high and low: ordinary movement, except a ladder (see
@@ -741,7 +741,11 @@ export type SceneEvent =
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
   /** Squares (not feet): x, y of the top-left one, and how many across and down. */
-  | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height }
+  /*
+   * A rectangle of cells painted one height, in cells of `ft` feet: 1 now;
+   * missing in events from before, which counted in 5 ft squares.
+   */
+  | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height; ft?: 1 }
   | { type: 'scene.flattened' }
   | { type: 'scene.doorSet'; door: string; open: boolean }
   | { type: 'token.placed'; token: Token; monster: Monster | null }

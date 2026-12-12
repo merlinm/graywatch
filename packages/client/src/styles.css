@@ -3381,6 +3381,21 @@ button.portrait:focus-visible .portrait-edit {
 .height-palette .muted {
   font-size: 11px;
 }
+.height-palette .height-brush {
+  display: flex;
+  margin-left: 6px;
+}
+.height-palette .height-brush button:not(.link) {
+  border-radius: 0;
+  padding: 4px 7px;
+}
+.height-palette .height-brush button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.height-palette .height-brush button:last-child {
+  border-radius: 0 5px 5px 0;
+  border-left: none;
+}
 .height-swatch {
   flex: none;
   border-radius: 50%;
