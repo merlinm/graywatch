@@ -88,7 +88,7 @@ const cellsOf = (x0: number, y0: number, x1: number, y1: number) => {
 };
 
 describe('heights', () => {
-  it('make a ramp one square wide from high to low a ladder: double cost to climb, and no place to end a turn', () => {
+  it('make a ramp 5 ft wide from high to low a ladder: 10 ft extra to get onto it, and a fine place to end a turn', () => {
     const t = new Table();
     const ana = player('ana');
     t.hero('ana', 3, 1);
@@ -96,11 +96,15 @@ describe('heights', () => {
     t.do({ type: 'scene.height', ...box(4, 1, 4, 1), level: 'medium' });
     expect([...laddersOf(t.w.map!, t.w.scene.heights)].sort((a, b) => a - b)).toEqual(cellsOf(4, 1, 4, 1));
     t.start([10]);
-    /* 5 ft to the middle of the ladder square, 3 of them on it. */
-    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 22, y: 7 }] }, [], ana), 'moved')).toMatchObject({ costFt: 8 });
-    expect(() => t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana)).toThrow(/on a ladder/);
-    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [sq(5, 1)] }, [], ana), 'moved')).toMatchObject({ costFt: 7 });
+    /* 5 ft onto the middle of the ladder square, plus 10 for getting onto it. */
+    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 22, y: 7 }] }, [], ana), 'moved')).toMatchObject({ costFt: 15 });
+    /* On it, the creature is at either height: it may stay there. */
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    /* Getting off costs nothing extra. */
+    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [sq(5, 1)] }, [], ana), 'moved')).toMatchObject({ costFt: 5 });
+    /* Back on, from below: 10 ft again. */
+    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 22, y: 7 }] }, [], ana), 'moved')).toMatchObject({ costFt: 15 });
     /* Three squares wide, it is a ramp: ordinary ground. */
     t.do({ type: 'scene.height', ...box(4, 0, 4, 3), level: 'medium' });
     expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(0);

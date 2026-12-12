@@ -13,7 +13,6 @@ import {
   isIncapacitated,
   movementBudget,
   occupantsAt,
-  onLadder,
   validateMap,
   withinFt,
 } from './grid';
@@ -1736,8 +1735,6 @@ const HANDLERS: Handlers = {
 
   'turn.end'(c, i) {
     const who = acting(c, i.creatureId);
-    /* Nobody waits out a turn halfway up a ladder; the GM may end one there all the same. */
-    if (c.actor.role !== 'gm' && onLadder(board(c), who.pos)) fail('invalid', `${who.name} is on a ladder: climb to high or low ground before ending the turn`);
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...who.effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });

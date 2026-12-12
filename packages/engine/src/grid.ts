@@ -369,8 +369,12 @@ export function samples(a: Cell, b: Cell): Cell[] {
   return out;
 }
 
-/** Extra cost per foot at a point: difficult terrain, and climbing a ladder (they stack). */
-const extraAt = (board: Board, p: Cell): number => (difficultAt(board.map, p) ? 1 : 0) + (onLadder(board, p) ? 1 : 0);
+/** Extra cost per foot at a point: difficult terrain. */
+const extraAt = (board: Board, p: Cell): number => (difficultAt(board.map, p) ? 1 : 0);
+
+/** The flat cost, in feet, of getting onto a ladder: paid each time a step goes from off it to on it. */
+export const LADDER_PENALTY_FT = 10;
+const ladderStep = (board: Board, a: Cell, b: Cell): number => (onLadder(board, b) && !onLadder(board, a) ? LADDER_PENALTY_FT : 0);
 
 /** Difficult terrain under the creature's centre (the four cells around the point). */
 function difficultAt(map: GridMap, p: Cell): boolean {
@@ -435,8 +439,9 @@ const isPoint = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x
 
 /**
  * Validates a path and prices it: the length of each straight segment, each
- * foot costing one more for difficult terrain, one more on a ladder and one
- * more for crawling (stacking). Throws RuleError. The total is rounded up to the foot.
+ * foot costing one more for difficult terrain and one more for crawling
+ * (stacking), plus LADDER_PENALTY_FT each time it gets onto a ladder.
+ * Throws RuleError. The total is rounded up to the foot.
  */
 export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOptions = {}): PathCheck {
   if (!Array.isArray(path) || path.length === 0) throw new RuleError('invalid', 'path is empty');
@@ -464,18 +469,21 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
     if (length > 1000) throw new RuleError('invalid', 'path is too long');
     let prev = from;
     let mults = 0;
+    let flat = 0;
     for (let k = 0; k < pts.length; k++) {
       const p = pts[k]!;
       const blocked = blockedAt(board, c, p);
       if (blocked) throw blocked;
       if (ledgeBetween(board, prev, p)) throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: high and low ground join only by a ramp`);
       mults += 1 + extraAt(board, p) + crawl;
+      const climb = ladderStep(board, prev, p);
+      flat += climb;
       const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);
       for (const id of leaves) provoked.add(id);
       if (leaves.length && !firstLeave) {
         const travelled = [...path.slice(0, w).map((q) => ({ x: q.x, y: q.y }))];
         if (k > 0) travelled.push({ x: prev.x, y: prev.y });
-        const partial = total + (segLen * (mults - (1 + extraAt(board, p) + crawl))) / pts.length;
+        const partial = total + flat - climb + (segLen * (mults - (1 + extraAt(board, p) + crawl))) / pts.length;
         firstLeave = {
           leaves,
           travelled,
@@ -485,7 +493,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
       }
       prev = p;
     }
-    total += (segLen * mults) / pts.length;
+    total += (segLen * mults) / pts.length + flat;
     from = to;
   }
   const blocker = occupantsAt(board, from, c.sizeFt, c.id, c.side)[0];
@@ -589,7 +597,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !passable(nx, ny)) continue;
         if (ledgeBetween(board, { x, y }, { x: nx, y: ny })) continue;
-        const step = (dx && dy ? Math.SQRT2 : 1) * (1 + extraAt(board, { x: nx, y: ny }) + crawl);
+        const step = (dx && dy ? Math.SQRT2 : 1) * (1 + extraAt(board, { x: nx, y: ny }) + crawl) + ladderStep(board, { x, y }, { x: nx, y: ny });
         const nk = key(nx, ny);
         const nd = d + step;
         if (nd < (dist.get(nk) ?? Infinity)) {

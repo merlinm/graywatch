@@ -765,9 +765,10 @@ Settled with the project owner (2026-12-11); colours come later.
   (the ground under a creature's centre decides which side it is on).
   Ramps are ordinary movement, except a **ladder**: a ramp that joins high
   and low ground and is no more than 5 ft wide across the way from one
-  to the other (`laddersOf`). Climbing a ladder costs double (10 ft per 5 ft,
-  stacking with difficult terrain), and a creature may not end its turn
-  on one; the GM may end it anyway. Heights show by contour, not colour:
+  to the other (`laddersOf`). Getting onto a ladder costs a flat 10 ft
+  extra (`LADDER_PENALTY_FT`), paid each time a step goes from off it to
+  on it; moving along it and getting off cost nothing more. On a ladder a
+  creature is at either height, high or low, so it may end its turn there. Heights show by contour, not colour:
   a ledge (high beside low) is a hard line with hachures falling to the
   low side, a ramp's edge is dashed, a ladder is drawn as rungs; in the
   terrain and overlay views and while painting.
