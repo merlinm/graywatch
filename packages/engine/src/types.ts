@@ -91,6 +91,8 @@ export interface Attack {
   rangeFt?: [number, number];
   damage: DamagePart[];
   onHit?: SaveRider;
+  /** Lowest natural d20 that is a critical hit (default 20). */
+  critOn?: number;
 }
 
 export type Side = 'party' | 'foe' | 'neutral';

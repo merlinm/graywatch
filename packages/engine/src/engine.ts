@@ -465,7 +465,8 @@ function resolveAttack(c: Ctx, attackerId: string, targetId: string, attackId: s
   const roll = rollD20(c.rng, ctx.mode);
   const bonusDice = rollBonusDice(c, view(c, attackerId).attackDice);
   const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
-  let outcome: 'hit' | 'crit' | 'miss' = roll.natural === 20 ? 'crit' : roll.natural === 1 ? 'miss' : total >= t.ac ? 'hit' : 'miss';
+  let outcome: 'hit' | 'crit' | 'miss' =
+    roll.natural >= Math.max(2, ctx.attack.critOn ?? 20) ? 'crit' : roll.natural === 1 ? 'miss' : total >= t.ac ? 'hit' : 'miss';
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
   scene(c, {
     type: 'attack.rolled',

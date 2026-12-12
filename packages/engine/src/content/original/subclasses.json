@@ -1,0 +1,1565 @@
+{
+  "srd51:class:barbarian": [
+    {
+      "id": "stormborn",
+      "label": "Path of the Stormborn",
+      "summary": "Your fury is a thunderhead: blows that boom, a hide that shrugs off lightning.",
+      "levels": {
+        "3": {
+          "grants": {
+            "resist": ["lightning", "thunder"],
+            "features": [
+              {
+                "id": "thunderhead",
+                "name": "Thunderhead",
+                "summary": "Your melee weapon attacks crack like thunder: 1d4 extra thunder damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d4", "type": "thunder"}}}
+              },
+              {"id": "storm-hide", "name": "Storm Hide", "summary": "You have resistance to lightning and thunder damage.", "automated": true}
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "gale-runner",
+                "name": "Gale Runner",
+                "summary": "The wind is at your back: +10 ft speed while not in heavy armor.",
+                "automated": true,
+                "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+              },
+              {
+                "id": "thunderhead",
+                "name": "Thunderhead",
+                "summary": "Your melee weapon attacks crack like thunder: 1d6 extra thunder damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d6", "type": "thunder"}}}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "thunderhead",
+                "name": "Thunderhead",
+                "summary": "Your melee weapon attacks crack like thunder: 1d8 extra thunder damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d8", "type": "thunder"}}}
+              },
+              {
+                "id": "lightning-rod",
+                "name": "Lightning Rod",
+                "summary": "Once per short rest, when a creature within 5 ft hits you, your reaction calls down 2d8 lightning on it.",
+                "automated": false,
+                "uses": {"max": 1, "per": "short"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "siegebreaker",
+      "label": "Path of the Siegebreaker",
+      "summary": "You fight with the long, heavy weapons that broke castle gates, and you do not fall easily.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "long-haft",
+                "name": "Long Haft",
+                "summary": "With a two-handed melee weapon you reach 5 ft further.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["two-handed"], "reachFt": 5}}
+              },
+              {
+                "id": "gate-breaker",
+                "name": "Gate-Breaker",
+                "summary": "Heavy weapons land with the weight of a ram: +2 damage with heavy melee weapons.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["heavy"], "damage": 2}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "hpPerLevel": 1,
+            "features": [{"id": "iron-frame", "name": "Iron Frame", "summary": "Your hit point maximum rises by 1 for each of your levels.", "automated": true}]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "earthshaker",
+                "name": "Earthshaker",
+                "summary": "Your heavy weapon attacks score a critical hit on a 19 or 20.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["heavy"], "critOn": 19}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "sunforged",
+      "label": "Path of the Sunforged",
+      "summary": "Sworn at a dawn shrine, you rage with the heat of noon and stand in fire unburnt.",
+      "levels": {
+        "3": {
+          "grants": {
+            "resist": ["fire"],
+            "features": [
+              {
+                "id": "noonday-blows",
+                "name": "Noonday Blows",
+                "summary": "Your melee weapon attacks burn with sunlight: 1d4 extra radiant damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d4", "type": "radiant"}}}
+              },
+              {"id": "sunhide", "name": "Sunhide", "summary": "You have resistance to fire damage.", "automated": true}
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "resist": ["radiant"],
+            "features": [
+              {
+                "id": "dawn-vigil",
+                "name": "Dawn Vigil",
+                "summary": "You are first awake and first to act: add your Wisdom modifier to initiative. You also resist radiant damage.",
+                "automated": true,
+                "data": {"initiative": "wis"}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "noonday-blows",
+                "name": "Noonday Blows",
+                "summary": "Your melee weapon attacks burn with sunlight: 1d8 extra radiant damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d8", "type": "radiant"}}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:bard": [
+    {
+      "id": "masks",
+      "label": "College of Masks",
+      "summary": "Players of the masked theatre, who wear a dozen faces and frighten kings with a line.",
+      "levels": {
+        "3": {
+          "grants": {
+            "tools": ["disguise-kit"],
+            "spells": ["original:spell:stage-fright", "srd51:spell:disguise-self"],
+            "features": [
+              {
+                "id": "many-faces",
+                "name": "Many Faces",
+                "summary": "You gain proficiency in Deception and the disguise kit, and always know Stage Fright and Disguise Self.",
+                "automated": true
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Deception (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["deception", "persuasion", "performance", "insight"]
+            }
+          ]
+        },
+        "6": {
+          "grants": {
+            "spells": ["srd51:spell:hideous-laughter", "srd51:spell:blindness-deafness"],
+            "features": [
+              {
+                "id": "spotlight",
+                "name": "Spotlight",
+                "summary": "All eyes turn to you: add your Charisma modifier to initiative. You always know Hideous Laughter and Blindness/Deafness.",
+                "automated": true,
+                "data": {"initiative": "cha"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "iron-chorus",
+      "label": "College of the Iron Chorus",
+      "summary": "Forge-singers of the dwarf-holds, who beat battle hymns on shield and anvil.",
+      "levels": {
+        "3": {
+          "grants": {
+            "armorProf": ["medium", "shield"],
+            "weaponProf": ["martial"],
+            "features": [
+              {
+                "id": "anvil-hymn",
+                "name": "Anvil Hymn",
+                "summary": "You train with medium armor, shields and martial weapons, and your melee weapon attacks ring: 1d4 extra thunder damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d4", "type": "thunder"}}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "spells": ["srd51:spell:shatter"],
+            "features": [
+              {
+                "id": "extra-attack",
+                "name": "Extra Attack",
+                "summary": "You attack twice when you take the Attack action. You always know Shatter.",
+                "automated": true,
+                "data": {"attacksPerAction": 2}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "starlight",
+      "label": "College of Starlight",
+      "summary": "Astronomer-poets who read fate in the night sky and sing it down as light.",
+      "levels": {
+        "3": {
+          "grants": {
+            "spells": ["original:spell:falling-star", "srd51:spell:guiding-bolt"],
+            "features": [
+              {
+                "id": "star-chart",
+                "name": "Star Chart",
+                "summary": "You gain proficiency in Arcana and always know Falling Star and Guiding Bolt.",
+                "automated": true
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Arcana (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["arcana", "history", "religion", "investigation"]
+            }
+          ]
+        },
+        "6": {
+          "grants": {
+            "spells": ["original:spell:starward-blessing"],
+            "darkvisionFt": 60,
+            "features": [
+              {
+                "id": "night-eyes",
+                "name": "Night Eyes",
+                "summary": "You see in darkness within 60 ft, and you always know Starward Blessing.",
+                "automated": true
+              },
+              {
+                "id": "constellation-ward",
+                "name": "Constellation Ward",
+                "summary": "Faint stars circle you: +1 AC.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:cleric": [
+    {
+      "id": "tide",
+      "label": "Tide Domain",
+      "summary": "Priests of the sea, who keep the harbour lights and call the waves to heel.",
+      "levels": {
+        "1": {
+          "grants": {
+            "spells": ["original:spell:undertow", "srd51:spell:cure-wounds"],
+            "resist": ["cold"],
+            "weaponProf": ["martial"],
+            "features": [
+              {
+                "id": "sea-blessed",
+                "name": "Sea-Blessed",
+                "summary": "You resist cold, can use martial weapons (the trident is sacred to you), and always have Undertow and Cure Wounds prepared.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "cd-riptide",
+                "name": "Channel Divinity: Riptide",
+                "summary": "As an action, creatures of your choice within 30 ft make a Strength save or are pulled 15 ft toward you or pushed 15 ft away.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "3": {"grants": {"spells": ["srd51:spell:hold-person", "srd51:spell:shatter"]}},
+        "5": {"grants": {"spells": ["original:spell:maelstrom", "srd51:spell:sleet-storm"]}},
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "tidal-poise",
+                "name": "Tidal Poise",
+                "summary": "You move like water: +1 AC in any armor.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1, "when": "armored"}}
+              }
+            ]
+          }
+        },
+        "7": {"grants": {"spells": ["srd51:spell:ice-storm", "srd51:spell:control-water"]}},
+        "8": {
+          "grants": {
+            "features": [
+              {
+                "id": "crashing-wave",
+                "name": "Crashing Wave",
+                "summary": "Your weapon attacks carry the weight of the sea: 1d8 extra cold damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["simple", "martial"], "extra": {"dice": "1d8", "type": "cold"}}}
+              }
+            ]
+          }
+        },
+        "9": {"grants": {"spells": ["srd51:spell:cone-of-cold", "original:spell:pearl-tide"]}}
+      }
+    },
+    {
+      "id": "hearth",
+      "label": "Hearth Domain",
+      "summary": "Keepers of the hearth-flame, the guest-right and the home that holds against the night.",
+      "levels": {
+        "1": {
+          "grants": {
+            "armorProf": ["heavy"],
+            "spells": ["original:spell:kindled-welcome", "srd51:spell:sanctuary"],
+            "features": [
+              {
+                "id": "hearthkeeper",
+                "name": "Hearthkeeper",
+                "summary": "You train with heavy armor and always have Kindled Welcome and Sanctuary prepared.",
+                "automated": true
+              },
+              {
+                "id": "warm-hands",
+                "name": "Warm Hands",
+                "summary": "When a spell of yours restores hit points, the creature regains 2 + the spell's level more.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "cd-open-door",
+                "name": "Channel Divinity: Open Door",
+                "summary": "As an action, allies within 30 ft gain temporary hit points equal to your cleric level.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "3": {"grants": {"spells": ["srd51:spell:aid", "srd51:spell:warding-bond"]}},
+        "5": {"grants": {"spells": ["original:spell:cinder-bloom", "srd51:spell:tiny-hut"]}},
+        "6": {"grants": {"resist": ["fire"], "features": [{"id": "banked-coals", "name": "Banked Coals", "summary": "You resist fire damage.", "automated": true}]}},
+        "7": {"grants": {"spells": ["srd51:spell:guardian-of-faith", "srd51:spell:fire-shield"]}},
+        "8": {
+          "grants": {
+            "features": [
+              {
+                "id": "ember-strike",
+                "name": "Ember Strike",
+                "summary": "Your weapon attacks carry hearth-fire: 1d8 extra fire damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["simple", "martial"], "extra": {"dice": "1d8", "type": "fire"}}}
+              }
+            ]
+          }
+        },
+        "9": {"grants": {"spells": ["srd51:spell:mass-cure-wounds", "srd51:spell:hallow"]}}
+      }
+    },
+    {
+      "id": "crossroads",
+      "label": "Crossroads Domain",
+      "summary": "Servants of the god at the fork in the road: travellers, luck, and the right choice made quickly.",
+      "levels": {
+        "1": {
+          "grants": {
+            "spells": ["original:spell:wayfarers-boon", "srd51:spell:longstrider"],
+            "features": [
+              {
+                "id": "first-step",
+                "name": "First Step",
+                "summary": "Add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared.",
+                "automated": true,
+                "data": {"initiative": "wis"}
+              }
+            ]
+          }
+        },
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "cd-which-way",
+                "name": "Channel Divinity: Which Way",
+                "summary": "As a reaction when a creature you can see makes an attack roll or save, roll a d6 and add or subtract it.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "3": {"grants": {"spells": ["srd51:spell:misty-step", "srd51:spell:augury"]}},
+        "5": {"grants": {"spells": ["srd51:spell:haste", "srd51:spell:sending"]}},
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "road-legs",
+                "name": "Road Legs",
+                "summary": "+10 ft speed while not in heavy armor.",
+                "automated": true,
+                "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+              }
+            ]
+          }
+        },
+        "7": {"grants": {"spells": ["srd51:spell:dimension-door", "srd51:spell:freedom-of-movement"]}},
+        "8": {
+          "grants": {
+            "features": [
+              {
+                "id": "signpost-strike",
+                "name": "Signpost Strike",
+                "summary": "Your weapon attacks land true: 1d8 extra force damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["simple", "martial"], "extra": {"dice": "1d8", "type": "force"}}}
+              }
+            ]
+          }
+        },
+        "9": {"grants": {"spells": ["srd51:spell:teleportation-circle", "srd51:spell:commune"]}}
+      }
+    }
+  ],
+  "srd51:class:druid": [
+    {
+      "id": "ash",
+      "label": "Circle of Ash",
+      "summary": "Druids of the burn and the green after it: fire that clears, ash that feeds the seed.",
+      "levels": {
+        "2": {
+          "grants": {
+            "resist": ["fire"],
+            "spells": ["srd51:spell:burning-hands"],
+            "features": [
+              {
+                "id": "ashbark",
+                "name": "Ashbark",
+                "summary": "Your skin hardens like charred bark: without armor, AC 11 + Dexterity + Wisdom. You resist fire and always have Burning Hands prepared.",
+                "automated": true,
+                "data": {"acFormula": {"base": 11, "add": ["dex", "wis"]}}
+              }
+            ]
+          }
+        },
+        "3": {"grants": {"spells": ["original:spell:cinder-bloom", "srd51:spell:flaming-sphere"]}},
+        "5": {"grants": {"spells": ["srd51:spell:fireball", "srd51:spell:plant-growth"]}},
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "green-after-fire",
+                "name": "Green After Fire",
+                "summary": "When a spell of yours deals fire damage, one creature you can see regains hit points equal to your Wisdom modifier.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "7": {"grants": {"spells": ["srd51:spell:wall-of-fire", "srd51:spell:fire-shield"]}},
+        "9": {"grants": {"spells": ["srd51:spell:flame-strike", "srd51:spell:mass-cure-wounds"]}},
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "phoenix-seed",
+                "name": "Phoenix Seed",
+                "summary": "Once per long rest, when you drop to 0 hit points you burst into flame and rise with half your hit points instead.",
+                "automated": false,
+                "uses": {"max": 1, "per": "long"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "stone",
+      "label": "Circle of Stone",
+      "summary": "Druids of the mountain's heart, patient as granite and as hard to move.",
+      "levels": {
+        "2": {
+          "grants": {
+            "hpPerLevel": 1,
+            "armorProf": ["heavy"],
+            "spells": ["original:spell:stone-fist"],
+            "features": [
+              {
+                "id": "granite-heart",
+                "name": "Granite Heart",
+                "summary": "Your hit point maximum rises by 1 per level, you can wear heavy armor (of stone and bone, never metal), and you always have Stone Fist prepared.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "3": {"grants": {"spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"]}},
+        "5": {"grants": {"spells": ["original:spell:tremor-ring", "srd51:spell:meld-into-stone"]}},
+        "6": {
+          "grants": {"resist": ["bludgeoning"], "features": [{"id": "weathered", "name": "Weathered", "summary": "You resist bludgeoning damage.", "automated": true}]}
+        },
+        "7": {"grants": {"spells": ["srd51:spell:stoneskin", "srd51:spell:stone-shape"]}},
+        "9": {"grants": {"spells": ["srd51:spell:wall-of-stone", "srd51:spell:passwall"]}},
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "mountains-patience",
+                "name": "Mountain's Patience",
+                "summary": "Add your Wisdom modifier to initiative; you are never caught off balance.",
+                "automated": true,
+                "data": {"initiative": "wis"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "hive",
+      "label": "Circle of the Hive",
+      "summary": "Druids who keep the great meadow-hives and speak the dance-language of bees.",
+      "levels": {
+        "2": {
+          "grants": {
+            "spells": ["srd51:spell:healing-word", "original:spell:swarm-sting"],
+            "features": [
+              {
+                "id": "honeyed-words",
+                "name": "Honeyed Words",
+                "summary": "You always have Healing Word and Swarm Sting prepared; your healing tastes faintly of clover.",
+                "automated": true
+              },
+              {
+                "id": "hive-mind",
+                "name": "Hive Mind",
+                "summary": "Add your Wisdom modifier to initiative: the swarm warns you.",
+                "automated": true,
+                "data": {"initiative": "wis"}
+              }
+            ]
+          }
+        },
+        "3": {"grants": {"spells": ["srd51:spell:aid", "srd51:spell:enhance-ability"]}},
+        "5": {"grants": {"spells": ["srd51:spell:mass-healing-word", "srd51:spell:stinking-cloud"]}},
+        "6": {
+          "grants": {"resist": ["poison"], "features": [{"id": "royal-jelly", "name": "Royal Jelly", "summary": "You resist poison damage.", "automated": true}]}
+        },
+        "7": {"grants": {"spells": ["srd51:spell:giant-insect", "srd51:spell:freedom-of-movement"]}},
+        "9": {"grants": {"spells": ["srd51:spell:insect-plague", "srd51:spell:mass-cure-wounds"]}},
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "stinging-guard",
+                "name": "Stinging Guard",
+                "summary": "A guard of bees circles you: +2 AC.",
+                "automated": true,
+                "data": {"acBonus": {"value": 2}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:fighter": [
+    {
+      "id": "gladiator",
+      "label": "Gladiator",
+      "summary": "Champions of the great arenas, who fight for the crowd and never stop moving.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "arena-footwork",
+                "name": "Arena Footwork",
+                "summary": "In light or medium armor you are hard to pin down: +1 AC in armor. You gain proficiency in Performance.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1, "when": "armored"}}
+              },
+              {
+                "id": "crowd-pleaser",
+                "name": "Crowd-Pleaser",
+                "summary": "Your critical hits come on a 19 or 20 with finesse or thrown weapons.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["finesse", "thrown"], "critOn": 19}}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Performance (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["performance", "persuasion", "intimidation", "acrobatics"]
+            }
+          ]
+        },
+        "7": {
+          "grants": {
+            "features": [
+              {
+                "id": "showstopper",
+                "name": "Showstopper",
+                "summary": "Add your Charisma modifier to initiative.",
+                "automated": true,
+                "data": {"initiative": "cha"}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "thumbs-down",
+                "name": "Thumbs Down",
+                "summary": "Finesse and thrown weapon attacks deal +2 damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["finesse", "thrown"], "damage": 2}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "bulwark",
+      "label": "Bulwark",
+      "summary": "Shield-bearers of the old shield-walls, who hold the line so others can live.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "shield-wall",
+                "name": "Shield Wall",
+                "summary": "Trained behind a shield: +1 AC in armor.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1, "when": "armored"}}
+              },
+              {
+                "id": "hold-the-line",
+                "name": "Hold the Line",
+                "summary": "As a reaction when a creature within 5 ft attacks an ally, impose disadvantage on the attack.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "7": {
+          "grants": {"hpPerLevel": 1, "features": [{"id": "stalwart", "name": "Stalwart", "summary": "Your hit point maximum rises by 1 per level.", "automated": true}]}
+        },
+        "10": {
+          "grants": {
+            "resist": ["bludgeoning", "piercing", "slashing"],
+            "features": [{"id": "unbroken", "name": "Unbroken", "summary": "You resist bludgeoning, piercing and slashing damage.", "automated": true}]
+          }
+        }
+      }
+    },
+    {
+      "id": "skirmisher",
+      "label": "Skirmisher",
+      "summary": "Outriders and border scouts who strike from range and are gone before the answer comes.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "light-foot",
+                "name": "Light Foot",
+                "summary": "+10 ft speed while not in heavy armor. You gain proficiency in Stealth.",
+                "automated": true,
+                "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+              },
+              {
+                "id": "hawk-eye",
+                "name": "Hawk Eye",
+                "summary": "Ranged weapon attacks deal +2 damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "ranged", "damage": 2}}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Stealth (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["stealth", "perception", "survival", "acrobatics"]
+            }
+          ]
+        },
+        "7": {
+          "grants": {
+            "features": [
+              {
+                "id": "first-arrow",
+                "name": "First Arrow",
+                "summary": "Add your Wisdom modifier to initiative.",
+                "automated": true,
+                "data": {"initiative": "wis"}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "deadeye",
+                "name": "Deadeye",
+                "summary": "Your ranged weapon attacks score a critical hit on a 19 or 20.",
+                "automated": true,
+                "data": {"weapon": {"kind": "ranged", "critOn": 19}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:monk": [
+    {
+      "id": "iron-bell",
+      "label": "Way of the Iron Bell",
+      "summary": "Monks of the bell-tower monastery, whose every strike rings like a temple bell.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "bell-strike",
+                "name": "Bell Strike",
+                "summary": "Your unarmed strikes ring out: 1d4 extra thunder damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["unarmed"], "extra": {"dice": "1d4", "type": "thunder"}}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "resist": ["thunder"],
+            "features": [
+              {
+                "id": "resonant-body",
+                "name": "Resonant Body",
+                "summary": "Your body hums like bronze: +1 AC without armor, and you resist thunder damage.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1, "when": "unarmored"}}
+              }
+            ]
+          }
+        },
+        "11": {
+          "grants": {
+            "features": [
+              {
+                "id": "bell-strike",
+                "name": "Bell Strike",
+                "summary": "Your unarmed strikes ring out: 1d8 extra thunder damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["unarmed"], "extra": {"dice": "1d8", "type": "thunder"}}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "lantern-moth",
+      "label": "Way of the Lantern Moth",
+      "summary": "Night-walking monks who carry an inner lantern and move like moths around its flame.",
+      "levels": {
+        "3": {
+          "grants": {
+            "darkvisionFt": 60,
+            "features": [
+              {
+                "id": "inner-lantern",
+                "name": "Inner Lantern",
+                "summary": "Your unarmed strikes glow: 1d4 extra radiant damage. You see in darkness within 60 ft.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["unarmed"], "extra": {"dice": "1d4", "type": "radiant"}}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "moth-wing",
+                "name": "Moth Wing",
+                "summary": "You flutter rather than step: +5 ft speed without armor and +1 AC without armor.",
+                "automated": true,
+                "data": {"speedBonus": 5, "speedWhen": "unarmored", "acBonus": {"value": 1, "when": "unarmored"}}
+              }
+            ]
+          }
+        },
+        "11": {
+          "grants": {
+            "resist": ["radiant", "necrotic"],
+            "features": [
+              {
+                "id": "lantern-unshuttered",
+                "name": "Lantern Unshuttered",
+                "summary": "Your strikes burn bright: 1d8 extra radiant damage. You resist radiant and necrotic damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["unarmed"], "extra": {"dice": "1d8", "type": "radiant"}}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "serpent",
+      "label": "Way of the Serpent",
+      "summary": "Monks of the jade temple whose long, coiling strikes land from beyond a sword's reach.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "coiling-reach",
+                "name": "Coiling Reach",
+                "summary": "Your unarmed strikes reach 5 ft further.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["unarmed"], "reachFt": 5}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "resist": ["poison"],
+            "features": [
+              {
+                "id": "serpent-fang",
+                "name": "Serpent Fang",
+                "summary": "Your unarmed strikes carry venom: 1d4 extra poison damage. You resist poison.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["unarmed"], "extra": {"dice": "1d4", "type": "poison"}}}
+              }
+            ]
+          }
+        },
+        "11": {
+          "grants": {
+            "features": [
+              {
+                "id": "strike-first",
+                "name": "Strike First",
+                "summary": "Add your Wisdom modifier to initiative, and your unarmed strikes crit on a 19 or 20.",
+                "automated": true,
+                "data": {"initiative": "wis", "weapon": {"needs": ["unarmed"], "critOn": 19}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:paladin": [
+    {
+      "id": "lighthouse",
+      "label": "Oath of the Lighthouse",
+      "summary": "You swear to be the light that brings the lost home, on sea or in darkness.",
+      "levels": {
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:guiding-bolt", "original:spell:falling-star"],
+            "features": [
+              {
+                "id": "keepers-watch",
+                "name": "Keeper's Watch",
+                "summary": "Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Star prepared.",
+                "automated": true,
+                "data": {"initiative": "wis"}
+              },
+              {
+                "id": "cd-beacon",
+                "name": "Channel Divinity: Beacon",
+                "summary": "As an action, shed bright light 30 ft for a minute; hostile creatures in it can't become hidden.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "5": {"grants": {"spells": ["original:spell:beacon-flare", "srd51:spell:see-invisibility"]}},
+        "7": {
+          "grants": {
+            "resist": ["radiant", "necrotic"],
+            "features": [{"id": "unwavering-light", "name": "Unwavering Light", "summary": "You resist radiant and necrotic damage.", "automated": true}]
+          }
+        },
+        "9": {"grants": {"spells": ["srd51:spell:daylight", "original:spell:pearl-tide"]}}
+      }
+    },
+    {
+      "id": "thorns",
+      "label": "Oath of Thorns",
+      "summary": "Wardens of the wild places who swear to defend the green as the briar defends the rose.",
+      "levels": {
+        "3": {
+          "grants": {
+            "spells": ["original:spell:briar-grasp", "srd51:spell:entangle"],
+            "features": [
+              {
+                "id": "thorned-steel",
+                "name": "Thorned Steel",
+                "summary": "Your melee weapon attacks tear like briars: 1d4 extra piercing damage. You always have Briar Grasp and Entangle prepared.",
+                "automated": true,
+                "data": {"weapon": {"kind": "melee", "needs": ["simple", "martial"], "extra": {"dice": "1d4", "type": "piercing"}}}
+              }
+            ]
+          }
+        },
+        "5": {"grants": {"spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"]}},
+        "7": {
+          "grants": {
+            "features": [
+              {
+                "id": "bramble-guard",
+                "name": "Bramble Guard",
+                "summary": "Living thorns knit over your armor: +1 AC.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1}}
+              }
+            ]
+          }
+        },
+        "9": {"grants": {"spells": ["srd51:spell:plant-growth", "original:spell:swarm-sting"]}}
+      }
+    },
+    {
+      "id": "broken-chain",
+      "label": "Oath of the Broken Chain",
+      "summary": "Liberators sworn to break every chain and stand between the weak and those who would bind them.",
+      "levels": {
+        "3": {
+          "grants": {
+            "spells": ["original:spell:undertow", "srd51:spell:sanctuary"],
+            "resist": ["psychic"],
+            "features": [
+              {
+                "id": "unbound",
+                "name": "Unbound",
+                "summary": "No will but your own: you resist psychic damage, and always have Undertow and Sanctuary prepared.",
+                "automated": true
+              },
+              {
+                "id": "cd-shatter-bonds",
+                "name": "Channel Divinity: Shatter Bonds",
+                "summary": "As an action, end being grappled, restrained or charmed for you and allies within 10 ft.",
+                "automated": false
+              }
+            ]
+          }
+        },
+        "5": {"grants": {"spells": ["srd51:spell:shatter", "srd51:spell:misty-step"]}},
+        "7": {
+          "grants": {"features": [{"id": "freedoms-stride", "name": "Freedom's Stride", "summary": "+10 ft speed.", "automated": true, "data": {"speedBonus": 10}}]}
+        },
+        "9": {"grants": {"spells": ["srd51:spell:haste", "srd51:spell:remove-curse"]}}
+      }
+    }
+  ],
+  "srd51:class:ranger": [
+    {
+      "id": "wyrmstalker",
+      "label": "Wyrmstalker",
+      "summary": "Hunters of dragons and their kin, armored in scale-lore and patient as a siege.",
+      "levels": {
+        "3": {
+          "grants": {
+            "resist": ["fire"],
+            "spells": ["original:spell:wyrmfire"],
+            "features": [
+              {
+                "id": "scale-splitter",
+                "name": "Scale-Splitter",
+                "summary": "Your weapon attacks find the gap between scales: 1d4 extra piercing damage. You resist fire, know History, and always know Wyrmfire.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["simple", "martial"], "extra": {"dice": "1d4", "type": "piercing"}}}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: History (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["history", "arcana", "insight", "investigation", "religion"]
+            }
+          ]
+        },
+        "7": {
+          "grants": {
+            "features": [{"id": "wyrm-sense", "name": "Wyrm Sense", "summary": "Add your Wisdom modifier to initiative.", "automated": true, "data": {"initiative": "wis"}}]
+          }
+        },
+        "11": {
+          "grants": {
+            "features": [
+              {
+                "id": "scale-splitter",
+                "name": "Scale-Splitter",
+                "summary": "Your weapon attacks find the gap between scales: 1d8 extra piercing damage.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["simple", "martial"], "extra": {"dice": "1d8", "type": "piercing"}}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fogwalker",
+      "label": "Fogwalker",
+      "summary": "Moor-wardens who walk in the mist and strike from where no one is looking.",
+      "levels": {
+        "3": {
+          "grants": {
+            "spells": ["original:spell:veil-of-mist", "srd51:spell:fog-cloud"],
+            "features": [
+              {
+                "id": "mist-born",
+                "name": "Mist-Born",
+                "summary": "You gain proficiency in Stealth and always know Veil of Mist and Fog Cloud.",
+                "automated": true
+              },
+              {
+                "id": "from-the-grey",
+                "name": "From the Grey",
+                "summary": "Your ranged weapon attacks deal +2 damage.",
+                "automated": true,
+                "data": {"weapon": {"kind": "ranged", "damage": 2}}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Stealth (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["stealth", "perception", "survival", "acrobatics"]
+            }
+          ]
+        },
+        "7": {
+          "grants": {
+            "features": [
+              {
+                "id": "moor-stride",
+                "name": "Moor Stride",
+                "summary": "+10 ft speed while not in heavy armor.",
+                "automated": true,
+                "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+              }
+            ]
+          }
+        },
+        "11": {
+          "grants": {
+            "features": [
+              {
+                "id": "ghost-shot",
+                "name": "Ghost Shot",
+                "summary": "Your ranged weapon attacks crit on a 19 or 20.",
+                "automated": true,
+                "data": {"weapon": {"kind": "ranged", "critOn": 19}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:rogue": [
+    {
+      "id": "cardsharp",
+      "label": "Cardsharp",
+      "summary": "Gamblers and swindlers whose thrown blades fly like dealt cards.",
+      "levels": {
+        "3": {
+          "grants": {
+            "tools": ["playing-card-set"],
+            "features": [
+              {
+                "id": "dealt-blade",
+                "name": "Dealt Blade",
+                "summary": "Thrown weapons fly true: +1 to hit and +2 damage. You gain proficiency with playing cards and Sleight of Hand.",
+                "automated": true,
+                "data": {"weapon": {"needs": ["thrown"], "toHit": 1, "damage": 2}}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Sleight Of Hand (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["sleight-of-hand", "deception", "insight"]
+            }
+          ]
+        },
+        "9": {
+          "grants": {
+            "features": [
+              {
+                "id": "house-always-wins",
+                "name": "The House Always Wins",
+                "summary": "Add your Charisma modifier to initiative, and thrown weapons crit on a 19 or 20.",
+                "automated": true,
+                "data": {"initiative": "cha", "weapon": {"needs": ["thrown"], "critOn": 19}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "skyrunner",
+      "label": "Skyrunner",
+      "summary": "Rooftop thieves of the spired cities, who run along ridgelines and drop from above.",
+      "levels": {
+        "3": {
+          "grants": {
+            "features": [
+              {
+                "id": "rooftop-runner",
+                "name": "Rooftop Runner",
+                "summary": "+10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics.",
+                "automated": true,
+                "data": {"speedBonus": 10, "speedWhen": "not-heavy"}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: Acrobatics or Athletics (another if you have it)",
+              "kind": "skill",
+              "count": 2,
+              "from": ["acrobatics", "athletics", "stealth", "perception"]
+            }
+          ]
+        },
+        "9": {
+          "grants": {
+            "features": [{"id": "hard-to-catch", "name": "Hard to Catch", "summary": "+1 AC in light armor or none.", "automated": true, "data": {"acBonus": {"value": 1}}}]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:sorcerer": [
+    {
+      "id": "starborn",
+      "label": "Starborn Bloodline",
+      "summary": "A fallen star lit your ancestor's hearth; its light still burns in your blood.",
+      "levels": {
+        "1": {
+          "grants": {
+            "resist": ["radiant"],
+            "spells": ["original:spell:falling-star", "srd51:spell:guiding-bolt"],
+            "features": [
+              {
+                "id": "starlit-skin",
+                "name": "Starlit Skin",
+                "summary": "Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Star and Guiding Bolt.",
+                "automated": true,
+                "data": {"acFormula": {"base": 13, "add": ["dex"]}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "darkvisionFt": 60,
+            "spells": ["original:spell:beacon-flare", "original:spell:starward-blessing"],
+            "features": [
+              {
+                "id": "star-sight",
+                "name": "Star Sight",
+                "summary": "You see in darkness within 60 ft, add your Charisma modifier to initiative, and always know Beacon Flare and Starward Blessing.",
+                "automated": true,
+                "data": {"initiative": "cha"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "brambleborn",
+      "label": "Brambleborn Bloodline",
+      "summary": "Fey of the briar courts are in your family tree; roses grow where you sleep.",
+      "levels": {
+        "1": {
+          "grants": {
+            "hpPerLevel": 1,
+            "spells": ["original:spell:briar-grasp", "srd51:spell:entangle"],
+            "features": [
+              {
+                "id": "rosewood-heart",
+                "name": "Rosewood Heart",
+                "summary": "Your hit point maximum rises by 1 per level, and you always know Briar Grasp and Entangle.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "resist": ["poison"],
+            "spells": ["original:spell:swarm-sting", "srd51:spell:misty-step"],
+            "features": [
+              {
+                "id": "thornmantle",
+                "name": "Thornmantle",
+                "summary": "A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:warlock": [
+    {
+      "id": "pearl-queen",
+      "label": "The Pearl Queen",
+      "summary": "Your patron rules a palace of pearl beneath the waves and asks for songs and sunken treasure.",
+      "levels": {
+        "1": {
+          "grants": {
+            "resist": ["cold"],
+            "spellList": [
+              "original:spell:undertow",
+              "srd51:spell:cure-wounds",
+              "srd51:spell:hold-person",
+              "srd51:spell:shatter",
+              "original:spell:maelstrom",
+              "original:spell:pearl-tide",
+              "srd51:spell:control-water",
+              "srd51:spell:ice-storm",
+              "srd51:spell:cone-of-cold"
+            ],
+            "features": [
+              {
+                "id": "tide-blessed",
+                "name": "Tide-Blessed",
+                "summary": "You resist cold. Undertow, Cure Wounds, Hold Person, Shatter, Maelstrom, Pearl Tide, Control Water, Ice Storm and Cone of Cold are warlock spells for you.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "nacre-skin",
+                "name": "Nacre Skin",
+                "summary": "Your skin takes a pearly sheen: +1 AC.",
+                "automated": true,
+                "data": {"acBonus": {"value": 1}}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "resist": ["bludgeoning"],
+            "features": [{"id": "deep-pressure", "name": "Deep Pressure", "summary": "You resist bludgeoning damage.", "automated": true}]
+          }
+        }
+      }
+    },
+    {
+      "id": "hourglass-sage",
+      "label": "The Hourglass Sage",
+      "summary": "Your patron is an ancient sphinx who keeps the sands of time and trades riddles for moments.",
+      "levels": {
+        "1": {
+          "grants": {
+            "spellList": [
+              "original:spell:wayfarers-boon",
+              "original:spell:hourglass-curse",
+              "srd51:spell:haste",
+              "srd51:spell:slow",
+              "srd51:spell:dimension-door",
+              "srd51:spell:freedom-of-movement",
+              "srd51:spell:legend-lore"
+            ],
+            "features": [
+              {
+                "id": "borrowed-moment",
+                "name": "Borrowed Moment",
+                "summary": "Add your Charisma modifier to initiative. Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you.",
+                "automated": true,
+                "data": {"initiative": "cha"}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "riddle-keeper",
+                "name": "Riddle-Keeper",
+                "summary": "You gain proficiency in History (or another lore skill) and add your Intelligence modifier to initiative as well.",
+                "automated": true,
+                "data": {"initiative": "int"}
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: History (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["history", "arcana", "insight", "investigation", "religion"]
+            }
+          ]
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "sands-ward",
+                "name": "Sands Ward",
+                "summary": "Time bends around blows meant for you: +2 AC.",
+                "automated": true,
+                "data": {"acBonus": {"value": 2}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "emberwyrm",
+      "label": "The Emberwyrm",
+      "summary": "Your patron is an old red-gold dragon who sleeps on a mountain of coin and dreams of you.",
+      "levels": {
+        "1": {
+          "grants": {
+            "resist": ["fire"],
+            "spellList": [
+              "srd51:spell:burning-hands",
+              "original:spell:wyrmfire",
+              "original:spell:cinder-bloom",
+              "srd51:spell:fireball",
+              "srd51:spell:fire-shield",
+              "srd51:spell:wall-of-fire",
+              "srd51:spell:flame-strike"
+            ],
+            "features": [
+              {
+                "id": "dragon-scale",
+                "name": "Dragon Scale",
+                "summary": "You resist fire. Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire and Flame Strike are warlock spells for you.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "wyrm-hide",
+                "name": "Wyrm Hide",
+                "summary": "Gold-red scales armor you: without armor, AC 13 + Dexterity.",
+                "automated": true,
+                "data": {"acFormula": {"base": 13, "add": ["dex"]}}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "hoard-sense",
+                "name": "Hoard Sense",
+                "summary": "Add your Charisma modifier to initiative.",
+                "automated": true,
+                "data": {"initiative": "cha"}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "srd51:class:wizard": [
+    {
+      "id": "glass",
+      "label": "School of Glass",
+      "summary": "Wizards of the crystal towers who bend light through lenses and ward themselves in prisms.",
+      "levels": {
+        "2": {
+          "grants": {
+            "tools": ["glassblowers-tools"],
+            "spells": ["original:spell:shardstorm", "original:spell:prism-ray"],
+            "features": [
+              {
+                "id": "prismatic-ward",
+                "name": "Prismatic Ward",
+                "summary": "A shell of shifting light surrounds you: without armor, AC 13 + Dexterity. You know glassblowing and always have Shardstorm and Prism Ray prepared.",
+                "automated": true,
+                "data": {"acFormula": {"base": 13, "add": ["dex"]}}
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {"resist": ["radiant"], "features": [{"id": "refraction", "name": "Refraction", "summary": "You resist radiant damage.", "automated": true}]}
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "prismatic-ward",
+                "name": "Prismatic Ward",
+                "summary": "Your ward deepens: without armor, AC 13 + Dexterity + Intelligence (no shield).",
+                "automated": true,
+                "data": {"acFormula": {"base": 13, "add": ["dex", "int"], "noShield": true}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "lexicomancy",
+      "label": "School of Lexicomancy",
+      "summary": "Scholars of the first language, whose words have weight and whose names have power.",
+      "levels": {
+        "2": {
+          "grants": {
+            "spells": ["original:spell:searing-syllable", "srd51:spell:comprehend-languages"],
+            "features": [
+              {
+                "id": "true-words",
+                "name": "True Words",
+                "summary": "You gain proficiency in History and always have Searing Syllable and Comprehend Languages prepared.",
+                "automated": true
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "skill",
+              "label": "Skill: History (another if you have it)",
+              "kind": "skill",
+              "count": 1,
+              "from": ["history", "arcana", "insight", "investigation", "religion"]
+            }
+          ]
+        },
+        "6": {
+          "grants": {
+            "resist": ["psychic"],
+            "features": [
+              {
+                "id": "quick-tongue",
+                "name": "Quick Tongue",
+                "summary": "Add your Intelligence modifier to initiative, and you resist psychic damage.",
+                "automated": true,
+                "data": {"initiative": "int"}
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "word-ward",
+                "name": "Word of Warding",
+                "summary": "A single word written on the air shields you: +2 AC.",
+                "automated": true,
+                "data": {"acBonus": {"value": 2}}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

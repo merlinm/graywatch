@@ -10,6 +10,8 @@ import {
   type Attack,
   type SceneLogEvent,
   type World,
+  weapon,
+  weaponAttack,
 } from '../src';
 import { ev, GM, player, sq, Table, type HeroOptions } from './helpers';
 
@@ -592,5 +594,18 @@ describe('event sourcing', () => {
     t.start([15, 10]);
     const other = decideScene(reordered, { type: 'combat.start' }, { actor: GM, rng: scriptedRng([15, 1000, 10, 999]) });
     expect(other.ok && other.world.scene.combat!.order).toEqual(t.w.scene.combat!.order);
+  });
+});
+
+describe('a wider critical range', () => {
+  it('an attack with critOn 19 crits on a natural 19, doubling its dice', () => {
+    const sword = {
+      ...weaponAttack(weapon('longsword')!, { abilities: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 }, profBonus: 2, proficient: true }),
+      critOn: 19,
+    };
+    const t = duel({ hp: 30, ana: { attacks: [sword] } });
+    const events = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [19, 3, 4], ana);
+    expect(ev(events, 'attack.rolled')).toMatchObject({ outcome: 'crit' });
+    expect(ev(events, 'damage.dealt')).toMatchObject({ total: 3 + 4 + 3 });
   });
 });

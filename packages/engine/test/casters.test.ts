@@ -1,7 +1,8 @@
 /* Bard, druid, paladin, ranger, sorcerer and warlock: spells known, half casters, pact magic. */
 
 import { describe, expect, it } from 'vitest';
-import { deriveSheet, SRD_CONTENT, type CharacterBuild } from '../src/character';
+import { deriveSheet, SRD_CONTENT, type CharacterBuild, type OriginalSubclass } from '../src/character';
+import originalSubclasses from '../src/content/original/subclasses.json';
 import { decideCharacter, emptyCharacter, monster, monsterInit, type CharacterEvent, type CharacterIntent, type CharacterState } from '../src';
 import { scriptedRng } from '../src/rng';
 import { ev, Table, WIZARD } from './helpers';
@@ -25,8 +26,8 @@ const build = (classId: string, choices: Record<string, string[]> = {}, base?: C
  * that don't repeat a pick or a proficiency already held, until nothing is
  * pending. Proves each class can be built to 12th level as the content stands.
  */
-function autoBuild(classId: string, level: number): ReturnType<typeof deriveSheet> {
-  const b = build(classId);
+function autoBuild(classId: string, level: number, subclass?: string, base?: CharacterBuild['abilities']): ReturnType<typeof deriveSheet> {
+  const b = build(classId, {}, base);
   const opts = { levels: levels(classId, level) };
   for (let round = 0; round < 60; round++) {
     const r = deriveSheet(b, opts);
@@ -49,6 +50,10 @@ function autoBuild(classId: string, level: number): ReturnType<typeof deriveShee
             )
           : used;
       const fresh = ['skill', 'language', 'tool', 'tool-or-language', 'cantrip', 'spell', 'expertise'].includes(p.kind);
+      if (subclass && p.options.some((o) => o.id === subclass)) {
+        b.choices[p.id] = [subclass];
+        continue;
+      }
       b.choices[p.id] = p.options
         .filter((o) => !fresh || !taken.has(o.id))
         .slice(0, p.count)
@@ -271,5 +276,76 @@ describe('warlock', () => {
     const r = t.do({ type: 'cast', casterId: 'wl', spellId: 'magic-missile', targets: ['g', 'g', 'g', 'g', 'g'] }, [1, 1, 1, 1, 1]);
     expect(ev(r, 'spell.cast')).toMatchObject({ slot: 3 });
     expect(t.c('wl').slotsUsed[3]).toBe(1);
+  });
+});
+
+describe("Graywatch's own subclasses", () => {
+  const all = Object.entries(originalSubclasses as Record<string, OriginalSubclass[]>);
+
+  it('offers two or three for every class, beside the SRD one, marked as original', () => {
+    expect(all.map(([c]) => c).sort()).toEqual(SRD_CONTENT.classes.map((c) => c.id).sort());
+    for (const [classId, subs] of all) {
+      expect(subs.length).toBeGreaterThanOrEqual(2);
+      expect(subs.length).toBeLessThanOrEqual(3);
+      const cls = SRD_CONTENT.classes.find((c) => c.id === classId)!;
+      const pick = Object.values(cls.levels)
+        .flatMap((l) => l.choices)
+        .find((c) => c.subclass)!;
+      expect(pick.options!.filter((o) => o.source === 'original').map((o) => o.id)).toEqual(subs.map((s) => s.id));
+    }
+  });
+
+  it('each builds to 12th level with every feature it has by then', () => {
+    for (const [classId, subs] of all)
+      for (const sc of subs) {
+        const r = autoBuild(classId, 12, sc.id);
+        expect(
+          r.errors.map((e) => e.message),
+          `${classId} ${sc.id}`,
+        ).toEqual([]);
+        expect(r.sheet.subclass).toBe(sc.label);
+        const want = new Set(
+          Object.entries(sc.levels)
+            .filter(([n]) => Number(n) <= 12)
+            .flatMap(([, l]) => (l.grants?.features ?? []).map((f) => f.id)),
+        );
+        const have = new Set(r.sheet.features.map((f) => f.id));
+        for (const id of want) expect(have.has(id), `${sc.id}: ${id}`).toBe(true);
+      }
+  });
+
+  it('automates what it can: extra damage, reach, critical range, armor class, initiative', () => {
+    const atk = (r: ReturnType<typeof deriveSheet>, name: string) => r.sheet.attacks.find((a) => a.name === name)!;
+    /* A Stormborn barbarian's greataxe booms; at 10th level the die grows. */
+    const storm3 = autoBuild(C('barbarian'), 3, 'stormborn');
+    expect(atk(storm3, 'Greataxe').damage.map((d) => [d.dice, d.type])).toEqual([
+      ['1d12', 'slashing'],
+      ['1d4', 'thunder'],
+    ]);
+    expect(atk(storm3, 'Unarmed strike').damage).toHaveLength(1);
+    expect(storm3.sheet.resist).toEqual(expect.arrayContaining(['lightning', 'thunder']));
+    expect(atk(autoBuild(C('barbarian'), 10, 'stormborn'), 'Greataxe').damage[1]!.dice).toBe('1d8');
+    /* A Siegebreaker reaches 10 ft with a greataxe, hits harder with it, and crits on 19 at 10th. */
+    const siege = autoBuild(C('barbarian'), 10, 'siegebreaker');
+    expect(atk(siege, 'Greataxe')).toMatchObject({ reachFt: 10, critOn: 19 });
+    expect(atk(siege, 'Greataxe').damage[0]!.bonus).toBe(atk(autoBuild(C('barbarian'), 10), 'Greataxe').damage[0]!.bonus + 2);
+    /* A Starborn sorcerer's skin: 13 + Dex with no armor (Dex 14). */
+    expect(autoBuild(C('sorcerer'), 1, 'starborn').sheet.ac.value).toBe(15);
+    /* A Serpent monk's unarmed strikes reach 10 ft. */
+    expect(atk(autoBuild(C('monk'), 3, 'serpent'), 'Unarmed strike').reachFt).toBe(10);
+    /* Initiative: plus Charisma +3 (15, +1 for a human) for a Masks bard's Spotlight. */
+    expect(autoBuild(C('bard'), 6, 'masks').sheet.initiative).toBe(autoBuild(C('bard'), 6).sheet.initiative + 3);
+    /* The Hive circle's guard of bees: +2 AC on the same druid. */
+    expect(autoBuild(C('druid'), 10, 'hive').sheet.ac.value).toBe(autoBuild(C('druid'), 10, 'land-forest').sheet.ac.value + 2);
+    /* Granted spells: a Tide cleric always has Undertow prepared. */
+    expect(autoBuild(C('cleric'), 1, 'tide').sheet.casting!.always).toContain('original:spell:undertow');
+    /* A Pearl Queen warlock may learn Maelstrom, which no other warlock can. */
+    const pearl = autoBuild(C('warlock'), 5, 'pearl-queen');
+    expect(pearl.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('original:spell:maelstrom');
+    expect(
+      autoBuild(C('warlock'), 5)
+        .choices.find((c) => c.id === 'class@5/spells')!
+        .options.map((o) => o.id),
+    ).not.toContain('original:spell:maelstrom');
   });
 });

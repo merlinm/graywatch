@@ -3386,3 +3386,26 @@ button.portrait:focus-visible .portrait-edit {
 .legend-ladder {
   background: repeating-linear-gradient(0deg, #d9d2c3 0 3px, #5c3a18 3px 5px) !important;
 }
+
+/* A subclass Graywatch made rather than the SRD's, and an option's one-line summary. */
+.source-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #2f5d3a;
+  color: #f2ead6;
+  font-size: 10px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  vertical-align: 1px;
+}
+.option-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.3;
+  opacity: 0.8;
+  white-space: normal;
+}

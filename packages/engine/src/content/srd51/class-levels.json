@@ -907,7 +907,8 @@
                     "id": "improved-critical",
                     "name": "Improved Critical",
                     "summary": "Your weapon attacks score a critical hit on a roll of 19 or 20.",
-                    "automated": false
+                    "automated": true,
+                    "data": {"weapon": {"critOn": 19}}
                   }
                 ]
               }

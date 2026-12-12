@@ -401,6 +401,20 @@ of Evocation), with spells to 6th level; the Grappler feat; Acolyte; SRD
 armor, weapons, packs, musical instruments, adventuring gear and magic items.
 The cap is level 12.
 
+Beside the SRD subclass, each class has two or three of Graywatch's own
+(`content/original/subclasses.json`, 32 in all) and 20 spells of its own
+(`content/original/spells.json`), listed for people in
+`docs/original-content.md`. High fantasy only. They are made by
+`engine/scripts/gen-original.py`, which also writes that list, so edit the
+script and rerun it. A subclass is merged into its class
+(`withSubclasses`): one more option on the subclass choice (`source:
+'original'`, with a one-line `summary` the picker shows), and `bySubclass`
+entries on later levels. The original spells are on no class list: a
+subclass grants them (`spells`: always ready; `spellList`: a warlock patron's
+or other known caster's extra options), and every one plays on the map.
+Subclass skills are a small choice, not a grant, so one already held never
+blocks a level-up.
+
 Content is filed by source (`engine/src/sources.ts`). Every weapon, armor
 and item definition carries `source`, which is also the first part of its id:
 `srd51` for the SRD 5.1 (CC-BY-4.0, with its attribution notice) and
@@ -415,6 +429,16 @@ item's rarity, or `none`). The item search filters by source and rarity.
   level's `bySubclass` grants and choices follow the pick (the Champion's
   Remarkable Athlete at 7th, a second fighting style at 10th). The sheet
   records the subclass's name.
+- **Generic feature effects** (`FeatureData` in `character.ts`), so new
+  content automates without code: `acFormula` (armor class without armor:
+  base + abilities; the best one counts), `acBonus` (always, in armor, or
+  without), `weapon` riders on attacks (only melee or ranged; only weapons
+  with a property, `unarmed`, `simple` or `martial`; `toHit`, `damage` as a
+  number or an ability modifier, an `extra` die of its own damage type,
+  `critOn`, `reachFt`), and `initiative` (a number or an ability modifier).
+  A later feature with the same id replaces an earlier one, so a rider that
+  grows is restated (Thunderhead 1d4, 1d6, 1d8). `critOn` reaches the map as
+  `Attack.critOn`: the Champion's Improved Critical now uses it too.
 - **Ability score improvement or a feat**: a level's `asi` choice is laid
   out by the engine as two options, the improvement (two picks, +2 to one
   or +1 to two) or any feat in `feats.json`; a feat's prerequisite (Grappler:
@@ -891,7 +915,9 @@ Still open: the content policy (draft, below).
 - Rules content comes only from SRD 5.1 under CC-BY-4.0. `SRD_ATTRIBUTION` in
   `engine/src/content.ts` is the notice to show in the app and docs.
 - Nothing outside the SRD: no non-SRD subclasses, species, monsters, spells or
-  setting names. No "Dungeons & Dragons" or "D&D" in the product name or
+  setting names. Graywatch's own subclasses and spells are written fresh, under
+  our own names and words; ideas are drawn from the genre at large, and nothing
+  is copied from any published subclass. No "Dungeons & Dragons" or "D&D" in the product name or
   branding; "compatible with fifth edition" is the usual phrasing.
 - Monster traits the engine doesn't automate yet are flagged
   `automated: false` and shown to the table as reminders.

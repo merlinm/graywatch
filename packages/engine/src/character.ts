@@ -6,6 +6,7 @@ import featsJson from './content/srd51/feats.json';
 import itemsJson from './content/srd51/items.json';
 import magicItemsJson from './content/srd51/magic-items.json';
 import originalItemsJson from './content/original/items.json';
+import originalSubclassesJson from './content/original/subclasses.json';
 import { fromSource } from './sources';
 import listsJson from './content/srd51/lists.json';
 import racesJson from './content/srd51/races.json';
@@ -33,7 +34,46 @@ export interface FeatureGrant {
    * plus `perLevel` for each character level (Lay on Hands: 5).
    */
   uses?: { max: number; per: 'short' | 'long'; plusMod?: Ability; perLevel?: number };
-  data?: Record<string, unknown>;
+  /**
+   * What an automated feature does to the sheet, beyond the ones it knows
+   * by id. Generic keys (FeatureData) let new content automate without code.
+   */
+  data?: FeatureData;
+}
+
+/**
+ * Generic feature effects the sheet applies. A later feature with the same
+ * id replaces an earlier one, so a feature that grows is restated with
+ * bigger numbers at the level it grows.
+ */
+export interface FeatureData {
+  [key: string]: unknown;
+  /** Armor class without armor: base + these abilities' modifiers (the best such formula counts). `noShield`: not with a shield either. */
+  acFormula?: { base: number; add: Ability[]; noShield?: boolean };
+  /** Added to armor class: always, only in armor, or only without it. */
+  acBonus?: { value: number; when?: 'armored' | 'unarmored' };
+  /** Riders on attacks (weapon attacks and the unarmed strike), each feature its own. */
+  weapon?: WeaponRider;
+  /** Added to initiative: a number, or an ability's modifier (at least 0). */
+  initiative?: number | Ability;
+}
+
+export interface WeaponRider {
+  /** Only melee, or only ranged, attacks. */
+  kind?: 'melee' | 'ranged';
+  /** Only weapons with one of these properties ('finesse', 'heavy', 'thrown', …), 'unarmed' for the unarmed strike, or 'simple'/'martial'. */
+  needs?: string[];
+  /** Not with weapons that have one of these properties ('two-handed'). */
+  not?: string[];
+  toHit?: number;
+  /** Added to the damage: a number, or an ability's modifier (at least 0). */
+  damage?: number | Ability;
+  /** An extra damage die of its own type. */
+  extra?: { dice: string; type: DamageType };
+  /** Lowest natural d20 that crits. */
+  critOn?: number;
+  /** Extra melee reach, in feet. */
+  reachFt?: number;
 }
 export interface ItemGrant {
   id: string;
@@ -65,6 +105,10 @@ export type ChoiceKind = 'skill' | 'language' | 'tool' | 'tool-or-language' | 'a
 export interface OptionDef {
   id: string;
   label: string;
+  /** Where it comes from, when not the SRD ('original'): a subclass Graywatch made. */
+  source?: string;
+  /** A line about it, shown beside the choice. */
+  summary?: string;
   grants?: Grants;
   choices?: ChoiceDef[];
   /** Minimum ability scores to take it (a feat's prerequisite), checked against the finished scores. */
@@ -205,13 +249,58 @@ export interface Content {
   spells: readonly SpellEntry[];
 }
 
+/**
+ * Graywatch's own subclasses for the SRD classes (content/original), by
+ * class id: each with what it gives at each class level. The level that
+ * picks the subclass takes it as one more option; later levels add it to
+ * bySubclass.
+ */
+export interface OriginalSubclass {
+  id: string;
+  label: string;
+  summary: string;
+  levels: Record<string, { grants?: Grants; choices?: ChoiceDef[] }>;
+}
+
+export function withSubclasses(c: ClassDef, extra: readonly OriginalSubclass[], source: string): ClassDef {
+  if (!extra.length) return c;
+  const levels = structuredClone(c.levels);
+  const at = Object.keys(levels).find((n) => levels[n]!.choices.some((ch) => ch.subclass));
+  if (!at) throw new Error(`${c.id} has no subclass choice`);
+  const pick = levels[at]!.choices.find((ch) => ch.subclass)!;
+  for (const sc of extra) {
+    if (pick.options!.some((o) => o.id === sc.id)) throw new Error(`${c.id}: subclass id ${sc.id} is taken`);
+    const first = sc.levels[at] ?? {};
+    pick.options!.push({
+      id: sc.id,
+      label: sc.label,
+      source,
+      summary: sc.summary,
+      grants: first.grants ?? {},
+      ...(first.choices ? { choices: first.choices } : {}),
+    });
+    for (const [n, l] of Object.entries(sc.levels)) {
+      if (Number(n) < Number(at)) throw new Error(`${c.id}/${sc.id}: level ${n} is before the subclass is chosen`);
+      if (n === at) continue;
+      const lv = (levels[n] ??= { grants: {}, choices: [] });
+      lv.bySubclass = { ...lv.bySubclass, [sc.id]: l };
+    }
+  }
+  return { ...c, levels };
+}
+
+const ORIGINAL_SUBCLASSES = originalSubclassesJson as Record<string, OriginalSubclass[]>;
+
 export const SRD_CONTENT: Content = {
   races: racesJson as RaceDef[],
-  /* Levels after 1st are kept in their own file and merged in. */
-  classes: (classesJson as ClassDef[]).map((c) => ({
-    ...c,
-    levels: { ...c.levels, ...((classLevelsJson as Record<string, ClassDef['levels']>)[c.id] ?? {}) },
-  })),
+  /* Levels after 1st are kept in their own file and merged in; then Graywatch's own subclasses. */
+  classes: (classesJson as ClassDef[]).map((c) =>
+    withSubclasses(
+      { ...c, levels: { ...c.levels, ...((classLevelsJson as Record<string, ClassDef['levels']>)[c.id] ?? {}) } },
+      ORIGINAL_SUBCLASSES[c.id] ?? [],
+      'original',
+    ),
+  ),
   backgrounds: backgroundsJson as BackgroundDef[],
   armor: fromSource('srd51', armorJson as ArmorDef[]),
   weapons: WEAPONS,
@@ -346,7 +435,8 @@ export interface PendingChoice {
   label: string;
   kind: ChoiceKind | 'race' | 'subrace' | 'class' | 'background' | 'abilities' | 'name';
   count: number;
-  options: { id: string; label: string }[];
+  /** `note`: a line about the option (a subclass's summary); `source`: where it comes from, when not the SRD. */
+  options: { id: string; label: string; note?: string; source?: string }[];
   picked: string[];
 }
 /** A choice point with what it allows: for an editor to show and change. */
@@ -540,7 +630,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   };
 
   const optionsFor = (def: ChoiceDef): { id: string; label: string }[] => {
-    if (def.kind === 'option') return (def.options ?? []).map((o) => ({ id: o.id, label: o.label }));
+    if (def.kind === 'option')
+      return (def.options ?? []).map((o) => ({
+        id: o.id,
+        label: o.label,
+        ...(o.summary ? { note: o.summary } : {}),
+        ...(o.source ? { source: o.source } : {}),
+      }));
     const from = def.from ?? 'any';
     let ids: string[];
     if (Array.isArray(from)) ids = from;
@@ -872,6 +968,18 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     acValue = 10 + mods.dex;
     parts.push(`10 + Dex ${mods.dex}`);
   }
+  /* Unarmored formulas from features' data: the best one counts, if it beats the rest. */
+  if (!worn)
+    for (const f of acc.features) {
+      const fm = f.data?.acFormula;
+      if (!fm || (fm.noShield && shield)) continue;
+      const v = fm.base + fm.add.reduce((t, a) => t + mods[a], 0);
+      if (v > acValue) {
+        acValue = v;
+        parts.length = 0;
+        parts.push(`${fm.base}${fm.add.map((a) => ` + ${ABILITY_NAMES[a].slice(0, 3)} ${mods[a]}`).join('')} (${f.name})`);
+      }
+    }
   if (shield) {
     acValue += 2;
     parts.push('shield 2');
@@ -879,6 +987,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   if (worn && has('style-defense')) {
     acValue += 1;
     parts.push('Defense 1');
+  }
+  for (const f of acc.features) {
+    const b = f.data?.acBonus;
+    if (!b || (b.when === 'armored' && !worn) || (b.when === 'unarmored' && worn)) continue;
+    acValue += b.value;
+    parts.push(`${f.name} ${b.value}`);
   }
 
   /* Speed: heavy armor without the Strength for it costs 10 ft, except for dwarves. */
@@ -933,6 +1047,27 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     damage: [{ dice: martialDie ?? '1', bonus: martialDie ? Math.max(mods.str, mods.dex) : mods.str, type: 'bludgeoning' }],
     source: 'basic',
   });
+
+  /* Riders from features' data on the attacks they fit. */
+  const modOrNumber = (v: number | Ability | undefined) => (typeof v === 'number' ? v : v ? Math.max(0, mods[v]) : 0);
+  for (const f of acc.features) {
+    const r = f.data?.weapon;
+    if (!r) continue;
+    for (const a of attacks) {
+      const w = content.weapons.find((x) => x.id === a.source);
+      const props = a.source === 'basic' ? ['unarmed'] : w ? [...w.properties, w.category] : [];
+      if (!w && a.source !== 'basic') continue;
+      if (r.kind && a.kind !== r.kind) continue;
+      if (r.needs && !r.needs.some((p) => props.includes(p))) continue;
+      if (r.not && r.not.some((p) => props.includes(p))) continue;
+      a.toHit += r.toHit ?? 0;
+      const add = modOrNumber(r.damage);
+      if (add) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + add } : d));
+      if (r.extra) a.damage = [...a.damage, { dice: r.extra.dice, bonus: 0, type: r.extra.type }];
+      if (r.critOn) a.critOn = Math.min(a.critOn ?? 20, r.critOn);
+      if (r.reachFt && a.kind === 'melee') a.reachFt = (a.reachFt ?? 5) + r.reachFt;
+    }
+  }
 
   /*
    * Spellcasting: a class's slots, cantrips, always-prepared and prepared
@@ -1015,7 +1150,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     saves,
     skills,
     passivePerception: 10 + (skills.perception?.bonus ?? mods.wis),
-    initiative: mods.dex + halfProf,
+    initiative: mods.dex + halfProf + acc.features.reduce((t, f) => t + modOrNumber(f.data?.initiative), 0),
     hitDie,
     maxHp,
     attacksPerAction,

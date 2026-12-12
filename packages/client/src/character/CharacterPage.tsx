@@ -848,11 +848,13 @@ function ChoiceList({
                       role={c.count === 1 ? 'radio' : 'checkbox'}
                       aria-checked={on}
                       className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''}`}
-                      title={clash(o.id)?.message ?? (already ? 'You already have this' : spellNote(c, o.id))}
+                      title={clash(o.id)?.message ?? (already ? 'You already have this' : (o.note ?? spellNote(c, o.id)))}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
                     >
                       {o.label}
+                      {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
+                      {o.note && <small className="option-note">{o.note}</small>}
                     </button>
                   );
                 })}

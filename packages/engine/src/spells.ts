@@ -1,3 +1,4 @@
+import originalSpellsJson from './content/original/spells.json';
 import spellsJson from './content/srd51/spells.json';
 import { coveredCells, terrainAt, withinFt } from './grid';
 import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type GridMap } from './types';
@@ -96,7 +97,8 @@ export interface SpellDef extends SpellEntry {
   steps: SpellStep[];
 }
 
-export const SPELL_LIST: readonly SpellEntry[] = spellsJson as SpellEntry[];
+/** The SRD's spells, then Graywatch's own (on no class list: subclasses grant them). */
+export const SPELL_LIST: readonly SpellEntry[] = [...(spellsJson as SpellEntry[]), ...(originalSpellsJson as SpellEntry[])];
 
 /** The engine can play it: it knows whom it targets and what it does. */
 export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.steps?.length && (s.castingTime === 'action' || s.castingTime === 'bonus');
