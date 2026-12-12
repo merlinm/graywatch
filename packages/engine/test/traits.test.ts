@@ -88,6 +88,23 @@ describe('weapon riders', () => {
     expect(ev(r, 'attack.rolled')).toMatchObject({ roll: { rolls: [1, 17], natural: 17, lucky: true }, outcome: 'hit' });
   });
 
+  it('Pack Tactics: advantage while an ally stands next to the foe', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, traits({ packTactics: true }));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([15, 10]);
+    const alone = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [12, 4], ana);
+    expect(ev(alone, 'attack.rolled').advantage).not.toContain('pack tactics');
+
+    const u = new Table();
+    u.hero('ana', 2, 1, traits({ packTactics: true }));
+    u.hero('bob', 4, 1, {});
+    u.monster(mob('goblin', 'g', 40), 3, 1);
+    u.start([15, 10, 5]);
+    const pack = u.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [3, 12, 4], ana);
+    expect(ev(pack, 'attack.rolled')).toMatchObject({ advantage: ['pack tactics'], roll: { natural: 12 } });
+  });
+
   it("Dark One's Blessing: temporary hit points for dropping a foe", () => {
     const t = new Table();
     t.hero('ana', 2, 1, traits({ tempHpOnKill: 5 }));

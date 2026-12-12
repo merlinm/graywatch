@@ -183,32 +183,46 @@ export function RaceLibraryPage({ raceSlug }: { raceSlug?: string | undefined })
     <div className="page lore-page">
       <h1>Races</h1>
       <p className="lore-lead">The peoples of the world, and the lineages within them. Pick one to read all about it.</p>
-      <div className="lore-grid">
-        {SRD_CONTENT.races.map((r) => {
-          const intro = raceIntro(r.id);
-          const bonus = bonusLine(r.grants.abilityBonus);
-          return (
-            <a key={r.id} className="lore-card" href={`#/races/${slug(r.id)}`} style={glowStyle(raceGlow(r.id))}>
-              <span className="lore-emblem">
-                <RaceEmblem raceId={r.id} size={76} />
-              </span>
-              <span className="lore-name">{r.name}</span>
-              {intro && <span className="lore-tagline">{intro.tagline}</span>}
-              <span className="lore-facts">
-                <span>{r.speedFt} ft</span>
-                <span>{r.size}</span>
-                {bonus && <span>{bonus}</span>}
-                {r.grants.darkvisionFt ? <span>darkvision</span> : null}
-              </span>
-              {r.subraces.length > 0 && (
-                <span className="lore-foot">
-                  {r.subraces.length} {r.subraces.length === 1 ? 'lineage' : 'lineages'}: {r.subraces.map((x) => x.name).join(', ')}
-                </span>
-              )}
-            </a>
-          );
-        })}
-      </div>
+      {[SRD_CONTENT.races.filter((r) => r.source !== 'original'), SRD_CONTENT.races.filter((r) => r.source === 'original')].map((group, i) => (
+        <div key={i}>
+          {i === 1 && (
+            <>
+              <h3>Beast-folk</h3>
+              <p className="lore-lead">
+                Animal peoples who walk and talk like anyone else, with a tail, a nose or a pair of ears to show for it. Made for Graywatch.
+              </p>
+            </>
+          )}
+          <div className="lore-grid">
+            {group.map((r) => {
+              const intro = raceIntro(r.id);
+              const bonus = bonusLine(r.grants.abilityBonus);
+              return (
+                <a key={r.id} className="lore-card" href={`#/races/${slug(r.id)}`} style={glowStyle(raceGlow(r.id))}>
+                  <span className="lore-emblem">
+                    <RaceEmblem raceId={r.id} size={76} />
+                  </span>
+                  <span className="lore-name">
+                    {r.name} <OriginalBadge source={r.source} />
+                  </span>
+                  {intro && <span className="lore-tagline">{intro.tagline}</span>}
+                  <span className="lore-facts">
+                    <span>{r.speedFt} ft</span>
+                    <span>{r.size}</span>
+                    {bonus && <span>{bonus}</span>}
+                    {r.grants.darkvisionFt ? <span>darkvision</span> : null}
+                  </span>
+                  {r.subraces.length > 0 && (
+                    <span className="lore-foot">
+                      {r.subraces.length} {r.subraces.length === 1 ? 'lineage' : 'lineages'}: {r.subraces.map((x) => x.name).join(', ')}
+                    </span>
+                  )}
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -225,7 +239,7 @@ function RacePage({ race }: { race: RaceDef }) {
           <div className="callout-head with-emblem">
             <RaceEmblem raceId={race.id} size={72} />
             <div>
-              <b>{race.name}</b>
+              <b>{race.name}</b> <OriginalBadge source={race.source} />
               {intro && <span className="muted"> {intro.tagline}</span>}
             </div>
           </div>

@@ -218,6 +218,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                     note: raceIntro(r.id)?.tagline ?? `${r.speedFt} ft · ${r.size}`,
                     icon: <RaceEmblem raceId={r.id} size={56} />,
                     glow: raceGlow(r.id),
+                    tag: r.source === 'original' ? 'Graywatch original' : undefined,
                   }))}
                   value={build.race}
                   onPick={(id) =>

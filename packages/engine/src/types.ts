@@ -143,6 +143,8 @@ export interface CreatureTraits {
   tempHpOnKill?: number;
   /** Magic can't put it to sleep (Fey Ancestry). */
   noMagicSleep?: boolean;
+  /** Advantage on attacks against a creature an ally of its stands within 5 ft of (a wolf's Pack Tactics). */
+  packTactics?: boolean;
   /** Kengo Disciple: ki for one more attack at a new target; giving up movement to steady ranged shots; a whirling attack on every foe in reach. */
   kengo?: KengoTraits;
 }

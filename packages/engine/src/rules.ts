@@ -91,6 +91,14 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'prone')) (near ? adv : dis).push(near ? 'target prone, within 5 ft' : 'target prone, at range');
   if (has(t, 'invisible') && !t.outlined) dis.push('target unseen');
   if (t.outlined) adv.push('target outlined');
+  /* Pack Tactics: one of the attacker's allies, able to act, stands within 5 ft of the target. */
+  if (
+    a.traits?.packTactics &&
+    Object.values(board.creatures).some(
+      (o) => o.id !== a.id && o.id !== t.id && !isHostile(o, a) && isHostile(o, t) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && withinFt(o, t, 5),
+    )
+  )
+    adv.push('pack tactics');
   if (t.turn.dodging && !isIncapacitated(t) && !(has(a, 'invisible') && !a.outlined)) dis.push('target dodging');
 
   const mode = resolveMode(adv.length, dis.length);

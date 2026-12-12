@@ -92,6 +92,15 @@ const RACE: Record<string, { motif: string; palette: Palette }> = {
   'half-elf': { motif: 'leaf', palette: P('#6a8ab0', '#0c1628') },
   'half-orc': { motif: 'tusks', palette: P('#6a8a3a', '#121c06') },
   tiefling: { motif: 'horns', palette: P('#a82a3e', '#1c0408', '#ffd8c0') },
+  /* Beast-folk, Graywatch's own */
+  reynar: { motif: 'fox', palette: P('#d0702a', '#2a1004', '#fff0dc') },
+  brackan: { motif: 'dog', palette: P('#a07a4a', '#1f150a') },
+  felari: { motif: 'cat', palette: P('#c09a3a', '#241a04') },
+  lupren: { motif: 'wolf', palette: P('#7d8794', '#15191f') },
+  pardin: { motif: 'panther', palette: P('#3a3a4a', '#050508', '#e8d070') },
+  whisken: { motif: 'mouse', palette: P('#b0907a', '#20160e') },
+  cervan: { motif: 'elk', palette: P('#8a5a2a', '#1c0e04') },
+  bramblin: { motif: 'rabbit', palette: P('#b0a090', '#201a14') },
 };
 const SUBRACE: Record<string, { motif: string; palette?: Palette }> = {
   'hill-dwarf': { motif: 'mountain' },
@@ -118,10 +127,105 @@ const SUBRACE: Record<string, { motif: string; palette?: Palette }> = {
   'steppe-rider-half-orc': { motif: 'spears', palette: P('#a08a3a', '#1f1a06') },
   'forgeborn-half-orc': { motif: 'hammer', palette: P('#c0582a', '#240a02') },
   'moonhunter-half-orc': { motif: 'moon', palette: P('#4a5a8a', '#080c1c', '#eef2ff') },
+  'ember-reynar': { motif: 'fox', palette: P('#d8582a', '#2a0a04', '#ffe8c8') },
+  'frost-reynar': { motif: 'fox', palette: P('#8ab8d0', '#0a1a26', '#ffffff') },
+  'dusk-reynar': { motif: 'fox', palette: P('#7a7088', '#14101c', '#eee8ff') },
+  'shepherd-brackan': { motif: 'dog', palette: P('#6a8a3a', '#121c06') },
+  'tracker-brackan': { motif: 'dog', palette: P('#8a5a3a', '#1c0e06') },
+  'courser-brackan': { motif: 'dog', palette: P('#9aa0b0', '#14161c') },
+  'alley-felari': { motif: 'cat', palette: P('#7a5aa0', '#140a20') },
+  'temple-felari': { motif: 'cat', palette: P('#d0b45c', '#1f2450', '#fffbe8') },
+  'lynx-felari': { motif: 'cat', palette: P('#9a7a5a', '#1c140c') },
+  'timber-lupren': { motif: 'wolf', palette: P('#5f7f3b', '#14200a') },
+  'tundra-lupren': { motif: 'wolf', palette: P('#a8c8d8', '#0c1c26', '#ffffff') },
+  'howler-lupren': { motif: 'moon', palette: P('#4a5a8a', '#080c1c', '#eef2ff') },
+  'shadow-pardin': { motif: 'panther', palette: P('#2a2a3a', '#030306', '#d0e070') },
+  'rosette-pardin': { motif: 'panther', palette: P('#c8902a', '#2a1802') },
+  'snow-pardin': { motif: 'panther', palette: P('#a0a8b0', '#121820', '#ffffff') },
+  'field-whisken': { motif: 'mouse', palette: P('#8a9a3a', '#1a1f06') },
+  'house-whisken': { motif: 'key', palette: P('#8a7c5c', '#1c170c') },
+  'hazel-whisken': { motif: 'acorn', palette: P('#c8a040', '#2a1a02', '#fff7d6') },
+  'highland-cervan': { motif: 'elk', palette: P('#a0482a', '#220a04') },
+  'greenwood-cervan': { motif: 'elk', palette: P('#3f8a4f', '#06200c') },
+  'fen-cervan': { motif: 'elk', palette: P('#5a6a4a', '#10140a') },
+  'meadow-bramblin': { motif: 'rabbit', palette: P('#8aa04a', '#141f06') },
+  'longleap-bramblin': { motif: 'rabbit', palette: P('#c8a060', '#2a1a06') },
+  'snowshoe-bramblin': { motif: 'rabbit', palette: P('#a8c0d0', '#0c1820', '#ffffff') },
 };
 
 /* Stroke-drawn motifs; `f` marks a shape filled with the ink rather than outlined. */
 const MOTIFS: Record<string, ReactNode> = {
+  fox: (
+    <>
+      <path d="M26 24 L40 40 L60 40 L74 24 L70 50 L50 78 L30 50 Z" />
+      <circle className="f" cx="42" cy="52" r="2.5" />
+      <circle className="f" cx="58" cy="52" r="2.5" />
+      <circle className="f" cx="50" cy="72" r="3" />
+    </>
+  ),
+  dog: (
+    <>
+      <ellipse cx="50" cy="52" rx="17" ry="21" />
+      <path d="M34 38 C22 40 20 60 26 68 C32 64 34 54 34 46 M66 38 C78 40 80 60 74 68 C68 64 66 54 66 46" />
+      <circle className="f" cx="43" cy="48" r="2.5" />
+      <circle className="f" cx="57" cy="48" r="2.5" />
+      <ellipse className="f" cx="50" cy="62" rx="5" ry="3.5" />
+    </>
+  ),
+  cat: (
+    <>
+      <circle cx="50" cy="54" r="19" />
+      <path d="M35 43 L33 22 L48 36 M65 43 L67 22 L52 36" />
+      <path d="M28 58 L41 60 M28 65 L41 63 M72 58 L59 60 M72 65 L59 63" />
+      <circle className="f" cx="43" cy="50" r="2.5" />
+      <circle className="f" cx="57" cy="50" r="2.5" />
+      <path className="f" d="M46 58 L54 58 L50 63 Z" />
+    </>
+  ),
+  wolf: (
+    <>
+      <path d="M24 20 L38 38 L62 38 L76 20 L74 52 L60 64 L56 78 L44 78 L40 64 L26 52 Z" />
+      <path d="M37 49 L45 52 M63 49 L55 52" />
+      <circle className="f" cx="50" cy="73" r="3.5" />
+    </>
+  ),
+  panther: (
+    <>
+      <circle cx="50" cy="54" r="21" />
+      <path d="M33 41 C28 30 37 27 42 35 M67 41 C72 30 63 27 58 35" />
+      <path className="f" d="M37 51 Q42 46 47 51 Q42 55 37 51 Z M63 51 Q58 46 53 51 Q58 55 63 51 Z" />
+      <path d="M50 62 L50 67 M43 70 Q50 75 57 70" />
+    </>
+  ),
+  mouse: (
+    <>
+      <circle cx="30" cy="32" r="13" />
+      <circle cx="70" cy="32" r="13" />
+      <path d="M34 46 C34 32 66 32 66 46 C66 60 55 72 50 78 C45 72 34 60 34 46 Z" />
+      <path d="M26 66 L44 70 M28 74 L45 73 M74 66 L56 70 M72 74 L55 73" />
+      <circle className="f" cx="43" cy="50" r="2.5" />
+      <circle className="f" cx="57" cy="50" r="2.5" />
+      <circle className="f" cx="50" cy="77" r="3" />
+    </>
+  ),
+  elk: (
+    <>
+      <path d="M42 46 L58 46 L56 78 L44 78 Z" />
+      <path d="M42 44 C34 38 28 30 24 18 M33 36 L20 34 M28 27 L34 16 M58 44 C66 38 72 30 76 18 M67 36 L80 34 M72 27 L66 16" />
+      <path d="M42 48 L33 52 M58 48 L67 52" />
+      <circle className="f" cx="46" cy="56" r="2" />
+      <circle className="f" cx="54" cy="56" r="2" />
+    </>
+  ),
+  rabbit: (
+    <>
+      <path d="M43 46 C34 32 34 12 40 13 C47 14 48 32 47 45 M57 46 C66 32 66 12 60 13 C53 14 52 32 53 45" />
+      <circle cx="50" cy="61" r="16" />
+      <circle className="f" cx="44" cy="58" r="2.5" />
+      <circle className="f" cx="56" cy="58" r="2.5" />
+      <path className="f" d="M47 66 L53 66 L50 69 Z" />
+    </>
+  ),
   axe: (
     <>
       <path d="M38 76 L62 26" />

@@ -1,0 +1,966 @@
+[
+  {
+    "id": "original:race:reynar",
+    "name": "Reynar",
+    "size": "medium",
+    "speedFt": 30,
+    "grants": {
+      "abilityBonus": {
+        "dex": 2
+      },
+      "languages": ["common"],
+      "darkvisionFt": 60,
+      "skills": ["deception"],
+      "features": [
+        {
+          "id": "silver-tongue",
+          "name": "Silver Tongue",
+          "summary": "A fox always has a story ready: you are proficient in Deception.",
+          "automated": true
+        },
+        {
+          "id": "fox-ears",
+          "name": "Fox Ears",
+          "summary": "Your tall ears catch the faintest rustle: advantage on Wisdom (Perception) checks that rely on hearing.",
+          "automated": false
+        },
+        {
+          "id": "bolt-for-the-brush",
+          "name": "Bolt for the Brush",
+          "summary": "When a creature misses you with a melee attack, you can use your reaction to dart up to half your speed away without provoking opportunity attacks.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:ember-reynar",
+        "name": "Ember reynar",
+        "summary": "Red-coated tricksters of the hedgerows and market towns, who weave little illusions to sell a tall tale.",
+        "grants": {
+          "abilityBonus": {
+            "cha": 1
+          },
+          "cantrips": ["srd51:spell:minor-illusion"],
+          "castingAbility": "cha",
+          "features": [
+            {
+              "id": "hearth-tale-tricks",
+              "name": "Hearth-Tale Tricks",
+              "summary": "You know the minor illusion cantrip, cast with Charisma.",
+              "automated": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:frost-reynar",
+        "name": "Frost reynar",
+        "summary": "White-furred foxes of the far north, who vanish against the snow and pounce through it.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "resist": ["cold"],
+          "features": [
+            {
+              "id": "winter-coat",
+              "name": "Winter Coat",
+              "summary": "Your thick white coat keeps out the cold: you have resistance to cold damage.",
+              "automated": true
+            },
+            {
+              "id": "white-on-white",
+              "name": "White on White",
+              "summary": "In snow or ice you have advantage on Dexterity (Stealth) checks, and you can dive into a snowbank to hide as part of your move.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:dusk-reynar",
+        "name": "Dusk reynar",
+        "summary": "Grey foxes of the twilight woods: clever planners who climb trees as easily as they walk.",
+        "grants": {
+          "abilityBonus": {
+            "int": 1
+          },
+          "skills": ["stealth"],
+          "features": [
+            {
+              "id": "treeclimber",
+              "name": "Treeclimber",
+              "summary": "You have a climbing speed of 25 feet.",
+              "automated": false
+            },
+            {
+              "id": "dusk-prowler",
+              "name": "Dusk Prowler",
+              "summary": "You are proficient in Stealth.",
+              "automated": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:brackan",
+    "name": "Brackan",
+    "size": "medium",
+    "speedFt": 30,
+    "grants": {
+      "abilityBonus": {
+        "con": 2
+      },
+      "languages": ["common"],
+      "skills": ["perception"],
+      "features": [
+        {
+          "id": "keen-nose",
+          "name": "Keen Nose",
+          "summary": "You are proficient in Perception, and have advantage on Wisdom (Perception) checks that rely on smell.",
+          "automated": false
+        },
+        {
+          "id": "brackan-bite",
+          "name": "Bite",
+          "summary": "Your jaws are a natural weapon: 1d4 piercing damage, with Strength.",
+          "automated": true,
+          "data": {
+            "natural": {
+              "id": "bite",
+              "name": "Bite",
+              "dice": "1d4",
+              "type": "piercing"
+            }
+          }
+        },
+        {
+          "id": "loyal-heart",
+          "name": "Loyal Heart",
+          "summary": "Nobody turns a brackan against their friends: you have advantage on saving throws against being charmed.",
+          "automated": true,
+          "data": {
+            "saveAdvantage": {
+              "vs": "charmed"
+            }
+          }
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:shepherd-brackan",
+        "name": "Shepherd brackan",
+        "summary": "Watchful herders and guardians who keep their flock, of sheep or of friends, safe from harm.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "skills": ["animal-handling"],
+          "features": [
+            {
+              "id": "herders-eye",
+              "name": "Herder's Eye",
+              "summary": "You are proficient in Animal Handling.",
+              "automated": true
+            },
+            {
+              "id": "guardians-instinct",
+              "name": "Guardian's Instinct",
+              "summary": "When a creature you can see attacks an ally within 5 feet of you, you can use your reaction to put yourself in the way: the attack roll has disadvantage.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:tracker-brackan",
+        "name": "Tracker brackan",
+        "summary": "Long-eared, droopy-faced bloodhounds who never lose a trail once they have its scent.",
+        "grants": {
+          "abilityBonus": {
+            "int": 1
+          },
+          "skills": ["survival"],
+          "features": [
+            {
+              "id": "on-the-scent",
+              "name": "On the Scent",
+              "summary": "You are proficient in Survival, and you have advantage on checks to follow a trail by smell, even days old.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:courser-brackan",
+        "name": "Courser brackan",
+        "summary": "Lean sighthounds built for the chase, faster over open ground than almost anyone.",
+        "grants": {
+          "abilityBonus": {
+            "dex": 1
+          },
+          "features": [
+            {
+              "id": "courser-legs",
+              "name": "Courser's Legs",
+              "summary": "Your base walking speed is 35 feet.",
+              "automated": true,
+              "data": {
+                "speedBonus": 5
+              }
+            },
+            {
+              "id": "sprint",
+              "name": "Sprint",
+              "summary": "Once per short rest, you can take the Dash action as a bonus action.",
+              "automated": false,
+              "uses": {
+                "max": 1,
+                "per": "short"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:felari",
+    "name": "Felari",
+    "size": "medium",
+    "speedFt": 30,
+    "grants": {
+      "abilityBonus": {
+        "dex": 2
+      },
+      "languages": ["common"],
+      "darkvisionFt": 60,
+      "skills": ["stealth"],
+      "features": [
+        {
+          "id": "felari-claws",
+          "name": "Claws",
+          "summary": "Your retractable claws are a natural weapon: 1d4 slashing damage, with Strength or Dexterity.",
+          "automated": true,
+          "data": {
+            "natural": {
+              "id": "claws",
+              "name": "Claws",
+              "dice": "1d4",
+              "type": "slashing",
+              "finesse": true
+            }
+          }
+        },
+        {
+          "id": "velvet-paws",
+          "name": "Velvet Paws",
+          "summary": "You are proficient in Stealth.",
+          "automated": true
+        },
+        {
+          "id": "cats-landing",
+          "name": "Cat's Landing",
+          "summary": "You twist in the air as you fall: you take 10 less falling damage, and you never land prone.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:alley-felari",
+        "name": "Alley felari",
+        "summary": "Streetwise cats of the rooftops and back lanes, who somehow always come out on top.",
+        "grants": {
+          "abilityBonus": {
+            "cha": 1
+          },
+          "features": [
+            {
+              "id": "nine-lives",
+              "name": "Nine Lives",
+              "summary": "When you roll a 1 on an attack roll or a saving throw, roll again and use the new roll.",
+              "automated": true,
+              "data": {
+                "lucky": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:temple-felari",
+        "name": "Temple felari",
+        "summary": "Solemn cats who keep the old shrines, and seem to know what is coming before it comes.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "skills": ["insight"],
+          "features": [
+            {
+              "id": "sixth-sense",
+              "name": "Sixth Sense",
+              "summary": "You add your Wisdom modifier to initiative.",
+              "automated": true,
+              "data": {
+                "initiative": "wis"
+              }
+            },
+            {
+              "id": "shrine-keeper",
+              "name": "Shrine Keeper",
+              "summary": "You are proficient in Insight.",
+              "automated": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:lynx-felari",
+        "name": "Lynx felari",
+        "summary": "Tufted-eared cats of the winter forests, with great padded feet for the snow.",
+        "grants": {
+          "abilityBonus": {
+            "con": 1
+          },
+          "skills": ["perception"],
+          "resist": ["cold"],
+          "features": [
+            {
+              "id": "tufted-ears",
+              "name": "Tufted Ears",
+              "summary": "You are proficient in Perception.",
+              "automated": true
+            },
+            {
+              "id": "lynx-coat",
+              "name": "Snow Coat",
+              "summary": "You have resistance to cold damage, and deep snow is not difficult terrain for you.",
+              "automated": false
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:lupren",
+    "name": "Lupren",
+    "size": "medium",
+    "speedFt": 30,
+    "grants": {
+      "abilityBonus": {
+        "con": 2
+      },
+      "languages": ["common"],
+      "darkvisionFt": 60,
+      "features": [
+        {
+          "id": "pack-tactics",
+          "name": "Pack Tactics",
+          "summary": "You have advantage on an attack roll against a creature if at least one of your allies is within 5 feet of it and able to act.",
+          "automated": true,
+          "data": {
+            "packTactics": true
+          }
+        },
+        {
+          "id": "lupren-bite",
+          "name": "Bite",
+          "summary": "Your jaws are a natural weapon: 1d6 piercing damage, with Strength.",
+          "automated": true,
+          "data": {
+            "natural": {
+              "id": "bite",
+              "name": "Bite",
+              "dice": "1d6",
+              "type": "piercing"
+            }
+          }
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:timber-lupren",
+        "name": "Timber lupren",
+        "summary": "Grey wolves of the great forests, patient hunters who read the wind.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "skills": ["perception"],
+          "features": [
+            {
+              "id": "hunters-senses",
+              "name": "Hunter's Senses",
+              "summary": "You are proficient in Perception.",
+              "automated": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:tundra-lupren",
+        "name": "Tundra lupren",
+        "summary": "Big white wolves of the frozen wastes, who can run for days through a blizzard.",
+        "grants": {
+          "abilityBonus": {
+            "str": 1
+          },
+          "resist": ["cold"],
+          "features": [
+            {
+              "id": "thick-ruff",
+              "name": "Thick Ruff",
+              "summary": "You have resistance to cold damage.",
+              "automated": true
+            },
+            {
+              "id": "tireless-trot",
+              "name": "Tireless Trot",
+              "summary": "You can travel at a fast pace without the usual penalty to Perception, and you have advantage on saving throws against exhaustion.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:howler-lupren",
+        "name": "Howler lupren",
+        "summary": "Moon-singers whose howl carries for miles and chills the blood of anyone who hunts them.",
+        "grants": {
+          "abilityBonus": {
+            "cha": 1
+          },
+          "skills": ["intimidation"],
+          "features": [
+            {
+              "id": "chilling-howl",
+              "name": "Chilling Howl",
+              "summary": "As an action, you howl: each creature of your choice within 30 feet that can hear you makes a Wisdom saving throw (DC 8 + your proficiency bonus + your Charisma modifier) or is frightened of you until the end of your next turn. Once per short rest.",
+              "automated": false,
+              "uses": {
+                "max": 1,
+                "per": "short"
+              }
+            },
+            {
+              "id": "moon-voice",
+              "name": "Moon Voice",
+              "summary": "You are proficient in Intimidation.",
+              "automated": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:pardin",
+    "name": "Pardin",
+    "size": "medium",
+    "speedFt": 35,
+    "grants": {
+      "abilityBonus": {
+        "dex": 2
+      },
+      "languages": ["common"],
+      "darkvisionFt": 60,
+      "features": [
+        {
+          "id": "pardin-claws",
+          "name": "Claws",
+          "summary": "Your claws are a natural weapon: 1d6 slashing damage, with Strength or Dexterity.",
+          "automated": true,
+          "data": {
+            "natural": {
+              "id": "claws",
+              "name": "Claws",
+              "dice": "1d6",
+              "type": "slashing",
+              "finesse": true
+            }
+          }
+        },
+        {
+          "id": "pounce",
+          "name": "Pounce",
+          "summary": "If you move at least 20 feet straight toward a creature and then hit it with your claws on the same turn, it makes a Strength saving throw (DC 8 + your proficiency bonus + your Strength modifier) or is knocked prone.",
+          "automated": false
+        },
+        {
+          "id": "great-cat-stride",
+          "name": "Great-Cat Stride",
+          "summary": "Your base walking speed is 35 feet.",
+          "automated": true
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:shadow-pardin",
+        "name": "Shadow pardin",
+        "summary": "Black panthers of the night jungle, nothing but a pair of eyes in the dark.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "skills": ["stealth"],
+          "features": [
+            {
+              "id": "cloak-of-night",
+              "name": "Cloak of Night",
+              "summary": "You are proficient in Stealth, and you can try to hide when you are only lightly obscured, such as by dim light or foliage.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:rosette-pardin",
+        "name": "Rosette pardin",
+        "summary": "Spotted leopards who haul their catch up into the treetops, out of everyone else's reach.",
+        "grants": {
+          "abilityBonus": {
+            "str": 1
+          },
+          "skills": ["athletics"],
+          "features": [
+            {
+              "id": "treetop-hunter",
+              "name": "Treetop Hunter",
+              "summary": "You have a climbing speed of 30 feet, and you are proficient in Athletics.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:snow-pardin",
+        "name": "Snow pardin",
+        "summary": "Pale, long-tailed mountain cats who leap from crag to crag above the clouds.",
+        "grants": {
+          "abilityBonus": {
+            "con": 1
+          },
+          "resist": ["cold"],
+          "features": [
+            {
+              "id": "mountain-coat",
+              "name": "Mountain Coat",
+              "summary": "You have resistance to cold damage.",
+              "automated": true
+            },
+            {
+              "id": "mountain-leap",
+              "name": "Mountain Leap",
+              "summary": "Your long jump and high jump distances are doubled, and you need no run-up for them.",
+              "automated": false
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:whisken",
+    "name": "Whisken",
+    "size": "small",
+    "speedFt": 25,
+    "grants": {
+      "abilityBonus": {
+        "dex": 2
+      },
+      "languages": ["common"],
+      "darkvisionFt": 60,
+      "features": [
+        {
+          "id": "brave-little-heart",
+          "name": "Brave Little Heart",
+          "summary": "Small never meant scared: you have advantage on saving throws against being frightened.",
+          "automated": true,
+          "data": {
+            "saveAdvantage": {
+              "vs": "frightened"
+            }
+          }
+        },
+        {
+          "id": "scurry",
+          "name": "Scurry",
+          "summary": "You can move through the space of any creature larger than you.",
+          "automated": false
+        },
+        {
+          "id": "twitching-whiskers",
+          "name": "Twitching Whiskers",
+          "summary": "You know where any creature within 10 feet of you is, even one you can't see, unless it is flying or utterly still.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:field-whisken",
+        "name": "Field whisken",
+        "summary": "Hardy mice of the meadows and hedgerows, who know every root and burrow for miles.",
+        "grants": {
+          "abilityBonus": {
+            "con": 1
+          },
+          "skills": ["nature"],
+          "features": [
+            {
+              "id": "hedgerow-lore",
+              "name": "Hedgerow Lore",
+              "summary": "You are proficient in Nature.",
+              "automated": true
+            },
+            {
+              "id": "burrower",
+              "name": "Burrower",
+              "summary": "You have a burrowing speed of 10 feet through loose earth and sand.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:house-whisken",
+        "name": "House whisken",
+        "summary": "Town mice who live in the walls, and can get into any pantry, cupboard or strongbox.",
+        "grants": {
+          "abilityBonus": {
+            "int": 1
+          },
+          "skills": ["sleight-of-hand"],
+          "tools": ["thieves-tools"],
+          "features": [
+            {
+              "id": "pantry-raider",
+              "name": "Pantry Raider",
+              "summary": "You are proficient in Sleight of Hand and with thieves' tools.",
+              "automated": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:hazel-whisken",
+        "name": "Hazel whisken",
+        "summary": "Golden dormice of the hazel woods, who sleep deeply, but only when they choose to.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "features": [
+            {
+              "id": "own-terms",
+              "name": "On Their Own Terms",
+              "summary": "Magic can't put you to sleep.",
+              "automated": true,
+              "data": {
+                "noMagicSleep": true
+              }
+            },
+            {
+              "id": "branch-runner",
+              "name": "Branch Runner",
+              "summary": "You have a climbing speed of 25 feet.",
+              "automated": false
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:cervan",
+    "name": "Cervan",
+    "size": "medium",
+    "speedFt": 35,
+    "grants": {
+      "abilityBonus": {
+        "str": 2
+      },
+      "languages": ["common"],
+      "features": [
+        {
+          "id": "cervan-antlers",
+          "name": "Antlers",
+          "summary": "Your antlers (or, for those without, your hard hooves) are a natural weapon: 1d6 piercing damage, with Strength.",
+          "automated": true,
+          "data": {
+            "natural": {
+              "id": "antlers",
+              "name": "Antlers",
+              "dice": "1d6",
+              "type": "piercing"
+            }
+          }
+        },
+        {
+          "id": "antler-charge",
+          "name": "Antler Charge",
+          "summary": "If you move at least 20 feet straight toward a creature and then hit it with your antlers on the same turn, it takes an extra 1d6 piercing damage.",
+          "automated": false
+        },
+        {
+          "id": "long-limbed",
+          "name": "Long-Limbed",
+          "summary": "Your base walking speed is 35 feet, and you count as one size larger for how much you can carry, push, drag or lift.",
+          "automated": false
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:highland-cervan",
+        "name": "Highland cervan",
+        "summary": "Proud stags and hinds of the high moors, whose bugle call rallies everyone who hears it.",
+        "grants": {
+          "abilityBonus": {
+            "cha": 1
+          },
+          "features": [
+            {
+              "id": "bugle-call",
+              "name": "Bugle Call",
+              "summary": "As a bonus action, you bugle: until the start of your next turn, you and allies within 30 feet who can hear you have advantage on saving throws against being frightened. Once per short rest.",
+              "automated": false,
+              "uses": {
+                "max": 1,
+                "per": "short"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:greenwood-cervan",
+        "name": "Greenwood cervan",
+        "summary": "Quiet forest elk, friends of every tree, who make the woods bloom where they walk.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "cantrips": ["srd51:spell:druidcraft"],
+          "castingAbility": "wis",
+          "tools": ["herbalism-kit"],
+          "features": [
+            {
+              "id": "forest-friend",
+              "name": "Forest Friend",
+              "summary": "You know the druidcraft cantrip, cast with Wisdom, and you are proficient with the herbalism kit.",
+              "automated": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:fen-cervan",
+        "name": "Fen cervan",
+        "summary": "Huge, shaggy moose-folk of the marshes: slow to anger, impossible to stop.",
+        "grants": {
+          "abilityBonus": {
+            "con": 1
+          },
+          "hpPerLevel": 1,
+          "features": [
+            {
+              "id": "marsh-bulk",
+              "name": "Marsh Bulk",
+              "summary": "Your hit point maximum increases by 1, and by 1 more every level.",
+              "automated": true
+            },
+            {
+              "id": "wader",
+              "name": "Wader",
+              "summary": "You have a swimming speed of 30 feet, and boggy ground is not difficult terrain for you.",
+              "automated": false
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "original:race:bramblin",
+    "name": "Bramblin",
+    "size": "small",
+    "speedFt": 35,
+    "grants": {
+      "abilityBonus": {
+        "dex": 2
+      },
+      "languages": ["common"],
+      "skills": ["perception"],
+      "features": [
+        {
+          "id": "long-ears",
+          "name": "Long Ears",
+          "summary": "You are proficient in Perception.",
+          "automated": true
+        },
+        {
+          "id": "lucky-foot",
+          "name": "Lucky Foot",
+          "summary": "When you or an ally you can see within 30 feet fails an attack roll, ability check or saving throw, you can use your reaction to have it rolled again; the new roll must be used. Once per long rest.",
+          "automated": false,
+          "uses": {
+            "max": 1,
+            "per": "long"
+          }
+        },
+        {
+          "id": "quick-feet",
+          "name": "Quick Feet",
+          "summary": "Your base walking speed is 35 feet, small as you are.",
+          "automated": true
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "language",
+        "label": "Extra language",
+        "kind": "language",
+        "count": 1,
+        "from": "any"
+      }
+    ],
+    "subraces": [
+      {
+        "id": "original:subrace:meadow-bramblin",
+        "name": "Meadow bramblin",
+        "summary": "Cottontails of the briar patch and the clover field, who know every hiding hole.",
+        "grants": {
+          "abilityBonus": {
+            "wis": 1
+          },
+          "features": [
+            {
+              "id": "briar-born",
+              "name": "Briar-Born",
+              "summary": "Brambles, thickets and undergrowth are not difficult terrain for you and never scratch you, and you can try to hide in them even when watched.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:longleap-bramblin",
+        "name": "Longleap bramblin",
+        "summary": "Rangy jackrabbit-folk of the open plains, who can clear a hedge in a single bound.",
+        "grants": {
+          "abilityBonus": {
+            "str": 1
+          },
+          "skills": ["athletics"],
+          "features": [
+            {
+              "id": "mighty-hop",
+              "name": "Mighty Hop",
+              "summary": "You are proficient in Athletics. Your long jump is 30 feet and your high jump 10 feet, with or without a run-up.",
+              "automated": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "original:subrace:snowshoe-bramblin",
+        "name": "Snowshoe bramblin",
+        "summary": "Hares whose coats turn white with the first snow, and whose big feet carry them over drifts.",
+        "grants": {
+          "abilityBonus": {
+            "con": 1
+          },
+          "resist": ["cold"],
+          "features": [
+            {
+              "id": "winter-white",
+              "name": "Winter White",
+              "summary": "You have resistance to cold damage.",
+              "automated": true
+            },
+            {
+              "id": "snowshoe-feet",
+              "name": "Snowshoe Feet",
+              "summary": "Snow and ice are not difficult terrain for you, and you never slip on them.",
+              "automated": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

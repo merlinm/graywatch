@@ -10,6 +10,7 @@ import magicItemsJson from './content/srd51/magic-items.json';
 import originalItemsJson from './content/original/items.json';
 import introsJson from './content/original/intros.json';
 import originalSubracesJson from './content/original/subraces.json';
+import originalRacesJson from './content/original/races.json';
 import originalSubclassesJson from './content/original/subclasses.json';
 import { fromSource } from './sources';
 import listsJson from './content/srd51/lists.json';
@@ -86,6 +87,10 @@ export interface FeatureData {
   /** Temporary hit points on dropping a hostile creature: this ability's modifier plus the character's level (at least 1). */
   tempHpOnKill?: Ability;
   noMagicSleep?: boolean;
+  /** A natural weapon the body gives (claws, a bite, antlers): one more attack, always proficient. `finesse`: Strength or Dexterity, the better. */
+  natural?: { id: string; name: string; dice: string; type: DamageType; finesse?: boolean };
+  /** Advantage on attacks against a creature one of its allies stands within 5 ft of (CreatureTraits.packTactics). */
+  packTactics?: boolean;
   /** More weapons (by id) that count as monk weapons for this character (Kengo Weapons). */
   monkWeapons?: string[];
   /** Kengo Disciple's techniques (CreatureTraits.kengo); features at later levels add to them. */
@@ -184,6 +189,8 @@ export interface ChoiceDef {
 export interface RaceDef {
   id: string;
   name: string;
+  /** Where it comes from, when not the SRD ('original'): a race Graywatch made. */
+  source?: string;
   size: 'small' | 'medium';
   speedFt: number;
   grants: Grants;
@@ -397,9 +404,17 @@ function withSummaries(c: ClassDef): ClassDef {
 
 export const SRD_CONTENT: Content = {
   /* The SRD's subraces get a one-line summary; then Graywatch's own join them. */
-  races: (racesJson as RaceDef[]).map((r) =>
-    withSubraces({ ...r, subraces: r.subraces.map((x) => ({ ...x, summary: x.summary ?? INTROS.subraces[x.id] })) }, ORIGINAL_SUBRACES[r.id] ?? [], 'original'),
-  ),
+  races: [
+    ...(racesJson as RaceDef[]).map((r) =>
+      withSubraces(
+        { ...r, subraces: r.subraces.map((x) => ({ ...x, summary: x.summary ?? INTROS.subraces[x.id] })) },
+        ORIGINAL_SUBRACES[r.id] ?? [],
+        'original',
+      ),
+    ),
+    /* Graywatch's own races: the beast-folk. */
+    ...(originalRacesJson as RaceDef[]).map((r) => ({ ...r, source: 'original', subraces: r.subraces.map((x) => ({ ...x, source: 'original' })) })),
+  ],
   /* Levels after 1st are kept in their own file and merged in; then Graywatch's own subclasses. */
   classes: (classesJson as ClassDef[]).map((c) =>
     withSubclasses(
@@ -1293,6 +1308,23 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     source: 'basic',
   });
 
+  /* Natural weapons (claws, bites, antlers): count as unarmed strikes for riders. */
+  for (const f of acc.features) {
+    const n = f.data?.natural;
+    if (!n) continue;
+    const mod = n.finesse ? Math.max(mods.str, mods.dex) : mods.str;
+    attacks.push({
+      id: n.id,
+      name: n.name,
+      kind: 'melee',
+      ability: mod === mods.str ? 'str' : 'dex',
+      toHit: mod + prof,
+      reachFt: 5,
+      damage: [{ dice: n.dice, bonus: mod, type: n.type }],
+      source: 'natural',
+    });
+  }
+
   /* Riders from features' data on the attacks they fit. */
   const modOrNumber = (v: number | Ability | undefined) => (typeof v === 'number' ? v : v ? Math.max(0, mods[v]) : 0);
   for (const f of acc.features) {
@@ -1302,12 +1334,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const w = content.weapons.find((x) => x.id === a.source);
       /* 'two-handed-grip': a two-handed weapon, or a versatile one held in both hands. */
       const props =
-        a.source === 'basic'
+        a.source === 'basic' || a.source === 'natural'
           ? ['unarmed']
           : w
             ? [...w.properties, w.category, ...(w.properties.includes('two-handed') || a.id.endsWith('-2h') ? ['two-handed-grip'] : [])]
             : [];
-      if (!w && a.source !== 'basic') continue;
+      if (!w && a.source !== 'basic' && a.source !== 'natural') continue;
       if (r.kind && a.kind !== r.kind) continue;
       if (r.needs && !r.needs.some((p) => props.includes(p))) continue;
       if (r.not && r.not.some((p) => props.includes(p))) continue;
@@ -1346,6 +1378,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (d.initiativeAdvantage) traits.initiativeAdvantage = true;
     if (d.potentCantrip) traits.potentCantrip = true;
     if (d.noMagicSleep) traits.noMagicSleep = true;
+    if (d.packTactics) traits.packTactics = true;
     if (d.kengo) traits.kengo = { ...traits.kengo, ...structuredClone(d.kengo) };
     if (typeof d.healBonus === 'number') traits.healBonus = Math.max(traits.healBonus ?? 0, d.healBonus);
     if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + level);

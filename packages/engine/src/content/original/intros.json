@@ -117,6 +117,38 @@
     "srd51:race:tiefling": {
       "tagline": "Marked by an ancient pact, and carrying its power.",
       "intro": "Tieflings bear the horns and eyes of a bargain struck by their forebears. The classic tiefling's pact was with the burning lords below; other lineages trace theirs to stranger courts, and trade the fire for something else."
+    },
+    "original:race:reynar": {
+      "tagline": "Fox-folk: quick, clever and never short of a story.",
+      "intro": "Reynar are fox-folk with tall ears, bright eyes and a brush of a tail. They are quick on their feet and quicker with their tongues, and few of them have ever lost an argument or failed to talk their way out of trouble. Ember reynar wrap their tall tales in little illusions, frost reynar vanish into the snow, and dusk reynar climb the twilight woods."
+    },
+    "original:race:brackan": {
+      "tagline": "Dog-folk: loyal, keen-nosed and steady as a rock.",
+      "intro": "Brackan are dog-folk, and their friendship, once given, is never taken back. They smell a lie, or a trail, from a mile off, and a bite to back up their bark. Shepherds stand guard over their friends, trackers never lose a scent, and coursers outrun everyone."
+    },
+    "original:race:felari": {
+      "tagline": "Cat-folk: graceful, curious and always landing on their feet.",
+      "intro": "Felari are cat-folk who move without a sound, see in the dark and carry their claws wherever they go. They fall from rooftops and walk away. Alley felari are lucky scoundrels, temple felari solemn shrine-keepers who seem to sense what is coming, and lynx felari the hunters of the winter woods."
+    },
+    "original:race:lupren": {
+      "tagline": "Wolf-folk: hunters who never fight alone.",
+      "intro": "Lupren are wolf-folk with a strong bite and a stronger bond to their pack. A lupren with a friend beside them is far more dangerous than one alone. Timber lupren read the wind in the great forests, tundra lupren run for days through blizzards, and howlers sing to the moon, and to their enemies' fear."
+    },
+    "original:race:pardin": {
+      "tagline": "Panther-folk: silent, powerful and patient.",
+      "intro": "Pardin are great-cat folk: panthers, leopards and snow cats who stalk, wait and then spring. Their long stride and heavy claws make them fearsome hunters, and a pardin's pounce can bowl a foe right over. Shadow pardin are all but invisible at night, rosette pardin rule the treetops, and snow pardin leap across mountain crags."
+    },
+    "original:race:whisken": {
+      "tagline": "Mouse-folk: small, nimble and braver than anyone expects.",
+      "intro": "Whisken are mouse-folk with big round ears, twitching whiskers and hearts much bigger than they are. They scurry between the legs of larger folk and are almost never scared. Field whisken know every burrow and root, house whisken can get into any pantry, and hazel whisken are dormice who sleep only when they choose."
+    },
+    "original:race:cervan": {
+      "tagline": "Elk-folk: tall, proud and crowned with antlers.",
+      "intro": "Cervan are elk-folk, long-limbed and strong, who lower their antlers and charge when it comes to a fight. They are gentle with friends and immovable against enemies. Highland cervan rally their allies with a ringing bugle, greenwood cervan make the forest bloom, and fen cervan are huge shaggy moose-folk of the marshes."
+    },
+    "original:race:bramblin": {
+      "tagline": "Rabbit-folk: quick, alert and lucky.",
+      "intro": "Bramblin are rabbit-folk with long ears that hear everything and quick feet that carry them out of trouble faster than most can follow. Each carries a little luck, and sometimes shares it with a friend. Meadow bramblin vanish into the briars, longleap bramblin clear hedges in one bound, and snowshoe bramblin turn white with the winter."
     }
   },
   "subraces": {

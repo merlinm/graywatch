@@ -811,6 +811,65 @@ describe('character stream', () => {
   });
 });
 
+describe('Beast-folk races', () => {
+  const ours = SRD_CONTENT.races.filter((r) => r.source === 'original');
+  const build = (race: string, subrace: string): CharacterBuild => {
+    const b = dwarfFighter();
+    b.race = race;
+    b.subrace = subrace;
+    delete b.choices['race/tool'];
+    /* Skills no animal gives, so the class picks never clash. */
+    b.choices['class/skills'] = ['history', 'acrobatics'];
+    b.background = 'graywatch:background:custom';
+    delete b.choices['background/languages'];
+    b.choices['background/skills'] = ['arcana', 'medicine'];
+    b.choices['background/proficiencies'] = ['dice-set', 'dwarvish'];
+    b.details = { name: 'Tamsin', backgroundName: 'Wanderer', backgroundFeature: 'Knows the back roads.' };
+    b.choices['race/language'] = ['sylvan'];
+    return b;
+  };
+
+  it('eight of them, each with two or three subraces, all marked as ours', () => {
+    expect(ours.map((r) => r.name)).toEqual(['Reynar', 'Brackan', 'Felari', 'Lupren', 'Pardin', 'Whisken', 'Cervan', 'Bramblin']);
+    for (const r of ours) {
+      expect(r.subraces.length, r.id).toBeGreaterThanOrEqual(2);
+      expect(r.subraces.length, r.id).toBeLessThanOrEqual(3);
+      for (const s of r.subraces) expect(s.source, s.id).toBe('original');
+    }
+  });
+
+  it('every subrace builds cleanly', () => {
+    for (const race of ours)
+      for (const sub of race.subraces) {
+        const r = deriveSheet(build(race.id, sub.id));
+        expect(r.errors, sub.id).toEqual([]);
+        expect(r.pending, sub.id).toEqual([]);
+        expect(r.sheet.subrace, sub.id).toBe(sub.name);
+      }
+  });
+
+  it('natural weapons, pack tactics and the rest land on the sheet', () => {
+    const wolf = deriveSheet(build('original:race:lupren', 'original:subrace:timber-lupren')).sheet;
+    expect(wolf.traits?.packTactics).toBe(true);
+    /* Str 15 + 0: +2 Con, +1 Wis; bite with Str +2 and proficiency +2. */
+    expect(wolf.attacks.find((a) => a.id === 'bite')).toMatchObject({ toHit: 4, damage: [{ dice: '1d6', bonus: 2, type: 'piercing' }] });
+
+    const cat = deriveSheet(build('original:race:felari', 'original:subrace:alley-felari')).sheet;
+    /* Claws are finesse: Dex 12 + 2 = 14, but Str 15 is still better. */
+    expect(cat.attacks.find((a) => a.id === 'claws')).toMatchObject({ damage: [{ dice: '1d4', bonus: 2, type: 'slashing' }] });
+    expect(cat.traits?.lucky).toBe(true);
+
+    const mouse = deriveSheet(build('original:race:whisken', 'original:subrace:hazel-whisken')).sheet;
+    expect(mouse.size).toBe('small');
+    expect(mouse.speedFt).toBe(25);
+    expect(mouse.traits?.noMagicSleep).toBe(true);
+
+    expect(deriveSheet(build('original:race:brackan', 'original:subrace:courser-brackan')).sheet.speedFt).toBe(35);
+    expect(deriveSheet(build('original:race:reynar', 'original:subrace:frost-reynar')).sheet.resist).toContain('cold');
+    expect(deriveSheet(build('original:race:reynar', 'original:subrace:ember-reynar')).sheet.spellcasting?.spells).toContain('srd51:spell:minor-illusion');
+  });
+});
+
 describe("Graywatch's own subraces", () => {
   const as = (race: string, subrace: string | null) => {
     const b = dwarfFighter();
@@ -838,7 +897,7 @@ describe("Graywatch's own subraces", () => {
   };
 
   it('every one builds cleanly and is marked as ours', () => {
-    const races = SRD_CONTENT.races.filter((r) => r.subraces.some((x) => x.source === 'original'));
+    const races = SRD_CONTENT.races.filter((r) => r.source !== 'original' && r.subraces.some((x) => x.source === 'original'));
     expect(races.length).toBeGreaterThanOrEqual(8);
     for (const race of races)
       for (const sub of race.subraces.filter((x) => x.source === 'original')) {
