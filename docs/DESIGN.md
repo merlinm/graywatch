@@ -397,6 +397,16 @@ Champion, Thief, Way of the Open Hand); Cleric (Life) and Wizard
 weapons, packs, adventuring gear and magic items. The cap is level 12. The other
 spellcasting classes come next.
 
+Content is filed by source (`engine/src/sources.ts`). Every weapon, armor
+and item definition carries `source`, which is also the first part of its id:
+`srd51` for the SRD 5.1 (CC-BY-4.0, with its attribution notice) and
+`original` for what this project makes itself. Each source keeps its files in
+its own folder under `content/` (`srd51/`, `original/`). Content gathered
+from anywhere else gets a folder and an entry in `SOURCES` of its own, with
+its licence and notice; `fromSource` refuses a definition filed under the
+wrong source. Items also have a rarity to filter by (`itemRarity`: the magic
+item's rarity, or `none`). The item search filters by source and rarity.
+
 - **Subclasses**: the choice that picks one is marked `subclass`; a later
   level's `bySubclass` grants and choices follow the pick (the Champion's
   Remarkable Athlete at 7th, a second fighting style at 10th). The sheet

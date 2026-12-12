@@ -3158,6 +3158,16 @@ div.row.gm .row-num {
 }
 
 /* Long dialogs: the list scrolls, the head and the buttons stay put */
+.item-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.item-filters .hp-hint {
+  margin: 0 0 0 auto;
+}
 .item-modal > *:not(.item-results),
 .prep-modal > *:not(.prep-list) {
   flex: none;

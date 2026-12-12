@@ -2,17 +2,8 @@ import monstersJson from './content/srd51/monsters.json';
 import weaponsJson from './content/srd51/weapons.json';
 import { SIZE_FT, type SizeCategory } from './grid';
 import { abilityMod } from './rules';
+import { fromSource } from './sources';
 import type { Ability, Attack, Condition, DamageType, MonsterInit, Spellcasting } from './types';
-
-/**
- * Rules content comes only from the System Reference Document 5.1, used under
- * CC-BY-4.0. Show this notice wherever the content is presented.
- */
-export const SRD_ATTRIBUTION =
-  'This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC, ' +
-  'available at https://dnd.wizards.com/resources/systems-reference-document. ' +
-  'The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License, ' +
-  'available at https://creativecommons.org/licenses/by/4.0/legalcode.';
 
 export interface Trait {
   name: string;
@@ -56,10 +47,12 @@ export interface WeaponDef {
   properties: string[];
   rangeFt?: [number, number];
   versatile?: string;
+  /** Where it comes from: see SOURCES. */
+  source?: string;
 }
 
 export const MONSTERS: readonly MonsterDef[] = monstersJson as MonsterDef[];
-export const WEAPONS: readonly WeaponDef[] = weaponsJson as WeaponDef[];
+export const WEAPONS: readonly WeaponDef[] = fromSource('srd51', weaponsJson as WeaponDef[]);
 
 export const monster = (id: string) => MONSTERS.find((m) => m.id === id || m.id === `srd51:monster:${id}`);
 export const weapon = (id: string) => WEAPONS.find((w) => w.id === id || w.id === `srd51:weapon:${id}`);

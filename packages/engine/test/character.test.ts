@@ -16,6 +16,11 @@ import {
   type CharacterState,
   type SceneIntent,
   SRD_CONTENT,
+  SOURCES,
+  sourceOf,
+  fromSource,
+  itemRarity,
+  RARITIES,
 } from '../src';
 import { GM, sq, Table } from './helpers';
 
@@ -276,6 +281,35 @@ describe('magic items', () => {
     expect(new Set(names).size).toBe(names.length);
     expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:bag-of-holding')!.magic).toMatchObject({ type: 'wondrous item', rarity: 'uncommon' });
     expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:holy-avenger')!.magic!.attunement).toBe('by a paladin');
+  });
+});
+
+describe('content sources', () => {
+  it('files every weapon, armor and item under a known source, matching its id', () => {
+    const known = new Set(SOURCES.map((x) => x.id));
+    for (const d of [...SRD_CONTENT.weapons, ...SRD_CONTENT.armor, ...SRD_CONTENT.items]) {
+      expect(known.has(d.source!), d.id).toBe(true);
+      expect(sourceOf(d.id)).toBe(d.source);
+    }
+    expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:bag-of-holding')!.source).toBe('srd51');
+  });
+
+  it('refuses content filed under the wrong source or an unknown one', () => {
+    expect(fromSource('original', [{ id: 'original:item:lantern-of-graywatch' }])).toEqual([{ id: 'original:item:lantern-of-graywatch', source: 'original' }]);
+    expect(() => fromSource('original', [{ id: 'srd51:item:rope' }])).toThrow(/filed under the source "original"/);
+    expect(() => fromSource('elsewhere', [])).toThrow(/unknown content source/);
+  });
+
+  it('gives each item a rarity to filter by, "none" when it is not magic', () => {
+    const find = (id: string) => SRD_CONTENT.items.find((i) => i.id === id)!;
+    expect(itemRarity(find('srd51:magic:vorpal-sword'))).toBe('legendary');
+    expect(itemRarity(find('srd51:item:potion-of-healing'))).toBe('common');
+    expect(itemRarity(find('srd51:item:rope-hempen-50-feet'))).toBe('none');
+    for (const r of RARITIES)
+      expect(
+        SRD_CONTENT.items.some((i) => itemRarity(i) === r),
+        r,
+      ).toBe(true);
   });
 });
 

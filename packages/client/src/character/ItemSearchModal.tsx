@@ -5,12 +5,14 @@
  */
 
 import { useMemo, useState } from 'react';
-import { SRD_CONTENT, type MagicInfo } from '@graywatch/engine';
+import { itemRarity, RARITIES, SOURCES, sourceOf, SRD_CONTENT, type MagicInfo } from '@graywatch/engine';
 
 interface Found {
   id: string;
   name: string;
   kind: 'weapon' | 'armor' | 'gear' | 'pack' | 'magic';
+  source: string;
+  rarity: ReturnType<typeof itemRarity>;
   note: string;
   /** Searched as well, not shown in the list. */
   more?: string;
@@ -27,12 +29,16 @@ const ALL: Found[] = [
     id: w.id,
     name: w.name,
     kind: 'weapon' as const,
+    source: w.source ?? sourceOf(w.id),
+    rarity: 'none' as const,
     note: `${w.category} ${w.kind} weapon · ${w.damage} ${w.type}${w.properties.length ? ` · ${w.properties.join(', ')}` : ''}`,
   })),
   ...SRD_CONTENT.armor.map((a) => ({
     id: a.id,
     name: a.name,
     kind: 'armor' as const,
+    source: a.source ?? sourceOf(a.id),
+    rarity: 'none' as const,
     note:
       a.category === 'shield' ? `shield · +${a.base} AC` : `${a.category} armor · AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`,
   })),
@@ -40,6 +46,8 @@ const ALL: Found[] = [
     id: i.id,
     name: i.name,
     kind: i.contents ? ('pack' as const) : i.magic && !i.cost ? ('magic' as const) : ('gear' as const),
+    source: i.source ?? sourceOf(i.id),
+    rarity: itemRarity(i),
     note: i.contents
       ? `pack: ${i.contents.join(', ')}`
       : i.magic && !i.cost
@@ -70,6 +78,8 @@ export function ItemSearchModal({
 }) {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>('all');
+  const [source, setSource] = useState('all');
+  const [rarity, setRarity] = useState('all');
   const [picked, setPicked] = useState<Found | null>(null);
   const [qty, setQty] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -77,11 +87,17 @@ export function ItemSearchModal({
   const [added, setAdded] = useState<string[]>([]);
   const found = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = ALL.filter((f) => (kind === 'all' || f.kind === kind) && words.every((w) => `${f.name} ${f.note} ${f.more ?? ''}`.toLowerCase().includes(w)));
+    const hits = ALL.filter(
+      (f) =>
+        (kind === 'all' || f.kind === kind) &&
+        (source === 'all' || f.source === source) &&
+        (rarity === 'all' || f.rarity === rarity) &&
+        words.every((w) => `${f.name} ${f.note} ${f.more ?? ''}`.toLowerCase().includes(w)),
+    );
     /* Names that match come before things that only mention it (a pack holding rope). */
     const byName = (f: Found) => words.every((w) => f.name.toLowerCase().includes(w));
     return [...hits.filter(byName), ...hits.filter((f) => !byName(f))];
-  }, [q, kind]);
+  }, [q, kind, source, rarity]);
   const add = async () => {
     if (!picked) return;
     setBusy(true);
@@ -118,6 +134,32 @@ export function ItemSearchModal({
               </button>
             ))}
           </span>
+        </div>
+        <div className="item-filters">
+          <label>
+            Source{' '}
+            <select value={source} onChange={(e) => setSource(e.target.value)}>
+              <option value="all">All sources</option>
+              {SOURCES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Rarity{' '}
+            <select value={rarity} onChange={(e) => setRarity(e.target.value)}>
+              <option value="all">Any rarity</option>
+              <option value="none">Not magic</option>
+              {RARITIES.map((r) => (
+                <option key={r} value={r}>
+                  {r.charAt(0).toUpperCase() + r.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="hp-hint">{found.length === 1 ? '1 item' : `${found.length} items`}</span>
         </div>
         <ul className="item-results" role="listbox" aria-label="Items found">
           {found.slice(0, 200).map((f) => (

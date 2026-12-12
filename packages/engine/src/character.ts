@@ -5,6 +5,8 @@ import classesJson from './content/srd51/classes.json';
 import featsJson from './content/srd51/feats.json';
 import itemsJson from './content/srd51/items.json';
 import magicItemsJson from './content/srd51/magic-items.json';
+import originalItemsJson from './content/original/items.json';
+import { fromSource } from './sources';
 import listsJson from './content/srd51/lists.json';
 import racesJson from './content/srd51/races.json';
 import { WEAPONS, weaponAttack, type WeaponDef } from './content';
@@ -133,6 +135,8 @@ export interface ArmorDef {
   dexMax: number | null;
   strength: number;
   stealthDisadvantage: boolean;
+  /** Where it comes from: see SOURCES. */
+  source?: string;
 }
 interface Named {
   id: string;
@@ -140,6 +144,8 @@ interface Named {
 }
 /** Gear, packs and the like: anything carried that is not a weapon or armor. */
 export interface ItemDef extends Named {
+  /** Where it comes from: see SOURCES. */
+  source?: string;
   category?: string;
   /** As the SRD prices it: "5 sp", "1,000 gp". */
   cost?: string;
@@ -152,12 +158,17 @@ export interface ItemDef extends Named {
 export interface MagicInfo {
   /** "wondrous item", "potion", "weapon (any sword)", ... */
   type: string;
-  rarity: 'common' | 'uncommon' | 'rare' | 'very rare' | 'legendary';
+  rarity: (typeof RARITIES)[number];
   /** true, or who may attune: "by a wizard". */
   attunement?: true | string;
   /** One line in Graywatch's own words. */
   summary: string;
 }
+
+export const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary'] as const;
+
+/** An item's rarity for sorting and filtering: 'none' for anything not magic. */
+export const itemRarity = (def: { magic?: MagicInfo }): MagicInfo['rarity'] | 'none' => def.magic?.rarity ?? 'none';
 
 export interface Content {
   races: RaceDef[];
@@ -182,10 +193,14 @@ export const SRD_CONTENT: Content = {
     levels: { ...c.levels, ...((classLevelsJson as Record<string, ClassDef['levels']>)[c.id] ?? {}) },
   })),
   backgrounds: backgroundsJson as BackgroundDef[],
-  armor: armorJson as ArmorDef[],
+  armor: fromSource('srd51', armorJson as ArmorDef[]),
   weapons: WEAPONS,
-  /* Magic items are kept in their own file and listed after the gear. */
-  items: [...itemsJson, ...magicItemsJson] as ItemDef[],
+  /* Each source's items, magic items listed after the gear. */
+  items: [
+    ...fromSource('srd51', itemsJson as ItemDef[]),
+    ...fromSource('srd51', magicItemsJson as ItemDef[]),
+    ...fromSource('original', originalItemsJson as ItemDef[]),
+  ],
   skills: listsJson.skills as Content['skills'],
   languages: listsJson.languages,
   tools: listsJson.tools,
