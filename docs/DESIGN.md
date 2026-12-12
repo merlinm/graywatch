@@ -423,7 +423,10 @@ a subclass, an improvement, expertise; not gear or the spells every caster
 picks), the proficiency bonus and the highest spell slot. The subclass
 choice does the same with `progression(cls, subclassId)`: the subclass's own
 features and always-ready spells, level by level. Every subclass, the SRD's
-too, has a one-line summary.
+too, has a one-line summary. Each class and subclass has an emblem
+(`client/src/character/Emblem.tsx`): a roundel drawn in SVG, its colours and
+motif picked per subclass. They are drawn as code, so they need no image
+files and stay sharp at any size.
 
 Content is filed by source (`engine/src/sources.ts`). Every weapon, armor
 and item definition carries `source`, which is also the first part of its id:

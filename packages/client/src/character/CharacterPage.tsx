@@ -31,6 +31,7 @@ import {
   type LevelHp,
 } from '@graywatch/engine';
 import { ClassCallout, SubclassCallout } from './ClassGuide';
+import { Emblem } from './Emblem';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
@@ -232,7 +233,12 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
           <Section id="class" title="Class">
             <OptionGrid
-              options={SRD_CONTENT.classes.map((c) => ({ id: c.id, label: c.name, note: classIntro(c.id)?.tagline ?? `d${c.hitDie} hit die` }))}
+              options={SRD_CONTENT.classes.map((c) => ({
+                id: c.id,
+                label: c.name,
+                note: classIntro(c.id)?.tagline ?? `d${c.hitDie} hit die`,
+                icon: <Emblem classId={c.id} size={40} />,
+              }))}
               value={build.classId}
               onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
               onPreview={setClassPreview}
@@ -551,7 +557,7 @@ function OptionGrid({
   onPick,
   onPreview,
 }: {
-  options: { id: string; label: string; note?: string }[];
+  options: { id: string; label: string; note?: string; icon?: React.ReactNode }[];
   value: string | null;
   onPick: (id: string) => void;
   /** The option pointed at or focused, and null when none is. */
@@ -564,13 +570,14 @@ function OptionGrid({
           key={o.id}
           role="radio"
           aria-checked={value === o.id}
-          className={value === o.id ? 'on' : ''}
+          className={`${value === o.id ? 'on' : ''} ${o.icon ? 'with-emblem' : ''}`}
           onClick={() => (onPick(o.id), onPreview?.(null))}
           onMouseEnter={() => onPreview?.(o.id)}
           onFocus={() => onPreview?.(o.id)}
           onBlur={() => onPreview?.(null)}
         >
-          {o.label}
+          {o.icon}
+          <span>{o.label}</span>
           {o.note && <small>{o.note}</small>}
         </button>
       ))}
@@ -862,7 +869,7 @@ function ChoiceList({
                       key={o.id}
                       role={c.count === 1 ? 'radio' : 'checkbox'}
                       aria-checked={on}
-                      className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''}`}
+                      className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''} ${c.subclass && cls ? 'with-emblem' : ''}`}
                       title={clash(o.id)?.message ?? (already ? 'You already have this' : (o.note ?? spellNote(c, o.id)))}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
@@ -871,8 +878,11 @@ function ChoiceList({
                         onFocus: () => setPreview({ choice: c.id, option: o.id }),
                       })}
                     >
-                      {o.label}
-                      {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
+                      {c.subclass && cls && <Emblem classId={cls.id} subclassId={o.id} size={40} />}
+                      <span>
+                        {o.label}
+                        {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
+                      </span>
                       {o.note && <small className="option-note">{o.note}</small>}
                     </button>
                   );

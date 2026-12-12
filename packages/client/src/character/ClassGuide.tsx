@@ -5,6 +5,7 @@
  */
 
 import { useState } from 'react';
+import { Emblem } from './Emblem';
 import { classIntro, progression, spellEntry, type Ability, type ClassDef, type ProgressionRow } from '@graywatch/engine';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -40,9 +41,12 @@ export function ClassCallout({ cls, preview }: { cls: ClassDef; preview?: boolea
   const casting = cls.spellcasting;
   return (
     <div className={`class-callout ${preview ? 'preview' : ''}`} aria-live="polite">
-      <div className="callout-head">
-        <b>{cls.name}</b>
-        {intro && <span className="muted"> {intro.tagline}</span>}
+      <div className="callout-head with-emblem">
+        <Emblem classId={cls.id} size={72} />
+        <div>
+          <b>{cls.name}</b>
+          {intro && <span className="muted"> {intro.tagline}</span>}
+        </div>
       </div>
       {intro && <p>{intro.intro}</p>}
       <dl className="callout-facts">
@@ -85,9 +89,12 @@ export function SubclassCallout({ cls, subclassId, label, summary }: { cls: Clas
   const rows = progression(cls, subclassId);
   return (
     <div className="class-callout" aria-live="polite">
-      <div className="callout-head">
-        <b>{label}</b>
-        {summary && <span className="muted"> {summary}</span>}
+      <div className="callout-head with-emblem">
+        <Emblem classId={cls.id} subclassId={subclassId} size={72} />
+        <div>
+          <b>{label}</b>
+          {summary && <span className="muted"> {summary}</span>}
+        </div>
       </div>
       <Progression rows={rows} casting={false} />
     </div>

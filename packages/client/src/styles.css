@@ -3466,3 +3466,36 @@ table.progression ul {
 table.progression li + li {
   margin-top: 2px;
 }
+
+/* Class and subclass emblems (Emblem.tsx): filled parts take the ink, dark details the background's shade. */
+.emblem {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+.emblem-motif .f {
+  fill: var(--ink);
+}
+.emblem-motif .dark {
+  stroke: var(--dark);
+  stroke-width: 3;
+}
+.emblem-motif .dark.f2 {
+  fill: var(--dark);
+  stroke: none;
+}
+.option-grid button.with-emblem {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+.option-grid button.with-emblem > .emblem {
+  grid-row: span 3;
+}
+.callout-head.with-emblem {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
