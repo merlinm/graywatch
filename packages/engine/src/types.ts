@@ -95,6 +95,8 @@ export interface Attack {
   onHit?: SaveRider;
   /** Lowest natural d20 that is a critical hit (default 20). */
   critOn?: number;
+  /** A weapon its wielder is not proficient with: no proficiency bonus to hit. */
+  notProficient?: boolean;
   /** Made with a monk weapon or an unarmed strike (Kengo Disciple's Whirlwind). */
   monk?: boolean;
   /** Extra weapon damage dice on a critical hit (Savage Attacks, Brutal Critical). */

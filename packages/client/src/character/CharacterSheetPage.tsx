@@ -31,6 +31,7 @@ import { SwapSpellModal } from './SwapSpellModal';
 import { FeatModal, picksAt, raises } from './FeatModal';
 import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
+import { NoProf } from './NoProf';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -476,7 +477,10 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             {sheet.attacks.map((a) => (
               <li key={a.id}>
                 <div className="cs-row">
-                  <b>{a.name}</b>
+                  <b>
+                    {a.name}
+                    {a.notProficient && <NoProf />}
+                  </b>
                   <span className="cs-hit">{fmt(a.toHit)}</span>
                 </div>
                 <div className="cs-sub">
@@ -754,12 +758,14 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               const on =
                 i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
               const wearable = kind !== 'gear';
+              const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
               return (
                 <li key={i.id}>
                   <div className="cs-row">
                     <b>
                       {i.name}
                       {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
+                      {on && unskilled && <NoProf />}
                     </b>
                     {on && <span className="cs-tag worn">{kind === 'weapon' ? 'at hand' : 'worn'}</span>}
                     {g?.magic && (

@@ -23,6 +23,7 @@ import { useState } from 'react';
 import { Pips } from '../character/Pips';
 import { ShareSpell } from '../spellText';
 import type { Action } from './actions';
+import { NoProf } from '../character/NoProf';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
@@ -236,7 +237,10 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                 disabled={!canAct}
                 onClick={() => pick({ kind: 'attack', attackId: a.id })}
               >
-                <span className="row-name">{a.name}</span>
+                <span className="row-name">
+                  {a.name}
+                  {a.notProficient && <NoProf />}
+                </span>
                 <span className="row-num">{fmt(a.toHit)}</span>
                 <span className="row-sub">
                   {damage(a)} · {reach(a)}

@@ -102,6 +102,7 @@ export function weaponAttack(
     toHit: mod + (who.proficient ? who.profBonus : 0),
     damage: [{ dice, bonus: mod, type: w.type }],
   };
+  if (!who.proficient) attack.notProficient = true;
   if (w.kind === 'melee') attack.reachFt = w.properties.includes('reach') ? 10 : 5;
   else attack.rangeFt = w.rangeFt ?? [5, 5];
   return attack;

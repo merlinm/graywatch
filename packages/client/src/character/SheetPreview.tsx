@@ -6,6 +6,7 @@
 
 import { ABILITIES, SRD_CONTENT, spellEntry, type CharacterSheet } from '@graywatch/engine';
 import { nameOf } from '../home/Home';
+import { NoProf } from './NoProf';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_SHORT: Record<string, string> = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA' };
@@ -69,7 +70,8 @@ export function SheetPreview({ sheet, caption }: { sheet: CharacterSheet; captio
       <ul className="plain">
         {sheet.attacks.map((a) => (
           <li key={a.id}>
-            <b>{a.name}</b> {fmt(a.toHit)} · {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')}
+            <b>{a.name}</b>
+            {a.notProficient && <NoProf />} {fmt(a.toHit)} · {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')}
             <span className="muted"> · {a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `${a.reachFt ?? 5} ft`}</span>
           </li>
         ))}

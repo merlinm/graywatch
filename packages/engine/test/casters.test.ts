@@ -363,6 +363,10 @@ describe("Graywatch's own subclasses", () => {
     expect(atk(blade, 'Longsword')).toMatchObject({ monk: true, ability: 'dex', toHit: 4 });
     expect(atk(blade, 'Longbow')).toMatchObject({ toHit: 4, damage: [{ dice: '1d8', bonus: 2 }] });
     expect(atk(blade, 'Longbow').monk).toBe(true);
+    /* Without Kengo Weapons a monk is not proficient with a longsword: no proficiency bonus, and the attack says so. */
+    const plain = autoBuild(C('monk'), 3, 'serpent', undefined, { inventory: [{ id: 'srd51:weapon:longsword', qty: 1 }] });
+    expect(atk(plain, 'Longsword')).toMatchObject({ notProficient: true, toHit: -1 });
+    expect(atk(blade, 'Longsword').notProficient).toBeUndefined();
     expect(atk(blade, 'Longsword (two-handed)')).toMatchObject({ monk: true, ability: 'dex', toHit: 4, damage: [{ dice: '1d10', bonus: 2 }] });
     expect(blade.sheet.ac.breakdown).toContain('Kengo Guard');
     expect(atk(autoBuild(C('monk'), 3, 'serpent', undefined, { inventory: [{ id: 'srd51:weapon:longsword', qty: 1 }] }), 'Longsword').monk).toBeUndefined();

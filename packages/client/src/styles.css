@@ -5782,3 +5782,22 @@ button.lore-card-head {
     animation: none;
   }
 }
+
+/* A weapon its wielder is not proficient with. */
+.no-prof {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0 0.3em;
+  border-radius: 50%;
+  background: #b3261e;
+  color: #fff;
+  font:
+    bold 0.8em/1 system-ui,
+    sans-serif;
+  vertical-align: 0.1em;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+  cursor: help;
+}
