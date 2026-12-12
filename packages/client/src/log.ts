@@ -117,8 +117,10 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${name(e.streamId)}: ${String(p.featureId).replace(/-/g, ' ')}, ${p.used} used`;
     case 'hitDice.set':
       return `${name(e.streamId)}: ${p.left} hit dice left`;
-    case 'character.rested':
-      return `${name(e.streamId)} takes a ${p.kind} rest`;
+    case 'character.rested': {
+      const spent = p.spent as { die: number; rolls: number[]; healed: number } | undefined;
+      return `${name(e.streamId)} takes a ${p.kind} rest${spent ? `, spends ${spent.rolls.length}d${spent.die} (${spent.rolls.join(', ')}) and regains ${spent.healed} hit points` : ''}`;
+    }
     case 'effect.gained':
       return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'effect.lost':

@@ -7,14 +7,15 @@
 import {
   ABILITIES,
   movementBudget,
-  spell,
+  playable,
+  spellEntry,
   type Ability,
   type Attack,
   type CharacterState,
   type Creature,
   type ResourceKey,
   type RollMode,
-  type SpellDef,
+  type SpellEntry,
 } from '@graywatch/engine';
 import { useState } from 'react';
 import { Pips } from '../character/Pips';
@@ -47,8 +48,13 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   const sheet = character?.sheet ?? null;
   const t = c.turn;
-  const spells = (c.spellcasting?.spells ?? []).map((id) => spell(id)).filter((s): s is SpellDef => !!s);
-  const levels = [...new Set(spells.map((s) => s.level))].sort((a, b) => a - b);
+  /* Every spell, castable here or not: those settled with the GM are listed so their slots can be ticked by hand. */
+  const spells = (c.spellcasting?.spells ?? [])
+    .map((id) => spellEntry(id))
+    .filter((s): s is SpellEntry => !!s)
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  const slotLevels = (c.spellcasting?.slots ?? []).map((n, l) => (l > 0 && n > 0 ? l : 0)).filter((l) => l > 0);
+  const levels = [...new Set([...spells.map((s) => s.level), ...slotLevels])].sort((a, b) => a - b);
   const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
   const roll = (kind: 'ability' | 'save' | 'skill', key: string) => {
     if (!canAct) return;
@@ -200,6 +206,16 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                   .map((s) => {
                     const active = action?.kind === 'cast' && action.spellId === s.id;
                     const castable = l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
+                    if (!playable(s))
+                      return (
+                        <li key={s.id}>
+                          <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
+                            <span className="row-name">{s.name}</span>
+                            <span className="row-num">with GM</span>
+                            <span className="row-sub">{s.summary}</span>
+                          </div>
+                        </li>
+                      );
                     return (
                       <li key={s.id}>
                         <button

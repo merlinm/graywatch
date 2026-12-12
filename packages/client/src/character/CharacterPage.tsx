@@ -18,6 +18,8 @@ import {
   maxClassLevel,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
+  playable,
+  spellEntry,
   SRD_CONTENT,
   type Ability,
   type CharacterBuild,
@@ -193,13 +195,13 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             />
             {cls && (
               <p className="small">
-                Saves: {cls.saveProfs.map((a) => ABILITY_NAME[a]).join(', ')}. Armor: {cls.armorProf.join(', ') || 'none'}. Weapons: {cls.weaponProf.join(', ')}
+                Saves: {cls.saveProfs.map((a) => ABILITY_NAME[a]).join(', ')}. Armor: {cls.armorProf.join(', ') || 'none'}. Weapons:{' '}
+                {cls.weaponProf.map((w) => w.replace(/-/g, ' ')).join(', ')}
                 .
                 <br />
                 Levels 1 to {maxClassLevel(cls)} are available so far.
               </p>
             )}
-            <p className="muted small">More classes, including spellcasters, are on the way.</p>
           </Section>
 
           <Section id="abilities" title="Ability scores">
@@ -733,6 +735,15 @@ const SOURCE: [string, string][] = [
 const sourceOf = (id: string) =>
   id.startsWith('class@') ? `Class level ${id.slice(6, id.indexOf('/'))}` : (SOURCE.find(([p]) => id.startsWith(p))?.[1] ?? 'Other');
 
+/** For a spell pick: its level and school, and whether the engine plays it on the map. */
+const spellNote = (c: ChoicePoint, id: string) => {
+  if (c.kind !== 'cantrip' && c.kind !== 'spell') return undefined;
+  const s = spellEntry(id);
+  if (!s) return undefined;
+  const lvl = s.level === 0 ? 'cantrip' : `level ${s.level}`;
+  return `${lvl}, ${s.school}${s.ritual ? ', ritual' : ''}${playable(s) ? '' : ' (with the GM)'}: ${s.summary}`;
+};
+
 function ChoiceList({
   choices,
   build,
@@ -753,7 +764,8 @@ function ChoiceList({
     const skill = c.kind === 'skill' && !!sheet.skills[id]?.proficient;
     const lang = (c.kind === 'language' || c.kind === 'tool-or-language') && sheet.languages.includes(id);
     const tool = (c.kind === 'tool' || c.kind === 'tool-or-language') && sheet.tools.includes(id);
-    return skill || lang || tool;
+    const spell = (c.kind === 'cantrip' && sheet.cantrips.includes(id)) || (c.kind === 'spell' && !!sheet.casting?.spellbook.includes(id));
+    return skill || lang || tool || spell;
   };
   const set = (c: ChoicePoint, picked: string[]) =>
     change((b) => {
@@ -817,7 +829,7 @@ function ChoiceList({
                       role={c.count === 1 ? 'radio' : 'checkbox'}
                       aria-checked={on}
                       className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''}`}
-                      title={clash(o.id)?.message ?? (already ? 'You already have this' : undefined)}
+                      title={clash(o.id)?.message ?? (already ? 'You already have this' : spellNote(c, o.id))}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
                     >

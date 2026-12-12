@@ -14,6 +14,7 @@ import {
   type Content,
 } from './character';
 import type { Rng } from './rng';
+import { abilityMod } from './rules';
 import { LIVE_EVENT_TYPES, REACTION_KINDS, RuleError, type LiveEvent, type ReactionKind, type StandingOrder, type Vitals } from './types';
 import { applyLive, freshDeath, freshSlots } from './vitals';
 
@@ -85,12 +86,18 @@ export type CharacterIntent =
   | { type: 'character.edit'; details?: Partial<CharacterBuild['details']>; equipped?: CharacterBuild['equipped'] }
   /** GM: grant the next level (milestone levelling). */
   | { type: 'character.grantLevel' }
+  /** Choose the spells prepared today (clerics, wizards), after finalizing. */
+  | { type: 'character.prepare'; spells: string[] }
   /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
   | { type: 'character.hp'; op: HpOp; amount: number }
   /** Spell slots, feature uses and hit dice by hand: whatever the engine counted, they can tick them off or back. */
   | { type: 'character.resource'; resource: ResourceKey; used: number }
-  /** A short rest gives back short-rest features; a long rest gives back hit points, slots, every feature and half the hit dice. */
-  | { type: 'character.rest'; kind: 'short' | 'long' };
+  /**
+   * A short rest gives back short-rest features, and heals by the hit dice spent
+   * (each die rolled + Constitution modifier); a long rest gives back hit points,
+   * slots, every feature and half the hit dice.
+   */
+  | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number };
 
 /**
  * damage: temporary hit points first, then hit points, with falling and
@@ -124,7 +131,16 @@ export type CharacterEvent =
   | { type: 'uses.set'; featureId: string; used: number }
   | { type: 'hitDice.set'; left: number }
   /** What the rest gave back, as the values afterwards. */
-  | { type: 'character.rested'; kind: 'short' | 'long'; hp: number; hitDice: number; slotsUsed: number[]; usesSpent: Record<string, number> }
+  | {
+      type: 'character.rested';
+      kind: 'short' | 'long';
+      hp: number;
+      hitDice: number;
+      slotsUsed: number[];
+      usesSpent: Record<string, number>;
+      /** Short rest: the hit dice rolled, and the hit points they gave back. */
+      spent?: { die: number; rolls: number[]; healed: number };
+    }
   | LiveEvent;
 
 /**
@@ -319,6 +335,10 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     if ('armor' in e) out.equipped.armor = e.armor === null ? null : id(e.armor);
     if (typeof e.shield === 'boolean') out.equipped.shield = e.shield;
   }
+  if (Array.isArray(x.prepared)) {
+    if (x.prepared.length > 60) fail('invalid', 'too many prepared spells');
+    out.prepared = [...new Set(x.prepared.map((v) => id(v) ?? fail('invalid', 'bad prepared spell')))];
+  }
   return out;
 }
 
@@ -479,6 +499,28 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }
+      case 'character.prepare': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
+        const casting = s.sheet?.casting;
+        if (!casting) fail('invalid', 'this character does not prepare spells');
+        const prepared = sanitizeBuild({ prepared: Array.isArray(intent.spells) ? intent.spells : [] }).prepared!.filter((id) => !casting!.always.includes(id));
+        const content = ctx.content ?? SRD_CONTENT;
+        const bad = prepared.find((id) => !casting!.preparable.includes(id));
+        if (bad) {
+          const name = content.spells.find((sp) => sp.id === bad)?.name ?? bad;
+          fail(
+            'invalid',
+            casting!.prepares === 'spellbook' ? `${name} is not in your spellbook, or is too high a level` : `${name} is not a spell you can prepare`,
+          );
+        }
+        if (prepared.length > casting!.preparedMax) fail('invalid', `you can prepare ${casting!.preparedMax} spells`);
+        const build: CharacterBuild = { ...s.build, prepared };
+        const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, content });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
       case 'character.grantLevel': {
         const c = ctx.campaign;
         if (!s.campaign || !c || c.id !== s.campaign.id) fail('invalid', 'character is not in that campaign');
@@ -494,7 +536,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.rest': {
         hand();
         if (intent.kind !== 'short' && intent.kind !== 'long') fail('invalid', 'a rest is short or long');
-        rest(s, intent.kind, emit);
+        rest(s, intent.kind, intent.hitDice ?? 0, ctx.rng, emit);
         break;
       }
       case 'character.hp': {
@@ -554,7 +596,7 @@ function spend(s: CharacterState, key: ResourceKey, used: number, emit: (e: Char
   emit({ type: 'uses.set', featureId, used });
 }
 
-function rest(s: CharacterState, kind: 'short' | 'long', emit: (e: CharacterEvent) => void) {
+function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng, emit: (e: CharacterEvent) => void) {
   const live = s.live!;
   const sheet = s.sheet!;
   if (live.death.dead) fail('invalid', `${sheet.name} is dead`);
@@ -565,7 +607,25 @@ function rest(s: CharacterState, kind: 'short' | 'long', emit: (e: CharacterEven
     if (kind === 'short' && f.uses.per === 'long') usesSpent[f.id] = spent;
   }
   if (kind === 'short') {
-    return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed: [...(live.slotsUsed ?? freshSlots())], usesSpent });
+    if (!Number.isInteger(dice) || dice < 0 || dice > live.hitDice)
+      fail('invalid', `hit dice to spend: a whole number from 0 to ${live.hitDice} (the dice ${sheet.name} has left)`);
+    if (dice > 0 && live.hp === 0) fail('invalid', 'spending hit dice needs at least 1 hit point');
+    const slotsUsed = [...(live.slotsUsed ?? freshSlots())];
+    if (!dice) return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed, usesSpent });
+    /* Each die: its roll + the Constitution modifier, never less than 0. */
+    const con = abilityMod(sheet.abilities.con);
+    const rolls = Array.from({ length: dice }, () => rng.int(sheet.hitDie));
+    const healed = rolls.reduce((t, r) => t + Math.max(0, r + con), 0);
+    const hp = Math.min(liveMaxHp(s), live.hp + healed);
+    return emit({
+      type: 'character.rested',
+      kind,
+      hp,
+      hitDice: live.hitDice - dice,
+      slotsUsed,
+      usesSpent,
+      spent: { die: sheet.hitDie, rolls, healed: hp - live.hp },
+    });
   }
   if (live.hp === 0) fail('invalid', 'a long rest needs at least 1 hit point');
   /* A long rest gives back hit points, every slot and use, and half the character's hit dice (at least one). */

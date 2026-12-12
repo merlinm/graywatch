@@ -4,7 +4,7 @@
  * and next-level previews all look the same.
  */
 
-import { ABILITIES, SRD_CONTENT, type CharacterSheet } from '@graywatch/engine';
+import { ABILITIES, SRD_CONTENT, spellEntry, type CharacterSheet } from '@graywatch/engine';
 import { nameOf } from '../home/Home';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -103,6 +103,43 @@ export function SheetPreview({ sheet, caption }: { sheet: CharacterSheet; captio
           </>
         )}
       </p>
+      {sheet.spellcasting && (
+        <>
+          <h3>Spells</h3>
+          <p className="small">
+            <b>Save DC</b> {sheet.spellcasting.saveDc}, <b>attack</b> {sheet.spellcasting.attackBonus >= 0 ? '+' : ''}
+            {sheet.spellcasting.attackBonus}
+            {sheet.spellcasting.slots.some((n) => n > 0) && (
+              <>
+                {' '}
+                · <b>slots</b>{' '}
+                {sheet.spellcasting.slots
+                  .map((n, l) => (l > 0 && n > 0 ? `${n}×${l}` : ''))
+                  .filter(Boolean)
+                  .join(', ')}
+              </>
+            )}
+            {sheet.cantrips.length > 0 && (
+              <>
+                <br />
+                <b>Cantrips:</b> {sheet.cantrips.map((id) => spellEntry(id)?.name ?? id).join(', ')}
+              </>
+            )}
+            {sheet.casting?.always.length ? (
+              <>
+                <br />
+                <b>Always prepared:</b> {sheet.casting.always.map((id) => spellEntry(id)?.name ?? id).join(', ')}
+              </>
+            ) : null}
+            {sheet.casting?.spellbook.length ? (
+              <>
+                <br />
+                <b>Spellbook:</b> {sheet.casting.spellbook.map((id) => spellEntry(id)?.name ?? id).join(', ')}
+              </>
+            ) : null}
+          </p>
+        </>
+      )}
       {sheet.items.length > 0 && (
         <>
           <h3>Equipment</h3>

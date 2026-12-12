@@ -11,6 +11,7 @@ import {
   scaleDice,
   spell,
   spellArea,
+  spellEntry,
   targetCount,
   type DamageSpec,
   type EffectSpec,
@@ -837,6 +838,8 @@ interface CastPlan {
 
 /** Checks everything about a cast before anything happens. */
 function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
+  const gmSpell = typeof i.spellId === 'string' && !spell(i.spellId) ? spellEntry(i.spellId) : undefined;
+  if (gmSpell) fail('invalid', `${gmSpell.name} is played with the GM: tick its slot off by hand`);
   const sp = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
   const who = view(c, i.casterId);
   const inFight = c.w.scene.mode === 'combat' && who.inCombat;

@@ -5,9 +5,14 @@ import {
   monster,
   monsterInit,
   replayScene,
+  decideScene,
   spell,
   spellArea,
+  spellEntry,
+  SPELL_LIST,
   SPELLS,
+  type SceneIntent,
+  type Spellcasting,
   type CharacterEvent,
   type SceneLogEvent,
 } from '../src';
@@ -30,23 +35,48 @@ function replays(t: Table) {
 
 describe('spell content', () => {
   it('every spell is well formed', () => {
-    expect(SPELLS.map((s) => s.name)).toEqual([
-      'Fire Bolt',
-      'Sacred Flame',
-      'Magic Missile',
-      'Cure Wounds',
-      'Bless',
-      'Burning Hands',
-      'Sleep',
-      'Hold Person',
-      'Fireball',
-    ]);
-    for (const s of SPELLS) {
+    expect(SPELL_LIST.length).toBe(225);
+    expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
+    expect(SPELLS).toHaveLength(32);
+    for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^srd51:spell:[a-z-]+$/);
+      expect(s.classes.length).toBeGreaterThan(0);
+      expect(s.level).toBeLessThanOrEqual(6);
+    }
+    for (const s of SPELLS) {
       expect(s.steps.length).toBeGreaterThan(0);
       if (s.concentration) expect(s.durationRounds).not.toBeNull();
     }
     expect(spell('fireball')!.level).toBe(3);
+    expect(spell('wish')).toBeUndefined();
+    expect(spellEntry('raise-dead')).toMatchObject({ level: 5, classes: ['cleric'] });
+    expect(spell('raise-dead')).toBeUndefined();
+  });
+
+  it('every spell the engine plays can be cast on the map, at its own level and higher', () => {
+    /* Dice that never run out: 1, 2, 3, ... wrapped to each die. */
+    let n = 0;
+    const rng = { int: (sides: number) => (n++ % sides) + 1 };
+    for (const s of SPELLS) {
+      for (const slot of s.level === 0 ? [0] : [s.level, 6]) {
+        const t = new Table();
+        const all: Spellcasting = { ...WIZARD, casterLevel: 12, spells: SPELL_LIST.map((x) => x.id), slots: [0, 4, 3, 3, 3, 2, 1, 0, 0, 0] };
+        t.hero('wiz', 1, 1, { spellcasting: all });
+        t.hero('bo', 1, 2);
+        t.monster(mob('goblin', 'g'), 2, 1);
+        t.start([15, 5, 10]);
+        const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
+        const tries: SceneIntent[] =
+          s.target.kind === 'sphere' || s.target.kind === 'cone'
+            ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
+            : [
+                { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
+                { ...base, targets: ['bo'] },
+              ];
+        const ok = tries.map((i) => decideScene(t.w, i, { actor: wiz, rng, now: t.now })).find((r) => r.ok);
+        expect(ok, `${s.name} at slot ${slot}`).toBeDefined();
+      }
+    }
   });
 });
 

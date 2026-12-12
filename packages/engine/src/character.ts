@@ -10,6 +10,7 @@ import { WEAPONS, weaponAttack, type WeaponDef } from './content';
 import { keptRolls, rollDice } from './dice';
 import type { Rng } from './rng';
 import { abilityMod, proficiencyBonus } from './rules';
+import { SPELL_LIST, type SpellEntry } from './spells';
 import { ABILITIES, type Ability, type Attack, type DamageType, type Spellcasting } from './types';
 
 /* ================================================================== */
@@ -43,9 +44,14 @@ export interface Grants {
   hpPerLevel?: number;
   items?: ItemGrant[];
   features?: FeatureGrant[];
+  /** Spells always prepared, not counted against the number prepared (a cleric's domain spells). */
+  spells?: string[];
 }
-/** asi: an ability score improvement or a feat (the engine lays out the options, feats from Content.feats). */
-export type ChoiceKind = 'skill' | 'language' | 'tool' | 'tool-or-language' | 'ability' | 'option' | 'weapon' | 'cantrip' | 'expertise' | 'asi';
+/**
+ * asi: an ability score improvement or a feat (the engine lays out the options, feats from Content.feats).
+ * spell: a spell for a wizard's spellbook.
+ */
+export type ChoiceKind = 'skill' | 'language' | 'tool' | 'tool-or-language' | 'ability' | 'option' | 'weapon' | 'cantrip' | 'spell' | 'expertise' | 'asi';
 export interface OptionDef {
   id: string;
   label: string;
@@ -59,7 +65,7 @@ export interface ChoiceDef {
   label: string;
   kind: ChoiceKind;
   count: number;
-  /** Explicit ids, or a token: any | list:<name> | weapons:<simple|martial|martial-melee> | proficient+thieves-tools */
+  /** Explicit ids, or a token: any | list:<name> | weapons:<simple|martial|martial-melee> | spells:<class>:<min>-<max> | proficient+thieves-tools */
   from?: string[] | string;
   options?: OptionDef[];
   allowDuplicates?: boolean;
@@ -85,7 +91,19 @@ export interface ClassDef {
   armorProf: string[];
   weaponProf: string[];
   tools: string[];
+  spellcasting?: ClassCasting;
   levels: Record<string, ClassLevelDef>;
+}
+
+/** How a class casts spells. */
+export interface ClassCasting {
+  ability: Ability;
+  /** The class spell list it draws on ("cleric", "wizard"). */
+  list: string;
+  /** Spell slots by class level (index 0 = 1st level), one number per spell level from 1st. */
+  slots: number[][];
+  /** Prepares each day from the whole class list (cleric) or from the spells in a spellbook (wizard). */
+  prepares: 'list' | 'spellbook';
 }
 export interface ClassLevelDef {
   grants: Grants;
@@ -132,6 +150,7 @@ export interface Content {
   tools: (Named & { group: string })[];
   lists: Record<string, Named[]>;
   feats: FeatDef[];
+  spells: readonly SpellEntry[];
 }
 
 export const SRD_CONTENT: Content = {
@@ -150,6 +169,7 @@ export const SRD_CONTENT: Content = {
   tools: listsJson.tools,
   lists: { wizardCantrips: listsJson.wizardCantrips },
   feats: featsJson as FeatDef[],
+  spells: SPELL_LIST,
 };
 
 /* ================================================================== */
@@ -183,6 +203,8 @@ export interface CharacterBuild {
     backgroundName?: string;
     backgroundFeature?: string;
   };
+  /** Spells prepared today (clerics, wizards); changed after finalizing with character.prepare. */
+  prepared?: string[];
 }
 
 export const emptyBuild = (name = ''): CharacterBuild => ({
@@ -313,11 +335,30 @@ export interface CharacterSheet {
   weaponProf: string[];
   resist: DamageType[];
   cantrips: string[];
-  /** What the character can cast; null for none. For now only racial cantrips (high elf); classes add to it. */
+  /** What the character can cast; null for none: the class's spells, and racial cantrips (high elf). */
   spellcasting: Spellcasting | null;
+  /** A spellcasting class: what it prepares from and how many. Missing for other classes and older sheets. */
+  casting?: SheetCasting | null;
   attacks: (Attack & { source: string })[];
   features: SheetFeature[];
   items: { id: string; name: string; qty: number }[];
+}
+
+export interface SheetCasting {
+  list: string;
+  ability: Ability;
+  prepares: 'list' | 'spellbook';
+  /** The highest spell level the character has slots for. */
+  maxSpellLevel: number;
+  /** How many spells can be prepared: ability modifier + level, at least 1. */
+  preparedMax: number;
+  prepared: string[];
+  /** Always prepared, not counted (domain spells). */
+  always: string[];
+  /** A wizard's spellbook. */
+  spellbook: string[];
+  /** What can be prepared now. */
+  preparable: string[];
 }
 
 /** Class levels taken, in order; the first is the class chosen in the build. hp: what the level's hit die gave (unused for 1st level, which takes the maximum). */
@@ -385,6 +426,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     items: [] as ItemGrant[],
     features: [] as SheetFeature[],
     cantrips: [] as string[],
+    spellbook: [] as string[],
+    always: [] as string[],
     expertise: [] as string[],
   };
   const deferred: { def: ChoiceDef; path: string }[] = [];
@@ -405,6 +448,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     acc.darkvision = Math.max(acc.darkvision, g.darkvisionFt ?? 0);
     acc.hpPerLevel += g.hpPerLevel ?? 0;
     acc.items.push(...(g.items ?? []));
+    for (const id of g.spells ?? []) if (!acc.always.includes(id)) acc.always.push(id);
     /* A later level's feature replaces an earlier one with the same id (Rage 3/day, Sneak Attack 2d6). */
     for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
   };
@@ -433,6 +477,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       ids = content.weapons
         .filter((w) => (f === 'simple' ? w.category === 'simple' : f === 'martial' ? w.category === 'martial' : w.category === 'martial' && w.kind === 'melee'))
         .map((w) => w.id);
+    } else if (from.startsWith('spells:')) {
+      const [, list, range] = from.split(':');
+      const [lo, hi] = (range ?? '0-9').split('-').map(Number) as [number, number];
+      ids = content.spells.filter((sp) => sp.classes.includes(list!) && sp.level >= lo && sp.level <= hi).map((sp) => sp.id);
     } else if (from === 'proficient+thieves-tools') ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
     else ids = [];
     return ids.map((id) => ({ id, label: label(id) }));
@@ -528,7 +576,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
           acc.items.push({ id });
           break;
         case 'cantrip':
+          if (acc.cantrips.includes(id)) errors.push({ path, option: id, message: `you already know ${label(id)}: pick another cantrip` });
           acc.cantrips.push(id);
+          break;
+        case 'spell':
+          if (acc.spellbook.includes(id)) errors.push({ path, option: id, message: `${label(id)} is already in your spellbook: pick another spell` });
+          acc.spellbook.push(id);
           break;
         case 'expertise':
           acc.expertise.push(id);
@@ -782,6 +835,54 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     source: 'basic',
   });
 
+  /*
+   * Spellcasting: a class's slots, cantrips, always-prepared and prepared
+   * spells; otherwise only racial cantrips (a high elf's, by Intelligence).
+   * Prepared spells that are no longer allowed, or too many, are dropped.
+   */
+  let casting: SheetCasting | null = null;
+  let spellcasting: Spellcasting | null = null;
+  const cc = cls?.spellcasting;
+  if (cc) {
+    const row = cc.slots[Math.min(level, cc.slots.length) - 1] ?? [];
+    const maxSpellLevel = row.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
+    const always = acc.always.filter((id) => (content.spells.find((sp) => sp.id === id)?.level ?? 99) <= maxSpellLevel);
+    const preparable =
+      cc.prepares === 'spellbook'
+        ? acc.spellbook.filter((id) => (content.spells.find((sp) => sp.id === id)?.level ?? 99) <= maxSpellLevel)
+        : content.spells.filter((sp) => sp.classes.includes(cc.list) && sp.level >= 1 && sp.level <= maxSpellLevel).map((sp) => sp.id);
+    const preparedMax = Math.max(1, mods[cc.ability] + level);
+    const prepared = [...new Set(build.prepared ?? [])].filter((id) => preparable.includes(id) && !always.includes(id)).slice(0, preparedMax);
+    casting = {
+      list: cc.list,
+      ability: cc.ability,
+      prepares: cc.prepares,
+      maxSpellLevel,
+      preparedMax,
+      prepared,
+      always,
+      spellbook: [...acc.spellbook],
+      preparable,
+    };
+    spellcasting = {
+      ability: cc.ability,
+      saveDc: 8 + prof + mods[cc.ability],
+      attackBonus: prof + mods[cc.ability],
+      casterLevel: level,
+      spells: [...new Set([...acc.cantrips, ...always, ...prepared])],
+      slots: [0, ...row, ...Array(9 - row.length).fill(0)],
+    };
+  } else if (acc.cantrips.length) {
+    spellcasting = {
+      ability: 'int',
+      saveDc: 8 + prof + mods.int,
+      attackBonus: prof + mods.int,
+      casterLevel: level,
+      spells: [...acc.cantrips],
+      slots: Array(10).fill(0),
+    };
+  }
+
   const sheet: CharacterSheet = {
     name: build.details.name?.trim() ?? '',
     level,
@@ -815,10 +916,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     weaponProf: [...acc.weaponProf].sort(),
     resist: [...acc.resist].sort(),
     cantrips: acc.cantrips,
-    /* A high elf's cantrip uses Intelligence. Spellcasting classes will extend this. */
-    spellcasting: acc.cantrips.length
-      ? { ability: 'int', saveDc: 8 + prof + mods.int, attackBonus: prof + mods.int, casterLevel: level, spells: [...acc.cantrips], slots: Array(10).fill(0) }
-      : null,
+    spellcasting,
+    casting,
     attacks,
     features: acc.features,
     items,
@@ -852,7 +951,16 @@ export function checkAbilities(a: NonNullable<CharacterBuild['abilities']>, roll
 
 function labeller(content: Content) {
   const names = new Map<string, string>();
-  for (const list of [content.skills, content.languages, content.tools, content.weapons, content.armor, content.items, ...Object.values(content.lists)])
+  for (const list of [
+    content.skills,
+    content.languages,
+    content.tools,
+    content.weapons,
+    content.armor,
+    content.items,
+    content.spells,
+    ...Object.values(content.lists),
+  ])
     for (const x of list) names.set(x.id, x.name);
   for (const a of ABILITIES) names.set(a, ABILITY_NAMES[a]);
   return (id: string) => names.get(id) ?? id;

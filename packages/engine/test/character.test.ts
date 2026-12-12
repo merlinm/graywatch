@@ -457,8 +457,55 @@ describe('character stream', () => {
     expect(live()).toMatchObject({ usesSpent: {}, hp: 9, hitDice: 0 });
     c.do({ type: 'character.rest', kind: 'long' });
     expect(live()).toMatchObject({ hp: 14, hitDice: 1 });
+    /* A short rest spends hit dice: d10 + Con 3 each, up to the maximum. */
+    c.do({ type: 'character.hp', op: 'damage', amount: 12 });
+    expect(c.do({ type: 'character.rest', kind: 'short', hitDice: 2 })).toMatch(/from 0 to 1/);
+    const r = c.do({ type: 'character.rest', kind: 'short', hitDice: 1 }, { rolls: [4] });
+    expect(r).toEqual([expect.objectContaining({ type: 'character.rested', spent: { die: 10, rolls: [4], healed: 7 } })]);
+    expect(live()).toMatchObject({ hp: 9, hitDice: 0 });
+    c.do({ type: 'character.rest', kind: 'long' });
     c.do({ type: 'character.hp', op: 'set', amount: 0 });
     expect(c.do({ type: 'character.rest', kind: 'long' })).toMatch(/at least 1 hit point/);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('prepares spells after finalizing: only what the class allows, no more than its limit', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Mira' });
+    const sp = (...ids: string[]) => ids.map((id) => `srd51:spell:${id}`);
+    c.do({
+      type: 'character.saveDraft',
+      build: {
+        race: 'srd51:race:human',
+        subrace: null,
+        classId: 'srd51:class:cleric',
+        background: 'srd51:background:acolyte',
+        abilities: { method: 'standard-array', base: { str: 12, dex: 13, con: 14, int: 10, wis: 15, cha: 8 } },
+        choices: {
+          'background/languages': ['elvish', 'giant'],
+          'race/language': ['dwarvish'],
+          'class/skills': ['history', 'medicine'],
+          'class/cantrips': sp('sacred-flame', 'guidance', 'light'),
+          'class/domain': ['life'],
+          'class/equip-1': ['mace'],
+          'class/equip-2': ['scale-mail'],
+          'class/equip-3': ['crossbow'],
+          'class/equip-4': ['priests'],
+        },
+        details: { name: 'Mira' },
+      },
+    });
+    expect(c.do({ type: 'character.finalize' })).not.toBeTypeOf('string');
+    expect(c.s.sheet!.spellcasting!.slots[1]).toBe(2);
+    c.do({ type: 'character.prepare', spells: sp('healing-word', 'bless', 'guiding-bolt') });
+    /* Bless is a domain spell: always prepared, not counted. */
+    expect(c.s.sheet!.casting!.prepared).toEqual(sp('healing-word', 'guiding-bolt'));
+    expect(c.s.sheet!.spellcasting!.spells).toEqual(expect.arrayContaining(sp('guiding-bolt', 'bless', 'cure-wounds', 'light')));
+    expect(c.do({ type: 'character.prepare', spells: sp('spiritual-weapon') })).toMatch(/Spiritual Weapon is not a spell you can prepare/);
+    expect(c.do({ type: 'character.prepare', spells: sp('shield-of-faith', 'sanctuary', 'command', 'detect-magic', 'guiding-bolt') })).toMatch(
+      /prepare 4 spells/,
+    );
+    expect(c.do({ type: 'character.prepare', spells: [] }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 

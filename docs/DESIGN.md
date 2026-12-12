@@ -657,16 +657,43 @@ Settled with the project owner (2026-12-11); colours come later.
   play; this is the override. The bonus is live state (`maxHpBonus`), added
   to the sheet's maximum wherever the character stands.
 - **Resources by hand**: spell slots, every feature with limited uses
-  (Second Wind, Action Surge, Rage, Ki) and hit dice are rows of marks,
+  (Second Wind, Action Surge, Rage, Ki) are rows of marks,
   filled while left. Clicking a filled mark spends down to it, a hollow one
   gives back up to it, on the sheet and on the map's sidebar alike, whether
   the engine plays the feature or the GM does. The intent is
   `character.resource {resource: 'slot:N' | 'feature:<id>' | 'hit-dice',
   used}`, for the owner or the GM; spent uses are live state
-  (`usesSpent`). Short and long rest buttons (`character.rest`): a short
-  rest gives back short-rest features; a long rest gives back hit points,
-  slots, every feature and half the hit dice, and needs at least 1 hit
-  point.
+  (`usesSpent`). Hit dice are not ticked on the sheet; resting manages them.
+- **Rests** (`character.rest {kind, hitDice?}`): Short rest opens a window
+  to spend hit dice. The server rolls each (die + Constitution modifier,
+  never below 0, up to the maximum), and the log shows the rolls. Short-rest
+  features come back. A long rest gives back hit points, slots, every
+  feature and half the hit dice, and needs at least 1 hit point.
+- **Spells**: every spell the character has is listed, tagged "on the map"
+  (the engine plays it) or "with the GM" (cast at the table: its slot is
+  ticked by hand; the map refuses to cast it). Domain spells are marked ✦.
+  "Prepare spells…" picks today's prepared spells (`character.prepare
+  {spells}`, owner only): a cleric from the whole cleric list, a wizard from
+  the spellbook, up to the highest slot level, at most ability modifier +
+  level; always-prepared spells do not count.
+
+## Spellcasting classes
+
+- `ClassDef.spellcasting {ability, list, slots, prepares: 'list' |
+  'spellbook'}`: the slot table by class level, and where prepared spells
+  come from. Cleric (Life Domain) and Wizard (School of Evocation) to level
+  12, as full casters.
+- Choices: `cantrip` (cantrips known: 3, then +1 at 4 and 10) and `spell`
+  (a wizard's spellbook: 6 at 1st level, then 2 a level), drawing from
+  `spells:<class>:<min>-<max>`. A spell picked twice is an error.
+- `Grants.spells` are always prepared (domain spells, by subclass and
+  level). `build.prepared` holds today's picks; the sheet drops any the
+  class no longer allows. `sheet.casting` tells the client what can be
+  prepared and how many.
+- The spell list holds every SRD cleric and wizard spell to 6th level (225).
+  32 have targets and steps the engine plays; the rest carry casting time,
+  range and duration in words and are settled with the GM. Summaries are in
+  Graywatch's own words.
 
 ## Map views
 

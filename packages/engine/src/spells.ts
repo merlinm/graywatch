@@ -57,27 +57,57 @@ export type TargetSpec =
   /** A cone from the caster. */
   | { kind: 'cone'; lengthFt: number };
 
-export interface SpellDef {
+/**
+ * Any spell a character can have: everything the sheet shows. Spells the
+ * engine plays on the map also carry `target` and `steps` (SpellDef); the
+ * rest are settled at the table with the GM.
+ */
+export interface SpellEntry {
   id: string;
   name: string;
   /** 0 = cantrip. */
   level: number;
   school: string;
-  castingTime: 'action' | 'bonus';
+  /** 'longer': a minute or more (castingText says how long); 'reaction': castingText says when. */
+  castingTime: 'action' | 'bonus' | 'reaction' | 'longer';
+  castingText?: string;
   rangeFt: number | 'touch' | 'self';
+  /** Range in words when feet don't say it: "self (15-ft cone)", "1 mile". */
+  rangeText?: string;
   concentration: boolean;
-  /** null = instantaneous. One minute = 10 rounds. */
+  /** null = instantaneous, unless `duration` says otherwise. One minute = 10 rounds. */
   durationRounds: number | null;
-  target: TargetSpec;
-  steps: SpellStep[];
+  /** Duration in words when rounds don't say it: "until dispelled", "10 days". */
+  duration?: string;
+  ritual?: boolean;
+  /** The class spell lists it is on: "cleric", "wizard". */
+  classes: string[];
+  target?: TargetSpec;
+  steps?: SpellStep[];
   /** Cantrip damage dice grow at caster levels 5, 11 and 17. */
   cantripScaling?: boolean;
   summary: string;
 }
 
-export const SPELLS: readonly SpellDef[] = spellsJson as SpellDef[];
+/** A spell the engine plays on the map. */
+export interface SpellDef extends SpellEntry {
+  castingTime: 'action' | 'bonus';
+  target: TargetSpec;
+  steps: SpellStep[];
+}
 
-export const spell = (id: string) => SPELLS.find((s) => s.id === id || s.id === `srd51:spell:${id}`);
+export const SPELL_LIST: readonly SpellEntry[] = spellsJson as SpellEntry[];
+
+/** The engine can play it: it knows whom it targets and what it does. */
+export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.steps?.length && (s.castingTime === 'action' || s.castingTime === 'bonus');
+
+export const SPELLS: readonly SpellDef[] = SPELL_LIST.filter(playable);
+
+const sid = (id: string) => (id.includes(':') ? id : `srd51:spell:${id}`);
+/** A spell the engine plays, or undefined. */
+export const spell = (id: string) => SPELLS.find((s) => s.id === sid(id));
+/** Any spell, played on the map or with the GM. */
+export const spellEntry = (id: string) => SPELL_LIST.find((s) => s.id === sid(id));
 
 /** A spell does harm (attack, damage, save, sleep): only cast in combat, at creatures, like an attack. */
 export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply');

@@ -8,11 +8,23 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ABILITIES, SRD_CONTENT, spell, type Ability, type CharacterIntent, type CharacterSheet, type ResourceKey, type SpellDef } from '@graywatch/engine';
+import {
+  ABILITIES,
+  SRD_CONTENT,
+  playable,
+  spellEntry,
+  type Ability,
+  type CharacterIntent,
+  type CharacterSheet,
+  type ResourceKey,
+  type SpellEntry,
+} from '@graywatch/engine';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { Pips } from './Pips';
+import { PrepareModal } from './PrepareModal';
+import { RestModal } from './RestModal';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -24,9 +36,22 @@ const label = (id: string) =>
   SRD_CONTENT.weapons.find((s) => s.id === id)?.name ??
   words(id);
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
-const range = (s: SpellDef) => (typeof s.rangeFt === 'number' ? `${s.rangeFt} ft` : s.rangeFt);
-const duration = (s: SpellDef) =>
-  s.durationRounds === null ? 'instant' : s.durationRounds >= 10 ? `${Math.round(s.durationRounds / 10)} min` : `${s.durationRounds} rounds`;
+const range = (s: SpellEntry) => s.rangeText ?? (typeof s.rangeFt === 'number' ? `${s.rangeFt} ft` : s.rangeFt);
+const duration = (s: SpellEntry) =>
+  s.duration ??
+  (s.durationRounds === null
+    ? 'instant'
+    : s.durationRounds >= 600
+      ? `${Math.round(s.durationRounds / 600)} hour${s.durationRounds >= 1200 ? 's' : ''}`
+      : s.durationRounds >= 10
+        ? `${Math.round(s.durationRounds / 10)} min`
+        : `${s.durationRounds} round${s.durationRounds === 1 ? '' : 's'}`);
+const casting = (s: SpellEntry) =>
+  s.castingTime === 'bonus'
+    ? 'bonus action'
+    : s.castingTime === 'action'
+      ? '1 action'
+      : (s.castingText ?? (s.castingTime === 'reaction' ? 'reaction' : 'longer'));
 
 /** The actions anyone can take in combat; "map" ones are played on the map, the rest are settled with the GM. */
 const STANDARD_ACTIONS: { name: string; text: string; map: boolean; needs?: 'spells' }[] = [
@@ -102,6 +127,8 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
 
 function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
   const [hpOpen, setHpOpen] = useState(false);
+  const [prepOpen, setPrepOpen] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /* Resources and rests by hand: the server checks them, then the sheet reloads. */
   const act = async (intent: CharacterIntent) => {
@@ -130,9 +157,10 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const live = st.live;
   const maxHp = sheet.maxHp + (live?.maxHpBonus ?? 0);
   const details = st.build.details;
-  const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spell(id)).filter((s): s is SpellDef => !!s), [sheet]);
+  /* Every spell the character has: those the engine plays on the map, and those settled with the GM. */
+  const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spellEntry(id)).filter((s): s is SpellEntry => !!s), [sheet]);
   const byLevel = useMemo(() => {
-    const m = new Map<number, SpellDef[]>();
+    const m = new Map<number, SpellEntry[]>();
     for (const s of [...spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))) m.set(s.level, [...(m.get(s.level) ?? []), s]);
     return [...m.entries()];
   }, [spells]);
@@ -166,6 +194,42 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           onDone={reload}
         />
       )}
+      {restOpen && live && (
+        <RestModal
+          name={sheet.name}
+          die={sheet.hitDie}
+          con={Math.floor((sheet.abilities.con - 10) / 2)}
+          left={live.hitDice}
+          hp={live.hp}
+          maxHp={maxHp}
+          onClose={() => setRestOpen(false)}
+          onRest={async (hitDice) => {
+            try {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.rest', kind: 'short', hitDice });
+              reload();
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
+        />
+      )}
+      {prepOpen && sheet.casting && (
+        <PrepareModal
+          name={sheet.name}
+          casting={sheet.casting}
+          onClose={() => setPrepOpen(false)}
+          onSave={async (spells) => {
+            try {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.prepare', spells });
+              reload();
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
+        />
+      )}
       <header className="cs-banner">
         <nav className="cs-nav" aria-label="Character">
           <a href={`#/character/${characterId}`}>Edit & level up</a>
@@ -173,7 +237,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           {scene && <a href={`#/scene/${scene[0]}/${scene[1]}`}>To the table</a>}
           {live && (
             <span className="cs-rests">
-              <button type="button" onClick={() => void act({ type: 'character.rest', kind: 'short' })} title="Gives back what a short rest restores">
+              <button type="button" onClick={() => setRestOpen(true)} title="Spend hit dice to heal, and get back what a short rest restores">
                 Short rest
               </button>
               <button
@@ -360,7 +424,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   <li key={s.id}>
                     <div className="cs-row">
                       <b>{s.name}</b>
-                      <Tag map />
+                      <Tag map={playable(s)} />
                     </div>
                     <div className="cs-sub">Cast as a bonus action. {s.summary}</div>
                   </li>
@@ -388,21 +452,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               </li>
             ))}
           </ul>
-          <h3>Features you spend</h3>
+          {usable.length > 0 && <h3>Features you spend</h3>}
           <ul className="cs-list">
-            <li>
-              <div className="cs-row">
-                <b>
-                  Hit dice <span className="cs-qty">d{sheet.hitDie}</span>
-                </b>
-                {live && (
-                  <Pips className="cs-pips" max={sheet.level} used={sheet.level - live.hitDice} label="Hit dice" onSet={(n) => void spend('hit-dice', n)} />
-                )}
-              </div>
-              <div className="cs-sub">
-                Spend on a short rest: roll each and add your Constitution modifier to regain hit points. A long rest gives back half.
-              </div>
-            </li>
             {usable.map((f) => (
               <li key={f.id}>
                 <div className="cs-row">
@@ -462,6 +513,22 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   })}
                 </div>
               )}
+              {sheet.casting && (
+                <div className="cs-prepared">
+                  <span>
+                    <b>
+                      {sheet.casting.prepared.length} of {sheet.casting.preparedMax}
+                    </b>{' '}
+                    prepared{sheet.casting.always.length ? ` · ${sheet.casting.always.length} always (✦)` : ''}
+                    {sheet.casting.prepares === 'spellbook' ? ` · ${sheet.casting.spellbook.length} in spellbook` : ''}
+                  </span>
+                  {live && (
+                    <button type="button" onClick={() => setPrepOpen(true)}>
+                      Prepare spells…
+                    </button>
+                  )}
+                </div>
+              )}
               {byLevel.map(([lvl, list]) => (
                 <div key={lvl}>
                   <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
@@ -469,12 +536,17 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                     {list.map((s) => (
                       <li key={s.id}>
                         <div className="cs-row">
-                          <b>{s.name}</b>
+                          <b>
+                            {s.name}
+                            {sheet.casting?.always.includes(s.id) ? ' ✦' : ''}
+                          </b>
                           <span className="cs-school">{s.school}</span>
+                          <Tag map={playable(s)} />
                         </div>
                         <div className="cs-meta">
-                          {s.castingTime === 'bonus' ? 'bonus action' : '1 action'} · {range(s)} · {duration(s)}
+                          {casting(s)} · {range(s)} · {duration(s)}
                           {s.concentration ? ' · concentration' : ''}
+                          {s.ritual ? ' · ritual' : ''}
                         </div>
                         <div className="cs-sub">{s.summary}</div>
                       </li>
