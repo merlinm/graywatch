@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own gnoll token (CC0). A painted head and shoulders of a hyena-headed raider in ragged hide, lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#3a3222"/>
+      <stop offset="0.6" stop-color="#1c1810"/>
+      <stop offset="1" stop-color="#0a0806"/>
+    </radialGradient>
+    <radialGradient id="fur" cx="36%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#c8a670"/>
+      <stop offset="0.4" stop-color="#9a7646"/>
+      <stop offset="0.78" stop-color="#574026"/>
+      <stop offset="1" stop-color="#241a10"/>
+    </radialGradient>
+    <linearGradient id="mane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a5e40"/>
+      <stop offset="0.5" stop-color="#3e2e1e"/>
+      <stop offset="1" stop-color="#140e08"/>
+    </linearGradient>
+    <linearGradient id="hide" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#7a6248"/>
+      <stop offset="0.5" stop-color="#43341f"/>
+      <stop offset="1" stop-color="#150f08"/>
+    </linearGradient>
+    <linearGradient id="bone" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#857a5c"/>
+      <stop offset="1" stop-color="#e4d9b8"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="40%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#f0dc86"/>
+      <stop offset="0.65" stop-color="#b47a1e"/>
+      <stop offset="1" stop-color="#4a2a06"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="41" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="head"><path d="M128 60 C164 60 186 82 188 110 C190 132 178 148 162 156 C156 180 146 210 128 214 C110 210 100 180 94 156 C78 148 66 132 68 110 C70 82 92 60 128 60 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#8a6a34" opacity="0.2" filter="url(#haze)"/>
+
+  <!-- Bristling mane behind the head, down onto the shoulders -->
+  <path d="M60 196 L70 150 L56 146 L72 120 L60 110 L80 96 L84 70 L100 64 L104 40 L116 56 L124 30 L132 54 L144 34 L148 58 L162 44 L166 68 L180 70 L184 98 L200 110 L190 122 L204 146 L188 150 L198 196 Z" fill="url(#mane)"/>
+  <g fill="none" stroke="#b08e60" stroke-width="1.4" opacity="0.5">
+    <path d="M104 42 L108 64"/><path d="M124 32 L124 58"/><path d="M116 56 L118 64"/><path d="M84 72 L90 84"/><path d="M72 122 L80 128"/><path d="M62 112 L78 112"/><path d="M144 36 L140 58"/>
+  </g>
+
+  <!-- Shoulders in ragged hide; a pauldron of bound ribs -->
+  <path d="M4 256 C8 214 42 186 84 176 L172 176 C214 186 248 214 252 256 Z" fill="url(#hide)"/>
+  <path d="M4 256 C8 214 42 186 84 176 L90 182 L80 190 L86 198 L70 204 L72 214 L56 218 L58 230 L40 234 L42 248 L26 256 Z" fill="#2e2416" opacity="0.55"/>
+  <g fill="none" stroke="#c8b892" stroke-width="1.4" opacity="0.5" stroke-dasharray="3 3">
+    <path d="M60 200 C80 190 100 186 116 186"/><path d="M196 200 C176 190 156 186 140 186"/>
+  </g>
+  <g fill="url(#bone)" opacity="0.75">
+    <path d="M22 230 C30 206 52 192 74 188 L76 194 C56 200 36 214 30 234 Z"/>
+    <path d="M14 246 C22 222 44 206 68 202 L70 208 C48 214 28 228 22 250 Z"/>
+  </g>
+  <path d="M40 200 L50 226 M54 194 L62 216" stroke="#3a2a18" stroke-width="2.4"/>
+  <!-- A cord of finger bones and a fang -->
+  <path d="M84 196 C100 224 156 224 172 196" fill="none" stroke="#24180c" stroke-width="2.5"/>
+  <g fill="url(#bone)">
+    <rect x="96" y="208" width="4" height="12" rx="2" transform="rotate(-20 98 214)"/>
+    <rect x="110" y="215" width="4" height="13" rx="2" transform="rotate(-8 112 221)"/>
+    <path d="M124 218 L128 240 L132 218 Z"/>
+    <rect x="142" y="215" width="4" height="13" rx="2" transform="rotate(8 144 221)"/>
+    <rect x="156" y="208" width="4" height="12" rx="2" transform="rotate(20 158 214)"/>
+  </g>
+
+  <!-- Round ears -->
+  <path d="M90 80 C78 52 66 40 60 44 C54 52 58 82 78 100 Z" fill="#8a6a42"/>
+  <path d="M84 84 C76 62 68 54 65 56 C62 66 66 84 76 94 Z" fill="#2e1e14"/>
+  <path d="M166 80 C178 52 190 40 196 44 C202 52 198 82 178 100 Z" fill="#4a3822"/>
+  <path d="M172 84 C180 62 188 54 191 56 C194 66 190 84 180 94 Z" fill="#160e08"/>
+  <path d="M61 47 C64 58 70 70 76 82" fill="none" stroke="#e0c690" stroke-width="1.5" opacity="0.5"/>
+
+  <!-- Head -->
+  <path d="M128 60 C164 60 186 82 188 110 C190 132 178 148 162 156 C156 180 146 210 128 214 C110 210 100 180 94 156 C78 148 66 132 68 110 C70 82 92 60 128 60 Z" fill="url(#fur)"/>
+  <g clip-path="url(#head)">
+    <path d="M150 64 C190 84 200 134 174 172 C160 198 142 216 128 220 L210 226 L210 60 Z" fill="#150e08" opacity="0.5" filter="url(#softer)"/>
+    <!-- Spots -->
+    <g fill="#2a1a0c" opacity="0.55" filter="url(#soft)">
+      <ellipse cx="86" cy="118" rx="5" ry="4"/><ellipse cx="80" cy="132" rx="4" ry="3.5"/><ellipse cx="94" cy="140" rx="4.5" ry="3.5"/>
+      <ellipse cx="104" cy="76" rx="4" ry="3"/><ellipse cx="152" cy="76" rx="4" ry="3"/><ellipse cx="170" cy="120" rx="5" ry="4"/>
+      <ellipse cx="176" cy="134" rx="4" ry="3"/><ellipse cx="162" cy="142" rx="4" ry="3.5"/><ellipse cx="116" cy="70" rx="3" ry="2.5"/>
+    </g>
+    <!-- Dark muzzle running up between the eyes -->
+    <path d="M114 92 C120 112 108 136 106 156 C108 184 118 206 128 210 C138 206 148 184 150 156 C148 136 136 112 142 92 C136 98 120 98 114 92 Z" fill="#2a1c10" opacity="0.75" filter="url(#softer)"/>
+    <path d="M118 120 C114 140 112 156 114 170" fill="none" stroke="#c8a46e" stroke-width="3" opacity="0.35" filter="url(#soft)"/>
+    <!-- A scowl of folds over the brow and snout -->
+    <path d="M86 104 C100 96 116 102 124 116 L132 116 C140 102 156 96 170 104 C162 120 148 124 138 124 L118 124 C108 124 94 120 86 104 Z" fill="#2a1c10" opacity="0.7" filter="url(#soft)"/>
+    <g fill="none" stroke="#1a1008" stroke-width="2" opacity="0.6" filter="url(#soft)">
+      <path d="M112 142 C122 138 134 138 144 142"/><path d="M110 150 C122 145 134 145 146 150"/><path d="M120 100 L124 112 M136 100 L132 112"/>
+    </g>
+    <!-- Bristles -->
+    <g fill="none" stroke="#e8cc96" stroke-width="1.2" opacity="0.4">
+      <path d="M96 72 L90 84"/><path d="M80 96 L72 106"/><path d="M74 118 L66 124"/><path d="M84 146 L76 154"/><path d="M108 64 L104 76"/>
+    </g>
+  </g>
+
+  <!-- Small, mean eyes under the folds -->
+  <ellipse cx="108" cy="116" rx="8" ry="4" fill="#e0b048" opacity="0.3" filter="url(#soft)"/>
+  <path d="M99 113 C104 111 112 113 116 118 C111 121 103 119 99 113 Z" fill="url(#iris)"/>
+  <path d="M157 113 C152 111 144 113 140 118 C145 121 153 119 157 113 Z" fill="url(#iris)" opacity="0.75"/>
+  <circle cx="108" cy="116" r="2.2" fill="#0d0703"/>
+  <circle cx="148" cy="116" r="2.2" fill="#0d0703"/>
+  <circle cx="106.4" cy="115.2" r="0.8" fill="#fff2cc"/>
+  <path d="M96 111 C103 108 112 110 118 117" fill="none" stroke="#0e0804" stroke-width="2"/>
+  <path d="M160 111 C153 108 144 110 138 117" fill="none" stroke="#0e0804" stroke-width="2"/>
+
+  <!-- Broad black nose -->
+  <path d="M112 162 C112 154 144 154 144 162 C144 170 136 176 128 176 C120 176 112 170 112 162 Z" fill="#110b07"/>
+  <ellipse cx="121" cy="160" rx="5" ry="2.2" fill="#8a7c6c" opacity="0.5"/>
+  <path d="M128 176 L128 184" stroke="#110b07" stroke-width="2"/>
+
+  <!-- Jaws open in a snarl -->
+  <path d="M98 184 C108 192 148 192 158 184 C156 200 144 214 128 214 C112 214 100 200 98 184 Z" fill="#2c0d0a"/>
+  <path d="M98 184 C108 191 148 191 158 184" fill="none" stroke="#6a2a22" stroke-width="3"/>
+  <path d="M104 208 C114 216 142 216 152 208 C146 218 138 222 128 222 C118 222 110 218 104 208 Z" fill="#3e2c1a"/>
+  <path d="M103 186 L107 204 L111 189 Z" fill="url(#bone)"/>
+  <path d="M153 186 L149 204 L145 189 Z" fill="url(#bone)" opacity="0.85"/>
+  <path d="M114 190 L116 196 L118 190.5 Z M120 191 L122 197 L124 191 Z M132 191 L134 197 L136 191 Z M138 190.5 L140 196 L142 190 Z" fill="#d8ccaa"/>
+  <path d="M112 210 L115 200 L118 211 Z M138 211 L141 200 L144 210 Z" fill="#c8bc98"/>
+  <path d="M120 212 L122 206 L124 212.5 Z M132 212.5 L134 206 L136 212 Z" fill="#b8ac8a"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

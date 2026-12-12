@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own kobold token (CC0). A painted head and shoulders of a small scaled creature under a leather hood, lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#26332f"/>
+      <stop offset="0.6" stop-color="#121a18"/>
+      <stop offset="1" stop-color="#060908"/>
+    </radialGradient>
+    <radialGradient id="scale" cx="30%" cy="28%" r="85%">
+      <stop offset="0" stop-color="#d89a5a"/>
+      <stop offset="0.35" stop-color="#a8582e"/>
+      <stop offset="0.7" stop-color="#62301a"/>
+      <stop offset="1" stop-color="#26120a"/>
+    </radialGradient>
+    <linearGradient id="hood" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#6a5038"/>
+      <stop offset="0.5" stop-color="#3a2a1c"/>
+      <stop offset="1" stop-color="#140e09"/>
+    </linearGradient>
+    <linearGradient id="cape" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#4e3c2a"/>
+      <stop offset="0.5" stop-color="#2a2016"/>
+      <stop offset="1" stop-color="#0e0a07"/>
+    </linearGradient>
+    <linearGradient id="horn" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3a2a1e"/>
+      <stop offset="0.6" stop-color="#8a7656"/>
+      <stop offset="1" stop-color="#d2c29c"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="40%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#f4e27a"/>
+      <stop offset="0.6" stop-color="#c8961e"/>
+      <stop offset="1" stop-color="#5a3c06"/>
+    </radialGradient>
+    <pattern id="scales" width="7" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 3 C1.5 6 5.5 6 7 3 M-3.5 0 C-2 3 2 3 3.5 0 M3.5 0 C5 3 9 3 10.5 0" fill="none" stroke="#1e0e06" stroke-width="0.8" opacity="0.55"/>
+    </pattern>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="29" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="head"><path d="M58 146 C62 134 90 114 112 100 C126 82 148 72 168 76 C190 82 202 104 200 128 C198 150 184 166 164 174 C138 182 106 176 78 164 C66 158 58 154 58 146 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#7a6a40" opacity="0.18" filter="url(#haze)"/>
+
+  <!-- Narrow shoulders in a patched cape -->
+  <path d="M34 256 C44 214 80 192 116 184 L176 182 C212 190 232 220 238 256 Z" fill="url(#cape)"/>
+  <path d="M84 256 C92 230 106 212 126 202" fill="none" stroke="#0a0705" stroke-width="5" opacity="0.6" filter="url(#soft)"/>
+  <path d="M60 236 L78 232 L80 246 L64 250 Z" fill="#5a4630" opacity="0.8"/>
+  <path d="M62 236 L66 242 M70 234 L72 240 M76 233 L78 239" stroke="#1c140c" stroke-width="1" opacity="0.7"/>
+  <!-- A thong of small bones and a brass bead -->
+  <path d="M112 196 C130 214 160 214 178 196" fill="none" stroke="#2a1c10" stroke-width="2"/>
+  <circle cx="145" cy="210" r="4" fill="#b08a3c"/>
+  <circle cx="143.6" cy="208.6" r="1.3" fill="#f4dc9c"/>
+
+  <!-- Scaly neck -->
+  <path d="M120 160 L184 154 C188 172 186 190 180 204 L118 206 C122 190 122 176 120 160 Z" fill="#6a321a"/>
+  <path d="M120 160 L184 154 C188 172 186 190 180 204 L118 206 C122 190 122 176 120 160 Z" fill="url(#scales)" opacity="0.5"/>
+  <path d="M178 158 C184 176 182 192 176 206" fill="none" stroke="#1a0a04" stroke-width="10" opacity="0.6" filter="url(#soft)"/>
+  <path d="M124 164 C128 180 128 194 124 206" fill="none" stroke="#e0a066" stroke-width="3" opacity="0.3" filter="url(#soft)"/>
+  <path d="M126 168 C140 174 166 172 182 164 L180 204 L118 206 Z" fill="#a8683c" opacity="0.35" filter="url(#soft)"/>
+
+  <!-- Hood behind the head -->
+  <path d="M136 82 C150 58 186 50 210 70 C232 92 230 132 222 160 C214 184 196 196 178 200 C190 176 196 150 190 124 C184 100 166 86 136 82 Z" fill="url(#hood)"/>
+  <path d="M212 84 C222 110 220 146 206 176" fill="none" stroke="#0e0906" stroke-width="4" opacity="0.6" filter="url(#soft)"/>
+  <path d="M200 66 C214 76 222 94 224 112" fill="none" stroke="#9a7a58" stroke-width="2" opacity="0.45" filter="url(#soft)"/>
+
+  <!-- Head, turned to the viewer's left, snout narrow and long -->
+  <path d="M58 146 C62 134 90 114 112 100 C126 82 148 72 168 76 C190 82 202 104 200 128 C198 150 184 166 164 174 C138 182 106 176 78 164 C66 158 58 154 58 146 Z" fill="url(#scale)"/>
+  <g clip-path="url(#head)">
+    <rect x="50" y="60" width="160" height="130" fill="url(#scales)" opacity="0.45"/>
+    <!-- Underside of the jaw in shadow, the back of the skull falling away -->
+    <path d="M58 150 C90 166 140 170 200 140 L206 190 L50 190 Z" fill="#1c0c06" opacity="0.6" filter="url(#softer)"/>
+    <path d="M176 76 C206 96 206 146 180 172 L214 180 L214 70 Z" fill="#140906" opacity="0.55" filter="url(#softer)"/>
+    <!-- Light along the top of the snout and brow -->
+    <path d="M66 140 C84 126 102 114 118 104 C130 90 146 82 160 82" fill="none" stroke="#f2c08a" stroke-width="4" opacity="0.45" filter="url(#soft)"/>
+    <!-- Pale throat scales -->
+    <path d="M86 166 C112 176 140 178 168 170 C150 184 112 184 86 166 Z" fill="#c89a6a" opacity="0.4" filter="url(#soft)"/>
+    <!-- Ridge over the eye -->
+    <path d="M120 98 C130 90 146 88 156 94 L154 104 C146 98 132 98 122 106 Z" fill="#40200e" opacity="0.8" filter="url(#soft)"/>
+    <ellipse cx="140" cy="110" rx="14" ry="10" fill="#1c0c05" opacity="0.6" filter="url(#soft)"/>
+  </g>
+
+  <!-- Brow ridge catching the light -->
+  <path d="M118 100 C128 90 144 86 158 92" fill="none" stroke="#e8b07a" stroke-width="2.4" opacity="0.6" stroke-linecap="round"/>
+
+  <!-- A beady, wary eye -->
+  <ellipse cx="140" cy="110" rx="9" ry="6" fill="#e8c24a" opacity="0.3" filter="url(#soft)"/>
+  <ellipse cx="140" cy="110" rx="7" ry="5.4" fill="url(#iris)"/>
+  <ellipse cx="141" cy="110" rx="1.4" ry="4.6" fill="#0c0602"/>
+  <circle cx="137.6" cy="107.8" r="1.2" fill="#fff6d8"/>
+  <path d="M132 107 C136 102 146 102 149 108" fill="none" stroke="#1a0a04" stroke-width="2"/>
+  <path d="M133 114 C138 117 145 116 148 112" fill="none" stroke="#1a0a04" stroke-width="1.2" opacity="0.7"/>
+  <!-- The far eye, just over the bridge of the snout -->
+  <path d="M100 108 C103 104 109 104 111 107 C108 110 103 110 100 108 Z" fill="#c8961e" opacity="0.85"/>
+  <path d="M99 107 C103 102 109 102 112 106" fill="none" stroke="#24100a" stroke-width="1.6"/>
+
+  <!-- Nostril and a thin, toothy mouth -->
+  <path d="M66 138 C69 136 73 137 74 140" fill="none" stroke="#1a0904" stroke-width="2" stroke-linecap="round"/>
+  <path d="M62 150 C82 156 112 158 132 154 C140 152 148 150 156 152" fill="none" stroke="#1a0904" stroke-width="2.4" stroke-linecap="round"/>
+  <g fill="#e2d4b0">
+    <path d="M72 152 L74 157 L76 153 Z"/><path d="M84 154 L86 159 L88 155 Z"/><path d="M96 155 L98 160 L100 156 Z"/><path d="M110 156 L112 161 L114 156 Z"/>
+  </g>
+  <path d="M154 150 C158 148 160 150 160 154" fill="none" stroke="#1a0904" stroke-width="1.6" opacity="0.8"/>
+
+  <!-- Hood brim over the back of the skull, horns through it -->
+  <path d="M146 80 C160 64 190 60 206 76 C198 76 186 80 178 88 C168 86 156 84 146 80 Z" fill="#7a5c3e"/>
+  <path d="M150 78 C164 68 184 66 198 72" fill="none" stroke="#b08e66" stroke-width="1.5" opacity="0.6"/>
+  <path d="M164 84 C184 70 204 58 226 54 C212 64 196 78 184 96 Z" fill="url(#horn)"/>
+  <path d="M180 100 C198 92 216 88 232 94 C216 96 204 104 190 116 Z" fill="url(#horn)" opacity="0.8"/>
+  <path d="M178 84 C194 72 206 62 222 56" fill="none" stroke="#f0e2be" stroke-width="1.1" opacity="0.55"/>
+  <g stroke="#2a1c10" stroke-width="1" opacity="0.6"><path d="M190 76 L194 82"/><path d="M204 66 L207 72"/><path d="M198 96 L200 101"/></g>
+  <!-- Knot tails of the hood strap -->
+  <path d="M206 120 C218 132 222 150 216 168 L210 166 C214 150 210 136 200 126 Z" fill="#5a4230"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

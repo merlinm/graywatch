@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own guard token (CC0). A painted town watchman in a kettle helm and mail coif, lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="32%" r="78%">
+      <stop offset="0" stop-color="#33302c"/>
+      <stop offset="0.6" stop-color="#181614"/>
+      <stop offset="1" stop-color="#080706"/>
+    </radialGradient>
+    <linearGradient id="tabard" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#4a5a74"/>
+      <stop offset="0.5" stop-color="#28324a"/>
+      <stop offset="1" stop-color="#0e121c"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0.1" y1="0" x2="0.9" y2="0.8">
+      <stop offset="0" stop-color="#d6d8d6"/>
+      <stop offset="0.3" stop-color="#8a8e90"/>
+      <stop offset="0.7" stop-color="#404448"/>
+      <stop offset="1" stop-color="#141618"/>
+    </linearGradient>
+    <linearGradient id="brim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9a9e9e"/>
+      <stop offset="0.45" stop-color="#5c6062"/>
+      <stop offset="1" stop-color="#1a1c1e"/>
+    </linearGradient>
+    <linearGradient id="mail" x1="0" y1="0" x2="1" y2="0.6">
+      <stop offset="0" stop-color="#7a7c7a"/>
+      <stop offset="0.5" stop-color="#44474a"/>
+      <stop offset="1" stop-color="#16181a"/>
+    </linearGradient>
+    <pattern id="rings" width="5" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 2 C1.2 0.4 3.8 0.4 5 2" fill="none" stroke="#0c0d0e" stroke-width="0.9" opacity="0.65"/>
+    </pattern>
+    <radialGradient id="skin" cx="34%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#dcae8c"/>
+      <stop offset="0.4" stop-color="#a8765a"/>
+      <stop offset="0.8" stop-color="#5a3a2a"/>
+      <stop offset="1" stop-color="#22150e"/>
+    </radialGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8a6440"/>
+      <stop offset="1" stop-color="#2a1a0e"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="41" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="face"><path d="M128 92 C150 92 162 106 162 126 C162 148 156 166 146 178 C140 185 134 188 128 188 C122 188 116 185 110 178 C100 166 94 148 94 126 C94 106 106 92 128 92 Z"/></clipPath>
+    <clipPath id="coifclip"><path d="M72 100 C72 150 70 184 66 200 L190 200 C186 184 184 150 184 100 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="66" cy="54" rx="72" ry="56" fill="#9a8a6a" opacity="0.18" filter="url(#haze)"/>
+
+  <!-- Spear shaft behind the right shoulder -->
+  <path d="M206 0 L214 0 L222 256 L212 256 Z" fill="url(#shaft)"/>
+  <path d="M208 0 L210 0 L216 256 L214 256 Z" fill="#c09a6a" opacity="0.35"/>
+
+  <!-- Gambeson and tabard -->
+  <path d="M16 256 C22 214 50 190 84 180 L172 180 C206 190 234 214 240 256 Z" fill="#4a4034"/>
+  <path d="M36 256 C40 230 58 206 82 196 M220 256 C216 230 198 206 174 196" fill="none" stroke="#1a150f" stroke-width="3" opacity="0.6"/>
+  <path d="M70 256 C74 228 86 204 100 194 L156 194 C170 204 182 228 186 256 Z" fill="url(#tabard)"/>
+  <path d="M74 232 C80 214 88 202 100 196" fill="none" stroke="#8a9ab8" stroke-width="2" opacity="0.4" filter="url(#soft)"/>
+  <!-- A pale tower badge on the tabard -->
+  <path d="M120 222 L120 208 L124 208 L124 212 L126 212 L126 208 L130 208 L130 212 L132 212 L132 208 L136 208 L136 222 L140 240 L116 240 Z" fill="#b8b4a2" opacity="0.6"/>
+  <rect x="125" y="226" width="6" height="9" fill="#1e2536" opacity="0.8"/>
+
+  <!-- Mail coif framing the face and falling onto the shoulders -->
+  <path d="M72 100 C72 150 70 184 66 200 L190 200 C186 184 184 150 184 100 Z" fill="url(#mail)"/>
+  <g clip-path="url(#coifclip)">
+    <rect x="60" y="90" width="140" height="120" fill="url(#rings)"/>
+    <path d="M70 110 C66 150 68 180 74 198" fill="none" stroke="#d8dad8" stroke-width="4" opacity="0.3" filter="url(#soft)"/>
+    <path d="M160 100 C182 130 186 170 184 202 L200 202 L200 100 Z" fill="#060708" opacity="0.6" filter="url(#softer)"/>
+  </g>
+  <!-- The opening around the face, dark at the edge -->
+  <path d="M128 86 C156 86 168 104 168 128 C168 152 160 174 146 190 C140 196 134 198 128 198 C122 198 116 196 110 190 C96 174 88 152 88 128 C88 104 100 86 128 86 Z" fill="#0c0d0e" opacity="0.8" filter="url(#soft)"/>
+
+  <!-- Face -->
+  <path d="M128 92 C150 92 162 106 162 126 C162 148 156 166 146 178 C140 185 134 188 128 188 C122 188 116 185 110 178 C100 166 94 148 94 126 C94 106 106 92 128 92 Z" fill="url(#skin)"/>
+  <g clip-path="url(#face)">
+    <ellipse cx="128" cy="94" rx="44" ry="14" fill="#0a0a0a" opacity="0.8" filter="url(#softer)"/>
+    <path d="M142 98 C160 110 166 140 156 172 L170 196 L170 96 Z" fill="#1a0f0a" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="112" cy="122" rx="12" ry="6.5" fill="#2a1810" opacity="0.75" filter="url(#soft)"/>
+    <ellipse cx="145" cy="122" rx="12" ry="6.5" fill="#1e120b" opacity="0.85" filter="url(#soft)"/>
+    <ellipse cx="109" cy="138" rx="11" ry="5" fill="#f2c8a2" opacity="0.35" filter="url(#soft)"/>
+    <path d="M128 106 L128 114" stroke="#3a2418" stroke-width="2" opacity="0.6" filter="url(#soft)"/>
+    <!-- Grey-shot stubble along the jaw -->
+    <path d="M100 160 C110 186 146 186 156 160 L160 196 L96 196 Z" fill="#3a3430" opacity="0.45" filter="url(#soft)"/>
+  </g>
+
+  <!-- Eyes: steady -->
+  <path d="M104 123 C108 119 115 119 119 122 C115 125 108 125 104 123 Z" fill="#dccab4" opacity="0.85"/>
+  <path d="M137 122 C141 119 148 119 152 123 C148 125 141 125 137 122 Z" fill="#b8a690" opacity="0.7"/>
+  <circle cx="112" cy="122.3" r="2.4" fill="#3e4a58"/>
+  <circle cx="145" cy="122.3" r="2.4" fill="#323c48"/>
+  <circle cx="111" cy="121.4" r="0.7" fill="#fff4e0"/>
+  <path d="M103 121 C108 117 115 117 120 120 M136 120 C141 117 148 117 153 121" fill="none" stroke="#140c08" stroke-width="1.8"/>
+  <path d="M101 114 C108 112 115 113 122 116 M134 116 C141 113 148 112 155 114" fill="none" stroke="#3a281c" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Straight nose -->
+  <path d="M125 120 C124 132 121 144 119 150 C123 155 133 155 137 150 C135 144 132 132 131 120 Z" fill="#a87a5e"/>
+  <path d="M131 122 C132 134 134 144 137 150 C134 153 131 154 129 153 Z" fill="#3a2418" opacity="0.6" filter="url(#soft)"/>
+  <path d="M125 122 C124 132 122 142 121 147" fill="none" stroke="#f2caa6" stroke-width="1.8" opacity="0.5" filter="url(#soft)"/>
+  <path d="M120 151 C124 156 132 156 136 151" fill="none" stroke="#2a1810" stroke-width="1.5" opacity="0.8"/>
+
+  <!-- Moustache and a hard mouth -->
+  <path d="M110 164 C116 158 124 158 128 161 C132 158 140 158 146 164 C140 163 134 164 128 166 C122 164 116 163 110 164 Z" fill="#4a3a30"/>
+  <path d="M114 168 C122 166 134 166 142 168" fill="none" stroke="#2a1610" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M118 173 C124 175 132 175 138 173" fill="none" stroke="#e4b690" stroke-width="1.5" opacity="0.45" filter="url(#soft)"/>
+
+  <!-- Kettle helm: round crown, wide brim -->
+  <path d="M84 98 C84 62 102 40 128 40 C154 40 172 62 172 98 Z" fill="url(#steel)"/>
+  <path d="M128 40 L128 98" stroke="#2a2c2e" stroke-width="2.5" opacity="0.6"/>
+  <path d="M126 42 C122 60 122 80 124 96" fill="none" stroke="#f0f2f0" stroke-width="2" opacity="0.45" filter="url(#soft)"/>
+  <ellipse cx="104" cy="60" rx="10" ry="14" fill="#f4f6f4" opacity="0.35" filter="url(#soft)"/>
+  <path d="M46 104 C62 92 94 88 128 88 C162 88 194 92 210 104 C196 112 164 108 128 108 C92 108 60 112 46 104 Z" fill="url(#brim)"/>
+  <path d="M48 103 C64 93 94 90 128 90" fill="none" stroke="#e0e2e0" stroke-width="1.6" opacity="0.55"/>
+  <path d="M60 108 C84 104 108 104 128 104 C150 104 176 106 200 108" fill="none" stroke="#0a0b0c" stroke-width="3" opacity="0.6" filter="url(#soft)"/>
+  <g fill="#2a2c2e"><circle cx="96" cy="94" r="1.6"/><circle cx="128" cy="92" r="1.6"/><circle cx="160" cy="94" r="1.6"/></g>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

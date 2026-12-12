@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own ghoul token (CC0). A painted, starving eater of the dead reaching out of the dark, lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#2b2633"/>
+      <stop offset="0.6" stop-color="#15121a"/>
+      <stop offset="1" stop-color="#070609"/>
+    </radialGradient>
+    <radialGradient id="skin" cx="36%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#b9b0bf"/>
+      <stop offset="0.38" stop-color="#857c8e"/>
+      <stop offset="0.75" stop-color="#4a4352"/>
+      <stop offset="1" stop-color="#211d26"/>
+    </radialGradient>
+    <linearGradient id="limb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a69db0"/>
+      <stop offset="0.5" stop-color="#6c6476"/>
+      <stop offset="1" stop-color="#2c2733"/>
+    </linearGradient>
+    <linearGradient id="rags" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#4a4246"/>
+      <stop offset="0.55" stop-color="#26212a"/>
+      <stop offset="1" stop-color="#0c0a0e"/>
+    </linearGradient>
+    <linearGradient id="tongue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6a2a3e"/>
+      <stop offset="0.6" stop-color="#9a4a5c"/>
+      <stop offset="1" stop-color="#5a2032"/>
+    </linearGradient>
+    <radialGradient id="glint" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fffbe0"/>
+      <stop offset="0.5" stop-color="#e8e2a0"/>
+      <stop offset="1" stop-color="#e8e2a0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="31" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="gface"><path d="M128 46 C162 46 184 70 184 102 C184 124 176 138 170 148 C166 170 158 196 142 212 C136 218 120 218 114 212 C98 196 90 170 86 148 C80 138 72 124 72 102 C72 70 94 46 128 46 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#8a7e9a" opacity="0.15" filter="url(#haze)"/>
+
+  <!-- Hunched, bony shoulders in rags -->
+  <path d="M18 256 C24 214 50 192 92 188 L110 204 L128 230 L146 204 L164 188 C206 192 232 214 238 256 Z" fill="url(#rags)"/>
+  <path d="M60 232 C70 222 80 220 88 224 M200 236 C190 226 178 224 170 228" fill="none" stroke="#050406" stroke-width="3" opacity="0.5"/>
+  <!-- Stringy neck -->
+  <path d="M110 192 L112 214 C120 222 136 222 144 214 L146 192 Z" fill="#4c4555"/>
+  <path d="M118 196 L122 216 M138 196 L134 216" stroke="#28232e" stroke-width="2" opacity="0.7"/>
+
+  <!-- Pointed ears -->
+  <path d="M78 96 L44 72 L82 122 Z" fill="#7a7184"/>
+  <path d="M76 102 L54 82 L80 116 Z" fill="#3e2e3e" opacity="0.8"/>
+  <path d="M178 96 L212 72 L174 122 Z" fill="#3c3644"/>
+  <path d="M180 102 L202 82 L176 116 Z" fill="#1e1620" opacity="0.8"/>
+
+  <!-- Face, skin stretched over the skull -->
+  <path d="M128 46 C162 46 184 70 184 102 C184 124 176 138 170 148 C166 170 158 196 142 212 C136 218 120 218 114 212 C98 196 90 170 86 148 C80 138 72 124 72 102 C72 70 94 46 128 46 Z" fill="url(#skin)"/>
+  <g clip-path="url(#gface)">
+    <path d="M148 52 C186 72 192 130 168 176 C156 200 140 216 128 220 L200 224 L200 52 Z" fill="#0e0c12" opacity="0.55" filter="url(#softer)"/>
+    <!-- Sunken temples and cheeks -->
+    <ellipse cx="80" cy="94" rx="8" ry="18" fill="#2c2634" opacity="0.5" filter="url(#softer)"/>
+    <ellipse cx="100" cy="160" rx="10" ry="20" fill="#1e1a24" opacity="0.8" filter="url(#softer)"/>
+    <ellipse cx="158" cy="160" rx="10" ry="20" fill="#0e0c12" opacity="0.85" filter="url(#softer)"/>
+    <!-- Bright cheekbones and brow ridge -->
+    <ellipse cx="94" cy="134" rx="12" ry="5" fill="#d6cede" opacity="0.5" filter="url(#soft)"/>
+    <path d="M90 94 C100 88 114 90 122 98" fill="none" stroke="#dcd4e2" stroke-width="3" opacity="0.4" filter="url(#soft)"/>
+    <!-- Deep sockets -->
+    <ellipse cx="106" cy="110" rx="15" ry="12" fill="#0d0a10" opacity="0.9" filter="url(#soft)"/>
+    <ellipse cx="150" cy="110" rx="15" ry="12" fill="#060508" opacity="0.95" filter="url(#soft)"/>
+    <!-- Veins and creases -->
+    <path d="M96 66 C100 74 98 80 102 86 M124 58 C122 66 126 72 124 80" fill="none" stroke="#4a3e5e" stroke-width="1.2" opacity="0.6"/>
+    <path d="M110 120 C112 130 112 140 108 150" fill="none" stroke="#2a2430" stroke-width="1.4" opacity="0.6"/>
+  </g>
+
+  <!-- Patchy, lank hair -->
+  <path d="M96 58 C84 74 80 96 78 118 L86 116 C88 96 94 76 108 56 Z M150 50 C168 64 178 92 180 126 L174 124 C170 96 164 74 146 54 Z" fill="#141016" opacity="0.6" filter="url(#soft)"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#141016" stroke-width="3" opacity="0.85">
+      <path d="M100 56 C90 70 84 90 80 118"/><path d="M110 50 C102 64 96 80 96 92"/><path d="M152 52 C166 66 176 92 178 126"/><path d="M160 58 C168 76 172 92 172 110"/><path d="M140 48 C150 58 156 70 158 80"/>
+    </g>
+    <g stroke="#5a5260" stroke-width="1" opacity="0.6">
+      <path d="M102 54 C92 68 86 88 82 114"/><path d="M112 49 C104 62 99 76 98 88"/>
+    </g>
+  </g>
+
+  <!-- Small, fierce pale eyes -->
+  <circle cx="108" cy="111" r="9" fill="url(#glint)" opacity="0.5"/>
+  <circle cx="148" cy="111" r="8" fill="url(#glint)" opacity="0.35"/>
+  <circle cx="108" cy="111" r="3" fill="#fbf6d4"/>
+  <circle cx="148" cy="111" r="2.6" fill="#e8e2b8"/>
+  <circle cx="108" cy="111" r="1" fill="#2a2010"/>
+  <circle cx="148" cy="111" r="0.9" fill="#2a2010"/>
+  <path d="M94 102 C102 102 112 104 120 112 M162 102 C154 102 144 104 136 112" fill="none" stroke="#050406" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Rotted nose: slits -->
+  <path d="M122 132 C120 140 118 146 120 150 C123 150 125 146 126 140 Z" fill="#0b090d"/>
+  <path d="M134 132 C136 140 138 146 136 150 C133 150 131 146 130 140 Z" fill="#0b090d"/>
+  <path d="M126 122 C124 132 124 140 126 146" fill="none" stroke="#c4bccb" stroke-width="1.2" opacity="0.4"/>
+
+  <!-- Gaping mouth of needle teeth -->
+  <path d="M100 164 C112 158 144 158 156 164 C154 188 144 206 128 208 C112 206 102 188 100 164 Z" fill="#12070c"/>
+  <path d="M100 164 C112 158 144 158 156 164" fill="none" stroke="#3a2a36" stroke-width="2.5"/>
+  <path d="M104 164 L107 178 L110 163 L113 180 L117 162 L120 178 L123 161.5 L126 176 L129 161.5 L132 176 L135 162 L139 180 L142 162.5 L146 180 L149 163 L152 176 L154 164 Z" fill="#d6ceb8"/>
+  <path d="M108 196 L112 184 L115 199 L119 186 L123 202 L127 188 L131 202 L135 186 L139 200 L143 184 L147 196 C140 204 116 204 108 196 Z" fill="#b8ae98"/>
+  <!-- Long, pointed tongue -->
+  <path d="M120 194 C116 208 112 222 104 236 C112 232 120 220 128 206 C130 202 132 198 134 194 Z" fill="#000" opacity="0.5" filter="url(#soft)" transform="translate(3 3)"/>
+  <path d="M120 192 C118 206 114 220 106 234 C104 238 101 240 99 240 C110 234 120 220 128 206 C131 201 134 196 136 192 Z" fill="url(#tongue)"/>
+  <path d="M126 196 C122 208 116 222 106 234" fill="none" stroke="#e09aaa" stroke-width="1.1" opacity="0.5"/>
+  <path d="M124 194 C126 200 126 204 124 208" fill="none" stroke="#3a1020" stroke-width="1.2" opacity="0.6"/>
+
+  <!-- A clawed hand reaching up beside the face -->
+  <path d="M60 150 C80 140 100 150 104 172 L96 196 L70 196 Z" fill="#0c0a10" opacity="0.5" filter="url(#softer)"/>
+  <path d="M0 256 L0 214 C20 204 38 196 52 186 L78 196 C70 214 52 236 36 256 Z" fill="url(#limb)"/>
+  <path d="M34 200 C36 186 48 176 64 174 C78 174 88 182 84 198 C78 212 54 218 36 210 Z" fill="url(#limb)"/>
+  <path d="M40 186 C48 178 60 176 70 178" fill="none" stroke="#d0c8d8" stroke-width="2" opacity="0.4" filter="url(#soft)"/>
+  <!-- Fingers -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 188 L38 164 L42 144 M56 180 L54 156 L62 134 M68 178 L76 158 L84 142 M78 190 L92 178 L100 172" stroke="#1c1822" stroke-width="11" transform="translate(2 2)"/>
+    <path d="M44 188 L38 164 L42 144 M56 180 L54 156 L62 134 M68 178 L76 158 L84 142 M78 190 L92 178 L100 172" stroke="#7a7186" stroke-width="9"/>
+    <path d="M44 188 L38 164 L42 144 M56 180 L54 156 L62 134 M68 178 L76 158 L84 142 M78 190 L92 178 L100 172" stroke="#c8c0d0" stroke-width="2" opacity="0.55" transform="translate(-2.5 -1)"/>
+    <path d="M44 188 L38 164 L42 144 M56 180 L54 156 L62 134 M68 178 L76 158 L84 142 M78 190 L92 178 L100 172" stroke="#2a2430" stroke-width="2" opacity="0.5" transform="translate(3 1)"/>
+  </g>
+  <g fill="#ddd5e2" opacity="0.6"><circle cx="37" cy="163" r="2.4"/><circle cx="53" cy="155" r="2.4"/><circle cx="75" cy="157" r="2.4"/><circle cx="91" cy="177" r="2"/></g>
+  <path d="M42 194 C52 188 64 186 76 190" fill="none" stroke="#2a2430" stroke-width="1.5" opacity="0.6"/>
+  <g fill="#120e14">
+    <path d="M37 146 C34 132 38 122 48 116 C44 126 44 136 47 146 Z"/>
+    <path d="M57 136 C58 122 64 114 74 110 C68 120 66 128 67 138 Z"/>
+    <path d="M80 144 C84 134 92 128 102 126 C96 132 92 138 89 147 Z"/>
+    <path d="M97 168 C103 164 110 164 115 167 C109 169 105 172 101 177 Z"/>
+  </g>
+  <path d="M39 142 C39 132 42 125 46 120 M59 134 C60 125 64 118 70 113 M82 142 C86 135 91 131 97 128" fill="none" stroke="#8a8090" stroke-width="0.9" opacity="0.7"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

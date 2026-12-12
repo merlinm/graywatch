@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own cultist token (CC0). A painted, deep-hooded cult member lit from below by a sickly glowing sigil, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="78%" r="80%">
+      <stop offset="0" stop-color="#2a1a16"/>
+      <stop offset="0.55" stop-color="#110a0a"/>
+      <stop offset="1" stop-color="#050303"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0.5" y1="1" x2="0.5" y2="0">
+      <stop offset="0" stop-color="#6e1a1a"/>
+      <stop offset="0.5" stop-color="#3e0c0e"/>
+      <stop offset="1" stop-color="#140406"/>
+    </linearGradient>
+    <linearGradient id="hood" x1="0.2" y1="1" x2="0.6" y2="0">
+      <stop offset="0" stop-color="#7a2020"/>
+      <stop offset="0.4" stop-color="#4a1012"/>
+      <stop offset="1" stop-color="#160506"/>
+    </linearGradient>
+    <radialGradient id="skin" cx="50%" cy="92%" r="80%">
+      <stop offset="0" stop-color="#c4c090"/>
+      <stop offset="0.3" stop-color="#6e6a50"/>
+      <stop offset="0.65" stop-color="#2a261e"/>
+      <stop offset="1" stop-color="#0e0c0a"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f4ffb0"/>
+      <stop offset="0.35" stop-color="#b4d04a"/>
+      <stop offset="1" stop-color="#4a6a10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iron" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5a5248"/>
+      <stop offset="1" stop-color="#14110e"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.72"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="53" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="face"><path d="M128 86 C150 86 162 104 162 128 C162 152 154 172 142 186 C136 192 132 194 128 194 C124 194 120 192 114 186 C102 172 94 152 94 128 C94 104 106 86 128 86 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- The sigil's light rising from below -->
+  <ellipse cx="128" cy="226" rx="90" ry="60" fill="#8aa83a" opacity="0.26" filter="url(#haze)"/>
+
+  <!-- Robe -->
+  <path d="M12 256 C18 212 46 184 84 174 L172 174 C210 184 238 212 244 256 Z" fill="url(#robe)"/>
+  <path d="M70 256 C76 226 90 200 108 188 M186 256 C180 226 166 200 148 188" fill="none" stroke="#0a0203" stroke-width="5" opacity="0.6" filter="url(#soft)"/>
+  <path d="M96 200 C108 196 148 196 160 200" fill="none" stroke="#c8d47a" stroke-width="3" opacity="0.25" filter="url(#softer)"/>
+
+  <!-- Hood, deep and pointed -->
+  <path d="M50 194 C48 150 54 112 68 84 C84 50 104 24 128 18 C152 24 172 50 188 84 C202 112 208 150 206 194 C194 170 184 140 180 116 C174 86 154 68 128 68 C102 68 82 86 76 116 C72 140 62 170 50 194 Z" fill="url(#hood)"/>
+  <path d="M76 116 C82 86 102 68 128 68 C154 68 174 86 180 116 C182 140 188 164 196 186 L60 186 C68 164 74 140 76 116 Z" fill="#050203"/>
+  <path d="M62 180 C66 150 72 124 78 112 M194 180 C190 150 184 124 178 112" fill="none" stroke="#c45040" stroke-width="2" opacity="0.35" filter="url(#soft)"/>
+  <path d="M128 22 C112 30 96 50 84 80" fill="none" stroke="#a03030" stroke-width="2" opacity="0.3" filter="url(#soft)"/>
+
+  <!-- Face, upper half lost in shadow, lit from below -->
+  <path d="M128 86 C150 86 162 104 162 128 C162 152 154 172 142 186 C136 192 132 194 128 194 C124 194 120 192 114 186 C102 172 94 152 94 128 C94 104 106 86 128 86 Z" fill="url(#skin)"/>
+  <g clip-path="url(#face)">
+    <path d="M90 80 L166 80 L166 130 C148 118 108 118 90 130 Z" fill="#040303" opacity="0.92" filter="url(#softer)"/>
+    <path d="M88 96 C100 130 104 160 116 196 L84 200 Z M168 96 C156 130 152 160 140 196 L172 200 Z" fill="#050404" opacity="0.7" filter="url(#softer)"/>
+    <!-- Underlit planes: bright under the cheekbones and chin -->
+    <ellipse cx="128" cy="184" rx="18" ry="8" fill="#e8f0a8" opacity="0.35" filter="url(#soft)"/>
+    <ellipse cx="110" cy="146" rx="9" ry="5" fill="#d8e09a" opacity="0.25" filter="url(#soft)"/>
+    <ellipse cx="146" cy="146" rx="9" ry="5" fill="#d8e09a" opacity="0.25" filter="url(#soft)"/>
+    <ellipse cx="106" cy="160" rx="7" ry="12" fill="#1a1810" opacity="0.5" filter="url(#softer)"/>
+    <ellipse cx="150" cy="160" rx="7" ry="12" fill="#1a1810" opacity="0.5" filter="url(#softer)"/>
+  </g>
+
+  <!-- Eyes: only a pale glint in the dark -->
+  <path d="M104 126 C108 123 115 123 119 126 C115 128 108 128 104 126 Z" fill="#c8d090" opacity="0.55"/>
+  <path d="M137 126 C141 123 148 123 152 126 C148 128 141 128 137 126 Z" fill="#c8d090" opacity="0.55"/>
+  <circle cx="112" cy="125.8" r="1.5" fill="#0a0806"/>
+  <circle cx="144.5" cy="125.8" r="1.5" fill="#0a0806"/>
+  <circle cx="111" cy="126.6" r="0.6" fill="#f4ffc0"/>
+  <circle cx="143.5" cy="126.6" r="0.6" fill="#f4ffc0"/>
+
+  <!-- Nose, its underside lit -->
+  <path d="M126 126 C125 138 121 150 120 156 C124 160 132 160 136 156 C135 150 131 138 130 126 Z" fill="#5a5644"/>
+  <path d="M120 156 C124 161 132 161 136 156 C133 158 124 158 120 156 Z" fill="#e0e8a8" opacity="0.6" filter="url(#soft)"/>
+  <ellipse cx="124" cy="156" rx="2" ry="1.2" fill="#0a0906"/>
+  <ellipse cx="132" cy="156" rx="2" ry="1.2" fill="#0a0906"/>
+
+  <!-- Thin lips murmuring -->
+  <path d="M114 171 C120 168 136 168 142 171 C136 174 120 174 114 171 Z" fill="#2a1a16"/>
+  <path d="M116 175 C122 178 134 178 140 175" fill="none" stroke="#e8f0b0" stroke-width="1.6" opacity="0.5" filter="url(#soft)"/>
+
+  <!-- Iron sigil on a cord: a broken ring pierced by a downward spike with three barbs -->
+  <path d="M104 186 C110 202 118 208 128 210 C138 208 146 202 152 186" fill="none" stroke="#1a1210" stroke-width="2"/>
+  <circle cx="128" cy="228" r="26" fill="url(#glow)" opacity="0.8"/>
+  <path d="M116 216 A14 14 0 1 0 140 216" fill="none" stroke="url(#iron)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M128 208 L131 220 L128 246 L125 220 Z" fill="#2a2420"/>
+  <path d="M120 222 L136 222 M122 230 L134 230" stroke="#2a2420" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M128 210 L129.5 220 L128 240" fill="none" stroke="#f4ffb8" stroke-width="1" opacity="0.7"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own dire wolf token (CC0). A painted, snarling head with a grizzled ruff, cold light from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#243039"/>
+      <stop offset="0.6" stop-color="#10161c"/>
+      <stop offset="1" stop-color="#05070a"/>
+    </radialGradient>
+    <radialGradient id="fur" cx="34%" cy="28%" r="82%">
+      <stop offset="0" stop-color="#5f646a"/>
+      <stop offset="0.35" stop-color="#363a3f"/>
+      <stop offset="0.75" stop-color="#1a1c20"/>
+      <stop offset="1" stop-color="#0a0b0d"/>
+    </radialGradient>
+    <linearGradient id="ruff" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#8d939a"/>
+      <stop offset="0.45" stop-color="#4c5157"/>
+      <stop offset="1" stop-color="#111316"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="40%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#f4fbff"/>
+      <stop offset="0.6" stop-color="#9cc6dc"/>
+      <stop offset="1" stop-color="#3a5a70"/>
+    </radialGradient>
+    <linearGradient id="fangs" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ece6d4"/>
+      <stop offset="1" stop-color="#a59e88"/>
+    </linearGradient>
+    <radialGradient id="maw" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#5a1a1a"/>
+      <stop offset="1" stop-color="#170606"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="skull"><path d="M128 58 C168 58 196 84 196 114 C196 134 182 146 166 154 C162 166 160 176 156 182 C146 186 138 186 128 186 C118 186 110 186 100 182 C96 176 94 166 90 154 C74 146 60 134 60 114 C60 84 88 58 128 58 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#8aa4b8" opacity="0.13" filter="url(#haze)"/>
+
+  <!-- Grizzled ruff, shaggy and wide -->
+  <path d="M8 256 C10 220 20 196 34 180 L12 172 L36 162 L14 146 L44 144 L26 122 L58 128 L48 100 L80 118 L176 118 L208 100 L198 128 L230 122 L212 144 L242 146 L220 162 L244 172 L222 180 C236 196 246 220 248 256 Z" fill="url(#ruff)"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#c9ced3" stroke-width="1.3" opacity="0.4">
+      <path d="M30 168 L44 160"/><path d="M38 150 L54 146"/><path d="M50 132 L64 134"/><path d="M24 196 L40 186"/><path d="M42 210 L56 196"/><path d="M60 182 L70 170"/><path d="M60 118 L70 126"/>
+    </g>
+    <g stroke="#08090b" stroke-width="2" opacity="0.55">
+      <path d="M40 236 C46 214 58 198 72 188"/><path d="M70 248 C74 226 84 210 96 200"/>
+      <path d="M216 236 C210 214 198 198 184 188"/><path d="M186 248 C182 226 172 210 160 200"/>
+      <path d="M200 156 L216 150"/><path d="M206 176 L226 168"/><path d="M190 132 L206 128"/>
+    </g>
+  </g>
+
+  <!-- Ears, pinned back -->
+  <path d="M74 88 L30 44 L104 64 Z" fill="#2c2f33"/>
+  <path d="M78 82 L44 52 L98 66 Z" fill="#161214"/>
+  <path d="M30 44 L60 70" stroke="#9aa2aa" stroke-width="1.4" opacity="0.45"/>
+  <path d="M182 88 L226 44 L152 64 Z" fill="#17191c"/>
+  <path d="M178 82 L212 52 L158 66 Z" fill="#0c0a0b"/>
+
+  <!-- Head -->
+  <path d="M128 58 C168 58 196 84 196 114 C196 134 182 146 166 154 C162 166 160 176 156 182 C146 186 138 186 128 186 C118 186 110 186 100 182 C96 176 94 166 90 154 C74 146 60 134 60 114 C60 84 88 58 128 58 Z" fill="url(#fur)"/>
+  <g clip-path="url(#skull)">
+    <path d="M150 64 C190 82 204 128 176 160 C160 176 140 180 128 180 L210 186 L210 64 Z" fill="#050607" opacity="0.55" filter="url(#softer)"/>
+    <!-- Grey grizzle on brow and cheeks -->
+    <ellipse cx="96" cy="80" rx="26" ry="14" fill="#8e959c" opacity="0.28" filter="url(#softer)"/>
+    <ellipse cx="78" cy="132" rx="16" ry="12" fill="#7c838a" opacity="0.35" filter="url(#softer)"/>
+    <!-- Grizzled muzzle sides, dark bridge -->
+    <path d="M96 150 C100 166 104 178 112 186 L100 186 C94 172 90 160 90 150 Z" fill="#9aa1a8" opacity="0.4" filter="url(#soft)"/>
+    <path d="M160 150 C156 166 152 178 144 186 L156 186 C162 172 166 160 166 150 Z" fill="#6a7178" opacity="0.25" filter="url(#soft)"/>
+    <path d="M120 72 C124 100 122 130 124 156 L132 156 C134 130 132 100 136 72" fill="#08090a" opacity="0.5" filter="url(#soft)"/>
+    <!-- Snarl wrinkles across the bridge -->
+    <g fill="none" stroke="#050506" stroke-width="2.4" opacity="0.7" filter="url(#soft)">
+      <path d="M110 136 C120 130 136 130 146 136"/><path d="M108 144 C120 138 136 138 148 144"/><path d="M112 151 C120 147 136 147 144 151"/>
+    </g>
+    <g fill="none" stroke="#a4abb2" stroke-width="1" opacity="0.35">
+      <path d="M110 134 C120 128 136 128 146 134"/><path d="M108 142 C120 136 136 136 148 142"/>
+    </g>
+    <g fill="none" stroke="#b9c0c6" stroke-width="1.2" opacity="0.32">
+      <path d="M96 70 L90 84"/><path d="M106 64 L102 78"/><path d="M80 92 L72 104"/><path d="M72 114 L62 120"/><path d="M116 62 L114 74"/><path d="M84 140 L74 146"/>
+    </g>
+  </g>
+
+  <!-- Old scars across the brow and muzzle -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M88 86 L112 128" stroke="#0a0708" stroke-width="3.4" opacity="0.8"/>
+    <path d="M87 85 L110 125" stroke="#a8a2a2" stroke-width="1" opacity="0.6"/>
+    <path d="M146 150 L156 172 M152 146 L162 166" stroke="#9c9696" stroke-width="1.4" opacity="0.5"/>
+  </g>
+
+  <!-- Heavy brow and icy eyes -->
+  <path d="M84 104 C96 96 112 102 122 114 L134 114 C144 102 160 96 172 104 C164 120 148 124 138 124 L118 124 C108 124 92 120 84 104 Z" fill="#060708" opacity="0.8" filter="url(#soft)"/>
+  <ellipse cx="104" cy="114" rx="10" ry="4" fill="#a8e0f8" opacity="0.45" filter="url(#soft)"/>
+  <ellipse cx="152" cy="114" rx="9" ry="4" fill="#a8e0f8" opacity="0.3" filter="url(#soft)"/>
+  <path d="M92 109 C98 106 110 108 117 117 C108 119 97 116 92 109 Z" fill="url(#iris)"/>
+  <path d="M164 109 C158 106 146 108 139 117 C148 119 159 116 164 109 Z" fill="url(#iris)" opacity="0.8"/>
+  <circle cx="106" cy="113" r="1.7" fill="#070a0c"/>
+  <circle cx="150" cy="113" r="1.7" fill="#070a0c"/>
+  <circle cx="103" cy="111" r="0.8" fill="#fff"/>
+  <path d="M88 104 C98 102 112 106 119 117" fill="none" stroke="#020203" stroke-width="2.6"/>
+  <path d="M168 104 C158 102 144 106 137 117" fill="none" stroke="#020203" stroke-width="2.6"/>
+
+  <!-- Nose -->
+  <path d="M112 162 C112 154 144 154 144 162 C144 170 136 176 128 176 C120 176 112 170 112 162 Z" fill="#070708"/>
+  <ellipse cx="121" cy="159" rx="5" ry="2.2" fill="#8a9298" opacity="0.5"/>
+  <path d="M128 176 L128 182" stroke="#070708" stroke-width="2"/>
+
+  <!-- Lower jaw -->
+  <path d="M94 204 C100 228 156 228 162 204 C162 228 148 242 128 244 C108 242 94 228 94 204 Z" fill="#24272b"/>
+  <path d="M100 222 C108 236 120 240 128 240" fill="none" stroke="#8a9198" stroke-width="1.2" opacity="0.4"/>
+  <!-- Gaping, snarling maw -->
+  <path d="M96 182 C108 188 148 188 160 182 C158 206 148 224 128 228 C108 224 98 206 96 182 Z" fill="url(#maw)"/>
+  <path d="M110 214 C116 206 140 206 146 214 C140 220 134 222 128 222 C122 222 116 220 110 214 Z" fill="#8a3a3e" opacity="0.7" filter="url(#soft)"/>
+  <path d="M94 180 C108 188 148 188 162 180" fill="none" stroke="#0a0a0b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M100 214 C110 230 146 230 156 214" fill="none" stroke="#0a0a0b" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Upper fangs -->
+  <path d="M100 184 L106 212 L111 186 Z" fill="url(#fangs)"/>
+  <path d="M156 184 L150 212 L145 186 Z" fill="url(#fangs)" opacity="0.85"/>
+  <path d="M114 187 L116.5 194 L119 187.5 Z M121 188 L123 193 L125 188 Z M131 188 L133 193 L135 188 Z M137 187.5 L139.5 194 L142 187 Z" fill="#d8d1bc"/>
+  <!-- Lower fangs -->
+  <path d="M110 224 L114 200 L119 226 Z" fill="url(#fangs)"/>
+  <path d="M146 224 L142 200 L137 226 Z" fill="url(#fangs)" opacity="0.8"/>
+  <path d="M122 226 L124 220 L126 226 Z M130 226 L132 220 L134 226 Z" fill="#c9c2ac"/>
+  <path d="M102 188 L105 206" stroke="#fff" stroke-width="0.8" opacity="0.6"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

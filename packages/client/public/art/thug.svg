@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own thug token (CC0). A painted, broad-shouldered brute with a cudgel on his shoulder, lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="32%" r="78%">
+      <stop offset="0" stop-color="#3a2e24"/>
+      <stop offset="0.6" stop-color="#1a1410"/>
+      <stop offset="1" stop-color="#080605"/>
+    </radialGradient>
+    <radialGradient id="skin" cx="34%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#e2b490"/>
+      <stop offset="0.38" stop-color="#b07e5e"/>
+      <stop offset="0.78" stop-color="#5e3e2a"/>
+      <stop offset="1" stop-color="#22160e"/>
+    </radialGradient>
+    <radialGradient id="body" cx="40%" cy="10%" r="90%">
+      <stop offset="0" stop-color="#c49070"/>
+      <stop offset="0.5" stop-color="#7a5038"/>
+      <stop offset="1" stop-color="#22160e"/>
+    </radialGradient>
+    <linearGradient id="vest" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#5a3a22"/>
+      <stop offset="0.5" stop-color="#2e1c10"/>
+      <stop offset="1" stop-color="#0e0805"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9a7048"/>
+      <stop offset="0.5" stop-color="#5a3a1e"/>
+      <stop offset="1" stop-color="#1e1208"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="67" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="head"><path d="M128 52 C158 52 174 74 174 104 C174 126 172 146 168 162 C164 182 150 198 128 200 C106 198 92 182 88 162 C84 146 82 126 82 104 C82 74 98 52 128 52 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="62" cy="52" rx="72" ry="56" fill="#b07a40" opacity="0.18" filter="url(#haze)"/>
+
+  <!-- Massive shoulders and bull neck -->
+  <path d="M0 256 L0 222 C14 192 50 172 92 166 L164 166 C206 172 242 192 256 222 L256 256 Z" fill="url(#body)"/>
+  <path d="M96 150 L160 150 L166 190 L90 190 Z" fill="url(#body)"/>
+  <path d="M150 168 C190 176 230 196 256 230 L256 256 L180 256 Z" fill="#1a100a" opacity="0.6" filter="url(#softer)"/>
+  <path d="M26 206 C46 186 70 176 92 172" fill="none" stroke="#f0c4a0" stroke-width="3" opacity="0.35" filter="url(#soft)"/>
+  <!-- Leather vest, open over the chest -->
+  <path d="M0 256 L0 226 C14 198 44 180 84 172 C90 196 100 226 106 256 Z" fill="url(#vest)"/>
+  <path d="M256 256 L256 226 C242 198 212 180 172 172 C166 196 156 226 150 256 Z" fill="url(#vest)"/>
+  <path d="M84 174 C90 198 98 226 104 256 M172 174 C166 198 158 226 152 256 M20 214 C40 196 60 186 80 180" fill="none" stroke="#a87a50" stroke-width="1.6" opacity="0.45"/>
+  <path d="M110 200 C116 214 140 214 146 200" fill="none" stroke="#3a2214" stroke-width="3" opacity="0.4" filter="url(#soft)"/>
+
+  <!-- Cudgel over the left shoulder, iron-banded, behind the head -->
+  <path d="M-2 272 L176 10 L204 26 L26 288 Z" fill="url(#wood)"/>
+  <path d="M4 270 L180 14" stroke="#c89a68" stroke-width="2" opacity="0.4" filter="url(#soft)"/>
+  <path d="M168 18 L198 38 M158 34 L186 54" stroke="#3a3836" stroke-width="6"/>
+  <path d="M169 16 L197 35" stroke="#a8a49e" stroke-width="1.4" opacity="0.6"/>
+  <g fill="#6a6660"><circle cx="186" cy="24" r="3"/><circle cx="176" cy="40" r="2.6"/></g>
+
+  <!-- Head: big, shaved, heavy jaw -->
+  <path d="M128 52 C158 52 174 74 174 104 C174 126 172 146 168 162 C164 182 150 198 128 200 C106 198 92 182 88 162 C84 146 82 126 82 104 C82 74 98 52 128 52 Z" fill="url(#skin)"/>
+  <g clip-path="url(#head)">
+    <path d="M148 58 C176 76 180 130 166 186 L190 200 L190 50 Z" fill="#1c100a" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="108" cy="74" rx="18" ry="11" fill="#fadcc0" opacity="0.4" filter="url(#soft)"/>
+    <!-- Stubble on scalp and jaw -->
+    <path d="M84 98 C86 68 104 52 128 52 C152 52 170 68 172 98 C156 82 100 82 84 98 Z" fill="#2a1c14" opacity="0.25" filter="url(#soft)"/>
+    <path d="M90 152 C96 196 160 196 166 152 C160 166 150 172 128 172 C106 172 96 166 90 152 Z" fill="#2a1e18" opacity="0.6" filter="url(#soft)"/>
+    <path d="M94 160 C100 194 156 194 162 160 L170 210 L86 210 Z" fill="#2a1e18" opacity="0.35" filter="url(#soft)"/>
+    <!-- Heavy brow ridge and deep sockets -->
+    <path d="M92 104 C104 96 118 98 126 106 L130 106 C138 98 152 96 164 104 L162 114 C150 108 140 110 132 116 L124 116 C116 110 106 108 94 114 Z" fill="#4a2c1c" opacity="0.8" filter="url(#soft)"/>
+    <ellipse cx="109" cy="117" rx="13" ry="7" fill="#24140c" opacity="0.85" filter="url(#soft)"/>
+    <ellipse cx="147" cy="117" rx="13" ry="7" fill="#1a0e08" opacity="0.9" filter="url(#soft)"/>
+    <path d="M100 98 C108 94 118 95 124 99" fill="none" stroke="#f4c8a4" stroke-width="2.4" opacity="0.5" filter="url(#soft)"/>
+    <!-- A nick of scar on the scalp -->
+    <path d="M140 62 C146 66 150 72 152 78" fill="none" stroke="#e6b8a0" stroke-width="1.4" opacity="0.6"/>
+  </g>
+  <!-- Ears outside the skull line -->
+  <path d="M84 112 C74 110 72 126 76 136 C78 142 84 144 88 140 Z" fill="#9a6848"/>
+  <path d="M80 118 C78 124 79 132 82 136" fill="none" stroke="#4a2a1a" stroke-width="1.6" opacity="0.7"/>
+  <path d="M172 112 C182 110 184 126 180 136 C178 142 172 144 168 140 Z" fill="#3e2618"/>
+
+  <!-- Small, hard eyes -->
+  <path d="M101 118 C105 115 112 115 116 118 C112 121 105 121 101 118 Z" fill="#b89e86" opacity="0.7"/>
+  <path d="M139 118 C143 115 150 115 154 118 C150 121 143 121 139 118 Z" fill="#8a7462" opacity="0.6"/>
+  <circle cx="109" cy="118" r="2.1" fill="#2a1a10"/>
+  <circle cx="146.5" cy="118" r="2.1" fill="#1e120a"/>
+  <circle cx="108" cy="117.2" r="0.7" fill="#fff0dc"/>
+  <path d="M99 116 C104 112 112 112 118 116 M137 116 C143 112 150 112 156 116" fill="none" stroke="#140a06" stroke-width="2.2"/>
+  <path d="M97 110 C104 106 114 107 122 112 M134 112 C142 107 152 106 159 110" fill="none" stroke="#2a180e" stroke-width="3.6" stroke-linecap="round"/>
+
+  <!-- Broken nose: bent at the bridge, flattened and wide -->
+  <path d="M126 116 C123 124 127 130 124 138 C121 144 117 148 117 152 C121 158 137 158 143 152 C140 147 136 143 135 137 C133 129 134 122 132 116 Z" fill="#b08060"/>
+  <path d="M132 118 C134 126 133 132 136 138 C140 143 143 148 143 152 C139 156 134 156 132 154 Z" fill="#3a2214" opacity="0.6" filter="url(#soft)"/>
+  <path d="M126 118 C124 124 127 130 124 136" fill="none" stroke="#f6d0b0" stroke-width="2" opacity="0.55" filter="url(#soft)"/>
+  <path d="M124 128 C127 126 131 126 134 128" fill="none" stroke="#5a3020" stroke-width="1.5" opacity="0.6"/>
+  <path d="M117 156 C124 161 136 161 142 155 L142 160 L116 160 Z" fill="#2a160c" opacity="0.6" filter="url(#soft)"/>
+  <ellipse cx="124" cy="152.5" rx="2.2" ry="1.2" fill="#140a06"/>
+  <ellipse cx="134.5" cy="152.5" rx="2.2" ry="1.2" fill="#140a06"/>
+
+  <!-- Downturned mouth, split lip -->
+  <path d="M110 170 C118 165 138 165 146 171" fill="none" stroke="#2a140c" stroke-width="3" stroke-linecap="round"/>
+  <path d="M114 174 C122 177 134 177 142 174" fill="none" stroke="#e4b08c" stroke-width="1.8" opacity="0.45" filter="url(#soft)"/>
+  <path d="M120 167 L122 173" stroke="#6a2018" stroke-width="1.5" opacity="0.7"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>
