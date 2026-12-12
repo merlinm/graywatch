@@ -35,7 +35,7 @@ import {
 } from '@graywatch/engine';
 import { ClassCallout, SubclassCallout } from './ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
-import { Crumbs, Steady, SubTabs, TileGrid, type Crumb } from './EditorParts';
+import { Crumbs, Steady, SubTabs, TileGrid, Traits, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
@@ -751,36 +751,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
 }
 
 /* ---------------------------------------------------------------- pieces */
-
-function Traits({
-  grants,
-}: {
-  grants: (
-    { abilityBonus?: Partial<Record<Ability, number>>; features?: { id: string; name: string; summary: string }[]; darkvisionFt?: number } | undefined
-  )[];
-}) {
-  const bonus = new Map<Ability, number>();
-  for (const g of grants) for (const [k, v] of Object.entries(g?.abilityBonus ?? {})) bonus.set(k as Ability, (bonus.get(k as Ability) ?? 0) + (v ?? 0));
-  const features = grants.flatMap((g) => g?.features ?? []);
-  const dark = Math.max(0, ...grants.map((g) => g?.darkvisionFt ?? 0));
-  return (
-    <div className="small traits">
-      {bonus.size > 0 && (
-        <p>
-          {[...bonus].map(([a, v]) => `${ABILITY_NAME[a]} ${fmt(v)}`).join(', ')}
-          {dark ? ` · darkvision ${dark} ft` : ''}
-        </p>
-      )}
-      <ul className="plain">
-        {features.map((f) => (
-          <li key={f.id}>
-            <b>{f.name}.</b> {f.summary}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 function PointBuy({
   build,

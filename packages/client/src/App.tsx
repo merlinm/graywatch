@@ -1,7 +1,8 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells, #/classes[/X], #/races[/X]. */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
+import { ClassLibraryPage, RaceLibraryPage } from './LorePages';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
@@ -48,6 +49,7 @@ export function App() {
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
   const tokens = /^#\/campaign\/(\d+)\/tokens$/.exec(hash);
+  const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
   const signOut = async () => {
     await api('POST', '/signout');
@@ -66,6 +68,12 @@ export function App() {
           <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
         ) : tokens ? (
           <TokenLibraryPage key={hash} campaignId={Number(tokens[1])} />
+        ) : lore ? (
+          lore[1] === 'classes' ? (
+            <ClassLibraryPage key={hash} classSlug={lore[2]} />
+          ) : (
+            <RaceLibraryPage key={hash} raceSlug={lore[2]} />
+          )
         ) : hash === '#/spells' ? (
           <div className="page spells-page">
             <h1>Spell library</h1>

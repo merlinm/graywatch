@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { Ability } from '@graywatch/engine';
 
 export interface Crumb {
   id: string;
@@ -140,6 +141,40 @@ export function Steady({ group, children }: { group: string; children: ReactNode
   return (
     <div ref={box} style={min ? { minHeight: min } : undefined}>
       <div>{children}</div>
+    </div>
+  );
+}
+
+const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+
+/** A race's (and subrace's) traits: ability bonuses and darkvision, then each feature. */
+export function Traits({
+  grants,
+}: {
+  grants: (
+    { abilityBonus?: Partial<Record<Ability, number>>; features?: { id: string; name: string; summary: string }[]; darkvisionFt?: number } | undefined
+  )[];
+}) {
+  const bonus = new Map<Ability, number>();
+  for (const g of grants) for (const [k, v] of Object.entries(g?.abilityBonus ?? {})) bonus.set(k as Ability, (bonus.get(k as Ability) ?? 0) + (v ?? 0));
+  const features = grants.flatMap((g) => g?.features ?? []);
+  const dark = Math.max(0, ...grants.map((g) => g?.darkvisionFt ?? 0));
+  return (
+    <div className="small traits">
+      {bonus.size > 0 && (
+        <p>
+          {[...bonus].map(([a, v]) => `${ABILITY_NAME[a]} ${fmt(v)}`).join(', ')}
+          {dark ? ` · darkvision ${dark} ft` : ''}
+        </p>
+      )}
+      <ul className="plain">
+        {features.map((f) => (
+          <li key={f.id}>
+            <b>{f.name}.</b> {f.summary}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

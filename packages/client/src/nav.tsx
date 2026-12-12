@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { SRD_CONTENT } from '@graywatch/engine';
 import type { Me } from './api';
 
 export interface Crumb {
@@ -25,6 +26,14 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
     return character[2] ? [{ label: name, href: `#/character/${character[1]}` }, { label: 'Character sheet' }] : [{ label: name }];
   }
   if (hash === '#/spells') return [{ label: 'Spell library' }];
+  const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
+  if (lore) {
+    const top = lore[1] === 'classes' ? 'Classes' : 'Races';
+    if (!lore[2]) return [{ label: top }];
+    const list = lore[1] === 'classes' ? SRD_CONTENT.classes : SRD_CONTENT.races;
+    const name = list.find((x) => x.id.split(':').pop() === lore[2])?.name ?? lore[2];
+    return [{ label: top, href: `#/${lore[1]}` }, { label: name }];
+  }
   if (/^#\/invite\//.test(hash)) return [{ label: 'Invitation' }];
   return [];
 }
@@ -42,7 +51,7 @@ export function Brand() {
 }
 
 /**
- * The Library menu: the spell library for everyone, and the token library
+ * The Library menu: spells, classes and races for everyone, and the token library
  * of each campaign the account runs (GMs only: its stat blocks would spoil
  * the monsters for players). `newTab`: open them beside the page (from the
  * map, so the table stays where it is).
@@ -66,6 +75,12 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
       <div className="nav-menu-list" role="menu">
         <a role="menuitem" href="#/spells" onClick={close} {...target}>
           Spells
+        </a>
+        <a role="menuitem" href="#/classes" onClick={close} {...target}>
+          Classes
+        </a>
+        <a role="menuitem" href="#/races" onClick={close} {...target}>
+          Races
         </a>
         {runs.map((c) => (
           <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
