@@ -42,6 +42,7 @@ import { nameOf } from '../home/Home';
 import { SheetPreview } from './SheetPreview';
 import { LevelLedger } from './LevelLedger';
 import { FeatCards } from './FeatModal';
+import { SpellCards } from './SpellCards';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -1162,6 +1163,16 @@ function ChoiceList({
                   );
                 })}
               </div>
+            ) : c.kind === 'cantrip' || c.kind === 'spell' ? (
+              <SpellCards
+                label={c.label}
+                options={c.options}
+                picked={picked}
+                count={c.count}
+                have={(id) => have(c, id)}
+                clash={clash}
+                onPick={(ids) => set(c, ids)}
+              />
             ) : c.asi && c.kind === 'option' ? (
               <FeatCards options={c.options} value={picked[0]} scores={sheet.abilities} label={c.label} onPick={(id) => set(c, [id])} />
             ) : c.subclass && cls ? (

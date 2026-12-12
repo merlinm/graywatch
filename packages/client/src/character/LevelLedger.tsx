@@ -4,7 +4,7 @@
  * Shown on the editor's Levels tab whenever no level is being taken.
  */
 
-import { progression, SRD_CONTENT, type CharacterState, type ChoicePoint, type ClassDef, type ProgressionRow } from '@graywatch/engine';
+import { progression, spellEntry, SRD_CONTENT, type CharacterState, type ChoicePoint, type ClassDef, type ProgressionRow } from '@graywatch/engine';
 import { picksAt, raises } from './FeatModal';
 
 /* Equipment and skill picks are setup, not milestones: the timeline names the rest. */
@@ -28,7 +28,38 @@ function pickedText(c: ChoicePoint, state: CharacterState): string | null {
 function rowAt(rows: ProgressionRow[], subRows: ProgressionRow[], level: number) {
   const a = rows.find((r) => r.level === level);
   const b = subRows.find((r) => r.level === level);
-  return { features: [...(a?.features ?? []), ...(b?.features ?? [])], subclass: a?.subclass };
+  return { features: [...(a?.features ?? []), ...(b?.features ?? [])], subclass: a?.subclass, spells: [...(a?.spells ?? []), ...(b?.spells ?? [])] };
+}
+
+const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
+/** What a level adds to spellcasting over the one before, in words: slots (new levels, more of those held) and spells to pick. */
+export function slotGains(cls: ClassDef, level: number): string[] {
+  const sc = cls.spellcasting;
+  if (!sc || level < 2) return [];
+  const before = sc.slots[level - 2] ?? [];
+  const after = sc.slots[level - 1] ?? [];
+  const out: string[] = [];
+  for (let i = 0; i < after.length; i++) {
+    const was = before[i] ?? 0;
+    const is = after[i] ?? 0;
+    if (is <= was) continue;
+    const kind = `${ordinal(i + 1)}-level ${sc.pact ? 'pact ' : ''}slot`;
+    out.push(was ? `${kind}s: ${was} → ${is}` : `First ${kind}${is > 1 ? `s (${is})` : ''}`);
+  }
+  /* New spells and cantrips to pick (beyond those any level-up brings by its other choices). */
+  const picks = (kind: 'spell' | 'cantrip') =>
+    (cls.levels[String(level)]?.choices ?? []).filter((c) => c.kind === kind && !c.beyondSlots).reduce((n, c) => n + c.count, 0);
+  const spells = picks('spell');
+  const cantrips = picks('cantrip');
+  if (spells) out.push(`${spells} new spell${spells > 1 ? 's' : ''}`);
+  if (cantrips) out.push(`${cantrips} new cantrip${cantrips > 1 ? 's' : ''}`);
+  /* Pact slots move up a level, all together: the count may not grow, but the level does. */
+  if (sc.pact && !out.some((x) => x.includes('slot'))) {
+    const top = (a: number[]) => a.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
+    if (top(after) > top(before)) out.push(`Pact slots rise to ${ordinal(top(after))} level`);
+  }
+  return out;
 }
 
 export function LevelLedger({
@@ -106,12 +137,22 @@ export function LevelLedger({
             </div>
             <ul className="ll-features">
               {ahead.subclass && <li>Choose: {ahead.subclass}</li>}
+              {slotGains(cls, next).map((g) => (
+                <li key={g} className="ll-slot" title="Spell slots">
+                  {g}
+                </li>
+              ))}
+              {ahead.spells.length > 0 && (
+                <li className="ll-slot" title="Spells always ready, beyond those you pick">
+                  Always ready: {ahead.spells.map((id) => spellEntry(id)?.name ?? id).join(', ')}
+                </li>
+              )}
               {ahead.features.map((f) => (
                 <li key={f.name} title={f.summary}>
                   {f.name}
                 </li>
               ))}
-              {!ahead.subclass && !ahead.features.length && <li>More hit points</li>}
+              {!ahead.subclass && !ahead.features.length && !slotGains(cls, next).length && !ahead.spells.length && <li>More hit points</li>}
             </ul>
           </div>
         </li>

@@ -4798,3 +4798,43 @@ table.pointbuy .stepper button {
 .ctx-option.open {
   background: #efe7d6;
 }
+
+/* The spell picker: a card per spell, with what it does. */
+.spell-cards {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.spell-card .fc-medal {
+  font-size: 15px;
+}
+.spell-card .spell-facts {
+  font-size: 11px;
+  color: #7a5a20;
+}
+.spell-card small {
+  line-height: 1.35;
+}
+.feat-card .spell-tag {
+  font-size: 10px;
+  font-variant: small-caps;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(138, 106, 42, 0.14);
+  color: #5a4318;
+}
+.feat-cards > button.spell-card:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.feat-cards > button.spell-card.clash {
+  border-color: var(--crimson);
+  box-shadow: 0 0 0 1px var(--crimson);
+}
+.spell-filter {
+  width: 100%;
+  max-width: 360px;
+  margin: 2px 0 6px;
+}
+.ll-features li.ll-slot {
+  border-color: rgba(52, 84, 140, 0.45);
+  background: rgba(52, 84, 140, 0.1);
+}
