@@ -405,8 +405,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /** Could this creature be one of the spell's targets? (Counting is for later: only the target itself.) */
   const targetOk = (who: Creature, sp: SpellDef, slot: number, id: string) => {
     if (!world) return false;
-    const reason = dryRun(world, me_, { type: 'cast', casterId: who.id, spellId: sp.id, slot, targets: [id] });
-    return !reason || /takes( up to)? \d+ target|has \d+ darts/.test(reason);
+    /* Every dart at it, so the engine looks at the target itself (yourself, for one) rather than stopping at the count. */
+    const targets = sp.target.kind === 'darts' ? Array(spellTargets(sp, slot)).fill(id) : [id];
+    const reason = dryRun(world, me_, { type: 'cast', casterId: who.id, spellId: sp.id, slot, targets });
+    return !reason || /takes( up to)? \d+ target/.test(reason);
   };
 
   const onPoint = async (p: Cell) => {

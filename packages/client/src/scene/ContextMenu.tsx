@@ -21,6 +21,30 @@ export interface MenuItem {
   hover?: (o: Option | null) => void;
 }
 
+/**
+ * Which submenu is open, switched with a little patience: a pointer on its way
+ * to an open submenu crosses other rows, and those must not snatch it away.
+ * Switching waits a moment and is called off once the pointer reaches the
+ * submenu (`hold`).
+ */
+function useHoverIntent() {
+  const [open, setOpen] = useState<number | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const hold = () => clearTimeout(timer.current);
+  const enter = (i: number | null) => {
+    hold();
+    if (i === open) return;
+    if (open === null) return setOpen(i);
+    timer.current = window.setTimeout(() => setOpen(i), 350);
+  };
+  const set = (i: number | null) => {
+    hold();
+    setOpen(i);
+  };
+  return { open, set, enter, hold };
+}
+
 export function ContextMenu({
   x,
   y,
@@ -37,7 +61,7 @@ export function ContextMenu({
   onClose(): void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  const { open, set: setOpen, enter } = useHoverIntent();
   const [place, setPlace] = useState({ x, y, flip: false });
 
   /* Keep it on screen: inside the map area, and open submenus to the left near the right edge. */
@@ -71,7 +95,7 @@ export function ContextMenu({
       {items.map((it, i) => {
         const disabled = !!it.reason || (!!it.sub && it.sub.length === 0);
         return (
-          <div key={it.label} className="ctx-item-wrap" onMouseEnter={() => (it.sub ? setOpen(i) : setOpen(null))}>
+          <div key={it.label} className="ctx-item-wrap" onMouseEnter={() => enter(it.sub ? i : null)}>
             <button
               role="menuitem"
               aria-haspopup={it.sub ? 'menu' : undefined}
@@ -113,10 +137,16 @@ function SubMenu({
   pick,
   hover,
   onClose,
+  top,
+  onEnter,
 }: {
   label: string;
   options: Option[];
   flip: boolean;
+  /** Where its top sits in the column it opens from: level with the row that opened it. */
+  top?: number;
+  /** The pointer reached it. */
+  onEnter?: () => void;
   /** The map area the menu must stay inside. */
   area(): DOMRect | undefined;
   pick?: (o: Option) => void;
@@ -124,8 +154,15 @@ function SubMenu({
   onClose(): void;
 }) {
   const [filter, setFilter] = useState('');
-  const [open, setOpen] = useState<number | null>(null);
+  const { open, set: setOpen, enter, hold } = useHoverIntent();
   const el = useRef<HTMLDivElement>(null);
+  const rows = useRef<(HTMLButtonElement | null)[]>([]);
+  /* The open row's top within this column, for the column it opens. */
+  const rowTop = (k: number) => {
+    const b = rows.current[k];
+    const list = b?.parentElement;
+    return b && list ? list.offsetTop + b.offsetTop - list.scrollTop - 5 : undefined;
+  };
   /* Which side it opens on, and how far it slides to stay inside the map area when neither side has room (over the column before). */
   const [fit, setFit] = useState<{ flip: boolean; dx: number; dy: number }>({ flip, dx: 0, dy: 0 });
   useLayoutEffect(() => {
@@ -148,9 +185,10 @@ function SubMenu({
     <div
       ref={el}
       className={`ctx-sub ${fit.flip ? 'flip' : ''}`}
-      style={fit.dx || fit.dy ? { transform: `translate(${fit.dx}px, ${fit.dy}px)`, zIndex: 2 } : undefined}
+      style={{ ...(top !== undefined ? { top } : {}), ...(fit.dx || fit.dy ? { transform: `translate(${fit.dx}px, ${fit.dy}px)`, zIndex: 2 } : {}) }}
       role="menu"
       aria-label={label}
+      onMouseEnter={onEnter}
       onMouseLeave={() => hover?.(null)}
     >
       {options.length > 8 && (
@@ -167,6 +205,9 @@ function SubMenu({
         {shown.map((o, k) => (
           <button
             key={`${o.label}-${k}`}
+            ref={(b) => {
+              rows.current[k] = b;
+            }}
             role="menuitem"
             aria-haspopup={o.sub ? 'menu' : undefined}
             aria-expanded={o.sub ? open === k : undefined}
@@ -174,7 +215,7 @@ function SubMenu({
             disabled={!!o.reason}
             title={o.reason ?? undefined}
             onMouseEnter={() => {
-              setOpen(o.sub && !o.reason ? k : null);
+              enter(o.sub && !o.reason ? k : null);
               hover?.(o.reason || o.sub ? null : o);
             }}
             onClick={() => {
@@ -192,7 +233,20 @@ function SubMenu({
         ))}
         {!shown.length && <div className="ctx-reason">Nothing matches.</div>}
       </div>
-      {nested?.sub && <SubMenu key={open} label={nested.label} options={nested.sub} flip={fit.flip} area={area} pick={pick} hover={hover} onClose={onClose} />}
+      {nested?.sub && (
+        <SubMenu
+          key={open}
+          label={nested.label}
+          options={nested.sub}
+          flip={fit.flip}
+          top={rowTop(open!)}
+          area={area}
+          pick={pick}
+          hover={hover}
+          onClose={onClose}
+          onEnter={hold}
+        />
+      )}
     </div>
   );
 }
