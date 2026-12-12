@@ -40,8 +40,12 @@ export type SpellStep =
   | { op: 'heal'; dice: string; addMod: boolean; perSlot?: string; notTypes?: string[] }
   /** A lasting effect on every target, no save (Bless). */
   | ({ op: 'apply' } & EffectSpec)
-  /** Sleep: an HP pool puts creatures to sleep, lowest current HP first. */
-  | { op: 'sleep'; pool: string; perSlot: string };
+  /**
+   * An HP pool, rolled once, takes creatures lowest current HP first while it
+   * lasts: Sleep puts them to sleep (unconscious, woken by damage), Color
+   * Spray blinds them.
+   */
+  | { op: 'hpPool'; pool: string; perSlot: string; condition: 'unconscious' | 'blinded' };
 
 export type TargetSpec =
   | {
@@ -98,7 +102,8 @@ export interface SpellEntry {
 
 /** A spell the engine plays on the map. */
 export interface SpellDef extends SpellEntry {
-  castingTime: 'action' | 'bonus';
+  /** 'longer' (a minute or more): cast outside combat only. */
+  castingTime: 'action' | 'bonus' | 'longer';
   target: TargetSpec;
   steps: SpellStep[];
 }
@@ -107,7 +112,7 @@ export interface SpellDef extends SpellEntry {
 export const SPELL_LIST: readonly SpellEntry[] = [...(spellsJson as SpellEntry[]), ...(originalSpellsJson as SpellEntry[])];
 
 /** The engine can play it: it knows whom it targets and what it does. */
-export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.steps?.length && (s.castingTime === 'action' || s.castingTime === 'bonus');
+export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.steps?.length && s.castingTime !== 'reaction';
 
 export const SPELLS: readonly SpellDef[] = SPELL_LIST.filter(playable);
 

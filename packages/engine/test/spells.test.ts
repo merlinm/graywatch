@@ -39,7 +39,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(56);
+    expect(SPELLS).toHaveLength(60);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -67,7 +67,8 @@ describe('spell content', () => {
         t.hero('wiz', 1, 1, { spellcasting: all });
         t.hero('bo', 1, 2);
         t.monster(mob('goblin', 'g'), 2, 1);
-        t.start([15, 5, 10]);
+        /* A spell that takes minutes is cast outside combat. */
+        if (s.castingTime !== 'longer') t.start([15, 5, 10]);
         const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
         const tries: SceneIntent[] =
           s.target.kind === 'sphere' || s.target.kind === 'cone' || s.target.kind === 'cube'
@@ -585,5 +586,85 @@ describe('undo and GM edits', () => {
     t.do({ type: 'gm.set', targetId: 'cleric', set: { slotsUsed: [0, 4, 2, 0, 0, 0, 0, 0, 0, 0] } });
     expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'cure-wounds', targets: ['cleric'] }, cleric)).toBe('no_slot');
     expect(t.refuse({ type: 'gm.set', targetId: 'cleric', set: { slotsUsed: [1] } })).toBe('invalid');
+  });
+});
+
+describe('more spells', () => {
+  const CASTER: Spellcasting = {
+    ...WIZARD,
+    spells: ['bane', 'scorching-ray', 'prayer-of-healing', 'color-spray'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0],
+  };
+
+  it('Bane: a Charisma save, or 1d4 off attack rolls and saves', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g1'), 3, 1);
+    t.monster(mob('goblin', 'g2'), 3, 2);
+    t.start([15, 1, 1]);
+    /* Goblins' Cha -1: 2 fails, 18 saves. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'bane', targets: ['g1', 'g2'] }, [2, 18], wiz);
+    expect(t.board.creatures['g1']!.attackDice).toMatchObject([{ dice: '-1d4' }]);
+    expect(t.board.creatures['g1']!.saveDice).toMatchObject([{ dice: '-1d4' }]);
+    expect(t.board.creatures['g2']!.attackDice).toEqual([]);
+    expect(t.c('wiz').concentration?.name).toBe('Bane');
+    replays(t);
+  });
+
+  it('Scorching Ray: one attack per ray, at one target or several; a ray more per slot level', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 4, 1);
+    t.monster(mob('wolf', 'w'), 4, 2);
+    t.start([15, 1, 1]);
+    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'scorching-ray', targets: ['g', 'w'] }, wiz)).toBe('invalid');
+    /* Three rays: two miss the goblin, one hits the wolf for 2d6. */
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'scorching-ray', targets: ['g', 'g', 'w'] }, [1, 1, 15, 3, 4], wiz);
+    expect(t.types(r).filter((x) => x === 'attack.rolled')).toHaveLength(3);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'w', parts: [{ dice: '2d6', type: 'fire', rolls: [3, 4] }] });
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'w' });
+    const four = t.do({ type: 'cast', casterId: 'wiz', spellId: 'scorching-ray', slot: 3, targets: ['g', 'g', 'g', 'g'] }, [1, 1, 1, 1], wiz);
+    expect(t.types(four).filter((x) => x === 'attack.rolled')).toHaveLength(4);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'w' });
+    /* The first ray drops the goblin (2d6 = 12 against 7 HP): the other two go nowhere. */
+    const drop = t.do({ type: 'cast', casterId: 'wiz', spellId: 'scorching-ray', targets: ['g', 'g', 'g'] }, [15, 6, 6], wiz);
+    expect(t.types(drop).filter((x) => x === 'attack.rolled')).toHaveLength(1);
+  });
+
+  it('Prayer of Healing: up to six, 2d8 + modifier each, and only outside combat', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER, hp: 2 });
+    t.hero('ana', 2, 1, { hp: 1 });
+    t.hero('bo', 3, 1, { hp: 0, conditions: ['unconscious', 'prone'] });
+    /* The test hero's Int is 10: no modifier. */
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'prayer-of-healing', targets: ['wiz', 'ana', 'bo'] }, [1, 1, 2, 2, 3, 3], wiz);
+    expect(t.types(r).filter((x) => x === 'hp.healed')).toHaveLength(3);
+    expect(t.c('ana').hp).toBe(1 + 4);
+    expect(t.c('bo').hp).toBe(6);
+    expect(t.c('wiz').slotsUsed[2]).toBe(1);
+    t.monster(mob('goblin', 'g'), 8, 1);
+    t.start([15, 1, 1, 1]);
+    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'prayer-of-healing', targets: ['ana'] }, wiz)).toBe('wrong_mode');
+  });
+
+  it('Color Spray: the cone blinds the weakest first while the 6d10 lasts, until the caster next acts', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'big'), 2, 1);
+    t.monster(mob('goblin', 'small', 3), 3, 1);
+    t.start([15, 1, 1]);
+    /* 6d10 = 6: the 3 HP goblin is blinded; 3 left is not enough for the 7 HP one. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'color-spray', toward: sq(3, 1) }, [1, 1, 1, 1, 1, 1], wiz);
+    expect(t.c('small').conditions).toEqual(['blinded']);
+    expect(t.c('big').conditions).toEqual([]);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'big' });
+    t.do({ type: 'turn.end', creatureId: 'small' });
+    expect(t.c('small').conditions).toEqual([]);
+    replays(t);
   });
 });

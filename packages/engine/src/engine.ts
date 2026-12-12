@@ -997,7 +997,8 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot cast right now`);
   const sc = who.spellcasting;
   if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
-  const cost = inFight ? sp.castingTime : 'none';
+  if (inFight && sp.castingTime === 'longer') fail('wrong_mode', `${sp.name} takes ${sp.castingText ?? 'too long'} to cast: not in the middle of combat`);
+  const cost = inFight && sp.castingTime !== 'longer' ? sp.castingTime : 'none';
   if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
   if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
 
@@ -1057,7 +1058,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
 function castSpell(c: Ctx, plan: CastPlan) {
   const { sp, caster, slot } = plan;
   const sc = caster.spellcasting!;
-  const sleep = sp.steps.find((st): st is Extract<SpellStep, { op: 'sleep' }> => st.op === 'sleep');
+  const sleep = sp.steps.find((st): st is Extract<SpellStep, { op: 'hpPool' }> => st.op === 'hpPool');
   let pool: { dice: string; rolls: number[]; total: number } | undefined;
   if (sleep) {
     const dice = scaleDice(sleep.pool, 1, sleep.perSlot, slot - sp.level);
@@ -1093,13 +1094,17 @@ function castSpell(c: Ctx, plan: CastPlan) {
           damage: [],
           ...(st.kind === 'melee' ? { reachFt: Math.max(5, range) } : { rangeFt: [range, range] as [number, number] }),
         };
-        for (const id of unique) {
-          if (!creatureOf(c.w, id)) continue;
+        /* One attack per target; per ray when the spell has several (Scorching Ray), the same target again included. */
+        const shots = sp.target.kind === 'darts' ? plan.targets : unique;
+        for (const [n, id] of shots.entries()) {
+          /* A ray at a creature an earlier ray has already dropped goes nowhere. */
+          const x = creatureOf(c.w, id);
+          if (!x || !isAlive(x) || x.death.dead) continue;
           const tier = sp.cantripScaling ? cantripTier(sc.casterLevel) : 1;
           attack.damage = st.damage.map((d) => ({ dice: scaleDice(d.dice, tier, d.perSlot, slot - sp.level), bonus: d.bonus ?? 0, type: d.type }));
           /* A feature's bonus goes on the first hit's damage, or on every hit's (Agonizing Blast). */
           const each = (caster.traits?.spellDamage ?? []).some((x) => x.eachHit && (!x.spells || x.spells.includes(sp.id)));
-          if (each || id === unique[0])
+          if (each || n === 0)
             attack.damage[0] = {
               ...attack.damage[0]!,
               bonus:
@@ -1154,8 +1159,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
         if (fx.concentration) settleConcentration(c, caster.id);
         break;
       }
-      case 'sleep': {
-        const fx = makeEffect(c, sp, caster, { conditions: ['unconscious'], endsOnDamage: true }, null);
+      case 'hpPool': {
+        const sleeping = st.condition === 'unconscious';
+        const fx = makeEffect(c, sp, caster, { conditions: [st.condition], endsOnDamage: sleeping }, null);
         const order = c.w.scene.tokenOrder;
         const sleepers = unique
           .map((id) => view(c, id))
@@ -1165,9 +1171,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
               !x.death.dead &&
               x.hp > 0 &&
               !x.conditions.includes('unconscious') &&
-              x.creatureType !== 'undead' &&
-              !x.conditionImmune.includes('charmed') &&
-              !x.traits?.noMagicSleep,
+              (sleeping
+                ? x.creatureType !== 'undead' && !x.conditionImmune.includes('charmed') && !x.traits?.noMagicSleep
+                : !x.conditions.includes('blinded') && !x.conditionImmune.includes('blinded')),
           )
           .sort((a, z) => a.hp - z.hp || order.indexOf(a.id) - order.indexOf(z.id));
         let left = pool!.total;

@@ -813,7 +813,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const t = castSpell.target;
     if (t.kind !== 'darts' && t.kind !== 'creatures') return `${castSpell.name}: click to cast`;
     const left = targetCount() - action.targets.length;
-    const word = t.kind === 'darts' ? 'dart' : 'target';
+    const word = t.kind !== 'darts' ? 'target' : castSpell.steps.some((st) => st.op === 'attack') ? 'ray' : 'dart';
     return `${castSpell.name}: ${left} ${word}${left === 1 ? '' : 's'} left`;
   })();
   const slotsLeft = (l: number) => (actor?.spellcasting?.slots[l] ?? 0) - (actor?.slotsUsed[l] ?? 0);

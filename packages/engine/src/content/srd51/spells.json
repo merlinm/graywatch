@@ -353,6 +353,8 @@
     "rangeFt": 30,
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 3, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "save", "ability": "cha", "half": false, "effect": { "mods": { "attackDice": "-1d4", "saveDice": "-1d4" } } }],
     "summary": "Up to three creatures make a Charisma save or subtract 1d4 from attack rolls and saving throws. One more creature per slot level above 1st.",
     "classes": ["bard", "cleric"]
   },
@@ -406,6 +408,8 @@
     "rangeText": "self (15-ft cone)",
     "concentration": false,
     "durationRounds": 1,
+    "target": { "kind": "cone", "lengthFt": 15 },
+    "steps": [{ "op": "hpPool", "pool": "6d10", "perSlot": "2d10", "condition": "blinded" }],
     "summary": "Roll 6d10: creatures in the cone, lowest hit points first, are blinded until your next turn while the total lasts. 2d10 more per slot level.",
     "classes": ["sorcerer", "wizard"]
   },
@@ -902,7 +906,7 @@
     "concentration": false,
     "durationRounds": 10,
     "target": { "kind": "sphere", "radiusFt": 20 },
-    "steps": [{ "op": "sleep", "pool": "5d8", "perSlot": "2d8" }],
+    "steps": [{ "op": "hpPool", "pool": "5d8", "perSlot": "2d8", "condition": "unconscious" }],
     "summary": "Roll 5d8: creatures within 20 ft of a point fall unconscious, lowest current HP first, while the total lasts. Undead and creatures that can't be charmed are unaffected. A sleeper wakes on taking damage or when shaken awake. 2d8 more per slot level above 1st.",
     "classes": ["bard", "sorcerer", "wizard"]
   },
@@ -1444,6 +1448,8 @@
     "rangeFt": 30,
     "concentration": false,
     "durationRounds": null,
+    "target": { "kind": "creatures", "count": 6, "upTo": true },
+    "steps": [{ "op": "heal", "dice": "2d8", "addMod": true, "perSlot": "1d8", "notTypes": ["undead", "construct"] }],
     "summary": "Up to six creatures each regain 2d8 + your spellcasting modifier hit points. 1d8 more per slot level.",
     "classes": ["cleric"]
   },
@@ -1492,6 +1498,8 @@
     "rangeFt": 120,
     "concentration": false,
     "durationRounds": null,
+    "target": { "kind": "darts", "count": 3, "perSlot": 1 },
+    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "2d6", "type": "fire" }] }],
     "summary": "Three rays, one ranged spell attack each, 2d6 fire on a hit; aim them at one target or several. One more ray per slot level.",
     "classes": ["sorcerer", "wizard"]
   },
