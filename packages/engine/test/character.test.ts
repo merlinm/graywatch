@@ -291,6 +291,26 @@ describe('chosen racial bonuses', () => {
     expect(human.choices.some((c) => c.kind === 'ability')).toBe(false);
     expect(human.sheet.abilities.str).toBe(16);
   });
+
+  it('lets a human trade +1 on every ability for +2 and +1 where they like', () => {
+    const b = { ...dwarfFighter(), race: 'srd51:race:human', subrace: null, racialBonuses: 'two-one' as const };
+    expect(
+      deriveSheet(b)
+        .choices.filter((c) => c.kind === 'ability')
+        .map((c) => [c.id, c.count]),
+    ).toEqual([
+      ['race/bonus-2', 1],
+      ['race/bonus-1', 1],
+    ]);
+    const r = deriveSheet({ ...b, choices: { ...b.choices, 'race/bonus-2': ['str'], 'race/bonus-1': ['con'] } });
+    const as = deriveSheet({ ...b, racialBonuses: 'standard' }).sheet.abilities;
+    expect(r.sheet.abilities.str).toBe(as.str + 1);
+    expect(r.sheet.abilities.con).toBe(as.con);
+    expect(r.sheet.abilities.dex).toBe(as.dex - 1);
+    expect(deriveSheet({ ...b, choices: { ...b.choices, 'race/bonus-2': ['str'], 'race/bonus-1': ['str'] } }).errors.map((e) => e.message)).toContain(
+      'each racial bonus goes on a different ability',
+    );
+  });
 });
 
 /* ---------------- the character stream ---------------- */

@@ -386,7 +386,7 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     choices,
     details,
   };
-  if (x.racialBonuses === 'choose' || x.racialBonuses === 'standard') out.racialBonuses = x.racialBonuses;
+  if (x.racialBonuses === 'choose' || x.racialBonuses === 'standard' || x.racialBonuses === 'two-one') out.racialBonuses = x.racialBonuses;
   if (x.adjust && typeof x.adjust === 'object') {
     const adj = x.adjust as Record<string, unknown>;
     const kept = ABILITIES.filter((k) => adj[k] !== undefined && adj[k] !== 0).map((k) => {

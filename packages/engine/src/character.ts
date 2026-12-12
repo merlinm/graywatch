@@ -437,8 +437,11 @@ export interface CharacterBuild {
    * Racial ability bonuses: 'choose' puts the race's +2 and +1s on any
    * abilities, each on a different one (a house rule, not the SRD's);
    * 'standard' (or missing, as in builds made before it) uses the race's own.
+   * A race with a bonus on every ability (the human) has nothing to move,
+   * so 'choose' leaves it alone; 'two-one' trades it for +2 on one ability
+   * and +1 on another (any other race: as 'choose').
    */
-  racialBonuses?: 'standard' | 'choose';
+  racialBonuses?: 'standard' | 'choose' | 'two-one';
   /** Answers keyed by choice path, e.g. "class/skills" or "class/equip-2=weapon-shield/weapon". */
   choices: Record<string, string[]>;
   /**
@@ -1004,7 +1007,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
      */
     const amounts = [race.grants, sub?.grants].flatMap((g) => Object.values(g?.abilityBonus ?? {}) as number[]);
     for (const c of [...race.choices, ...(sub?.choices ?? [])]) if (c.kind === 'ability') amounts.push(...Array<number>(c.count).fill(c.amount ?? 1));
-    const flexible = build.racialBonuses === 'choose' && amounts.length < ABILITIES.length;
+    const everyOne = amounts.length >= ABILITIES.length;
+    const flexible = build.racialBonuses === 'two-one' || (build.racialBonuses === 'choose' && !everyOne);
+    /* What is put where the player likes: the race's own bonuses, or +2 and +1 in place of a bonus on every ability. */
+    const flexAmounts = everyOne ? [2, 1] : amounts;
     const noBonus = (g: Grants): Grants => (flexible ? { ...g, abilityBonus: {} } : g);
     const keep = (c: ChoiceDef) => !flexible || c.kind !== 'ability';
     /* A lineage may take the place of some of the race's own traits. */
@@ -1028,8 +1034,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
     if (flexible && (!race.subraces.length || sub || race.subraceOptional)) {
       const picked: string[] = [];
-      for (const amount of [...new Set(amounts)].sort((a, b) => b - a)) {
-        const count = amounts.filter((x) => x === amount).length;
+      for (const amount of [...new Set(flexAmounts)].sort((a, b) => b - a)) {
+        const count = flexAmounts.filter((x) => x === amount).length;
         const path = `race/bonus-${amount}`;
         const text = count === 1 ? `+${amount} to one ability` : `+${amount} to ${count} abilities`;
         choose({ id: `bonus-${amount}`, label: text, kind: 'ability', count, from: [...ABILITIES], amount }, path);

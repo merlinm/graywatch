@@ -812,7 +812,7 @@ function PointBuy({
   const race = SRD_CONTENT.races.find((r) => r.id === build.race);
   const fixedAll = race && Object.keys(race.grants.abilityBonus ?? {}).length === ABILITIES.length;
   const mode = build.racialBonuses ?? 'standard';
-  const setMode = (m: 'standard' | 'choose') =>
+  const setMode = (m: 'standard' | 'choose' | 'two-one') =>
     change((b) => {
       for (const k of Object.keys(b.choices)) if (k.startsWith('race/bonus-')) delete b.choices[k];
       return { ...b, racialBonuses: m };
@@ -834,11 +834,22 @@ function PointBuy({
   return (
     <>
       <PointMeter left={left} />
+      {race && fixedAll && (
+        <div className="radio-row inline" role="radiogroup" aria-label="Racial bonuses">
+          <span>Racial bonuses:</span>
+          <label>
+            <input type="radio" checked={mode === 'two-one'} onChange={() => setMode('two-one')} /> +2 and +1 where you like
+          </label>
+          <label>
+            <input type="radio" checked={mode !== 'two-one'} onChange={() => setMode('standard')} /> +1 to every ability (the {race.name.toLowerCase()}'s own)
+          </label>
+        </div>
+      )}
       {race && !fixedAll && (
         <div className="radio-row inline" role="radiogroup" aria-label="Racial bonuses">
           <span>Racial bonuses:</span>
           <label>
-            <input type="radio" checked={mode === 'choose'} onChange={() => setMode('choose')} /> put them where you like
+            <input type="radio" checked={mode === 'choose' || mode === 'two-one'} onChange={() => setMode('choose')} /> put them where you like
           </label>
           <label>
             <input type="radio" checked={mode === 'standard'} onChange={() => setMode('standard')} /> the {race.name.toLowerCase()}'s own
