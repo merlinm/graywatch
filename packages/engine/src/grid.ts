@@ -561,16 +561,6 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
   return { costFt: Math.ceil(total - 1e-9), provokedBy: [...provoked].sort(), firstLeave };
 }
 
-/** Can the creature move straight from a to b? (For smoothing; no costs.) */
-function clearLine(board: Board, c: Creature, a: Cell, b: Cell): boolean {
-  let prev = a;
-  return samples(a, b).every((p) => {
-    const ok = !blockedAt(board, c, p) && heightStepOk(board, prev, p);
-    prev = p;
-    return ok;
-  });
-}
-
 /** Binary min-heap of [priority, key]. */
 class Heap {
   private h: [number, number][] = [];
@@ -610,10 +600,150 @@ class Heap {
   }
 }
 
+/*
+ * The ground under a base of one size, worked out once per map, heights and
+ * size and kept: findPath runs on every hover, and these never change
+ * between moves. Each array has a byte per 1 ft cell.
+ *   stand  the base fits there (footCells walkable, not across a ledge)
+ *   steps  bit d set: heights allow the step to neighbour d (STEPS order)
+ *   slow   difficult terrain under the centre
+ *   ladder on a ladder
+ *   part   which connected stretch of standing ground it is in (0: none),
+ *          ignoring creatures: different parts can never be joined
+ */
+interface Ground {
+  stand: Uint8Array;
+  steps: Uint8Array;
+  slow: Uint8Array;
+  ladder: Uint8Array;
+  part: Int32Array;
+}
+
+/** The eight neighbours, in the order findPath has always tried them. */
+const STEPS: readonly (readonly [number, number])[] = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, 0],
+  [1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+];
+
+const groundMemo = new WeakMap<GridMap, { heights: string | null; sizeFt: number; ground: Ground }[]>();
+
+function groundFor(board: Board, sizeFt: number): Ground {
+  const heights = board.heights ?? null;
+  let kept = groundMemo.get(board.map);
+  if (!kept) groundMemo.set(board.map, (kept = []));
+  /* Heights are a long string: compared, not hashed (the same string, as a rule, so a quick compare). */
+  let hit = kept.find((e) => e.sizeFt === sizeFt && e.heights === heights);
+  if (!hit) {
+    if (kept.length >= 8) kept.shift();
+    kept.push((hit = { heights, sizeFt, ground: buildGround(board, sizeFt) }));
+  }
+  return hit.ground;
+}
+
+function buildGround(board: Board, sizeFt: number): Ground {
+  const { width: w, height: h } = board.map;
+  const n = w * h;
+  const walk = new Uint8Array(n);
+  const slow = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = TERRAIN[board.map.terrain[i]!];
+    walk[i] = t?.walkable ? 1 : 0;
+    slow[i] = t?.difficult ? 1 : 0;
+  }
+  /* Straight steps heights allow: east (x to x+1) and south (y to y+1); the reverse is the same step. */
+  const east = new Uint8Array(n).fill(1);
+  const south = new Uint8Array(n).fill(1);
+  const ladder = new Uint8Array(n);
+  if (board.heights) {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (x + 1 < w) east[i] = straightStepOk(board, { x, y }, { x: x + 1, y }) ? 1 : 0;
+        if (y + 1 < h) south[i] = straightStepOk(board, { x, y }, { x, y: y + 1 }) ? 1 : 0;
+      }
+    for (const i of laddersOf(board.map, board.heights)) if (i < n) ladder[i] = 1;
+  }
+  /* A straight step between neighbouring cells i and j (|dx| + |dy| = 1). */
+  const straight = (i: number, j: number) => (j === i + 1 ? east[i] : j === i - 1 ? east[j] : j === i + w ? south[i] : south[j]) === 1;
+
+  const foot = footCells({ x: 0, y: 0 }, sizeFt);
+  const stand = new Uint8Array(n);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let ok = true;
+      for (const f of foot) {
+        const fx = x + f.x;
+        const fy = y + f.y;
+        if (fx < 0 || fy < 0 || fx >= w || fy >= h || !walk[fy * w + fx]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok && board.heights) {
+        /* Not across a ledge or a ramp's side (straddles): every pair of neighbouring foot cells joined by a step. */
+        for (const f of foot) {
+          const i = (y + f.y) * w + x + f.x;
+          if ((foot.some((o) => o.x === f.x + 1 && o.y === f.y) && !east[i]) || (foot.some((o) => o.x === f.x && o.y === f.y + 1) && !south[i])) {
+            ok = false;
+            break;
+          }
+        }
+      }
+      stand[y * w + x] = ok ? 1 : 0;
+    }
+
+  /* Which neighbours heights let a step reach; a diagonal must work as two straight steps, one way round or the other. */
+  const steps = new Uint8Array(n);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let bits = 0;
+      STEPS.forEach(([dx, dy], d) => {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+        const j = ny * w + nx;
+        const ok = dx && dy ? (straight(i, y * w + nx) && straight(y * w + nx, j)) || (straight(i, ny * w + x) && straight(ny * w + x, j)) : straight(i, j);
+        if (ok) bits |= 1 << d;
+      });
+      steps[i] = bits;
+    }
+
+  const part = new Int32Array(n);
+  let label = 0;
+  const todo: number[] = [];
+  for (let s = 0; s < n; s++) {
+    if (!stand[s] || part[s]) continue;
+    part[s] = ++label;
+    todo.push(s);
+    while (todo.length) {
+      const i = todo.pop()!;
+      for (let d = 0; d < 8; d++) {
+        if (!(steps[i]! & (1 << d))) continue;
+        const j = i + STEPS[d]![1] * w + STEPS[d]![0];
+        if (stand[j] && !part[j]) ((part[j] = label), todo.push(j));
+      }
+    }
+  }
+  return { stand, steps, slow, ladder, part };
+}
+
 /**
  * A short path to `to` for previews and click-to-move: A* over whole-foot
  * points, then straightened into as few waypoints as the walls allow. The
  * server never trusts it; it re-checks the path with checkPath.
+ *
+ * The ground (where a base fits, which steps heights allow, what is
+ * connected) comes from groundFor, so a search only looks at creatures: a
+ * point is open if the base fits and no hostile's base overlaps it. A
+ * target on ground not connected to the start fails at once, and the search
+ * never goes past what the budget could pay for.
  */
 export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt = Infinity): { path: Cell[]; costFt: number } | null {
   const c = board.creatures[creatureId];
@@ -621,21 +751,27 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   if (to.x === c.pos.x && to.y === c.pos.y) return null;
   if (blockedAt(board, c, to) || occupantsAt(board, to, c.sizeFt, c.id, c.side).length) return null;
   const { width, height } = board.map;
-  const key = (x: number, y: number) => y * width + x;
-  const ok = new Map<number, boolean>();
-  const passable = (x: number, y: number) => {
-    const k = key(x, y);
-    let v = ok.get(k);
-    if (v === undefined) ok.set(k, (v = !blockedAt(board, c, { x, y })));
-    return v;
-  };
+  const g = groundFor(board, c.sizeFt);
+  const start = c.pos.y * width + c.pos.x;
+  const goal = to.y * width + to.x;
+  if (c.pos.x >= 0 && c.pos.y >= 0 && c.pos.x < width && c.pos.y < height && g.part[start] && g.part[start] !== g.part[goal]) return null;
+
+  /* Points a hostile's base would overlap (as blockedAt): marked once, around each hostile. */
+  const foe = new Uint8Array(width * height);
+  for (const o of Object.values(board.creatures)) {
+    if (o.id === c.id || !isAlive(o) || !isHostile(c, o)) continue;
+    const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
+    for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
+      for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)
+        if (overlaps({ pos: { x, y }, sizeFt: c.sizeFt }, o)) foe[y * width + x] = 1;
+  }
+  const open_ = (i: number) => g.stand[i] === 1 && foe[i] === 0;
+
   const crawl = c.conditions.includes('prone') ? 1 : 0;
-  const dist = new Map<number, number>();
-  const prev = new Map<number, number>();
-  const start = key(c.pos.x, c.pos.y);
-  const goal = key(to.x, to.y);
-  const h = (x: number, y: number) => Math.hypot(x - to.x, y - to.y);
-  dist.set(start, 0);
+  const dist = new Float64Array(width * height).fill(Infinity);
+  const prev = new Int32Array(width * height).fill(-1);
+  const h = (x: number, y: number) => Math.sqrt((x - to.x) * (x - to.x) + (y - to.y) * (y - to.y));
+  dist[start] = 0;
   const open = new Heap();
   open.push([h(c.pos.x, c.pos.y), start]);
   let found = false;
@@ -643,39 +779,57 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
     const [f, k] = open.pop();
     const x = k % width;
     const y = (k - x) / width;
-    const d = dist.get(k)!;
+    const d = dist[k]!;
     if (f - h(x, y) > d + 1e-9) continue;
     if (k === goal) {
       found = true;
       break;
     }
     if (d > maxCostFt) continue;
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dy) continue;
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height || !passable(nx, ny)) continue;
-        if (!heightStepOk(board, { x, y }, { x: nx, y: ny })) continue;
-        const step = (dx && dy ? Math.SQRT2 : 1) * (1 + extraAt(board, { x: nx, y: ny }) + crawl) + ladderStep(board, { x, y }, { x: nx, y: ny });
-        const nk = key(nx, ny);
-        const nd = d + step;
-        if (nd < (dist.get(nk) ?? Infinity)) {
-          dist.set(nk, nd);
-          prev.set(nk, k);
-          open.push([nd + h(nx, ny), nk]);
-        }
+    const bits = g.steps[k]!;
+    for (let s = 0; s < 8; s++) {
+      if (!(bits & (1 << s))) continue;
+      const [dx, dy] = STEPS[s]!;
+      const nx = x + dx;
+      const ny = y + dy;
+      const nk = ny * width + nx;
+      if (!open_(nk)) continue;
+      const step = (dx && dy ? Math.SQRT2 : 1) * (1 + g.slow[nk]! + crawl) + (g.ladder[nk] && !g.ladder[k] ? LADDER_PENALTY_FT : 0);
+      const nd = d + step;
+      if (nd < dist[nk]!) {
+        dist[nk] = nd;
+        prev[nk] = k;
+        const nf = nd + h(nx, ny);
+        /* The rest costs at least the straight distance: past the budget, it can't be paid for. */
+        if (nf <= maxCostFt + 1e-9) open.push([nf, nk]);
       }
+    }
   }
   if (!found) return null;
   const nodes: Cell[] = [];
-  for (let k: number | undefined = goal; k !== undefined; k = prev.get(k)) nodes.unshift({ x: k % width, y: Math.floor(k / width) });
+  for (let k = goal; k !== -1; k = prev[k]!) nodes.unshift({ x: k % width, y: Math.floor(k / width) });
+  /* Can the base go straight from a to b? Every sample open, and each foot of it a step heights allow. */
+  const clear = (a: Cell, b: Cell) => {
+    let pk = a.y * width + a.x;
+    let px = a.x;
+    let py = a.y;
+    for (const p of samples(a, b)) {
+      if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return false;
+      const k = p.y * width + p.x;
+      if (!open_(k)) return false;
+      const s = (p.y - py + 1) * 3 + (p.x - px + 1);
+      const d = s < 4 ? s : s - 1;
+      if (k !== pk && !(g.steps[pk]! & (1 << d))) return false;
+      ((pk = k), (px = p.x), (py = p.y));
+    }
+    return true;
+  };
   /* Straighten: from each anchor, jump to the furthest node in a clear straight line. */
   const path: Cell[] = [];
   let i = 0;
   while (i < nodes.length - 1) {
     let j = nodes.length - 1;
-    while (j > i + 1 && !clearLine(board, c, nodes[i]!, nodes[j]!)) j--;
+    while (j > i + 1 && !clear(nodes[i]!, nodes[j]!)) j--;
     path.push(nodes[j]!);
     i = j;
   }

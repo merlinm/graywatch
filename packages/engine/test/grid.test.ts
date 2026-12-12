@@ -147,4 +147,19 @@ describe('movement paths', () => {
     expect(findPath(t.board, 'ana', sq(5, 2), 10)).toBeNull();
     expect(findPath(t.board, 'ana', sq(0, 0))).toBeNull();
   });
+
+  it('finds nothing in a sealed room, and goes round a hostile standing in the way', () => {
+    /* A closed room in the east; the corridor in the west is one square wide, with a way round below. */
+    const t = new Table({
+      rows: ['#########', '#...#...#', '#.#.#...#', '#...#####', '#########'],
+    });
+    t.hero('ana', 1, 1);
+    expect(findPath(t.board, 'ana', sq(6, 2))).toBeNull();
+    const straight = findPath(t.board, 'ana', sq(3, 1))!;
+    expect(straight.costFt).toBe(10);
+    t.monster(monsterInit(monster('goblin')!, { id: 'g' }), 2, 1);
+    const round = findPath(t.board, 'ana', sq(3, 1))!;
+    expect(round.costFt).toBeGreaterThanOrEqual(20); /* down, across and back up: corners cut */
+    expect(checkPath(t.board, t.c('ana'), round.path).costFt).toBe(round.costFt);
+  });
 });
