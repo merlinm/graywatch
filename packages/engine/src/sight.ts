@@ -2,14 +2,15 @@
  * Sight: what can be seen from where, for the fog of war. Walls and shut
  * doors stand in the way (TERRAIN's blocksSight; off the map counts as a
  * wall); a wall's own face is seen. In bright or dim light sight has no
- * limit; in the dark only darkvision sees, out to its range.
+ * limit. In the dark a cell is seen when it is in line of sight and lit (by
+ * a light a creature carries, which walls stop too) or within darkvision.
  *
  * The walk is symmetric shadowcasting over 1 ft cells: if a cell can be
  * seen from another, that one can be seen from it.
  */
 
 import { coveredCells, terrainAt } from './grid';
-import type { Board, Cell, Creature, GridMap, LightLevel } from './types';
+import { LIGHTS, type Board, type Cell, type Creature, type GridMap, type LightKind, type LightLevel } from './types';
 
 const blocks = (map: GridMap, x: number, y: number) => {
   const t = terrainAt(map, x, y);
@@ -58,18 +59,65 @@ export function viewshed(map: GridMap, o: Cell, rangeFt: number, out: Uint8Array
   }
 }
 
-/** How far a creature sees in this light: no limit unless it is dark, then its darkvision (0: nothing past its own square). */
+/** How far a creature sees unaided in this light: no limit unless it is dark, then its darkvision (0: nothing past its own square). */
 export const sightRangeFt = (c: Pick<Creature, 'darkvisionFt'>, light: LightLevel): number => (light === 'dark' ? (c.darkvisionFt ?? 0) : Infinity);
 
 /** The creatures whose eyes clear the fog: the party's, unless hidden by the GM, unconscious or dead. */
 export const partyEyes = (board: Board): Creature[] =>
   Object.values(board.creatures).filter((c) => c.side === 'party' && !c.hidden && !c.death.dead && !c.conditions.includes('unconscious'));
 
-/** Every cell the party sees now, from where each of them stands (and any extra points: a path walked). */
-export function partySight(board: Board, light: LightLevel, extra: { creature: Creature; at: Cell }[] = []): Uint8Array {
+/** Where a light shines: 2 bright, 1 dim, 0 not at all (keeps the brighter of what `out` has). */
+export function shine(map: GridMap, o: Cell, kind: LightKind, out: Uint8Array): void {
+  const { brightFt, dimFt } = LIGHTS[kind];
+  const reach = brightFt + dimFt;
+  const lit = new Uint8Array(out.length);
+  viewshed(map, o, reach, lit);
+  const w = map.width;
+  const b2 = brightFt * brightFt;
+  for (let y = Math.max(0, o.y - reach); y <= Math.min(map.height - 1, o.y + reach); y++)
+    for (let x = Math.max(0, o.x - reach); x <= Math.min(w - 1, o.x + reach); x++) {
+      const i = y * w + x;
+      if (!lit[i]) continue;
+      const v = (x - o.x) ** 2 + (y - o.y) ** 2 <= b2 ? 2 : 1;
+      if (v > out[i]!) out[i] = v;
+    }
+}
+
+/** How lit each cell is by the lights creatures carry (and any extra ones: a light carried along a path): 2 bright, 1 dim, 0 none. Hidden creatures' lights do not show. */
+export function lightCells(board: Board, extra: { light: LightKind; at: Cell }[] = []): Uint8Array {
   const out = new Uint8Array(board.map.width * board.map.height);
-  for (const c of partyEyes(board)) viewshed(board.map, c.pos, sightRangeFt(c, light), out);
-  for (const e of extra) viewshed(board.map, e.at, sightRangeFt(e.creature, light), out);
+  for (const c of Object.values(board.creatures)) if (c.light && !c.hidden) shine(board.map, c.pos, c.light, out);
+  for (const e of extra) shine(board.map, e.at, e.light, out);
+  return out;
+}
+
+/** Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if already worked out. */
+export function partySight(board: Board, light: LightLevel, extra: { creature: Creature; at: Cell }[] = [], lit?: Uint8Array): Uint8Array {
+  const out = new Uint8Array(board.map.width * board.map.height);
+  const looks = [...partyEyes(board).map((c) => ({ creature: c, at: c.pos })), ...extra];
+  if (light !== 'dark') {
+    for (const e of looks) viewshed(board.map, e.at, Infinity, out);
+    return out;
+  }
+  const shining =
+    lit ??
+    lightCells(
+      board,
+      extra.filter((e) => e.creature.light).map((e) => ({ light: e.creature.light!, at: e.at })),
+    );
+  const w = board.map.width;
+  const los = new Uint8Array(out.length);
+  for (const e of looks) {
+    los.fill(0);
+    viewshed(board.map, e.at, Infinity, los);
+    const dv = e.creature.darkvisionFt ?? 0;
+    for (let i = 0; i < los.length; i++) {
+      if (!los[i] || out[i]) continue;
+      const dx = (i % w) - e.at.x;
+      const dy = Math.floor(i / w) - e.at.y;
+      if (shining[i] || dx * dx + dy * dy <= dv * dv) out[i] = 1;
+    }
+  }
   return out;
 }
 
@@ -100,10 +148,22 @@ export function inSight(sight: Uint8Array, map: GridMap, c: Pick<Creature, 'pos'
   return coveredCells(c.pos, c.sizeFt).some((p) => p.x >= 0 && p.y >= 0 && p.x < map.width && p.y < map.height && sight[p.y * map.width + p.x] === 1);
 }
 
-/** Each cell for a viewer under fog: 0 never seen, 1 seen before (remembered), 2 in sight now. */
-export function fogCells(sight: Uint8Array, revealed: string | null | undefined): Uint8Array {
-  const out = new Uint8Array(sight.length);
-  for (let i = 0; i < sight.length; i++) out[i] = sight[i] === 1 ? 2 : revealed?.charCodeAt(i) === 49 ? 1 : 0;
+/**
+ * What a viewer makes of each cell, for drawing: 0 never seen, 1 seen before
+ * (remembered), 2 in sight in bright light, 3 in sight in dim light, 4 in
+ * sight in the dark (darkvision only). `sight` null: no fog, all in sight.
+ */
+export function viewCells(sight: Uint8Array | null, revealed: string | null | undefined, lit: Uint8Array | null, light: LightLevel): Uint8Array {
+  const n = lit?.length ?? sight!.length;
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (sight && !sight[i]) out[i] = revealed?.charCodeAt(i) === 49 ? 1 : 0;
+    else if (light === 'bright') out[i] = 2;
+    else {
+      const l = lit?.[i] ?? 0;
+      out[i] = l === 2 ? 2 : l === 1 || light === 'dim' ? 3 : 4;
+    }
+  }
   return out;
 }
 

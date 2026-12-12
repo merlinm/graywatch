@@ -39,6 +39,7 @@ import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed
 import {
   ABILITIES,
   CONDITIONS,
+  LIGHTS,
   INCAPACITATING,
   RuleError,
   type Ability,
@@ -1653,6 +1654,15 @@ const HANDLERS: Handlers = {
     const change = ids.filter((id) => (c.w.scene.tokens[id]!.art ?? null) !== art);
     if (!change.length) fail('invalid', art ? 'it already has that picture' : 'it has no picture');
     for (const id of change) scene(c, { type: 'token.set', targetId: id, before: { art: c.w.scene.tokens[id]!.art ?? null }, after: { art }, reason: null });
+  },
+
+  'token.light'(c, i) {
+    const who = view(c, i.tokenId);
+    if (!controls(c, who)) fail('forbidden', `${who.name} is not yours to light`);
+    if (i.light !== null && !LIGHTS[i.light]) fail('invalid', `no such light: ${String(i.light)}`);
+    const before = c.w.scene.tokens[who.id]!.light ?? null;
+    if (before === i.light) fail('invalid', i.light ? `${who.name} already carries that light` : `${who.name} carries no light`);
+    scene(c, { type: 'token.set', targetId: who.id, before: { light: before }, after: { light: i.light }, reason: null });
   },
 
   'token.remove'(c, i) {

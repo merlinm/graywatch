@@ -6,7 +6,10 @@
  */
 
 import {
-  fogCells,
+  lightCells,
+  viewCells,
+  LIGHTS,
+  type LightKind,
   partySight,
   seenBoard,
   boardOf,
@@ -237,10 +240,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [asPlayers, setAsPlayers] = useState(false);
   const fogOn = !!view?.scene.fog?.on;
   const light = view?.scene.light ?? 'bright';
-  const sight = useMemo(() => (fogOn && fullBoard ? partySight(fullBoard, light) : null), [fogOn, fullBoard, light]);
+  /* Lights carried, where the map is not in full light. */
+  const lit = useMemo(() => (light !== 'bright' && fullBoard ? lightCells(fullBoard) : null), [light, fullBoard]);
+  const sight = useMemo(() => (fogOn && fullBoard ? partySight(fullBoard, light, [], lit ?? undefined) : null), [fogOn, fullBoard, light, lit]);
   const fogView = !gm || asPlayers;
   const board = useMemo(() => (sight && fullBoard && fogView ? seenBoard(fullBoard, sight) : fullBoard), [sight, fullBoard, fogView]);
-  const fog = useMemo(() => (sight && view ? { cells: fogCells(sight, view.scene.fog?.revealed), tint: !fogView } : null), [sight, view, fogView]);
+  /* What to shade: fog (unexplored, remembered) and the light (dim, dark). */
+  const fog = useMemo(
+    () => (view && (sight || lit) ? { cells: viewCells(sight, view.scene.fog?.revealed, lit, light), tint: !fogView } : null),
+    [sight, lit, view, light, fogView],
+  );
   boardRef.current = board;
   gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
@@ -638,6 +647,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             setEditing(t.id);
           },
         });
+      if (mine(t.id)) {
+        const lightOpts: Option[] = [null, ...(Object.keys(LIGHTS) as LightKind[])].map((k) => {
+          const intent: SceneIntent = { type: 'token.light', tokenId: t.id, light: k };
+          const l = k ? LIGHTS[k] : null;
+          return {
+            label: l ? l.name : 'No light',
+            note: l ? `bright ${l.brightFt} ft, dim ${l.dimFt} ft more${t.light === k ? ' · carried now' : ''}` : t.light ? 'put it out' : 'carries none',
+            reason: t.light === k ? (k ? 'Already carried' : 'Carries none') : dryRun(world, me_, intent),
+            intent,
+          };
+        });
+        items.push({
+          label: 'Light',
+          note: t.light ? LIGHTS[t.light].name.toLowerCase() : undefined,
+          sub: lightOpts,
+          pick: (o) => o.intent && submit(o.intent),
+        });
+      }
       if (gm) items.push(...encounterItems(t), ...tokenItems(t));
       else if (t.kind === 'character' && mine(t.id))
         items.push({ label: t.art ? 'Change picture…' : 'Add picture…', run: () => void setPortrait(t.id, false) });

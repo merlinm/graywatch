@@ -79,7 +79,7 @@ export interface BoardProps {
   marks: (Mark & { color: string })[];
   /** Projectiles and floating numbers, while they play. */
   fx: Fx[];
-  /** Fog of war, a value per 1 ft cell (0 never seen, 1 remembered, 2 in sight); tint: the GM's light shading, not the players' black. Null: no fog. */
+  /** Fog of war and light, a value per 1 ft cell (viewCells: 0 never seen, 1 remembered, 2 bright, 3 dim, 4 dark); tint: the GM's light shading, not the players' black. Null: neither. */
   fog?: { cells: Uint8Array; tint: boolean } | null;
   exactHp(c: Creature): boolean;
   canDrag(id: string): boolean;
@@ -296,14 +296,21 @@ export function Board(props: BoardProps) {
     if (!cv || !fog) return;
     const ctx = cv.getContext('2d')!;
     const img = ctx.createImageData(props.map.width, props.map.height);
-    /* Alpha for never seen and remembered cells; the GM's tint is a blue-grey wash. */
-    const [a0, a1, rgb] = fog.tint ? [110, 45, [24, 30, 52]] : [255, 150, [6, 6, 10]];
+    /* Alpha by what the viewer makes of each cell (never seen, remembered, bright, dim, dark); the GM's is a lighter blue-grey wash. */
+    const [alpha, rgb] = fog.tint
+      ? [
+          [110, 45, 0, 30, 60],
+          [24, 30, 52],
+        ]
+      : [
+          [255, 150, 0, 70, 125],
+          [6, 6, 12],
+        ];
     for (let i = 0; i < fog.cells.length; i++) {
-      const v = fog.cells[i]!;
       img.data[i * 4] = rgb[0]!;
       img.data[i * 4 + 1] = rgb[1]!;
       img.data[i * 4 + 2] = rgb[2]!;
-      img.data[i * 4 + 3] = v === 2 ? 0 : v === 1 ? a1 : a0;
+      img.data[i * 4 + 3] = alpha[fog.cells[i]!] ?? 0;
     }
     ctx.putImageData(img, 0, 0);
   }, [fog, props.map.width, props.map.height]);

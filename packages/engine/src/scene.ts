@@ -408,7 +408,20 @@ export function creatureOf(w: World, id: string): Creature | null {
   if (!t) return null;
   let body: Omit<
     Creature,
-    'id' | 'kind' | 'side' | 'pos' | 'hidden' | 'art' | 'inCombat' | 'initiative' | 'surprised' | 'turn' | 'concentratingOn' | 'attackDice' | 'saveDice'
+    | 'id'
+    | 'kind'
+    | 'side'
+    | 'pos'
+    | 'hidden'
+    | 'art'
+    | 'light'
+    | 'inCombat'
+    | 'initiative'
+    | 'surprised'
+    | 'turn'
+    | 'concentratingOn'
+    | 'attackDice'
+    | 'saveDice'
   >;
   if (t.kind === 'monster') {
     const m = w.scene.monsters[id];
@@ -442,6 +455,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     hidden: t.hidden,
     /* A character's token shows the character's own picture, whatever map it is on. */
     art: (t.kind === 'character' ? w.characters[id]?.portrait : t.art) ?? null,
+    light: t.light ?? null,
     inCombat,
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,

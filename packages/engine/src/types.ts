@@ -307,6 +307,8 @@ export interface Token {
    * `c<n>` (an image belonging to the scene's campaign). None: a plain disc.
    */
   art?: string | null;
+  /** A light it carries (LIGHTS); none: no light. */
+  light?: LightKind | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -465,6 +467,15 @@ export interface SceneSettings {
 export type Height = 'low' | 'medium' | 'high';
 
 /** A map's light: bright (day), dim (dusk, moonlight) or dark (a dungeon, a moonless night). */
+/** Lights a creature can carry: candle, torch, hooded lantern, the Light cantrip. */
+export type LightKind = 'candle' | 'torch' | 'lantern' | 'light-spell';
+/** Each light's reach: bright out to `brightFt`, then dim for `dimFt` more. */
+export const LIGHTS: Record<LightKind, { name: string; brightFt: number; dimFt: number }> = {
+  candle: { name: 'Candle', brightFt: 5, dimFt: 5 },
+  torch: { name: 'Torch', brightFt: 20, dimFt: 20 },
+  lantern: { name: 'Lantern', brightFt: 30, dimFt: 30 },
+  'light-spell': { name: 'Light (cantrip)', brightFt: 20, dimFt: 20 },
+};
 export type LightLevel = 'bright' | 'dim' | 'dark';
 
 /**
@@ -583,6 +594,8 @@ export interface Creature extends CreatureStats, Vitals {
   pos: Cell;
   hidden: boolean;
   art: string | null;
+  /** The light it carries, if any. */
+  light: LightKind | null;
   inCombat: boolean;
   initiative: number | null;
   surprised: boolean;
@@ -657,6 +670,7 @@ export type SceneIntent =
   | { type: 'scene.light'; level: LightLevel }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
   | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
+  | { type: 'token.light'; tokenId: string; light: LightKind | null }
   | { type: 'token.remove'; tokenId: string }
   | { type: 'combat.start'; encounterId?: string; participants?: string[]; surprised?: string[] }
   | { type: 'combat.join'; creatureId: string }
@@ -799,7 +813,7 @@ export interface InitiativeRoll {
   tiebreak: number;
 }
 
-export type TokenFields = Partial<Pick<Token, 'pos' | 'hidden' | 'side' | 'art'>>;
+export type TokenFields = Partial<Pick<Token, 'pos' | 'hidden' | 'side' | 'art' | 'light'>>;
 export type MonsterFields = Partial<Pick<Monster, 'name' | 'ac' | 'maxHp' | 'speedFt' | 'controller'>>;
 export interface CombatFields {
   initiative?: number;

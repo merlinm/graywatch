@@ -120,6 +120,11 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       if (p.cause === 'owner') return `${name(p.targetId)}: ${p.reason}`;
     /* falls through */
     case 'token.set':
+      if (Object.keys(p.after).length === 1 && 'light' in p.after && p.cause !== 'undo')
+        return p.after.light
+          ? `${name(p.targetId)} carries a light (${String(p.after.light).replace('-spell', ' spell')})`
+          : `${name(p.targetId)} puts out the light`;
+    /* falls through */
     case 'monster.set':
     case 'combat.set':
       if (e.type === 'monster.set' && Object.keys(p.after).length === 1 && 'controller' in p.after)

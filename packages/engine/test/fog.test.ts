@@ -1,7 +1,7 @@
 /* The fog of war: what party tokens reveal, the GM's pause and reset, and sight in the dark. */
 
 import { describe, expect, it } from 'vitest';
-import { doorsOf, monster, monsterInit, replayScene, viewshed, withDoors, type SceneLogEvent } from '../src';
+import { doorsOf, lightCells, monster, monsterInit, replayScene, viewshed, withDoors, type SceneLogEvent } from '../src';
 import { player, sq, Table } from './helpers';
 
 /* Two rooms, a door between (5 ft squares: 12 by 5, so 60 by 25 ft). */
@@ -83,5 +83,41 @@ describe('the fog of war', () => {
     expect(isRevealed(sq(4, 2))).toBe(true);
     expect(isRevealed(sq(9, 2))).toBe(true);
     expect(isRevealed(sq(10, 3))).toBe(false);
+  });
+
+  it('in the dark, carried lights show what they shine on, walls stop them, and a far light shows its own patch', () => {
+    const t = new Table({ rows: ROOMS });
+    t.hero('ana', 1, 2);
+    t.do({ type: 'scene.light', level: 'dark' });
+    t.do({ type: 'fog.set', on: true });
+    const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
+    /* No darkvision and no light: only where she stands. */
+    expect(isRevealed(sq(1, 2))).toBe(true);
+    expect(isRevealed(sq(3, 2))).toBe(false);
+
+    /* Only her player (or the GM) lights her torch. */
+    expect(t.refuse({ type: 'token.light', tokenId: 'ana', light: 'torch' }, player('bob'))).toBe('forbidden');
+    t.do({ type: 'token.light', tokenId: 'ana', light: 'torch' }, [], ana);
+    expect(t.refuse({ type: 'token.light', tokenId: 'ana', light: 'torch' }, ana)).toBe('invalid');
+    expect(isRevealed(sq(3, 2))).toBe(true);
+    /* Bright out to 20 ft, dim to 40; the shut door stops it. */
+    const lit = lightCells(t.board);
+    expect(lit[at({ x: 7 + 15, y: 12 })]).toBe(2);
+    expect(lit[at({ x: 7, y: 12 + 8 })]).toBe(2);
+    expect(lit[at(sq(8, 2))]).toBe(0);
+    expect(isRevealed(sq(8, 2))).toBe(false);
+
+    /* A goblin's lantern in the far room: through the open door, its patch shows from afar. */
+    t.monster(monsterInit(monster('goblin')!, { id: 'g1' }), 10, 2);
+    t.do({ type: 'token.light', tokenId: 'g1', light: 'lantern' });
+    const door = doorsOf(t.w.map!)[0]!;
+    t.do({ type: 'scene.door', door: door.key, open: true });
+    expect(isRevealed({ x: 50, y: 12 })).toBe(true);
+    /* Put out: nothing new, what was seen stays remembered. */
+    t.do({ type: 'token.light', tokenId: 'ana', light: null }, [], ana);
+    expect(isRevealed(sq(3, 2))).toBe(true);
+
+    const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
 });
