@@ -4,7 +4,7 @@
  * made with.
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export interface Crumb {
   id: string;
@@ -108,6 +108,38 @@ export function TileGrid({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Holds content that changes as the pointer moves (a callout for the tile
+ * pointed at) at the tallest it has been, so it never shrinks under the
+ * pointer. Otherwise, scrolled to the bottom, a shorter callout pulls the
+ * page up, another tile slides under the pointer, its callout swaps in, and
+ * the screen jitters. A new `group` (another choice) starts afresh.
+ */
+export function Steady({ group, children }: { group: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const tallest = useRef(0);
+  const [min, setMin] = useState(0);
+  useEffect(() => {
+    tallest.current = 0;
+    setMin(0);
+  }, [group]);
+  useEffect(() => {
+    const el = box.current?.firstElementChild;
+    if (!el) return;
+    const watch = new ResizeObserver(() => {
+      const h = (el as HTMLElement).offsetHeight;
+      if (h > tallest.current) setMin((tallest.current = h));
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  });
+  return (
+    <div ref={box} style={min ? { minHeight: min } : undefined}>
+      <div>{children}</div>
     </div>
   );
 }

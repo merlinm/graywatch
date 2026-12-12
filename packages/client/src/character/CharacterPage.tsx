@@ -35,7 +35,7 @@ import {
 } from '@graywatch/engine';
 import { ClassCallout, SubclassCallout } from './ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
-import { Crumbs, SubTabs, TileGrid, type Crumb } from './EditorParts';
+import { Crumbs, Steady, SubTabs, TileGrid, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
@@ -263,38 +263,40 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                     />
                   </>
                 )}
-                {(() => {
-                  /* Hovering a race shows it; otherwise the one picked, with its subrace. */
-                  const shown = SRD_CONTENT.races.find((r) => r.id === racePreview) ?? race;
-                  if (!shown) return <p className="muted small">Point at a race to read about it.</p>;
-                  const sub = shown === race ? race.subraces.find((x) => x.id === build.subrace) : undefined;
-                  const gone = sub?.replaces ?? {};
-                  const intro = raceIntro(shown.id);
-                  return (
-                    <div className={`class-callout ${shown !== race ? 'preview' : ''}`}>
-                      <div className="callout-head with-emblem">
-                        <RaceEmblem raceId={shown.id} subraceId={sub?.id} size={72} />
-                        <div>
-                          <b>{sub?.name ?? shown.name}</b>
-                          <span className="muted"> {sub?.summary ?? intro?.tagline}</span>
+                <Steady group="race">
+                  {(() => {
+                    /* Hovering a race shows it; otherwise the one picked, with its subrace. */
+                    const shown = SRD_CONTENT.races.find((r) => r.id === racePreview) ?? race;
+                    if (!shown) return <p className="muted small">Point at a race to read about it.</p>;
+                    const sub = shown === race ? race.subraces.find((x) => x.id === build.subrace) : undefined;
+                    const gone = sub?.replaces ?? {};
+                    const intro = raceIntro(shown.id);
+                    return (
+                      <div className={`class-callout ${shown !== race ? 'preview' : ''}`}>
+                        <div className="callout-head with-emblem">
+                          <RaceEmblem raceId={shown.id} subraceId={sub?.id} size={72} />
+                          <div>
+                            <b>{sub?.name ?? shown.name}</b>
+                            <span className="muted"> {sub?.summary ?? intro?.tagline}</span>
+                          </div>
                         </div>
+                        {intro && <p>{intro.intro}</p>}
+                        <p className="small">
+                          Speed {shown.speedFt} ft · {shown.size}
+                        </p>
+                        <Traits
+                          grants={[
+                            {
+                              ...shown.grants,
+                              features: shown.grants.features?.filter((f) => !gone.features?.includes(f.id)),
+                            },
+                            sub?.grants,
+                          ]}
+                        />
                       </div>
-                      {intro && <p>{intro.intro}</p>}
-                      <p className="small">
-                        Speed {shown.speedFt} ft · {shown.size}
-                      </p>
-                      <Traits
-                        grants={[
-                          {
-                            ...shown.grants,
-                            features: shown.grants.features?.filter((f) => !gone.features?.includes(f.id)),
-                          },
-                          sub?.grants,
-                        ]}
-                      />
-                    </div>
-                  );
-                })()}
+                    );
+                  })()}
+                </Steady>
               </>
             )}
 
@@ -314,11 +316,13 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                   onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
                   onPreview={setClassPreview}
                 />
-                {(() => {
-                  /* Hovering a class shows it; otherwise the one picked. */
-                  const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
-                  return shown ? <ClassCallout cls={shown} preview={shown !== cls} /> : <p className="muted small">Point at a class to read about it.</p>;
-                })()}
+                <Steady group="class">
+                  {(() => {
+                    /* Hovering a class shows it; otherwise the one picked. */
+                    const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
+                    return shown ? <ClassCallout cls={shown} preview={shown !== cls} /> : <p className="muted small">Point at a class to read about it.</p>;
+                  })()}
+                </Steady>
                 {cls && <p className="muted small">Levels 1 to {maxClassLevel(cls)} are available so far.</p>}
               </>
             )}
@@ -351,10 +355,12 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                   onPick={(id) => change((b) => ({ ...dropChoices(b, 'background/'), background: id }))}
                   onPreview={setBgPreview}
                 />
-                {(() => {
-                  const shown = BACKGROUNDS.find((b) => b.id === (bgPreview ?? build.background));
-                  return shown ? <BackgroundCallout bg={shown} preview={!!bgPreview && bgPreview !== build.background} /> : null;
-                })()}
+                <Steady group="background">
+                  {(() => {
+                    const shown = BACKGROUNDS.find((b) => b.id === (bgPreview ?? build.background));
+                    return shown ? <BackgroundCallout bg={shown} preview={!!bgPreview && bgPreview !== build.background} /> : null;
+                  })()}
+                </Steady>
               </>
             )}
 
@@ -1215,18 +1221,20 @@ function ChoiceList({
                 })}
               </div>
             )}
-            {c.subclass &&
-              cls &&
-              (() => {
-                /* The subclass pointed at, or the one picked: what it brings level by level. */
-                const id = preview?.choice === c.id ? preview.option : picked[0];
-                const o = c.options.find((x) => x.id === id);
-                return o ? (
-                  <SubclassCallout cls={cls} subclassId={o.id} label={o.label} summary={o.note} />
-                ) : (
-                  <p className="muted small">Point at one to see what it brings at each level.</p>
-                );
-              })()}
+            {c.subclass && cls && (
+              <Steady group={c.id}>
+                {(() => {
+                  /* The subclass pointed at, or the one picked: what it brings level by level. */
+                  const id = preview?.choice === c.id ? preview.option : picked[0];
+                  const o = c.options.find((x) => x.id === id);
+                  return o ? (
+                    <SubclassCallout cls={cls} subclassId={o.id} label={o.label} summary={o.note} />
+                  ) : (
+                    <p className="muted small">Point at one to see what it brings at each level.</p>
+                  );
+                })()}
+              </Steady>
+            )}
           </div>
         );
       })}

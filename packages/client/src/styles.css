@@ -3783,7 +3783,8 @@ button.primary.big {
 }
 .tile:hover:not(:disabled),
 .tile:focus-visible {
-  transform: translateY(-4px) scale(1.03);
+  /* Lifted, it still covers all of where it stood (3 px up, ~3 px taller each way), so its edge never slips out from under the pointer. */
+  transform: translateY(-3px) scale(1.03);
   border-color: var(--glow);
   outline: none;
   box-shadow:
