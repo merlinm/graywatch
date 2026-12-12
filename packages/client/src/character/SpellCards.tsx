@@ -19,6 +19,7 @@ function facts(s: SpellEntry): string {
   return [time, range, lasts, s.ritual ? 'ritual' : null].filter(Boolean).join(' · ');
 }
 
+const titleCase = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const isOriginal = (s: SpellEntry, source?: string) => source === 'original' || s.id.startsWith('original:');
 
 export function SpellCards({
@@ -29,6 +30,9 @@ export function SpellCards({
   have,
   clash,
   onPick,
+  haveTag = 'known',
+  haveOn = false,
+  filterable = true,
 }: {
   label: string;
   options: { id: string; label: string; note?: string; source?: string }[];
@@ -40,13 +44,19 @@ export function SpellCards({
   /** The engine's objection to a picked one, if any. */
   clash(id: string): { message: string } | undefined;
   onPick(ids: string[]): void;
+  /** The tag on a card `have` marks: "known", "always prepared". */
+  haveTag?: string;
+  /** Show those cards as picked (always prepared), not as spent. */
+  haveOn?: boolean;
+  /** Offer a filter box over a long list (off where the page has its own). */
+  filterable?: boolean;
 }) {
   const [filter, setFilter] = useState('');
   const f = filter.trim().toLowerCase();
   const shown = options.filter((o) => !f || o.label.toLowerCase().includes(f) || (spellEntry(o.id)?.summary.toLowerCase().includes(f) ?? false));
   return (
     <>
-      {options.length > 12 && (
+      {filterable && options.length > 12 && (
         <input
           className="spell-filter"
           aria-label={`Filter ${label.toLowerCase()}`}
@@ -68,8 +78,8 @@ export function SpellCards({
               key={o.id}
               role={count === 1 ? 'radio' : 'checkbox'}
               aria-checked={on}
-              className={`feat-card spell-card${on ? ' on' : ''}${bad ? ' clash' : ''}`}
-              title={bad?.message ?? (already ? 'You already have this' : undefined)}
+              className={`feat-card spell-card${on || (already && haveOn) ? ' on' : ''}${already && haveOn ? ' fixed' : ''}${bad ? ' clash' : ''}`}
+              title={bad?.message ?? (already ? (haveTag === 'known' ? 'You already have this' : titleCase(haveTag)) : undefined)}
               disabled={!on && (already || full)}
               onClick={() => onPick(count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
             >
@@ -89,7 +99,7 @@ export function SpellCards({
                       </span>
                     )}
                     {isOriginal(s, o.source) && <span className="source-tag">Graywatch original</span>}
-                    {already && <span className="spell-tag">known</span>}
+                    {already && <span className="spell-tag">{haveTag}</span>}
                   </span>
                 )}
               </span>

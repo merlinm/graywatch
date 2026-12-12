@@ -3061,7 +3061,7 @@ div.row.gm .row-num {
   font-size: 13px;
 }
 .prep-modal {
-  width: min(720px, calc(100vw - 32px));
+  width: min(960px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -5029,4 +5029,9 @@ table.pointbuy .stepper button {
 .sl-classes {
   font-size: 11.5px;
   color: var(--ink-soft);
+}
+/* A spell always prepared: shown as prepared, though it can't be unticked. */
+.spell-card.on.fixed:disabled {
+  opacity: 1;
+  cursor: default;
 }

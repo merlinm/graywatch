@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from 'react';
 import { spellEntry, type SheetCasting, type SpellEntry } from '@graywatch/engine';
+import { SpellCards } from './SpellCards';
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -36,8 +37,8 @@ export function PrepareModal({
     return [...m.entries()];
   }, [casting]);
   const full = picked.length >= casting.preparedMax;
-  const shown = (s: SpellEntry) => !filter || s.name.toLowerCase().includes(filter.toLowerCase()) || s.school.includes(filter.toLowerCase());
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const f = filter.trim().toLowerCase();
+  const shown = (s: SpellEntry) => !f || s.name.toLowerCase().includes(f) || s.school.includes(f) || s.summary.toLowerCase().includes(f);
   const save = async () => {
     setBusy(true);
     const err = await onSave(picked);
@@ -69,7 +70,7 @@ export function PrepareModal({
         </p>
         <input
           className="prep-filter"
-          placeholder="Filter by name or school"
+          placeholder="Filter by name, school or what it does…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           aria-label="Filter spells"
@@ -81,27 +82,18 @@ export function PrepareModal({
             return (
               <div key={lvl}>
                 <h3>{ordinal(lvl)} level</h3>
-                <div className="option-grid dense" role="group" aria-label={`${ordinal(lvl)} level`}>
-                  {visible.map((s) => {
-                    const always = casting.always.includes(s.id);
-                    const on = always || picked.includes(s.id);
-                    return (
-                      <button
-                        type="button"
-                        key={s.id}
-                        role="checkbox"
-                        aria-checked={on}
-                        className={on ? 'on' : ''}
-                        disabled={always || (!on && full)}
-                        title={always ? 'Always prepared' : `${s.school}${s.ritual ? ', ritual' : ''}: ${s.summary}`}
-                        onClick={() => toggle(s.id)}
-                      >
-                        {s.name}
-                        {always ? ' ✦' : ''}
-                      </button>
-                    );
-                  })}
-                </div>
+                <SpellCards
+                  label={`${ordinal(lvl)} level`}
+                  options={visible.map((s) => ({ id: s.id, label: s.name }))}
+                  picked={picked}
+                  count={casting.preparedMax}
+                  have={(id) => casting.always.includes(id)}
+                  haveTag="always prepared"
+                  haveOn
+                  clash={() => undefined}
+                  onPick={setPicked}
+                  filterable={false}
+                />
               </div>
             );
           })}
