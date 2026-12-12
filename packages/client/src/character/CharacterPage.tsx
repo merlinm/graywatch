@@ -17,6 +17,7 @@ import {
   deriveSheet,
   emptyBuild,
   levelChoicePrefix,
+  progression,
   maxClassLevel,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
@@ -39,6 +40,8 @@ import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
 import { SheetPreview } from './SheetPreview';
+import { LevelLedger } from './LevelLedger';
+import { FeatCards } from './FeatModal';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -448,6 +451,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const adjustPreview = useMemo(() => deriveSheet({ ...s.build, adjust }, { levels: s.levels, rolled: s.rolled }).sheet, [s.build, s.levels, s.rolled, adjust]);
   const adjustEdited = JSON.stringify(adjust) !== JSON.stringify(s.build.adjust ?? {});
   const newChoices = preview?.choices.filter((c) => c.id.startsWith(levelChoicePrefix(next))) ?? [];
+  const subclassId = editPreview.choices.find((c) => c.subclass)?.picked[0] ?? null;
   const edited = JSON.stringify(details) !== JSON.stringify(s.build.details);
 
   const run = async (intent: CharacterIntent, after?: () => void) => {
@@ -477,11 +481,10 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
 
   const [tab, setTab] = useState(s.levelsGranted > 0 ? 'level' : 'story');
   const crumbs: Crumb[] = [
-    { id: 'level', label: `Level ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
+    { id: 'level', label: `Levels · ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
     { id: 'abilities', label: 'Abilities', left: adjustEdited ? 1 : null },
     { id: 'story', label: 'Name & story', left: edited ? 1 : null },
     { id: 'campaign', label: 'Campaign', left: null },
-    { id: 'history', label: 'Levels taken', left: null },
   ];
 
   return (
@@ -513,57 +516,102 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
             {error && <p className="error">{error}</p>}
             {tab === 'level' && (
               <>
-                <h3>Level {sheet.level}</h3>
                 {!cls ? null : !levelling ? (
                   <>
-                    {view.campaign && s.levelsGranted > 0 && <p>Your GM has granted {s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.</p>}
-                    <div className="row-actions">
-                      {canLevel ? (
-                        <button className="primary" disabled={busy} onClick={() => setLevelling(true)}>
-                          Level up to {next}
-                        </button>
-                      ) : (
-                        <span className="muted">
-                          {cls.name} level {next} is not available yet.
-                        </span>
-                      )}
-                      {s.levels.length > 1 && (
-                        <button
-                          disabled={busy}
-                          title="Takes back the last level: its hit points, hit die and choices"
-                          onClick={() =>
-                            window.confirm(`Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`) &&
-                            void run({ type: 'character.levelDown' })
-                          }
-                        >
-                          Level down to {s.levels.length - 1}
-                        </button>
-                      )}
+                    <div className="level-banner">
+                      <Emblem classId={cls.id} {...(subclassId ? { subclassId } : {})} size={64} />
+                      <div>
+                        <h3>
+                          Level {sheet.level} {cls.name}
+                          {sheet.subclass ? <span> · {sheet.subclass}</span> : null}
+                        </h3>
+                        {view.campaign && s.levelsGranted > 0 ? (
+                          <p className="lb-granted">Your GM has granted {s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.</p>
+                        ) : (
+                          <p className="muted small">{canLevel ? 'Take a level when your GM says so.' : `${cls.name} level ${next} is not available yet.`}</p>
+                        )}
+                      </div>
+                      <div className="lb-actions">
+                        {canLevel && (
+                          <button className="primary" disabled={busy} onClick={() => setLevelling(true)}>
+                            Level up to {next}
+                          </button>
+                        )}
+                        {s.levels.length > 1 && (
+                          <button
+                            className="link"
+                            disabled={busy}
+                            title="Takes back the last level: its hit points, hit die and choices"
+                            onClick={() =>
+                              window.confirm(`Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`) &&
+                              void run({ type: 'character.levelDown' })
+                            }
+                          >
+                            Level down to {s.levels.length - 1}
+                          </button>
+                        )}
+                      </div>
                     </div>
+                    <LevelLedger state={s} cls={cls} choices={editPreview.choices} subclassId={subclassId} next={canLevel ? next : null} />
                   </>
                 ) : (
                   <div className="levelup">
+                    <div className="level-banner taking">
+                      <span className="ll-medal big" aria-hidden>
+                        {next}
+                      </span>
+                      <div>
+                        <h3>Taking level {next}</h3>
+                        <p className="muted small">
+                          {(() => {
+                            const rows = [...progression(cls), ...(subclassId ? progression(cls, subclassId) : [])].filter((r) => r.level === next);
+                            const names = rows.flatMap((r) => [
+                              ...(r.subclass ? [`choose ${r.subclass.toLowerCase()}`] : []),
+                              ...r.features.map((f) => f.name),
+                              ...r.choices.map((c) => c.toLowerCase()),
+                            ]);
+                            return names.length ? `Brings ${names.join(', ')}.` : 'More hit points, and your training deepens.';
+                          })()}
+                        </p>
+                      </div>
+                    </div>
                     <h4>Hit points</h4>
-                    <div className="radio-row" role="radiogroup" aria-label="Hit points">
-                      <label>
-                        <input type="radio" checked={hp === 'average'} onChange={() => setHp('average')} /> Take the average ({average})
-                      </label>
-                      <label>
-                        <input type="radio" checked={hp === 'roll'} onChange={() => setHp('roll')} /> Roll a d{cls.hitDie} (the server rolls, once)
-                      </label>
-                      <label>
-                        <input type="radio" checked={hp === 'entered'} onChange={() => setHp('entered')} /> I rolled
+                    <div className="hp-cards" role="radiogroup" aria-label="Hit points">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={hp === 'average'}
+                        className={hp === 'average' ? 'on' : ''}
+                        onClick={() => setHp('average')}
+                      >
+                        <b>{average}</b>
+                        <span>Take the average</span>
+                        <small>safe and steady</small>
+                      </button>
+                      <button type="button" role="radio" aria-checked={hp === 'roll'} className={hp === 'roll' ? 'on' : ''} onClick={() => setHp('roll')}>
+                        <b>d{cls.hitDie}</b>
+                        <span>Roll the die</span>
+                        <small>the server rolls, once</small>
+                      </button>
+                      <div
+                        role="radio"
+                        aria-checked={hp === 'entered'}
+                        className={`hp-card-entry ${hp === 'entered' ? 'on' : ''}`}
+                        onClick={() => setHp('entered')}
+                      >
                         <input
                           type="number"
                           min={1}
                           max={cls.hitDie}
                           value={entered}
+                          placeholder="?"
                           aria-label="Your roll"
                           onFocus={() => setHp('entered')}
                           onChange={(e) => setEntered(e.target.value)}
-                          className="tiny"
                         />
-                      </label>
+                        <span>I rolled</span>
+                        <small>at the table, 1 to {cls.hitDie}</small>
+                      </div>
                     </div>
                     <p className="muted small">Plus your Constitution modifier ({fmt(sheet.mods.con)}) and any per-level bonus.</p>
                     {newChoices.length > 0 && <h4>New choices</h4>}
@@ -683,21 +731,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                 ) : (
                   <p className="muted">Not in a campaign. Open an invite link from a GM to join one.</p>
                 )}
-              </>
-            )}
-            {tab === 'history' && (
-              <>
-                <h3>Levels taken</h3>
-                <ol className="plain levels">
-                  {s.levels.map((l, i) => (
-                    <li key={i}>
-                      Level {i + 1}: {nameOf(l.classId)},{' '}
-                      {i === 0
-                        ? 'maximum hit points'
-                        : `${l.hp} hit points (${l.hpMethod === 'average' ? 'average' : l.hpMethod === 'rolled' ? 'rolled' : 'entered'})`}
-                    </li>
-                  ))}
-                </ol>
               </>
             )}
           </section>
@@ -1129,6 +1162,8 @@ function ChoiceList({
                   );
                 })}
               </div>
+            ) : c.asi && c.kind === 'option' ? (
+              <FeatCards options={c.options} value={picked[0]} scores={sheet.abilities} label={c.label} onPick={(id) => set(c, [id])} />
             ) : c.subclass && cls ? (
               <TileGrid
                 label={c.label}

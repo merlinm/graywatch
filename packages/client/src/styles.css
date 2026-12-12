@@ -3847,29 +3847,6 @@ button.primary.big {
   background: var(--parch-hi);
 }
 
-/* Picking an improvement or a feat: one row per option, its line under it */
-.feat-modal .feat-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 0 8px;
-}
-.feat-modal .feat-list > button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
-}
-.feat-modal .feat-list > button b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.feat-modal .feat-list > button small {
-  font-weight: normal;
-  opacity: 0.8;
-}
 .feat-modal .feat-picks {
   display: flex;
   align-items: center;
@@ -4039,4 +4016,323 @@ table.pointbuy .stepper button {
 }
 .point-meter.over .pm-bar i.on {
   background: linear-gradient(#e07a6a, var(--crimson));
+}
+
+/*
+ * The Levels tab: a banner for the class and level, then the levels taken as
+ * a timeline of gilt medallions on a leather thread.
+ */
+.level-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 15% 50%, rgba(224, 180, 90, 0.18), transparent 60%), linear-gradient(#3d2614, #2a190c);
+  color: var(--on-leather);
+  box-shadow:
+    inset 0 0 0 1px rgba(241, 211, 138, 0.25),
+    0 2px 8px rgba(40, 20, 5, 0.3);
+}
+.level-banner h3 {
+  margin: 0 0 2px;
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--gilt-light);
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+}
+.level-banner h3 span {
+  color: var(--on-leather);
+  font-size: 16px;
+}
+.level-banner p {
+  margin: 0;
+}
+.level-banner .muted {
+  color: rgba(233, 214, 170, 0.75);
+}
+.level-banner .lb-granted {
+  color: var(--gilt-light);
+  font-weight: 600;
+}
+.level-banner .lb-actions {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.level-banner .lb-actions button.link {
+  color: var(--on-leather);
+  font-size: 12px;
+}
+.level-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 4px;
+  position: relative;
+}
+.level-ledger::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--gilt), var(--gilt-dark));
+  opacity: 0.6;
+}
+.ll-level {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.ll-medal {
+  flex: none;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+  background: radial-gradient(circle at 35% 30%, var(--gilt-light), var(--gilt) 70%);
+  border: 2px solid var(--gilt-dark);
+  box-shadow: 0 1px 4px rgba(60, 35, 10, 0.4);
+}
+.ll-medal.big {
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+}
+.ll-body {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 1px solid rgba(138, 106, 42, 0.35);
+  border-radius: 6px;
+  background: var(--parch-hi);
+  box-shadow: inset 0 0 0 2px rgba(244, 231, 200, 0.6);
+}
+.ll-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ll-head b {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--crimson);
+}
+.ll-hp {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.ll-picks {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+.ll-picks span {
+  font-size: 11px;
+  font-variant: small-caps;
+  color: var(--ink-soft);
+  margin-right: 4px;
+}
+.ll-features {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 0;
+  padding: 0;
+}
+.ll-features li {
+  padding: 1px 8px;
+  font-size: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(138, 106, 42, 0.45);
+  background: rgba(201, 162, 74, 0.14);
+  cursor: help;
+}
+.ll-next .ll-medal {
+  background: var(--parch);
+  color: var(--ink-soft);
+  border-style: dashed;
+}
+.ll-next .ll-body {
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+.ll-next .ll-head b {
+  color: var(--ink-soft);
+}
+
+/* Taking a level: hit points as three cards */
+.level-banner.taking {
+  margin-bottom: 10px;
+}
+.hp-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 170px));
+  gap: 10px;
+  margin: 4px 0 6px;
+}
+.hp-cards > button,
+.hp-cards > .hp-card-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  background: var(--tile-bg, linear-gradient(#3d2614, #2a190c));
+  color: var(--on-leather);
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.hp-cards > button:hover:not(:disabled),
+.hp-cards > .hp-card-entry:hover {
+  background: var(--tile-bg, linear-gradient(#3d2614, #2a190c));
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(224, 180, 90, 0.35);
+}
+.hp-cards > .on {
+  border-color: var(--gilt-light);
+  box-shadow:
+    0 0 0 2px var(--gilt),
+    0 0 14px rgba(224, 180, 90, 0.55);
+}
+.hp-cards b,
+.hp-cards input {
+  font-family: var(--serif);
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--gilt-light);
+}
+.hp-cards input {
+  width: 64px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+}
+.hp-cards span {
+  font-weight: 600;
+}
+.hp-cards small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+/* Feats and the improvement as cards */
+.feat-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.feat-cards > button.feat-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  color: var(--ink);
+  background: linear-gradient(var(--parch-hi), var(--parch));
+  border: 1px solid rgba(138, 106, 42, 0.55);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px rgba(251, 244, 226, 0.7);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.feat-cards > button.feat-card:hover:not(:disabled) {
+  background: linear-gradient(var(--parch-hi), var(--parch));
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 2px rgba(251, 244, 226, 0.7),
+    0 3px 10px rgba(138, 106, 42, 0.35);
+}
+.feat-cards > button.feat-card.on,
+.feat-cards > button.feat-card.on:hover:not(:disabled) {
+  background: linear-gradient(#fff6dc, #f3dfa8);
+  border-color: var(--gilt-dark);
+  box-shadow:
+    0 0 0 2px var(--gilt),
+    0 0 12px rgba(224, 180, 90, 0.55);
+}
+.feat-card .fc-medal {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--gilt-light);
+  background: radial-gradient(circle at 35% 30%, #6a4426, #2a190c 75%);
+  border: 2px solid var(--gilt);
+}
+.feat-card.on .fc-medal {
+  color: var(--ink);
+  background: radial-gradient(circle at 35% 30%, var(--gilt-light), var(--gilt) 70%);
+  border-color: var(--gilt-dark);
+}
+.feat-card .fc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.feat-card .fc-body b {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--crimson);
+}
+.feat-card .fc-body small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.feat-card .fc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.feat-card .fc-need,
+.feat-card .fc-gm {
+  font-size: 10px;
+  font-variant: small-caps;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid #c4a060;
+  color: #7a5a20;
+}
+.feat-card .fc-need.unmet {
+  color: var(--crimson);
+  border-color: rgba(139, 30, 26, 0.5);
+}
+.feat-card.unmet {
+  opacity: 0.7;
+}
+.feat-card .fc-tags .source-tag {
+  margin: 0;
 }

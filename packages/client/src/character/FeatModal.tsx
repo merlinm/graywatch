@@ -90,38 +90,16 @@ export function FeatModal({
           {ordinal(level)} level improvement <span>· {name}</span>
         </h2>
         <p className="hp-hint">Raise your ability scores, or take a feat instead. You can change it again whenever you like.</p>
-        <div className="prep-list feat-list" role="radiogroup" aria-label="Improvement">
-          {options.map((o) => {
-            const f = SRD_CONTENT.feats.find((x) => x.id === o.id);
-            return (
-              <button
-                type="button"
-                key={o.id}
-                role="radio"
-                aria-checked={pick === o.id}
-                className={pick === o.id ? 'on' : ''}
-                onClick={() => {
-                  setPick(o.id);
-                  setError(null);
-                }}
-              >
-                <b>
-                  {o.id === 'abilities' ? 'Ability scores' : (f?.name ?? o.label)}
-                  {f?.requires && (
-                    <small>
-                      {' '}
-                      · needs{' '}
-                      {Object.entries(f.requires)
-                        .map(([a, n]) => `${ABILITY_NAME[a as Ability]} ${n}`)
-                        .join(', ')}
-                    </small>
-                  )}
-                  {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
-                </b>
-                <small>{o.id === 'abilities' ? '+2 to one score, or +1 to two.' : o.note}</small>
-              </button>
-            );
-          })}
+        <div className="prep-list">
+          <FeatCards
+            options={options}
+            value={pick}
+            scores={state.sheet?.abilities}
+            onPick={(id) => {
+              setPick(id);
+              setError(null);
+            }}
+          />
         </div>
         {tried.children.map((c) => (
           <div key={c.id} className="feat-picks">
@@ -163,6 +141,62 @@ export function FeatModal({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/**
+ * The improvement or the feats as cards: a medallion, the name, what it does,
+ * and its tags. A prerequisite the scores miss shows in red (the engine still decides).
+ */
+export function FeatCards({
+  options,
+  value,
+  onPick,
+  scores,
+  label = 'Improvement',
+}: {
+  options: { id: string; label: string; note?: string; source?: string }[];
+  value: string | null | undefined;
+  onPick: (id: string) => void;
+  scores?: Record<Ability, number> | undefined;
+  label?: string;
+}) {
+  return (
+    <div className="feat-cards" role="radiogroup" aria-label={label}>
+      {options.map((o) => {
+        const f = SRD_CONTENT.feats.find((x) => x.id === o.id);
+        const scoresOption = o.id === 'abilities';
+        const name = scoresOption ? 'Ability scores' : (f?.name ?? o.label.replace(/^Feat: /, ''));
+        const needs = Object.entries(f?.requires ?? {}) as [Ability, number][];
+        const unmet = !!scores && needs.some(([a, n]) => scores[a] < n);
+        const on = value === o.id;
+        return (
+          <button
+            type="button"
+            key={o.id}
+            role="radio"
+            aria-checked={on}
+            className={`feat-card${on ? ' on' : ''}${unmet ? ' unmet' : ''}`}
+            onClick={() => onPick(o.id)}
+          >
+            <span className="fc-medal" aria-hidden>
+              {scoresOption ? '+2' : name.replace(/^the /i, '')[0]}
+            </span>
+            <span className="fc-body">
+              <b>{name}</b>
+              <small>{scoresOption ? '+2 to one score, or +1 to two.' : o.note}</small>
+              <span className="fc-tags">
+                {needs.length > 0 && (
+                  <span className={`fc-need${unmet ? ' unmet' : ''}`}>needs {needs.map(([a, n]) => `${ABILITY_NAME[a]} ${n}`).join(', ')}</span>
+                )}
+                {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
+                {f && (f.grants.features ?? []).some((x) => !x.automated) && <span className="fc-gm">with the GM</span>}
+              </span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -2,7 +2,8 @@
  * How the map is shown, chosen by each viewer (kept in this browser):
  * the picture only, the terrain by colour with its legend, or the picture
  * with the terrain over it at an opacity of the viewer's choice (the
- * legend stays solid). The whole panel folds away to one small button.
+ * legend stays solid). The whole panel folds away to one small button,
+ * and starts folded.
  * Map pictures are managed on the campaign page.
  */
 
@@ -16,7 +17,7 @@ export interface MapViewPrefs {
   mode: MapMode | null;
   /** Terrain opacity in overlay mode, 0 to 1. */
   opacity: number;
-  /** Folded to its button. */
+  /** Folded to its button: every map opens folded; the mode and opacity are remembered. */
   collapsed: boolean;
 }
 
@@ -25,9 +26,9 @@ const KEY = 'gw.mapView';
 export function loadMapView(): MapViewPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<MapViewPrefs> | null;
-    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25, collapsed: v?.collapsed === true };
+    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25, collapsed: true };
   } catch {
-    return { mode: null, opacity: 0.25, collapsed: false };
+    return { mode: null, opacity: 0.25, collapsed: true };
   }
 }
 
