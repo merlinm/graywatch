@@ -922,6 +922,9 @@ Settled with the project owner (2026-12-11); colours come later.
   that touch side by side, named by its first cell (`doorsOf`); the scene
   keeps the doors the GM changed (`SceneState.doors`) and `boardOf` lays
   them over the map's own terrain, so movement, sight and spells follow.
+  In Picture a "Show doors" box hides the door icons, for a picture
+  that draws its own doors (kept like the view; Terrain and Overlay
+  always show them, and a hidden icon can't be clicked).
   A door with anyone standing in it can't be shut. Locks, forcing a door
   and the like stay with the GM. The 5 ft
   grid shows in all three. With no choice made, a map with a picture opens

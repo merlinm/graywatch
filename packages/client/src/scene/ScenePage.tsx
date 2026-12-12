@@ -36,7 +36,7 @@ import { effectsFor, lifetime, type Fx } from './effects';
 import { Brand } from '../nav';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
-import { effectiveMode, loadMapView, MapView, saveMapView, type MapViewPrefs } from './MapView';
+import { effectiveMode, loadMapView, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { artFor, libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
@@ -997,6 +997,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             heights={scene.heights ?? null}
             showHeights={tool === 'height' || viewMode !== 'picture'}
             paintLevel={paintLevel}
+            showDoors={showDoors(mapView, !!scene.background)}
             onDoor={gm ? (door, open) => void submit({ type: 'scene.door', door, open }) : undefined}
             onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
             onDropToken={gm ? dropToken : undefined}

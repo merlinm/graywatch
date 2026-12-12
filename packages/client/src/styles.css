@@ -1680,6 +1680,21 @@ button.token-row .row-sub {
   width: 3em;
   text-align: right;
 }
+.mapview-doors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.mapview-doors i {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: #8a5a2b;
+}
 .mapview-note {
   margin: 0;
   color: #6b6253;

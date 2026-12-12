@@ -20,6 +20,8 @@ export interface MapViewPrefs {
   opacity: number;
   /** Folded to its button: every map opens folded; the mode and opacity are remembered. */
   collapsed: boolean;
+  /** Door icons in picture mode; the other modes always show them. */
+  doors: boolean;
 }
 
 const KEY = 'gw.mapView';
@@ -27,9 +29,9 @@ const KEY = 'gw.mapView';
 export function loadMapView(): MapViewPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<MapViewPrefs> | null;
-    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25, collapsed: true };
+    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25, collapsed: true, doors: v?.doors !== false };
   } catch {
-    return { mode: null, opacity: 0.25, collapsed: true };
+    return { mode: null, opacity: 0.25, collapsed: true, doors: true };
   }
 }
 
@@ -39,6 +41,9 @@ export function saveMapView(p: MapViewPrefs) {
 
 /** With no choice made, a map with a picture opens in overlay, one without in terrain. */
 export const effectiveMode = (p: MapViewPrefs, hasPicture: boolean): MapMode => p.mode ?? (hasPicture ? 'overlay' : 'terrain');
+
+/** Whether door icons are drawn: always but in picture mode, where the viewer chooses. */
+export const showDoors = (p: MapViewPrefs, hasPicture: boolean): boolean => effectiveMode(p, hasPicture) !== 'picture' || p.doors;
 
 /** Legend order: passable ground, then doors (shut, open), then what blocks. */
 const order = (k: string) => (k === '+' ? 1 : k === '/' ? 2 : TERRAIN[k]!.walkable ? 0 : 3);
@@ -121,6 +126,15 @@ export function MapView({
             onChange={(e) => onPrefs({ ...prefs, opacity: Number(e.currentTarget.value) / 100 })}
           />
           <span>{Math.round(prefs.opacity * 100)}%</span>
+        </label>
+      )}
+      {mode === 'picture' && present.includes('+') && (
+        <label className="mapview-doors">
+          <input type="checkbox" checked={prefs.doors} onChange={(e) => onPrefs({ ...prefs, doors: e.currentTarget.checked })} />
+          <i>
+            <DoorIcon open={false} size={14} />
+          </i>
+          Show doors
         </label>
       )}
       {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}

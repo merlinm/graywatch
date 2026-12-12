@@ -97,6 +97,8 @@ export interface BoardProps {
   dropType?: string;
   /** The GM opens or shuts a door by clicking its icon. None: the icons only show. */
   onDoor?(door: string, open: boolean): void;
+  /** Draw the door icons (the viewer can hide them over the map's picture). */
+  showDoors?: boolean;
   /** The scene's heights by 5 ft square (SceneState.heights); null: a flat map. */
   heights: string | null;
   /** Show where the heights are (shading and edges). */
@@ -594,28 +596,29 @@ export function Board(props: BoardProps) {
               <title>No way there within reach</title>
             </circle>
           )}
-          {doorsOf(map).map((d) => {
-            const open = doorOpen(map, d);
-            const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
-            const click = props.onDoor && !props.aiming && props.tool === 'inspect';
-            return (
-              <g
-                key={`door-${d.key}`}
-                className={click ? 'door-toggle' : undefined}
-                data-door={d.key}
-                transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
-                pointerEvents={click ? 'all' : 'none'}
-                onPointerDown={click ? (e) => e.stopPropagation() : undefined}
-                onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
-              >
-                <title>
-                  {open ? 'An open door' : 'A shut door'}
-                  {click ? (open ? ': click to shut it' : ': click to open it') : ''}
-                </title>
-                <DoorGlyph open={open} />
-              </g>
-            );
-          })}
+          {props.showDoors !== false &&
+            doorsOf(map).map((d) => {
+              const open = doorOpen(map, d);
+              const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
+              const click = props.onDoor && !props.aiming && props.tool === 'inspect';
+              return (
+                <g
+                  key={`door-${d.key}`}
+                  className={click ? 'door-toggle' : undefined}
+                  data-door={d.key}
+                  transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
+                  pointerEvents={click ? 'all' : 'none'}
+                  onPointerDown={click ? (e) => e.stopPropagation() : undefined}
+                  onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
+                >
+                  <title>
+                    {open ? 'An open door' : 'A shut door'}
+                    {click ? (open ? ': click to shut it' : ': click to open it') : ''}
+                  </title>
+                  <DoorGlyph open={open} />
+                </g>
+              );
+            })}
           {/*
            * Layers: hit point bars under the tokens, the tokens, their names; then the
            * chosen token with its bar and name, on top of everything.
