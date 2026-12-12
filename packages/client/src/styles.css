@@ -2832,6 +2832,7 @@ p.loading {
 }
 
 /* Parchment surfaces. */
+.hintbar,
 .card,
 .editor-section,
 .sheet-preview,
@@ -2855,6 +2856,21 @@ p.loading {
 .card,
 .editor-section {
   border-radius: 4px;
+}
+.hintbar {
+  border-radius: 4px;
+  font-family: var(--serif);
+  width: max-content;
+}
+.hintbar button,
+.hintbar select {
+  white-space: nowrap;
+}
+.hintbar.error {
+  color: var(--crimson);
+  background: var(--parchment);
+  border-color: var(--crimson);
+  border-left-width: 4px;
 }
 .panel {
   border-radius: 0;

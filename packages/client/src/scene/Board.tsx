@@ -78,6 +78,8 @@ export interface BoardProps {
   /** Where the previewed move provokes an opportunity attack. */
   warn: Cell | null;
   area: Set<number> | null;
+  /** While a spell is aimed: its reach, in feet from the middle of `at`; the map beyond it is greyed out. */
+  range?: { at: Cell; ft: number } | null;
   marks: (Mark & { color: string })[];
   /** Projectiles and floating numbers, while they play. */
   fx: Fx[];
@@ -1031,6 +1033,20 @@ export function Board(props: BoardProps) {
               pointerEvents="none"
             />
           )}
+          {props.range &&
+            (() => {
+              /* The whole map with a hole the size of the spell's reach: everything outside it is dimmed. */
+              const cx = c(props.range.at.x);
+              const cy = c(props.range.at.y);
+              const r = props.range.ft * PX;
+              const hole = `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+              return (
+                <g pointerEvents="none" data-testid="range-shade">
+                  <path d={`M0 0 H${w} V${h} H0 Z ${hole}`} fillRule="evenodd" fill="rgba(128,124,118,0.5)" />
+                  <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,244,214,0.6)" strokeWidth={2} strokeDasharray="8 6" />
+                </g>
+              );
+            })()}
           {areaRects.map((r) => (
             <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
           ))}

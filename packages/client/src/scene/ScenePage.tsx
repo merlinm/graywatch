@@ -7,6 +7,7 @@
 
 import {
   aimsAtPoint,
+  rangeOf,
   aimsToward,
   isAlive,
   isArea,
@@ -374,25 +375,29 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [board, combat, freeMoves],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
+  /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
+  const rangeShade = castSpell && actor && rangeOf(castSpell) > 0 ? { at: actor.pos, ft: rangeOf(castSpell) + actor.sizeFt / 2 } : null;
 
   const preview = useMemo(() => {
-    if (!board || !actor || !hover || !action) return { path: null, area: null, warn: null };
+    /* An area spell already clicked stays where it was put until clicked again. */
+    const at = action?.kind === 'cast' && action.aim ? action.aim : hover;
+    if (!board || !actor || !at || !action) return { path: null, area: null, warn: null };
     if (action.kind === 'move') {
-      const plan = planPath(actor.id, hover);
+      const plan = planPath(actor.id, at);
       return { path: plan?.path ?? null, area: null, warn: plan?.warn ?? null };
     }
     if (action.kind === 'zone') {
       const z = board.zones?.find((x) => x.id === action.zoneId);
-      return { path: null, area: z ? zoneCells(board.map, hover, z.radiusFt) : null, warn: null };
+      return { path: null, area: z ? zoneCells(board.map, at, z.radiusFt) : null, warn: null };
     }
     if (castSpell && castSpell.target.kind === 'point') {
       const z = castSpell.steps.find((st) => st.op === 'zone');
-      return { path: null, area: z?.op === 'zone' ? zoneCells(board.map, hover, z.radiusFt) : null, warn: null };
+      return { path: null, area: z?.op === 'zone' ? zoneCells(board.map, at, z.radiusFt) : null, warn: null };
     }
     if (castSpell && isArea(castSpell.target)) {
       try {
         const atPoint = aimsAtPoint(castSpell.target);
-        return { path: null, area: spellArea(board, castSpell, actor, atPoint ? hover : null, atPoint ? null : hover).cells, warn: null };
+        return { path: null, area: spellArea(board, castSpell, actor, atPoint ? at : null, atPoint ? null : at).cells, warn: null };
       } catch {
         return { path: null, area: null, warn: null };
       }
@@ -447,7 +452,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (action?.kind === 'cast' && castSpell && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')) {
       if (!spellList.some((t) => t.id === id)) return setError(`${board.creatures[id]?.name ?? 'That'} can't be a target of ${castSpell.name}`);
-      void addTarget(action, castSpell, id);
+      addTarget(action, castSpell, id);
       return;
     }
     /* An area aimed with the pointer over a token: it lands (or points) where the pointer is. */
@@ -465,9 +470,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   /*
    * One more target for a spell aimed at creatures: darts may hit the same
-   * one again; others toggle. With every target chosen, it is cast.
+   * one again; others toggle. It is cast from the Cast button, never by the last pick.
    */
-  const addTarget = async (a: Extract<Action, { kind: 'cast' }>, sp: SpellDef, id: string) => {
+  const addTarget = (a: Extract<Action, { kind: 'cast' }>, sp: SpellDef, id: string) => {
     const max = spellTargets(sp, a.slot);
     const targets =
       sp.target.kind === 'darts'
@@ -480,7 +485,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             ? [...a.targets, id]
             : a.targets;
     setAction({ ...a, targets });
-    if (targets.length === max && actor && (await submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot, targets }))) setAction(null);
   };
   /** Could this creature be one of the spell's targets? (Counting is for later: only the target itself.) */
   const targetOk = (who: Creature, sp: SpellDef, slot: number, id: string) => {
@@ -516,11 +520,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (await submit({ type: 'move', creatureId: actor.id, path: plan.path })) setAction(null);
     } else if (action.kind === 'zone') {
       if (await submit({ type: 'zone.act', id: action.zoneId, point: p })) setAction(null);
-    } else if (action.kind === 'cast' && castSpell && aimsAtPoint(castSpell.target)) {
-      if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, point: p })) setAction(null);
-    } else if (action.kind === 'cast' && castSpell && aimsToward(castSpell.target)) {
-      if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, toward: p })) setAction(null);
+    } else if (action.kind === 'cast' && castSpell && (aimsAtPoint(castSpell.target) || aimsToward(castSpell.target))) {
+      /* Put it there (or turn it that way); the Cast button casts it. */
+      const reason = world && dryRun(world, me_, castIntent({ ...action, aim: p })!);
+      if (reason) return setError(reason);
+      setError(null);
+      setAction({ ...action, aim: p });
     }
+  };
+
+  /** The cast the action stands for, once it is aimed; null while it is not. */
+  const castIntent = (a: Extract<Action, { kind: 'cast' }>): SceneIntent | null => {
+    const sp = spell(a.spellId);
+    if (!actor || !sp) return null;
+    const base = { type: 'cast' as const, casterId: actor.id, spellId: sp.id, slot: a.slot };
+    if (sp.target.kind === 'creatures' || sp.target.kind === 'darts') return a.targets.length ? { ...base, targets: a.targets } : null;
+    if (!a.aim) return null;
+    return aimsAtPoint(sp.target) ? { ...base, point: a.aim } : { ...base, toward: a.aim };
   };
 
   /* Odd sizes (5, 15 ft) stand in the middle of a square, even ones on a corner. */
@@ -832,21 +848,22 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         : `${z.name}: click where the bolt falls (within ${z.reachFt} ft of the cloud).`;
     }
     if (!castSpell) return null;
-    if (castSpell.target.kind === 'point') return `${castSpell.name}: click where it goes.`;
-    if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands.`;
-    if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points.`;
-    if (castSpell.target.kind === 'cube') return `${castSpell.name}: click the way it faces (it turns to any angle).`;
-    if (castSpell.target.kind === 'square') return `${castSpell.name}: click where its centre goes.`;
-    if (castSpell.target.kind === 'line') return `${castSpell.name}: click the way it runs.`;
+    if (castSpell.target.kind === 'point') return `${castSpell.name}: click where it goes, then Cast.`;
+    if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands, then Cast.`;
+    if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points, then Cast.`;
+    if (castSpell.target.kind === 'cube') return `${castSpell.name}: click the way it faces (it turns to any angle), then Cast.`;
+    if (castSpell.target.kind === 'square') return `${castSpell.name}: click where its centre goes, then Cast.`;
+    if (castSpell.target.kind === 'line') return `${castSpell.name}: click the way it runs, then Cast.`;
     if (!spellList.length) return `${castSpell.name}: nobody in range.`;
-    return `${castSpell.name}: pick ${targetCount() > 1 ? `up to ${targetCount()} targets` : 'a target'}.`;
+    return `${castSpell.name}: pick ${targetCount() > 1 ? `up to ${targetCount()} targets` : 'a target'} on the map, then Cast.`;
   })();
   /* Beside the pointer while a spell is aimed: how many targets are still to pick. */
   const follower = (() => {
     if (action?.kind !== 'cast' || !castSpell) return null;
     const t = castSpell.target;
-    if (t.kind !== 'darts' && t.kind !== 'creatures') return `${castSpell.name}: click to cast`;
+    if (t.kind !== 'darts' && t.kind !== 'creatures') return `${castSpell.name}: ${action.aim ? 'click to move it, or Cast' : 'click to place it'}`;
     const left = targetCount() - action.targets.length;
+    if (!left) return `${castSpell.name}: ready to Cast`;
     const word = t.kind !== 'darts' ? 'target' : castSpell.steps.some((st) => st.op === 'attack') ? 'ray' : 'dart';
     return `${castSpell.name}: ${left} ${word}${left === 1 ? '' : 's'} left`;
   })();
@@ -1224,6 +1241,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             path={preview.path}
             warn={preview.warn}
             area={menuArea ?? preview.area}
+            range={rangeShade}
             fx={fx}
             fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
@@ -1471,15 +1489,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   ))}
                 </span>
               )}
-              {!error && action?.kind === 'cast' && spellList.length > 0 && spellList.length <= 8 && (
-                <span className="target-list">
-                  {spellList.map((t) => (
-                    <button key={t.id} className={action.targets.includes(t.id) ? 'on' : ''} onClick={() => onToken(t.id)}>
-                      {t.name}
-                    </button>
-                  ))}
-                </span>
-              )}
               {action?.kind === 'cast' && castSpell && castSpell.level > 0 && (
                 <select aria-label="Spell slot" value={action.slot} onChange={(e) => setAction({ ...action, slot: Number(e.target.value) })}>
                   {(actor?.spellcasting?.slots ?? []).map((_, l) =>
@@ -1491,13 +1500,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   )}
                 </select>
               )}
-              {action?.kind === 'cast' && actor && (castSpell?.target.kind === 'creatures' || castSpell?.target.kind === 'darts') && (
+              {action?.kind === 'cast' && actor && castSpell && castSpell.target.kind !== 'self' && (
                 <button
                   className="primary"
-                  disabled={!action.targets.length}
+                  disabled={!castIntent(action)}
                   onClick={async () => {
-                    if (await submit({ type: 'cast', casterId: actor.id, spellId: action.spellId, slot: action.slot, targets: action.targets }))
-                      setAction(null);
+                    const intent = castIntent(action);
+                    if (intent && (await submit(intent))) setAction(null);
                   }}
                 >
                   Cast{action.targets.length ? ` at ${action.targets.map((t) => board.creatures[t]?.name).join(', ')}` : ''}
