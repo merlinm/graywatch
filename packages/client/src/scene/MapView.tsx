@@ -9,7 +9,7 @@
 
 import { laddersOf, TERRAIN, type GridMap } from '@graywatch/engine';
 import { useMemo } from 'react';
-import { HEIGHT_COLORS, TERRAIN_COLORS } from './Board';
+import { TERRAIN_COLORS } from './Board';
 
 export type MapMode = 'picture' | 'terrain' | 'overlay';
 
@@ -41,6 +41,7 @@ export const effectiveMode = (p: MapViewPrefs, hasPicture: boolean): MapMode => 
 
 /** How the legend describes a kind of terrain. */
 function rule(code: string): string {
+  if (code === '+') return 'shut, a wall; the GM opens and shuts it';
   const t = TERRAIN[code]!;
   if (!t.walkable) return t.blocksSight ? 'impassable, blocks sight' : 'impassable';
   if (t.difficult) return 'passable, difficult (double cost)';
@@ -67,7 +68,8 @@ export function MapView({
   const mode = effectiveMode(prefs, hasPicture);
   /* Only the kinds this map has, passable first. */
   const present = useMemo(() => {
-    const seen = new Set(map.terrain);
+    /* Shut or open, a door is one entry: the GM opens and shuts it. */
+    const seen = new Set([...map.terrain].map((k) => (k === '/' ? '+' : k)));
     return Object.keys(TERRAIN)
       .filter((k) => seen.has(k))
       .sort((a, b) => Number(TERRAIN[b]!.walkable) - Number(TERRAIN[a]!.walkable));
@@ -123,7 +125,7 @@ export function MapView({
               <li key={k}>
                 <i style={{ background: TERRAIN_COLORS[k] }} />
                 <span>
-                  <b>{TERRAIN[k]!.name}</b> {rule(k)}
+                  <b>{k === '+' ? 'door' : TERRAIN[k]!.name}</b> {rule(k)}
                 </span>
               </li>
             ))}
@@ -131,21 +133,15 @@ export function MapView({
           {heights && (
             <ul className="legend-heights">
               <li>
-                <i style={{ backgroundImage: `linear-gradient(${HEIGHT_COLORS.high}, ${HEIGHT_COLORS.high})` }} />
+                <i className="legend-ledge" />
                 <span>
-                  <b>High ground</b> full-size tokens
+                  <b>Ledge</b> high ground above, low ground on the hachured side: full-size tokens up top, smaller below
                 </span>
               </li>
               <li>
-                <i style={{ backgroundImage: `linear-gradient(${HEIGHT_COLORS.medium}, ${HEIGHT_COLORS.medium})` }} />
+                <i className="legend-ramp" />
                 <span>
-                  <b>Ramp</b> ordinary movement, mid-size tokens
-                </span>
-              </li>
-              <li>
-                <i style={{ backgroundImage: `linear-gradient(${HEIGHT_COLORS.low}, ${HEIGHT_COLORS.low})` }} />
-                <span>
-                  <b>Low ground</b> smaller tokens
+                  <b>Ramp</b> a dashed edge: ordinary movement between heights, mid-size tokens
                 </span>
               </li>
               {laddersOf(map, heights).size > 0 && (

@@ -3392,10 +3392,20 @@ button.portrait:focus-visible .portrait-edit {
   border-top: 1px solid rgba(0, 0, 0, 0.12);
 }
 .legend-heights i {
-  background-color: #d9d2c3;
+  background-color: #f4efe3;
 }
 .legend-ladder {
-  background: repeating-linear-gradient(0deg, #d9d2c3 0 3px, #5c3a18 3px 5px) !important;
+  background: repeating-linear-gradient(0deg, #f4efe3 0 3px, #5c3a18 3px 5px) !important;
+}
+/* A ledge: a hard edge on top, hachures falling below it. */
+.legend-ledge {
+  border-top: 3px solid #28190a !important;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 3px, #28190a 3px 4px) top / 100% 5px no-repeat,
+    #f4efe3 !important;
+}
+.legend-ramp {
+  border-top: 2px dashed #28190a !important;
 }
 
 /* A subclass Graywatch made rather than the SRD's, and an option's one-line summary. */

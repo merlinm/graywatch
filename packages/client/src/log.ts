@@ -114,6 +114,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'token.set':
     case 'monster.set':
     case 'combat.set':
+      if (e.type === 'monster.set' && Object.keys(p.after).length === 1 && 'controller' in p.after)
+        return p.after.controller ? `GM: ${who(p.after.controller)} now plays ${name(p.targetId)}` : `GM: takes ${name(p.targetId)} back`;
       return `${p.cause === 'undo' ? 'Undo' : 'GM'}: ${name(p.targetId)} ${Object.entries(p.after)
         .map(([k, v]) => `${k} ${JSON.stringify(v)}`)
         .join(', ')}${p.reason ? ` (${p.reason})` : ''}`;

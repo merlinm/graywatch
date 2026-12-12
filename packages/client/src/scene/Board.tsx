@@ -28,20 +28,23 @@ export const PX = 10;
 /** 'height' (GM): drag over squares to paint them at the chosen height. */
 export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height';
 
-/** Terrain colours, shared with the map legend. */
+/**
+ * Terrain colours, shared with the map legend: one hue each, and walls the
+ * only grey. A door is a door, shut or open: the GM opens and shuts it.
+ */
 export const TERRAIN_COLORS: Record<string, string> = {
-  '.': '#d9d2c3',
-  '#': '#3b3a40',
-  ',': '#b9a77e',
-  '~': '#7fa6c4',
-  '+': '#7a5230',
-  '/': '#c49a6c',
-  o: '#6d6a63',
-  '^': '#c46a5a',
+  '.': '#f4efe3',
+  '#': '#34323a',
+  ',': '#cdb071',
+  '~': '#6fa3c8',
+  '+': '#8a5a2b',
+  '/': '#8a5a2b',
+  o: '#5f8a74',
+  '^': '#c4584a',
 };
-const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#8a8a8a' };
+const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#c39a2a' };
 
-/** How each height is washed over the map, shared with the legend: the lower, the darker. */
+/** The GM's height brush: how a painted square previews. The map itself shows heights by their edges. */
 export const HEIGHT_COLORS: Record<Height, string> = { high: 'rgba(0, 0, 0, 0)', medium: 'rgba(20, 30, 70, 0.16)', low: 'rgba(20, 30, 70, 0.36)' };
 
 /** Players see a monster's health as a band, not a number. */
@@ -235,7 +238,10 @@ export function Board(props: BoardProps) {
     g.stroke();
   }, [map]);
 
-  /* Heights: each square washed by its height, with a line where the height changes. */
+  /*
+   * Heights by contour, not colour: a ledge (high beside low) is a hard line
+   * with hachures falling to the low side; a ramp's edge is a dashed line.
+   */
   useEffect(() => {
     const g = heightCanvas.current?.getContext('2d');
     if (!g) return;
@@ -244,22 +250,44 @@ export function Board(props: BoardProps) {
     if (!hs || !props.showHeights) return;
     const { cols, rows } = heightGrid(map);
     const S = HEIGHT_SQUARE * PX;
-    const level = (code: string): Height => (code === HEIGHT_CODE.high ? 'high' : code === HEIGHT_CODE.low ? 'low' : 'medium');
+    const rank = (code: string | undefined) => (code === HEIGHT_CODE.high ? 2 : code === HEIGHT_CODE.low ? 0 : 1);
+    const ledges = new Path2D();
+    const ticks = new Path2D();
+    const slopes = new Path2D();
+    const T = S * 0.16;
+    /* The edge from (x0,y0) to (x1,y1); (nx,ny) points to the lower side. */
+    const edge = (x0: number, y0: number, x1: number, y1: number, nx: number, ny: number, ledge: boolean) => {
+      const path = ledge ? ledges : slopes;
+      (path.moveTo(x0, y0), path.lineTo(x1, y1));
+      if (!ledge) return;
+      for (let k = 1; k < 4; k++) {
+        const tx = x0 + ((x1 - x0) * k) / 4;
+        const ty = y0 + ((y1 - y0) * k) / 4;
+        (ticks.moveTo(tx, ty), ticks.lineTo(tx + nx * T, ty + ny * T));
+      }
+    };
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
-        g.fillStyle = HEIGHT_COLORS[level(hs[y * cols + x]!)];
-        g.fillRect(x * S, y * S, S, S);
+        const here = rank(hs[y * cols + x]);
+        if (x + 1 < cols) {
+          const d = here - rank(hs[y * cols + x + 1]);
+          if (d) edge((x + 1) * S, y * S, (x + 1) * S, (y + 1) * S, Math.sign(d), 0, Math.abs(d) === 2);
+        }
+        if (y + 1 < rows) {
+          const d = here - rank(hs[(y + 1) * cols + x]);
+          if (d) edge(x * S, (y + 1) * S, (x + 1) * S, (y + 1) * S, 0, Math.sign(d), Math.abs(d) === 2);
+        }
       }
-    g.strokeStyle = 'rgba(40, 25, 10, 0.85)';
-    g.lineWidth = 2;
-    g.beginPath();
-    for (let y = 0; y < rows; y++)
-      for (let x = 0; x < cols; x++) {
-        const here = hs[y * cols + x];
-        if (x + 1 < cols && hs[y * cols + x + 1] !== here) (g.moveTo((x + 1) * S, y * S), g.lineTo((x + 1) * S, (y + 1) * S));
-        if (y + 1 < rows && hs[(y + 1) * cols + x] !== here) (g.moveTo(x * S, (y + 1) * S), g.lineTo((x + 1) * S, (y + 1) * S));
-      }
-    g.stroke();
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(40, 25, 10, 0.9)';
+    g.lineWidth = 3;
+    g.stroke(ledges);
+    g.lineWidth = 1.5;
+    g.stroke(ticks);
+    g.setLineDash([S * 0.12, S * 0.1]);
+    g.strokeStyle = 'rgba(40, 25, 10, 0.7)';
+    g.stroke(slopes);
+    g.setLineDash([]);
     /* Ladders: rails and rungs, the rungs across the way up. */
     g.strokeStyle = 'rgba(92, 58, 24, 0.95)';
     g.lineWidth = 2;

@@ -751,8 +751,10 @@ Settled with the project owner (2026-12-11); colours come later.
   and low ground and is one square (5 ft) wide across the way from one to
   the other (`laddersOf`). Climbing a ladder costs double (10 ft per 5 ft,
   stacking with difficult terrain), and a creature may not end its turn
-  on one; the GM may end it anyway. Heights show, with ladders drawn as
-  rungs, in the terrain and overlay views and while painting.
+  on one; the GM may end it anyway. Heights show by contour, not colour:
+  a ledge (high beside low) is a hard line with hachures falling to the
+  low side, a ramp's edge is dashed, a ladder is drawn as rungs; in the
+  terrain and overlay views and while painting.
 - **Hidden means hidden.** Players get no sight of a hidden token, its
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).
@@ -902,7 +904,10 @@ Settled with the project owner (2026-12-11); colours come later.
   **Picture** (the map's picture only), **Terrain** (each kind of terrain
   by colour, with a legend saying what is passable, difficult or
   impassable), or **Overlay** (the picture with the terrain colours over
-  it, opacity on a slider, 25% at first; the legend stays solid). The 5 ft
+  it, opacity on a slider, 25% at first; the legend stays solid). Each
+  kind has its own hue and only walls are grey; floor is off-white. Shut
+  and open doors share one colour and one legend row, "door": shut, a
+  door is a wall, and the GM opens and shuts it. The 5 ft
   grid shows in all three. With no choice made, a map with a picture opens
   in Overlay and one without in Terrain. The panel folds to one small
   button; that is kept too.
