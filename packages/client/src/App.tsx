@@ -1,9 +1,10 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells, #/classes[/X], #/races[/X], #/feats, #/items. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters (GMs). */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
 import { ClassLibraryPage, FeatLibraryPage, RaceLibraryPage } from './LorePages';
 import { ItemLibraryPage } from './ItemLibraryPage';
+import { MonsterLibraryPage } from './MonsterLibraryPage';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
@@ -75,6 +76,8 @@ export function App() {
           ) : (
             <RaceLibraryPage key={hash} raceSlug={lore[2]} />
           )
+        ) : hash === '#/monsters' && me.campaigns.some((c) => c.role === 'gm') ? (
+          <MonsterLibraryPage />
         ) : hash === '#/items' ? (
           <ItemLibraryPage />
         ) : hash === '#/feats' ? (

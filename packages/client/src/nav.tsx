@@ -28,6 +28,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/spells') return [{ label: 'Spell library' }];
   if (hash === '#/feats') return [{ label: 'Feats' }];
   if (hash === '#/items') return [{ label: 'Items' }];
+  if (hash === '#/monsters') return [{ label: 'Monsters' }];
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
   if (lore) {
     const top = lore[1] === 'classes' ? 'Classes' : 'Races';
@@ -53,7 +54,7 @@ export function Brand() {
 }
 
 /**
- * The Library menu: spells, classes, races, feats and items for everyone, and the token library
+ * The Library menu: spells, classes, races, feats and items for everyone, monsters for GMs, and the token library
  * of each campaign the account runs (GMs only: its stat blocks would spoil
  * the monsters for players). `newTab`: open them beside the page (from the
  * map, so the table stays where it is).
@@ -90,6 +91,11 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
         <a role="menuitem" href="#/items" onClick={close} {...target}>
           Items
         </a>
+        {runs.length > 0 && (
+          <a role="menuitem" href="#/monsters" onClick={close} {...target}>
+            Monsters
+          </a>
+        )}
         {runs.map((c) => (
           <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
             Tokens{runs.length > 1 ? <small> · {c.name}</small> : null}
