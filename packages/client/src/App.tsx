@@ -1,5 +1,6 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/invite/CODE, #/scene/C/S. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S. */
 
+import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
@@ -45,6 +46,7 @@ export function App() {
   const fullSheet = /^#\/character\/(\d+)\/sheet$/.exec(hash);
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
+  const tokens = /^#\/campaign\/(\d+)\/tokens$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
   const signOut = async () => {
     await api('POST', '/signout');
@@ -61,6 +63,8 @@ export function App() {
           <CharacterPage key={hash} me={me} characterId={Number(character[1])} />
         ) : campaign ? (
           <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
+        ) : tokens ? (
+          <TokenLibraryPage key={hash} campaignId={Number(tokens[1])} />
         ) : invite ? (
           <InvitePage code={invite[1]!} reloadMe={load} />
         ) : (

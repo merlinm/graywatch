@@ -69,9 +69,24 @@ export async function mapImage(upload: Buffer): Promise<Image> {
   return { mime: 'image/webp', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
-export async function putCampaignAsset(db: Db, campaignId: number, img: Image): Promise<number> {
-  const r = await db.query<{ asset_id: number }>('SELECT asset_id FROM gw.campaign_asset_put($1, $2, $3, $4)', [campaignId, img.mime, img.bytes, img.sha256]);
+export async function putCampaignAsset(db: Db, campaignId: number, img: Image, kind: 'token' | 'map' = 'token'): Promise<number> {
+  const r = await db.query<{ asset_id: number }>('SELECT asset_id FROM gw.campaign_asset_put($1, $2, $3, $4, $5)', [
+    campaignId,
+    kind,
+    img.mime,
+    img.bytes,
+    img.sha256,
+  ]);
   return r.rows[0]!.asset_id;
+}
+
+/** A campaign's pictures, newest first: c<n>, what each is for, when it came. */
+export async function campaignAssets(db: Db, campaignId: number): Promise<{ art: string; kind: 'token' | 'map'; created: string }[]> {
+  const r = await db.query<{ asset_id: number; kind: 'token' | 'map'; created: Date }>(
+    'SELECT asset_id, kind, created FROM gw.campaign_asset WHERE campaign_id = $1 ORDER BY asset_id DESC',
+    [campaignId],
+  );
+  return r.rows.map((a) => ({ art: `c${a.asset_id}`, kind: a.kind, created: a.created.toISOString() }));
 }
 
 export async function campaignAsset(db: Db, campaignId: number, assetId: number): Promise<Image | null> {

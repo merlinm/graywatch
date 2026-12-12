@@ -6,7 +6,8 @@
 
 import { useMemo, useState } from 'react';
 import { nameOf } from '../home/Home';
-import { searchLibrary, type LibraryEntry } from '../library';
+import { ANY, artFor, LIBRARY, searchLibrary, type LibraryEntry, type LibraryQuery } from '../library';
+import { LibraryFilters } from '../tokens/LibraryFilters';
 import { artUrl } from '../art';
 import type { CampaignView } from '../api';
 import { SubTabs } from '../character/EditorParts';
@@ -27,7 +28,10 @@ export function Tokens({
   sceneKey,
   campaignId,
   mapName,
+  monsterArt,
 }: {
+  /** The campaign's own pictures for library monsters. */
+  monsterArt: Record<string, string>;
   /** Tokens dropped now are placed hidden. */
   hidden: boolean;
   onHidden(on: boolean): void;
@@ -56,7 +60,7 @@ export function Tokens({
       {part === 'players' ? (
         <PlayerList players={players} sceneKey={sceneKey} campaignId={campaignId} mapName={mapName} onDrag={onDrag} />
       ) : (
-        <NpcList hidden={hidden} onHidden={onHidden} onDrag={onDrag} />
+        <NpcList hidden={hidden} onHidden={onHidden} onDrag={onDrag} monsterArt={monsterArt} campaignId={campaignId} />
       )}
     </div>
   );
@@ -127,25 +131,35 @@ function PlayerList({
   );
 }
 
-/** Everything else: the library's creatures, searched by name. */
-function NpcList({ hidden, onHidden, onDrag }: { hidden: boolean; onHidden(on: boolean): void; onDrag(e: LibraryEntry | null): void }) {
-  const [q, setQ] = useState('');
-  const found = useMemo(() => searchLibrary(q), [q]);
+/** Everything else: the library's creatures, searched and filtered; the full library has its own page. */
+function NpcList({
+  hidden,
+  onHidden,
+  onDrag,
+  monsterArt,
+  campaignId,
+}: {
+  hidden: boolean;
+  onHidden(on: boolean): void;
+  onDrag(e: LibraryEntry | null): void;
+  monsterArt: Record<string, string>;
+  campaignId: number;
+}) {
+  const [query, setQuery] = useState<LibraryQuery>(ANY);
+  const found = useMemo(() => searchLibrary(query), [query]);
   return (
     <>
-      <input
-        className="token-search"
-        type="search"
-        placeholder="Search tokens…"
-        aria-label="Search tokens"
-        value={q}
-        onChange={(e) => setQ(e.currentTarget.value)}
-      />
+      <LibraryFilters query={query} onQuery={setQuery} compact />
       <div className="token-bar">
         <label>
           <input type="checkbox" checked={hidden} onChange={(e) => onHidden(e.currentTarget.checked)} /> place hidden
         </label>
-        <span className="muted">Drag a token onto the map.</span>
+        <span className="muted">
+          {found.length === LIBRARY.length ? `${found.length}` : `${found.length} of ${LIBRARY.length}`} ·{' '}
+          <a href={`#/campaign/${campaignId}/tokens`} target="_blank" rel="noreferrer" title="Browse the whole library and manage pictures, in a new tab">
+            Token library ↗
+          </a>
+        </span>
       </div>
       {!found.length && <p className="muted">No match.</p>}
       <ul className="rows">
@@ -162,8 +176,8 @@ function NpcList({ hidden, onHidden, onDrag }: { hidden: boolean; onHidden(on: b
             }}
             onDragEnd={() => onDrag(null)}
           >
-            {t.art ? (
-              <img className="token-thumb" src={`/art/${t.art.slice(8)}`} alt="" draggable={false} />
+            {artFor(t, monsterArt) ? (
+              <img className="token-thumb" src={artUrl(artFor(t, monsterArt)!, campaignId)} alt="" draggable={false} loading="lazy" />
             ) : (
               <span className="token-thumb plain">{t.name.slice(0, 2)}</span>
             )}

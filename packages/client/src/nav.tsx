@@ -13,8 +13,11 @@ export interface Crumb {
 
 /** Where a page sits, from its route and what the signed-in account knows the names of. */
 export function crumbsFor(hash: string, me: Me): Crumb[] {
-  const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
-  if (campaign) return [{ label: me.campaigns.find((c) => c.campaignId === Number(campaign[1]))?.name ?? 'Campaign' }];
+  const campaign = /^#\/campaign\/(\d+)(\/tokens)?$/.exec(hash);
+  if (campaign) {
+    const name = me.campaigns.find((c) => c.campaignId === Number(campaign[1]))?.name ?? 'Campaign';
+    return campaign[2] ? [{ label: name, href: `#/campaign/${campaign[1]}` }, { label: 'Token library' }] : [{ label: name }];
+  }
   const character = /^#\/character\/(\d+)(\/sheet)?$/.exec(hash);
   if (character) {
     const name = me.characters.find((c) => c.characterId === Number(character[1]))?.name || 'Character';

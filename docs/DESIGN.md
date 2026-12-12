@@ -562,7 +562,8 @@ with a letter, so they can never collide with a character's.
 | `account`, `session` | who signs in; a session is one signed-in client, numbering its intents |
 | `campaign`, `campaign_member` | who plays where; role is `gm` or `player`; house rules in `settings`; the campaign `clock` |
 | `content` | rules content as JSONB, keyed by name (`srd51:monster:goblin`), with `source` and `license`; homebrew later |
-| `campaign_asset` | pictures used on the campaign's maps, deleted with the campaign |
+| `campaign_asset` | the campaign's pictures, `kind` `token` or `map`, deleted with the campaign |
+| `campaign_monster_art` | the GM's own picture for a library monster in this campaign (`source_ref` → `art`) |
 | `map`, `scene_setup` | the GM's library, under the account: maps (`terrain`, one code per 1 ft cell) and prepared scenes (monster placements and start points, in feet) |
 | `map_version` | immutable copies of a map's terrain, one per opened scene |
 | `adventure` | a campaign's ordered adventures |
@@ -727,7 +728,15 @@ Settled with the project owner (2026-12-11); colours come later.
 - **The token library is the code.** It is the SRD monsters, compiled in
   from the engine's content, plus whatever tokens and art are added to
   `client/src/library.ts` and `client/public/art` (openly licensed only).
-  Nobody edits it from the app: the GM's "Tokens" tab only searches it.
+  Nobody edits its stat blocks from the app.
+- **The token library page** (`#/campaign/N/tokens`, GM only) is where the
+  GM browses it: search by name or kind, filter by kind, size and
+  challenge, sort, and open a monster's stat block. There the GM can give a
+  monster a picture for this campaign (one uploaded, or back to the
+  built-in one); new tokens of that monster take it. Its "Pictures" tab
+  uploads token pictures (several at once, or dropped on the page) and
+  lists the map pictures. The scene's "Tokens" tab keeps a compact search
+  and filters for placing, and links to the page.
 - **Placing is dragging.** The GM drags a token from the tab onto the map
   (a see-through one shows where it lands); "place hidden" makes drops
   hidden. A token is placed with its whole stat block, so later library

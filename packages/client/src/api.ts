@@ -115,6 +115,8 @@ export interface CampaignView {
   currentSceneId: number | null;
   /** Every map for the GM; for a player, only the current one. */
   scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
+  /** The campaign's own pictures for library monsters, by content id: c<n> or builtin/<file>. */
+  monsterArt: Record<string, string>;
 }
 
 export interface CharacterView {

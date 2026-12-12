@@ -18,7 +18,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { MAP_LIMITS, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
+import { MAP_LIMITS, MONSTERS, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
@@ -39,6 +39,7 @@ import {
 } from './store';
 import {
   campaignAsset,
+  campaignAssets,
   characterAsset,
   characterPictureRole,
   ImageError,
@@ -339,8 +340,27 @@ export function createGateway(opts: GatewayOptions): Gateway {
         /* POST .../assets: a token picture (256 px square); POST .../assets/map: a map picture (its own shape). */
         if (method === 'POST' && (path.length === 3 || (path.length === 4 && path[3] === 'map'))) {
           if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds pictures');
-          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req, path.length === 4 ? 'map' : 'token'))}` });
+          const kind = path.length === 4 ? 'map' : 'token';
+          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req, kind), kind)}` });
         }
+        /* GET .../assets: the list, for the token library page. */
+        if (method === 'GET' && path.length === 3) return send(res, 200, { pictures: await campaignAssets(pool, campaignId) });
+      }
+      /* The campaign's own picture for a library monster (the GM's), or back to the built-in one with art null. */
+      if (method === 'PUT' && path.length === 3 && path[2] === 'monster-art') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM sets pictures');
+        const body = await readJson(req);
+        const sourceRef = typeof body.sourceRef === 'string' ? body.sourceRef : '';
+        if (!MONSTERS.some((m) => m.id === sourceRef)) throw new HttpError(400, 'invalid', 'no such monster in the library');
+        const art = body.art ?? null;
+        if (art !== null) {
+          const own = typeof art === 'string' ? /^c([1-9]\d{0,9})$/.exec(art) : null;
+          const builtin = typeof art === 'string' && /^builtin\/[a-z0-9][\w.-]{0,80}$/.test(art);
+          if (!own && !builtin) throw new HttpError(400, 'invalid', 'art is c<number>, builtin/<file> or null');
+          if (own && !(await campaignAsset(pool, campaignId, Number(own[1])))) throw new HttpError(404, 'not_found', 'no such picture in this campaign');
+        }
+        await pool.query('SELECT gw.campaign_monster_art_set($1, $2, $3)', [campaignId, sourceRef, art]);
+        return send(res, 200, { sourceRef, art });
       }
       if (method === 'GET' && path.length === 2) {
         const v = await campaignView(pool, campaignId, accountId);

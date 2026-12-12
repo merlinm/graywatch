@@ -295,6 +295,8 @@ export interface CampaignView {
   currentSceneId: number | null;
   /** Every map for the GM; for a player, only the current one. */
   scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null; widthFt: number; heightFt: number }[];
+  /** The campaign's own pictures for library monsters, by content id (srd51:monster:goblin): c<n> or builtin/<file>. */
+  monsterArt: Record<string, string>;
 }
 
 export async function campaignView(db: Db, campaignId: number, accountId: number): Promise<CampaignView | null> {
@@ -347,7 +349,13 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
       [campaignId],
     )
   ).rows;
+  const monsterArt = Object.fromEntries(
+    (await db.query<{ source_ref: string; art: string }>('SELECT source_ref, art FROM gw.campaign_monster_art WHERE campaign_id = $1', [campaignId])).rows.map(
+      (r) => [r.source_ref, r.art],
+    ),
+  );
   return {
+    monsterArt,
     campaignId,
     name: c.name,
     role: c.role,

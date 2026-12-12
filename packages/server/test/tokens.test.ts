@@ -125,6 +125,29 @@ describe('token pictures', () => {
     expect([m2.width, m2.height]).toEqual([4096, 2048]);
   });
 
+  it('lists the campaign’s pictures by kind, and keeps the GM’s own picture for a library monster', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const token = ((await (await gm.raw('POST', '/api/campaigns/1/assets', await png('#a52'), 'image/png')).json()) as { art: string }).art;
+    const map = ((await (await gm.raw('POST', '/api/campaigns/1/assets/map', await png('#25a', 800, 500), 'image/png')).json()) as { art: string }).art;
+    const list = (await alice.call('GET', '/api/campaigns/1/assets')).body.pictures as { art: string; kind: string }[];
+    expect(list.find((p) => p.art === token)?.kind).toBe('token');
+    expect(list.find((p) => p.art === map)?.kind).toBe('map');
+
+    const set = (body: unknown, who = gm) => who.call('PUT', '/api/campaigns/1/monster-art', body);
+    expect((await set({ sourceRef: 'srd51:monster:goblin', art: token }, alice)).status).toBe(403);
+    expect((await set({ sourceRef: 'srd51:monster:nothing', art: token })).status).toBe(400);
+    expect((await set({ sourceRef: 'srd51:monster:goblin', art: 'http://x/y.png' })).status).toBe(400);
+    expect((await set({ sourceRef: 'srd51:monster:goblin', art: 'c999' })).status).toBe(404);
+    expect((await set({ sourceRef: 'srd51:monster:goblin', art: token })).status).toBe(200);
+    expect((await set({ sourceRef: 'srd51:monster:orc', art: 'builtin/ogre.svg' })).status).toBe(200);
+    expect((await alice.call('GET', '/api/campaigns/1')).body.monsterArt).toEqual({ 'srd51:monster:goblin': token, 'srd51:monster:orc': 'builtin/ogre.svg' });
+    expect((await set({ sourceRef: 'srd51:monster:orc', art: null })).status).toBe(200);
+    expect((await gm.call('GET', '/api/campaigns/1')).body.monsterArt).toEqual({ 'srd51:monster:goblin': token });
+  });
+
   it('drops a campaign’s pictures with the campaign', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

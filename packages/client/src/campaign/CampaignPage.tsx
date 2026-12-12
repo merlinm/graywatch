@@ -284,6 +284,11 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
       <div className="editor-head">
         <h1>{view.name}</h1>
         <span className="tag">{gm ? 'You are the GM' : 'Player'}</span>
+        {gm && (
+          <a className="button" href={`#/campaign/${view.campaignId}/tokens`}>
+            Token library
+          </a>
+        )}
       </div>
       {error && <p className="error">{error}</p>}
       <div className="home">

@@ -38,7 +38,7 @@ import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
 import { effectiveMode, loadMapView, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
-import { libraryEntry, type LibraryEntry } from '../library';
+import { artFor, libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
 import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
@@ -118,10 +118,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [campaignName, setCampaignName] = useState('Campaign');
   /* The campaign's characters, for the GM's Players list. */
   const [players, setPlayers] = useState<CampaignView['characters']>([]);
+  /* The campaign's own pictures for library monsters, used when the GM places one. */
+  const [monsterArt, setMonsterArt] = useState<Record<string, string>>({});
   const loadPlayers = useCallback(
     () =>
       api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
-        (c) => setPlayers(c.characters),
+        (c) => {
+          setPlayers(c.characters);
+          setMonsterArt(c.monsterArt ?? {});
+        },
         () => undefined,
       ),
     [campaignId],
@@ -135,6 +140,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         setMaps(c.scenes);
         setCampaignName(c.name);
         setPlayers(c.characters);
+        setMonsterArt(c.monsterArt ?? {});
         setPlayersAt(c.currentSceneId);
       },
       () => undefined,
@@ -398,7 +404,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       return;
     }
     const e = libraryEntry(key);
-    if (e) void place(e.stats, e.art, p, placeHidden);
+    if (e) void place(e.stats, artFor(e, monsterArt), p, placeHidden);
   };
   /* Picture for a token on the map: uploaded into the campaign, then set on it (or on all like it). */
   const setArt = async (id: string, alike: boolean) => {
@@ -466,7 +472,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   keys.current.remove = picked ? () => removeToken(picked.id) : null;
   keys.current.copy = picked?.kind === 'monster' ? () => copyToken(picked.id) : null;
   keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
-  const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: dragging.art } : null;
+  const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: artFor(dragging, monsterArt) } : null;
 
   /* Who an attack or a single-creature spell can be aimed at now. */
   const attackList = action?.kind === 'attack' && actor && world ? attackTargets(world, me_, board, actor, action.attackId) : [];
@@ -857,6 +863,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       hidden={placeHidden}
                       onHidden={setPlaceHidden}
                       onDrag={setDragging}
+                      monsterArt={monsterArt}
                       campaignId={campaignId}
                       sceneKey={`${campaignId}.${sceneId}`}
                       /* Who is here comes from the map itself; the campaign says where the rest are. */
