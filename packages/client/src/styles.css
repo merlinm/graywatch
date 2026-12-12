@@ -866,6 +866,7 @@ button.row:disabled {
 }
 .ctx-sub {
   position: absolute;
+  z-index: 3;
   left: 100%;
   top: -5px;
   min-width: 230px;
@@ -4768,4 +4769,32 @@ table.pointbuy .stepper button {
 }
 .picture-grid li {
   color: var(--on-leather);
+}
+
+/* Beside the pointer while a spell is aimed: targets still to pick. */
+.follower {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(28, 20, 14, 0.88);
+  color: #f6ecd8;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.follower small {
+  display: block;
+  opacity: 0.7;
+  font-size: 11px;
+}
+.ctx-option.has-sub .ctx-option-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ctx-option.open {
+  background: #efe7d6;
 }

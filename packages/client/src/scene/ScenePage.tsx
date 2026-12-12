@@ -23,6 +23,7 @@ import {
   type MonsterInit,
   type ResourceKey,
   type SceneIntent,
+  type SpellDef,
   type World,
 } from '@graywatch/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,7 +45,7 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
 import { Sheet } from './Sheet';
-import { attackOptions, attackTargets, dryRun, provocation, spellOptions, type Option } from './targeting';
+import { attackOptions, attackTargets, castMenu, dryRun, provocation, spellOptions, type Option } from './targeting';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
 const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: boolean }[] = [
@@ -365,21 +366,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       return;
     }
     if (action?.kind === 'cast' && castSpell && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')) {
-      const max = targetCount();
-      const has = action.targets.includes(id);
-      const targets =
-        castSpell.target.kind === 'darts'
-          ? action.targets.length < max
-            ? [...action.targets, id]
-            : action.targets
-          : has
-            ? action.targets.filter((t) => t !== id)
-            : action.targets.length < max
-              ? [...action.targets, id]
-              : action.targets;
-      setAction({ ...action, targets });
+      if (!spellList.some((t) => t.id === id)) return setError(`${board.creatures[id]?.name ?? 'That'} can't be a target of ${castSpell.name}`);
+      void addTarget(action, castSpell, id);
       return;
     }
+    /* An area aimed with the pointer over a token: it lands (or points) where the pointer is. */
+    if (action?.kind === 'cast' && castSpell) return onPoint(hover ?? board.creatures[id]!.pos);
     if (action) return;
     if (mine(id)) {
       setSelected(id);
@@ -389,6 +381,32 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         setLeftOpen(true);
       }
     } else setInspect(id);
+  };
+
+  /*
+   * One more target for a spell aimed at creatures: darts may hit the same
+   * one again; others toggle. With every target chosen, it is cast.
+   */
+  const addTarget = async (a: Extract<Action, { kind: 'cast' }>, sp: SpellDef, id: string) => {
+    const max = spellTargets(sp, a.slot);
+    const targets =
+      sp.target.kind === 'darts'
+        ? a.targets.length < max
+          ? [...a.targets, id]
+          : a.targets
+        : a.targets.includes(id)
+          ? a.targets.filter((t) => t !== id)
+          : a.targets.length < max
+            ? [...a.targets, id]
+            : a.targets;
+    setAction({ ...a, targets });
+    if (targets.length === max && actor && (await submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot, targets }))) setAction(null);
+  };
+  /** Could this creature be one of the spell's targets? (Counting is for later: only the target itself.) */
+  const targetOk = (who: Creature, sp: SpellDef, slot: number, id: string) => {
+    if (!world) return false;
+    const reason = dryRun(world, me_, { type: 'cast', casterId: who.id, spellId: sp.id, slot, targets: [id] });
+    return !reason || /takes( up to)? \d+ target|has \d+ darts/.test(reason);
   };
 
   const onPoint = async (p: Cell) => {
@@ -502,23 +520,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const who = actor;
     const t = menu.tokenId ? board.creatures[menu.tokenId] : null;
     const run = (intent: SceneIntent) => () => void submit(intent);
+    /* A spell picked from the cast menu: aim it, with the creature right-clicked as its first target if it can be one. */
     const castPick = (o: Option) => {
-      const i = o.intent as Extract<SceneIntent, { type: 'cast' }>;
-      const sp = spell(i.spellId);
-      /* Several creatures (Bless): start targeting with this one chosen. */
-      const slot = i.slot ?? defaultSlot(who?.spellcasting?.slots ?? [], sp?.level ?? 0);
-      if (sp?.target.kind === 'creatures' && spellTargets(sp, slot) > 1) setAction({ kind: 'cast', spellId: sp.id, slot, targets: i.targets ?? [] });
-      else submit(i);
-    };
-    const castHover = (o: Option | null) => {
-      const i = o?.intent as Extract<SceneIntent, { type: 'cast' }> | undefined;
+      const i = o.intent as Extract<SceneIntent, { type: 'cast' }> | undefined;
       const sp = i && spell(i.spellId);
-      if (!i || !sp || !who || (sp.target.kind !== 'sphere' && sp.target.kind !== 'cone')) return setMenuArea(null);
-      try {
-        setMenuArea(spellArea(board, sp, who, i.point ?? null, i.toward ?? null).cells);
-      } catch {
-        setMenuArea(null);
-      }
+      if (!i || !sp) return;
+      const a = { kind: 'cast' as const, spellId: sp.id, slot: i.slot ?? 0, targets: [] as string[] };
+      setAction(a);
+      if (t && who && (sp.target.kind === 'creatures' || sp.target.kind === 'darts') && targetOk(who, sp, a.slot, t.id)) void addTarget(a, sp, t.id);
     };
     /* The GM's roster controls: which encounter it is in, and in or out of the fight. */
     const encounterItems = (t: Creature): MenuItem[] => {
@@ -540,7 +549,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         opts.push({ label: 'New encounter with it', note: '', reason: dryRun(world, me_, intent), intent });
       }
       const out: MenuItem[] = [];
-      if (opts.length) out.push({ label: 'Encounters', sub: opts, pick: (o) => submit(o.intent) });
+      if (opts.length) out.push({ label: 'Encounters', sub: opts, pick: (o) => o.intent && submit(o.intent) });
       if (combat) {
         const intent: SceneIntent = { type: t.inCombat ? 'combat.leave' : 'combat.join', creatureId: t.id };
         out.push({ label: t.inCombat ? 'Take out of the fight' : 'Bring into the fight', reason: dryRun(world, me_, intent), run: run(intent) });
@@ -581,18 +590,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           label: 'Attack',
           sub: who ? attackOptions(world, me_, board, who, t) : [],
           reason: noActor ?? (who && !who.attacks.length ? 'No attacks' : null),
-          pick: (o) => submit(o.intent),
+          pick: (o) => o.intent && submit(o.intent),
         });
-        if (who?.spellcasting?.spells.length)
-          items.push({ label: 'Cast', sub: spellOptions(world, me_, who, { creature: t }), pick: castPick, hover: castHover });
+        if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
         const adj = who && moveNextTo(who, t);
         items.push({
           label: 'Move next to it',
           reason: noActor ?? (adj ? null : 'No way there within reach'),
           run: adj ? run({ type: 'move', creatureId: who!.id, path: adj }) : undefined,
         });
-      } else if (who?.spellcasting?.spells.length)
-        items.push({ label: 'Cast on yourself', sub: spellOptions(world, me_, who, { creature: t }), pick: castPick, hover: castHover });
+      } else if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
       if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
       else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
       if (gm && t.kind === 'monster')
@@ -620,8 +627,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         run: plan ? run({ type: 'move', creatureId: who!.id, path: plan.path }) : undefined,
       },
     ];
-    const areas = who && world ? spellOptions(world, me_, who, { point: menu.p }) : [];
-    if (areas.length) items.push({ label: 'Cast here', sub: areas, pick: castPick, hover: castHover });
+    if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
     if (gm && clip) items.push({ label: `Paste ${clip.name}`, note: clip.hidden ? 'hidden · Ctrl+V' : 'Ctrl+V', run: () => paste(menu.p) });
     items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
     return { title: 'Here', subtitle: who ? `${Math.round(Math.hypot(who.pos.x - menu.p.x, who.pos.y - menu.p.y))} ft from ${who.name}` : undefined, items };
@@ -653,6 +659,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points.`;
     if (!spellList.length) return `${castSpell.name}: nobody in range.`;
     return `${castSpell.name}: pick ${targetCount() > 1 ? `up to ${targetCount()} targets` : 'a target'}.`;
+  })();
+  /* Beside the pointer while a spell is aimed: how many targets are still to pick. */
+  const follower = (() => {
+    if (action?.kind !== 'cast' || !castSpell) return null;
+    const t = castSpell.target;
+    if (t.kind !== 'darts' && t.kind !== 'creatures') return `${castSpell.name}: click to cast`;
+    const left = targetCount() - action.targets.length;
+    const word = t.kind === 'darts' ? 'dart' : 'target';
+    return `${castSpell.name}: ${left} ${word}${left === 1 ? '' : 's'} left`;
   })();
   const slotsLeft = (l: number) => (actor?.spellcasting?.slots[l] ?? 0) - (actor?.slotsUsed[l] ?? 0);
   const inspected = inspect ? board.creatures[inspect] : null;
@@ -1043,9 +1058,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onDrop={(id, path) => submit({ type: 'move', creatureId: id, path })}
             onMark={(p) => feed.current?.mark(p)}
             onMenu={(p, tokenId, at) => {
-              setAction(null);
+              /* Right click while aiming cancels the action; otherwise it opens the menu. */
+              if (action) return setAction(null);
               setMenu({ ...at, p, tokenId });
             }}
+            follower={follower}
           />
 
           {<MapView map={board.map} heights={scene.heights ?? null} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
@@ -1209,7 +1226,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </button>
               ) : (
                 <button className="link" onClick={() => setAction(null)}>
-                  cancel (Esc)
+                  cancel (Esc or right-click)
                 </button>
               )}
             </div>

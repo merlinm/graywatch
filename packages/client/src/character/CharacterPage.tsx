@@ -479,7 +479,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
       </div>
     ) : null;
 
-  const [tab, setTab] = useState(s.levelsGranted > 0 ? 'level' : 'story');
+  const [tab, setTab] = useState('level');
   const crumbs: Crumb[] = [
     { id: 'level', label: `Levels · ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
     { id: 'abilities', label: 'Abilities', left: adjustEdited ? 1 : null },

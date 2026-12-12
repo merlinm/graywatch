@@ -111,6 +111,8 @@ export interface BoardProps {
   paintFt: 1 | 5;
   /** The height tool let go: paint from one corner to the other. */
   onPaintHeight?(from: Cell, to: Cell): void;
+  /** A line beside the pointer while aiming (targets left to pick); null for none. */
+  follower?: string | null;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
 }
@@ -218,6 +220,8 @@ export function Board(props: BoardProps) {
   const gridCanvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
+  /* The pointer within the viewport, for the follower. */
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
@@ -422,6 +426,10 @@ export function Board(props: BoardProps) {
     const g = gesture.current;
     const p = feet(e);
     props.onHover(p);
+    if (props.follower) {
+      const r = viewport.current!.getBoundingClientRect();
+      setPointer({ x: e.clientX - r.left, y: e.clientY - r.top });
+    }
     if (!g) return;
     if (g.kind === 'pan') setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
     else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
@@ -558,7 +566,10 @@ export function Board(props: BoardProps) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerLeave={() => props.onHover(null)}
+      onPointerLeave={() => {
+        props.onHover(null);
+        setPointer(null);
+      }}
       onAuxClick={(e) => e.preventDefault()}
       onDragOver={(e) => {
         if (!props.onDropToken || !props.dropType || !e.dataTransfer.types.includes(props.dropType)) return;
@@ -735,6 +746,12 @@ export function Board(props: BoardProps) {
           Fit
         </button>
       </div>
+      {props.follower && pointer && (
+        <div className="follower" role="status" style={{ left: pointer.x + 16, top: pointer.y + 18 }}>
+          {props.follower}
+          <small>right-click to cancel</small>
+        </div>
+      )}
     </div>
   );
 }

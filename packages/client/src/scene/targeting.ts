@@ -27,7 +27,10 @@ export interface Option {
   note: string;
   /** Why it cannot be done now; null when it can. */
   reason: string | null;
-  intent: SceneIntent;
+  /** What picking it does; none for a row that only opens `sub`. */
+  intent?: SceneIntent;
+  /** A further menu (the spells of one slot level). */
+  sub?: Option[];
 }
 
 /** Runs an intent without keeping anything: null if allowed, else the reason. */
@@ -105,6 +108,66 @@ export function spellOptions(world: World, actor: Actor, who: Creature, at: { cr
   }
   return out;
 }
+
+/*
+ * Errors about the caster (turn, action, slot, mode), as against the target:
+ * those are what keeps a spell from the cast menu. The target is chosen after.
+ */
+const CASTER_CODES = new Set([
+  'unknown_spell',
+  'not_your_turn',
+  'wrong_mode',
+  'reaction_pending',
+  'forbidden',
+  'incapacitated',
+  'no_action',
+  'no_slot',
+  'locked',
+]);
+
+/** Why `who` cannot cast the spell with a slot of this level now, whatever it is aimed at; null if it can. */
+export function castReady(world: World, actor: Actor, who: Creature, s: SpellDef, slot: number): string | null {
+  const t = s.target;
+  const aim = t.kind === 'sphere' ? { point: who.pos } : t.kind === 'cone' ? { toward: { x: who.pos.x + 5, y: who.pos.y } } : { targets: [] as string[] };
+  const r = decideScene(world, { type: 'cast', casterId: who.id, spellId: s.id, slot, ...aim }, { actor, rng: seededRng(1), now: Date.now() });
+  return r.ok || !CASTER_CODES.has(r.error.code) ? null : r.error.message;
+}
+
+/**
+ * The cast menu: one row per slot level `who` has (and Cantrips), each
+ * opening the spells that level can cast, lower-level ones upcast with it.
+ * Picking a spell starts aiming it; nothing is cast from the menu itself.
+ */
+export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
+  const sc = who.spellcasting;
+  if (!sc) return [];
+  const known = sc.spells.map((id) => spell(id)).filter((s): s is SpellDef => !!s);
+  const rows: Option[] = [];
+  const spellsAt = (level: number) =>
+    known
+      .filter((s) => (level === 0 ? s.level === 0 : s.level > 0 && s.level <= level))
+      .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
+      .map((s): Option => ({
+        label: s.name,
+        note: [level > 0 && s.level < level ? `level ${s.level}, upcast` : '', rangeText(s), areaText(s)].filter(Boolean).join(' · '),
+        reason: castReady(world, actor, who, s, level),
+        intent: { type: 'cast', casterId: who.id, spellId: s.id, slot: level },
+      }));
+  const cantrips = spellsAt(0);
+  if (cantrips.length) rows.push({ label: 'Cantrips', note: 'no slot', reason: null, sub: cantrips });
+  for (let l = 1; l < sc.slots.length; l++) {
+    const max = sc.slots[l] ?? 0;
+    if (!max) continue;
+    const sub = spellsAt(l);
+    if (!sub.length) continue;
+    const left = max - (who.slotsUsed[l] ?? 0);
+    rows.push({ label: `Level ${l}`, note: `${left} of ${max} slots left`, reason: left > 0 ? null : `no level ${l} slots left`, sub });
+  }
+  return rows;
+}
+
+const areaText = (s: SpellDef) =>
+  s.target.kind === 'sphere' ? `${s.target.radiusFt} ft radius` : s.target.kind === 'cone' ? `${s.target.lengthFt} ft cone` : '';
 
 /** Where a move first leaves an enemy's reach, and who would get an opportunity attack. */
 export function provocation(board: Board, who: Creature, path: Cell[], inFight: boolean): { at: Cell; by: string[] } | null {

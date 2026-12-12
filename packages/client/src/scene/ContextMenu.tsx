@@ -4,7 +4,7 @@
  * Long submenus scroll and get a filter box.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Option } from './targeting';
 
 export interface MenuItem {
@@ -38,7 +38,6 @@ export function ContextMenu({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [filter, setFilter] = useState('');
   const [place, setPlace] = useState({ x, y, flip: false });
 
   /* Keep it on screen: inside the map area, and open submenus to the left near the right edge. */
@@ -49,6 +48,8 @@ export function ContextMenu({
     const r = el.getBoundingClientRect();
     setPlace({ x: Math.min(x, area.width - r.width - 8), y: Math.min(y, area.height - r.height - 8), flip: x + r.width + 300 > area.width });
   }, [x, y]);
+
+  const area = () => box.current?.offsetParent?.getBoundingClientRect();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -69,7 +70,6 @@ export function ContextMenu({
       </div>
       {items.map((it, i) => {
         const disabled = !!it.reason || (!!it.sub && it.sub.length === 0);
-        const shown = it.sub?.filter((o) => !filter || o.label.toLowerCase().includes(filter.toLowerCase())) ?? [];
         return (
           <div key={it.label} className="ctx-item-wrap" onMouseEnter={() => (it.sub ? setOpen(i) : setOpen(null))}>
             <button
@@ -92,41 +92,107 @@ export function ContextMenu({
             </button>
             {it.reason && <div className="ctx-reason">{it.reason}</div>}
             {it.sub && open === i && it.sub.length > 0 && (
-              <div className={`ctx-sub ${place.flip ? 'flip' : ''}`} role="menu" aria-label={it.label} onMouseLeave={() => it.hover?.(null)}>
-                {it.sub.length > 8 && (
-                  <input
-                    className="ctx-filter"
-                    aria-label={`Filter ${it.label.toLowerCase()}`}
-                    placeholder="Filter…"
-                    value={filter}
-                    autoFocus
-                    onChange={(e) => setFilter(e.target.value)}
-                  />
-                )}
-                <div className="ctx-sub-list">
-                  {shown.map((o, k) => (
-                    <button
-                      key={`${o.label}-${k}`}
-                      role="menuitem"
-                      className="ctx-option"
-                      disabled={!!o.reason}
-                      onMouseEnter={() => it.hover?.(o.reason ? null : o)}
-                      onClick={() => {
-                        it.pick?.(o);
-                        onClose();
-                      }}
-                    >
-                      <span className="ctx-option-label">{o.label}</span>
-                      <small>{o.reason ?? o.note}</small>
-                    </button>
-                  ))}
-                  {!shown.length && <div className="ctx-reason">Nothing matches.</div>}
-                </div>
-              </div>
+              <SubMenu label={it.label} options={it.sub} flip={place.flip} area={area} pick={it.pick} hover={it.hover} onClose={onClose} />
             )}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * A submenu of options. An option with its own `sub` (a slot level's
+ * spells) opens a further column beside this one, level with its top.
+ */
+function SubMenu({
+  label,
+  options,
+  flip,
+  area,
+  pick,
+  hover,
+  onClose,
+}: {
+  label: string;
+  options: Option[];
+  flip: boolean;
+  /** The map area the menu must stay inside. */
+  area(): DOMRect | undefined;
+  pick?: (o: Option) => void;
+  hover?: (o: Option | null) => void;
+  onClose(): void;
+}) {
+  const [filter, setFilter] = useState('');
+  const [open, setOpen] = useState<number | null>(null);
+  const el = useRef<HTMLDivElement>(null);
+  /* Which side it opens on, and how far it slides to stay inside the map area when neither side has room (over the column before). */
+  const [fit, setFit] = useState<{ flip: boolean; dx: number; dy: number }>({ flip, dx: 0, dy: 0 });
+  useLayoutEffect(() => {
+    const box = el.current;
+    const a = area();
+    const parent = box?.parentElement?.getBoundingClientRect();
+    if (!box || !a || !parent) return;
+    const r = box.getBoundingClientRect();
+    const right = a.right - parent.right;
+    const left = parent.left - a.left;
+    const side = r.width <= right ? false : r.width <= left ? true : left > right;
+    const x = side ? parent.left - r.width : parent.right;
+    const dx = Math.min(0, a.right - 4 - (x + r.width)) + Math.max(0, a.left + 4 - x);
+    const dy = Math.min(0, a.bottom - 4 - r.bottom);
+    setFit({ flip: side, dx, dy });
+  }, [options]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = options.filter((o) => !filter || o.label.toLowerCase().includes(filter.toLowerCase()));
+  const nested = open !== null ? shown[open] : undefined;
+  return (
+    <div
+      ref={el}
+      className={`ctx-sub ${fit.flip ? 'flip' : ''}`}
+      style={fit.dx || fit.dy ? { transform: `translate(${fit.dx}px, ${fit.dy}px)`, zIndex: 2 } : undefined}
+      role="menu"
+      aria-label={label}
+      onMouseLeave={() => hover?.(null)}
+    >
+      {options.length > 8 && (
+        <input
+          className="ctx-filter"
+          aria-label={`Filter ${label.toLowerCase()}`}
+          placeholder="Filter…"
+          value={filter}
+          autoFocus
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      )}
+      <div className="ctx-sub-list">
+        {shown.map((o, k) => (
+          <button
+            key={`${o.label}-${k}`}
+            role="menuitem"
+            aria-haspopup={o.sub ? 'menu' : undefined}
+            aria-expanded={o.sub ? open === k : undefined}
+            className={`ctx-option ${o.sub ? 'has-sub' : ''} ${open === k ? 'open' : ''}`}
+            disabled={!!o.reason}
+            title={o.reason ?? undefined}
+            onMouseEnter={() => {
+              setOpen(o.sub && !o.reason ? k : null);
+              hover?.(o.reason || o.sub ? null : o);
+            }}
+            onClick={() => {
+              if (o.sub) return setOpen(open === k ? null : k);
+              pick?.(o);
+              onClose();
+            }}
+          >
+            <span className="ctx-option-label">
+              {o.label}
+              {o.sub && <span className="caret">›</span>}
+            </span>
+            <small>{o.reason ?? o.note}</small>
+          </button>
+        ))}
+        {!shown.length && <div className="ctx-reason">Nothing matches.</div>}
+      </div>
+      {nested?.sub && <SubMenu key={open} label={nested.label} options={nested.sub} flip={fit.flip} area={area} pick={pick} hover={hover} onClose={onClose} />}
     </div>
   );
 }
