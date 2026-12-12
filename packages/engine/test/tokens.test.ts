@@ -1,8 +1,8 @@
 /* Tokens on the map: placing from a stat block, names numbered, pictures. */
 
 import { describe, expect, it } from 'vitest';
-import { monster, monsterInit, replayScene, type SceneLogEvent } from '../src';
-import { player, sq, Table } from './helpers';
+import { heightAt, laddersOf, monster, monsterInit, replayScene, type SceneLogEvent } from '../src';
+import { ev, player, sq, Table } from './helpers';
 
 const { id: _id, ...goblin } = monsterInit(monster('goblin')!, { id: 'x' });
 
@@ -62,5 +62,50 @@ describe('map picture', () => {
     expect(t.w.scene.background).toBeNull();
     const events = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+});
+
+describe('heights', () => {
+  it('make a ramp one square wide from high to low a ladder: double cost to climb, and no place to end a turn', () => {
+    const t = new Table();
+    const ana = player('ana');
+    t.hero('ana', 3, 1);
+    t.do({ type: 'scene.height', from: sq(5, 0), to: sq(9, 5), level: 'low' });
+    t.do({ type: 'scene.height', from: sq(4, 1), to: sq(4, 1), level: 'medium' });
+    expect([...laddersOf(t.w.map!, t.w.scene.heights)]).toEqual([1 * 10 + 4]);
+    t.start([10]);
+    /* 5 ft to the middle of the ladder square, 3 of them on it. */
+    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [{ x: 22, y: 7 }] }, [], ana), 'moved')).toMatchObject({ costFt: 8 });
+    expect(() => t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana)).toThrow(/on a ladder/);
+    expect(ev(t.do({ type: 'move', creatureId: 'ana', path: [sq(5, 1)] }, [], ana), 'moved')).toMatchObject({ costFt: 7 });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    /* Three squares wide, it is a ramp: ordinary ground. */
+    t.do({ type: 'scene.height', from: sq(4, 0), to: sq(4, 3), level: 'medium' });
+    expect(laddersOf(t.w.map!, t.w.scene.heights).size).toBe(0);
+  });
+
+  it('are painted by the GM on 5 ft squares; a map with none is flat', () => {
+    const t = new Table();
+    expect(heightAt(t.w.scene, { x: 7, y: 7 })).toBeNull();
+    expect(t.refuse({ type: 'scene.flatten' })).toBe('invalid');
+    expect(t.refuse({ type: 'scene.height', from: { x: 0, y: 0 }, to: { x: 9, y: 4 }, level: 'high' }, player('u-1'))).toBe('forbidden');
+    expect(t.refuse({ type: 'scene.height', from: { x: 0, y: 0 }, to: { x: 9, y: 4 }, level: 'deep' as never })).toBe('invalid');
+    /* Corners in either order; each covers the square it falls in. */
+    t.do({ type: 'scene.height', from: { x: 9, y: 4 }, to: { x: 0, y: 0 }, level: 'high' });
+    t.do({ type: 'scene.height', from: { x: 12, y: 12 }, to: { x: 12, y: 12 }, level: 'low' });
+    expect(heightAt(t.w.scene, { x: 2, y: 2 })).toBe('high');
+    expect(heightAt(t.w.scene, { x: 7, y: 3 })).toBe('high');
+    expect(heightAt(t.w.scene, { x: 12, y: 2 })).toBe('high'); /* unpainted squares are high */
+    expect(heightAt(t.w.scene, { x: 10, y: 14 })).toBe('low');
+    /* Past the edge counts as the edge square. */
+    expect(heightAt(t.w.scene, { x: -3, y: -3 })).toBe('high');
+    expect(
+      replayScene(
+        'sc-1',
+        t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent),
+      ),
+    ).toEqual(t.w.scene);
+    t.do({ type: 'scene.flatten' });
+    expect(heightAt(t.w.scene, { x: 2, y: 2 })).toBeNull();
   });
 });

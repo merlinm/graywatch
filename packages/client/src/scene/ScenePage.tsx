@@ -19,6 +19,7 @@ import {
   type Board as RulesBoard,
   type Cell,
   type Creature,
+  type Height,
   type MonsterInit,
   type ResourceKey,
   type SceneIntent,
@@ -46,11 +47,17 @@ import { Sheet } from './Sheet';
 import { attackOptions, attackTargets, dryRun, provocation, spellOptions, type Option } from './targeting';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
-const TOOLS: { tool: Tool; label: string; key: string; icon: string }[] = [
+const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: boolean }[] = [
   { tool: 'inspect', label: 'Inspect', key: 'i', icon: 'M5 3l14 9-6 1-3 6z' },
   { tool: 'ping', label: 'Ping', key: 'p', icon: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z' },
   { tool: 'ruler', label: 'Ruler', key: 'r', icon: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2' },
   { tool: 'pan', label: 'Drag the map', key: 'h', icon: 'M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3' },
+  { tool: 'height', label: 'Paint heights', key: 'e', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
+];
+const LEVELS: { level: Height; label: string; note: string }[] = [
+  { level: 'high', label: 'High', note: 'full-size tokens' },
+  { level: 'medium', label: 'Ramp', note: 'between high and low; 5 ft wide: a ladder' },
+  { level: 'low', label: 'Low', note: 'smaller tokens' },
 ];
 
 const usePanel = (key: string) => {
@@ -85,6 +92,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The character whose hit points are being changed by hand, if any. */
   const [hpFor, setHpFor] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('inspect');
+  const [paintLevel, setPaintLevel] = useState<Height>('low');
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
@@ -242,7 +250,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         keys.current.remove?.();
         return;
       }
-      const t = TOOLS.find((x) => x.key === e.key.toLowerCase());
+      const t = TOOLS.find((x) => x.key === e.key.toLowerCase() && (!x.gmOnly || gmRef.current));
       if (t && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(t.tool);
     };
     addEventListener('keydown', onKey);
@@ -913,6 +921,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             ghost={ghost}
             background={scene.background && viewMode !== 'terrain' ? artUrl(scene.background, campaignId) : null}
             terrainOpacity={viewMode === 'picture' ? 0 : viewMode === 'terrain' ? 1 : mapView.opacity}
+            heights={scene.heights ?? null}
+            showHeights={tool === 'height' || viewMode !== 'picture'}
+            paintLevel={paintLevel}
+            onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
             onDropToken={gm ? dropToken : undefined}
             dropType={TOKEN_DRAG}
             artUrl={(a: string, id?: string) => artUrl(a, campaignId, id)}
@@ -925,10 +937,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             }}
           />
 
-          {<MapView map={view.map} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
+          {<MapView map={view.map} heights={scene.heights ?? null} prefs={mapView} hasPicture={!!scene.background} gm={gm} onPrefs={changeMapView} />}
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
-            {TOOLS.map((t) => (
+            {TOOLS.filter((t) => gm || !t.gmOnly).map((t) => (
               <button
                 key={t.tool}
                 className={tool === t.tool ? 'on' : ''}
@@ -943,6 +955,35 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               </button>
             ))}
           </div>
+
+          {/* The height tool's choices: what a drag paints, and making the map flat again. */}
+          {gm && tool === 'height' && (
+            <div className="height-palette" role="group" aria-label="Height to paint">
+              {LEVELS.map((l) => (
+                <button
+                  key={l.level}
+                  className={paintLevel === l.level ? 'on' : ''}
+                  aria-pressed={paintLevel === l.level}
+                  title={l.note}
+                  onClick={() => setPaintLevel(l.level)}
+                >
+                  <span className={`height-swatch ${l.level}`} aria-hidden="true" />
+                  {l.label}
+                </button>
+              ))}
+              <button
+                className="link"
+                disabled={!scene.heights}
+                title="Take every height away"
+                onClick={() => {
+                  if (confirm('Make the whole map flat again?')) void submit({ type: 'scene.flatten' });
+                }}
+              >
+                Flat map
+              </button>
+              <span className="muted">Drag over squares to paint them.</span>
+            </div>
+          )}
 
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (

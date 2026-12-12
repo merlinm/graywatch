@@ -1,6 +1,19 @@
 import { DiceError, keptRolls, rollD20, rollDice, type D20Roll } from './dice';
 import { SRD_CONTENT } from './character';
-import { checkPath, effectiveSpeed, fits, isAlive, isIncapacitated, movementBudget, occupantsAt, validateMap, withinFt } from './grid';
+import {
+  checkPath,
+  effectiveSpeed,
+  fits,
+  HEIGHT_SQUARE,
+  heightGrid,
+  isAlive,
+  isIncapacitated,
+  movementBudget,
+  occupantsAt,
+  onLadder,
+  validateMap,
+  withinFt,
+} from './grid';
 import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
 import {
@@ -1294,6 +1307,23 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'scene.locked', locked: i.locked });
   },
 
+  'scene.height'(c, i) {
+    gmOnly(c);
+    if (!isCell(i.from) || !isCell(i.to)) fail('invalid', 'from and to need integer x and y');
+    if (!['low', 'medium', 'high'].includes(i.level)) fail('invalid', 'level is low, medium or high');
+    const { cols, rows } = heightGrid(c.w.scene.map);
+    const sq = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v / HEIGHT_SQUARE)));
+    const [x0, x1] = [sq(i.from.x, cols), sq(i.to.x, cols)].sort((a, b) => a - b) as [number, number];
+    const [y0, y1] = [sq(i.from.y, rows), sq(i.to.y, rows)].sort((a, b) => a - b) as [number, number];
+    scene(c, { type: 'scene.heightPainted', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, level: i.level });
+  },
+
+  'scene.flatten'(c) {
+    gmOnly(c);
+    if (!c.w.scene.heights) fail('invalid', 'the map is already flat');
+    scene(c, { type: 'scene.flattened' });
+  },
+
   'scene.background'(c, i) {
     gmOnly(c);
     const art = artRef(i.art);
@@ -1588,6 +1618,8 @@ const HANDLERS: Handlers = {
 
   'turn.end'(c, i) {
     const who = acting(c, i.creatureId);
+    /* Nobody waits out a turn halfway up a ladder; the GM may end one there all the same. */
+    if (c.actor.role !== 'gm' && onLadder(board(c), who.pos)) fail('invalid', `${who.name} is on a ladder: climb to high or low ground before ending the turn`);
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...who.effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });

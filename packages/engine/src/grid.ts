@@ -1,4 +1,4 @@
-import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap, type Side } from './types';
+import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap, type Height, type Side } from './types';
 
 /*
  * Geometry. The map is a grid of 1 ft cells; cell (x, y) covers the square
@@ -31,6 +31,95 @@ export const TERRAIN: Record<string, TerrainInfo> = {
   o: { name: 'obstacle', walkable: false, difficult: false, blocksSight: false },
   '^': { name: 'hazard', walkable: true, difficult: false, blocksSight: false },
 };
+
+/* ------------------------------------------------------------ heights */
+
+/** The size of the squares heights are painted on, in feet. */
+export const HEIGHT_SQUARE = 5;
+export const HEIGHT_CODE: Record<Height, string> = { low: '0', medium: '1', high: '2' };
+const HEIGHT_OF: Record<string, Height> = { '0': 'low', '1': 'medium', '2': 'high' };
+/** How big a token is drawn on each height, against its full size: lower ground is further from the eye. */
+export const HEIGHT_SCALE: Record<Height, number> = { high: 1, medium: 0.9, low: 0.8 };
+
+/** Squares across and down the map's height grid. */
+export function heightGrid(map: { width: number; height: number }): { cols: number; rows: number } {
+  return { cols: Math.ceil(map.width / HEIGHT_SQUARE), rows: Math.ceil(map.height / HEIGHT_SQUARE) };
+}
+
+/** The height of the square a point (in feet) is in; null on a flat map. Unpainted squares of a map with heights are medium. */
+export function heightAt(scene: { map: { width: number; height: number }; heights?: string | null }, p: Cell): Height | null {
+  if (!scene.heights) return null;
+  const { cols, rows } = heightGrid(scene.map);
+  const x = Math.min(cols - 1, Math.max(0, Math.floor(p.x / HEIGHT_SQUARE)));
+  const y = Math.min(rows - 1, Math.max(0, Math.floor(p.y / HEIGHT_SQUARE)));
+  return HEIGHT_OF[scene.heights[y * cols + x]!] ?? 'high';
+}
+
+/** The index of the height square a point (in feet) is in. */
+export function heightSquare(map: { width: number; height: number }, p: Cell): number {
+  const { cols, rows } = heightGrid(map);
+  return Math.min(rows - 1, Math.max(0, Math.floor(p.y / HEIGHT_SQUARE))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(p.x / HEIGHT_SQUARE)));
+}
+
+let ladderMemo: { key: string; w: number; h: number; set: ReadonlySet<number> } | null = null;
+
+/**
+ * Ladders: the squares of every ramp (a run of medium squares, joined side
+ * to side) that touches both high and low ground and is one square (5 ft)
+ * wide across the way from high to low. Wider ramps, and medium ground
+ * that does not join high to low, are ordinary ground.
+ */
+export function laddersOf(map: { width: number; height: number }, heights: string | null | undefined): ReadonlySet<number> {
+  if (!heights) return new Set();
+  if (ladderMemo && ladderMemo.key === heights && ladderMemo.w === map.width && ladderMemo.h === map.height) return ladderMemo.set;
+  const { cols, rows } = heightGrid(map);
+  const med = HEIGHT_CODE.medium;
+  const seen = new Uint8Array(cols * rows);
+  const out = new Set<number>();
+  for (let start = 0; start < cols * rows; start++) {
+    if (seen[start] || heights[start] !== med) continue;
+    /* One ramp: its squares, and the high and low squares beside it. */
+    const ramp: number[] = [];
+    const high: number[] = [];
+    const low: number[] = [];
+    const todo = [start];
+    seen[start] = 1;
+    while (todo.length) {
+      const i = todo.pop()!;
+      ramp.push(i);
+      const x = i % cols;
+      const y = (i - x) / cols;
+      for (const [nx, ny] of [
+        [x - 1, y],
+        [x + 1, y],
+        [x, y - 1],
+        [x, y + 1],
+      ] as const) {
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        const n = ny * cols + nx;
+        const code = heights[n];
+        if (code === med) {
+          if (!seen[n]) ((seen[n] = 1), todo.push(n));
+        } else (code === HEIGHT_CODE.high ? high : low).push(n);
+      }
+    }
+    if (!high.length || !low.length) continue;
+    /* The way from high to low: across rows (north–south) or across columns (east–west). */
+    const mean = (xs: number[], f: (i: number) => number) => xs.reduce((a, i) => a + f(i), 0) / xs.length;
+    const col = (i: number) => i % cols;
+    const row = (i: number) => Math.floor(i / cols);
+    const northSouth = Math.abs(mean(high, row) - mean(low, row)) >= Math.abs(mean(high, col) - mean(low, col));
+    const across = new Set(ramp.map(northSouth ? col : row));
+    if (across.size === 1) for (const i of ramp) out.add(i);
+  }
+  ladderMemo = { key: heights, w: map.width, h: map.height, set: out };
+  return out;
+}
+
+/** Is the point (in feet) on a ladder? */
+export function onLadder(board: Pick<Board, 'map' | 'heights'>, p: Cell): boolean {
+  return !!board.heights && laddersOf(board.map, board.heights).has(heightSquare(board.map, p));
+}
 
 /** Map size limits, in feet per side. Adjustable: nothing else depends on the number. */
 export const MAP_LIMITS = { maxFt: 400 };
@@ -178,6 +267,9 @@ export function samples(a: Cell, b: Cell): Cell[] {
   return out;
 }
 
+/** Extra cost per foot at a point: difficult terrain, and climbing a ladder (they stack). */
+const extraAt = (board: Board, p: Cell): number => (difficultAt(board.map, p) ? 1 : 0) + (onLadder(board, p) ? 1 : 0);
+
 /** Difficult terrain under the creature's centre (the four cells around the point). */
 function difficultAt(map: GridMap, p: Cell): boolean {
   for (const [x, y] of [
@@ -230,8 +322,8 @@ const isPoint = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x
 
 /**
  * Validates a path and prices it: the length of each straight segment, each
- * foot costing one more for difficult terrain and one more for crawling
- * (stacking). Throws RuleError. The total is rounded up to the foot.
+ * foot costing one more for difficult terrain, one more on a ladder and one
+ * more for crawling (stacking). Throws RuleError. The total is rounded up to the foot.
  */
 export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOptions = {}): PathCheck {
   if (!Array.isArray(path) || path.length === 0) throw new RuleError('invalid', 'path is empty');
@@ -263,13 +355,13 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
       const p = pts[k]!;
       const blocked = blockedAt(board, c, p);
       if (blocked) throw blocked;
-      mults += 1 + (difficultAt(board.map, p) ? 1 : 0) + crawl;
+      mults += 1 + extraAt(board, p) + crawl;
       const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);
       for (const id of leaves) provoked.add(id);
       if (leaves.length && !firstLeave) {
         const travelled = [...path.slice(0, w).map((q) => ({ x: q.x, y: q.y }))];
         if (k > 0) travelled.push({ x: prev.x, y: prev.y });
-        const partial = total + (segLen * (mults - (1 + (difficultAt(board.map, p) ? 1 : 0) + crawl))) / pts.length;
+        const partial = total + (segLen * (mults - (1 + extraAt(board, p) + crawl))) / pts.length;
         firstLeave = {
           leaves,
           travelled,
@@ -377,7 +469,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
         const nx = x + dx;
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !passable(nx, ny)) continue;
-        const step = (dx && dy ? Math.SQRT2 : 1) * (1 + (difficultAt(board.map, { x: nx, y: ny }) ? 1 : 0) + crawl);
+        const step = (dx && dy ? Math.SQRT2 : 1) * (1 + extraAt(board, { x: nx, y: ny }) + crawl);
         const nk = key(nx, ny);
         const nd = d + step;
         if (nd < (dist.get(nk) ?? Infinity)) {

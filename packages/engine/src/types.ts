@@ -407,6 +407,9 @@ export interface SceneSettings {
   saveRolls: 'auto' | 'player' | 'entered';
 }
 
+/** Ground height. Lower ground is drawn smaller, as seen from above. */
+export type Height = 'low' | 'medium' | 'high';
+
 export interface SceneState {
   id: string;
   campaignId: string | null;
@@ -417,6 +420,15 @@ export interface SceneState {
   locked: boolean;
   /** The picture under the map (`c<n>`, a campaign picture, or `builtin/<file>`), stretched over its whole extent. None: terrain only. */
   background?: string | null;
+  /**
+   * Ground height by 5 ft square, row-major over the map's squares (see
+   * heightAt): '0' low, '1' medium, '2' high. Missing or null: the map is
+   * flat and has no heights; squares the GM has not painted are high.
+   * Lower ground draws tokens smaller (as seen from above). Medium is a
+   * ramp between high and low: ordinary movement, except a ladder (see
+   * laddersOf), which costs double and is no place to end a turn.
+   */
+  heights?: string | null;
   mode: 'free' | 'combat';
   tokens: Record<string, Token>;
   /** Token ids in the order they were placed (deterministic iteration; JSONB reorders object keys). */
@@ -473,6 +485,8 @@ export interface Creature extends CreatureStats, Vitals {
 export interface Board {
   map: GridMap;
   creatures: Record<string, Creature>;
+  /** The scene's heights (SceneState.heights): ladders cost extra movement. Missing or null: flat. */
+  heights?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -507,6 +521,10 @@ export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string }
   | { type: 'scene.lock'; locked: boolean }
   | { type: 'scene.background'; art: string | null }
+  /** Paints the 5 ft squares from one corner to the other (in feet, either order) at one height. */
+  | { type: 'scene.height'; from: Cell; to: Cell; level: Height }
+  /** Takes every height away: the map is flat again. */
+  | { type: 'scene.flatten' }
   | { type: 'token.place'; pos: Cell; monster?: MonsterInit; characterId?: string; side?: Side; hidden?: boolean; joinCombat?: boolean; art?: string | null }
   | { type: 'token.art'; tokenId: string; art: string | null; alike?: boolean }
   | { type: 'token.remove'; tokenId: string }
@@ -658,6 +676,9 @@ export type SceneEvent =
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
+  /** Squares (not feet): x, y of the top-left one, and how many across and down. */
+  | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height }
+  | { type: 'scene.flattened' }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

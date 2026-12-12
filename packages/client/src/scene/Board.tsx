@@ -5,7 +5,19 @@
  * The wheel zooms and the middle button pans whatever the tool.
  */
 
-import type { Board as RulesBoard, Cell, Creature, GridMap } from '@graywatch/engine';
+import {
+  HEIGHT_CODE,
+  HEIGHT_SCALE,
+  HEIGHT_SQUARE,
+  heightAt,
+  heightGrid,
+  laddersOf,
+  type Board as RulesBoard,
+  type Cell,
+  type Creature,
+  type GridMap,
+  type Height,
+} from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { FLOAT_MS, type Fx } from './effects';
@@ -13,7 +25,8 @@ import { FLOAT_MS, type Fx } from './effects';
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
 
-export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan';
+/** 'height' (GM): drag over squares to paint them at the chosen height. */
+export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height';
 
 /** Terrain colours, shared with the map legend. */
 export const TERRAIN_COLORS: Record<string, string> = {
@@ -27,6 +40,9 @@ export const TERRAIN_COLORS: Record<string, string> = {
   '^': '#c46a5a',
 };
 const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#8a8a8a' };
+
+/** How each height is washed over the map, shared with the legend: the lower, the darker. */
+export const HEIGHT_COLORS: Record<Height, string> = { high: 'rgba(0, 0, 0, 0)', medium: 'rgba(20, 30, 70, 0.16)', low: 'rgba(20, 30, 70, 0.36)' };
 
 /** Players see a monster's health as a band, not a number. */
 export function hpBand(c: Creature): { label: string; frac: number } {
@@ -73,6 +89,14 @@ export interface BoardProps {
   /** A token dragged in from the token browser (GM), and the drag data type that marks one. */
   onDropToken?(key: string, p: Cell): void;
   dropType?: string;
+  /** The scene's heights by 5 ft square (SceneState.heights); null: a flat map. */
+  heights: string | null;
+  /** Show where the heights are (shading and edges). */
+  showHeights: boolean;
+  /** The height the height tool paints. */
+  paintLevel: Height;
+  /** The height tool let go: paint from one corner to the other. */
+  onPaintHeight?(from: Cell, to: Cell): void;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
 }
@@ -170,6 +194,7 @@ function Swords({ x, y }: { x: number; y: number }) {
 type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
+  | { kind: 'paint' }
   | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; plan: { path: Cell[]; warn: Cell | null } | null; to: Cell | null };
 
 export function Board(props: BoardProps) {
@@ -181,6 +206,11 @@ export function Board(props: BoardProps) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
+  const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
+  const heightCanvas = useRef<HTMLCanvasElement>(null);
+  /* Lower ground, smaller token: high is full size. A flat map draws every token full size. */
+  const scaleAt = (p: Cell) => HEIGHT_SCALE[heightAt({ map, heights: props.heights }, p) ?? 'high'];
+  const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const fitted = useRef(false);
@@ -204,6 +234,50 @@ export function Board(props: BoardProps) {
     for (let y = 0; y <= map.height; y += 5) (g.moveTo(0, y * PX + 0.5), g.lineTo(map.width * PX, y * PX + 0.5));
     g.stroke();
   }, [map]);
+
+  /* Heights: each square washed by its height, with a line where the height changes. */
+  useEffect(() => {
+    const g = heightCanvas.current?.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, map.width * PX, map.height * PX);
+    const hs = props.heights;
+    if (!hs || !props.showHeights) return;
+    const { cols, rows } = heightGrid(map);
+    const S = HEIGHT_SQUARE * PX;
+    const level = (code: string): Height => (code === HEIGHT_CODE.high ? 'high' : code === HEIGHT_CODE.low ? 'low' : 'medium');
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        g.fillStyle = HEIGHT_COLORS[level(hs[y * cols + x]!)];
+        g.fillRect(x * S, y * S, S, S);
+      }
+    g.strokeStyle = 'rgba(40, 25, 10, 0.85)';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        const here = hs[y * cols + x];
+        if (x + 1 < cols && hs[y * cols + x + 1] !== here) (g.moveTo((x + 1) * S, y * S), g.lineTo((x + 1) * S, (y + 1) * S));
+        if (y + 1 < rows && hs[(y + 1) * cols + x] !== here) (g.moveTo(x * S, (y + 1) * S), g.lineTo((x + 1) * S, (y + 1) * S));
+      }
+    g.stroke();
+    /* Ladders: rails and rungs, the rungs across the way up. */
+    g.strokeStyle = 'rgba(92, 58, 24, 0.95)';
+    g.lineWidth = 2;
+    for (const i of laddersOf(map, hs)) {
+      const x = i % cols;
+      const y = (i - x) / cols;
+      const side = (dx: number) => (x + dx >= 0 && x + dx < cols ? hs[y * cols + x + dx] : undefined);
+      const eastWest = side(-1) !== side(1) && side(-1) !== HEIGHT_CODE.medium && side(1) !== HEIGHT_CODE.medium;
+      g.save();
+      g.translate((x + 0.5) * S, (y + 0.5) * S);
+      if (eastWest) g.rotate(Math.PI / 2);
+      g.beginPath();
+      (g.moveTo(-S * 0.3, -S / 2), g.lineTo(-S * 0.3, S / 2), g.moveTo(S * 0.3, -S / 2), g.lineTo(S * 0.3, S / 2));
+      for (let k = 1; k < 5; k++) (g.moveTo(-S * 0.3, -S / 2 + (k * S) / 5), g.lineTo(S * 0.3, -S / 2 + (k * S) / 5));
+      g.stroke();
+      g.restore();
+    }
+  }, [map, props.heights, props.showHeights]);
 
   /* Fit the map to the viewport once; again on "fit". */
   const fit = () => {
@@ -249,6 +323,7 @@ export function Board(props: BoardProps) {
   }, []);
   useEffect(() => {
     if (props.tool !== 'ruler') setRuler(null);
+    if (props.tool !== 'height') setPaint(null);
   }, [props.tool]);
 
   /** The foot under the pointer. */
@@ -276,6 +351,12 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'ruler' };
       return;
     }
+    if (props.tool === 'height' && !props.aiming && props.onPaintHeight) {
+      const p = feet(e);
+      setPaint({ from: p, to: p });
+      gesture.current = { kind: 'paint' };
+      return;
+    }
     gesture.current = { kind: 'press', id: tokenAt(e.target), x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null };
   };
 
@@ -286,6 +367,7 @@ export function Board(props: BoardProps) {
     if (!g) return;
     if (g.kind === 'pan') setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
     else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
+    else if (g.kind === 'paint') setPaint((r) => r && { from: r.from, to: p });
     else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -298,6 +380,11 @@ export function Board(props: BoardProps) {
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
+    if (g?.kind === 'paint') {
+      if (paint) props.onPaintHeight?.(paint.from, feet(e));
+      setPaint(null);
+      return;
+    }
     if (!g || g.kind !== 'press') return;
     if (g.dragging) {
       setDrag(null);
@@ -325,7 +412,24 @@ export function Board(props: BoardProps) {
     const next = i >= 0 ? pts[i + 1] : undefined;
     return next ? { x: (c(warn.x) + c(next.x)) / 2, y: (c(warn.y) + c(next.y)) / 2 } : { x: c(warn.x), y: c(warn.y) };
   })();
-  const cursor = props.aiming ? 'crosshair' : props.tool === 'pan' ? 'grab' : props.tool === 'ruler' || props.tool === 'ping' ? 'crosshair' : 'default';
+  const cursor = props.aiming
+    ? 'crosshair'
+    : props.tool === 'pan'
+      ? 'grab'
+      : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height'
+        ? 'crosshair'
+        : 'default';
+  /* The squares the height tool would paint, in px. */
+  const paintRect =
+    paint &&
+    (() => {
+      const S = HEIGHT_SQUARE * PX;
+      const { cols, rows } = heightGrid(map);
+      const sq = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v / HEIGHT_SQUARE)));
+      const [x0, x1] = [sq(paint.from.x, cols), sq(paint.to.x, cols)].sort((a, b) => a - b) as [number, number];
+      const [y0, y1] = [sq(paint.from.y, rows), sq(paint.to.y, rows)].sort((a, b) => a - b) as [number, number];
+      return { x: x0 * S, y: y0 * S, w: (x1 - x0 + 1) * S, h: (y1 - y0 + 1) * S };
+    })();
   const dist = ruler ? Math.round(Math.hypot(ruler.to.x - ruler.from.x, ruler.to.y - ruler.from.y)) : 0;
   const now = Date.now();
 
@@ -363,8 +467,22 @@ export function Board(props: BoardProps) {
       <div className="zoomer" style={{ width: w, height: h, transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}>
         {props.background && <img className="map-picture" src={props.background} alt="" draggable={false} width={w} height={h} />}
         <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
+        <canvas ref={heightCanvas} width={w} height={h} />
         <canvas ref={gridCanvas} width={w} height={h} />
         <svg ref={svg} width={w} height={h} data-testid="board">
+          {paintRect && (
+            <rect
+              x={paintRect.x}
+              y={paintRect.y}
+              width={paintRect.w}
+              height={paintRect.h}
+              fill={props.paintLevel === 'high' ? 'rgba(255, 248, 225, 0.3)' : HEIGHT_COLORS[props.paintLevel]}
+              stroke="#c9a24a"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              pointerEvents="none"
+            />
+          )}
           {areaRects.map((r) => (
             <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
           ))}
@@ -383,7 +501,7 @@ export function Board(props: BoardProps) {
             </circle>
           )}
           {Object.values(board.creatures).map((cr) => {
-            const r = (cr.sizeFt / 2) * PX - 2;
+            const r = radius(cr);
             const cx = c(cr.pos.x);
             const cy = c(cr.pos.y);
             const exact = props.exactHp(cr);
@@ -409,7 +527,7 @@ export function Board(props: BoardProps) {
            * space of a token in the row below.
            */}
           {Object.values(board.creatures).map((cr) => {
-            const r = (cr.sizeFt / 2) * PX - 2;
+            const r = radius(cr);
             const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
             const x = c(cr.pos.x) - 0.75 * r;
             const y = c(cr.pos.y) + r + 8;
@@ -422,7 +540,7 @@ export function Board(props: BoardProps) {
           })}
           {/* Names above the tokens, small and whole, drawn after every token so none hides a neighbour's. */}
           {Object.values(board.creatures).map((cr) => {
-            const r = (cr.sizeFt / 2) * PX - 2;
+            const r = radius(cr);
             return (
               <text key={`name-${cr.id}`} className="token-name" x={c(cr.pos.x)} y={c(cr.pos.y) - r - 3} opacity={cr.hidden ? 0.6 : 1}>
                 {cr.name}
@@ -434,7 +552,7 @@ export function Board(props: BoardProps) {
             board.creatures[drag.id] &&
             (() => {
               const cr = board.creatures[drag.id]!;
-              const r = (cr.sizeFt / 2) * PX - 2;
+              const r = radius(cr, drag.to);
               return (
                 <g className="drag-ghost" opacity={0.55} pointerEvents="none">
                   <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#fff" strokeWidth={1.5} />

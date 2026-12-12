@@ -6,9 +6,9 @@
  * Map pictures are managed on the campaign page.
  */
 
-import { TERRAIN, type GridMap } from '@graywatch/engine';
+import { laddersOf, TERRAIN, type GridMap } from '@graywatch/engine';
 import { useMemo } from 'react';
-import { TERRAIN_COLORS } from './Board';
+import { HEIGHT_COLORS, TERRAIN_COLORS } from './Board';
 
 export type MapMode = 'picture' | 'terrain' | 'overlay';
 
@@ -49,12 +49,15 @@ function rule(code: string): string {
 
 export function MapView({
   map,
+  heights,
   prefs,
   hasPicture,
   gm,
   onPrefs,
 }: {
   map: GridMap;
+  /** The scene's heights; null: flat. */
+  heights: string | null;
   prefs: MapViewPrefs;
   hasPicture: boolean;
   gm: boolean;
@@ -124,6 +127,36 @@ export function MapView({
               </li>
             ))}
           </ul>
+          {heights && (
+            <ul className="legend-heights">
+              <li>
+                <i style={{ backgroundImage: `linear-gradient(${HEIGHT_COLORS.high}, ${HEIGHT_COLORS.high})` }} />
+                <span>
+                  <b>High ground</b> full-size tokens
+                </span>
+              </li>
+              <li>
+                <i style={{ backgroundImage: `linear-gradient(${HEIGHT_COLORS.medium}, ${HEIGHT_COLORS.medium})` }} />
+                <span>
+                  <b>Ramp</b> ordinary movement, mid-size tokens
+                </span>
+              </li>
+              <li>
+                <i style={{ backgroundImage: `linear-gradient(${HEIGHT_COLORS.low}, ${HEIGHT_COLORS.low})` }} />
+                <span>
+                  <b>Low ground</b> smaller tokens
+                </span>
+              </li>
+              {laddersOf(map, heights).size > 0 && (
+                <li>
+                  <i className="legend-ladder" />
+                  <span>
+                    <b>Ladder</b> a ramp 5 ft wide: double cost to climb; no ending a turn on it
+                  </span>
+                </li>
+              )}
+            </ul>
+          )}
         </div>
       )}
     </div>

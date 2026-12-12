@@ -639,6 +639,17 @@ Settled with the project owner (2026-12-11); colours come later.
 - **Names are numbered by the engine.** A second Goblin on a scene is
   "Goblin #2"; numbers go on from the highest ever used on that scene
   (`nameCounts`), so a number never means two creatures in the log.
+- **Heights.** The GM paints ground height on the scene's 5 ft squares
+  with the height tool (`scene.height`; `scene.flatten` makes it flat
+  again): high, ramp (medium) or low. A scene never painted is flat. On a
+  painted one, unpainted squares are high. Seen from above, lower ground
+  draws tokens smaller: full size on high, 90% on a ramp, 80% on low.
+  Ramps are ordinary movement, except a **ladder**: a ramp that joins high
+  and low ground and is one square (5 ft) wide across the way from one to
+  the other (`laddersOf`). Climbing a ladder costs double (10 ft per 5 ft,
+  stacking with difficult terrain), and a creature may not end its turn
+  on one; the GM may end it anyway. Heights show, with ladders drawn as
+  rungs, in the terrain and overlay views and while painting.
 - **Hidden means hidden.** Players get no sight of a hidden token, its
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).

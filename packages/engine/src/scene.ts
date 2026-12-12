@@ -13,7 +13,7 @@ import {
   type SceneState,
 } from './types';
 import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
-import { SIZE_FT } from './grid';
+import { HEIGHT_CODE, heightGrid, SIZE_FT } from './grid';
 
 /**
  * Everything an intent on a scene can read and change: the scene, and the
@@ -117,6 +117,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'scene.backgrounded':
       s.background = e.art;
+      break;
+    case 'scene.heightPainted': {
+      const { cols, rows } = heightGrid(s.map);
+      const cells = (s.heights ?? HEIGHT_CODE.high.repeat(cols * rows)).split('');
+      for (let y = e.y; y < Math.min(rows, e.y + e.h); y++) for (let x = e.x; x < Math.min(cols, e.x + e.w); x++) cells[y * cols + x] = HEIGHT_CODE[e.level];
+      s.heights = cells.join('');
+      break;
+    }
+    case 'scene.flattened':
+      s.heights = null;
       break;
     case 'token.placed':
       s.tokens[e.token.id] = structuredClone(e.token);
@@ -402,7 +412,7 @@ export function boardOf(w: World): Board {
   if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
-  return { map: w.map, creatures };
+  return { map: w.map, creatures, heights: w.scene.heights ?? null };
 }
 
 /** Character ids standing in the scene. */
