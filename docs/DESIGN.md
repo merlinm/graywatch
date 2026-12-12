@@ -758,7 +758,9 @@ Settled with the project owner (2026-12-11); colours come later.
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).
 - **Pictures.** A token's `art` is `builtin/<file>` (shipped art) or
-  `c<n>` (one of the campaign's pictures). Uploads from the map are
+  `c<n>` (one of the campaign's pictures). Shipped art may be SVG, drawn as
+  vector (the goblin is). Uploads from the map (PNG, JPEG, WebP, GIF or
+  SVG; an SVG is drawn first, so none is ever served as is) are
   re-encoded by the server as a 256 px WebP and stored once per campaign
   (by hash), in Postgres for now behind `server/src/assets.ts`, and go with
   the campaign. The GM sets a picture on one token or on all made from the

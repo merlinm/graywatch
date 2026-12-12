@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own goblin token (CC0). A painted head and shoulders, lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#34352a"/>
+      <stop offset="0.6" stop-color="#1a1b14"/>
+      <stop offset="1" stop-color="#0a0a07"/>
+    </radialGradient>
+    <linearGradient id="cloak" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#4d4130"/>
+      <stop offset="0.5" stop-color="#2c251b"/>
+      <stop offset="1" stop-color="#15110c"/>
+    </linearGradient>
+    <linearGradient id="hood" x1="0.1" y1="0.1" x2="0.9" y2="0.9">
+      <stop offset="0" stop-color="#55483a"/>
+      <stop offset="0.45" stop-color="#2f271d"/>
+      <stop offset="1" stop-color="#120f0a"/>
+    </linearGradient>
+    <radialGradient id="skin" cx="36%" cy="34%" r="78%">
+      <stop offset="0" stop-color="#a7a67c"/>
+      <stop offset="0.38" stop-color="#7b8059"/>
+      <stop offset="0.75" stop-color="#4c5236"/>
+      <stop offset="1" stop-color="#2a2e1e"/>
+    </radialGradient>
+    <linearGradient id="earL" x1="1" y1="0.6" x2="0" y2="0.2">
+      <stop offset="0" stop-color="#2b2f1f"/>
+      <stop offset="0.55" stop-color="#5f6545"/>
+      <stop offset="1" stop-color="#8e8c66"/>
+    </linearGradient>
+    <linearGradient id="earR" x1="0" y1="0.6" x2="1" y2="0.2">
+      <stop offset="0" stop-color="#1c1f14"/>
+      <stop offset="0.6" stop-color="#454a32"/>
+      <stop offset="1" stop-color="#666848"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="40%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#f0c45a"/>
+      <stop offset="0.6" stop-color="#c07a1c"/>
+      <stop offset="1" stop-color="#5e3008"/>
+    </radialGradient>
+    <linearGradient id="tooth" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#8f8462"/>
+      <stop offset="1" stop-color="#d8cfac"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+    <clipPath id="face"><path d="M128 74 C155 74 169 95 169 121 C169 145 160 168 147 186 C140 195 134 200 128 200 C122 200 116 195 109 186 C96 168 87 145 87 121 C87 95 101 74 128 74 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- Warm light from the upper left, a torch out of frame -->
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#7a5a2c" opacity="0.18" filter="url(#haze)"/>
+
+  <!-- Cloak over the shoulders -->
+  <path d="M18 256 C22 214 50 190 84 180 L172 180 C206 190 234 214 238 256 Z" fill="url(#cloak)"/>
+  <path d="M60 256 C70 226 92 204 118 196" fill="none" stroke="#0f0c08" stroke-width="5" opacity="0.6" filter="url(#soft)"/>
+  <path d="M196 256 C188 230 170 210 146 198" fill="none" stroke="#0f0c08" stroke-width="6" opacity="0.6" filter="url(#soft)"/>
+  <!-- A worn strap and an iron ring -->
+  <path d="M154 196 L204 256 L186 256 L140 202 Z" fill="#1b140d" opacity="0.9"/>
+  <circle cx="172" cy="226" r="6" fill="none" stroke="#6e6a5e" stroke-width="2.5" opacity="0.85"/>
+
+  <!-- Ears, swept back, the right one in shadow and torn -->
+  <path d="M94 124 C72 116 48 100 24 80 C34 104 56 128 92 148 Z" fill="url(#earL)"/>
+  <path d="M86 128 C70 120 52 108 38 96" fill="none" stroke="#2e2a1a" stroke-width="1.5" opacity="0.6"/>
+  <path d="M70 120 C64 114 58 112 52 112" fill="none" stroke="#5a3a2a" stroke-width="1" opacity="0.45"/>
+  <path d="M162 124 C184 116 208 100 232 80 C222 104 200 128 164 148 Z" fill="url(#earR)"/>
+  <path d="M170 128 C186 120 204 108 218 96" fill="none" stroke="#14160e" stroke-width="1.5" opacity="0.6"/>
+  <path d="M212 92 L203 99 L216 101 Z" fill="#141510"/>
+
+  <!-- Hood -->
+  <path d="M60 182 C58 150 62 120 72 96 C84 58 106 36 130 36 C156 36 178 58 188 96 C196 120 198 152 196 182 C186 160 178 132 176 112 C170 82 152 66 128 66 C104 66 86 82 80 112 C78 132 70 160 60 182 Z" fill="url(#hood)"/>
+  <path d="M84 100 C94 76 110 66 128 66 C150 66 166 78 174 100" fill="none" stroke="#0b0906" stroke-width="10" opacity="0.7" filter="url(#softer)"/>
+
+  <!-- Face -->
+  <path d="M128 74 C155 74 169 95 169 121 C169 145 160 168 147 186 C140 195 134 200 128 200 C122 200 116 195 109 186 C96 168 87 145 87 121 C87 95 101 74 128 74 Z" fill="url(#skin)"/>
+  <g clip-path="url(#face)">
+    <!-- The hood's shadow over the brow, and the shadow side of the face -->
+    <ellipse cx="128" cy="76" rx="52" ry="16" fill="#0e0f09" opacity="0.75" filter="url(#softer)"/>
+    <path d="M140 84 C162 96 172 130 160 172 C152 190 138 202 128 204 L170 210 L176 80 Z" fill="#14160e" opacity="0.55" filter="url(#softer)"/>
+    <!-- Hollow cheeks, high cheekbones -->
+    <ellipse cx="104" cy="156" rx="9" ry="16" fill="#262a1b" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="153" cy="156" rx="9" ry="16" fill="#1b1e13" opacity="0.7" filter="url(#softer)"/>
+    <ellipse cx="106" cy="133" rx="13" ry="6" fill="#c4c093" opacity="0.4" filter="url(#soft)"/>
+    <ellipse cx="151" cy="133" rx="10" ry="5" fill="#8c8c66" opacity="0.25" filter="url(#soft)"/>
+    <!-- Brow ridge and deep sockets -->
+    <path d="M94 106 C106 98 118 100 126 110 L130 110 C138 100 150 98 162 106 L160 116 C150 110 140 112 132 120 L124 120 C116 112 106 110 96 116 Z" fill="#2c3020" opacity="0.8" filter="url(#soft)"/>
+    <ellipse cx="110" cy="119" rx="14" ry="8" fill="#16180f" opacity="0.85" filter="url(#soft)"/>
+    <ellipse cx="146" cy="119" rx="14" ry="8" fill="#0f100a" opacity="0.9" filter="url(#soft)"/>
+    <path d="M128 98 L127 112" stroke="#23261a" stroke-width="2" opacity="0.7" filter="url(#soft)"/>
+    <path d="M100 100 C108 96 116 97 122 102" fill="none" stroke="#b5b287" stroke-width="2" opacity="0.4" filter="url(#soft)"/>
+    <!-- A pale old scar across the left cheek -->
+    <path d="M99 136 C103 144 108 152 112 160" fill="none" stroke="#1d2014" stroke-width="3" opacity="0.45" filter="url(#soft)"/>
+    <path d="M99 135 C103 143 108 151 112 159" fill="none" stroke="#a9a07e" stroke-width="1.1" opacity="0.5"/>
+    <!-- Jaw shadow -->
+    <path d="M100 182 C114 198 142 198 156 182 L160 206 L96 206 Z" fill="#14160e" opacity="0.5" filter="url(#softer)"/>
+  </g>
+
+  <!-- Eyes: small, deep-set, catching the light -->
+  <ellipse cx="110" cy="120" rx="8" ry="3.6" fill="#e3a640" opacity="0.35" filter="url(#soft)"/>
+  <ellipse cx="146" cy="120" rx="8" ry="3.6" fill="#e3a640" opacity="0.25" filter="url(#soft)"/>
+  <path d="M102 121 C106 116 114 116 118 120 C114 124 106 124 102 121 Z" fill="url(#iris)"/>
+  <path d="M138 120 C142 116 150 116 154 121 C150 124 142 124 138 120 Z" fill="url(#iris)" opacity="0.85"/>
+  <ellipse cx="110.5" cy="120" rx="1.3" ry="3.3" fill="#120a02"/>
+  <ellipse cx="146" cy="120" rx="1.3" ry="3.3" fill="#120a02"/>
+  <circle cx="107.5" cy="118.6" r="0.9" fill="#fff3cf" opacity="0.9"/>
+  <path d="M101 119 C106 114 114 114 119 118" fill="none" stroke="#11120b" stroke-width="1.6" opacity="0.8"/>
+  <path d="M137 118 C142 114 150 114 155 119" fill="none" stroke="#0b0c07" stroke-width="1.6" opacity="0.85"/>
+
+  <!-- Long, thin, hooked nose -->
+  <path d="M125 116 C123 130 119 144 116 154 C121 160 133 160 139 155 C135 145 132 130 131 116 Z" fill="#6e7350"/>
+  <path d="M131 116 C132 130 135 145 139 155 C136 158 132 159 129 158 C130 146 130 130 128 117 Z" fill="#2b2f1f" opacity="0.7" filter="url(#soft)"/>
+  <path d="M125 118 C124 130 121 142 119 150" fill="none" stroke="#c2bf92" stroke-width="2" opacity="0.55" filter="url(#soft)"/>
+  <path d="M118 156 C123 162 134 162 140 156 C136 163 122 164 118 156 Z" fill="#191b11" opacity="0.8" filter="url(#soft)"/>
+  <ellipse cx="122" cy="156" rx="2.2" ry="1.3" fill="#0f100a"/>
+  <ellipse cx="134" cy="156" rx="2.2" ry="1.3" fill="#0f100a"/>
+
+  <!-- A closed scowl, two lower fangs over the lip -->
+  <path d="M106 176 C116 171 140 171 152 177" fill="none" stroke="#14100b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M108 179 C118 183 138 183 150 180" fill="none" stroke="#9b9a72" stroke-width="2" opacity="0.4" filter="url(#soft)"/>
+  <path d="M104 177 C102 172 104 168 106 166" fill="none" stroke="#23261a" stroke-width="1.5" opacity="0.6"/>
+  <path d="M152 178 C155 173 154 168 151 166" fill="none" stroke="#14160e" stroke-width="1.5" opacity="0.6"/>
+  <path d="M112 177 L114.5 168 L118 176.5 Z" fill="url(#tooth)"/>
+  <path d="M139 176 L142.5 167 L145 177 Z" fill="url(#tooth)" opacity="0.85"/>
+
+  <!-- Grit, and the dark closing in at the edges -->
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

@@ -17,7 +17,23 @@ export const MAX_UPLOAD = 8 << 20;
 export const MAX_MAP_UPLOAD = 20 << 20;
 const MAP_SIDE = 4096;
 const SIZE = 256;
-const FORMATS = new Set(['png', 'jpeg', 'webp', 'gif']);
+const FORMATS = new Set(['png', 'jpeg', 'webp', 'gif', 'svg']);
+const ASK = 'send a PNG, JPEG, WebP, GIF or SVG picture';
+
+/*
+ * An SVG is drawn once, here, into a WebP like any other picture: what is
+ * stored and served is never the SVG itself, so no script in it can run.
+ * It is drawn at a density that gives at least `side` px on its long side.
+ */
+async function open(upload: Buffer, limitInputPixels: number, side: number) {
+  const img = sharp(upload, { limitInputPixels, animated: false });
+  const meta = await img.metadata();
+  if (!meta.format || !FORMATS.has(meta.format)) throw new ImageError(ASK);
+  if (meta.format !== 'svg') return img;
+  const long = Math.max(meta.width ?? 0, meta.height ?? 0) || side;
+  const density = Math.min(2400, Math.max(72, Math.ceil((72 * side) / long)));
+  return sharp(upload, { limitInputPixels, animated: false, density });
+}
 
 export class ImageError extends Error {}
 
@@ -31,9 +47,7 @@ export interface Image {
 export async function tokenImage(upload: Buffer): Promise<Image> {
   let bytes: Buffer;
   try {
-    const img = sharp(upload, { limitInputPixels: 50_000_000, animated: false });
-    const meta = await img.metadata();
-    if (!meta.format || !FORMATS.has(meta.format)) throw new ImageError('send a PNG, JPEG, WebP or GIF picture');
+    const img = await open(upload, 50_000_000, SIZE);
     bytes = await img.rotate().resize(SIZE, SIZE, { fit: 'cover' }).webp({ quality: 85 }).toBuffer();
   } catch (err) {
     if (err instanceof ImageError) throw err;
@@ -46,9 +60,7 @@ export async function tokenImage(upload: Buffer): Promise<Image> {
 export async function mapImage(upload: Buffer): Promise<Image> {
   let bytes: Buffer;
   try {
-    const img = sharp(upload, { limitInputPixels: 200_000_000, animated: false });
-    const meta = await img.metadata();
-    if (!meta.format || !FORMATS.has(meta.format)) throw new ImageError('send a PNG, JPEG, WebP or GIF picture');
+    const img = await open(upload, 200_000_000, MAP_SIDE);
     bytes = await img.rotate().resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
   } catch (err) {
     if (err instanceof ImageError) throw err;

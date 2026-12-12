@@ -190,7 +190,11 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
             <h4>Add a map</h4>
             <label>
               Picture
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => void choose(e.currentTarget.files?.[0] ?? null)} />
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                onChange={(e) => void choose(e.currentTarget.files?.[0] ?? null)}
+              />
             </label>
             <label>
               Name

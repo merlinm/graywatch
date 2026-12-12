@@ -7,11 +7,15 @@ Only art Graywatch may redistribute goes here: our own, or openly licensed
 (CC0, CC-BY, CC-BY-SA), with its credit recorded below. No art copied from
 sources that are not open.
 
-Token files: square, at least 256 × 256, WebP or PNG; names in lower case
-(`goblin.webp`). Map pictures: `map-<name>.webp`, any shape, 64 px to a
+Token files: square, at least 256 × 256, WebP, PNG or SVG; names in lower
+case (`goblin.svg`). An SVG here is drawn as vector, sharp at any zoom: keep
+it self-contained (no scripts, no outside links, fonts or pictures), as it is
+served as is. SVGs a GM uploads are different: the server draws them into a
+WebP and keeps only that. Map pictures: `map-<name>.webp`, any shape, 64 px to a
 5 ft square.
 
 ## Credits
 
 - `map-crypt-hall.webp`, `map-flooded-ossuary.webp`: Graywatch's own,
   painted from the demo maps' terrain by `packages/server/scripts/paint-maps.ts`.
+- `goblin.svg`: Graywatch's own (CC0), drawn for the goblin token.

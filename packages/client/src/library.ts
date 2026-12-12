@@ -18,8 +18,10 @@ export interface LibraryEntry {
   art: string | null;
 }
 
-/** Pictures for SRD monsters, by monster id: builtin/<file in public/art>. None yet. */
-const ART: Record<string, string> = {};
+/** Pictures for SRD monsters, by monster id: builtin/<file in public/art>. SVG draws as vector, sharp at any zoom. */
+const ART: Record<string, string> = {
+  'srd51:monster:goblin': 'builtin/goblin.svg',
+};
 
 export const LIBRARY: readonly LibraryEntry[] = MONSTERS.map((m) => {
   const { id: _id, ...stats } = monsterInit(m, { id: 'x' });

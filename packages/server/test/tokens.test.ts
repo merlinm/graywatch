@@ -98,6 +98,22 @@ describe('token pictures', () => {
     expect((await alice.raw('GET', `/api/characters/${id}/pictures/9`)).status).toBe(404);
   });
 
+  it('draws an SVG upload into a WebP, and never serves the SVG itself', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><script>alert(1)</script><circle cx="16" cy="16" r="15" fill="#3a6"/></svg>',
+    );
+    const up = await gm.raw('POST', '/api/campaigns/1/assets', svg, 'image/svg+xml');
+    expect(up.status).toBe(200);
+    const { art } = (await up.json()) as { art: string };
+    const got = await gm.raw('GET', `/api/campaigns/1/assets/${art.slice(1)}`);
+    expect(got.headers.get('content-type')).toBe('image/webp');
+    const meta = await sharp(Buffer.from(await got.arrayBuffer())).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['webp', 256, 256]);
+    expect((await gm.raw('POST', '/api/campaigns/1/assets', Buffer.from('<svg nonsense'), 'image/svg+xml')).status).toBe(400);
+  });
+
   it('keeps a map picture’s shape, shrinking only what is larger than 4096 px', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
