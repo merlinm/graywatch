@@ -52,6 +52,23 @@ describe('whose eyes', () => {
   });
 });
 
+describe('how far one sees', () => {
+  /* One long hall, 16 by 5 squares (80 by 25 ft). */
+  const HALL = ['################', '#..............#', '#..............#', '#..............#', '################'];
+  const cell = (p: { x: number; y: number }) => p.y * 80 + p.x;
+  it('in dim light, 60 ft (darkvision farther, where longer); in bright light, all in sight', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('ana', 1, 2);
+    const near = { x: 67, y: 12 }; /* 60 ft off */
+    const far = { x: 72, y: 12 }; /* 65 ft off */
+    const dim = partySight(t.board, 'dim');
+    expect([dim[cell(near)], dim[cell(far)]]).toEqual([1, 0]);
+    expect(partySight(t.board, 'bright')[cell(far)]).toBe(1);
+    t.w.characters.ana!.sheet!.darkvisionFt = 120;
+    expect(partySight(t.board, 'dim')[cell(far)]).toBe(1);
+  });
+});
+
 describe('the fog of war', () => {
   it('reveals what the party sees; the GM pauses, resumes and resets it; it replays', () => {
     const t = new Table({ rows: ROOMS });
@@ -88,10 +105,10 @@ describe('the fog of war', () => {
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
 
-  it('in the dark, only darkvision sees: along the way as the party walks', () => {
+  it('in the dark, darkvision sees to its range: along the way as the party walks', () => {
     const t = new Table({ rows: ROOMS });
     t.hero('ana', 1, 2);
-    t.w.characters.ana!.sheet!.darkvisionFt = 5;
+    t.w.characters.ana!.sheet!.darkvisionFt = 30;
     const door = doorsOf(t.w.map!)[0]!;
     t.do({ type: 'scene.door', door: door.key, open: true });
     t.do({ type: 'scene.light', level: 'dark' });
@@ -99,12 +116,12 @@ describe('the fog of war', () => {
     t.do({ type: 'fog.set', on: true });
     const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
     expect(isRevealed(sq(1, 2))).toBe(true);
-    expect(isRevealed(sq(4, 2))).toBe(false);
-    t.do({ type: 'move', creatureId: 'ana', path: [sq(9, 2)] }, [], ana);
-    /* Passed by on the way, and where it stopped; not the far corner. */
     expect(isRevealed(sq(4, 2))).toBe(true);
-    expect(isRevealed(sq(9, 2))).toBe(true);
-    expect(isRevealed(sq(10, 3))).toBe(false);
+    expect(isRevealed(sq(8, 2))).toBe(false);
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(9, 2)] }, [], ana);
+    /* Where it stopped, and the far room around it. */
+    expect(isRevealed(sq(8, 2))).toBe(true);
+    expect(isRevealed(sq(10, 3))).toBe(true);
   });
 
   it('in the dark, carried lights show what they shine on, walls stop them, and a far light shows its own patch', () => {
@@ -113,15 +130,16 @@ describe('the fog of war', () => {
     t.do({ type: 'scene.light', level: 'dark' });
     t.do({ type: 'fog.set', on: true });
     const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
-    /* No darkvision and no light: only where she stands. */
+    /* No darkvision and no light: 10 ft around her all the same. */
     expect(isRevealed(sq(1, 2))).toBe(true);
-    expect(isRevealed(sq(3, 2))).toBe(false);
+    expect(isRevealed(sq(3, 2))).toBe(true);
+    expect(isRevealed(sq(4, 2))).toBe(false);
 
     /* Only her player (or the GM) lights her torch. */
     expect(t.refuse({ type: 'token.light', tokenId: 'ana', light: 'torch' }, player('bob'))).toBe('forbidden');
     t.do({ type: 'token.light', tokenId: 'ana', light: 'torch' }, [], ana);
     expect(t.refuse({ type: 'token.light', tokenId: 'ana', light: 'torch' }, ana)).toBe('invalid');
-    expect(isRevealed(sq(3, 2))).toBe(true);
+    expect(isRevealed(sq(4, 2))).toBe(true);
     /* Bright out to 20 ft, dim to 40; the shut door stops it. */
     const lit = lightCells(t.board);
     expect(lit[at({ x: 7 + 15, y: 12 })]).toBe(2);
@@ -137,7 +155,7 @@ describe('the fog of war', () => {
     expect(isRevealed({ x: 50, y: 12 })).toBe(true);
     /* Put out: nothing new, what was seen stays remembered. */
     t.do({ type: 'token.light', tokenId: 'ana', light: null }, [], ana);
-    expect(isRevealed(sq(3, 2))).toBe(true);
+    expect(isRevealed(sq(4, 2))).toBe(true);
 
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);

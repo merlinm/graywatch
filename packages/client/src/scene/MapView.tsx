@@ -201,8 +201,8 @@ export interface FogControls {
 
 const LIGHTS: [LightLevel, string, string][] = [
   ['bright', 'Bright', 'Everyone sees as far as walls allow'],
-  ['dim', 'Dim', 'Sight is still unlimited (lights come later)'],
-  ['dark', 'Dark', 'Only darkvision sees, as far as it reaches'],
+  ['dim', 'Dim', 'Sight reaches 60 ft (darkvision, if farther); lit places show from afar'],
+  ['dark', 'Dark', 'Sight reaches 10 ft (darkvision, if farther); lit places show from afar'],
 ];
 
 /** The GM's fog of war: on or off, pause revealing, cover it all again; the map's light; look as the players do. */
@@ -234,12 +234,12 @@ function FogPanel(f: FogControls) {
         <button
           className="small"
           disabled={!f.revealed}
-          title="Cover the whole map again"
+          title="Forget everything revealed: the party sees only what it sees from where it stands, as on entering the scene"
           onClick={() => {
-            if (confirm('Cover the whole map with fog again? Everything revealed is forgotten.')) f.onReset();
+            if (confirm('Reset the fog? Everything revealed is forgotten; the party sees only what it sees from where it stands now.')) f.onReset();
           }}
         >
-          Reset
+          Reset fog
         </button>
       </div>
       <div className="seg" role="radiogroup" aria-label="Light">

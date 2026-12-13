@@ -92,6 +92,10 @@ export function lightCells(board: Board, extra: { light: LightKind; at: Cell }[]
   return out;
 }
 
+/** How far one sees without a light shining there: in dim light, and in the dark (darkvision reaches farther where it is longer). */
+export const DIM_SIGHT_FT = 60;
+export const DARK_SIGHT_FT = 10;
+
 /**
  * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if
  * already worked out. `whose`: only these of the party look (a player's own tokens).
@@ -106,7 +110,7 @@ export function partySight(
   const out = new Uint8Array(board.map.width * board.map.height);
   const eyes = partyEyes(board).filter((c) => !whose || whose(c));
   const looks = [...eyes.map((c) => ({ creature: c, at: c.pos })), ...extra];
-  if (light !== 'dark') {
+  if (light === 'bright') {
     for (const e of looks) viewshed(board.map, e.at, Infinity, out);
     return out;
   }
@@ -121,7 +125,7 @@ export function partySight(
   for (const e of looks) {
     los.fill(0);
     viewshed(board.map, e.at, Infinity, los);
-    const dv = e.creature.darkvisionFt ?? 0;
+    const dv = Math.max(e.creature.darkvisionFt ?? 0, light === 'dim' ? DIM_SIGHT_FT : DARK_SIGHT_FT);
     for (let i = 0; i < los.length; i++) {
       if (!los[i] || out[i]) continue;
       const dx = (i % w) - e.at.x;

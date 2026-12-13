@@ -277,7 +277,10 @@ and a list of steps built from a few primitives:
   (`fog.revealed`), and the explored map is the whole party's; what is seen
   now, and lit, is only what a player's own tokens see (a player with no
   token on the scene, and the GM looking as players, see through the whole
-  party). Party tokens always show. The GM turns fog on or off (the cloud) and sets the light
+  party). Party tokens always show. How far one sees: in bright light, as far as walls
+  allow; in dim, 60 ft; in the dark, 10 ft (darkvision, where longer); lit
+  places show from afar. Reset fog forgets all that was revealed: the party
+  sees again only what it sees from where it stands, as on entering. The GM turns fog on or off (the cloud) and sets the light
   (lit, dim, dark: the sun's menu) from icons in the top bar, beside the
   movement ones; the map panel also pauses revealing, covers it all again, or looks as the
   players do. Without

@@ -1143,8 +1143,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                     {(
                       [
                         ['bright', 'Lit', 'Everything in sight is seen'],
-                        ['dim', 'Dim', 'Seen, lightly shadowed'],
-                        ['dark', 'Dark', 'Only lights and darkvision show anything'],
+                        ['dim', 'Dim', 'Seen to 60 ft (darkvision, if farther); lit places from afar'],
+                        ['dark', 'Dark', 'Seen to 10 ft (darkvision, if farther); lit places from afar'],
                       ] as const
                     ).map(([level, label, hint]) => (
                       <button
