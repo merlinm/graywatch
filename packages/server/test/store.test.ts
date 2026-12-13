@@ -1,5 +1,5 @@
 import { mapFromRows, monster, monsterInit, scriptedRng, type CharacterBuild, type SceneIntent } from '@graywatch/engine';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createCampaign,
   createCharacter,
@@ -327,5 +327,55 @@ describe('event store', () => {
     expect(msgs.find((m) => m.stream === 'character' && m.streamId === pc)).toBeTruthy();
     const tail = await readEvents(pool, sceneKey(sceneId), 4);
     expect(tail.map((e) => e.type)).toEqual(['turn.started', 'turn.started']);
+  });
+});
+
+describe('scenes held in memory', () => {
+  /** The statements the pool runs while fn does (each one round trip). */
+  async function trips(fn: () => Promise<unknown>) {
+    const query = pool.query;
+    let queries = 0;
+    pool.query = ((...a: Parameters<typeof query>) => (queries++, (query as (...x: unknown[]) => unknown).apply(pool, a))) as typeof query;
+    try {
+      await fn();
+    } finally {
+      pool.query = query;
+    }
+    return queries;
+  }
+
+  it('applies an intent on a scene it holds in one round trip, refusals too', async () => {
+    const { sceneId, pc } = await duel();
+    /* Held since the GM set it up; Alice's first intent reads it again, for her role in it. */
+    expect(await trips(() => scene(sceneId, gm, { type: 'gm.set', targetId: 'g', set: { hp: 20 } }))).toBe(1);
+    expect(await trips(() => scene(sceneId, alice, { type: 'attack', attackerId: pc, targetId: 'g', attackId: 'battleaxe' }, [14, 5]))).toBe(2);
+    let refused: Awaited<ReturnType<typeof scene>> | undefined;
+    expect(await trips(async () => (refused = await scene(sceneId, alice, { type: 'combat.end' })))).toBe(1);
+    expect(refused?.ok).toBe(false);
+    expect(await trips(() => scene(sceneId, gm, { type: 'gm.set', targetId: 'g', set: { hp: 12 } }))).toBe(1);
+    expect(await verifyStream(pool, sceneKey(sceneId))).toMatchObject({ ok: true });
+    expect((await worldAt(pool, campaign, sceneId)).scene).toEqual(await sceneState(sceneId));
+  });
+
+  it('judges an intent again when another server changed the scene since it was held', async () => {
+    const { sceneId } = await duel();
+    await scene(sceneId, gm, { type: 'gm.set', targetId: 'g', set: { hp: 20 } });
+    /* Another server: the same code, with scenes of its own in memory. */
+    vi.resetModules();
+    const other = await import('../src/store');
+    const theirs = await other.submitSceneIntent(pool, {
+      campaignId: campaign,
+      sceneId,
+      ...gm.actor(),
+      intent: { type: 'gm.set', targetId: 'g', set: { hp: 5 } },
+    });
+    expect(theirs.ok && theirs.events.map((e) => e.seq)).toEqual([7]);
+    /* This one's copy is a step behind: found stale, read again, and the intent applied after theirs. */
+    const ours = await scene(sceneId, gm, { type: 'gm.set', targetId: 'g', set: { hp: 9 } });
+    expect(ours.ok && ours.events.map((e) => e.seq)).toEqual([8]);
+    const s = (await sceneState(sceneId))!;
+    expect(s.version).toBe(8);
+    expect((await worldAt(pool, campaign, sceneId)).scene).toEqual(s);
+    expect(await verifyStream(pool, sceneKey(sceneId))).toEqual({ ok: true, events: 8 });
   });
 });

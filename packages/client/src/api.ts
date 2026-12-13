@@ -74,7 +74,15 @@ export interface StoredEvent {
 }
 
 export type SubmitResult =
-  | { ok: true; events: StoredEvent[]; replayed: boolean; characterId?: number; sceneId?: number }
+  | {
+      ok: true;
+      events: StoredEvent[];
+      replayed: boolean;
+      characterId?: number;
+      sceneId?: number;
+      /** An intent on a scene: the scene as it left it (as the page reads it), so the page needn't fetch it again. */
+      view?: Pick<SceneView, 'scene' | 'characters'>;
+    }
   | { ok: false; code: string; message: string; replayed: boolean };
 
 export type Target =

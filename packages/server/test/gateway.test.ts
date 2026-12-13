@@ -165,7 +165,9 @@ describe('gateway', () => {
 
     /* A retry of the same number is answered from the record, with no new events. */
     const again = (await alice.call('POST', '/api/intents', move)).body;
-    expect(again).toEqual({ ...r, replayed: true });
+    /* (Without the scene: a replay is answered from the record, and the page reads the scene itself.) */
+    const { view: _view, ...answer } = r;
+    expect(again).toEqual({ ...answer, replayed: true });
     expect((await alice.call('GET', `/api/sessions/${s.sessionId}`)).body.nextIntentNo).toBe(2);
 
     /* Moving the hidden skeleton reaches the GM's socket, not Alice's. */
@@ -182,15 +184,26 @@ describe('gateway', () => {
     expect((await gm.call('POST', '/api/intents', sneak)).body.ok).toBe(true);
     expect((await g.next('events')).events.length).toBeGreaterThan(0);
     expect((await next('events')).events).toEqual([]);
+    /* An intent's answer carries the scene as it left it: the GM's whole, a player's without what is hidden. */
+    expect(
+      (await gm.call('POST', '/api/intents', { ...sneak, intentNo: 3, intent: { ...sneak.intent, path: [{ x: 27, y: 13 }] } })).body.view.scene.tokens,
+    ).toHaveProperty('sk1');
+    const step = (await alice.call('POST', '/api/intents', { ...move, intentNo: 2, intent: { ...move.intent, path: [{ x: 23, y: 37 }] } })).body;
+    expect(step.ok).toBe(true);
+    expect(step.view.scene.tokens).not.toHaveProperty('sk1');
+    expect(step.view.scene.tokens[String(brannoc)].pos).toEqual({ x: 23, y: 37 });
+    expect(Object.keys(step.view.characters)).toContain(String(brannoc));
+    /* Each move reached both sockets (the hidden one empty for Alice). */
+    for (let i = 0; i < 2; i++) (await g.next('events'), await next('events'));
 
     /* Bob cannot use Alice's session: to him it does not exist. */
     const bob = new Browser();
     await bob.signIn('Bob');
-    const theft = await bob.call('POST', '/api/intents', { ...move, intentNo: 2 });
+    const theft = await bob.call('POST', '/api/intents', { ...move, intentNo: 3 });
     expect(theft.status).toBe(404);
 
     /* Combat with the skeleton in it: Alice gets the start, without the skeleton. */
-    expect((await gm.call('POST', '/api/intents', { ...sneak, intentNo: 2, intent: { type: 'combat.start' } })).body.ok).toBe(true);
+    expect((await gm.call('POST', '/api/intents', { ...sneak, intentNo: 4, intent: { type: 'combat.start' } })).body.ok).toBe(true);
     const gmStart = (await g.next('events')).events.find((e: { type: string }) => e.type === 'combat.started');
     const aliceStart = (await next('events')).events.find((e: { type: string }) => e.type === 'combat.started');
     expect(gmStart.payload.order).toContain('sk1');

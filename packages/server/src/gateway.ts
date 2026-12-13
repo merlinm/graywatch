@@ -592,6 +592,11 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (err instanceof SceneDenied) throw new HttpError(err.status, err.code, err.message);
         throw err;
       });
+      /* The scene as it now stands, as its page would read it (players: redacted), so the page needn't ask. */
+      if (r.ok && r.view) {
+        const { scene, characters, role } = r.view;
+        return send(res, 200, { ...r, view: { scene: role === 'gm' ? scene : redactScene(scene), characters } });
+      }
       return send(res, 200, r);
     }
 

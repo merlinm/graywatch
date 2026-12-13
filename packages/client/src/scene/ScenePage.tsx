@@ -112,6 +112,8 @@ const eventKey = (e: StoredEvent) => `${e.stream}:${e.streamId}:${e.seq}`;
 
 function steady(prev: SceneView | null, next: SceneView): SceneView {
   if (!prev) return next;
+  /* Views can arrive out of order (an intent's answer, a reload the live feed asked for): the newer stands. */
+  if (prev.scene.id === next.scene.id && next.scene.version < prev.scene.version) return prev;
   const map = prev.map && next.map && prev.map.id === next.map.id ? prev.map : next.map;
   const ph = prev.scene.heights;
   const scene = ph && ph === next.scene.heights ? { ...next.scene, heights: ph } : next.scene;
@@ -374,9 +376,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         if (!r.ok) setError(r.message);
         else {
           addLog(r.events, true);
-          /* This reload shows these events: the live feed, bringing them too, needn't fetch the scene again. */
+          /* The view these events leave (or a reload) shows them: the live feed, bringing them too, needn't fetch the scene again. */
           for (const e of r.events) covered.current.add(eventKey(e));
-          await reload();
+          const after = r.view;
+          if (after) setView((prev) => (prev ? steady(prev, { ...prev, scene: after.scene, characters: after.characters }) : prev));
+          else await reload();
         }
         return r.ok;
       } catch (err) {

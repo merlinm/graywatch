@@ -66,7 +66,15 @@ export interface StoredEvent<E = AnyEvent> {
   payload: E;
 }
 
-export type SubmitResult = { ok: true; events: StoredEvent[]; replayed: boolean } | { ok: false; code: string; message: string; replayed: boolean };
+export type SubmitResult =
+  | {
+      ok: true;
+      events: StoredEvent[];
+      replayed: boolean;
+      /** The scene as the intent left it, with its characters and the actor's role: when it was judged on a held copy. */
+      view?: { scene: SceneState; characters: Record<string, CharacterState>; role: 'gm' | 'player' };
+    }
+  | { ok: false; code: string; message: string; replayed: boolean };
 
 /**
  * Who is asking, and the intent's number: a client numbers its intents 1, 2,
@@ -291,7 +299,197 @@ function routedRows(routed: Routed[]) {
 /* Scenes                                                             */
 /* ================================================================== */
 
+/*
+ * Scenes held in memory. An intent on a scene is judged against the copy
+ * held here and applied in one round trip (gw.scene_apply), which checks
+ * under lock that the copy is still the database's; a stale copy (another
+ * server, or an intent that took the transaction path) is read again and
+ * the intent judged anew. The copy is only ever a guess: the database
+ * decides.
+ */
+interface Snapshot<T> {
+  state: T;
+  seq: number;
+  /** The row's birth (gw.born): a scene or character made again under the same id is another. */
+  born: number;
+}
+interface Held {
+  scene: Snapshot<SceneState>;
+  characters: Record<string, Snapshot<CharacterState>>;
+  /** Roles of the accounts that have acted here, as last read. */
+  roles: Map<number, 'gm' | 'player' | null>;
+}
+const held = new Map<string, Held>();
+const HELD_SIZE = 64;
+
+/** Reads a scene to hold (gw.scene_world), with the characters its effects link to; null when it has no snapshot yet. */
+async function hold(db: Db, campaignId: number, sceneId: number, accountId: number): Promise<Held | null> {
+  const name = sceneName(campaignId, sceneId);
+  /* Others' roles as last read: each intent's own is checked by gw.scene_apply. */
+  const roles = held.get(name)?.roles ?? new Map<number, 'gm' | 'player' | null>();
+  held.delete(name);
+  const w = (
+    await db.query<{
+      w: { role: 'gm' | 'player' | null; state: SceneState | null; seq: number; born: number; characters: Record<string, Snapshot<CharacterState>> } | null;
+    }>('SELECT gw.scene_world($1, $2, $3) AS w', [campaignId, sceneId, accountId])
+  ).rows[0]?.w;
+  if (!w?.state) return null;
+  const characters = w.characters;
+  for (const tried = new Set(Object.keys(characters)); ;) {
+    const states = Object.fromEntries(Object.entries(characters).map(([id, c]) => [id, c.state]));
+    const more = linkedCharacterIds(w.state, states).filter((id) => charKey(id) !== null && !tried.has(id));
+    if (!more.length) break;
+    for (const id of more) tried.add(id);
+    const found = (await db.query<{ c: Record<string, Snapshot<CharacterState>> }>('SELECT gw.character_snapshots($1) AS c', [more.map(Number)])).rows[0]!.c;
+    Object.assign(characters, found);
+  }
+  const h: Held = { scene: { state: w.state, seq: w.seq, born: w.born }, characters, roles: roles.set(accountId, w.role) };
+  held.set(name, h);
+  if (held.size > HELD_SIZE) held.delete(held.keys().next().value!);
+  return h;
+}
+
+/** The characters an intent on a held scene can touch (see lockCharacters): those on it and those linked to it. */
+function heldCharacters(h: Held): Record<string, CharacterState> {
+  const out: Record<string, CharacterState> = {};
+  const add = (ids: string[]) => {
+    let more = false;
+    for (const id of ids) if (!out[id] && h.characters[id]) ((out[id] = h.characters[id]!.state), (more = true));
+    return more;
+  };
+  add(sceneCharacterIds(h.scene.state));
+  while (add(linkedCharacterIds(h.scene.state, out)));
+  return out;
+}
+
+type Applied =
+  | { outcome: 'denied'; status: 403 | 404; code: string; message: string }
+  | { outcome: 'prior'; prior: PriorRow }
+  | { outcome: 'stale' }
+  | { outcome: 'refused' }
+  | { outcome: 'committed'; events: StoredEvent[] };
+
+/**
+ * An intent on a scene in one round trip, judged on the held copy; null
+ * when it needs the transaction path (opening a scene, placing a character,
+ * handing a token to a player: each reads more than the scene) or the copy
+ * kept going stale.
+ */
+async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResult | null> {
+  const { campaignId, sceneId, accountId, intent } = input;
+  if (!isKey(campaignId) || !isKey(sceneId) || !isKey(input.intentNo)) return null;
+  if (intent?.type === 'scene.create' || intent?.type === 'token.place') return null;
+  if (intent?.type === 'gm.set' && typeof intent.set?.controller === 'string') return null;
+  const name = sceneName(campaignId, sceneId);
+  const x: Intended = { ...input, step: 0, target: { campaignId, sceneId, characterId: null } };
+
+  let reread = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let h = held.get(name);
+    if (!h || reread || !h.roles.has(accountId)) h = (await hold(pool, campaignId, sceneId, accountId)) ?? undefined;
+    if (!h) return null;
+    held.delete(name);
+    held.set(name, h); /* most recently used last */
+    const role = h.roles.get(accountId) ?? null;
+
+    /* Judged on a copy: the engine may change what it is given, and the held copy must stay as the database has it. */
+    const chars = heldCharacters(h);
+    const world: World = {
+      scene: structuredClone(h.scene.state),
+      characters: structuredClone(chars),
+      map: h.scene.state.map.id ? await loadMap(pool, h.scene.state.map.id) : null,
+    };
+    const base = {
+      account_id: accountId,
+      session_id: input.sessionId,
+      intent_no: input.intentNo,
+      campaign_id: campaignId,
+      scene_id: sceneId,
+      intent,
+      gate: input.gate === true,
+      role,
+      seq: h.scene.seq,
+      born: h.scene.born,
+      held: Object.fromEntries(Object.keys(chars).map((id) => [id, { seq: h!.characters[id]!.seq, born: h!.characters[id]!.born }])),
+    };
+    const result = role
+      ? decideScene(world, intent, { actor: { userId: String(accountId), role }, rng: input.rng ?? cryptoRng, now: input.now ?? Date.now() })
+      : ({ ok: false, error: { code: 'forbidden', message: 'not a member of this campaign' } } as const);
+    let a: object;
+    if (!result.ok) a = { ...base, refuse: { code: result.error.code, message: result.error.message } };
+    else {
+      for (const r of result.events) if (r.stream === 'scene' && r.id !== name) throw new Error(`event for scene ${r.id} from scene ${name}`);
+      const touched = new Set(result.events.filter((r) => r.stream === 'character').map((r) => r.id));
+      a = {
+        ...base,
+        events: routedRows(result.events),
+        engine_version: ENGINE_VERSION,
+        state: result.world.scene,
+        tokens: tokenRows(result.world),
+        characters: [...touched].map((id) => {
+          const state = result.world.characters[id]!;
+          const events = result.events.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
+          return { id: Number(id), state, preview: previewOf(state), events };
+        }),
+      };
+    }
+
+    let r: Applied;
+    try {
+      r = (await pool.query<{ r: Applied }>('SELECT gw.scene_apply($1) AS r', [JSON.stringify(a)])).rows[0]!.r;
+    } catch (err) {
+      /* Locked against another server's intent in the other order (rare): try again. */
+      if ((err as { code?: string }).code === '40P01') {
+        reread = true;
+        continue;
+      }
+      throw err;
+    }
+    switch (r.outcome) {
+      case 'denied':
+        throw new SceneDenied(r.status, r.code, r.message);
+      case 'prior':
+        return outcomeOf(r.prior, x);
+      case 'stale':
+        reread = true;
+        continue;
+      case 'refused':
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message, replayed: false };
+        throw new Error('refused without a refusal');
+      case 'committed': {
+        if (!result.ok) throw new Error('committed without events');
+        h.scene = { state: result.world.scene, seq: result.world.scene.version, born: h.scene.born };
+        for (const e of r.events) {
+          if (e.stream !== 'character') continue;
+          const was = h.characters[e.streamId]!;
+          const state = result.world.characters[e.streamId]!;
+          h.characters[e.streamId] = { state, seq: state.version, born: was.born };
+        }
+        return { ok: true, events: r.events, replayed: false, view: { scene: h.scene.state, characters: heldCharacters(h), role: role! } };
+      }
+    }
+  }
+  return null;
+}
+
+/* A scene's intents in this process, one after another: each judged on the copy the one before it left. */
+const queues = new Map<string, Promise<unknown>>();
+
 export async function submitSceneIntent(pool: pg.Pool, input: SceneInput): Promise<SubmitResult> {
+  const key = sceneName(input.campaignId, input.sceneId);
+  const before = queues.get(key) ?? Promise.resolve();
+  const mine = before.then(() => submitQueued(pool, input));
+  const tail = mine.catch(() => undefined);
+  queues.set(key, tail);
+  void tail.then(() => queues.get(key) === tail && queues.delete(key));
+  return mine;
+}
+
+async function submitQueued(pool: pg.Pool, input: SceneInput): Promise<SubmitResult> {
+  const quick = await submitHeld(pool, input);
+  if (quick) return quick;
+  /* The transaction path changes the scene's sequence number: a held copy is read again before its next use. */
+  held.delete(sceneName(input.campaignId, input.sceneId));
   try {
     return await tx(pool, async (c) => {
       const from = await placedElsewhere(c, input);
