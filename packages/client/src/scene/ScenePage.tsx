@@ -44,6 +44,13 @@ import {
   type World,
 } from '@graywatch/engine';
 import { ConcentrationBar } from '../status';
+
+/** The scene's light, as the GM's top bar draws it: a sun, a half moon, a crescent. */
+const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
+  bright: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  dim: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
+  dark: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+};
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
@@ -149,6 +156,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* What the GM's encounter panel shows: the entire map or an encounter. */
   const [encView, setEncView] = useState<string>(ENTIRE_MAP);
   const [timeMenu, setTimeMenu] = useState(false);
+  const [lightMenu, setLightMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
   const [dragging, setDragging] = useState<LibraryEntry | null>(null);
@@ -1090,6 +1098,67 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.8-2.4L4.3 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5" />
               </svg>
             </button>
+            <button
+              className={fogOn ? 'icon fog-on' : 'icon fog-off'}
+              aria-label={fogOn ? 'Lift the fog of war' : 'Cover the map with fog of war'}
+              aria-pressed={fogOn}
+              title={
+                fogOn
+                  ? 'Fog of war is on: players see only what their party has seen. Click to lift it.'
+                  : 'Fog of war is off: players see the whole map. Click to cover it.'
+              }
+              onClick={() => void submit({ type: 'fog.set', on: !fogOn })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6-1.2A4.5 4.5 0 0 0 7 18z" />
+                {!fogOn && <path d="M4 4l16 16" />}
+              </svg>
+            </button>
+            <span className="time-menu">
+              <button
+                className="icon"
+                aria-label={`Light: ${light}`}
+                aria-haspopup="menu"
+                aria-expanded={lightMenu}
+                title={`The scene's light: ${light === 'bright' ? 'lit' : light}`}
+                onClick={() => setLightMenu(!lightMenu)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={LIGHT_ICON[light]} />
+                </svg>
+              </button>
+              {lightMenu && (
+                <>
+                  <span className="menu-backdrop" onClick={() => setLightMenu(false)} />
+                  <span className="menu" role="menu">
+                    {(
+                      [
+                        ['bright', 'Lit', 'Everything in sight is seen'],
+                        ['dim', 'Dim', 'Seen, lightly shadowed'],
+                        ['dark', 'Dark', 'Only lights and darkvision show anything'],
+                      ] as const
+                    ).map(([level, label, hint]) => (
+                      <button
+                        key={level}
+                        role="menuitemradio"
+                        aria-checked={light === level}
+                        title={hint}
+                        onClick={() => {
+                          setLightMenu(false);
+                          if (light !== level) void submit({ type: 'scene.light', level });
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="menu-icon">
+                          <path d={LIGHT_ICON[level]} />
+                        </svg>
+                        {label}
+                        {light === level ? ' ✓' : ''}
+                      </button>
+                    ))}
+                  </span>
+                </>
+              )}
+            </span>
             <span className="time-menu">
               <button
                 className="clock"
@@ -1310,12 +1379,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
             clock={scene.clock}
-            {...(gm
-              ? {
-                  fogToggle: { on: fogOn, onToggle: (on: boolean) => void submit({ type: 'fog.set', on }) },
-                  lightPick: { level: light, onPick: (level: typeof light) => light !== level && void submit({ type: 'scene.light', level }) },
-                }
-              : {})}
             canDrag={(id) => (freeHand || mine(id)) && !action}
             planPath={planPath}
             onHover={setHover}

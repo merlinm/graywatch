@@ -7630,33 +7630,19 @@ button.link.danger-link {
   margin: 0 2px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
-/* The GM's fog switch, beside the zoom buttons: lit while the fog is on. */
-/* The GM's view of the scene, bottom left (where a player's concentration sits): fog on or off, and the light. */
-.map-gm-view {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  display: flex;
-  gap: 4px;
+/* The GM's fog switch in the top bar: lit while the fog is on. */
+.topbar .scene-controls button.icon.fog-on[aria-pressed='true'] {
+  color: inherit;
 }
-.map-gm-view button.fog-toggle {
-  height: 36px;
-  padding: 0 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+.topbar .scene-controls button.icon.fog-off {
+  opacity: 0.6;
 }
-.map-gm-view button.fog-toggle.on {
-  background: linear-gradient(#3a3550, #1f1b2e);
-  color: #efe6ff;
-  border-color: #8f86b8;
-}
-.map-gm-view select.light-pick {
-  height: 36px;
-  padding: 0 6px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--parchment);
-  border: 1px solid var(--gilt-dark);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  cursor: pointer;
+.menu .menu-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
