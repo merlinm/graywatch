@@ -28,7 +28,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { DoorGlyph } from './DoorIcon';
-import { FLOAT_MS, STRIKE_MS, type Fx } from './effects';
+import { CLASH_HIT_MS, FLOAT_MS, STRIKE_MS, type Fx } from './effects';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -395,6 +395,157 @@ function Lightning({ fx, w, h }: { fx: Extract<Fx, { kind: 'lightning' }>; w: nu
           <circle r={2.2 * PX} className="zap-spark" style={{ animationDelay: `${fx.delay + STRIKE_MS}ms` }} />
         </g>
       ))}
+    </g>
+  );
+}
+
+/**
+ * A fireball: a bead of fire streaks to the point trailing sparks, then
+ * bursts. A white-hot core, a churning ball of flame swelling to the
+ * sphere's edge, billows rolling out, a shock ring, embers thrown wide,
+ * an orange flash over the map, smoke rising after, and a scorch that
+ * fades. Flames lick at each creature caught in it.
+ */
+function Fireball({ fx, w, h }: { fx: Extract<Fx, { kind: 'fireball' }>; w: number; h: number }) {
+  const [x0, y0, x, y] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.at.x), cpx(fx.at.y)];
+  const r = fx.radiusFt * PX;
+  const boom = fx.delay + fx.fly;
+  const parts = useMemo(() => {
+    const rand = seeded(fx.seed);
+    const billows = Array.from({ length: 9 }, (_, k) => {
+      const a = (k / 9) * Math.PI * 2 + rand() * 0.5;
+      const d = r * (0.35 + rand() * 0.3);
+      return { cx: Math.cos(a) * d, cy: Math.sin(a) * d, r: r * (0.32 + rand() * 0.18), lag: Math.round(rand() * 160) };
+    });
+    const embers = Array.from({ length: 26 }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * (0.8 + rand() * 0.8);
+      return {
+        ex: Math.cos(a) * d,
+        ey: Math.sin(a) * d - r * 0.15,
+        size: 1.5 + rand() * 2.5,
+        ms: 600 + Math.round(rand() * 700),
+        lag: Math.round(rand() * 120),
+      };
+    });
+    const smoke = Array.from({ length: 6 }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * rand() * 0.6;
+      return { cx: Math.cos(a) * d, cy: Math.sin(a) * d, r: r * (0.35 + rand() * 0.25), lag: 250 + Math.round(rand() * 300) };
+    });
+    return { billows, embers, smoke };
+  }, [fx.seed, r]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${boom + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const churn = `fb-churn-${fx.id}`;
+  const fire = `fb-fire-${fx.id}`;
+  return (
+    <g pointerEvents="none" className="fx-fireball">
+      <defs>
+        <radialGradient id={fire}>
+          <stop offset="0" stopColor="#fffbe8" />
+          <stop offset="0.25" stopColor="#ffe27a" />
+          <stop offset="0.55" stopColor="#ff9a1f" />
+          <stop offset="0.82" stopColor="#d8380f" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#7a1200" stopOpacity="0" />
+        </radialGradient>
+        <filter id={churn} x="-40%" y="-40%" width="180%" height="180%">
+          <feTurbulence type="fractalNoise" baseFrequency={(1.8 / Math.max(r, 20)).toFixed(4)} numOctaves={2} seed={fx.seed % 1000} />
+          <feDisplacementMap in="SourceGraphic" scale={Math.round(r * 0.35)} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      {/* The bead and its trail. */}
+      <line
+        x1={x0}
+        y1={y0}
+        x2={x}
+        y2={y}
+        className="fb-trail"
+        pathLength={1}
+        style={{ animationDuration: `${fx.fly + 260}ms`, animationDelay: `${fx.delay}ms` }}
+      />
+      <g transform={`translate(${x0} ${y0})`}>
+        <g
+          className="fb-bead"
+          style={{ '--dx': `${x - x0}px`, '--dy': `${y - y0}px`, animationDuration: `${fx.fly}ms`, animationDelay: `${fx.delay}ms` } as React.CSSProperties}
+        >
+          <circle r={9} className="fb-bead-glow" />
+          <circle r={4.5} className="fb-bead-core" />
+        </g>
+      </g>
+      {/* The burst. */}
+      <rect x={0} y={0} width={w} height={h} className="fb-flash" style={at(0)} />
+      <g transform={`translate(${x} ${y})`}>
+        <circle r={r * 0.85} className="fb-scorch" style={at(150, fx.duration - fx.fly)} />
+        <g filter={`url(#${churn})`}>
+          <circle r={r} fill={`url(#${fire})`} className="fb-ball" style={at(0)} />
+          {parts.billows.map((b, i) => (
+            <circle key={i} cx={b.cx} cy={b.cy} r={b.r} fill={`url(#${fire})`} className="fb-billow" style={at(60 + b.lag)} />
+          ))}
+        </g>
+        <circle r={r * 0.4} className="fb-core" style={at(0)} />
+        <circle r={r} className="fb-ring" style={at(0)} />
+        {parts.smoke.map((m, i) => (
+          <circle key={i} cx={m.cx} cy={m.cy} r={m.r} className="fb-smoke" style={at(m.lag)} />
+        ))}
+        {parts.embers.map((e, i) => (
+          <circle
+            key={i}
+            r={e.size}
+            className="fb-ember"
+            style={{ '--ex': `${e.ex}px`, '--ey': `${e.ey}px`, ...at(40 + e.lag, e.ms) } as React.CSSProperties}
+          />
+        ))}
+      </g>
+      {fx.hits.map((p, i) => (
+        <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
+          <circle r={2.4 * PX} className="fb-lick" style={at(80)} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** One sword, its blades crossing at the origin: point up, hilt below. */
+const SWORD = (
+  <>
+    <path d="M-2.2 14 L-2.2 -20 L0 -27 L2.2 -20 L2.2 14 Z" className="clash-blade" />
+    <path d="M0 -24 L0 12" className="clash-fuller" />
+    <rect x={-8} y={14} width={16} height={3.2} rx={1.2} className="clash-guard" />
+    <rect x={-1.7} y={17.2} width={3.4} height={8.5} rx={1} className="clash-grip" />
+    <circle cx={0} cy={27.5} r={2.6} className="clash-guard" />
+  </>
+);
+
+/**
+ * Swords crossing over the creature a melee attack is aimed at: they swing
+ * in from either side, meet with a spark (red and gold on a critical, a
+ * dull glance on a miss), and fade, with a ring drawn round the target.
+ */
+function Clash({ fx }: { fx: Extract<Fx, { kind: 'clash' }> }) {
+  const k = Math.max(1, (fx.sizeFt * PX * 1.4) / 52);
+  const t = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
+  const hit = { animationDelay: `${fx.delay + CLASH_HIT_MS}ms` };
+  return (
+    <g transform={`translate(${cpx(fx.at.x)} ${cpx(fx.at.y)})`} pointerEvents="none" className={`fx-clash clash-${fx.outcome}`}>
+      <circle r={(fx.sizeFt / 2) * PX + 3} className="clash-target" style={t} />
+      <g transform={`scale(${k})`}>
+        <g className="clash-swords" style={t}>
+          <g className="clash-l" style={t}>
+            {SWORD}
+          </g>
+          <g className="clash-r" style={t}>
+            {SWORD}
+          </g>
+        </g>
+        <g className="clash-spark" style={hit}>
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = (i / 8) * Math.PI * 2;
+            const [l0, l1] = i % 2 ? [5, 12] : [4, 18];
+            return <line key={i} x1={Math.cos(a) * l0} y1={Math.sin(a) * l0} x2={Math.cos(a) * l1} y2={Math.sin(a) * l1} />;
+          })}
+          <circle r={4} />
+        </g>
+      </g>
     </g>
   );
 }
@@ -1025,6 +1176,8 @@ export function Board(props: BoardProps) {
   const dist = ruler ? Math.round(Math.hypot(ruler.to.x - ruler.from.x, ruler.to.y - ruler.from.y)) : 0;
   const now = Date.now();
 
+  /* The map shakes under a lightning bolt as it strikes, and harder under a fireball as it bursts. */
+  const quake = props.fx.find((f): f is Extract<Fx, { kind: 'lightning' | 'fireball' }> => f.kind === 'lightning' || f.kind === 'fireball');
   return (
     <div
       ref={viewport}
@@ -1069,7 +1222,14 @@ export function Board(props: BoardProps) {
         <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
         <canvas ref={gridCanvas} width={w} height={h} />
         {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
-        <svg ref={svg} width={w} height={h} data-testid="board" className={props.fx.some((f) => f.kind === 'lightning') ? 'fx-shake' : undefined}>
+        <svg
+          ref={svg}
+          width={w}
+          height={h}
+          data-testid="board"
+          className={quake ? (quake.kind === 'fireball' ? 'fx-shake fx-shake-big' : 'fx-shake') : undefined}
+          style={quake?.kind === 'fireball' ? { animationDelay: `${quake.delay + quake.fly}ms` } : undefined}
+        >
           <defs>
             <radialGradient id="zone-moon">
               <stop offset="0%" stopColor="rgba(235, 242, 255, 0.55)" />
@@ -1258,6 +1418,10 @@ export function Board(props: BoardProps) {
               <Shot key={f.id} fx={f} />
             ) : f.kind === 'lightning' ? (
               <Lightning key={f.id} fx={f} w={w} h={h} />
+            ) : f.kind === 'fireball' ? (
+              <Fireball key={f.id} fx={f} w={w} h={h} />
+            ) : f.kind === 'clash' ? (
+              <Clash key={f.id} fx={f} />
             ) : (
               <Floater key={f.id} fx={f} />
             ),

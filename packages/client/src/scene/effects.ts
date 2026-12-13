@@ -1,7 +1,8 @@
 /*
  * Combat effects drawn over the map: projectiles for ranged attacks and
- * darts, and numbers that float up from a creature when it is hurt or
- * healed. Made only from events that arrive live (never from history), and
+ * darts, a clash of swords on whoever a melee attack is aimed at, bolts of
+ * lightning, fireballs, and numbers that float up from a creature when it
+ * is hurt or healed. Made only from events that arrive live (never from history), and
  * only from what the viewer's events already say: a player sees damage
  * numbers because the log shows them too.
  */
@@ -13,11 +14,24 @@ export type Fx =
   | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart'; delay: number; duration: number }
   | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
   /** A bolt of lightning down a line (Lightning Bolt): `hits` are where it struck someone. */
-  | { id: number; kind: 'lightning'; from: Cell; to: Cell; hits: Cell[]; seed: number; delay: number; duration: number };
+  | { id: number; kind: 'lightning'; from: Cell; to: Cell; hits: Cell[]; seed: number; delay: number; duration: number }
+  /**
+   * A ball of fire (Fireball and the other fiery spheres): a bead flies
+   * `fly` ms from `from` to `at`, then bursts to `radiusFt`; `hits` are
+   * the creatures caught in it.
+   */
+  | { id: number; kind: 'fireball'; from: Cell; at: Cell; radiusFt: number; hits: Cell[]; seed: number; delay: number; fly: number; duration: number }
+  /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
+  | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
 /** How long a lightning bolt crackles; it strikes in its first STRIKE_MS. */
 export const LIGHTNING_MS = 1100;
 export const STRIKE_MS = 140;
+
+/** How long a fireball burns after it bursts, and how long a sword clash shows (the blades meet at CLASH_HIT_MS). */
+export const FIREBALL_MS = 1700;
+export const CLASH_MS = 750;
+export const CLASH_HIT_MS = 190;
 
 export const FLOAT_MS = 1400;
 let next = 1;
@@ -29,6 +43,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
   const lands = new Map<string, number>();
   const floats = new Map<string, number>();
   let shots = 0;
+  let clashes = 0;
 
   const shoot = (fromId: string, toId: string, style: Extract<Fx, { kind: 'shot' }>['style'], miss: boolean) => {
     const a = board.creatures[fromId];
@@ -104,6 +119,37 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     for (const c of struck) lands.set(c.id, Math.max(lands.get(c.id) ?? 0, STRIKE_MS + 60));
   };
 
+  /* A fiery sphere: from the caster (Flame Strike falls from the sky) to the point, then the burst. */
+  const fireball = (casterId: string, sp: NonNullable<ReturnType<typeof spell>>, at: Cell, struck: string[]) => {
+    const caster = board.creatures[casterId];
+    if (!caster || sp.target.kind !== 'sphere') return;
+    const fromSky = /flame-strike$/.test(sp.id);
+    const from = fromSky ? { x: at.x + 6, y: at.y - 60 } : caster.pos;
+    const fly = Math.round(Math.min(520, 200 + Math.hypot(at.x - from.x, at.y - from.y) * 4));
+    out.push({
+      id: next++,
+      kind: 'fireball',
+      from,
+      at,
+      radiusFt: sp.target.radiusFt,
+      hits: struck.map((id) => board.creatures[id]?.pos).filter((x): x is Cell => !!x),
+      seed: Math.floor(Math.random() * 1e9),
+      delay: 0,
+      fly,
+      duration: fly + FIREBALL_MS,
+    });
+    for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, fly + 140));
+  };
+
+  /* A melee attack: the blades meet over the target, one clash after another for several attacks. */
+  const clash = (targetId: string, outcome: 'hit' | 'crit' | 'miss') => {
+    const t = board.creatures[targetId];
+    if (!t) return;
+    const delay = clashes++ * 260;
+    out.push({ id: next++, kind: 'clash', at: t.pos, sizeFt: t.sizeFt, outcome, delay, duration: CLASH_MS });
+    lands.set(targetId, Math.max(lands.get(targetId) ?? 0, delay + CLASH_HIT_MS));
+  };
+
   for (const e of events) {
     const p = e.payload;
     switch (e.type) {
@@ -113,6 +159,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         const miss = p.outcome === 'miss';
         if (p.spellId) shoot(p.attackerId, p.targetId, 'bolt', miss);
         else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
+        else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
         if (miss) float(p.targetId, 'miss', 'miss');
         break;
       }
@@ -121,6 +168,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         /* Darts (Magic Missile) need no attack roll: one per target named, repeats included. */
         if (sp?.target.kind === 'darts') for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
         if (sp?.target.kind === 'line' && p.toward) bolt(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
+        if (sp?.target.kind === 'sphere' && p.point && FIERY.has(sp.id)) fireball(p.casterId, sp, p.point, (p.area as string[] | null) ?? []);
         break;
       }
       case 'zone.added':
@@ -141,6 +189,9 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
   }
   return out;
 }
+
+/** The spheres that burst as fire: Fireball, Flame Strike, and Graywatch's Cinder Bloom. */
+const FIERY = new Set(['srd51:spell:fireball', 'srd51:spell:flame-strike', 'original:spell:cinder-bloom']);
 
 /** How long an effect stays on screen, so it can be removed afterwards. */
 export const lifetime = (fx: Fx) => fx.delay + (fx.kind === 'float' ? FLOAT_MS : fx.duration) + 100;
