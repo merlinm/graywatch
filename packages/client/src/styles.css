@@ -6890,7 +6890,7 @@ a.who:hover {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 16px;
 }
 .camp-col {
@@ -6922,6 +6922,10 @@ a.who:hover {
 .camp-people li {
   margin: 2px 0;
 }
+.camp-people .icon-x {
+  margin-left: 4px;
+  vertical-align: middle;
+}
 .camp-invite .invite-link {
   min-width: 0;
 }
@@ -6932,14 +6936,25 @@ a.who:hover {
   margin: 0;
 }
 
-/* The GM's maps: a compact list that takes the rest of the column and scrolls. */
+/* The GM's maps: a compact list down the left of the Maps tab, which scrolls. */
 .camp-maps {
-  flex: 1;
-  min-height: 220px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  padding-right: 12px;
+  border-right: 1px solid rgba(138, 106, 42, 0.35);
 }
-.camp-maps h3 > button.pressed {
+.camp-maps h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.camp-maps h4 > button {
+  margin-left: auto;
+  font-size: 13px;
+}
+.camp-maps h4 > button.pressed {
   background: rgba(201, 162, 74, 0.35);
 }
 .camp-map-list {
@@ -7017,16 +7032,13 @@ button.link.danger-link {
 }
 
 /* The map browser in the right column: the choices scroll, the name and Add sit at the foot. */
-.camp-pane.add-map {
-  margin: 0;
-}
-.camp-pane.add-map h3 .map-find {
+.add-map h3 .map-find {
   flex: 0 1 22em;
   margin-left: 12px;
   font-variant: normal;
   letter-spacing: 0;
 }
-.camp-pane.add-map h3 > button.link {
+.add-map h3 > button.link {
   margin-left: auto;
 }
 .camp-scroll {
@@ -7090,9 +7102,8 @@ button.link.danger-link {
 }
 /* Characters: one line each, the GM's buttons at its end; the list scrolls when the column runs short. */
 .camp-chars {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-height: 120px;
-  max-height: 42%;
   display: flex;
   flex-direction: column;
 }
@@ -8053,4 +8064,336 @@ button.icon-x:focus-visible {
   opacity: 1;
   color: var(--crimson);
   background: rgba(139, 30, 26, 0.1);
+}
+
+/* The right side's tabs: leather tabs over the parchment card they open. */
+.camp-tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding-left: 6px;
+}
+.camp-tabs button,
+.camp-tabs button:hover:not(:disabled) {
+  padding: 7px 22px 6px;
+  border: 1px solid #6b5228;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: rgba(201, 162, 74, 0.12);
+  box-shadow: none;
+  color: #e9d9b0;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.camp-tabs button:hover:not(:disabled):not(.on) {
+  background: rgba(201, 162, 74, 0.22);
+}
+.camp-tabs button.on,
+.camp-tabs button.on:hover:not(:disabled) {
+  position: relative;
+  top: 1px;
+  z-index: 1;
+  background: linear-gradient(180deg, #f6ead0, #f1e2bd);
+  border-color: var(--gilt-dark);
+  color: var(--crimson);
+}
+.camp-tabs .count {
+  margin-left: 5px;
+  font-size: 12px;
+  font-variant: normal;
+  opacity: 0.7;
+}
+.camp-right > .camp-pane {
+  border-top-left-radius: 0;
+}
+.camp-sub {
+  font-variant: normal;
+  letter-spacing: 0;
+}
+
+/* The Maps tab: the list on the left, the picked map (or the map browser) beside it. */
+.camp-right > .camp-pane.camp-split {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 16px;
+}
+.camp-detail {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.camp-detail > p {
+  margin: 0;
+}
+
+/* The Lore tab: one line a piece on the left, the piece picked on the right. */
+.camp-right > .camp-pane.camp-lore {
+  display: block;
+}
+.lore-split {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 38%);
+  gap: 18px;
+}
+.lore-side,
+.lore-preview {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.camp-grid .card .lore-side h3 > button + button {
+  margin-left: 0;
+}
+.camp-grid .card .lore-side h3 {
+  margin-bottom: 2px;
+}
+.camp-chars .char-list {
+  flex-grow: 0;
+}
+.lore-side h3 > button.pressed {
+  background: rgba(201, 162, 74, 0.35);
+}
+.lore-side h4,
+.lore-preview h4 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 4px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: #5a3d12;
+}
+.lore-side h4 .muted {
+  font-variant: normal;
+  letter-spacing: 0;
+  font-weight: normal;
+}
+.lore-side h4:first-child {
+  margin-top: 0;
+}
+.lore-preview {
+  padding-left: 16px;
+  border-left: 1px solid rgba(138, 106, 42, 0.35);
+}
+.lore-preview h4 {
+  margin-top: 0;
+}
+.lore-preview h4 .tag {
+  font-variant: normal;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.lore-preview .row-actions {
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.lore-preview .row-actions {
+  gap: 4px 12px;
+}
+.lore-preview .row-actions button.link {
+  font-size: 14px;
+  padding: 0;
+}
+.lore-preview .row-actions .danger-link {
+  margin-left: auto;
+}
+.lore-lines {
+  margin: 0;
+}
+.lore-line-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  border-bottom: 1px solid rgba(120, 90, 50, 0.15);
+  border-radius: 4px;
+}
+.lore-line-row.on {
+  background: rgba(139, 30, 26, 0.1);
+}
+.lore-line-row:hover:not(.on) {
+  background: rgba(201, 162, 74, 0.14);
+}
+.lore-pick,
+.lore-pick:hover:not(:disabled) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--serif);
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lore-ico {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #7a1a14;
+  color: #fbeccb;
+  font-size: 13px;
+}
+.lore-ico.image {
+  background: #3f6f8f;
+}
+.lore-line-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lore-pick .lore-who {
+  flex: none;
+  width: 9.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lore-lamp {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b9a98a;
+}
+.lore-lamp.lit {
+  background: #3d8f3d;
+}
+.tag.lore-new {
+  flex: none;
+  background: rgba(61, 143, 61, 0.2);
+  border-color: #5f8a4a;
+}
+.lore-icons {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding-right: 4px;
+}
+button.icon-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  opacity: 0.55;
+  font-size: 15px;
+  cursor: pointer;
+}
+button.icon-btn:hover:not(:disabled),
+button.icon-btn:focus-visible {
+  opacity: 1;
+  background: rgba(201, 162, 74, 0.25);
+}
+.lore-rename {
+  flex: 1;
+  padding: 4px 6px;
+}
+.lore-rename input {
+  flex: 1;
+  min-width: 0;
+}
+.lore-leaf {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid #c9a879;
+  border-radius: 2px;
+  background: #fbf3df;
+  box-shadow: inset 0 0 20px rgba(150, 110, 50, 0.2);
+}
+.lore-leaf.text {
+  overflow-y: auto;
+  padding: 14px 18px;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.lore-leaf.text h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: #4a1a10;
+}
+.lore-leaf.text h2 {
+  margin: 14px 0 4px;
+  font-size: 18px;
+  color: #5a2416;
+}
+.lore-leaf.text h3 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+  font-variant: small-caps;
+  color: #5a2416;
+}
+.lore-leaf.text p {
+  margin: 0 0 8px;
+}
+.lore-leaf.text .epigraph {
+  font-style: italic;
+  color: #6b5236;
+}
+.lore-leaf.text blockquote {
+  margin: 8px 0 10px;
+  padding: 8px 12px;
+  border-left: 3px solid #b08a48;
+  background: rgba(255, 250, 235, 0.5);
+}
+.lore-leaf.text .scene-break {
+  text-align: center;
+  color: #8a6a36;
+}
+button.lore-leaf.picture,
+button.lore-leaf.picture:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: #2a2118;
+  cursor: zoom-in;
+}
+.lore-leaf.picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.lore-preview .lore-packs {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .camp-right > .camp-pane.camp-split,
+  .lore-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .camp-maps {
+    border-right: none;
+    padding-right: 0;
+  }
+  .lore-preview {
+    border-left: none;
+    padding-left: 0;
+    min-height: 50vh;
+  }
 }

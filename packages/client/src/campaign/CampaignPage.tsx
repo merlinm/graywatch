@@ -1,12 +1,13 @@
 /*
  * A campaign's page, fitted to the screen in two columns. On the left: who
- * is in it (and, for the GM, the invite link), the characters, and the
- * GM's list of maps, which scrolls on its own. On the right: the map the GM
- * has picked, large, with what can be done with it, or the map browser
- * while the GM adds one; for a player, the way into play.
+ * is in it (and, for the GM, the invite link) and the characters. On the
+ * right, in tabs: for the GM, the maps (a list, and the picked map large
+ * or the map browser) and the lore; for a player, the way into play and
+ * the lore shown to them. The page opens on the first tab.
  */
 
 import { LoreManager } from '../lore/LoreManager';
+import { useLore } from '../lore/useLore';
 import { deleteCampaign } from './deleteCampaign';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
@@ -89,13 +90,13 @@ function MapList({
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [picked, view.scenes.length]);
   return (
-    <section className="card camp-maps">
-      <h3>
+    <div className="camp-maps">
+      <h4>
         Maps
         <button className={adding ? 'pressed' : ''} aria-pressed={adding} onClick={onAdd}>
           {adding ? 'Adding…' : '+ Add a map'}
         </button>
-      </h3>
+      </h4>
       {view.scenes.length === 0 ? (
         <p className="muted">No maps yet.</p>
       ) : (
@@ -124,7 +125,7 @@ function MapList({
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -163,7 +164,7 @@ function MapDetail({
   const here = scene.sceneId === view.currentSceneId;
   const href = `#/scene/${campaignId}/${scene.sceneId}`;
   return (
-    <section className="card camp-pane map-detail">
+    <div className="camp-detail map-detail">
       <h3>
         {scene.name}
         {here && <span className="tag players-tag">{view.open ? 'Players here' : 'Players start here'}</span>}
@@ -209,7 +210,7 @@ function MapDetail({
           </a>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -217,9 +218,10 @@ function MapDetail({
 function Play({ view }: { view: CampaignView }) {
   const at = view.scenes.find((s) => s.sceneId === view.currentSceneId);
   return (
-    <section className="card camp-pane enter-campaign">
+    <section className="card camp-pane enter-campaign" role="tabpanel">
       <h3>
-        Play
+        {at && view.open ? at.name : 'Play'}
+        {at && view.open && <span className="muted small camp-sub">the map your party is on</span>}
         {at && view.open && (
           <a className="button primary" href={`#/scene/${view.campaignId}/${at.sceneId}`}>
             Enter: {at.name}
@@ -243,7 +245,7 @@ function Play({ view }: { view: CampaignView }) {
 }
 
 /**
- * Adding a map, in the whole right column: start from a picture of the
+ * Adding a map, beside the list of maps: start from a picture of the
  * GM's own (through intake), a map file, a library map, one of the GM's
  * maps or one shared with them, or blank floor. The name, the details and
  * the Add button sit at the foot, out of the scrolling.
@@ -357,7 +359,7 @@ function AddMap({
 
   if (start?.kind === 'picture')
     return (
-      <section className="card camp-pane add-map" aria-label="Add a map">
+      <div className="camp-detail add-map" aria-label="Add a map">
         <h3>Add a map: your picture</h3>
         <div className="camp-scroll">
           <MapIntake
@@ -370,12 +372,12 @@ function AddMap({
             onCancel={() => setStart(null)}
           />
         </div>
-      </section>
+      </div>
     );
 
   return (
     <form
-      className="card camp-pane add-map"
+      className="camp-detail add-map"
       aria-label="Add a map"
       onSubmit={(e) => {
         e.preventDefault();
@@ -556,6 +558,9 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   /* The GM's picked map (shown on the right), and whether the right holds the map browser instead. */
   const [picked, setPicked] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  /* The right side's tab: the first (maps, or play) each time the page opens. */
+  const [tab, setTab] = useState<'main' | 'lore'>('main');
+  const lore = useLore(campaignId, me.accountId);
 
   const load = useCallback(async () => {
     try {
@@ -658,18 +663,17 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               {view.members.map((m) => (
                 <li key={m.accountId}>
                   <b>{m.displayName}</b> <span className="muted">{m.role === 'gm' ? 'GM' : 'player'}</span>
+                  {!gm && m.accountId === me.accountId && <span className="muted"> · you</span>}
                   {gm && m.role === 'player' && (
-                    <>
-                      {' '}
-                      <button
-                        className="link"
-                        disabled={busy}
-                        title="Take them out of the campaign, with their characters"
-                        onClick={() => void removeMember(m)}
-                      >
-                        Remove
-                      </button>
-                    </>
+                    <button
+                      className="icon-x"
+                      disabled={busy}
+                      title={`Take ${m.displayName} out of the campaign, with their characters`}
+                      aria-label={`Remove ${m.displayName}`}
+                      onClick={() => void removeMember(m)}
+                    >
+                      ×
+                    </button>
                   )}
                 </li>
               ))}
@@ -771,39 +775,49 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               </div>
             )}
           </section>
-
-          <LoreManager me={me} view={view} reload={load} />
-
-          {gm && (
-            <MapList
-              view={view}
-              picked={shown?.sceneId ?? null}
-              onPick={(id) => {
-                setPicked(id);
-                setAdding(false);
-              }}
-              adding={browsing}
-              onAdd={() => setAdding(!adding)}
-            />
-          )}
         </div>
 
         <div className="camp-col camp-right">
-          {!gm ? (
+          <div className="camp-tabs" role="tablist" aria-label="Campaign">
+            <button role="tab" aria-selected={tab === 'main'} className={tab === 'main' ? 'on' : ''} onClick={() => setTab('main')}>
+              {gm ? 'Maps' : 'Play'}
+              {gm && <span className="count">{view.scenes.length}</span>}
+            </button>
+            <button role="tab" aria-selected={tab === 'lore'} className={tab === 'lore' ? 'on' : ''} onClick={() => setTab('lore')}>
+              Lore<span className="count">{lore.list.length}</span>
+            </button>
+          </div>
+          {tab === 'lore' ? (
+            <LoreManager me={me} view={view} reload={load} lore={lore} />
+          ) : !gm ? (
             <Play view={view} />
-          ) : browsing ? (
-            <AddMap
-              me={me}
-              view={view}
-              reload={load}
-              onError={setError}
-              onClose={(id) => {
-                if (id) setPicked(id);
-                setAdding(false);
-              }}
-            />
           ) : (
-            shown && <MapDetail key={shown.sceneId} me={me} view={view} scene={shown} reload={load} onError={setError} />
+            <section className="card camp-pane camp-split" role="tabpanel">
+              <MapList
+                view={view}
+                picked={shown?.sceneId ?? null}
+                onPick={(id) => {
+                  setPicked(id);
+                  setAdding(false);
+                }}
+                adding={browsing}
+                onAdd={() => setAdding(!adding)}
+              />
+              {browsing ? (
+                <AddMap
+                  me={me}
+                  view={view}
+                  reload={load}
+                  onError={setError}
+                  onClose={(id) => {
+                    if (id) setPicked(id);
+                    setAdding(false);
+                  }}
+                />
+              ) : (
+                shown && <MapDetail key={shown.sceneId} me={me} view={view} scene={shown} reload={load} onError={setError} />
+              )}
+            </section>
           )}
         </div>
       </div>
