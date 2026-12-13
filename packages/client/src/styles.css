@@ -3995,6 +3995,40 @@ button.cs-medal:disabled {
   padding: 4px 8px;
   text-align: right;
 }
+.hp-part {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.hp-amount span.hp-part {
+  flex: none;
+  font-variant: normal;
+  letter-spacing: normal;
+}
+.hp-modal > .hp-part {
+  margin-top: 6px;
+}
+.hp-modal > .hp-part input {
+  width: 96px;
+  font-size: 20px;
+  padding: 4px 8px;
+  text-align: right;
+}
+.hp-part-x {
+  width: 18px;
+  padding: 0;
+  text-align: center;
+}
+.hp-part select {
+  font-size: 14px;
+  padding: 5px 4px;
+}
+.hp-more {
+  display: block;
+  margin: 6px 0 0 auto;
+  font-size: 13px;
+}
 .hp-hint {
   margin: 8px 0 0;
   font-size: 13px;

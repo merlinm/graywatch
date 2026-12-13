@@ -5,7 +5,7 @@
  * puts them right. Opened from the character sheet and the map's sidebar.
  */
 
-import type { HpOp } from '@graywatch/engine';
+import { DAMAGE_TYPES, type DamageType, type HpOp } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 import { session, type Me } from '../api';
 
@@ -42,6 +42,9 @@ export function HpModal({
 }) {
   const [op, setOp] = useState<HpOp>('damage');
   const [value, setValue] = useState('');
+  /* Damage by type: the first amount's type ('' untyped), and more parts of other types (8 slashing + 4 fire). */
+  const [firstType, setFirstType] = useState<DamageType | ''>('');
+  const [more, setMore] = useState<{ value: string; type: DamageType | '' }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -62,13 +65,18 @@ export function HpModal({
   }, [onClose]);
 
   const amount = Number(value);
-  const valid = value.trim() !== '' && Number.isInteger(amount);
+  const typed = op === 'damage' && (firstType !== '' || more.length > 0);
+  const rows = [{ value, type: firstType }, ...more];
+  const whole = (v: string) => v.trim() !== '' && Number.isInteger(Number(v));
+  /* Typed, every part needs its type and an amount of at least 1. */
+  const valid = typed ? rows.every((r) => r.type !== '' && whole(r.value) && Number(r.value) >= 1) : whole(value);
   const apply = async () => {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await session.submit(me.accountId, { characterId }, { type: 'character.hp', op, amount });
+      const parts = typed ? rows.map((r) => ({ type: r.type as DamageType, amount: Number(r.value) })) : undefined;
+      const r = await session.submit(me.accountId, { characterId }, { type: 'character.hp', op, amount, ...(parts ? { parts } : {}) });
       if (r.ok) {
         onDone();
         onClose();
@@ -130,15 +138,41 @@ export function HpModal({
                     ? 'Bonus to the maximum'
                     : 'Hit points now'}
           </span>
-          <input
-            ref={input}
-            type="number"
-            inputMode="numeric"
-            value={value}
-            min={op === 'maxBonus' ? 1 - now.baseMaxHp : 0}
-            onChange={(e) => setValue(e.target.value)}
-          />
+          <span className="hp-part">
+            <input
+              ref={input}
+              type="number"
+              inputMode="numeric"
+              value={value}
+              min={op === 'maxBonus' ? 1 - now.baseMaxHp : 0}
+              onChange={(e) => setValue(e.target.value)}
+            />
+            {op === 'damage' && <TypePick value={firstType} onChange={setFirstType} untyped={!more.length} />}
+            {op === 'damage' && more.length > 0 && <span className="hp-part-x" aria-hidden />}
+          </span>
         </label>
+        {op === 'damage' &&
+          more.map((m, i) => (
+            <span className="hp-part" key={i}>
+              <input
+                type="number"
+                inputMode="numeric"
+                aria-label={`Damage, part ${i + 2}`}
+                value={m.value}
+                min={1}
+                onChange={(e) => setMore(more.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+              />
+              <TypePick value={m.type} onChange={(t) => setMore(more.map((x, j) => (j === i ? { ...x, type: t } : x)))} untyped={false} />
+              <button type="button" className="link hp-part-x" aria-label="Remove this part" onClick={() => setMore(more.filter((_, j) => j !== i))}>
+                ✕
+              </button>
+            </span>
+          ))}
+        {op === 'damage' && more.length < 5 && (
+          <button type="button" className="link hp-more" onClick={() => setMore([...more, { value: '', type: '' }])}>
+            + another damage type
+          </button>
+        )}
         <p className="hp-hint">{hint}</p>
         {error && <p className="error">{error}</p>}
         <div className="hp-buttons">
@@ -151,5 +185,19 @@ export function HpModal({
         </div>
       </form>
     </div>
+  );
+}
+
+/** A damage type to pick; untyped allowed only for damage in one part. */
+function TypePick({ value, onChange, untyped }: { value: DamageType | ''; onChange(t: DamageType | ''): void; untyped: boolean }) {
+  return (
+    <select aria-label="Damage type" value={value} onChange={(e) => onChange(e.target.value as DamageType | '')}>
+      <option value="">{untyped ? 'No type' : 'Type…'}</option>
+      {DAMAGE_TYPES.map((t) => (
+        <option key={t} value={t}>
+          {t[0]!.toUpperCase() + t.slice(1)}
+        </option>
+      ))}
+    </select>
   );
 }

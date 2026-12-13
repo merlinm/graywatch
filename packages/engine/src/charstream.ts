@@ -15,7 +15,19 @@ import {
 } from './character';
 import type { Rng } from './rng';
 import { abilityMod } from './rules';
-import { ABILITIES, LIVE_EVENT_TYPES, REACTION_KINDS, RuleError, type LiveEvent, type ReactionKind, type StandingOrder, type Vitals } from './types';
+import {
+  ABILITIES,
+  DAMAGE_TYPES,
+  LIVE_EVENT_TYPES,
+  REACTION_KINDS,
+  RuleError,
+  type DamageRecord,
+  type DamageType,
+  type LiveEvent,
+  type ReactionKind,
+  type StandingOrder,
+  type Vitals,
+} from './types';
 import { applyLive, freshDeath, freshSlots } from './vitals';
 
 /** One class level taken: which class, and the HP it gave. Multiclassing adds levels of other classes. */
@@ -124,7 +136,12 @@ export type CharacterIntent =
    */
   | { type: 'character.rechoose'; path: string; choices: Record<string, string[]> }
   /** Hit points by hand, for the owner or the campaign's GM: whatever the engine did, they can put it right. */
-  | { type: 'character.hp'; op: HpOp; amount: number }
+  /**
+   * `parts`, with damage: what it was, by type (a hit may mix them: 8
+   * slashing and 4 fire); resistance, immunity and vulnerability apply to
+   * each, and `amount` is then ignored. Without them, damage has no type.
+   */
+  | { type: 'character.hp'; op: HpOp; amount: number; parts?: { type: DamageType; amount: number }[] }
   /** Spell slots, feature uses and hit dice by hand: whatever the engine counted, they can tick them off or back. */
   | { type: 'character.resource'; resource: ResourceKey; used: number }
   /**
@@ -839,7 +856,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       }
       case 'character.hp': {
         hand();
-        adjustHp(s, intent.op, intent.amount, emit);
+        adjustHp(s, intent.op, intent.amount, emit, intent.parts);
         break;
       }
       default:
@@ -993,7 +1010,14 @@ function inventoryChange(
 }
 
 /** The events for a change of hit points by hand. */
-function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: CharacterEvent) => void) {
+/** Damage of a type, after the character's own resistance, immunity or vulnerability. */
+function handAdjusted(sheet: NonNullable<CharacterState['sheet']>, type: DamageType, raw: number): Pick<DamageRecord, 'applied' | 'modifier'> {
+  if (sheet.immune?.includes(type)) return { applied: 0, modifier: 'immune' };
+  if (sheet.resist.includes(type)) return { applied: Math.floor(raw / 2), modifier: 'resisted' };
+  return { applied: raw, modifier: 'none' };
+}
+
+function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: CharacterEvent) => void, typed?: { type: DamageType; amount: number }[]) {
   if (!HP_OPS.includes(op)) fail('invalid', 'op is damage, heal, temp, maxBonus or set');
   const live = s.live!;
   const id = s.id;
@@ -1017,7 +1041,16 @@ function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: Charact
 
   switch (op) {
     case 'damage': {
-      whole(1, 10000, 'damage');
+      let parts: DamageRecord[] = [];
+      if (typed !== undefined) {
+        if (!Array.isArray(typed) || !typed.length || typed.length > 6) fail('invalid', 'damage is 1 to 6 parts');
+        parts = typed.map((p) => {
+          if (!DAMAGE_TYPES.includes(p?.type)) fail('invalid', `no damage type "${String(p?.type).slice(0, 20)}"`);
+          if (!Number.isInteger(p.amount) || p.amount < 1 || p.amount > 10000) fail('invalid', 'each part is a whole number from 1 to 10000');
+          return { type: p.type, dice: '', rolls: [], bonus: p.amount, raw: p.amount, ...handAdjusted(s.sheet!, p.type, p.amount) };
+        });
+        amount = parts.reduce((n, p) => n + p.applied, 0);
+      } else whole(1, 10000, 'damage');
       if (live.death.dead) fail('invalid', `${s.sheet!.name} is dead`);
       const absorbed = Math.min(live.tempHp, amount);
       const toHp = amount - absorbed;
@@ -1028,7 +1061,7 @@ function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: Charact
         sourceId: null,
         targetId: id,
         crit: false,
-        parts: [],
+        parts,
         total: amount,
         tempHpBefore: live.tempHp,
         tempHpAfter: live.tempHp - absorbed,

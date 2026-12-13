@@ -8,6 +8,23 @@ export const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis',
 export type DamageType =
   'acid' | 'bludgeoning' | 'cold' | 'fire' | 'force' | 'lightning' | 'necrotic' | 'piercing' | 'poison' | 'psychic' | 'radiant' | 'slashing' | 'thunder';
 
+/** Every damage type, in a stable order. */
+export const DAMAGE_TYPES: readonly DamageType[] = [
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
+];
+
 export type Condition =
   | 'blinded'
   | 'charmed'

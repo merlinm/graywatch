@@ -626,6 +626,34 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('damage by hand may say its types, a part each: resistance applies to each', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    expect(c.s.sheet!.resist).toContain('poison');
+    const evs = c.do({
+      type: 'character.hp',
+      op: 'damage',
+      amount: 0,
+      parts: [
+        { type: 'slashing', amount: 4 },
+        { type: 'poison', amount: 7 },
+      ],
+    }) as CharacterEvent[];
+    const dealt = evs.find((e) => e.type === 'damage.dealt') as Extract<CharacterEvent, { type: 'damage.dealt' }>;
+    expect(dealt.total).toBe(7);
+    expect(dealt.parts.map((p) => [p.type, p.raw, p.applied, p.modifier])).toEqual([
+      ['slashing', 4, 4, 'none'],
+      ['poison', 7, 3, 'resisted'],
+    ]);
+    expect(c.s.live!.hp).toBe(7);
+    expect(c.do({ type: 'character.hp', op: 'damage', amount: 0, parts: [{ type: 'sonic' as never, amount: 2 }] })).toMatch(/no damage type/);
+    expect(c.do({ type: 'character.hp', op: 'damage', amount: 0, parts: [{ type: 'fire', amount: 0 }] })).toMatch(/whole number from 1/);
+    expect(c.do({ type: 'character.hp', op: 'damage', amount: 0, parts: [] })).toMatch(/1 to 6 parts/);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
   it('ticks resources off and back by hand, and rests', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });
