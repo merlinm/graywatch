@@ -20,7 +20,7 @@ import {
   type MapFile,
   type MapLight,
 } from '@graywatch/engine';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { pickImage, upload } from '../art';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
@@ -92,6 +92,10 @@ function draftOf(m: StoredMap): Draft {
 }
 
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+/* The map itself, leaving out its name and sharing (which undo leaves alone). */
+const sameMap = (a: Draft, b: Draft) => same({ ...a, name: b.name, shared: b.shared }, b);
+/** How many steps back undo reaches. */
+const UNDO_STEPS = 100;
 
 export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }) {
   const [stored, setStored] = useState<StoredMap | null>(null);
@@ -106,12 +110,65 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   const [lightKind, setLightKind] = useState(1);
   const [opacity, setOpacity] = useState(0.6);
 
+  /*
+   * Undo and redo: the draft as it was before each step, newest last. A
+   * step is one gesture (a whole brush drag, a wall, a fill, a height box,
+   * a light, the light level, flattening, a revert); the name and sharing
+   * are not steps, and undo leaves them as they are. Saving keeps them.
+   */
+  const past = useRef<Draft[]>([]);
+  const future = useRef<Draft[]>([]);
+  const [, setSteps] = useState(0);
+  const draftRef = useRef<Draft | null>(null);
+  draftRef.current = draft;
+  const step = () => {
+    const d = draftRef.current;
+    if (!d) return;
+    past.current = [...past.current.slice(1 - UNDO_STEPS), d];
+    future.current = [];
+    setSteps((n) => n + 1);
+  };
+  /* Back (or forward) to the nearest draft that differs from this one: a step that changed nothing is passed over. */
+  const travel = (from: { current: Draft[] }, to: { current: Draft[] }) => {
+    const d = draftRef.current;
+    if (!d) return;
+    let back = from.current.pop();
+    while (back && sameMap(back, d)) back = from.current.pop();
+    if (!back) return setSteps((n) => n + 1);
+    to.current.push(d);
+    setDraft({ ...back, name: d.name, shared: d.shared });
+    setSteps((n) => n + 1);
+  };
+  const undo = () => travel(past, future);
+  const redo = () => travel(future, past);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undoKey.current();
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        redoKey.current();
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+  const undoKey = useRef(undo);
+  const redoKey = useRef(redo);
+  undoKey.current = stored?.mine ? undo : () => undefined;
+  redoKey.current = stored?.mine ? redo : () => undefined;
+
   useEffect(() => {
     api<StoredMap>('GET', `/maps/${owner}/${mapId}`).then(
       (m) => {
         setStored(m);
         setSaved(draftOf(m));
         setDraft(draftOf(m));
+        past.current = [];
+        future.current = [];
       },
       (err) => setError((err as Error).message),
     );
@@ -137,9 +194,14 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   if (error) return <p className="error">{error}</p>;
   if (!stored || !draft || !map || !board) return <p className="loading">Loading…</p>;
   const editable = stored.mine;
-  const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
+  const set = (patch: Partial<Draft>) => {
+    if ('light' in patch || 'heights' in patch) step();
+    setDraft((d) => d && { ...d, ...patch });
+  };
 
-  const onEdit = (op: EditOp) =>
+  const onEdit = (op: EditOp) => {
+    /* A brush drag comes as strokes, the first on one spot: that one starts the step. */
+    if (op.kind !== 'stroke' || (op.from.x === op.to.x && op.from.y === op.to.y)) step();
     setDraft((d) => {
       if (!d) return d;
       const t = { width, height, terrain: d.terrain };
@@ -157,7 +219,9 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       else if (op.kind === 'click' && tool === 'door') terrain = mapEdit.toggleDoor(t, op.at) ?? terrain;
       return terrain === d.terrain ? d : { ...d, terrain };
     });
-  const paintHeight = (from: Cell, to: Cell) =>
+  };
+  const paintHeight = (from: Cell, to: Cell) => {
+    step();
     setDraft((d) => {
       if (!d) return d;
       const cells = (d.heights ?? HEIGHT_CODE.high.repeat(width * height)).split('');
@@ -165,6 +229,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       const heights = cells.join('');
       return { ...d, heights: heights.includes(HEIGHT_CODE.low) || heights.includes(HEIGHT_CODE.medium) ? heights : null };
     });
+  };
 
   const save = async () => {
     setSaving(true);
@@ -210,7 +275,9 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     }
   };
   const revert = () => {
-    if (saved && confirm('Throw away your changes since the last save?')) setDraft(saved);
+    if (!saved || !confirm('Throw away your changes since the last save? (Undo brings them back.)')) return;
+    step();
+    setDraft(saved);
   };
 
   const picture = stored.picture?.startsWith('builtin/') ? `/art/${stored.picture.slice(8)}` : stored.picture ? `/api/maps/${owner}/${mapId}/picture` : null;
@@ -243,6 +310,12 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         </a>
         {editable && (
           <>
+            <button disabled={!past.current.length} onClick={undo} title="Undo the last change (Ctrl+Z)">
+              Undo
+            </button>
+            <button disabled={!future.current.length} onClick={redo} title="Redo what was undone (Ctrl+Shift+Z)">
+              Redo
+            </button>
             <button disabled={!dirty} onClick={revert}>
               Revert
             </button>

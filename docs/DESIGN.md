@@ -990,6 +990,14 @@ Settled with the project owner (2026-12-11); colours come later.
   range and duration in words and are settled with the GM. Summaries are in
   Graywatch's own words.
 
+## The map page (editing a library map)
+
+Edits are a draft in the page until saved. Undo and redo (buttons, Ctrl+Z,
+Ctrl+Shift+Z or Ctrl+Y) step through the draft, up to 100 steps: one per
+gesture (a whole brush drag, a wall, a room, a fill, a door, a height box, a
+light, the light level, flattening, a revert). The name and sharing are not
+steps and undo leaves them alone; saving keeps the history.
+
 ## Map views
 
 - **Each viewer picks how the map looks** (kept in their browser):
