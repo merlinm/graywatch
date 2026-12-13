@@ -17,9 +17,8 @@ if grep -qE '^CLOUDSQL_INSTANCE=.+' deploy/.env; then profile=(--profile proxy);
 # Build first: a build that fails leaves the running site and its data alone.
 docker compose -f deploy/compose.yml "${profile[@]}" build
 
-# Back up the game data before the new build starts (it applies any new
-# migrations as it starts). No backup, no deploy. Restore: see docs/HOSTING.md.
-./deploy/backup.sh
+# No backup during the beta: deploys do not dump the data (backups will be
+# scheduled later). ./deploy/backup.sh still works by hand; see docs/HOSTING.md.
 
 docker compose -f deploy/compose.yml "${profile[@]}" up -d --remove-orphans
 docker image prune -f >/dev/null

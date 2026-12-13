@@ -152,12 +152,13 @@ cd ~/graywatch && ./deploy/deploy.sh
 ```
 
 It builds the new version first (a failed build leaves the site as it
-was), backs up the game data, then restarts Graywatch, which applies any new
-database migrations as it starts. If the backup fails, nothing is deployed.
+was), then restarts Graywatch, which applies any new database migrations as
+it starts. During the beta a deploy takes no backup; run
+`./deploy/backup.sh` by hand first when you want one.
 
 ## Backups
 
-`./deploy/backup.sh` (run by every deploy, and by hand any time) dumps the
+`./deploy/backup.sh` (run by hand; deploys skip it during the beta) dumps the
 `gw` schema to `deploy/backups/graywatch-<date>-<commit>.dump` with
 `pg_dump` from the `postgres:18-alpine` image, checks the dump can be read,
 and keeps the newest 30. In `deploy/.env`, `GRAYWATCH_BACKUPS_KEEP` changes
