@@ -4,6 +4,8 @@ import { ev, GM, sq, Table } from './helpers';
 
 const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
 const BREATH = 'srd51:action:fire-breath-wyrmling';
+/* Creatures written for the built-in campaigns, not of the beast-folk. */
+const CAMPAIGN_CREATURES = ['original:monster:lesser-hollow', 'original:monster:greater-hollow', 'original:monster:collared-wyrm'];
 
 describe('monster content', () => {
   it('every monster action resolves and plays on the map', () => {
@@ -88,8 +90,24 @@ describe('monster actions', () => {
     expect(r.filter((e) => e.event.type === 'save.rolled').map((e) => (e.event as { dc: number }).dc)).toEqual([12, 12]);
     expect(t.c('g1').conditions).toContain('frightened');
     expect(t.c('g2').conditions).not.toContain('frightened');
-    const beastFolk = MONSTERS.filter((m) => m.id.startsWith('original:monster:'));
+    const beastFolk = MONSTERS.filter((m) => m.id.startsWith('original:monster:') && !CAMPAIGN_CREATURES.includes(m.id));
     expect(beastFolk.length).toBeGreaterThanOrEqual(48);
     for (const m of beastFolk) expect(m.type).toMatch(/^humanoid \((reynar|lupren|pardin|cervan|brackan|felari|whisken|bramblin)\)$/);
+  });
+});
+
+describe('the campaigns’ creatures', () => {
+  it('the Hollow are small cold undead whose stare frightens; the collared wyrm is a young white dragon held by a collar', () => {
+    const lesser = monster('original:monster:lesser-hollow')!;
+    expect([lesser.size, lesser.type, lesser.cr, lesser.immune]).toEqual(['small', 'undead', '1', ['cold', 'poison']]);
+    const t = new Table();
+    t.monster(monsterInit(monster('original:monster:greater-hollow')!, { id: 'h' }), 1, 1);
+    t.monster(mob('goblin', 'g1', 30), 4, 1, { side: 'party' });
+    t.start([20, 1]);
+    t.do({ type: 'cast', casterId: 'h', spellId: 'original:action:cradle-song', toward: sq(8, 1) }, [5], GM);
+    expect(t.c('g1').conditions).toContain('frightened');
+    const wyrm = monster('original:monster:collared-wyrm')!;
+    expect([wyrm.cr, wyrm.immune, wyrm.traits?.some((x) => x.name === 'The Queen’s Collar')]).toEqual(['6', ['cold'], true]);
+    expect(monster('srd51:monster:green-hag')).toMatchObject({ cr: '3', type: 'fey', hp: 82 });
   });
 });

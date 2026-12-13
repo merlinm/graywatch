@@ -24,6 +24,8 @@ export function watchScene(
     mark(m: Mark): void;
     /** The GM moved the players to this map, or opened or closed the campaign. */
     current(sceneId: number | null, open: boolean): void;
+    /** The campaign's lore changed; shown: this player was just shown that piece. */
+    lore?(loreId: number, shown: boolean): void;
   },
 ): Feed {
   let ws: WebSocket | null = null;
@@ -46,6 +48,7 @@ export function watchScene(
       if (m.op === 'events') on.events(m.events);
       else if (m.op === 'mark') on.mark({ pos: m.pos, accountId: m.accountId, at: Date.now() });
       else if (m.op === 'current' && m.campaignId === campaignId) on.current(m.sceneId, m.open !== false);
+      else if (m.op === 'lore' && m.campaignId === campaignId) on.lore?.(m.loreId, m.shown === true);
     };
     ws.onclose = () => {
       if (closed) return;

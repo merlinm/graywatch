@@ -11493,5 +11493,78 @@
         "summary": "Bites once and claws twice."
       }
     ]
+  },
+  {
+    "id": "srd51:monster:green-hag",
+    "name": "Green Hag",
+    "size": "medium",
+    "type": "fey",
+    "cr": "3",
+    "xp": 700,
+    "ac": 17,
+    "acNote": "natural armor",
+    "hp": 82,
+    "hpDice": "11d8+33",
+    "speedFt": 30,
+    "senses": "darkvision 60 ft",
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 18,
+      "dex": 12,
+      "con": 16,
+      "int": 13,
+      "wis": 14,
+      "cha": 14
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d8",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Amphibious",
+        "automated": false,
+        "summary": "Breathes air and water."
+      },
+      {
+        "name": "Innate Spellcasting",
+        "automated": false,
+        "summary": "Casts dancing lights, minor illusion and vicious mockery at will (Charisma, spell save DC 12)."
+      },
+      {
+        "name": "Mimicry",
+        "automated": false,
+        "summary": "Mimics animal sounds and voices; a listener sees through it with a DC 14 Wisdom (Insight) check."
+      },
+      {
+        "name": "Illusory Appearance",
+        "automated": false,
+        "summary": "As an action, cloaks itself in the look of another creature of its size until it ends it or dies; a DC 20 Intelligence (Investigation) check sees through it, and a touch gives it away."
+      },
+      {
+        "name": "Invisible Passage",
+        "automated": false,
+        "summary": "As an action, turns invisible until it attacks, casts a spell or loses concentration; it leaves no tracks while invisible."
+      }
+    ]
   }
 ]

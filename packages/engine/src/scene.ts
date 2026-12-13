@@ -304,6 +304,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'chat.said':
     case 'spell.shared':
+    case 'lore.shared':
       break;
     case 'save.closed':
       s.prompts = s.prompts.filter((p) => p.id !== e.promptId);

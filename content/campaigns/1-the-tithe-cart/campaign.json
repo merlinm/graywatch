@@ -1,0 +1,11 @@
+{
+  "title": "The Tithe Cart",
+  "levels": "1 to 3",
+  "summary": "Autumn in the Lantern Vale. The village of Millrace's tithe to the Winter Queen has been robbed on the river road, and her collector wants it again, doubled, by the new moon. A short first campaign that introduces the setting and the game.",
+  "scenes": [
+    { "name": "Millrace", "library": "crossroads-village" },
+    { "name": "The Greenway camp", "library": "forest-camp" },
+    { "name": "The Barrow mill", "library": "millrace-mill" }
+  ],
+  "titles": { "08-map-of-the-vale.webp": "Map of the Lantern Vale" }
+}

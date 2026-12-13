@@ -114,6 +114,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${p.creatureId ? name(p.creatureId) : who(p.by)} shares ${spellEntry(p.spellId)?.name ?? p.spellId}`;
     case 'chat.said':
       return p.text;
+    case 'lore.shared':
+      return `GM reveals: ${p.title}`;
     case 'tempHp.gained':
       return `${name(p.targetId)} gains ${p.after - p.before} temporary HP (${p.source})`;
     case 'hp.healed': {

@@ -13,6 +13,8 @@ RUN pnpm install --frozen-lockfile
 
 COPY tsconfig.base.json ./
 COPY packages packages
+# The built-in campaigns (lore and scene lists), added to a campaign from its page.
+COPY content content
 RUN pnpm --filter @graywatch/client build
 
 ENV PORT=8080 \

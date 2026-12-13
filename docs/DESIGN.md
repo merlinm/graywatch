@@ -1062,6 +1062,16 @@ Every page shares one look: parchment panels on dark leather, gilt rules, crimso
 
 Every page except the map screen sits in one shell under a single menu bar (`nav.tsx`): the Graywatch mark (home), then a breadcrumb trail (Home › campaign or character › character sheet), then who is signed in and Sign out. Pages no longer carry their own "Home" links. The map screen keeps its own top bar for the table controls, but it opens with the same mark and the trail Graywatch › campaign › map switcher.
 
+## Lore and built-in campaigns
+
+Lore is a campaign's handouts and background: Markdown text (a small subset: headings, paragraphs, italic and bold, `>` set-apart letters, lists, scene breaks) or a picture. It lives in `gw.lore` (migration 020), one row per piece, numbered per campaign; a picture is a campaign asset of kind `lore`, never listed among tokens and maps.
+
+- **Who sees what.** The GM sees all of it. A piece marked GM only is never shown. Anything else is hidden until the GM reveals it, to everyone (`revealed_all`) or to chosen players (`gw.lore_reveal`); hiding takes it back. `lore_list` and `lore_read` decide per account, so a player's list holds only what was shown to them.
+- **Live.** A reveal sends `pg_notify(op 'lore')`; the gateway tells every watcher of the campaign to reload its list, and those it was shown to (`shown`) open it at once. Revealing to everyone also logs "GM reveals: title" through the engine's `lore.share` intent, which changes no state.
+- **Where.** The campaign page's Lore card uploads, renames, replaces and deletes; the map screen's Lore tab, beside the log, reveals and re-shows. Players get a dot on the tab for unread lore. Text opens as a book (two pages side by side on a wide screen, one on a phone; arrow keys turn pages, Escape closes); a picture opens full screen.
+- **Built-in campaigns.** `content/campaigns/<n>-<id>/` holds `campaign.json` (title, levels, summary, the scenes to open with their library maps, and picture titles) and lore in `players/` (handouts) and `gm/` (GM only). "Add a built-in campaign…" installs the lore, keyed by `package_ref` so adding it again brings the text up to date without losing reveals, then opens each scene not already open. The three campaigns (The Tithe Cart, The Unlit Lanterns, The Gray Watch) take a party from level 1 to 7; `content/campaigns/PLAN.md` is their writers' bible. The region map is drawn by `content/campaigns/art/region_map.py` and rendered to WebP, so the server draws no text.
+- **Their creatures.** Lesser and Greater Hollow and the Collared Wyrm are Graywatch's own (`content/original`); the Green Hag is SRD 5.1.
+
 ## Client/server split
 
 The client may compute anything for display: pathfinding (`findPath`),

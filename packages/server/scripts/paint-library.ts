@@ -815,10 +815,12 @@ function doors(p: Plan, S: number): string {
 /* A warm glow about each light: brighter on darker maps. */
 function glow(p: Plan, S: number): string {
   const k = p.lightLevel === 'dark' ? 0.55 : p.lightLevel === 'dim' ? 0.4 : 0.22;
-  const out = p.lights.map((l) => {
-    const R = (l.brightFt + l.dimFt * 0.5) * S;
-    return `<circle cx="${(l.pos.x * S).toFixed(0)}" cy="${(l.pos.y * S).toFixed(0)}" r="${R.toFixed(0)}" fill="url(#g)"/>`;
-  });
+  const out = p.lights
+    .filter((l) => l.lit !== false)
+    .map((l) => {
+      const R = (l.brightFt + l.dimFt * 0.5) * S;
+      return `<circle cx="${(l.pos.x * S).toFixed(0)}" cy="${(l.pos.y * S).toFixed(0)}" r="${R.toFixed(0)}" fill="url(#g)"/>`;
+    });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${p.w * S}" height="${p.h * S}"><defs><radialGradient id="g"><stop offset="0" stop-color="#ffc870" stop-opacity="${k}"/><stop offset="0.5" stop-color="#ffb050" stop-opacity="${k * 0.45}"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></radialGradient></defs>${out.join('')}</svg>`;
 }
 

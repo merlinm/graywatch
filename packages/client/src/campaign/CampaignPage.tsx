@@ -6,6 +6,7 @@
  * while the GM adds one; for a player, the way into play.
  */
 
+import { LoreManager } from '../lore/LoreManager';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
@@ -760,6 +761,8 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               </div>
             )}
           </section>
+
+          <LoreManager me={me} view={view} reload={load} />
 
           {gm && (
             <MapList

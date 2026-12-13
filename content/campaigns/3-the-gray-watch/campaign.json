@@ -1,0 +1,14 @@
+{
+  "title": "The Gray Watch",
+  "levels": "5 to 7",
+  "summary": "Late winter. The fortress that holds Hollowcrown Pass has gone silent, its beacon dark. Up the frozen road lies the last door between the free lands and the Winter Queen's mountains, and something has gone very wrong behind it.",
+  "scenes": [
+    { "name": "Hollowcrown road", "library": "mountain-pass" },
+    { "name": "The waystation", "library": "snowbound-waystation" },
+    { "name": "The Gray Watch", "library": "gray-watch" },
+    { "name": "The Watch's great hall", "library": "great-hall" },
+    { "name": "The wagon tunnel", "library": "wagon-tunnel" },
+    { "name": "The wyrm's nest", "library": "ice-wyrm-nest" }
+  ],
+  "titles": { "07-map-of-the-vale.webp": "Map of the Lantern Vale" }
+}

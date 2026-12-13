@@ -83,6 +83,17 @@ describe('dice roller and chat', () => {
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
+
+  it("logs the GM's lore reveals; players cannot", () => {
+    const t = new Table();
+    expect(ev(t.do({ type: 'lore.share', loreId: '3', title: ' The Tithe Notice ' }, [], GM), 'lore.shared')).toEqual({
+      type: 'lore.shared',
+      loreId: '3',
+      title: 'The Tithe Notice',
+    });
+    expect(t.refuse({ type: 'lore.share', loreId: '3', title: 'x' }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'lore.share', loreId: 'x', title: 'x' }, GM)).toBe('invalid');
+  });
 });
 
 describe('shapes on the map', () => {

@@ -909,6 +909,8 @@ export type SceneIntent =
     }
   | { type: 'roll.reveal'; rollId: string }
   | { type: 'chat'; text: string }
+  /** Puts a line in the log that the GM has shown the players a piece of the campaign's lore (shown first through the server). GM only. */
+  | { type: 'lore.share'; loreId: string; title: string }
   /** Posts a spell's description to the table's log: from a creature one controls, or (none) from oneself, as from the spell library. */
   | { type: 'spell.share'; creatureId?: string | null; spellId: string };
 
@@ -1127,6 +1129,7 @@ export type SceneEvent =
   | ({ type: 'dice.rolled' } & DiceRoll)
   | { type: 'roll.revealed'; roll: DiceRoll }
   | { type: 'chat.said'; by: string; text: string }
+  | { type: 'lore.shared'; loreId: string; title: string }
   | { type: 'spell.shared'; by: string; creatureId: string | null; spellId: string }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };

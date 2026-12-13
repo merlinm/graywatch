@@ -242,3 +242,37 @@ class Session {
 }
 
 export const session = new Session();
+
+/** A piece of a campaign's lore as its list shows it (no text). The GM also sees who it was shown to. */
+export interface LoreEntry {
+  id: number;
+  title: string;
+  kind: 'text' | 'image';
+  gmOnly: boolean;
+  revealedAll: boolean;
+  revealedTo?: number[];
+  packageRef?: string;
+  size: number;
+  updated: string;
+}
+
+export interface Lore {
+  id: number;
+  title: string;
+  kind: 'text' | 'image';
+  gmOnly: boolean;
+  body?: string;
+}
+
+/** A built-in campaign a GM can add to a campaign: its lore and the maps of its scenes. */
+export interface CampaignPackageInfo {
+  id: string;
+  title: string;
+  levels: string;
+  summary: string;
+  scenes: { name: string; library: string }[];
+  lore: number;
+}
+
+export const lorePictureUrl = (campaignId: number, loreId: number, updated?: string) =>
+  `/api/campaigns/${campaignId}/lore/${loreId}/picture${updated ? `?v=${encodeURIComponent(updated)}` : ''}`;

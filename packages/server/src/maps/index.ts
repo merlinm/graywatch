@@ -5,5 +5,6 @@ import type { PlannedMap } from './plan';
 import { SET_A } from './set-a';
 import { SET_B } from './set-b';
 import { SET_C } from './set-c';
+import { SET_D } from './set-d';
 
-export const LIBRARY_PLANS: PlannedMap[] = [GOBLIN_WARREN, ...SET_A, ...SET_B, ...SET_C];
+export const LIBRARY_PLANS: PlannedMap[] = [GOBLIN_WARREN, ...SET_A, ...SET_B, ...SET_C, ...SET_D];

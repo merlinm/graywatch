@@ -2496,6 +2496,14 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'chat.said', by: c.actor.userId, text });
   },
 
+  'lore.share'(c, i) {
+    gmOnly(c);
+    const title = typeof i.title === 'string' ? i.title.trim() : '';
+    if (!title || title.length > 120) fail('invalid', 'lore has a title of at most 120 characters');
+    if (typeof i.loreId !== 'string' || !/^\d{1,9}$/.test(i.loreId)) fail('invalid', 'no such lore');
+    scene(c, { type: 'lore.shared', loreId: i.loreId, title });
+  },
+
   'spell.share'(c, i) {
     const who = i.creatureId ? view(c, i.creatureId) : null;
     if (who) control(c, who);

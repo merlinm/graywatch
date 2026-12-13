@@ -1,0 +1,13 @@
+{
+  "title": "The Unlit Lanterns",
+  "levels": "3 to 5",
+  "summary": "Winter. The lantern shrines that guard the Lantern Vale are going dark one by one, and with each the roads grow more dangerous and more folk go missing. Someone is putting the lights out on purpose.",
+  "scenes": [
+    { "name": "Tollow's Ferry", "library": "river-bridge" },
+    { "name": "The Ferry Light", "library": "lantern-shrine" },
+    { "name": "Copperdell mine", "library": "old-mine" },
+    { "name": "Sallow Fen", "library": "swamp-hut" },
+    { "name": "The Crook and Kettle", "library": "roadside-inn" }
+  ],
+  "titles": { "07-map-of-the-vale.webp": "Map of the Lantern Vale" }
+}

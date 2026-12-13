@@ -7694,3 +7694,314 @@ button.link.danger-link {
   stroke: currentColor;
   stroke-width: 2;
 }
+
+/* ---------- lore: the Lore tab, the campaign page's list, the book and picture viewers ---------- */
+.new-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #d8462f;
+  box-shadow: 0 0 0 2px rgba(216, 70, 47, 0.25);
+  vertical-align: middle;
+}
+.loretab {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+.lore-list,
+.lore-mlist {
+  margin: 0;
+}
+.lore-row,
+.lore-mrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(120, 90, 50, 0.15);
+}
+.lore-row.unshown .lore-open {
+  opacity: 0.55;
+}
+.lore-open,
+.lore-open:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--ink, #2b1d12);
+  cursor: pointer;
+  box-shadow: none;
+  text-shadow: none;
+  font: inherit;
+  font-variant: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.lore-mrow .lore-open {
+  flex: none;
+}
+.lore-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #e9dcc0;
+  box-shadow: inset 0 0 0 1px rgba(90, 60, 30, 0.3);
+}
+.lore-thumb.book {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: linear-gradient(135deg, #7a2a1c, #4d1a11);
+}
+.lore-title {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--ink, #2b1d12);
+}
+.lore-who {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 12px;
+  color: #7a6a52;
+}
+.lore-mrow .lore-acts {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+.lore-acts {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+}
+.lore-choose {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(201, 162, 74, 0.12);
+}
+.lore-guides-toggle {
+  margin-top: 10px;
+}
+.lore-line button.link {
+  font-family: var(--serif);
+  font-style: italic;
+}
+.camp-lore h4 {
+  margin: 12px 0 2px;
+}
+.lore-packs {
+  margin-top: 10px;
+}
+.lore-packs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.lore-packs li {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(120, 90, 50, 0.15);
+}
+
+.lore-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3vh 3vw;
+  background: radial-gradient(ellipse at center, rgba(20, 12, 6, 0.72), rgba(8, 5, 2, 0.92));
+  animation: lore-in 0.35s ease-out;
+}
+@keyframes lore-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.lore-close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 18px;
+  z-index: 2;
+}
+.lore-loading,
+.lore-error {
+  color: #f4e7c8;
+  font-family: var(--serif);
+}
+.lore-picture {
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.lore-picture img {
+  max-width: 94vw;
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.lore-picture figcaption {
+  color: #f4e7c8;
+  font-family: var(--serif);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+.lore-book {
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, 94vw);
+  height: min(820px, 90vh);
+  padding: 44px 56px 14px;
+  border-radius: 6px;
+  color: #2b1d12;
+  background:
+    radial-gradient(ellipse at 15% 10%, rgba(255, 250, 235, 0.7), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(140, 95, 40, 0.22), transparent 60%), linear-gradient(135deg, #f7ecd2, #f1e2bf 45%, #e8d3a6);
+  box-shadow:
+    0 0 0 1px #8a6a36,
+    0 0 0 8px #5a2a1a,
+    0 0 0 9px #c9a24a,
+    0 30px 80px rgba(0, 0, 0, 0.8);
+}
+.lore-book.single {
+  width: min(640px, 96vw);
+  padding: 32px 28px 12px;
+}
+.lore-pages {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.lore-flow {
+  column-fill: auto;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.55;
+  hyphens: auto;
+  transition: transform 0.35s ease;
+}
+.lore-flow h1 {
+  margin: 0 0 6px;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #4a1a10;
+}
+.lore-flow h2 {
+  margin: 18px 0 6px;
+  font-size: 21px;
+  color: #5a2416;
+  break-after: avoid;
+}
+.lore-flow h3 {
+  margin: 14px 0 4px;
+  font-size: 17px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: #5a2416;
+  break-after: avoid;
+}
+.lore-flow p {
+  margin: 0 0 10px;
+  text-align: justify;
+}
+.lore-flow h1 + p:not(.epigraph)::first-letter,
+.lore-flow .epigraph + p::first-letter {
+  float: left;
+  font-size: 3.1em;
+  line-height: 0.85;
+  padding: 4px 6px 0 0;
+  color: #7a2a1c;
+}
+.lore-flow .epigraph {
+  margin: 0 0 18px;
+  text-align: center;
+  font-style: italic;
+  color: #6b5236;
+}
+.lore-flow blockquote {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 3px solid #b08a48;
+  background: rgba(255, 250, 235, 0.45);
+  break-inside: avoid;
+}
+.lore-flow blockquote p {
+  text-align: left;
+  margin: 0 0 6px;
+}
+.lore-flow blockquote p:last-child {
+  margin: 0;
+}
+.lore-flow ul,
+.lore-flow ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+.lore-flow li {
+  margin: 2px 0;
+}
+.lore-flow .scene-break {
+  margin: 10px 0 14px;
+  text-align: center;
+  color: #8a6a36;
+  font-size: 20px;
+}
+.lore-end {
+  display: block;
+  height: 1px;
+}
+.lore-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 40px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(90, 60, 20, 0.16) 45%, rgba(90, 60, 20, 0.24) 50%, rgba(90, 60, 20, 0.16) 55%, transparent);
+}
+.lore-turn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding-top: 10px;
+  font-family: var(--serif);
+}
+.lore-turn button {
+  min-width: 44px;
+}

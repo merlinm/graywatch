@@ -71,6 +71,9 @@ import { artUrl, pickImage, upload } from '../art';
 import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { RightPanel } from './RightPanel';
+import { LoreTab, type LorePlayer } from '../lore/LoreTab';
+import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
+import { useLore } from '../lore/useLore';
 import { Sheet } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, followThroughNow, provocation, spellOptions, type Option } from './targeting';
 
@@ -209,9 +212,21 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* A player's page while the campaign is closed: no map, only a notice. */
   const [shut, setShut] = useState(false);
   const gmRef = useRef(false);
+  /* The campaign's lore: the list, the piece open in the viewer, and the players the GM can show it to. */
+  const lore = useLore(campaignId, me.accountId);
+  const [reading, setReading] = useState<LoreRef | null>(null);
+  const [lorePlayers, setLorePlayers] = useState<LorePlayer[]>([]);
+  const openLore = useCallback(
+    (l: LoreRef) => {
+      setReading(l);
+      lore.markSeen(l.id);
+    },
+    [lore.markSeen],
+  );
   useEffect(() => {
     api<CampaignView>('GET', `/campaigns/${campaignId}`).then(
       (c) => {
+        setLorePlayers(c.members.filter((m) => m.role === 'player'));
         setMaps(c.scenes);
         setCampaignName(c.name);
         setPlayers(c.characters);
@@ -309,6 +324,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       },
       reconnect: () => later(),
       mark: (m) => setMarks((ms) => [...ms.filter((x) => Date.now() - x.at < 3000), m]),
+      /* Lore changed: read the list again; a player just shown a piece sees it pop up. */
+      lore: (loreId, shown) => {
+        void lore.reload().then((list) => {
+          const l = shown && !gmRef.current ? list.find((x) => x.id === loreId) : undefined;
+          if (l) openLore(l);
+        });
+      },
       current: (to, open) => {
         setPlayersAt(to);
         setCampaignOpen(open);
@@ -324,7 +346,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (timer) clearTimeout(timer);
       feed.current?.close();
     };
-  }, [campaignId, sceneId, reload, addLog]);
+  }, [campaignId, sceneId, reload, addLog, lore.reload, openLore]);
 
   /* Fading pings need a redraw after they expire. */
   useEffect(() => {
@@ -1777,10 +1799,34 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
         {rightOpen && (
           <aside className="panel right" aria-label="Log and dice">
-            <RightPanel log={log} ctx={logCtx} gm={gm} secretIds={new Set((scene.secretRolls ?? []).map((r) => r.rollId))} submit={submit} />
+            <RightPanel
+              log={log}
+              ctx={logCtx}
+              gm={gm}
+              secretIds={new Set((scene.secretRolls ?? []).map((r) => r.rollId))}
+              submit={submit}
+              loreDot={!gm && lore.list.some((l) => !lore.seen.has(l.id))}
+              openLore={(id) => {
+                const l = lore.list.find((x) => x.id === id);
+                if (l) openLore(l);
+              }}
+              lore={
+                <LoreTab
+                  campaignId={campaignId}
+                  gm={gm}
+                  list={lore.list}
+                  seen={lore.seen}
+                  players={lorePlayers}
+                  onOpen={openLore}
+                  onChanged={() => void lore.reload()}
+                  onSharedAll={(l) => void submit({ type: 'lore.share', loreId: String(l.id), title: l.title })}
+                />
+              }
+            />
           </aside>
         )}
       </div>
+      {reading && <LoreViewer campaignId={campaignId} lore={reading} onClose={() => setReading(null)} />}
     </div>
   );
 }

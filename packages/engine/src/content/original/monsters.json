@@ -3901,5 +3901,308 @@
         "summary": "Allies within 10 ft have advantage on saves against being frightened."
       }
     ]
+  },
+  {
+    "id": "original:monster:lesser-hollow",
+    "name": "Lesser Hollow",
+    "size": "small",
+    "type": "undead",
+    "cr": "1",
+    "xp": 200,
+    "ac": 12,
+    "acNote": "",
+    "hp": 27,
+    "hpDice": "6d6+6",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 8,
+      "dex": 15,
+      "con": 12,
+      "int": 3,
+      "wis": 10,
+      "cha": 8
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [
+      "necrotic"
+    ],
+    "immune": [
+      "cold",
+      "poison"
+    ],
+    "vulnerable": [
+      "radiant"
+    ],
+    "conditionImmune": [
+      "charmed",
+      "frightened",
+      "poisoned"
+    ],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "cold-touch",
+        "name": "Cold Touch",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "cold"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 11
+          },
+          "damage": [
+            {
+              "dice": "1d6",
+              "bonus": 0,
+              "type": "necrotic"
+            }
+          ],
+          "half": false
+        }
+      }
+    ],
+    "actions": [
+      "original:action:hollow-stare"
+    ],
+    "traits": [
+      {
+        "name": "Hollow Stare",
+        "automated": true,
+        "summary": "Its frost-pale eyes fix on those before it: a 15 ft cone of dread (recharge 6)."
+      },
+      {
+        "name": "Hollow Hunger",
+        "automated": false,
+        "summary": "A creature that fails the save against its touch also gains a level of exhaustion (with the GM): the touch takes warmth and years."
+      },
+      {
+        "name": "Hearth-Flame Dread",
+        "automated": false,
+        "summary": "It will not willingly enter the light of a fire kept with care by the living (a hearth never let go out, a lantern kept by vigil); forced into it, it is frightened until it leaves."
+      },
+      {
+        "name": "Silent",
+        "automated": false,
+        "summary": "It makes no sound at all: advantage on Stealth checks to move unheard."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:greater-hollow",
+    "name": "Greater Hollow",
+    "size": "small",
+    "type": "undead",
+    "cr": "4",
+    "xp": 1100,
+    "ac": 14,
+    "acNote": "",
+    "hp": 66,
+    "hpDice": "12d6+24",
+    "speedFt": 30,
+    "darkvisionFt": 120,
+    "abilities": {
+      "str": 10,
+      "dex": 17,
+      "con": 14,
+      "int": 8,
+      "wis": 13,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": [
+      "dex",
+      "wis"
+    ],
+    "resist": [
+      "necrotic"
+    ],
+    "immune": [
+      "cold",
+      "poison"
+    ],
+    "vulnerable": [
+      "radiant"
+    ],
+    "conditionImmune": [
+      "charmed",
+      "frightened",
+      "poisoned"
+    ],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "cold-touch",
+        "name": "Cold Touch",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d6",
+            "bonus": 3,
+            "type": "cold"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 13
+          },
+          "damage": [
+            {
+              "dice": "2d6",
+              "bonus": 0,
+              "type": "necrotic"
+            }
+          ],
+          "half": false
+        }
+      }
+    ],
+    "actions": [
+      "original:action:cradle-song"
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two cold touches."
+      },
+      {
+        "name": "Cradle Song",
+        "automated": true,
+        "summary": "It hums a lullaby no living throat could make: a 30 ft cone of terror (recharge 5–6)."
+      },
+      {
+        "name": "Chill of the Cradle",
+        "automated": false,
+        "summary": "The air within 10 ft of it is bitter cold: a living creature that starts its turn there takes 1d6 cold (with the GM)."
+      },
+      {
+        "name": "Hollow Hunger",
+        "automated": false,
+        "summary": "A creature that fails the save against its touch also gains a level of exhaustion (with the GM): the touch takes warmth and years."
+      },
+      {
+        "name": "Hearth-Flame Dread",
+        "automated": false,
+        "summary": "It will not willingly enter the light of a fire kept with care by the living (a hearth never let go out, a lantern kept by vigil); forced into it, it is frightened until it leaves."
+      },
+      {
+        "name": "Silent",
+        "automated": false,
+        "summary": "It makes no sound at all: advantage on Stealth checks to move unheard."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:collared-wyrm",
+    "name": "Collared Wyrm",
+    "size": "large",
+    "type": "dragon",
+    "cr": "6",
+    "xp": 2300,
+    "ac": 17,
+    "acNote": "natural armor",
+    "hp": 133,
+    "hpDice": "14d10+56",
+    "speedFt": 40,
+    "speedNote": "burrow 20 ft, fly 80 ft, swim 40 ft",
+    "senses": "blindsight 30 ft, darkvision 120 ft",
+    "darkvisionFt": 120,
+    "abilities": {
+      "str": 18,
+      "dex": 10,
+      "con": 18,
+      "int": 6,
+      "wis": 11,
+      "cha": 12
+    },
+    "profBonus": 3,
+    "saveProfs": [
+      "dex",
+      "con",
+      "wis",
+      "cha"
+    ],
+    "resist": [],
+    "immune": [
+      "cold"
+    ],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 7,
+        "reachFt": 10,
+        "damage": [
+          {
+            "dice": "2d10",
+            "bonus": 4,
+            "type": "piercing"
+          },
+          {
+            "dice": "1d8",
+            "bonus": 0,
+            "type": "cold"
+          }
+        ]
+      },
+      {
+        "id": "claw",
+        "name": "Claw",
+        "kind": "melee",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d6",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      "srd51:action:young-white-dragon-cold-breath"
+    ],
+    "traits": [
+      {
+        "name": "Ice Walk",
+        "automated": false,
+        "summary": "Moves over and climbs icy surfaces without checks; difficult terrain of ice or snow costs it no extra movement."
+      },
+      {
+        "name": "Multiattack",
+        "automated": false,
+        "summary": "Bites once and claws twice."
+      },
+      {
+        "name": "The Queen’s Collar",
+        "automated": false,
+        "summary": "An iron collar etched with antler tines binds it to the Winter Queen’s will: it cannot refuse her orders or her keeper’s. The collar has AC 18 and 30 hit points; attacks on it are at disadvantage unless the attacker clings to the wyrm, and fire harms it double. Its rivets can be prised with two successes on DC 20 Strength (Athletics) or DC 18 thieves’ tools checks (with the GM). Freed, it stops fighting and will bargain."
+      },
+      {
+        "name": "Hatred",
+        "automated": false,
+        "summary": "It loathes the hand that collared it more than any living foe; once free, it will not fight for her again."
+      }
+    ]
   }
 ]

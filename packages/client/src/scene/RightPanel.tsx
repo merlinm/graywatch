@@ -1,6 +1,6 @@
-/* The right panel: the log with chat, and the dice roller. */
+/* The right panel: the log with chat, the dice roller, and the campaign's lore. */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StoredEvent } from '../api';
 import { describe, type LogContext } from '../log';
 import { SharedSpell } from '../spellText';
@@ -11,14 +11,22 @@ export function RightPanel({
   gm,
   secretIds,
   submit,
+  lore,
+  loreDot,
+  openLore,
 }: {
   log: StoredEvent[];
   ctx: LogContext;
   gm: boolean;
   secretIds: Set<string>;
   submit(intent: object): Promise<boolean>;
+  /** The Lore tab's content, and whether it holds something not yet opened. */
+  lore: ReactNode;
+  loreDot: boolean;
+  /** Opens a piece of lore named in the log (if this viewer may see it). */
+  openLore(loreId: number): void;
 }) {
-  const [tab, setTab] = useState<'log' | 'dice'>('log');
+  const [tab, setTab] = useState<'log' | 'dice' | 'lore'>('log');
   return (
     <div className="panel-body">
       <div className="tabs" role="tablist">
@@ -28,11 +36,16 @@ export function RightPanel({
         <button role="tab" aria-selected={tab === 'dice'} className={tab === 'dice' ? 'on' : ''} onClick={() => setTab('dice')}>
           Dice
         </button>
+        <button role="tab" aria-selected={tab === 'lore'} className={tab === 'lore' ? 'on' : ''} onClick={() => setTab('lore')}>
+          Lore{loreDot && <span className="new-dot" aria-label="something new" />}
+        </button>
       </div>
       {tab === 'log' ? (
-        <LogTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
-      ) : (
+        <LogTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} openLore={openLore} />
+      ) : tab === 'dice' ? (
         <DiceTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
+      ) : (
+        lore
       )}
     </div>
   );
@@ -44,15 +57,26 @@ function Entry({
   gm,
   secretIds,
   submit,
+  openLore,
 }: {
   e: StoredEvent;
   ctx: LogContext;
   gm: boolean;
   secretIds: Set<string>;
   submit(i: object): Promise<boolean>;
+  openLore?(loreId: number): void;
 }) {
   const text = describe(e, ctx);
   if (!text) return null;
+  if (e.type === 'lore.shared')
+    return (
+      <li className="lore-line">
+        GM reveals:{' '}
+        <button className="link" onClick={() => openLore?.(Number(e.payload.loreId))}>
+          {e.payload.title}
+        </button>
+      </li>
+    );
   if (e.type === 'spell.shared')
     return (
       <li className="chat spell">
@@ -84,7 +108,9 @@ function LogTab({
   gm,
   secretIds,
   submit,
+  openLore,
 }: {
+  openLore(loreId: number): void;
   log: StoredEvent[];
   ctx: LogContext;
   gm: boolean;
@@ -108,7 +134,7 @@ function LogTab({
     <div className="logtab">
       <ul ref={list} className="log" aria-live="polite">
         {log.map((e) => (
-          <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
+          <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} openLore={openLore} />
         ))}
       </ul>
       <form

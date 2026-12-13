@@ -70,5 +70,37 @@
     "dc": 17,
     "recharge": 5,
     "summary": "60 ft cone: Constitution save DC 17, 8d8 thunder and pushed 10 ft away, or half and no push. Recharge 5–6."
+  },
+  {
+    "id": "original:action:hollow-stare",
+    "name": "Hollow Stare",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 10,
+    "classes": [],
+    "target": { "kind": "cone", "lengthFt": 15 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "conditions": ["frightened"], "repeatSave": true } }],
+    "dc": 11,
+    "recharge": 6,
+    "summary": "15 ft cone: Wisdom save DC 11 or frightened for 1 minute, repeating the save each turn. Recharge 6."
+  },
+  {
+    "id": "original:action:cradle-song",
+    "name": "Cradle Song",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 10,
+    "classes": [],
+    "target": { "kind": "cone", "lengthFt": 30 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "conditions": ["frightened"], "repeatSave": true } }],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "30 ft cone: Wisdom save DC 13 or frightened for 1 minute, repeating the save each turn. Recharge 5–6."
   }
 ]

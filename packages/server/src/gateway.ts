@@ -16,7 +16,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -91,6 +91,7 @@ import {
   storedMaps,
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
+import { campaignPackages, deleteLore, hideLore, listLore, LoreError, lorePicture, putLore, readLore, revealLore } from './lore';
 import {
   campaignView,
   characterView,
@@ -508,6 +509,18 @@ export function createGateway(opts: GatewayOptions): Gateway {
       return send(res, 200, { displayName: name });
     }
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
+    /* The built-in campaigns a GM can add to a campaign: what each is, without its lore. */
+    if (route === 'GET /packages')
+      return send(res, 200, {
+        packages: campaignPackages().map((p) => ({
+          id: p.id,
+          title: p.title,
+          levels: p.levels,
+          summary: p.summary,
+          scenes: p.scenes,
+          lore: p.lore.length,
+        })),
+      });
     /* Maps in the library: the viewer's own (edited on the map page) and those other GMs share. */
     if (route === 'GET /maps') return send(res, 200, await storedMaps(pool, accountId));
     /* A new map in the viewer's library, apart from any campaign: blank floor of a size, or a map file. */
@@ -757,6 +770,93 @@ export function createGateway(opts: GatewayOptions): Gateway {
         }
         /* GET .../assets: the list, for the token library page. */
         if (method === 'GET' && path.length === 3) return send(res, 200, { pictures: await campaignAssets(pool, campaignId) });
+      }
+      /*
+       * Lore: every member lists what they may see (the GM all of it, a player what was shown to them) and reads it;
+       * the GM adds, changes, deletes, reveals and hides it.
+       */
+      if (path[2] === 'lore') {
+        const role = await requireMember(accountId, campaignId);
+        const gmOnly = () => {
+          if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM manages lore');
+        };
+        const loreId = path.length >= 4 && path[3] !== 'picture' ? posInt(path[3], 'lore') : undefined;
+        const put = async (input: Parameters<typeof putLore>[2]) => {
+          try {
+            const id = await putLore(pool, campaignId, input);
+            if (id === null) throw new HttpError(404, 'not_found', 'no such lore');
+            return id;
+          } catch (err) {
+            if (err instanceof LoreError) throw new HttpError(400, 'invalid', err.message);
+            throw err;
+          }
+        };
+        if (method === 'GET' && path.length === 3) return send(res, 200, { lore: await listLore(pool, campaignId, accountId) });
+        /* New lore: POST .../lore with {title, body, gmOnly}; a picture: POST .../lore/picture?title=...&gmOnly=1 with the picture. */
+        if (method === 'POST' && path.length === 3) {
+          gmOnly();
+          const b = await readJson(req);
+          return send(res, 200, { id: await put({ title: b.title, body: b.body ?? '', gmOnly: b.gmOnly }) });
+        }
+        if (method === 'POST' && path.length === 4 && path[3] === 'picture') {
+          gmOnly();
+          const assetId = await putCampaignAsset(pool, campaignId, await readImage(req, 'map'), 'lore');
+          return send(res, 200, { id: await put({ title: url.searchParams.get('title'), assetId, gmOnly: url.searchParams.get('gmOnly') === '1' }) });
+        }
+        if (loreId !== undefined) {
+          if (method === 'GET' && path.length === 4) {
+            const l = await readLore(pool, campaignId, accountId, loreId);
+            if (!l) throw new HttpError(404, 'not_found', 'no such lore');
+            return send(res, 200, l);
+          }
+          if (method === 'GET' && path.length === 5 && path[4] === 'picture') return sendImage(res, await lorePicture(pool, campaignId, accountId, loreId));
+          /* Renamed, its text replaced, or made GM-only (which takes it back from the players). */
+          if (method === 'PUT' && path.length === 4) {
+            gmOnly();
+            const b = await readJson(req);
+            return send(res, 200, { id: await put({ loreId, title: b.title, body: b.body, gmOnly: b.gmOnly }) });
+          }
+          /* Its picture replaced. */
+          if (method === 'POST' && path.length === 5 && path[4] === 'picture') {
+            gmOnly();
+            const assetId = await putCampaignAsset(pool, campaignId, await readImage(req, 'map'), 'lore');
+            return send(res, 200, { id: await put({ loreId, assetId }) });
+          }
+          if (method === 'DELETE' && path.length === 4) {
+            gmOnly();
+            if (!(await deleteLore(pool, campaignId, loreId))) throw new HttpError(404, 'not_found', 'no such lore');
+            return send(res, 200, { ok: true });
+          }
+          /* Shown to every player ({}), or to those named ({to: [account ids]}); again, it pops up again. */
+          if (method === 'POST' && path.length === 5 && path[4] === 'reveal') {
+            gmOnly();
+            const b = await readJson(req);
+            const to = b.to === undefined || b.to === null ? null : Array.isArray(b.to) ? b.to.map((a) => posInt(a, 'player')) : undefined;
+            if (to === undefined || (to && !to.length)) throw new HttpError(400, 'invalid', 'to is a list of players, or absent for all');
+            if (!(await revealLore(pool, campaignId, loreId, to)))
+              throw new HttpError(400, 'invalid', 'GM-only lore stays hidden, and it is shown only to players here');
+            return send(res, 200, { ok: true });
+          }
+          if (method === 'POST' && path.length === 5 && path[4] === 'hide') {
+            gmOnly();
+            if (!(await hideLore(pool, campaignId, loreId))) throw new HttpError(404, 'not_found', 'no such lore');
+            return send(res, 200, { ok: true });
+          }
+        }
+      }
+      /* A built-in campaign's lore, added to this campaign (again: brought up to date, keeping what was shown); its scenes the page opens. */
+      if (method === 'POST' && path.length === 4 && path[2] === 'packages') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds a campaign package');
+        const pkg = campaignPackages().find((p) => p.id === path[3]);
+        if (!pkg) throw new HttpError(404, 'not_found', 'no such campaign package');
+        for (const l of pkg.lore) {
+          if (l.kind === 'text') await putLore(pool, campaignId, { title: l.title, body: readFileSync(l.file, 'utf8'), gmOnly: l.gmOnly, packageRef: l.ref });
+          else {
+            const assetId = await putCampaignAsset(pool, campaignId, await mapImage(readFileSync(l.file)), 'lore');
+            await putLore(pool, campaignId, { title: l.title, assetId, gmOnly: l.gmOnly, packageRef: l.ref });
+          }
+        }
+        return send(res, 200, { lore: pkg.lore.length, scenes: pkg.scenes });
       }
       /* The picture of a library map a scene here is on (scene art m<account>.<map>): any member sees it. */
       if (method === 'GET' && path.length === 5 && path[2] === 'map-pictures') {
@@ -1013,6 +1113,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (n.channel !== EVENTS_CHANNEL || !n.payload) return;
       const p = JSON.parse(n.payload);
       if (p.op === 'current') return moved(p);
+      if (p.op === 'lore') return loreChanged(p);
       forward(p).catch((err) => console.error('forwarding events', err));
     });
     listener.on('error', (err) => {
@@ -1039,6 +1140,18 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const keys = [...w.scenes.keys()].filter((k) => k.startsWith(prefix));
       for (const k of keys) if (w.scenes.get(k) !== 'gm' && (!p.open || k !== `${prefix}${p.sceneId}`)) w.scenes.delete(k);
       if (w.ws.readyState === WebSocket.OPEN) w.ws.send(msg);
+    }
+  }
+
+  /*
+   * Lore changed: every open page of the campaign hears which piece (not what it is), and reads its list again;
+   * the players it was just shown to (to: their ids, or null for all) are told to show it.
+   */
+  function loreChanged(p: { campaignId: number; loreId: number; to: number[] | null; shown: boolean }) {
+    for (const w of watchers) {
+      if (!w.campaigns.has(p.campaignId) || w.ws.readyState !== WebSocket.OPEN) continue;
+      const shown = p.shown && (p.to === null || p.to.includes(w.accountId));
+      w.ws.send(JSON.stringify({ op: 'lore', campaignId: p.campaignId, loreId: p.loreId, shown }));
     }
   }
 
