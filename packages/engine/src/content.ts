@@ -34,6 +34,10 @@ export interface MonsterDef {
   attacksPerAction: number;
   attacks: Attack[];
   spellcasting?: Spellcasting;
+  /** Its own special actions, played like spells (a breath weapon): ids in monster-actions.json. */
+  actions?: string[];
+  /** Advantage on attacks against a creature one of its allies stands within 5 ft of. */
+  packTactics?: boolean;
   traits: Trait[];
 }
 
@@ -80,7 +84,23 @@ export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; 
     immune: [...def.immune],
     vulnerable: [...def.vulnerable],
     conditionImmune: [...def.conditionImmune],
-    spellcasting: def.spellcasting ? structuredClone(def.spellcasting) : null,
+    spellcasting: spellcastingOf(def),
+    ...(def.packTactics ? { traits: { packTactics: true } } : {}),
+  };
+}
+
+/** Its spells and its own actions together: a monster with actions and no spells gets a caster's block for them alone. */
+function spellcastingOf(def: MonsterDef): Spellcasting | null {
+  const actions = def.actions ?? [];
+  if (def.spellcasting) return { ...structuredClone(def.spellcasting), spells: [...def.spellcasting.spells, ...actions] };
+  if (!actions.length) return null;
+  return {
+    ability: 'con',
+    saveDc: 8 + def.profBonus + abilityMod(def.abilities.con),
+    attackBonus: def.profBonus,
+    casterLevel: 1,
+    spells: [...actions],
+    slots: [0],
   };
 }
 

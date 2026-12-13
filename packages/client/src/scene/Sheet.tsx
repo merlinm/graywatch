@@ -10,6 +10,7 @@ import {
   movementBudget,
   playable,
   spellEntry,
+  actionUseKey,
   type Ability,
   type Attack,
   type CharacterState,
@@ -55,10 +56,14 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
   const sheet = character?.sheet ?? null;
   const t = c.turn;
   /* Every spell, castable here or not: those settled with the GM are listed so their slots can be ticked by hand. */
-  const spells = (c.spellcasting?.spells ?? [])
+  const known = (c.spellcasting?.spells ?? [])
     .map((id) => spellEntry(id))
     .filter((s): s is SpellEntry => !!s)
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  /* A monster's own actions (a breath weapon) are listed apart from its spells. */
+  const spells = known.filter((s) => !s.monsterAction);
+  const actions = known.filter((s) => s.monsterAction);
+  const actionLeft = (s: SpellEntry) => (s.perDay ?? 1) - (c.usesSpent?.[actionUseKey(s.id)] ?? 0);
   const slotLevels = (c.spellcasting?.slots ?? []).map((n, l) => (l > 0 && n > 0 ? l : 0)).filter((l) => l > 0);
   const levels = [...new Set([...spells.map((s) => s.level), ...slotLevels])].sort((a, b) => a - b);
   /* Post a spell's description to the log: for whoever controls the creature, or the GM. */
@@ -250,6 +255,34 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
           ))}
         </ul>
       </section>
+
+      {actions.length > 0 && (
+        <section>
+          <h3>Special actions</h3>
+          <ul className="rows">
+            {actions.map((s) => {
+              const active = action?.kind === 'cast' && action.spellId === s.id;
+              const left = actionLeft(s);
+              const state = s.recharge ? (left > 0 ? 'ready' : `recharge ${s.recharge}–6`) : `${left}/${s.perDay ?? 1} a day`;
+              return (
+                <li key={s.id}>
+                  <button
+                    className={`row ${active ? 'on' : ''}`}
+                    disabled={!canAct || left <= 0 || !playable(s)}
+                    title={s.summary}
+                    onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: 0, targets: [] })}
+                  >
+                    <span className="row-name">{s.name}</span>
+                    <span className="row-num">{state}</span>
+                    <span className="row-sub">{s.summary}</span>
+                  </button>
+                  <ShareSpell spell={s} onShare={share(s)} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {spells.length > 0 && (
         <section>

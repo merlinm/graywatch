@@ -33,6 +33,7 @@ import {
   spell,
   spellArea,
   spellEntry,
+  actionUseKey,
   targetCount,
   type DamageSpec,
   type EffectSpec,
@@ -634,10 +635,25 @@ function resolveAttack(
   if (parts.length) dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack, halve), crit);
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
-  if (rider && isAlive(after) && !after.death.dead && !after.conditions.includes(rider.condition) && !after.conditionImmune.includes(rider.condition))
-    requestSave(c, after, rider.save.ability, rider.save.dc, `${ctx.attack.name}: ${rider.condition}`, attackerId, {
+  /* More damage on a failed save (venom), rolled now, halved on a success when the rider says so. */
+  if (rider?.damage?.length && isAlive(after) && !after.death.dead) {
+    const damage = rider.damage.map((d) => {
+      const r = rollDice(d.dice, c.rng);
+      return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
+    });
+    requestSave(c, after, rider.save.ability, rider.save.dc, `${ctx.attack.name}: ${rider.damage.map((d) => d.type).join(' and ')}`, attackerId, {
+      op: 'spell',
+      damage,
+      half: rider.half ?? false,
+      effect: null,
+    });
+  }
+  const cond = rider?.condition;
+  const later = view(c, targetId);
+  if (rider && cond && isAlive(later) && !later.death.dead && !later.conditions.includes(cond) && !later.conditionImmune.includes(cond))
+    requestSave(c, later, rider.save.ability, rider.save.dc, `${ctx.attack.name}: ${cond}`, attackerId, {
       op: 'condition',
-      condition: rider.condition,
+      condition: cond,
     });
   return outcome;
 }
@@ -674,6 +690,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
       continue;
     }
     scene(c, { type: 'turn.started', creatureId: id, round: r, turnIndex: i });
+    recharge(c, who);
     zonesAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
@@ -682,6 +699,29 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     }
     if (who.kind === 'character' && who.hp === 0 && !who.death.stable) deathSave(c, who);
     return;
+  }
+}
+
+/** A monster's spent actions with a recharge come back on a d6 roll high enough, at the start of its turn. */
+function recharge(c: Ctx, who: Creature) {
+  for (const id of who.spellcasting?.spells ?? []) {
+    const sp = spell(id);
+    const key = actionUseKey(id);
+    if (!sp?.recharge || !(who.usesSpent?.[key] ?? 0)) continue;
+    const r = rollDice('1d6', c.rng);
+    const back = r.total >= sp.recharge;
+    scene(c, {
+      type: 'dice.rolled',
+      rollId: `r${c.w.scene.version + 1}`,
+      by: c.actor.userId,
+      creatureId: who.id,
+      label: `${sp.name}: recharges on ${sp.recharge}–6${back ? ', ready again' : ''}`,
+      expr: r.expr,
+      terms: r.terms,
+      total: r.total,
+      secret: false,
+    });
+    if (back) live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: 0, reason: `${sp.name} recharged` });
   }
 }
 
@@ -1152,6 +1192,14 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot cast right now`);
   const sc = who.spellcasting;
   if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
+  if (sp.recharge || sp.perDay) {
+    const used = who.usesSpent?.[actionUseKey(sp.id)] ?? 0;
+    if (used >= (sp.perDay ?? 1))
+      fail(
+        'no_slot',
+        sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} ${sp.perDay === 1 ? 'once' : `${sp.perDay} times`} today`,
+      );
+  }
   if (inFight && sp.castingTime === 'longer') fail('wrong_mode', `${sp.name} takes ${sp.castingText ?? 'too long'} to cast: not in the middle of combat`);
   const cost = inFight && sp.castingTime !== 'longer' ? sp.castingTime : 'none';
   if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
@@ -1218,6 +1266,9 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
 function castSpell(c: Ctx, plan: CastPlan) {
   const { sp, caster, slot } = plan;
   const sc = caster.spellcasting!;
+  /* A monster's own action (a breath) has its own DC and attack bonus. */
+  const saveDc = sp.dc ?? sc.saveDc;
+  const attackBonus = sp.toHit ?? sc.attackBonus;
   const sleep = sp.steps.find((st): st is Extract<SpellStep, { op: 'hpPool' }> => st.op === 'hpPool');
   let pool: { dice: string; rolls: number[]; total: number } | undefined;
   if (sleep) {
@@ -1238,6 +1289,10 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(pool ? { pool } : {}),
   });
   if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (sp.recharge || sp.perDay) {
+    const key = actionUseKey(sp.id);
+    live(c, caster.id, { type: 'uses.spent', targetId: caster.id, featureId: key, used: (caster.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
+  }
   /* One concentration spell at a time: casting another ends the first. */
   if (sp.concentration && caster.concentratingOn) endConcentration(c, caster.id, `${caster.name} cast ${sp.name}`);
 
@@ -1250,7 +1305,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           id: sp.id,
           name: sp.name,
           kind: st.kind,
-          toHit: sc.attackBonus,
+          toHit: attackBonus,
           damage: [],
           ...(st.kind === 'melee' ? { reachFt: Math.max(5, range) } : { rangeFt: [range, range] as [number, number] }),
         };
@@ -1279,13 +1334,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           /* A hit holds the target in the spell's effect (Ray of Enfeeblement). */
           const after = creatureOf(c.w, id);
           if (st.effect && outcome !== 'miss' && after && isAlive(after) && !after.death.dead) {
-            const fx = makeEffect(
-              c,
-              sp,
-              caster,
-              { ...st.effect, repeatSave: !!st.repeatSave },
-              st.repeatSave ? { ability: st.repeatSave, dc: sc.saveDc } : null,
-            );
+            const fx = makeEffect(c, sp, caster, { ...st.effect, repeatSave: !!st.repeatSave }, st.repeatSave ? { ability: st.repeatSave, dc: saveDc } : null);
             gainEffect(c, id, fx);
             if (fx.concentration) settleConcentration(c, caster.id);
           }
@@ -1294,14 +1343,14 @@ function castSpell(c: Ctx, plan: CastPlan) {
       }
       case 'save': {
         const damage = st.damage ? spellDamage(c, st.damage, sp, slot, caster) : [];
-        const fx = st.effect ? makeEffect(c, sp, caster, st.effect, { ability: st.ability, dc: sc.saveDc }) : null;
+        const fx = st.effect ? makeEffect(c, sp, caster, st.effect, { ability: st.ability, dc: saveDc }) : null;
         for (const id of unique) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
           /* Potent Cantrip: a cantrip's damage still halves on a success. */
           const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
           const push = st.pushFt ? { push: { from: { ...caster.pos }, ft: st.pushFt } } : {};
-          requestSave(c, x, st.ability, sc.saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push });
+          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push });
         }
         if (fx?.concentration) settleConcentration(c, caster.id);
         break;
@@ -1360,7 +1409,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           at: st.zone === 'aura' ? null : plan.point,
           radiusFt: st.radiusFt,
           reachFt: st.reachFt,
-          save: { ability: st.ability, dc: sc.saveDc },
+          save: { ability: st.ability, dc: saveDc },
           damage: st.damage.map((d, k) => ({
             dice: scaleDice(d.dice, 1, d.perSlot, slot - sp.level),
             bonus: (d.bonus ?? 0) + (k === 0 ? extra : 0),

@@ -75,9 +75,16 @@ export interface DamagePart {
   type: DamageType;
 }
 
+/**
+ * What a hit also does, on a failed save: a condition (a wolf's bite knocks
+ * prone), and/or more damage, halved on a success when `half` (a spider's
+ * venom). Each part is its own save.
+ */
 export interface SaveRider {
   save: { ability: Ability; dc: number };
-  condition: Condition;
+  condition?: Condition;
+  damage?: DamagePart[];
+  half?: boolean;
 }
 
 export interface Attack {

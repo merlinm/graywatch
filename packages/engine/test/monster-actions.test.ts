@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { MONSTERS, monster, monsterInit, spell, spellEntry } from '../src';
+import { ev, GM, sq, Table } from './helpers';
+
+const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
+const BREATH = 'srd51:action:fire-breath-wyrmling';
+
+describe('monster content', () => {
+  it('every monster action resolves and plays on the map', () => {
+    for (const m of MONSTERS) {
+      for (const id of m.actions ?? []) {
+        expect(spell(id), `${m.id} ${id}`).toBeDefined();
+        expect(spellEntry(id)!.monsterAction).toBe(true);
+      }
+      for (const id of m.spellcasting?.spells ?? []) expect(spellEntry(id), `${m.id} ${id}`).toBeDefined();
+      expect(new Set(m.attacks.map((a) => a.id)).size).toBe(m.attacks.length);
+      if (m.packTactics) expect(m.traits.find((t) => t.name === 'Pack Tactics')?.automated).toBe(true);
+    }
+    expect(new Set(MONSTERS.map((m) => m.id)).size).toBe(MONSTERS.length);
+  });
+});
+
+describe('monster actions', () => {
+  it('a breath weapon uses its own DC, then waits for a recharge roll of 5 or 6 at the start of the monster’s turn', () => {
+    const t = new Table();
+    t.monster(mob('red-dragon-wyrmling', 'wy'), 1, 1, { side: 'party' });
+    t.monster(mob('goblin', 'g1', 30), 2, 1);
+    t.monster(mob('goblin', 'g2', 30), 3, 1);
+    t.start([20, 1, 1]);
+    expect(t.c('wy').spellcasting!.spells).toEqual([BREATH]);
+    /* 7d6 = 21; Dex saves +2 vs DC 13 (the wyrmling's own, not 8 + prof + Con = 13 by chance: check the event). */
+    const r = t.do({ type: 'cast', casterId: 'wy', spellId: BREATH, toward: sq(8, 1) }, [3, 3, 3, 3, 3, 3, 3, 5, 15]);
+    expect(ev(r, 'spell.cast')).toMatchObject({ area: ['g1', 'g2'], slot: 0 });
+    expect(r.filter((e) => e.event.type === 'save.rolled').map((e) => (e.event as { dc: number }).dc)).toEqual([13, 13]);
+    expect([t.c('g1').hp, t.c('g2').hp]).toEqual([9, 20]);
+    expect(t.c('wy').usesSpent?.['action:' + BREATH]).toBe(1);
+
+    /* Next round: a 4 does not bring it back. */
+    t.do({ type: 'turn.end', creatureId: 'wy' });
+    t.do({ type: 'turn.end', creatureId: 'g1' });
+    const miss = t.do({ type: 'turn.end', creatureId: 'g2' }, [4]);
+    expect(ev(miss, 'dice.rolled')).toMatchObject({ creatureId: 'wy', total: 4 });
+    expect(t.refuse({ type: 'cast', casterId: 'wy', spellId: BREATH, toward: sq(8, 1) })).toBe('no_slot');
+
+    /* The round after: a 6 does. */
+    t.do({ type: 'turn.end', creatureId: 'wy' });
+    t.do({ type: 'turn.end', creatureId: 'g1' });
+    t.do({ type: 'turn.end', creatureId: 'g2' }, [6]);
+    expect(t.c('wy').usesSpent?.['action:' + BREATH] ?? 0).toBe(0);
+    t.do({ type: 'cast', casterId: 'wy', spellId: BREATH, toward: sq(8, 1) }, [1, 1, 1, 1, 1, 1, 1, 20, 20]);
+    expect([t.c('g1').hp, t.c('g2').hp]).toEqual([6, 17]);
+  });
+
+  it('a venomous bite: poison on a failed Constitution save, half on a success', () => {
+    const t = new Table();
+    t.monster(mob('giant-spider', 's'), 6, 2, { side: 'party' });
+    t.monster(mob('goblin', 'g1', 30), 8, 2);
+    t.monster(mob('goblin', 'g2', 30), 8, 3);
+    t.start([20, 1, 1]);
+    /* Hit, 1d8 = 4 (+3), venom 2d8 = 8, Con save +0 rolls 5: fails. */
+    const r = t.do({ type: 'attack', attackerId: 's', targetId: 'g1', attackId: 'bite' }, [15, 4, 4, 4, 5], GM);
+    expect(ev(r, 'save.rolled')).toMatchObject({ dc: 11, success: false });
+    expect(t.c('g1').hp).toBe(30 - 7 - 8);
+  });
+
+  it('venom on a success is halved', () => {
+    const t = new Table();
+    t.monster(mob('giant-spider', 's'), 6, 2, { side: 'party' });
+    t.monster(mob('goblin', 'g1', 30), 8, 2);
+    t.start([20, 1]);
+    t.do({ type: 'attack', attackerId: 's', targetId: 'g1', attackId: 'bite' }, [15, 4, 4, 4, 18], GM);
+    expect(t.c('g1').hp).toBe(30 - 7 - 4);
+  });
+
+  it('pack tactics comes from the stat block', () => {
+    expect(mob('wolf', 'w').traits).toEqual({ packTactics: true });
+    expect(mob('goblin', 'g').traits).toBeUndefined();
+  });
+});

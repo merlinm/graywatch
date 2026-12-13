@@ -3,6 +3,7 @@
  * traits, as the library and the map show it.
  */
 
+import { spellEntry, type SaveRider } from '@graywatch/engine';
 import type { LibraryEntry } from '../library';
 
 const mod = (score: number) => {
@@ -61,9 +62,21 @@ export function StatBlock({ entry, art, src }: { entry: LibraryEntry; art: strin
             <b>{a.name}.</b> {a.toHit >= 0 ? `+${a.toHit}` : a.toHit} to hit,{' '}
             {a.kind === 'melee' ? `reach ${a.reachFt ?? 5} ft` : `range ${a.rangeFt?.join('/')} ft`};{' '}
             {a.damage.map((p) => `${p.dice}${p.bonus ? (p.bonus > 0 ? `+${p.bonus}` : p.bonus) : ''} ${p.type}`).join(' plus ')}
-            {a.onHit ? `; DC ${a.onHit.save.dc} ${a.onHit.save.ability.toUpperCase()} save or ${a.onHit.condition}` : ''}.
+            {a.onHit ? `; ${riderText(a.onHit)}` : ''}.
           </li>
         ))}
+        {(d.actions ?? []).map((id) => {
+          const x = spellEntry(id);
+          return x ? (
+            <li key={id}>
+              <b>
+                {x.name}
+                {x.recharge ? ` (recharge ${x.recharge}–6)` : x.perDay ? ` (${x.perDay}/day)` : ''}.
+              </b>{' '}
+              {x.summary}
+            </li>
+          ) : null;
+        })}
         {d.spellcasting && (
           <li>
             <b>Spellcasting.</b> Save DC {d.spellcasting.saveDc}, +{d.spellcasting.attackBonus} to hit.
@@ -84,4 +97,13 @@ export function StatBlock({ entry, art, src }: { entry: LibraryEntry; art: strin
       )}
     </>
   );
+}
+
+/** What a hit also does on a failed save, in words. */
+function riderText(r: SaveRider): string {
+  const save = `DC ${r.save.dc} ${r.save.ability.toUpperCase()} save`;
+  const dmg = r.damage?.length ? r.damage.map((p) => `${p.dice}${p.bonus ? `+${p.bonus}` : ''} ${p.type}`).join(' plus ') : '';
+  if (dmg && r.condition) return `${save} or take ${dmg}${r.half ? ' (half on a success)' : ''} and be ${r.condition}`;
+  if (dmg) return `${save} or take ${dmg}${r.half ? ' (half on a success)' : ''}`;
+  return `${save} or ${r.condition}`;
 }

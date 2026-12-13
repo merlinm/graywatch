@@ -1,0 +1,18 @@
+[
+  {
+    "id": "srd51:action:fire-breath-wyrmling",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": { "kind": "cone", "lengthFt": 15 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "7d6", "type": "fire" }] }],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "15 ft cone: Dexterity save DC 13, 7d6 fire, half on a success. Recharge 5–6."
+  }
+]

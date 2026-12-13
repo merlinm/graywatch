@@ -1,5 +1,6 @@
 import originalSpellsJson from './content/original/spells.json';
 import spellsJson from './content/srd51/spells.json';
+import monsterActionsJson from './content/srd51/monster-actions.json';
 import { coveredCells, terrainAt, withinFt } from './grid';
 import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type EffectMods, type GridMap } from './types';
 
@@ -164,6 +165,17 @@ export interface SpellEntry {
   /** Cantrip damage dice grow at caster levels 5, 11 and 17. */
   cantripScaling?: boolean;
   summary: string;
+  /**
+   * A monster's own action played like a spell (a dragon's breath): its own
+   * save DC and attack bonus rather than the caster's, no slot, and how
+   * often it can be used: again on a d6 roll of `recharge` or more at the
+   * start of the monster's turn, or `perDay` times.
+   */
+  monsterAction?: boolean;
+  dc?: number;
+  toHit?: number;
+  recharge?: number;
+  perDay?: number;
 }
 
 /** A spell the engine plays on the map. */
@@ -182,11 +194,17 @@ export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.step
 
 export const SPELLS: readonly SpellDef[] = SPELL_LIST.filter(playable);
 
+/** Monsters' own actions played like spells (breath weapons): on no class list, never in the spell library. */
+export const MONSTER_ACTIONS: readonly SpellDef[] = (monsterActionsJson as SpellEntry[]).filter(playable).map((a) => ({ ...a, monsterAction: true }));
+
 const sid = (id: string) => (id.includes(':') ? id : `srd51:spell:${id}`);
 /** A spell the engine plays, or undefined. */
-export const spell = (id: string) => SPELLS.find((s) => s.id === sid(id));
+export const spell = (id: string) => SPELLS.find((s) => s.id === sid(id)) ?? MONSTER_ACTIONS.find((s) => s.id === id);
 /** Any spell, played on the map or with the GM. */
-export const spellEntry = (id: string) => SPELL_LIST.find((s) => s.id === sid(id));
+export const spellEntry = (id: string): SpellEntry | undefined => SPELL_LIST.find((s) => s.id === sid(id)) ?? MONSTER_ACTIONS.find((s) => s.id === id);
+
+/** The key a monster action's uses are kept under (Vitals.usesSpent). */
+export const actionUseKey = (id: string) => `action:${id}`;
 
 /** A spell does harm (attack, damage, save, sleep): only cast in combat, at creatures, like an attack. */
 export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply');

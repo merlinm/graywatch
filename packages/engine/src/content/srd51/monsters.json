@@ -122,10 +122,11 @@
       },
       {
         "name": "Pack Tactics",
-        "automated": false,
+        "automated": true,
         "summary": "Advantage on attacks when an ally is within 5 ft of the target."
       }
-    ]
+    ],
+    "packTactics": true
   },
   {
     "id": "srd51:monster:skeleton",
@@ -643,10 +644,11 @@
     "traits": [
       {
         "name": "Pack Tactics",
-        "automated": false,
+        "automated": true,
         "summary": "Advantage on attacks when an ally is within 5 ft of the target."
       }
-    ]
+    ],
+    "packTactics": true
   },
   {
     "id": "srd51:monster:veteran",
@@ -857,10 +859,11 @@
       },
       {
         "name": "Pack Tactics",
-        "automated": false,
+        "automated": true,
         "summary": "Advantage on attacks when an ally is within 5 ft of the target."
       }
-    ]
+    ],
+    "packTactics": true
   },
   {
     "id": "srd51:monster:gnoll",
@@ -992,10 +995,11 @@
       },
       {
         "name": "Pack Tactics",
-        "automated": false,
+        "automated": true,
         "summary": "Advantage on attacks when an ally is within 5 ft of the target."
       }
-    ]
+    ],
+    "packTactics": true
   },
   {
     "id": "srd51:monster:giant-spider",
@@ -1037,14 +1041,28 @@
             "bonus": 3,
             "type": "piercing"
           }
-        ]
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 11
+          },
+          "damage": [
+            {
+              "dice": "2d8",
+              "bonus": 0,
+              "type": "poison"
+            }
+          ],
+          "half": true
+        }
       }
     ],
     "traits": [
       {
         "name": "Venom",
-        "automated": false,
-        "summary": "A bite also deals 2d8 poison, half on a DC 11 Constitution save; at 0 hit points from it, the target is stable but poisoned and paralyzed for an hour (with the GM)."
+        "automated": true,
+        "summary": "A bite also deals 2d8 poison, half on a DC 11 Constitution save. At 0 hit points from it the target is stable but poisoned and paralyzed for an hour (with the GM)."
       },
       {
         "name": "Web",
@@ -1121,10 +1139,11 @@
       },
       {
         "name": "Pack Tactics",
-        "automated": false,
+        "automated": true,
         "summary": "Advantage on attacks when an ally is within 5 ft of the target."
       }
-    ]
+    ],
+    "packTactics": true
   },
   {
     "id": "srd51:monster:ghoul",
@@ -1200,6 +1219,63 @@
         "name": "Paralysing Claws",
         "automated": false,
         "summary": "A creature paralyzed by the claws repeats the save at the end of each of its turns and is free on a success (with the GM); elves and undead are not paralyzed."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:red-dragon-wyrmling",
+    "name": "Red Dragon Wyrmling",
+    "size": "medium",
+    "type": "dragon",
+    "cr": "4",
+    "xp": 1100,
+    "ac": 17,
+    "acNote": "natural armor",
+    "hp": 75,
+    "hpDice": "10d8+30",
+    "speedFt": 30,
+    "abilities": {
+      "str": 19,
+      "dex": 10,
+      "con": 17,
+      "int": 12,
+      "wis": 11,
+      "cha": 15
+    },
+    "profBonus": 2,
+    "saveProfs": ["dex", "con", "wis", "cha"],
+    "resist": [],
+    "immune": ["fire"],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d10",
+            "bonus": 4,
+            "type": "piercing"
+          },
+          {
+            "dice": "1d6",
+            "bonus": 0,
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "actions": ["srd51:action:fire-breath-wyrmling"],
+    "traits": [
+      {
+        "name": "Senses",
+        "automated": false,
+        "summary": "Blindsight 10 ft, darkvision 60 ft. Climbs 30 ft and flies 60 ft."
       }
     ]
   }
