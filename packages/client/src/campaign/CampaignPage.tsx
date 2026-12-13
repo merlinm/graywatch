@@ -147,6 +147,14 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       await reload();
     });
 
+  /* Open the campaign to the players (on the map they were last on, or the first) or close it. */
+  const setOpen = (open: boolean) =>
+    run(async () => {
+      const sceneId = open ? (view.currentSceneId ?? view.scenes[0]?.sceneId ?? null) : null;
+      await api('POST', `/campaigns/${campaignId}/open`, { open, sceneId });
+      await reload();
+    });
+
   /* A player does not choose a map: they enter the campaign, on the map the GM has put them on. */
   if (!gm) {
     const at = view.scenes.find((s) => s.sceneId === view.currentSceneId);
@@ -171,10 +179,29 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
 
   return (
     <section className="card">
-      <h3>
-        Maps <span className="tag muted">{view.open ? 'open to players' : 'closed to players'}</span>
-      </h3>
-      <p className="muted small">Open or close the campaign from the bar above any map. While it is open, players see the map you have open.</p>
+      <h3>Maps</h3>
+      <div className="open-row">
+        <button
+          className={`open-toggle ${view.open ? 'on' : ''}`}
+          aria-pressed={view.open}
+          disabled={busy || (!view.open && view.scenes.length === 0)}
+          title={
+            view.open
+              ? 'Players can enter, on the map marked "Players here". Click to close the campaign to them.'
+              : 'Players see no map. Click to open the campaign to them.'
+          }
+          onClick={() => setOpen(!view.open)}
+        >
+          {view.open ? 'Open to players' : 'Closed to players'}
+        </button>
+        <span className="muted small">
+          {view.open
+            ? 'Players can enter, on the map marked “Players here”.'
+            : view.scenes.length
+              ? 'Players cannot enter until you open the campaign.'
+              : 'Add a map, then open the campaign to players.'}
+        </span>
+      </div>
       {view.scenes.length === 0 ? (
         <p className="muted">No maps yet. Add one below.</p>
       ) : (
@@ -188,7 +215,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                 <a href={`#/scene/${campaignId}/${s.sceneId}`}>
                   <b>{s.name}</b>
                 </a>
-                {s.sceneId === view.currentSceneId && <span className="tag players-tag">Players here</span>}
+                {s.sceneId === view.currentSceneId && <span className="tag players-tag">{view.open ? 'Players here' : 'Players start here'}</span>}
                 <div className="muted small">
                   {s.widthFt / 5} × {s.heightFt / 5} squares · {s.mode === 'combat' ? 'in combat' : s.status}
                 </div>

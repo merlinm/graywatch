@@ -123,12 +123,14 @@ button.link {
   font-size: 0.9em;
 }
 /* The GM's switch: is the campaign open to players? */
-.topbar .open-toggle {
+.topbar .open-toggle,
+.open-row .open-toggle {
   padding: 3px 10px;
   font-size: 0.9em;
   border-radius: 999px;
 }
-.topbar .open-toggle::before {
+.topbar .open-toggle::before,
+.open-row .open-toggle::before {
   content: '';
   display: inline-block;
   width: 8px;
@@ -138,9 +140,18 @@ button.link {
   background: #8a8178;
   vertical-align: 1px;
 }
-.topbar .open-toggle.on::before {
+.topbar .open-toggle.on::before,
+.open-row .open-toggle.on::before {
   background: #5cc46a;
   box-shadow: 0 0 6px #5cc46a;
+}
+/* The same switch on the campaign page's Maps card. */
+.open-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
 }
 /* A player's page while the campaign is closed. */
 .closed-campaign {
