@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "invisible" status badge (CC0). A figure drawn only as a broken outline. -->
+<defs><radialGradient id="invisible-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#aab4c0"/><stop offset=".5" stop-color="#56626e"/><stop offset="1" stop-color="#1e252e"/></radialGradient>
+<linearGradient id="invisible-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#invisible-disc)" stroke="#0c1014" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<g fill="#fff" fill-opacity=".12" stroke="#eef4fa" stroke-width="3.5" stroke-dasharray="5 3.5" stroke-linecap="round">
+<circle cx="32" cy="22" r="8.5"/><path d="M15 52C15 40 22 34 32 34C42 34 49 40 49 52"/></g>
+</svg>

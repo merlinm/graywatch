@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "boon" status badge (CC0). A radiant star rising on a glow. -->
+<defs><radialGradient id="boon-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#ffe69a"/><stop offset=".5" stop-color="#c99428"/><stop offset="1" stop-color="#5e3c08"/></radialGradient>
+<linearGradient id="boon-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient><radialGradient id="boon-g"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#boon-disc)" stroke="#2a1a04" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<circle cx="32" cy="30" r="20" fill="url(#boon-g)"/>
+<path d="M32 9L37 24L52 26L40 35L44 50L32 41L20 50L24 35L12 26L27 24Z" fill="#fffbe6" stroke="#1c0f08" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M32 21L32 37M26 27L32 21L38 27" fill="none" stroke="#c98a10" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

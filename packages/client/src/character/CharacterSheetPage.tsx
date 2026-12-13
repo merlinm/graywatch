@@ -14,6 +14,7 @@ import {
   deriveSheet,
   playable,
   spellEntry,
+  statusOf,
   type Ability,
   type CharacterIntent,
   type CharacterSheet,
@@ -24,7 +25,7 @@ import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
 import { nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
-import { ShareSpell, spellMeta } from '../spellText';
+import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { KnownSpellsModal } from './KnownSpellsModal';
@@ -32,6 +33,7 @@ import { FeatModal, picksAt, raises } from './FeatModal';
 import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
 import { NoProf } from './NoProf';
+import { StatusStrip } from '../status';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -420,6 +422,17 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             <figcaption>Inspiration</figcaption>
           </figure>
         </div>
+        {live && statusOf(live, null).length > 0 && (
+          <div className="cs-status">
+            <StatusStrip
+              entries={statusOf(live, null)}
+              nameOf={(ref) => (ref.id === String(characterId) && !ref.sceneId ? sheet.name : ref.sceneId ? 'a creature on the map' : 'another character')}
+              canEnd={() => false}
+              onEnd={() => undefined}
+            />
+            <small className="muted">Spells and effects are ended on the map.</small>
+          </div>
+        )}
       </header>
 
       <main className="cs-grid">
@@ -528,6 +541,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   <li key={s.id}>
                     <div className="cs-row">
                       <b>{s.name}</b>
+                      <ConcBadge spell={s} />
                       <Tag map={playable(s)} />
                       <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
                     </div>
@@ -658,6 +672,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                             {s.name}
                             {sheet.casting?.always.includes(s.id) ? ' ✦' : ''}
                           </b>
+                          <ConcBadge spell={s} />
                           <span className="cs-school">{s.school}</span>
                           <Tag map={playable(s)} />
                           <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />

@@ -6,7 +6,7 @@
 
 import { playable, SPELL_LIST, type SpellEntry } from '@graywatch/engine';
 import { useMemo, useState } from 'react';
-import { ShareSpell, spellKind, spellMeta } from '../spellText';
+import { ConcBadge, ShareSpell, spellKind, spellMeta } from '../spellText';
 
 const isOriginal = (s: SpellEntry) => s.id.startsWith('original:');
 const titled = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -87,6 +87,7 @@ export function SpellLibrary({ onShare }: { onShare?: (spellId: string) => void 
                   <div className="sl-head">
                     <button className="sl-name" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}>
                       <b>{s.name}</b>
+                      <ConcBadge spell={s} />
                       <span className={playable(s) ? 'cs-tag map' : 'cs-tag table'}>{playable(s) ? 'on the map' : 'with the GM'}</span>
                       <span className="sl-kind">{spellKind(s)}</span>
                     </button>

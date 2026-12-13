@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "poisoned" status badge (CC0). A drop of venom with rising bubbles. -->
+<defs><radialGradient id="poisoned-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#a874c0"/><stop offset=".5" stop-color="#55286c"/><stop offset="1" stop-color="#200b2c"/></radialGradient>
+<linearGradient id="poisoned-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient><linearGradient id="poisoned-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8f070"/><stop offset="1" stop-color="#4a9a20"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#poisoned-disc)" stroke="#12061a" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M28 15C24 25 16 32 16 40C16 48 22 53 28 53C34 53 40 48 40 40C40 32 32 25 28 15Z" fill="url(#poisoned-v)" stroke="#1c0f08" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M21 40C21 44 23 47 26 48" stroke="#eaffc0" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+<circle cx="45" cy="26" r="5" fill="url(#poisoned-v)" stroke="#1c0f08" stroke-width="2"/><circle cx="43" cy="13" r="3.2" fill="url(#poisoned-v)" stroke="#1c0f08" stroke-width="1.8"/>
+</svg>

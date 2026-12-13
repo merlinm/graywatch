@@ -7,6 +7,7 @@
 
 import {
   aimsAtPoint,
+  statusOf,
   rangeOf,
   aimsToward,
   isAlive,
@@ -34,6 +35,7 @@ import {
   type Board as RulesBoard,
   type Cell,
   type Creature,
+  type CreatureRef,
   type Height,
   type MonsterInit,
   type ResourceKey,
@@ -41,6 +43,7 @@ import {
   type SpellDef,
   type World,
 } from '@graywatch/engine';
+import { ConcentrationBar } from '../status';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
@@ -920,9 +923,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       0,
       view.members.findIndex((m) => m.accountId === accountId),
     );
+  /* Who caused an effect, or whom concentration holds: on this map, else a character known elsewhere. */
+  const nameOf = (ref: CreatureRef) =>
+    (ref.sceneId === null || ref.sceneId === scene.id ? board.creatures[ref.id]?.name : null) ??
+    (ref.sceneId ? null : view.characters[ref.id]?.sheet?.name) ??
+    'someone unseen';
   const sheetFor = actor && (
     <Sheet
       creature={actor}
+      clock={scene.clock}
+      nameOf={nameOf}
       character={view.characters[actor.id] ?? null}
       canAct={mineC(actor)}
       inCombat={!!combat && actor.inCombat}
@@ -1299,6 +1309,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
+            clock={scene.clock}
             canDrag={(id) => (freeHand || mine(id)) && !action}
             planPath={planPath}
             onHover={setHover}
@@ -1478,6 +1489,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 pick it, then drag it to move it.
               </span>
             </div>
+          )}
+
+          {/* A player's spells held by concentration, to drop from the map. */}
+          {!gm && (
+            <ConcentrationBar
+              items={Object.values(board.creatures)
+                .filter((c) => c.controller === String(me.accountId) && c.concentration)
+                .map((c) => ({ who: c.name, entry: statusOf(c, scene.clock, c.inCombat).find((e) => e.kind === 'concentration')! }))}
+              onDrop={(effectId) => void submit({ type: 'effect.end', effectId })}
+            />
           )}
 
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}

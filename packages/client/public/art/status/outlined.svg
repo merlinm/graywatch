@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "outlined" status badge (CC0). A figure limned in glowing faerie light. -->
+<defs><radialGradient id="outlined-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#aab4c0"/><stop offset=".5" stop-color="#56626e"/><stop offset="1" stop-color="#1e252e"/></radialGradient>
+<linearGradient id="outlined-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#outlined-disc)" stroke="#0c1014" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<g fill="none" stroke-linejoin="round"><g stroke="#e890ff" stroke-width="7" opacity=".45"><circle cx="32" cy="22" r="8.5"/><path d="M15 52C15 40 22 34 32 34C42 34 49 40 49 52Z"/></g>
+<g stroke="#fbe8ff" stroke-width="2.8"><circle cx="32" cy="22" r="8.5"/><path d="M15 52C15 40 22 34 32 34C42 34 49 40 49 52Z"/></g></g>
+<path d="M50 11L51.5 15.5L56 17L51.5 18.5L50 23L48.5 18.5L44 17L48.5 15.5Z M13 14L14 17L17 18L14 19L13 22L12 19L9 18L12 17Z" fill="#fff4c0"/>
+</svg>

@@ -258,6 +258,17 @@ and a list of steps built from a few primitives:
   loses the effect in the same command, on their own streams; when the last
   holder is freed, it ends. Events: `concentration.started`,
   `concentration.changed`, `concentration.ended`.
+- **Status, as people see it** (`statusOf`): one list per creature of its
+  conditions, effects (a condition an effect imposes is told with the
+  effect) and concentration, each with a painted badge
+  (`client/public/art/status`), what it does, its caster and the time left
+  (rounds in combat, minutes outside). Tokens wear up to three badges on the
+  rim and a turning gold ring while concentrating; the sheet has a chip per
+  entry that opens to the details, with End for the GM and Drop
+  concentration for the caster's player; the encounter list shows the
+  badges; the character sheet shows what a character carries between
+  scenes. A player's concentration also sits on the map, bottom left, to
+  drop at once. Everyone sees every status of the creatures they can see.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it

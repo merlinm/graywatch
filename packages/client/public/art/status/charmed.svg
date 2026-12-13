@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "charmed" status badge (CC0). A heart with a small spark. -->
+<defs><radialGradient id="charmed-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#a874c0"/><stop offset=".5" stop-color="#55286c"/><stop offset="1" stop-color="#200b2c"/></radialGradient>
+<linearGradient id="charmed-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient><linearGradient id="charmed-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc2d4"/><stop offset="1" stop-color="#e2507e"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#charmed-disc)" stroke="#12061a" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M32 51C13 39 10 26 18 19C25 13 31 18 32 23C33 18 39 13 46 19C54 26 51 39 32 51Z" fill="url(#charmed-h)" stroke="#1c0f08" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M21 24Q23 20 27 21" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".7"/>
+</svg>

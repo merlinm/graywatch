@@ -13,8 +13,10 @@ import {
   actionUseKey,
   type Ability,
   type Attack,
+  statusOf,
   type CharacterState,
   type Creature,
+  type CreatureRef,
   type ResourceKey,
   type RollMode,
   type SpellEntry,
@@ -22,9 +24,10 @@ import {
 } from '@graywatch/engine';
 import { useState } from 'react';
 import { Pips } from '../character/Pips';
-import { ShareSpell } from '../spellText';
+import { ConcBadge, ShareSpell } from '../spellText';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
+import { StatusStrip } from '../status';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
@@ -49,9 +52,28 @@ export interface SheetProps {
   onHp?(): void;
   /** Ticks a character's slot, feature use or hit die off or back by hand. */
   onResource?(resource: ResourceKey, used: number): void;
+  /** The game clock, in seconds: for the time effects have left. */
+  clock: number;
+  /** A creature's name, for who caused an effect and whom concentration holds. */
+  nameOf(ref: CreatureRef): string;
 }
 
-export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action, gm, onAction, zones = [], submit, onHp, onResource }: SheetProps) {
+export function Sheet({
+  creature: c,
+  character,
+  canAct,
+  inCombat,
+  isTurn,
+  action,
+  gm,
+  onAction,
+  zones = [],
+  submit,
+  onHp,
+  onResource,
+  clock,
+  nameOf,
+}: SheetProps) {
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   const sheet = character?.sheet ?? null;
   const t = c.turn;
@@ -133,32 +155,16 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
       <div className="hpbar">
         <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
       </div>
-      {(c.conditions.length > 0 || c.concentratingOn || c.hasted || c.lethargic || c.outlined || c.weakened) && (
-        <div className="chips">
-          {c.conditions.map((x) => (
-            <span key={x} className="chip warn">
-              {x}
-            </span>
-          ))}
-          {c.hasted && <span className="chip">hasted</span>}
-          {c.lethargic && (
-            <span className="chip warn" title="Haste ended: no moving or actions until after the next turn">
-              lethargic
-            </span>
-          )}
-          {c.outlined && (
-            <span className="chip warn" title="Outlined in light: attacks against it have advantage">
-              outlined
-            </span>
-          )}
-          {c.weakened && (
-            <span className="chip warn" title="Strength weapon attacks deal half damage">
-              weakened
-            </span>
-          )}
-          {c.concentratingOn && <span className="chip">concentrating</span>}
-        </div>
-      )}
+      <StatusStrip
+        entries={statusOf(c, clock, inCombat)}
+        nameOf={nameOf}
+        canEnd={(e) => gm || (e.kind === 'concentration' && canAct)}
+        onEnd={(e) =>
+          void submit(
+            e.kind === 'concentration' || !gm ? { type: 'effect.end', effectId: e.effectId } : { type: 'effect.end', effectId: e.effectId, targetId: c.id },
+          )
+        }
+      />
 
       {inCombat && (
         <div className="turn">
@@ -272,7 +278,9 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                     title={s.summary}
                     onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: 0, targets: [] })}
                   >
-                    <span className="row-name">{s.name}</span>
+                    <span className="row-name">
+                      {s.name} <ConcBadge spell={s} size={13} />
+                    </span>
                     <span className="row-num">{state}</span>
                     <span className="row-sub">{s.summary}</span>
                   </button>
@@ -311,7 +319,9 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                       return (
                         <li key={s.id}>
                           <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
-                            <span className="row-name">{s.name}</span>
+                            <span className="row-name">
+                              {s.name} <ConcBadge spell={s} size={13} />
+                            </span>
                             <span className="row-num">with GM</span>
                             <span className="row-sub">{s.summary}</span>
                           </div>
@@ -328,7 +338,9 @@ export function Sheet({ creature: c, character, canAct, inCombat, isTurn, action
                             onAction(active ? null : { kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], l), targets: [] })
                           }
                         >
-                          <span className="row-name">{s.name}</span>
+                          <span className="row-name">
+                            {s.name} <ConcBadge spell={s} size={13} />
+                          </span>
                           <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
                           <span className="row-sub">{s.summary}</span>
                         </button>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "unconscious" status badge (CC0). A closed eye beneath a crescent moon. -->
+<defs><radialGradient id="unconscious-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#a874c0"/><stop offset=".5" stop-color="#55286c"/><stop offset="1" stop-color="#200b2c"/></radialGradient>
+<linearGradient id="unconscious-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#unconscious-disc)" stroke="#12061a" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M12 32Q32 50 52 32" fill="none" stroke="#1c0f08" stroke-width="8" stroke-linecap="round"/>
+<path d="M12 32Q32 50 52 32" fill="none" stroke="url(#unconscious-gl)" stroke-width="4" stroke-linecap="round"/>
+<path d="M20 40L16 47M32 42L32 49M44 40L48 47" stroke="#1c0f08" stroke-width="6" stroke-linecap="round"/>
+<path d="M20 40L16 47M32 42L32 49M44 40L48 47" stroke="url(#unconscious-gl)" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M34 8A10 10 0 1 0 43 25A8 8 0 1 1 34 8Z" fill="url(#unconscious-gl)" stroke="#1c0f08" stroke-width="2"/>
+</svg>

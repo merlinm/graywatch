@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "lethargic" status badge (CC0). A heavy snail. -->
+<defs><radialGradient id="lethargic-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#a874c0"/><stop offset=".5" stop-color="#55286c"/><stop offset="1" stop-color="#200b2c"/></radialGradient>
+<linearGradient id="lethargic-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient><radialGradient id="lethargic-s" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#f0c890"/><stop offset="1" stop-color="#8a5a2a"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#lethargic-disc)" stroke="#12061a" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M8 48C14 48 16 38 18 30C19 26 23 26 23 30L22 44L50 44C56 44 57 49 53 50L12 51C8 51 6 48 8 48Z" fill="#c8b898" stroke="#1c0f08" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M18 27L14 18M21 27L22 18" stroke="#1c0f08" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="17" r="2" fill="#1c0f08"/><circle cx="22" cy="17" r="2" fill="#1c0f08"/>
+<circle cx="37" cy="31" r="15" fill="url(#lethargic-s)" stroke="#1c0f08" stroke-width="2.4"/>
+<path d="M37 31C39 29 41 33 38 35C34 37 31 32 33 28C36 23 44 25 45 31C46 38 38 43 32 41" fill="none" stroke="#1c0f08" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

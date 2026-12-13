@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { ConcBadge } from '../spellText';
 import { playable, spellEntry, type SpellEntry } from '@graywatch/engine';
 
 const CASTING: Record<SpellEntry['castingTime'], string> = { action: '1 action', bonus: 'bonus action', reaction: 'reaction', longer: '' };
@@ -87,7 +88,9 @@ export function SpellCards({
                 {s?.level || '✦'}
               </span>
               <span className="fc-body">
-                <b>{o.label}</b>
+                <b>
+                  {o.label} {s && <ConcBadge spell={s} size={16} />}
+                </b>
                 {s && <span className="spell-facts">{facts(s)}</span>}
                 <small>{s?.summary ?? o.note}</small>
                 {s && (

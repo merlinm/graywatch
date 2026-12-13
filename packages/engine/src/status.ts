@@ -1,0 +1,168 @@
+/*
+ * What is going on with a creature, as people read it: one entry per
+ * condition, lasting effect and concentration, with what it does, who caused
+ * it, how long it has left and who may end it. The map's token badges, the
+ * scene sheet, the encounter list and the character sheet all read this, so
+ * they agree.
+ */
+
+import type { Condition, CreatureEffect, CreatureRef, EffectMods, Vitals } from './types';
+
+/** The badge an entry wears: a condition's own, or one for a kind of effect. */
+export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane';
+
+export interface StatusEntry {
+  /** Unique in the list. */
+  key: string;
+  kind: 'condition' | 'effect' | 'concentration';
+  icon: StatusIcon;
+  /** "Prone", "Bless", "Concentrating on Hold Person". */
+  label: string;
+  /** What it does, in a line. */
+  detail: string;
+  /** Harmful to the creature: drawn in warning colours. */
+  bad: boolean;
+  /** Who cast it, for an effect. */
+  source: CreatureRef | null;
+  /** How long it has left: "7 rounds", "9 min", "until the end of its next turn"; null when until ended. */
+  left: string | null;
+  /** The effect to end (`effect.end`): an effect, or the one concentration holds. */
+  effectId: string | null;
+  /** For concentration: whom it holds. */
+  holds?: CreatureRef[];
+}
+
+/** What each condition does, in our own words. */
+export const CONDITION_TEXT: Record<Condition, string> = {
+  blinded: "Can't see: fails checks that need sight; its attacks have disadvantage, attacks against it advantage.",
+  charmed: "Can't attack the charmer or harm it with magic; the charmer has advantage on social checks against it.",
+  deafened: "Can't hear: fails checks that need hearing.",
+  frightened: "Disadvantage on checks and attacks while it can see the source of its fear; can't move closer to it.",
+  grappled: 'Speed 0 while held.',
+  incapacitated: 'No actions or reactions.',
+  invisible: "Can't be seen without magic: its attacks have advantage, attacks against it disadvantage.",
+  paralyzed: "Incapacitated, can't move or speak; fails Strength and Dexterity saves; hits from within 5 ft are critical.",
+  petrified: 'Turned to stone: incapacitated, resists all damage, immune to poison and disease.',
+  poisoned: 'Disadvantage on attack rolls and ability checks.',
+  prone: 'Crawls or stands up (half its speed); attacks from within 5 ft have advantage, from further away disadvantage.',
+  restrained: 'Speed 0; its attacks and Dexterity saves have disadvantage, attacks against it advantage.',
+  stunned: "Incapacitated, can't move, speaks falteringly; fails Strength and Dexterity saves; attacks against it have advantage.",
+  unconscious: 'Out cold: drops what it holds and falls prone; fails Strength and Dexterity saves; hits from within 5 ft are critical.',
+};
+
+/** Conditions no one minds having. */
+const GOOD_CONDITIONS: readonly Condition[] = ['invisible'];
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What an effect does to the numbers, in a line. */
+function modsText(m: EffectMods): string[] {
+  const out: string[] = [];
+  const dice = (d: string) => (d.startsWith('-') ? `−${d.slice(1)}` : `+${d}`);
+  if (m.attackDice && m.attackDice === m.saveDice) out.push(`${dice(m.attackDice)} to attacks and saves`);
+  else {
+    if (m.attackDice) out.push(`${dice(m.attackDice)} to attacks`);
+    if (m.saveDice) out.push(`${dice(m.saveDice)} to saves`);
+  }
+  if (m.acBase) out.push(`AC ${m.acBase} + Dex without armor`);
+  if (m.acBonus) out.push(`+${m.acBonus} AC`);
+  if (m.speedTimes && m.speedTimes !== 1) out.push(m.speedTimes > 1 ? `speed ×${m.speedTimes}` : 'speed halved');
+  if (m.saveAdvantage?.length) out.push(`advantage on ${m.saveAdvantage.map((a) => a.toUpperCase()).join(', ')} saves`);
+  if (m.hasted) out.push('an extra action: Dash, Disengage or one weapon attack');
+  if (m.outlined) out.push('attacks against it have advantage; it cannot hide');
+  if (m.weakened) out.push('Strength weapon attacks deal half damage');
+  if (m.lethargic) out.push("can't move or act until after its next turn");
+  return out;
+}
+
+const harmful = (fx: CreatureEffect) =>
+  fx.conditions.some((c) => !GOOD_CONDITIONS.includes(c)) ||
+  !!fx.mods.attackDice?.startsWith('-') ||
+  !!fx.mods.saveDice?.startsWith('-') ||
+  !!fx.mods.outlined ||
+  !!fx.mods.weakened ||
+  !!fx.mods.lethargic ||
+  (fx.mods.speedTimes ?? 1) < 1;
+
+function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
+  const m = fx.mods;
+  if (m.hasted) return 'haste';
+  if (m.lethargic) return 'lethargic';
+  if (fx.conditions[0]) return fx.conditions[0];
+  if (m.outlined) return 'outlined';
+  if (m.weakened) return 'weakened';
+  if (m.acBase || m.acBonus) return 'ward';
+  return bad ? 'bane' : 'boon';
+}
+
+/** Time left, from the game clock: rounds in combat (6 s each), minutes or hours outside. No clock (off the map): not told. */
+export function timeLeft(endsAt: number | null, clock: number | null, inCombat: boolean): string | null {
+  if (endsAt === null || clock === null) return null;
+  const s = Math.max(0, endsAt - clock);
+  if (inCombat && s <= 600) {
+    const r = Math.max(1, Math.ceil(s / 6));
+    return `${r} round${r === 1 ? '' : 's'}`;
+  }
+  if (s < 60) return 'under a minute';
+  if (s < 3600) return `${Math.ceil(s / 60)} min`;
+  const h = s / 3600;
+  return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+}
+
+/**
+ * The status of a creature (a scene's creature, or a character's live state
+ * off the map). `clock` is the game clock in seconds; null where it isn't known.
+ */
+export function statusOf(v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'>, clock: number | null, inCombat = false): StatusEntry[] {
+  const out: StatusEntry[] = [];
+  if (v.concentration) {
+    const k = v.concentration;
+    out.push({
+      key: `conc:${k.effectId}`,
+      kind: 'concentration',
+      icon: 'concentration',
+      label: `Concentrating on ${k.name}`,
+      detail: `Holds ${k.targets.length} creature${k.targets.length === 1 ? '' : 's'}. Damage calls for a Constitution save (DC 10 or half the damage); dropping to 0 HP or being incapacitated ends it.`,
+      bad: false,
+      source: null,
+      left: timeLeft(k.endsAt, clock, inCombat),
+      effectId: k.effectId,
+      holds: k.targets,
+    });
+  }
+  /* A condition an effect imposes is told with the effect (Hold Person: paralyzed). */
+  const fromEffects = new Set(v.effects.flatMap((fx) => fx.conditions));
+  for (const fx of v.effects) {
+    const bad = harmful(fx);
+    const parts = [...fx.conditions.map((c) => cap(c)), ...modsText(fx.mods)];
+    if (fx.repeatSave) parts.push(`a ${fx.repeatSave.ability.toUpperCase()} save (DC ${fx.repeatSave.dc}) at the end of each of its turns ends it`);
+    if (fx.endsOnDamage) parts.push('taking damage ends it');
+    if (fx.concentration) parts.push('lasts while its caster concentrates');
+    out.push({
+      key: `fx:${fx.id}`,
+      kind: 'effect',
+      icon: iconOf(fx, bad),
+      label: fx.name,
+      detail: parts.length ? `${cap(parts.join('; '))}.` : '',
+      bad,
+      source: fx.caster,
+      left: fx.untilTurnEnd != null ? 'until the end of its next turn' : timeLeft(fx.endsAt, clock, inCombat),
+      effectId: fx.id,
+    });
+  }
+  for (const c of v.conditions) {
+    if (fromEffects.has(c)) continue;
+    out.push({
+      key: `cond:${c}`,
+      kind: 'condition',
+      icon: c,
+      label: cap(c),
+      detail: CONDITION_TEXT[c],
+      bad: !GOOD_CONDITIONS.includes(c),
+      source: null,
+      left: null,
+      effectId: null,
+    });
+  }
+  return out;
+}

@@ -63,11 +63,18 @@ export function SharedSpell({ who, spellId }: { who: string; spellId: string }) 
   return (
     <div className="shared-spell">
       <div className="ss-head">
-        <b>{s.name}</b> <span className="ss-kind">{spellKind(s)}</span>
+        <b>{s.name}</b> <ConcBadge spell={s} /> <span className="ss-kind">{spellKind(s)}</span>
       </div>
       <div className="ss-meta">{spellMeta(s)}</div>
       <div className="ss-text">{s.summary}</div>
       <div className="ss-by">shared by {who}</div>
     </div>
   );
+}
+
+/** The gold eye beside a spell that needs concentration: the same badge as on a concentrating token. */
+export function ConcBadge({ spell, size = 15 }: { spell: Pick<SpellEntry, 'concentration'>; size?: number }) {
+  if (!spell.concentration) return null;
+  const title = 'Concentration: one at a time; damage can break it (a Constitution save), and so can falling to 0 HP or being incapacitated';
+  return <img className="conc-badge" src="/art/status/concentration.svg" width={size} height={size} alt="concentration" title={title} />;
 }

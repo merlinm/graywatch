@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "grappled" status badge (CC0). A hand clenched around a wrist. -->
+<defs><radialGradient id="grappled-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#e0604a"/><stop offset=".5" stop-color="#9a2020"/><stop offset="1" stop-color="#3c0808"/></radialGradient>
+<linearGradient id="grappled-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#grappled-disc)" stroke="#1e0404" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<rect x="26" y="5" width="12" height="54" rx="3" fill="#a07a58" stroke="#1c0f08" stroke-width="2.2"/>
+<g fill="url(#grappled-gl)" stroke="#1c0f08" stroke-width="2.2"><rect x="14" y="23" width="36" height="9" rx="4.5"/><rect x="14" y="32" width="36" height="9" rx="4.5"/><rect x="15" y="41" width="33" height="9" rx="4.5"/>
+<path d="M12 31C10 22 18 14 30 15L44 15C48 15 48 22 44 22L24 22C20 22 19 27 19 31Z" stroke-linejoin="round"/></g>
+</svg>

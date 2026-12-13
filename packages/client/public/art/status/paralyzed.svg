@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "paralyzed" status badge (CC0). A shut padlock. -->
+<defs><radialGradient id="paralyzed-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#a874c0"/><stop offset=".5" stop-color="#55286c"/><stop offset="1" stop-color="#200b2c"/></radialGradient>
+<linearGradient id="paralyzed-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#paralyzed-disc)" stroke="#12061a" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M22 30L22 22C22 9 42 9 42 22L42 30" fill="none" stroke="#1c0f08" stroke-width="8.5"/>
+<path d="M22 30L22 22C22 9 42 9 42 22L42 30" fill="none" stroke="url(#paralyzed-gl)" stroke-width="4.5"/>
+<rect x="15" y="28" width="34" height="24" rx="3.5" fill="url(#paralyzed-gl)" stroke="#1c0f08" stroke-width="2.2"/>
+<circle cx="32" cy="38" r="3.5" fill="#1c0f08"/><path d="M32 39L32 46" stroke="#1c0f08" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -6,6 +6,7 @@
  */
 
 import {
+  statusOf,
   doorOpen,
   doorsOf,
   HEIGHT_CODE,
@@ -29,6 +30,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { DoorGlyph } from './DoorIcon';
 import { CLASH_HIT_MS, FLOAT_MS, STRIKE_MS, type Fx } from './effects';
+import { statusIconUrl, statusLine } from '../status';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -102,6 +104,8 @@ export interface BoardProps {
   /** Fog of war and light, a value per 1 ft cell (viewCells: 0 never seen, 1 remembered, 2 bright, 3 dim, 4 dark); tint: the GM's light shading, not the players' black. Null: neither. */
   fog?: { cells: Uint8Array; tint: boolean } | null;
   exactHp(c: Creature): boolean;
+  /** The game clock, in seconds: for the time a token's effects have left, in its tooltip. */
+  clock?: number;
   canDrag(id: string): boolean;
   planPath(id: string, to: Cell): { path: Cell[]; warn: Cell | null } | null;
   onHover(p: Cell | null): void;
@@ -1088,6 +1092,7 @@ export function Board(props: BoardProps) {
     const cx = c(cr.pos.x);
     const cy = c(cr.pos.y);
     const exact = props.exactHp(cr);
+    const status = statusOf(cr, props.clock ?? 0, cr.inCombat);
     return (
       <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
         {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
@@ -1117,7 +1122,34 @@ export function Board(props: BoardProps) {
             pointerEvents="none"
           />
         )}
-        <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${isDead(cr) ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
+        {/* Holding a spell: a slow gold pulse round the token, there for all to see. */}
+        {cr.concentration && !isDead(cr) && (
+          <circle className="token-conc" cx={cx} cy={cy} r={r + 3} fill="none" stroke="#f3cd5a" strokeWidth={2.5} strokeDasharray="5 4" pointerEvents="none" />
+        )}
+        {/* Its status: painted badges round the upper right of the rim, three at most and a count of the rest. */}
+        {(() => {
+          if (isDead(cr)) return null;
+          const list = status.filter((e) => e.kind !== 'concentration');
+          if (!list.length) return null;
+          const b = Math.min(16, Math.max(10, r * 0.6));
+          const at = (i: number) => {
+            const a = ((-75 + i * 38) * Math.PI) / 180;
+            return { x: cx + Math.cos(a) * (r + 1), y: cy + Math.sin(a) * (r + 1) };
+          };
+          return (
+            <g pointerEvents="none">
+              {list.slice(0, 3).map((e, i) => (
+                <image key={e.key} href={statusIconUrl(e.icon)} x={at(i).x - b / 2} y={at(i).y - b / 2} width={b} height={b} />
+              ))}
+              {list.length > 3 && (
+                <text className="token-more" x={at(3).x} y={at(3).y + b * 0.3} fontSize={b * 0.8}>
+                  +{list.length - 3}
+                </text>
+              )}
+            </g>
+          );
+        })()}
+        <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${status.length ? `\n${status.map(statusLine).join('\n')}` : ''}${isDead(cr) ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
       </g>
     );
   };

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "stunned" status badge (CC0). Stars wheeling round a dazed orbit. -->
+<defs><radialGradient id="stunned-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#e0604a"/><stop offset=".5" stop-color="#9a2020"/><stop offset="1" stop-color="#3c0808"/></radialGradient>
+<linearGradient id="stunned-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#stunned-disc)" stroke="#1e0404" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<ellipse cx="32" cy="34" rx="21" ry="9" fill="none" stroke="#1c0f08" stroke-width="6.5"/><ellipse cx="32" cy="34" rx="21" ry="9" fill="none" stroke="#f0b0a0" stroke-width="2.5"/>
+<path d="M32 7Q34.42 15.58 43 18Q34.42 20.42 32 29Q29.58 20.42 21 18Q29.58 15.58 32 7Z" fill="url(#stunned-gl)" stroke="#1c0f08" stroke-width="2" stroke-linejoin="round"/><path d="M13 30.5Q14.65 36.35 20.5 38Q14.65 39.65 13 45.5Q11.35 39.65 5.5 38Q11.35 36.35 13 30.5Z" fill="url(#stunned-gl)" stroke="#1c0f08" stroke-width="2" stroke-linejoin="round"/><path d="M48 35.5Q49.87 42.13 56.5 44Q49.87 45.87 48 52.5Q46.13 45.87 39.5 44Q46.13 42.13 48 35.5Z" fill="url(#stunned-gl)" stroke="#1c0f08" stroke-width="2" stroke-linejoin="round"/>
+</svg>

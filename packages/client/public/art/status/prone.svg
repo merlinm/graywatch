@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "prone" status badge (CC0). A figure lying flat on the ground. -->
+<defs><radialGradient id="prone-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#aab4c0"/><stop offset=".5" stop-color="#56626e"/><stop offset="1" stop-color="#1e252e"/></radialGradient>
+<linearGradient id="prone-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaea"/><stop offset="1" stop-color="#e2cfa6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#prone-disc)" stroke="#0c1014" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M10 48L54 48" stroke="#1c0f08" stroke-width="7" stroke-linecap="round"/><path d="M10 48L54 48" stroke="url(#prone-gl)" stroke-width="3" stroke-linecap="round"/>
+<circle cx="16" cy="34" r="6.5" fill="url(#prone-gl)" stroke="#1c0f08" stroke-width="2.2"/>
+<path d="M25 30L50 30C53 30 54 33 54 35C54 37 53 40 50 40L25 40C22 40 22 30 25 30Z" fill="url(#prone-gl)" stroke="#1c0f08" stroke-width="2.2"/>
+</svg>

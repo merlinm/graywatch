@@ -7471,3 +7471,155 @@ button.link.danger-link {
   color: #7a5a20;
   font-weight: normal;
 }
+
+/*
+ * Status: painted badges (status.tsx). A sheet's strip is a chip per
+ * condition, effect and concentration, opening to say what it does; a
+ * player's concentration also sits on the map, lower left, to drop at once.
+ */
+.status-badges {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+  vertical-align: -3px;
+}
+.status-more {
+  font-size: 11px;
+  color: #7a5a20;
+}
+.status-strip {
+  margin: 6px 0;
+}
+.status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid #b8975a;
+  background: linear-gradient(#fbf3df, #ecdcb4);
+  color: #3a2810;
+  font-size: 12px;
+  cursor: pointer;
+}
+.status-chip small {
+  color: #7a5a20;
+  font-size: 10.5px;
+}
+.status-chip.bad {
+  border-color: #a3423a;
+  background: linear-gradient(#f8e4dc, #e9c4b6);
+}
+.status-chip.conc {
+  border-color: #c99a2e;
+  box-shadow: 0 0 0 1px #f3cd5a inset;
+}
+.status-chips > button.status-chip.on,
+.status-chips > button.status-chip[aria-expanded='true'] {
+  background: linear-gradient(#fff8e6, #f0dfb4);
+  color: #3a2810;
+  outline: 2px solid #8a5a12;
+}
+.status-chips > button.status-chip.bad.on {
+  background: linear-gradient(#fbe9e2, #efcdbf);
+}
+.status-detail {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #c9b38a;
+  border-radius: 6px;
+  background: #fbf5e6;
+  font-size: 12.5px;
+}
+.status-detail img {
+  flex: none;
+}
+.status-detail p {
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+.status-meta {
+  font-size: 11.5px;
+  color: #7a5a20;
+}
+.status-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cs-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+.cs-status .status-strip {
+  margin: 0;
+}
+.map-conc {
+  position: absolute;
+  left: 14px;
+  /* Above the End turn row, which sits bottom centre and would cover it on a narrow map. */
+  bottom: 66px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+.map-conc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 999px;
+  background: rgba(30, 22, 14, 0.86);
+  border: 1px solid #c99a2e;
+  color: #f3e6c4;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.map-conc-row small {
+  color: #d8c08a;
+}
+.map-conc-row button {
+  padding: 3px 12px;
+  border-radius: 999px;
+}
+/* A creature holding a spell: its gold ring turns slowly. */
+.token-conc {
+  animation: token-conc-spin 6s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 3px #f3cd5a);
+}
+@keyframes token-conc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.token-more {
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 2px;
+  paint-order: stroke;
+  font-weight: bold;
+  text-anchor: middle;
+}
+/* A concentration spell's badge, beside its name wherever spells are listed. */
+.conc-badge {
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 2px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}

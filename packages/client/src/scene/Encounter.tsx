@@ -6,7 +6,8 @@
  * controls (undo, movement lock, time) are in the top bar.
  */
 
-import type { Board, Encounter as EncounterRoster, SceneState } from '@graywatch/engine';
+import { statusOf, type Board, type Encounter as EncounterRoster, type SceneState } from '@graywatch/engine';
+import { StatusBadges } from '../status';
 
 /** What the panel shows: the entire map, or an encounter's id. */
 export const ENTIRE_MAP = 'map';
@@ -84,7 +85,7 @@ export function Encounter({
           <span className="row-num">{!fighting && fightHere && (combat?.initiative[id] ?? '')}</span>
           <span className="row-sub">
             {c.hp}/{c.maxHp} HP · AC {c.ac}
-            {c.conditions.length ? ` · ${c.conditions.join(', ')}` : ''}
+            <StatusBadges entries={statusOf(c, scene.clock, c.inCombat)} size={15} />
             {!shown && roster ? ` · ${roster.name}` : ''}
             {!shown && combat?.order.includes(id) ? ' · fighting' : ''}
           </span>
