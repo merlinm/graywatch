@@ -106,6 +106,8 @@ export interface BoardProps {
   exactHp(c: Creature): boolean;
   /** The GM's fog of war switch, beside the zoom buttons. Absent: none (players). */
   fogToggle?: { on: boolean; onToggle(on: boolean): void };
+  /** The GM's pick of the scene's light, beside the fog switch. Absent: none (players). */
+  lightPick?: { level: 'bright' | 'dim' | 'dark'; onPick(level: 'bright' | 'dim' | 'dark'): void };
   /** The game clock, in seconds: for the time a token's effects have left, in its tooltip. */
   clock?: number;
   canDrag(id: string): boolean;
@@ -1479,21 +1481,38 @@ export function Board(props: BoardProps) {
             ))}
         </svg>
       </div>
+      {(props.fogToggle || props.lightPick) && (
+        <div className="map-gm-view" onPointerDown={(e) => e.stopPropagation()}>
+          {props.fogToggle && (
+            <button
+              className={`fog-toggle${props.fogToggle.on ? ' on' : ''}`}
+              aria-pressed={props.fogToggle.on}
+              title={
+                props.fogToggle.on
+                  ? 'Fog of war is on: players see only what their party has seen. Click to lift it.'
+                  : 'Fog of war is off: players see the whole map. Click to cover it.'
+              }
+              onClick={() => props.fogToggle!.onToggle(!props.fogToggle!.on)}
+            >
+              Fog {props.fogToggle.on ? 'on' : 'off'}
+            </button>
+          )}
+          {props.lightPick && (
+            <select
+              className="light-pick"
+              aria-label="The scene's light"
+              title="The scene's light: lit (all seen), dim (seen, lightly shadowed), dark (only lights and darkvision show anything)"
+              value={props.lightPick.level}
+              onChange={(e) => props.lightPick!.onPick(e.currentTarget.value as 'bright' | 'dim' | 'dark')}
+            >
+              <option value="bright">☀ Lit</option>
+              <option value="dim">◐ Dim</option>
+              <option value="dark">● Dark</option>
+            </select>
+          )}
+        </div>
+      )}
       <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
-        {props.fogToggle && (
-          <button
-            className={`fog-toggle${props.fogToggle.on ? ' on' : ''}`}
-            aria-pressed={props.fogToggle.on}
-            title={
-              props.fogToggle.on
-                ? 'Fog of war is on: players see only what their party has seen. Click to lift it.'
-                : 'Fog of war is off: players see the whole map. Click to cover it.'
-            }
-            onClick={() => props.fogToggle!.onToggle(!props.fogToggle!.on)}
-          >
-            Fog {props.fogToggle.on ? 'on' : 'off'}
-          </button>
-        )}
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>
           +
         </button>

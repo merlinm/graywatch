@@ -1310,7 +1310,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
             clock={scene.clock}
-            {...(gm ? { fogToggle: { on: fogOn, onToggle: (on: boolean) => void submit({ type: 'fog.set', on }) } } : {})}
+            {...(gm
+              ? {
+                  fogToggle: { on: fogOn, onToggle: (on: boolean) => void submit({ type: 'fog.set', on }) },
+                  lightPick: { level: light, onPick: (level: typeof light) => light !== level && void submit({ type: 'scene.light', level }) },
+                }
+              : {})}
             canDrag={(id) => (freeHand || mine(id)) && !action}
             planPath={planPath}
             onHover={setHover}
