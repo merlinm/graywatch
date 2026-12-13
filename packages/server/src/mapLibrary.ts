@@ -5,8 +5,9 @@
  * open floor; monsters and encounters are left to the GM.
  */
 
-import { mapFromRows, type GridMap, type Height } from '@graywatch/engine';
+import { mapFromRows, type GridMap, type SceneIntent } from '@graywatch/engine';
 import { CRYPT, OSSUARY, type DemoMap } from './demoMaps';
+import { LIBRARY_PLANS } from './maps';
 import { buildVillage, VILLAGE, VILLAGE_SIZE } from './village';
 
 export interface LibraryMap {
@@ -22,10 +23,11 @@ export interface LibraryMap {
 export interface LibraryMapBuild {
   map: Omit<GridMap, 'id'>;
   background: string;
-  heights: { from: { x: number; y: number }; to: { x: number; y: number }; level: Height }[];
+  /** What the scene does once open: its heights, light and lights. */
+  steps: SceneIntent[];
 }
 
-const fromRows = (m: DemoMap) => () => ({ map: mapFromRows(m.rows, { scale: 5 }), heights: [] });
+const fromRows = (m: DemoMap) => () => ({ map: mapFromRows(m.rows, { scale: 5 }), steps: [] });
 
 const ENTRIES: (LibraryMap & { build: () => Omit<LibraryMapBuild, 'background'> })[] = [
   {
@@ -53,8 +55,21 @@ const ENTRIES: (LibraryMap & { build: () => Omit<LibraryMapBuild, 'background'> 
     widthFt: VILLAGE_SIZE,
     heightFt: VILLAGE_SIZE,
     about: 'A village square, inn, forge and chapel, with a brook in a gully to the south.',
-    build: buildVillage,
+    build: () => {
+      const v = buildVillage();
+      return { map: v.map, steps: v.heights.map((h): SceneIntent => ({ type: 'scene.height', ...h })) };
+    },
   },
+  /* Maps laid out with the plan language (src/maps), pictures painted by scripts/paint-library.ts. */
+  ...LIBRARY_PLANS.map((m) => ({
+    id: m.id,
+    name: m.name,
+    picture: `builtin/map-${m.id}.webp`,
+    widthFt: m.width,
+    heightFt: m.height,
+    about: m.about,
+    build: () => m.plan().build(),
+  })),
 ];
 
 /** The library as the client lists it. */

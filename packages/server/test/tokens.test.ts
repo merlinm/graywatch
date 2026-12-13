@@ -199,7 +199,7 @@ describe('maps added to a campaign', () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
     const maps = (await gm.call('GET', '/api/maps/library')).body.maps as { id: string; name: string; picture: string; widthFt: number }[];
-    expect(maps.map((m) => m.id)).toEqual(['crypt-hall', 'flooded-ossuary', 'millbrook-village']);
+    expect(maps.map((m) => m.id).slice(0, 4)).toEqual(['crypt-hall', 'flooded-ossuary', 'millbrook-village', 'goblin-warren']);
     expect(maps.every((m) => m.picture.startsWith('builtin/') && m.widthFt > 0)).toBe(true);
 
     const crypt = await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: '', library: 'crypt-hall' });
@@ -217,6 +217,14 @@ describe('maps added to a campaign', () => {
     const v = (await gm.call('GET', `/api/scenes/1/${village.body.sceneId}`)).body;
     expect(v.scene.name).toBe('Our village');
     expect(v.scene.heights).toMatch(/[01]/);
+
+    /* A planned map opens with its light and its lights. */
+    const cave = await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: '', library: 'goblin-warren' });
+    expect(cave.body.ok).toBe(true);
+    const w = (await gm.call('GET', `/api/scenes/1/${cave.body.sceneId}`)).body;
+    expect([w.scene.name, w.scene.light, w.scene.background]).toEqual(['Goblin warren', 'dark', 'builtin/map-goblin-warren.webp']);
+    expect(w.scene.objects.filter((o: { kind: string }) => o.kind === 'light').length).toBeGreaterThan(2);
+    expect(w.scene.heights).toMatch(/[01]/);
 
     expect((await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: 'X', library: 'nowhere' })).status).toBe(400);
   });

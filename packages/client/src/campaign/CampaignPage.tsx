@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
-import { artUrl, pickImage, upload } from '../art';
+import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { nameOf } from '../home/Home';
 import { MapIntake } from './MapIntake';
 import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
@@ -209,7 +209,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
           {view.scenes.map((s) => (
             <li key={s.sceneId}>
               <a className="map-thumb" href={`#/scene/${campaignId}/${s.sceneId}`} aria-label={`Open ${s.name}`}>
-                {s.background ? <img src={artUrl(s.background, campaignId)} alt="" /> : <span>no picture</span>}
+                {s.background ? <img src={thumbUrl(artUrl(s.background, campaignId))} alt="" /> : <span>no picture</span>}
               </a>
               <div>
                 <a href={`#/scene/${campaignId}/${s.sceneId}`}>
@@ -315,7 +315,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                   }}
                 >
                   <span className="map-thumb">
-                    <img src={artUrl(m.picture, campaignId)} alt="" />
+                    <img src={thumbUrl(artUrl(m.picture, campaignId))} alt="" />
                   </span>
                   <b>{m.name}</b>
                   <span className="muted small">
@@ -335,7 +335,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                     setName(m.name);
                   }}
                 >
-                  <span className="map-thumb">{storedMapPicture(m) ? <img src={storedMapPicture(m)!} alt="" /> : <span>no picture</span>}</span>
+                  <span className="map-thumb">{storedMapPicture(m) ? <img src={thumbUrl(storedMapPicture(m)!)} alt="" /> : <span>no picture</span>}</span>
                   <b>{m.name}</b>
                   <span className="muted small">
                     {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}

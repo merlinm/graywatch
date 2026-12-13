@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { CRYPT, OSSUARY, type DemoMap } from '../src/demoMaps';
 import { VILLAGE } from '../src/village';
+import { thumb } from './paint-library';
 import { paintVillage } from './paint-village';
 
 const PX = 64;
@@ -174,12 +175,14 @@ async function main() {
     await sharp(Buffer.from(paint(map, 1000 + i)))
       .webp({ quality: 82 })
       .toFile(file);
+    await thumb(await sharp(file).png().toBuffer(), file.replace(/\.webp$/, '.thumb.webp'));
     console.log(`painted ${file}`);
   }
   const file = OUT + VILLAGE.picture;
   await sharp(Buffer.from(paintVillage(3000)), { limitInputPixels: false })
     .webp({ quality: 80 })
     .toFile(file);
+  await thumb(await sharp(file).png().toBuffer(), file.replace(/\.webp$/, '.thumb.webp'));
   console.log(`painted ${file}`);
 }
 

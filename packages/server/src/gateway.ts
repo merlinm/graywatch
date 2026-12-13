@@ -508,7 +508,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
             name: name || lib.name,
             map: lib.map,
             background: lib.background,
-            steps: lib.heights.map((h): SceneIntent => ({ type: 'scene.height', ...h })),
+            steps: lib.steps,
           };
         else {
           const width = ft(i.widthFt, 'width');

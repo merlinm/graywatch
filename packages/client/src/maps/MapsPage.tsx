@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, storedMapPicture, type StoredMapEntry } from '../api';
-import { pickImage, upload } from '../art';
+import { pickImage, thumbUrl, upload } from '../art';
 import { MapIntake } from '../campaign/MapIntake';
 import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from './mapFiles';
 
@@ -152,7 +152,7 @@ function MapCard({ m }: { m: StoredMapEntry }) {
   const pic = storedMapPicture(m);
   return (
     <a className="map-card" href={`#/map/${m.accountId}/${m.mapId}`}>
-      <span className="map-thumb">{pic ? <img src={pic} alt="" /> : <span>no picture</span>}</span>
+      <span className="map-thumb">{pic ? <img src={thumbUrl(pic)} alt="" /> : <span>no picture</span>}</span>
       <b>{m.name}</b>
       <span className="muted small">
         {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? (m.shared ? 'shared' : 'private') : `shared by ${m.owner}`}
