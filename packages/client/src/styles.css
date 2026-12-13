@@ -8005,3 +8005,15 @@ button.link.danger-link {
 .lore-turn button {
   min-width: 44px;
 }
+
+/* Delete campaign, at the right end of the campaign page's head. */
+.editor-head .head-delete {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* On parchment, a delete link in the theme's crimson (the pale red is for the dark leather). */
+.card button.link.danger-link {
+  color: var(--crimson);
+  align-self: center;
+}

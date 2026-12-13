@@ -7,6 +7,7 @@
  */
 
 import { LoreManager } from '../lore/LoreManager';
+import { deleteCampaign } from './deleteCampaign';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
@@ -580,20 +581,18 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
       setBusy(false);
     }
   };
-  const deleteCampaign = async () => {
-    const typed = prompt(`This deletes “${view!.name}” for good, and cannot be undone. Type its name to delete it:`);
-    if (typed === null) return;
-    if (typed.trim() !== view!.name.trim()) return setError('The name did not match: nothing was deleted.');
+  const removeCampaign = async () => {
     setBusy(true);
     try {
-      const r = await session.submit(me.accountId, { campaignId, deleteCampaign: true }, { type: 'campaign.delete' });
-      if (!r.ok) throw new Error(r.message);
-      reloadMe();
-      location.hash = '#/';
+      if (await deleteCampaign(me.accountId, view!)) {
+        reloadMe();
+        location.hash = '#/';
+        return;
+      }
     } catch (err) {
       setError((err as Error).message);
-      setBusy(false);
     }
+    setBusy(false);
   };
   const removeMember = async (m: { accountId: number; displayName: string }) => {
     if (!confirm(`Remove ${m.displayName} from “${view!.name}”? Their characters leave its maps and the campaign; the characters themselves are kept.`)) return;
@@ -637,6 +636,11 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
         <span className="tag">{gm ? 'You are the GM' : 'Player'}</span>
         {/* The token library is in the Library menu. */}
         {gm && <OpenSwitch view={view} reload={load} onError={setError} />}
+        {gm && (
+          <button className="link danger-link head-delete" disabled={busy} onClick={() => void removeCampaign()}>
+            Delete campaign…
+          </button>
+        )}
       </div>
       {error && <p className="error">{error}</p>}
       <div className="camp-grid">
@@ -775,11 +779,6 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               adding={browsing}
               onAdd={() => setAdding(!adding)}
             />
-          )}
-          {gm && (
-            <button className="link danger-link" disabled={busy} onClick={() => void deleteCampaign()}>
-              Delete the campaign…
-            </button>
           )}
         </div>
 

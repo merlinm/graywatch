@@ -7,13 +7,14 @@
 import { useEffect, useState } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import { api, session, type CampaignPackageInfo, type Me } from '../api';
+import { deleteCampaign } from '../campaign/deleteCampaign';
 import { installPackage } from '../lore/packages';
 import { readBackup, restoreCharacter } from './restore';
 
 export const nameOf = (id: string | null | undefined) =>
   id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? id) : '';
 
-export function Home({ me }: { me: Me }) {
+export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [campaignName, setCampaignName] = useState('');
@@ -186,6 +187,22 @@ export function Home({ me }: { me: Me }) {
                     )}
                     {!live && c.role === 'player' && !c.open && <span className="muted small">The GM has not opened it to players yet.</span>}
                     <a href={`#/campaign/${c.campaignId}`}>Campaign page</a>
+                    {c.role === 'gm' && (
+                      <button
+                        className="link danger-link"
+                        disabled={busy}
+                        onClick={async () => {
+                          setError(null);
+                          try {
+                            if (await deleteCampaign(me.accountId, c)) reloadMe();
+                          } catch (err) {
+                            setError((err as Error).message);
+                          }
+                        }}
+                      >
+                        Delete…
+                      </button>
+                    )}
                   </div>
                 </li>
               );

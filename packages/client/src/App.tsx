@@ -107,7 +107,7 @@ export function App() {
         ) : invite ? (
           <InvitePage code={invite[1]!} reloadMe={load} />
         ) : (
-          <Home me={me} />
+          <Home me={me} reloadMe={load} />
         )}
       </main>
     </div>

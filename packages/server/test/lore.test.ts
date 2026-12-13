@@ -59,6 +59,10 @@ class Browser {
     });
     return { heard, close: () => ws.close() };
   }
+  async intent(target: unknown, intent: unknown) {
+    const s = (await this.call('POST', '/api/sessions')).body as { sessionId: number; nextIntentNo: number };
+    return (await this.call('POST', '/api/intents', { sessionId: s.sessionId, intentNo: s.nextIntentNo, target, intent })).body;
+  }
 }
 
 const until = async (f: () => boolean) => {
@@ -161,6 +165,20 @@ describe('lore', () => {
     expect(again.length).toBe(lore.length);
     expect(again.find((l: any) => l.id === primer.id).revealedAll).toBe(true);
     expect((await gm.call('POST', '/api/campaigns/1/packages/no-such')).status).toBe(404);
+  });
+
+  it('deletes a campaign whole, its lore and pictures with it', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const { campaignId } = (await gm.call('POST', '/api/campaigns', { name: 'Short-lived' })).body;
+    expect((await gm.call('POST', `/api/campaigns/${campaignId}/packages/the-tithe-cart`)).status).toBe(200);
+    const lore = (await gm.call('GET', `/api/campaigns/${campaignId}/lore`)).body.lore;
+    const map = lore.find((l: any) => l.kind === 'image');
+    await gm.call('POST', `/api/campaigns/${campaignId}/lore/${lore[0].id}/reveal`, {});
+    expect((await gm.intent({ deleteCampaign: true, campaignId }, { type: 'campaign.delete' })).ok).toBe(true);
+    expect((await pool.query('SELECT count(*)::int AS n FROM gw.lore WHERE campaign_id = $1', [campaignId])).rows[0].n).toBe(0);
+    expect((await pool.query('SELECT count(*)::int AS n FROM gw.campaign_asset WHERE campaign_id = $1', [campaignId])).rows[0].n).toBe(0);
+    expect((await gm.raw('GET', `/api/campaigns/${campaignId}/lore/${map.id}/picture`)).status).toBe(404);
   });
 
   it('titles lore from its first heading, else its file name', () => {
