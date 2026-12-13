@@ -405,6 +405,71 @@ button.icon[aria-pressed='true'] {
   bottom: 14px;
   transform: translateX(-50%);
 }
+.map-endturn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The turn's gems: action (gold), bonus action (green), reaction (blue); spent ones dim and tick off. */
+.turn-pips {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(30, 22, 14, 0.82);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.turn-pip {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1;
+  color: #fffaf0;
+  border: 2px solid #e8c873;
+  background: radial-gradient(circle at 35% 30%, #f5d77a, #b8862a 70%, #6e4e14);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+  transition:
+    filter 0.25s,
+    opacity 0.25s,
+    transform 0.25s;
+}
+.turn-pip.bonus {
+  border-color: #a9d98a;
+  background: radial-gradient(circle at 35% 30%, #a8dd86, #4f8f34 70%, #24461a);
+}
+.turn-pip.reaction {
+  border-color: #9cc6ec;
+  background: radial-gradient(circle at 35% 30%, #9fcbf0, #3b6fa8 70%, #1a3456);
+}
+.turn-pip.haste {
+  border-color: #e7b0ff;
+  background: radial-gradient(circle at 35% 30%, #e2b4ff, #8a4fb8 70%, #3e1f57);
+}
+.turn-pip.spent {
+  color: #8d867c;
+  border-color: #5c564e;
+  background: radial-gradient(circle at 35% 30%, #6e6860, #3d3832 70%, #24201c);
+  transform: scale(0.88);
+}
+.turn-pip.spent::after {
+  content: '✓';
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: #fff;
+  background: #a8321f;
+  border: 1px solid #f0d8a8;
+}
 .map-endturn button {
   padding: 8px 22px;
   font-size: 1rem;

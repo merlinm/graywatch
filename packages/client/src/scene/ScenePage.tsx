@@ -1426,6 +1426,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
             <div className="map-endturn">
+              <TurnPips c={board.creatures[activeId]!} />
               <button
                 className="primary"
                 disabled={!!scene.pending || scene.prompts.length > 0}
@@ -1552,5 +1553,33 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         )}
       </div>
     </div>
+  );
+}
+
+/* What the creature whose turn it is has left: gems that dim and tick off as the action, bonus action and reaction are spent. */
+function TurnPips({
+  c,
+}: {
+  c: { name: string; turn: { actionUsed: boolean; bonusUsed: boolean; reactionUsed: boolean; hasteUsed?: boolean }; hasted?: boolean };
+}) {
+  const pips: { key: string; glyph: string; label: string; spent: boolean }[] = [
+    { key: 'action', glyph: '⚔', label: 'Action', spent: c.turn.actionUsed },
+    { key: 'bonus', glyph: '✦', label: 'Bonus action', spent: c.turn.bonusUsed },
+    { key: 'reaction', glyph: '⛨', label: 'Reaction', spent: c.turn.reactionUsed },
+  ];
+  if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
+  return (
+    <span className="turn-pips" aria-label={`${c.name}: what is left this turn`}>
+      {pips.map((p) => (
+        <span
+          key={p.key}
+          className={`turn-pip ${p.key} ${p.spent ? 'spent' : ''}`}
+          title={`${p.label}: ${p.spent ? 'used' : 'ready'}`}
+          aria-label={`${p.label} ${p.spent ? 'used' : 'ready'}`}
+        >
+          {p.glyph}
+        </span>
+      ))}
+    </span>
   );
 }
