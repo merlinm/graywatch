@@ -45,7 +45,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, shapeAt, shapeSize, type Tool } from './Board';
+import { Board, hpBand, isDead, shapeAt, shapeSize, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { Brand, LibraryMenu } from '../nav';
@@ -1443,6 +1443,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               {combat.turnIndex < 0 && <span className="init-chip active">unseen</span>}
               {combat.order.map((id) => {
                 const c = board.creatures[id];
+                /* A dead monster has no more turns: it leaves the order (a dead character stays, in case of a revival). */
+                if (c?.kind === 'monster' && isDead(c) && id !== activeId) return null;
                 if (!c)
                   return fullBoard?.creatures[id] ? (
                     <span key={id} className={`init-chip ${id === activeId ? 'active' : ''}`} title="Out of sight">

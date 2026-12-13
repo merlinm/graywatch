@@ -204,6 +204,9 @@ function ShapeMark({ shape: s, selected, label }: { shape: MapShape; selected: b
   );
 }
 
+/** Dead: died, or a monster at 0 hit points (monsters make no death saves). */
+export const isDead = (cr: Pick<Creature, 'kind' | 'hp' | 'death'>): boolean => cr.death.dead || (cr.kind === 'monster' && cr.hp <= 0);
+
 /** A token's picture, cut to its circle; greyed when it is down. */
 function Art({ href, cx, cy, r, id, down }: { href: string; cx: number; cy: number; r: number; id: string; down: boolean }) {
   const clip = `art-${id.replace(/[^\w-]/g, '_')}`;
@@ -924,7 +927,7 @@ export function Board(props: BoardProps) {
     const cy = c(cr.pos.y);
     const exact = props.exactHp(cr);
     return (
-      <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
+      <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
         {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
         {chosen(cr) && (
           <>
@@ -942,7 +945,17 @@ export function Board(props: BoardProps) {
         )}
         {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
         {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
-        <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
+        {/* Dead: a red cross over the token. */}
+        {isDead(cr) && (
+          <path
+            d={`M${cx - r * 0.7} ${cy - r * 0.7} L${cx + r * 0.7} ${cy + r * 0.7} M${cx + r * 0.7} ${cy - r * 0.7} L${cx - r * 0.7} ${cy + r * 0.7}`}
+            stroke="#c1121f"
+            strokeWidth={Math.max(3, r * 0.22)}
+            strokeLinecap="round"
+            pointerEvents="none"
+          />
+        )}
+        <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${cr.conditions.length ? `, ${cr.conditions.join(', ')}` : ''}${isDead(cr) ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
       </g>
     );
   };
@@ -1183,10 +1196,12 @@ export function Board(props: BoardProps) {
            * chosen token with its bar and name, on top of everything.
            */}
           {Object.values(board.creatures)
-            .filter((cr) => !chosen(cr))
+            .filter((cr) => !chosen(cr) && !isDead(cr))
             .map(hpBar)}
+          {/* The dead lie under the living. */}
           {Object.values(board.creatures)
             .filter((cr) => !chosen(cr))
+            .sort((a, b) => Number(isDead(b)) - Number(isDead(a)))
             .map(token)}
           {Object.values(board.creatures)
             .filter((cr) => !chosen(cr))
