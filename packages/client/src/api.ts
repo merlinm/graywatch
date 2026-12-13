@@ -79,13 +79,19 @@ export type SubmitResult =
 
 export type Target = { campaignId: number; sceneId: number } | { characterId: number } | { newCharacter: true } | { campaignId: number; newScene: true };
 
-/** Opens a new map in a campaign (GM): open floor of this size, with its picture. */
-export interface NewMapIntent {
-  type: 'scene.open';
+/** Opens a new map in a campaign (GM): open floor of this size, with its picture, or a map from the library. */
+export type NewMapIntent =
+  { type: 'scene.open'; name: string; widthFt: number; heightFt: number; background: string | null } | { type: 'scene.open'; name: string; library: string };
+
+/** A map in the built-in library (GET /maps/library): walls, terrain and picture ready to play. */
+export interface LibraryMap {
+  id: string;
   name: string;
+  /** Its picture, builtin/<file>. */
+  picture: string;
   widthFt: number;
   heightFt: number;
-  background: string | null;
+  about: string;
 }
 
 export interface CampaignView {

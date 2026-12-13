@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
-import { ApiError, api, session, type CampaignView, type InvitePreview, type Me } from '../api';
+import { ApiError, api, session, type CampaignView, type InvitePreview, type LibraryMap, type Me } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { nameOf } from '../home/Home';
 
@@ -46,6 +46,17 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
   const [file, setFile] = useState<File | null>(null);
   const [across, setAcross] = useState(16);
   const [down, setDown] = useState(10);
+  /* The built-in maps, fetched when the GM first opens "Add a map"; the one picked, or null for a picture of their own. */
+  const [library, setLibrary] = useState<LibraryMap[] | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!adding || library) return;
+    api<{ maps: LibraryMap[] }>('GET', '/maps/library').then(
+      (r) => setLibrary(r.maps),
+      () => setLibrary([]),
+    );
+  }, [adding, library]);
+  const fromLibrary = library?.find((m) => m.id === picked) ?? null;
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
@@ -79,14 +90,20 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
   };
   const add = () =>
     run(async () => {
-      const background = file ? (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, file)).art : null;
-      const r = await session.submit(
-        me.accountId,
-        { campaignId, newScene: true },
-        { type: 'scene.open', name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5, background },
-      );
+      let r;
+      if (fromLibrary)
+        r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: fromLibrary.id });
+      else {
+        const background = file ? (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, file)).art : null;
+        r = await session.submit(
+          me.accountId,
+          { campaignId, newScene: true },
+          { type: 'scene.open', name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5, background },
+        );
+      }
       if (!r.ok) throw new Error(r.message);
       setAdding(false);
+      setPicked(null);
       setName('');
       setFile(null);
       setAcross(16);
@@ -193,31 +210,71 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
             }}
           >
             <h4>Add a map</h4>
-            <label>
-              Picture
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                onChange={(e) => void choose(e.currentTarget.files?.[0] ?? null)}
-              />
-            </label>
+            <div className="map-library" role="radiogroup" aria-label="Start from">
+              <button type="button" role="radio" aria-checked={picked === null} className="map-choice" onClick={() => setPicked(null)}>
+                <span className="map-thumb">
+                  <span>your picture</span>
+                </span>
+                <b>Your own picture</b>
+                <span className="muted small">Open floor, any size</span>
+              </button>
+              {(library ?? []).map((m) => (
+                <button
+                  type="button"
+                  role="radio"
+                  key={m.id}
+                  aria-checked={picked === m.id}
+                  className="map-choice"
+                  title={m.about}
+                  onClick={() => {
+                    setPicked(m.id);
+                    if (!name.trim() || library?.some((l) => l.name === name.trim())) setName(m.name);
+                  }}
+                >
+                  <span className="map-thumb">
+                    <img src={artUrl(m.picture, campaignId)} alt="" />
+                  </span>
+                  <b>{m.name}</b>
+                  <span className="muted small">
+                    {m.widthFt / 5} × {m.heightFt / 5} squares
+                  </span>
+                </button>
+              ))}
+            </div>
+            {library === null && <p className="muted small">Loading the map library…</p>}
+            {!fromLibrary && (
+              <label>
+                Picture
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  onChange={(e) => void choose(e.currentTarget.files?.[0] ?? null)}
+                />
+              </label>
+            )}
             <label>
               Name
               <input value={name} maxLength={80} required onChange={(e) => setName(e.currentTarget.value)} />
             </label>
-            <div className="row-actions">
-              <label>
-                Squares across
-                <input type="number" min={1} max={MAX_SQUARES} value={across} onChange={(e) => setAcross(Number(e.currentTarget.value))} />
-              </label>
-              <label>
-                down
-                <input type="number" min={1} max={MAX_SQUARES} value={down} onChange={(e) => setDown(Number(e.currentTarget.value))} />
-              </label>
-            </div>
-            <p className="muted small">
-              A square is 5 ft; the picture is stretched over the grid. The map starts as open floor: walls and terrain are drawn on it later.
-            </p>
+            {fromLibrary ? (
+              <p className="muted small">{fromLibrary.about} It comes with its walls, doors and terrain; you place the monsters.</p>
+            ) : (
+              <>
+                <div className="row-actions">
+                  <label>
+                    Squares across
+                    <input type="number" min={1} max={MAX_SQUARES} value={across} onChange={(e) => setAcross(Number(e.currentTarget.value))} />
+                  </label>
+                  <label>
+                    down
+                    <input type="number" min={1} max={MAX_SQUARES} value={down} onChange={(e) => setDown(Number(e.currentTarget.value))} />
+                  </label>
+                </div>
+                <p className="muted small">
+                  A square is 5 ft; the picture is stretched over the grid. The map starts as open floor: walls and terrain are drawn on it later.
+                </p>
+              </>
+            )}
             <div className="row-actions">
               <button className="primary" type="submit" disabled={busy || !name.trim()}>
                 {busy ? 'Adding…' : 'Add map'}

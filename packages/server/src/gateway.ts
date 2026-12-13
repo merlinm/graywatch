@@ -53,6 +53,7 @@ import {
   type Image,
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
+import { libraryMap, MAP_LIBRARY } from './mapLibrary';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
@@ -296,6 +297,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     const accountId = await requireAccount(req);
 
     if (route === 'GET /me') return send(res, 200, await home(pool, accountId));
+    if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
 
     /* A session for one browser tab: it numbers its intents from 1. */
     if (route === 'POST /sessions') {
@@ -326,26 +328,29 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
       /* A new map for a campaign (GM): open floor of the given size, with its picture; numbered like any intent. */
       if (target.newScene === true) {
-        const i = intent as { type?: unknown; name?: unknown; widthFt?: unknown; heightFt?: unknown; background?: unknown };
+        const i = intent as { type?: unknown; name?: unknown; widthFt?: unknown; heightFt?: unknown; background?: unknown; library?: unknown };
         if (i.type !== 'scene.open') throw new HttpError(400, 'invalid', 'a new map starts with scene.open');
         const name = typeof i.name === 'string' ? i.name.trim().slice(0, 80) : '';
-        if (!name) throw new HttpError(400, 'invalid', 'a map needs a name');
+        /* A map from the library: its walls, terrain, heights and picture; the name is the GM's or the library's. */
+        const lib = i.library === undefined ? undefined : libraryMap(String(i.library));
+        if (i.library !== undefined && !lib) throw new HttpError(400, 'invalid', 'no such map in the library');
+        if (!name && !lib) throw new HttpError(400, 'invalid', 'a map needs a name');
         const ft = (v: unknown, what: string) => {
           if (!Number.isInteger(v) || (v as number) < 5 || (v as number) > MAP_LIMITS.maxFt || (v as number) % 5)
             throw new HttpError(400, 'invalid', `${what} is 5 to ${MAP_LIMITS.maxFt} ft, in whole squares`);
           return v as number;
         };
-        const width = ft(i.widthFt, 'width');
-        const height = ft(i.heightFt, 'height');
-        const background = typeof i.background === 'string' ? i.background : null;
+        const campaignId = posInt(target.campaignId, 'campaignId');
+        let open: Parameters<typeof createScene>[1];
+        if (lib) open = { ...actor, campaignId, name: name || lib.name, map: lib.map, background: lib.background, heights: lib.heights };
+        else {
+          const width = ft(i.widthFt, 'width');
+          const height = ft(i.heightFt, 'height');
+          const background = typeof i.background === 'string' ? i.background : null;
+          open = { ...actor, campaignId, name, map: { width, height, terrain: '.'.repeat(width * height) }, background };
+        }
         try {
-          const r = await createScene(pool, {
-            ...actor,
-            campaignId: posInt(target.campaignId, 'campaignId'),
-            name,
-            map: { width, height, terrain: '.'.repeat(width * height) },
-            background,
-          });
+          const r = await createScene(pool, open);
           return send(res, 200, { ok: true, events: [], replayed: false, sceneId: r.sceneId });
         } catch (err) {
           const code = (err as { code?: string }).code;

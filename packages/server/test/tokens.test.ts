@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGateway } from '../src/gateway';
+import { libraryMap } from '../src/mapLibrary';
 import { seedDemo } from '../src/seed';
 import { newPool, resetDb } from './db';
 
@@ -192,5 +193,31 @@ describe('maps added to a campaign', () => {
     expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, widthFt: 62 })).status).toBe(400);
     expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, heightFt: 405 })).status).toBe(400);
     expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, name: ' ' })).status).toBe(400);
+  });
+
+  it('lists the map library, and opens a library map with its walls, picture and heights', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const maps = (await gm.call('GET', '/api/maps/library')).body.maps as { id: string; name: string; picture: string; widthFt: number }[];
+    expect(maps.map((m) => m.id)).toEqual(['crypt-hall', 'flooded-ossuary', 'millbrook-village']);
+    expect(maps.every((m) => m.picture.startsWith('builtin/') && m.widthFt > 0)).toBe(true);
+
+    const crypt = await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: '', library: 'crypt-hall' });
+    expect(crypt.body.ok).toBe(true);
+    const c = (await gm.call('GET', `/api/scenes/1/${crypt.body.sceneId}`)).body;
+    expect([c.scene.name, c.scene.background, c.map.width, c.map.terrain]).toEqual([
+      'The crypt hall',
+      'builtin/map-crypt-hall.webp',
+      80,
+      libraryMap('crypt-hall')!.map.terrain,
+    ]);
+
+    const village = await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: 'Our village', library: 'millbrook-village' });
+    expect(village.body.ok).toBe(true);
+    const v = (await gm.call('GET', `/api/scenes/1/${village.body.sceneId}`)).body;
+    expect(v.scene.name).toBe('Our village');
+    expect(v.scene.heights).toMatch(/[01]/);
+
+    expect((await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: 'X', library: 'nowhere' })).status).toBe(400);
   });
 });
