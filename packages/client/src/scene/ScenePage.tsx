@@ -470,16 +470,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [board, fullBoard, view, gm],
   );
 
-  /* The GM opens the campaign to the players, on this map, or closes it. */
-  const setOpenTo = (open: boolean) =>
-    void api<{ open: boolean; currentSceneId: number | null }>('POST', `/campaigns/${campaignId}/open`, { open, sceneId }).then(
-      (r) => {
-        setCampaignOpen(r.open);
-        setPlayersAt(r.currentSceneId);
-      },
-      (err) => setError((err as Error).message),
-    );
-
   if (shut)
     return (
       <section className="card closed-campaign">
@@ -988,7 +978,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         {/* Only the GM switches maps; players are on the one the GM puts them on. */}
         {gm ? (
           <>
-            <label className="map-switch">
+            <label className="map-switch" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
+              <span className="map-switch-face" aria-hidden="true">
+                Map ▾
+              </span>
               <select
                 aria-label="Switch map"
                 value={sceneId}
@@ -999,33 +992,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               >
                 {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
                   <option key={m.sceneId} value={m.sceneId}>
+                    {/* The bar no longer names the map: the list marks the one on screen. */}
+                    {m.sceneId === sceneId ? '▸ ' : '\u2003'}
                     {m.name}
                     {m.mode === 'combat' ? ' (in combat)' : ''}
                     {m.sceneId === playersAt ? ' · players here' : ''}
+                    {m.sceneId === sceneId ? ' · viewing' : ''}
                   </option>
                 ))}
                 <option value="all">Add or manage maps…</option>
               </select>
             </label>
-            {campaignOpen !== null && (
-              <button
-                className={`open-toggle ${campaignOpen ? 'on' : ''}`}
-                aria-pressed={campaignOpen}
-                title={
-                  campaignOpen
-                    ? 'Players see the map you moved them to. Click to close the campaign to them.'
-                    : 'Players see no map. Click to open the campaign to them, on this map.'
-                }
-                onClick={() => setOpenTo(!campaignOpen)}
-              >
-                {campaignOpen ? 'Open to players' : 'Closed to players'}
-              </button>
-            )}
-            {/* The GM can look at (and set up) another map while the players stay where they are. */}
+            {/* The GM can look at (and set up) another map while the players stay where they are; opening and closing the campaign is on its page. */}
             {playersAt !== null && playersAt !== sceneId && (
               <button
                 className="players-here"
                 title="Players see only the map they are on: move them to this one"
+                aria-label="Show this map to the players"
                 onClick={() =>
                   void api('POST', `/campaigns/${campaignId}/current`, { sceneId }).then(
                     () => setPlayersAt(sceneId),
@@ -1033,7 +1016,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   )
                 }
               >
-                Move players here
+                Show
               </button>
             )}
           </>

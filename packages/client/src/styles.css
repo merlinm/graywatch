@@ -105,9 +105,30 @@ button.link {
   align-items: center;
   gap: 6px;
 }
-.topbar .map-switch select {
+/* A short face, "Map ▾", over the real list: the list opens with the maps' full names. */
+.topbar .map-switch {
+  position: relative;
+}
+.topbar .map-switch-face {
+  padding: 3px 8px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--on-leather);
   font-weight: 600;
-  max-width: 18em;
+  white-space: nowrap;
+}
+.topbar .map-switch:hover .map-switch-face,
+.topbar .map-switch:focus-within .map-switch-face {
+  border-color: var(--gilt);
+  color: var(--gilt-light);
+}
+.topbar .map-switch select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 .players-tag {
   margin-left: 8px;
@@ -3054,7 +3075,7 @@ a {
   color: var(--gilt-light);
 }
 /* The map screen's bar is full of tools: there the crest alone stands for the name, unless the screen is wide. */
-@media (max-width: 1500px) {
+@media (max-width: 1000px) {
   .topbar .brand-ribbon {
     display: none;
   }
