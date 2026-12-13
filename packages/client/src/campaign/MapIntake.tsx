@@ -10,6 +10,8 @@ import { MAP_LIMITS } from '@graywatch/engine';
 
 const MAX_SQ = MAP_LIMITS.maxFt / 5;
 const STAGE_H = 480;
+/** Pixels a square in the finished map picture (20 a foot), where the server has room for them. */
+const OUT_PX = 100;
 
 type Method = 'measure' | 'px' | 'across';
 type Drag = { kind: 'measure'; x0: number; y0: number; x1: number; y1: number } | { kind: 'crop'; x0: number; y0: number; c0: number; r0: number };
@@ -71,6 +73,23 @@ export function MapIntake({ file, save, onCancel }: { file: File; save: (r: Inta
         <button onClick={onCancel}>Back</button>
       </div>
     );
+  /* Arrow keys nudge the grid and + and − size it, on the scale step (Shift: ten steps). */
+  const keys = useRef<{ nudge: (dx: number, dy: number, big: boolean) => void; resize: (d: number, big: boolean) => void } | null>(null);
+  useEffect(() => {
+    if (step !== 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as Element | null)?.closest?.('input, textarea, select')) return;
+      const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const a = arrows[e.key];
+      if (a) keys.current?.nudge(a[0], a[1], e.shiftKey);
+      else if (e.key === '+' || e.key === '=') keys.current?.resize(1, e.shiftKey);
+      else if (e.key === '-' || e.key === '_') keys.current?.resize(-1, e.shiftKey);
+      else return;
+      e.preventDefault();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [step]);
   if (!size) return <p className="muted">Reading the picture…</p>;
 
   /* The grid, in the picture's own pixels. */
@@ -145,12 +164,20 @@ export function MapIntake({ file, save, onCancel }: { file: File; save: (r: Inta
     }
   };
 
+  /* Fine steps, in the finished map's pixels (OUT_PX a square): the grid moves a hundredth of a square, its size a five-hundredth. */
+  const nudge = (dx: number, dy: number, big: boolean) => {
+    const k = (sq / OUT_PX) * (big ? 10 : 1);
+    setOff((o) => ({ x: o.x + dx * k, y: o.y + dy * k }));
+  };
+  const resize = (d: number, big: boolean) => scale(sq + d * (sq / (5 * OUT_PX)) * (big ? 10 : 1));
+  keys.current = { nudge, resize };
+
   const add = async () => {
     setBusy(true);
     setFailed(null);
     try {
-      const part = [ox + cropC * sq, oy + cropR * sq, keepC * sq, keepR * sq].map((v) => Math.round(v * 100) / 100).join(',');
-      await save({ name: name.trim(), widthFt: keepC * 5, heightFt: keepR * 5, crop: `?crop=${part}&of=${W},${H}` });
+      const part = [ox + cropC * sq, oy + cropR * sq, keepC * sq, keepR * sq].map((v) => Math.round(v * 1000) / 1000).join(',');
+      await save({ name: name.trim(), widthFt: keepC * 5, heightFt: keepR * 5, crop: `?crop=${part}&of=${W},${H}&ft=${keepC * 5},${keepR * 5}` });
     } catch (err) {
       setFailed((err as Error).message);
       setBusy(false);
@@ -253,7 +280,7 @@ export function MapIntake({ file, save, onCancel }: { file: File; save: (r: Inta
               {method === 'px' && (
                 <label className="inline">
                   Pixels per square
-                  <input type="number" min={4} step={0.5} value={Math.round(sq * 10) / 10} onChange={(e) => scale(Number(e.currentTarget.value))} />
+                  <input type="number" min={4} step={0.01} value={Math.round(sq * 100) / 100} onChange={(e) => scale(Number(e.currentTarget.value))} />
                 </label>
               )}
               {method === 'across' && (
@@ -270,24 +297,24 @@ export function MapIntake({ file, save, onCancel }: { file: File; save: (r: Inta
                 </label>
               )}
               <div>
-                <div className="muted small">Line it up with the art</div>
+                <div className="muted small">Line it up with the art: each step is a hundredth of a square, a pixel of the finished map</div>
                 <div className="row-actions nudges">
-                  <button type="button" aria-label="Grid left 1 pixel" onClick={() => setOff({ ...off, x: off.x - 1 })}>
+                  <button type="button" title="Grid left (Shift: ten steps; or the arrow keys)" onClick={(e) => nudge(-1, 0, e.shiftKey)}>
                     ←
                   </button>
-                  <button type="button" aria-label="Grid right 1 pixel" onClick={() => setOff({ ...off, x: off.x + 1 })}>
+                  <button type="button" title="Grid right (Shift: ten steps)" onClick={(e) => nudge(1, 0, e.shiftKey)}>
                     →
                   </button>
-                  <button type="button" aria-label="Grid up 1 pixel" onClick={() => setOff({ ...off, y: off.y - 1 })}>
+                  <button type="button" title="Grid up (Shift: ten steps)" onClick={(e) => nudge(0, -1, e.shiftKey)}>
                     ↑
                   </button>
-                  <button type="button" aria-label="Grid down 1 pixel" onClick={() => setOff({ ...off, y: off.y + 1 })}>
+                  <button type="button" title="Grid down (Shift: ten steps)" onClick={(e) => nudge(0, 1, e.shiftKey)}>
                     ↓
                   </button>
-                  <button type="button" aria-label="Squares half a pixel smaller" onClick={() => scale(sq - 0.5)}>
+                  <button type="button" title="Squares a little smaller (Shift: ten steps; or the − key)" onClick={(e) => resize(-1, e.shiftKey)}>
                     − size
                   </button>
-                  <button type="button" aria-label="Squares half a pixel bigger" onClick={() => scale(sq + 0.5)}>
+                  <button type="button" title="Squares a little bigger (Shift: ten steps; or the + key)" onClick={(e) => resize(1, e.shiftKey)}>
                     + size
                   </button>
                 </div>

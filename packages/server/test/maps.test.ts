@@ -65,6 +65,28 @@ describe('map intake and map files', () => {
     expect((await gm.raw('POST', '/api/campaigns/1/assets/map?crop=600,0,10,10&of=500,300', pic, 'image/png')).status).toBe(400);
   });
 
+  it('cuts between pixels: the picture is scaled to the map first, so a fine nudge lands where the GM put it', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    /* 40 x 10 px: black on the left half, white on the right. */
+    const half = await sharp({ create: { width: 20, height: 10, channels: 3, background: '#000' } })
+      .png()
+      .toBuffer();
+    const pic = await sharp({ create: { width: 40, height: 10, channels: 3, background: '#fff' } })
+      .composite([{ input: half, left: 0, top: 0 }])
+      .png()
+      .toBuffer();
+    /* Kept: from x 10.5, 20 px wide, as a 10 x 5 ft map: 20 px a foot, so 200 x 100, the edge at (20 - 10.5) x 10 = 95. */
+    const up = await gm.raw('POST', '/api/campaigns/1/assets/map?crop=10.5,0,20,10&of=40,10&ft=10,5', pic, 'image/png');
+    const { art } = (await up.json()) as { art: string };
+    const img = sharp(Buffer.from(await (await gm.raw('GET', `/api/campaigns/1/assets/${art.slice(1)}`)).arrayBuffer()));
+    const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([200, 100]);
+    const at = (x: number) => data[(50 * info.width + x) * info.channels]!;
+    expect(at(92)).toBeLessThan(60);
+    expect(at(98)).toBeGreaterThan(195);
+  });
+
   it('downloads a map with its changes and picture, and adds it to a campaign as it was', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

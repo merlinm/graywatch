@@ -27,7 +27,7 @@ export function gridCrop(d: MapFileData, w: number, h: number): string {
   if (!(pps > 0)) return '';
   const [c, r] = squaresOf(d);
   const part = [Number(d.grid?.originX) || 0, Number(d.grid?.originY) || 0, c * pps, r * pps].map((v) => Math.round(v * 100) / 100);
-  return `?crop=${part.join(',')}&of=${w},${h}`;
+  return `?crop=${part.join(',')}&of=${w},${h}&ft=${c * 5},${r * 5}`;
 }
 
 export function imageSize(file: File): Promise<[number, number]> {

@@ -67,9 +67,20 @@ export interface Crop {
   w: number;
   h: number;
   of: { w: number; h: number };
+  /** The map's size in feet: the part kept comes out at FT_PX pixels a foot where it fits. */
+  ft?: { w: number; h: number };
 }
 
-/** Turns an upload into a map picture: its own shape (or the part cropped), shrunk to fit 4096 px if larger. Throws ImageError. */
+/** Pixels a foot in a map picture made to a map's size (100 a 5 ft square), within MAP_SIDE. */
+export const FT_PX = 20;
+
+/**
+ * Turns an upload into a map picture: its own shape (or the part cropped),
+ * shrunk to fit 4096 px if larger. A crop may fall between pixels (the GM
+ * lines the grid up finely): the picture is scaled to its finished size
+ * first and cut there, so the part kept is exact to a pixel of the result.
+ * Throws ImageError.
+ */
 export async function mapImage(upload: Buffer, crop?: Crop): Promise<Image> {
   let bytes: Buffer;
   try {
@@ -80,14 +91,24 @@ export async function mapImage(upload: Buffer, crop?: Crop): Promise<Image> {
       const turned = (meta.orientation ?? 1) >= 5;
       const W = (turned ? meta.height : meta.width) ?? 0;
       const H = (turned ? meta.width : meta.height) ?? 0;
-      const sx = W / crop.of.w;
-      const sy = H / crop.of.h;
-      const left = Math.max(0, Math.round(crop.x * sx));
-      const top = Math.max(0, Math.round(crop.y * sy));
-      const width = Math.min(W - left, Math.round(crop.w * sx));
-      const height = Math.min(H - top, Math.round(crop.h * sy));
-      if (width < 1 || height < 1) throw new ImageError('the part to keep is outside the picture');
-      img = sharp(await img.rotate().extract({ left, top, width, height }).toBuffer(), { limitInputPixels: 200_000_000 });
+      /* The part kept, in the picture's own pixels (fractions allowed). */
+      const x = crop.x * (W / crop.of.w);
+      const y = crop.y * (H / crop.of.h);
+      const w = Math.min(crop.w * (W / crop.of.w), W - x);
+      const h = Math.min(crop.h * (H / crop.of.h), H - y);
+      if (x >= W || y >= H || w < 1 || h < 1) throw new ImageError('the part to keep is outside the picture');
+      /* The scale of the finished picture: FT_PX a foot for a map of known size, never past MAP_SIDE; else the picture's own, shrunk to fit. */
+      let k = Math.min(MAP_SIDE / w, MAP_SIDE / h, crop.ft ? (crop.ft.w * FT_PX) / w : 1);
+      /* Scaled whole first, the picture must stay a size sharp can hold. */
+      if (W * k * H * k > 150_000_000) k = Math.sqrt(150_000_000 / (W * H));
+      const RW = Math.max(1, Math.round(W * k));
+      const RH = Math.max(1, Math.round(H * k));
+      const left = Math.min(RW - 1, Math.round(x * k));
+      const top = Math.min(RH - 1, Math.round(y * k));
+      const width = Math.max(1, Math.min(RW - left, Math.round(w * k)));
+      const height = Math.max(1, Math.min(RH - top, Math.round(h * k)));
+      const scaled = await img.rotate().resize(RW, RH, { fit: 'fill' }).toBuffer();
+      img = sharp(scaled, { limitInputPixels: 200_000_000 }).extract({ left, top, width, height });
     } else img = img.rotate();
     bytes = await img.resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
   } catch (err) {

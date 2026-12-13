@@ -162,7 +162,10 @@ function cropOf(url: URL): Crop | undefined {
   const [x, y, w, h] = nums('crop', 4) as [number, number, number, number];
   const [ow, oh] = nums('of', 2) as [number, number];
   if (w < 1 || h < 1 || ow < 1 || oh < 1) throw new HttpError(400, 'invalid', 'the part to keep is empty');
-  return { x, y, w, h, of: { w: ow, h: oh } };
+  /* &ft=W,H: the map's size in feet, so the picture comes out at a set number of pixels a foot. */
+  const ft = url.searchParams.has('ft') ? (nums('ft', 2) as [number, number]) : null;
+  if (ft && (ft[0] < 1 || ft[1] < 1)) throw new HttpError(400, 'invalid', 'ft is the map size in feet');
+  return { x, y, w, h, of: { w: ow, h: oh }, ...(ft ? { ft: { w: ft[0], h: ft[1] } } : {}) };
 }
 
 async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop): Promise<Image> {
