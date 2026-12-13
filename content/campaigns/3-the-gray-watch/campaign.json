@@ -45,6 +45,9 @@
             { "monster": "original:monster:lesser-hollow", "x": 192, "y": 132, "from": 6 },
             { "monster": "original:monster:lesser-hollow", "x": 102, "y": 126, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:whisken-scamp", "name": "Pip Larkspur", "x": 92, "y": 50 }
       ] },
     { "name": "The Gray Watch", "library": "gray-watch",
       "encounters": [
@@ -99,6 +102,18 @@
             { "monster": "original:monster:lesser-hollow", "x": 225, "y": 99, "from": 4 },
             { "monster": "original:monster:greater-hollow", "x": 205, "y": 99, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:bramblin-warren-guard", "name": "Gaffer Wick", "x": 140, "y": 88 },
+        { "monster": "original:monster:felari-nightblade", "name": "Adjutant Merle", "x": 176, "y": 101 },
+        { "monster": "original:monster:brackan-shieldguard", "name": "Corporal Dunnet Hobb", "x": 197, "y": 150 },
+        { "monster": "original:monster:felari-temple-seer", "name": "Brother Ambel", "x": 244, "y": 218 },
+        { "monster": "original:monster:brackan-shieldguard", "name": "Sergeant Bess Holloway", "x": 195, "y": 112, "side": "party" },
+        { "monster": "guard", "name": "Watch soldier", "x": 195, "y": 118, "side": "party" },
+        { "monster": "guard", "name": "Watch soldier", "x": 190, "y": 120, "side": "party" },
+        { "monster": "guard", "name": "Private Wat Farrow", "x": 127, "y": 98 },
+        { "monster": "original:monster:brackan-shieldguard", "name": "Watch soldier", "x": 156, "y": 122 },
+        { "monster": "original:monster:brackan-shieldguard", "name": "Watch soldier", "x": 160, "y": 256 }
       ] },
     { "name": "The Watch's great hall", "library": "great-hall",
       "encounters": [
@@ -108,6 +123,15 @@
             { "monster": "original:monster:pardin-night-raider", "x": 24, "y": 12, "from": 4 },
             { "monster": "original:monster:pardin-night-raider", "x": 48, "y": 12, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:brackan-shieldguard", "name": "Sergeant Bess Holloway", "x": 92, "y": 22 },
+        { "monster": "original:monster:whisken-slinger", "name": "Linnet Crabtree", "x": 22, "y": 7 },
+        { "monster": "original:monster:whisken-scamp", "name": "Pip Larkspur", "x": 108, "y": 20 },
+        { "monster": "original:monster:brackan-shieldguard", "name": "Watch soldier", "x": 88, "y": 21 },
+        { "monster": "original:monster:brackan-shieldguard", "name": "Watch soldier", "x": 92, "y": 30 },
+        { "monster": "guard", "name": "Watch soldier", "x": 104, "y": 30 },
+        { "monster": "guard", "name": "Watch soldier", "x": 76, "y": 31 }
       ] },
     { "name": "The Watch's undercroft", "library": "dungeon-cells",
       "encounters": [
@@ -185,6 +209,18 @@
             { "monster": "worg", "x": 394, "y": 104, "from": 6 },
             { "monster": "original:monster:lupren-howler", "x": 390, "y": 140, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:brackan-shieldguard", "name": "Sergeant Bess Holloway", "x": 122, "y": 40, "side": "party" },
+        { "monster": "guard", "name": "Watch soldier", "x": 127, "y": 40, "side": "party" },
+        { "monster": "guard", "name": "Watch soldier", "x": 117, "y": 36, "side": "party" },
+        { "monster": "guard", "name": "Watch soldier", "x": 122, "y": 47, "side": "party" },
+        { "monster": "guard", "name": "Watch soldier", "x": 127, "y": 47, "side": "party" },
+        { "monster": "original:monster:bramblin-runner", "name": "Robin Thorne", "x": 222, "y": 107, "hidden": true },
+        { "monster": "original:monster:whisken-scamp", "name": "Tilly Pennock", "x": 232, "y": 107, "hidden": true },
+        { "monster": "original:monster:brackan-watchdog", "name": "Davy Tanner", "x": 232, "y": 117, "hidden": true },
+        { "monster": "original:monster:felari-alleycat", "name": "Dory Hatch", "x": 222, "y": 118, "hidden": true },
+        { "monster": "original:monster:lupren-whelp", "name": "Rook", "x": 217, "y": 117, "hidden": true }
       ] },
     { "name": "The Hornstair glacier", "library": "mountain-pass",
       "encounters": [

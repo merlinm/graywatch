@@ -18,6 +18,21 @@
             { "monster": "original:monster:reynar-cutpurse", "name": "Reynar lad", "x": 256, "y": 112, "from": 6 }
           ]
         }
+      ],
+      "npcs": [
+        { "monster": "original:monster:brackan-shepherd", "name": "Reeve Jory Ashdown", "x": 187, "y": 122 },
+        { "monster": "original:monster:whisken-scamp", "name": "Pip Larkspur", "x": 207, "y": 127 },
+        { "monster": "original:monster:reynar-spymaster", "name": "Master Lisk", "x": 137, "y": 137 },
+        { "monster": "commoner", "name": "Millrace villager", "x": 162, "y": 158 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Millrace child", "x": 142, "y": 162 },
+        { "monster": "commoner", "name": "Tobin Hayes", "x": 183, "y": 188 },
+        { "monster": "original:monster:whisken-slinger", "name": "Ollie Cobb", "x": 52, "y": 118 },
+        { "monster": "original:monster:felari-temple-seer", "name": "Sister Maud", "x": 247, "y": 57 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Abner Tull", "x": 240, "y": 268 },
+        { "monster": "original:monster:cervan-antlered-knight", "name": "Collector Sabeth Vorne", "x": 152, "y": 272, "hidden": true },
+        { "monster": "original:monster:lupren-howler", "name": "Ruhl", "x": 152, "y": 262, "hidden": true },
+        { "monster": "original:monster:lupren-raider", "name": "Lupren guard", "x": 147, "y": 282, "hidden": true },
+        { "monster": "original:monster:lupren-raider", "name": "Lupren guard", "x": 157, "y": 282, "hidden": true }
       ]
     },
     {
@@ -43,7 +58,8 @@
             { "monster": "mastiff", "x": 40, "y": 140, "from": 6 }
           ]
         }
-      ]
+      ],
+      "npcs": []
     },
     {
       "name": "Bracken's Field",
@@ -58,7 +74,8 @@
             { "monster": "giant-wolf-spider", "x": 116, "y": 28, "from": 6 }
           ]
         }
-      ]
+      ],
+      "npcs": []
     },
     {
       "name": "The Greenway camp",
@@ -93,6 +110,14 @@
             { "monster": "bandit", "name": "Hired hand", "x": 74, "y": 86, "from": 6 }
           ]
         }
+      ],
+      "npcs": [
+        { "monster": "original:monster:bramblin-runner", "name": "Bet Fallow", "x": 102, "y": 97 },
+        { "monster": "original:monster:bramblin-briar-scout", "name": "Kit Fallow", "x": 57, "y": 82 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Greenway child", "x": 102, "y": 112 },
+        { "monster": "original:monster:bramblin-runner", "name": "Greenway child", "x": 109, "y": 111 },
+        { "monster": "commoner", "name": "Greenway elder", "x": 116, "y": 103 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Greenway farmer", "x": 130, "y": 109 }
       ]
     },
     {
@@ -109,7 +134,8 @@
             { "monster": "thug", "name": "Brannock", "x": 62, "y": 54, "from": 6 }
           ]
         }
-      ]
+      ],
+      "npcs": []
     },
     {
       "name": "The Barrow mill",
@@ -148,6 +174,14 @@
             { "monster": "original:monster:reynar-trickster", "name": "Lisk's clerk", "x": 232, "y": 232, "from": 6 }
           ]
         }
+      ],
+      "npcs": [
+        { "monster": "original:monster:brackan-shepherd", "name": "Old Wendel Barrow", "x": 122, "y": 152 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Hettie Barrow", "x": 222, "y": 137 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Wren Barrow", "x": 58, "y": 133 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Millrace child", "x": 52, "y": 137 },
+        { "monster": "original:monster:whisken-scamp", "name": "Millrace child", "x": 64, "y": 141 },
+        { "monster": "commoner", "name": "Millrace villager", "x": 95, "y": 128 }
       ]
     }
   ],

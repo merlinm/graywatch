@@ -81,16 +81,11 @@ export function LoreManager({ me, view, reload, lore }: { me: Me; view: Campaign
   /* A built-in campaign: its lore, then a scene for each of its maps the campaign does not have yet. */
   const addPackage = (p: CampaignPackageInfo) =>
     run(async () => {
-      const r = await installPackage(
-        me.accountId,
-        campaignId,
-        p.id,
-        view.scenes.map((s) => s.name),
-      );
+      const r = await installPackage(me.accountId, campaignId, p.id, view.scenes);
       await reload();
       setBrowsing(false);
       setNote(
-        `Added ${p.title}: ${r.lore} pieces of lore, ${r.opened} new map${r.opened === 1 ? '' : 's'}, ${r.encounters} encounter${r.encounters === 1 ? '' : 's'}${r.skipped.length ? `; not set up: ${r.skipped.join(', ')}` : ''}.`,
+        `Added ${p.title}: ${r.lore} pieces of lore, ${r.opened} new map${r.opened === 1 ? '' : 's'}${r.filled ? `, ${r.filled} map${r.filled === 1 ? '' : 's'} already here set up` : ''}, ${r.encounters} encounter${r.encounters === 1 ? '' : 's'}, ${r.npcs} ${r.npcs === 1 ? 'person' : 'people'}${r.skipped.length ? `; not set up: ${r.skipped.join(', ')}` : ''}.`,
       );
     });
 
@@ -349,8 +344,9 @@ function Packs({ packs, busy, onAdd, onClose }: { packs: CampaignPackageInfo[]; 
             </div>
             <p className="small">{p.summary}</p>
             <p className="muted small">
-              {p.lore} pieces of lore (handouts and GM guides), {p.scenes.length} maps and {p.scenes.reduce((n, s) => n + s.encounters, 0)} encounters, their
-              monsters placed hidden. Adding it again brings its lore up to date.
+              {p.lore} pieces of lore (handouts and GM guides), {p.scenes.length} maps, {p.scenes.reduce((n, s) => n + s.encounters, 0)} encounters (their
+              monsters placed hidden) and {p.scenes.reduce((n, s) => n + s.npcs, 0)} people to meet. Adding it again brings its lore up to date and sets up any
+              of its maps here that have no fights or people yet.
             </p>
             <button className="primary small" disabled={busy} onClick={() => onAdd(p)}>
               Add {p.title}

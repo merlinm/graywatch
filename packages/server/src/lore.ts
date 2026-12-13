@@ -175,10 +175,21 @@ export interface PackageEncounter {
   monsters: { monster: string; name?: string; x: number; y: number; from?: number; shown?: boolean }[];
 }
 
+/** Someone met on a map rather than fought: placed shown (unless hidden), on the neutral side (or the party's, for an ally). */
+export interface PackageNpc {
+  monster: string;
+  name: string;
+  x: number;
+  y: number;
+  side?: 'neutral' | 'party';
+  hidden?: boolean;
+}
+
 export interface PackageScene {
   name: string;
   library: string;
   encounters?: PackageEncounter[];
+  npcs?: PackageNpc[];
 }
 
 /** A built-in campaign: its lore (players' and GM's) and the maps of its scenes. */

@@ -28,6 +28,17 @@
             { "monster": "original:monster:lupren-raider", "x": 80, "y": 64, "from": 6 },
             { "monster": "original:monster:lupren-raider", "x": 80, "y": 80, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:bramblin-runner", "name": "Tam Ferris", "x": 207, "y": 47 },
+        { "monster": "original:monster:bramblin-runner", "name": "Dilly Ferris", "x": 202, "y": 52 },
+        { "monster": "original:monster:bramblin-runner", "name": "Little Moss", "x": 196, "y": 62 },
+        { "monster": "original:monster:bramblin-runner", "name": "Ferris kit", "x": 201, "y": 62 },
+        { "monster": "original:monster:felari-temple-seer", "name": "Sister Maud", "x": 215, "y": 72 },
+        { "monster": "original:monster:whisken-scamp", "name": "Pip Larkspur", "x": 220, "y": 72 },
+        { "monster": "original:monster:bramblin-runner", "name": "Sedge eel-fisher", "x": 182, "y": 102 },
+        { "monster": "original:monster:bramblin-runner", "name": "Pollard householder", "x": 240, "y": 72 },
+        { "monster": "original:monster:bramblin-runner", "name": "Ferry hamlet woman", "x": 232, "y": 50 }
       ] },
     { "name": "The thorn wood above the ferry", "library": "forest-camp",
       "encounters": [
@@ -52,6 +63,10 @@
             { "monster": "wolf", "x": 118, "y": 160, "from": 4 },
             { "monster": "original:monster:lupren-raider", "x": 112, "y": 166, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:bramblin-runner", "name": "Granfer Tollow", "x": 147, "y": 62 },
+        { "monster": "original:monster:felari-temple-seer", "name": "Sister Maud", "x": 92, "y": 82 }
       ] },
     { "name": "Ditchley", "library": "crossroads-village",
       "encounters": [
@@ -64,6 +79,17 @@
             { "monster": "thug", "x": 142, "y": 176, "from": 6 },
             { "monster": "thug", "x": 160, "y": 178, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:whisken-burrow-warden", "name": "Agate Cobb", "x": 188, "y": 131 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Old Sorrow Pike", "x": 182, "y": 132 },
+        { "monster": "original:monster:whisken-scamp", "name": "Quill Merriwether", "x": 207, "y": 132 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Bran Mallow", "x": 217, "y": 132 },
+        { "monster": "original:monster:felari-temple-seer", "name": "Sister Maud", "x": 227, "y": 132 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Copperdell smith", "x": 177, "y": 117 },
+        { "monster": "original:monster:whisken-scamp", "name": "Copperdell miner", "x": 200, "y": 118 },
+        { "monster": "original:monster:whisken-scamp", "name": "Miner's child", "x": 227, "y": 118 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Ditchley farmer", "x": 112, "y": 127 }
       ] },
     { "name": "Copperdell mine", "library": "old-mine",
       "encounters": [
@@ -145,6 +171,13 @@
             { "monster": "harpy", "x": 60, "y": 140, "from": 4 },
             { "monster": "harpy", "x": 100, "y": 50, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:bramblin-briar-scout", "name": "Mags Heath", "x": 12, "y": 222 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Wren Barrow", "x": 162, "y": 77, "hidden": true },
+        { "monster": "original:monster:bramblin-runner", "name": "Daisy Heath", "x": 167, "y": 77, "hidden": true },
+        { "monster": "original:monster:brackan-watchdog", "name": "Alfie Mallow", "x": 172, "y": 77, "hidden": true },
+        { "monster": "original:monster:whisken-scamp", "name": "Nib", "x": 162, "y": 87, "hidden": true }
       ] },
     { "name": "The Causeway End", "library": "forest-camp",
       "encounters": [
@@ -168,6 +201,13 @@
             { "monster": "specter", "x": 76, "y": 118, "from": 6 },
             { "monster": "will-o-wisp", "x": 150, "y": 96, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:bramblin-briar-scout", "name": "Mags Heath", "x": 102, "y": 182 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Wren Barrow", "x": 107, "y": 182 },
+        { "monster": "original:monster:whisken-scamp", "name": "Elder Coll Tasker", "x": 112, "y": 177 },
+        { "monster": "original:monster:bramblin-runner", "name": "Dunnock eel-fisher", "x": 97, "y": 177 },
+        { "monster": "original:monster:bramblin-runner", "name": "Dunnock eel-fisher", "x": 102, "y": 192 }
       ] },
     { "name": "The Crook and Kettle", "library": "roadside-inn",
       "encounters": [
@@ -191,6 +231,18 @@
             { "monster": "original:monster:reynar-trickster", "name": "Sable", "x": 30, "y": 44, "from": 4 },
             { "monster": "original:monster:reynar-poisoner", "name": "Vesk", "x": 117, "y": 62, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:brackan-shepherd", "name": "Dobbin Gage", "x": 62, "y": 42 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Nan Gage", "x": 67, "y": 42 },
+        { "monster": "original:monster:whisken-scamp", "name": "Old Bet", "x": 72, "y": 17 },
+        { "monster": "original:monster:whisken-scamp", "name": "Pip Larkspur", "x": 82, "y": 32 },
+        { "monster": "original:monster:whisken-scamp", "name": "Gil Turvey", "x": 132, "y": 17, "hidden": true },
+        { "monster": "commoner", "name": "Drover", "x": 42, "y": 52 },
+        { "monster": "commoner", "name": "Drover", "x": 47, "y": 62 },
+        { "monster": "commoner", "name": "Carter", "x": 72, "y": 62 },
+        { "monster": "commoner", "name": "Fiddler", "x": 22, "y": 77 },
+        { "monster": "commoner", "name": "Drover", "x": 57, "y": 77 }
       ] },
     { "name": "The Wend bridge (optional chase)", "library": "river-bridge",
       "encounters": [
@@ -213,6 +265,15 @@
             { "monster": "original:monster:lupren-raider", "x": 120, "y": 140, "from": 6 },
             { "monster": "original:monster:lesser-hollow", "x": 86, "y": 120, "from": 6 }
           ] }
+      ],
+      "npcs": [
+        { "monster": "original:monster:felari-temple-seer", "name": "Sister Maud", "x": 92, "y": 82 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Hettie Barrow", "x": 117, "y": 87 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Old Wendel Barrow", "x": 122, "y": 87 },
+        { "monster": "original:monster:brackan-watchdog", "name": "Wren Barrow", "x": 117, "y": 92 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Reeve Jory Ashdown", "x": 82, "y": 87 },
+        { "monster": "original:monster:brackan-shepherd", "name": "Millrace villager", "x": 77, "y": 92 },
+        { "monster": "original:monster:cervan-antlered-knight", "name": "Collector Sabeth Vorne", "x": 107, "y": 192 }
       ] }
   ],
   "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"}

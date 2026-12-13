@@ -22,7 +22,10 @@ A file's name (less its number and extension) is only for sorting; the lore's ti
 Each scene in `campaign.json` may carry `encounters`: the fights prepared on its map. When a GM adds the campaign, each
 monster is placed as a hidden token and each fight becomes an encounter roster, sized for three characters. Monsters marked
 `"from": 4` (or 5, 6) are for bigger parties: placed hidden, named for the party size, and left out of the roster for the GM
-to add. Positions are in feet; `pnpm --filter @graywatch/server exec tsx src/packageCheck.ts` lists any monster off open floor.
+to add. A scene may also carry `npcs`: the people met there (`monster` is their statblock, `name` theirs), placed shown on
+the neutral side (`"side": "party"` for an ally, `"hidden": true` for someone to be found). Adding the campaign again sets up
+any of its maps already in the campaign that have no encounters or monsters yet. Positions are in feet;
+`pnpm --filter @graywatch/server exec tsx src/packageCheck.ts` lists any monster or NPC off open floor or on another.
 
 The map of the Lantern Vale grows with the story: `art/region_map.py` draws it as three SVGs, one per campaign, and
 `art/render-maps.cjs` renders them into each campaign's `players/` folder, so the server never draws text:

@@ -270,7 +270,7 @@ export interface CampaignPackageInfo {
   title: string;
   levels: string;
   summary: string;
-  scenes: { name: string; library: string; encounters: number }[];
+  scenes: { name: string; library: string; encounters: number; npcs: number }[];
   lore: number;
 }
 
