@@ -695,11 +695,6 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
                         Approve
                       </button>
                     )}
-                    {gm && c.status === 'approved' && (
-                      <button disabled={busy} onClick={() => act(c.characterId, { type: 'character.grantLevel' })}>
-                        Grant a level
-                      </button>
-                    )}
                     {gm && (
                       <button className="link" disabled={busy} onClick={() => act(c.characterId, { type: 'character.detach', reason: 'removed by the GM' })}>
                         {c.status === 'pending' ? 'Turn away' : 'Remove'}
