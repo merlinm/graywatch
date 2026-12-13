@@ -22,6 +22,8 @@ import {
   boardOf,
   distanceFt,
   findPath,
+  fits,
+  occupantsAt,
   effectiveSpeed,
   movementBudget,
   numbered,
@@ -120,6 +122,19 @@ function readClip(): Clip | null {
  */
 /** An event's place in its stream, the same from the intent's answer and from the live feed. */
 const eventKey = (e: StoredEvent) => `${e.stream}:${e.streamId}:${e.seq}`;
+
+/** Spots near a point, nearest first: the point itself, then within 5 ft, a foot at a time. */
+const NEAR_OFFSETS: Cell[] = (() => {
+  const out: Cell[] = [];
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (x * x + y * y <= 25) out.push({ x, y });
+  return out.sort((a, b) => a.x * a.x + a.y * a.y - (b.x * b.x + b.y * b.y));
+})();
+
+/** How far along the way the group goes a move ends: the foremost first. */
+const along = (m: { path: Cell[] }, dx: number, dy: number) => {
+  const e = m.path[m.path.length - 1]!;
+  return e.x * dx + e.y * dy;
+};
 
 function steady(prev: SceneView | null, next: SceneView): SceneView {
   if (!prev) return next;
@@ -375,6 +390,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         setAction(null);
         setInspect(null);
         setMovingObj(null);
+        setGroup([]);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'v')) {
@@ -458,6 +474,49 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     },
     [board, combat, freeMoves, freeHand],
   ); // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+   * A group to move together, outside combat: tokens the viewer may move
+   * (the GM: any). Combat, or a token leaving the map, thins or ends it.
+   */
+  const [groupIds, setGroup] = useState<string[]>([]);
+  const group = useMemo(() => (combat || !board ? [] : groupIds.filter((id) => board.creatures[id])), [groupIds, combat, board]);
+  const groupable = useCallback((id: string) => !!board?.creatures[id] && (gm || mine(id)), [board, gm, mine]);
+  /*
+   * The group dropped: each keeps its place round the one dragged. One whose
+   * place is walled or taken goes to the nearest free spot within 5 ft that
+   * it can reach; failing that, it stays. The foremost move first.
+   */
+  const dropGroup = (lead: string, to: Cell) => {
+    const l = board?.creatures[lead];
+    if (!board || !l) return;
+    const dx = to.x - l.pos.x;
+    const dy = to.y - l.pos.y;
+    const moves: { creatureId: string; path: Cell[] }[] = [];
+    for (const id of group) {
+      const c = board.creatures[id]!;
+      const want = { x: c.pos.x + dx, y: c.pos.y + dy };
+      let tries = 0;
+      for (const o of NEAR_OFFSETS) {
+        const p = { x: want.x + o.x, y: want.y + o.y };
+        if (!fits(board.map, p, c.sizeFt) || occupantsAt(board, p, c.sizeFt, c.id, c.side).length) continue;
+        /* A spot it fits: can it get there? (A route searched in vain is dear on a big map: a few at most.) */
+        const plan = planPath(id, p);
+        if (plan) {
+          moves.push({ creatureId: id, path: plan.path });
+          break;
+        }
+        if (++tries >= 3) break;
+      }
+    }
+    moves.sort((a, b) => along(b, dx, dy) - along(a, dx, dy));
+    if (!moves.length) return void setError('There is no room for the group there.');
+    if (freeHand)
+      return moves.reduce<Promise<unknown>>(
+        (p, m) => p.then(() => submit({ type: 'gm.set', targetId: m.creatureId, set: { pos: m.path[m.path.length - 1] }, reason: 'moved by the GM' })),
+        Promise.resolve(),
+      );
+    return submit({ type: 'moves', moves });
+  };
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
   const rangeShade = castSpell && actor && rangeOf(castSpell) > 0 ? { at: actor.pos, ft: rangeOf(castSpell) + actor.sizeFt / 2 } : null;
@@ -1424,6 +1483,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             dropType={TOKEN_DRAG}
             artUrl={(a: string, id?: string) => artUrl(a, campaignId, id)}
             onToken={onToken}
+            group={group}
+            groupable={groupable}
+            onGroup={combat ? undefined : setGroup}
+            onGroupDrop={dropGroup}
             onDrop={(id, path) =>
               freeHand
                 ? submit({ type: 'gm.set', targetId: id, set: { pos: path[path.length - 1] }, reason: 'moved by the GM' })

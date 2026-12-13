@@ -123,6 +123,7 @@ interface Ctx extends SceneDecideContext {
 /** Actions the GM can take back (within the current turn). */
 const UNDOABLE = new Set<SceneIntent['type']>([
   'move',
+  'moves',
   'stand',
   'action',
   'attack',
@@ -1750,6 +1751,9 @@ function cellIn(map: GridMap, p: unknown): Cell {
   return { x: p.x, y: p.y };
 }
 
+/** The most creatures one `moves` takes. */
+const MAX_GROUP = 24;
+
 const HANDLERS: Handlers = {
   'scene.create'(c, i) {
     gmOnly(c);
@@ -2189,6 +2193,37 @@ const HANDLERS: Handlers = {
     const check = checkPath(board(c), who, i.path);
     scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: i.path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
     zonesEntered(c, who.id, who.pos, i.path);
+  },
+
+  moves(c, i) {
+    if (c.w.scene.mode === 'combat') fail('wrong_mode', 'a group moves together only outside combat');
+    if (!Array.isArray(i.moves) || !i.moves.length || i.moves.length > MAX_GROUP) fail('invalid', `a group is 1 to ${MAX_GROUP} moves`);
+    if (new Set(i.moves.map((m) => m?.creatureId)).size !== i.moves.length) fail('invalid', 'each creature moves once');
+    let refused: RuleError | null = null;
+    let moved = 0;
+    for (const m of i.moves) {
+      /* Each on a copy: one that is refused leaves no trace. */
+      const w = structuredClone(c.w);
+      const events: Routed[] = [];
+      const one: Ctx = {
+        ...c,
+        w,
+        emit(r) {
+          events.push(r);
+          applyRouted(w, r);
+        },
+      };
+      try {
+        HANDLERS.move(one, { type: 'move', creatureId: m?.creatureId, path: m?.path });
+      } catch (err) {
+        if (!(err instanceof RuleError)) throw err;
+        refused ??= err;
+        continue;
+      }
+      for (const r of events) c.emit(r);
+      moved++;
+    }
+    if (!moved) throw refused!;
   },
 
   stand(c, i) {

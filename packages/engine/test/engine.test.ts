@@ -99,6 +99,58 @@ describe('free movement (outside combat)', () => {
     expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(9, 1)] }, ana)).toBe('blocked');
   });
 
+  it('a group moves together: one that cannot stays put, the rest go; none at all is refused; not in combat', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.hero('bo', 1, 4);
+    const before = t.log.length;
+    /* The GM moves both, in one intent. */
+    t.do({
+      type: 'moves',
+      moves: [
+        { creatureId: 'ana', path: [sq(3, 1)] },
+        { creatureId: 'bo', path: [sq(3, 4)] },
+      ],
+    });
+    expect([t.c('ana').pos, t.c('bo').pos]).toEqual([sq(3, 1), sq(3, 4)]);
+    expect(t.log.slice(before).filter((r) => r.event.type === 'moved')).toHaveLength(2);
+    /* Ana's player: bo is not theirs, so he stays; ana goes. */
+    t.do(
+      {
+        type: 'moves',
+        moves: [
+          { creatureId: 'ana', path: [sq(4, 1)] },
+          { creatureId: 'bo', path: [sq(4, 4)] },
+        ],
+      },
+      [],
+      ana,
+    );
+    expect([t.c('ana').pos, t.c('bo').pos]).toEqual([sq(4, 1), sq(3, 4)]);
+    /* Into a wall: that one stays, the other goes. */
+    t.do({
+      type: 'moves',
+      moves: [
+        { creatureId: 'ana', path: [sq(9, 1)] },
+        { creatureId: 'bo', path: [sq(4, 4)] },
+      ],
+    });
+    expect([t.c('ana').pos, t.c('bo').pos]).toEqual([sq(4, 1), sq(4, 4)]);
+    expect(t.refuse({ type: 'moves', moves: [{ creatureId: 'ana', path: [sq(9, 1)] }] }, ana)).toBe('blocked');
+    expect(t.refuse({ type: 'moves', moves: [] }, ana)).toBe('invalid');
+    const twice: SceneIntent = {
+      type: 'moves',
+      moves: [
+        { creatureId: 'ana', path: [sq(5, 1)] },
+        { creatureId: 'ana', path: [sq(6, 1)] },
+      ],
+    };
+    expect(t.refuse(twice, ana)).toBe('invalid');
+    t.monster(goblin('g'), 7, 4);
+    t.do({ type: 'combat.start' }, [15, 1000, 10, 999, 5, 998]);
+    expect(t.refuse({ type: 'moves', moves: [{ creatureId: 'ana', path: [sq(5, 1)] }] }, ana)).toBe('wrong_mode');
+  });
+
   it('the GM lock stops players, not the GM', () => {
     const t = new Table();
     t.hero('ana', 1, 1);

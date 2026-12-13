@@ -177,6 +177,16 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
 | Ending a turn | — | `turn.end`, by the creature's controller or the GM. The map shows an **End turn** button, bottom centre, to whoever may press it: the owning player sees "End turn", the GM sees "End ‹name›'s turn" on every turn. It is disabled while a reaction or a save is pending |
 | Surprise | — | the GM marks creatures surprised at `combat.start`; they lose their first turn and can't react until it has passed |
 
+**Moving a group (outside combat).** In the inspect tool, a box dragged over
+empty ground gathers the tokens in it that the viewer may move (the GM: any);
+shift-click adds or drops one; a click elsewhere or Escape lets them go. They
+show a dashed ring, and nothing opens on the side. Dragging one of them moves
+them all, keeping their places round it: each goes by its own route, and one
+whose place is walled or taken goes to the nearest free spot within 5 ft it
+can reach, else stays. One intent, `moves`, takes them all (the foremost
+first): one that cannot move is left, and it is refused only if none can. In
+combat there are no boxes (kept for the GM, later).
+
 **Summons and hirelings.** The GM hands a monster token to a player from its
 sheet ("Played by"): `gm.set {controller}` with the player's user id, or `null`
 to take it back. The server accepts only a player of the campaign. The player

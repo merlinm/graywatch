@@ -113,6 +113,17 @@ export interface BoardProps {
   onToken(id: string): void;
   /** A token dropped at the end of a path; while what it returns is pending, the token shows where it was dropped. */
   onDrop(id: string, path: Cell[]): unknown;
+  /**
+   * Tokens grouped to move together (outside combat): a box dragged over
+   * empty ground gathers those the viewer may move; shift-click adds or
+   * drops one. Dragging one of the group moves them all, keeping their
+   * places. None (onGroup missing): no boxes.
+   */
+  group?: string[];
+  groupable?(id: string): boolean;
+  onGroup?(ids: string[]): void;
+  /** The group dropped: `lead` was dragged to `to`; the others keep their places round it. */
+  onGroupDrop?(lead: string, to: Cell): unknown;
   onMark(p: Cell): void;
   /** The GM placing a token: a see-through one where it would go. */
   ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
@@ -595,7 +606,21 @@ type Gesture =
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
   | { kind: 'right'; x: number; y: number; ox: number; oy: number; t: number; panning: boolean; cell: Cell; id: string | null; at: { x: number; y: number } }
   | { kind: 'object'; id: string; x: number; y: number; dragging: boolean }
-  | { kind: 'press'; id: string | null; x: number; y: number; dragging: boolean; plan: { path: Cell[]; warn: Cell | null } | null; to: Cell | null };
+  | {
+      kind: 'press';
+      id: string | null;
+      x: number;
+      y: number;
+      dragging: boolean;
+      plan: { path: Cell[]; warn: Cell | null } | null;
+      to: Cell | null;
+      /* Where it started (feet), and whether shift was held: a box adds to the group. */
+      from: Cell;
+      shift: boolean;
+      /* Dragging empty ground: a box; dragging one of the group: the whole group. */
+      box?: boolean;
+      group?: boolean;
+    };
 
 export function Board(props: BoardProps) {
   const { map, board } = props;
@@ -652,6 +677,10 @@ export function Board(props: BoardProps) {
   const scaleAt = (p: Cell) => HEIGHT_SCALE[heightAt({ map, heights: props.heights }, p) ?? 'high'];
   const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
+  /* A box being dragged over the map (feet), and a group being dragged: by how far. */
+  const [box, setBox] = useState<{ from: Cell; to: Cell } | null>(null);
+  const [groupDrag, setGroupDrag] = useState<{ dx: number; dy: number } | null>(null);
+  const group = props.group ?? [];
   /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
   const [landing, setLanding] = useState<{ id: string; to: Cell } | null>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -938,7 +967,7 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'object', id: obj.id, x: e.clientX, y: e.clientY, dragging: false };
       return;
     }
-    gesture.current = { kind: 'press', id, x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null };
+    gesture.current = { kind: 'press', id, x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null, from: feet(e), shift: e.shiftKey };
   };
   /* The nearest placed object within 2 ft of a point. */
   const objectNear = (p: Cell) =>
@@ -990,6 +1019,18 @@ export function Board(props: BoardProps) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
       setObjDrag({ id: g.id, to: p });
+    } else if (!g.id && !props.aiming && props.tool === 'inspect' && props.onGroup) {
+      if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
+      g.dragging = true;
+      g.box = true;
+      setBox({ from: g.from, to: p });
+    } else if (g.id && group.length > 1 && group.includes(g.id) && !props.aiming && props.tool === 'inspect' && props.onGroupDrop) {
+      if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
+      g.dragging = true;
+      g.group = true;
+      g.to = p;
+      const lead = board.creatures[g.id];
+      if (lead) setGroupDrag({ dx: p.x - lead.pos.x, dy: p.y - lead.pos.y });
     } else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -1054,6 +1095,22 @@ export function Board(props: BoardProps) {
       return;
     }
     if (!g || g.kind !== 'press') return;
+    if (g.box) {
+      setBox(null);
+      const to = feet(e);
+      const [x0, x1] = [Math.min(g.from.x, to.x), Math.max(g.from.x, to.x)];
+      const [y0, y1] = [Math.min(g.from.y, to.y), Math.max(g.from.y, to.y)];
+      const inBox = Object.values(board.creatures)
+        .filter((cr) => cr.pos.x >= x0 && cr.pos.x <= x1 && cr.pos.y >= y0 && cr.pos.y <= y1 && (props.groupable?.(cr.id) ?? true))
+        .map((cr) => cr.id);
+      props.onGroup?.(g.shift ? [...new Set([...group, ...inBox])] : inBox);
+      return;
+    }
+    if (g.group) {
+      setGroupDrag(null);
+      if (g.id && g.to) void props.onGroupDrop?.(g.id, g.to);
+      return;
+    }
     if (g.dragging) {
       setDrag(null);
       if (g.id && g.plan) {
@@ -1066,8 +1123,17 @@ export function Board(props: BoardProps) {
       return;
     }
     if (props.tool === 'ping' && !props.aiming) props.onMark(feet(e));
-    else if (g.id) props.onToken(g.id);
-    else props.onPoint(feet(e));
+    else if (g.id && g.shift && props.onGroup && !props.aiming && props.tool === 'inspect') {
+      /* Shift-click: in or out of the group. */
+      if (group.includes(g.id)) props.onGroup(group.filter((x) => x !== g.id));
+      else if (props.groupable?.(g.id) ?? true) props.onGroup([...group, g.id]);
+    } else if (g.id) {
+      if (group.length) props.onGroup?.([]);
+      props.onToken(g.id);
+    } else {
+      if (group.length) props.onGroup?.([]);
+      props.onPoint(feet(e));
+    }
   };
 
   const areaRects: Cell[] = [];
@@ -1096,6 +1162,9 @@ export function Board(props: BoardProps) {
     return (
       <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
         {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
+        {group.includes(cr.id) && (
+          <circle className="group-ring" cx={cx} cy={cy} r={r + 3.5} fill="none" stroke="#7fd3ff" strokeWidth={2.5} strokeDasharray="5 3" />
+        )}
         {chosen(cr) && (
           <>
             {/* The chosen token lifts off the map: a shadow under it, a bright halo round it. */}
@@ -1406,6 +1475,34 @@ export function Board(props: BoardProps) {
             .map(token)}
           {shown.filter((cr) => !chosen(cr)).map(nameOf)}
           {shown.filter(chosen).map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
+          {/* A group dragged: a see-through copy of each, where it would go. */}
+          {groupDrag &&
+            group.map((id) => {
+              const cr = board.creatures[id];
+              if (!cr) return null;
+              const to = { x: cr.pos.x + groupDrag.dx, y: cr.pos.y + groupDrag.dy };
+              const r = radius(cr, to);
+              return (
+                <g key={`group-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none">
+                  <circle cx={c(to.x)} cy={c(to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#7fd3ff" strokeWidth={2} />
+                  {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-gghost`} down={false} />}
+                </g>
+              );
+            })}
+          {box && (
+            <rect
+              className="group-box"
+              x={Math.min(box.from.x, box.to.x) * PX}
+              y={Math.min(box.from.y, box.to.y) * PX}
+              width={(Math.abs(box.to.x - box.from.x) + 1) * PX}
+              height={(Math.abs(box.to.y - box.from.y) + 1) * PX}
+              fill="rgba(127, 211, 255, 0.12)"
+              stroke="#7fd3ff"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+              pointerEvents="none"
+            />
+          )}
           {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
           {drag &&
             board.creatures[drag.id] &&

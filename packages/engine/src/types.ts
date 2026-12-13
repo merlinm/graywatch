@@ -841,6 +841,11 @@ export type SceneIntent =
   | { type: 'encounter.characters'; encounterId: string; all: boolean }
   | { type: 'combat.end' }
   | { type: 'move'; creatureId: string; path: Cell[] }
+  /**
+   * A group moved together, outside combat (each as by `move`, in order):
+   * one that cannot is left where it is; refused only if none can.
+   */
+  | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
   | { type: 'stand'; creatureId: string }
   | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
