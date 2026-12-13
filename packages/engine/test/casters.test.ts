@@ -229,7 +229,7 @@ describe('warlock', () => {
     expect(s.live!.slotsUsed![1]).toBe(0);
   });
 
-  it('a known spell can be swapped at any time, for anything the slots reach now', () => {
+  it('known spells can be changed at any time, for anything the slots reach now', () => {
     let s: CharacterState = emptyCharacter('ch-1');
     const go = (intent: CharacterIntent) => {
       const r = decideCharacter(s, intent, { actor: { userId: 'u-owner' }, rng: scriptedRng([]) });
@@ -242,14 +242,17 @@ describe('warlock', () => {
     go({ type: 'character.saveDraft', build: { ...build(C('warlock')), choices: Object.fromEntries(one.choices.map((c) => [c.id, c.picked])) } });
     go({ type: 'character.finalize' });
     const [first, second] = s.sheet!.casting!.prepared;
-    expect(go({ type: 'character.swapSpell', from: first!, to: 'srd51:spell:hellish-rebuke' })).toBeNull();
+    const swap = (to: string[]) => go({ type: 'character.chooseSpells', choices: { 'class/spells': to } });
+    expect(swap(['srd51:spell:hellish-rebuke', second!])).toBeNull();
     expect(s.sheet!.casting!.prepared).toEqual(expect.arrayContaining(['srd51:spell:hellish-rebuke', second!]));
     expect(s.sheet!.casting!.prepared).not.toContain(first);
-    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:hellish-rebuke', to: second! })).toMatch(/chosen twice|already know/);
-    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:fireball', to: first! })).toMatch(/not a spell you chose/);
+    expect(swap([second!, second!])).toMatch(/chosen twice|already know/);
+    expect(swap([second!])).toMatch(/choose 2/);
+    expect(go({ type: 'character.chooseSpells', choices: { 'class/cantrips': [] } })).toMatch(/not a spell choice/);
     /* 2nd-level spells are beyond a 1st-level warlock's slots. */
-    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:hellish-rebuke', to: 'srd51:spell:hold-person' })).toMatch(/is not an option/);
-    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:hellish-rebuke', to: first! })).toBeNull();
+    expect(swap(['srd51:spell:hold-person', second!])).toMatch(/is not an option/);
+    expect(swap(['srd51:spell:hellish-rebuke', second!])).toMatch(/nothing changes/);
+    expect(swap([first!, second!])).toBeNull();
 
     /* A 1st-level pick, seen at 5th level, may become a 3rd-level spell (the Fiend's Fireball). */
     const five = deriveSheet(
@@ -259,7 +262,7 @@ describe('warlock', () => {
     expect(five.choices.find((c) => c.id === 'class/spells')!.options.map((o) => o.id)).toContain('srd51:spell:fireball');
   });
 
-  it('a class that prepares its spells does not swap them', () => {
+  it('a class that prepares its spells does not change them that way', () => {
     let s: CharacterState = emptyCharacter('ch-1');
     const go = (intent: CharacterIntent) => {
       const r = decideCharacter(s, intent, { actor: { userId: 'u-owner' }, rng: scriptedRng([]) });
@@ -270,7 +273,7 @@ describe('warlock', () => {
     const one = autoBuild(C('druid'), 1);
     go({ type: 'character.saveDraft', build: { ...build(C('druid')), choices: Object.fromEntries(one.choices.map((c) => [c.id, c.picked])) } });
     go({ type: 'character.finalize' });
-    expect(go({ type: 'character.swapSpell', from: 'srd51:spell:entangle', to: 'srd51:spell:goodberry' })).toMatch(/only a class that knows its spells/);
+    expect(go({ type: 'character.chooseSpells', choices: { 'class/spells': ['srd51:spell:goodberry'] } })).toMatch(/only a class that knows its spells/);
   });
 
   it('casting with pact slots uses the pact slot level unless told otherwise', () => {

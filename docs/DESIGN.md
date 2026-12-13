@@ -906,10 +906,10 @@ Settled with the project owner (2026-12-11); colours come later.
     Charisma + half its level).
   - Prepare from a spellbook: Wizard.
   - Know a set number, learned as `spell` choices each level, and cast any
-    of them: Bard, Ranger, Sorcerer, Warlock. The owner may swap a known
-    spell for another at any time (`character.swapSpell`), for any spell of
-    that choice's list their slots reach now; the rules' "one on levelling
-    up" is left to the GM.
+    of them: Bard, Ranger, Sorcerer, Warlock. The owner may change their known
+    spells at any time (`character.chooseSpells`, each choice given in full),
+    to any spells of that choice's list their slots reach now; the rules'
+    "one on levelling up" is left to the GM.
   - Full casters (bard, cleric, druid, sorcerer, wizard), half casters
     (paladin and ranger: no spells at 1st level, slots from 2nd), and Pact
     Magic (warlock, `pact`: every slot one level, back on a short rest).

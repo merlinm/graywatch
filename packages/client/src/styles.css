@@ -7454,3 +7454,20 @@ button.link.danger-link {
   font-variant: small-caps;
   color: var(--ink-soft);
 }
+
+/* Changing spells known: a heading per pool (spells known, Magical Secrets, a Mystic Arcanum). */
+.known-pool + .known-pool {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 1px solid #c9b38a;
+}
+.prep-list h3.known-pool-head {
+  font-family: var(--font-display, inherit);
+  font-size: 15px;
+  color: #5a3a12;
+}
+.known-pool-head span {
+  font-size: 12px;
+  color: #7a5a20;
+  font-weight: normal;
+}

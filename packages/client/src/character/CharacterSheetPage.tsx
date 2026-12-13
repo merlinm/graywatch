@@ -27,7 +27,7 @@ import { HpModal } from './HpModal';
 import { ShareSpell, spellMeta } from '../spellText';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
-import { SwapSpellModal } from './SwapSpellModal';
+import { KnownSpellsModal } from './KnownSpellsModal';
 import { FeatModal, picksAt, raises } from './FeatModal';
 import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
@@ -119,7 +119,7 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
 function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
   const [hpOpen, setHpOpen] = useState(false);
   const [prepOpen, setPrepOpen] = useState(false);
-  const [swapOpen, setSwapOpen] = useState(false);
+  const [spellsOpen, setSpellsOpen] = useState(false);
   /* The improvement being changed: its choice path. */
   const [featPath, setFeatPath] = useState<string | null>(null);
   const [restOpen, setRestOpen] = useState(false);
@@ -270,14 +270,14 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           }}
         />
       )}
-      {swapOpen && live && (
-        <SwapSpellModal
+      {spellsOpen && live && (
+        <KnownSpellsModal
           name={sheet.name}
           state={st}
-          onClose={() => setSwapOpen(false)}
-          onSwap={async (from, to) => {
+          onClose={() => setSpellsOpen(false)}
+          onSave={async (choices) => {
             try {
-              const r = await session.submit(me.accountId, { characterId }, { type: 'character.swapSpell', from, to });
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.chooseSpells', choices });
               reload();
               return r.ok ? null : r.message;
             } catch (err) {
@@ -625,8 +625,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                     {sheet.casting.pact ? ' · slots come back on a short rest' : ''}
                   </span>
                   {live && (
-                    <button type="button" onClick={() => setSwapOpen(true)}>
-                      Swap a spell…
+                    <button type="button" onClick={() => setSpellsOpen(true)}>
+                      Change spells…
                     </button>
                   )}
                 </div>

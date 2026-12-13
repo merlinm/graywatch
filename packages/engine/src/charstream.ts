@@ -112,10 +112,12 @@ export type CharacterIntent =
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
   | { type: 'character.prepare'; spells: string[] }
   /**
-   * A class that knows its spells (bard, ranger, sorcerer, warlock) swaps one
-   * for another, at any time: the GM keeps to the rules on when, if they wish.
+   * A class that knows its spells (bard, ranger, sorcerer, warlock) changes
+   * them at any time: `choices` gives the picks of some of its spell choices
+   * (a level's spells known, Magical Secrets, a Mystic Arcanum), each in full.
+   * The GM keeps to the rules on when, if they wish.
    */
-  | { type: 'character.swapSpell'; from: string; to: string }
+  | { type: 'character.chooseSpells'; choices: Record<string, string[]> }
   /**
    * Picks an ability score improvement or a feat again, at any time: `choices`
    * holds the choice at `path` and the picks under it (`<path>=<option>/...`).
@@ -739,21 +741,30 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }
-      case 'character.swapSpell': {
+      case 'character.chooseSpells': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
-        if (s.sheet?.casting?.prepares !== 'known') fail('invalid', 'only a class that knows its spells swaps them');
+        if (s.sheet?.casting?.prepares !== 'known') fail('invalid', 'only a class that knows its spells changes them');
         const content = ctx.content ?? SRD_CONTENT;
         const opts = { rolled: s.rolled, levels: s.levels, content };
-        const name = (id: unknown) => content.spells.find((sp) => sp.id === id)?.name ?? String(id).slice(0, 80);
-        /* The choice that holds the spell: one level's spells known, Magical Secrets, a Mystic Arcanum. */
-        const at = deriveSheet(s.build, opts).choices.find((c) => c.kind === 'spell' && c.picked.includes(String(intent.from)));
-        if (!at) fail('invalid', `${name(intent.from)} is not a spell you chose`);
-        if (intent.to === intent.from) fail('invalid', 'nothing changes');
-        const build: CharacterBuild = {
-          ...s.build,
-          choices: { ...s.build.choices, [at!.id]: at!.picked.map((id) => (id === intent.from ? String(intent.to) : id)) },
-        };
+        const given = intent.choices;
+        if (!given || typeof given !== 'object' || Array.isArray(given)) fail('invalid', 'choices maps each spell choice to its picks');
+        /* Only the spell choices made so far: a level's spells known, Magical Secrets, a Mystic Arcanum. */
+        const spells = new Map(
+          deriveSheet(s.build, opts)
+            .choices.filter((c) => c.kind === 'spell' && c.picked.length)
+            .map((c) => [c.id, c]),
+        );
+        const choices = { ...s.build.choices };
+        for (const [k, v] of Object.entries(given)) {
+          const at = spells.get(k);
+          if (!at) fail('invalid', `${k.slice(0, 80)} is not a spell choice you made`);
+          if (!Array.isArray(v) || v.length > 8 || !v.every((x) => typeof x === 'string' && x.length <= 120)) fail('invalid', 'picks are a short list of ids');
+          if (v.length !== at!.count) fail('invalid', `${at!.label}: choose ${at!.count}`);
+          choices[k] = [...v];
+        }
+        if (JSON.stringify(choices) === JSON.stringify(s.build.choices)) fail('invalid', 'nothing changes');
+        const build: CharacterBuild = { ...s.build, choices };
         const r = deriveSheet(build, opts);
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
         emit({ type: 'character.edited', build, sheet: r.sheet });
