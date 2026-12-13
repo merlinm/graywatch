@@ -827,6 +827,16 @@ function PointBuy({
           </label>
         </div>
       )}
+      {race && choices.some((c) => c.id.startsWith('race/')) && (
+        <p className="muted small">
+          {race.name}:{' '}
+          {choices
+            .filter((c) => c.id.startsWith('race/'))
+            .map((c) => c.label.toLowerCase())
+            .join(', then ')}
+          , each on a different ability.
+        </p>
+      )}
       <AbilityTable
         parts={parts}
         scores={sheetAbilities}
@@ -852,7 +862,7 @@ function PointBuy({
           <th key={c.id} className="bonus-choice" title={c.label}>
             {c.label}
             <small className={picks(c).length === c.count ? 'muted' : 'need'}>
-              {picks(c).length === c.count ? '✓' : `choose ${c.count - picks(c).length}`}
+              {picks(c).length === c.count ? '✓' : picks(c).length ? `${c.count - picks(c).length} more to pick` : `choose ${c.count}`}
             </small>
           </th>
         ))}
