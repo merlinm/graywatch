@@ -6,7 +6,19 @@
  */
 
 import { useMemo, useState, type CSSProperties } from 'react';
-import { classIntro, progression, raceIntro, spellEntry, SRD_CONTENT, type Ability, type ClassDef, type FeatDef, type RaceDef } from '@graywatch/engine';
+import {
+  classIntro,
+  FACTIONS,
+  progression,
+  raceIntro,
+  type FactionId,
+  spellEntry,
+  SRD_CONTENT,
+  type Ability,
+  type ClassDef,
+  type FeatDef,
+  type RaceDef,
+} from '@graywatch/engine';
 import { ClassCallout } from './character/ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './character/Emblem';
 import { Traits } from './character/EditorParts';
@@ -176,6 +188,48 @@ const bonusLine = (b: Partial<Record<Ability, number>> | undefined) =>
     .map(([a, v]) => `${ABILITY_SHORT[a as Ability]} +${v}`)
     .join(' · ');
 
+const beastFolk = (faction: FactionId) => SRD_CONTENT.races.filter((r) => r.source === 'original' && raceIntro(r.id)?.faction === faction);
+
+function FactionHead({ faction }: { faction: FactionId }) {
+  const f = FACTIONS[faction];
+  return (
+    <>
+      <h3 className={`faction-head ${faction}`}>
+        {f.name} <small>{f.tagline}</small>
+      </h3>
+      <p className="lore-lead">{f.intro}</p>
+    </>
+  );
+}
+
+/** A race's side, on its card and its page. */
+export function FactionTag({ faction, note }: { faction: FactionId; note?: string | undefined }) {
+  return (
+    <span className={`faction-tag ${faction}`} title={note ?? FACTIONS[faction].tagline}>
+      {FACTIONS[faction].name}
+      {note ? ', for now' : ''}
+    </span>
+  );
+}
+
+const RACE_GROUPS = [
+  { key: 'srd', races: SRD_CONTENT.races.filter((r) => r.source !== 'original'), head: null },
+  {
+    key: 'beast',
+    races: [],
+    head: (
+      <>
+        <h3>Beast-folk</h3>
+        <p className="lore-lead">
+          Animal peoples who walk and talk like anyone else, with a tail, a nose or a pair of ears to show for it, and a war between them. Made for Graywatch.
+        </p>
+      </>
+    ),
+  },
+  { key: 'hearth', races: beastFolk('hearth'), head: <FactionHead faction="hearth" /> },
+  { key: 'fang', races: beastFolk('fang'), head: <FactionHead faction="fang" /> },
+];
+
 export function RaceLibraryPage({ raceSlug }: { raceSlug?: string | undefined }) {
   const race = raceSlug ? SRD_CONTENT.races.find((r) => slug(r.id) === raceSlug) : undefined;
   if (raceSlug && race) return <RacePage race={race} />;
@@ -183,44 +237,40 @@ export function RaceLibraryPage({ raceSlug }: { raceSlug?: string | undefined })
     <div className="page lore-page">
       <h1>Races</h1>
       <p className="lore-lead">The peoples of the world, and the lineages within them. Pick one to read all about it.</p>
-      {[SRD_CONTENT.races.filter((r) => r.source !== 'original'), SRD_CONTENT.races.filter((r) => r.source === 'original')].map((group, i) => (
-        <div key={i}>
-          {i === 1 && (
-            <>
-              <h3>Beast-folk</h3>
-              <p className="lore-lead">
-                Animal peoples who walk and talk like anyone else, with a tail, a nose or a pair of ears to show for it. Made for Graywatch.
-              </p>
-            </>
-          )}
-          <div className="lore-grid">
-            {group.map((r) => {
-              const intro = raceIntro(r.id);
-              const bonus = bonusLine(r.grants.abilityBonus);
-              return (
-                <a key={r.id} className="lore-card" href={`#/races/${slug(r.id)}`} style={glowStyle(raceGlow(r.id))}>
-                  <span className="lore-emblem">
-                    <RaceEmblem raceId={r.id} size={76} />
-                  </span>
-                  <span className="lore-name">
-                    {r.name} <OriginalBadge source={r.source} />
-                  </span>
-                  {intro && <span className="lore-tagline">{intro.tagline}</span>}
-                  <span className="lore-facts">
-                    <span>{r.speedFt} ft</span>
-                    <span>{r.size}</span>
-                    {bonus && <span>{bonus}</span>}
-                    {r.grants.darkvisionFt ? <span>darkvision</span> : null}
-                  </span>
-                  {r.subraces.length > 0 && (
-                    <span className="lore-foot">
-                      {r.subraces.length} {r.subraces.length === 1 ? 'lineage' : 'lineages'}: {r.subraces.map((x) => x.name).join(', ')}
+      {RACE_GROUPS.map(({ key, races, head }) => (
+        <div key={key}>
+          {head}
+          {races.length > 0 && (
+            <div className="lore-grid">
+              {races.map((r) => {
+                const intro = raceIntro(r.id);
+                const bonus = bonusLine(r.grants.abilityBonus);
+                return (
+                  <a key={r.id} className="lore-card" href={`#/races/${slug(r.id)}`} style={glowStyle(raceGlow(r.id))}>
+                    <span className="lore-emblem">
+                      <RaceEmblem raceId={r.id} size={76} />
                     </span>
-                  )}
-                </a>
-              );
-            })}
-          </div>
+                    <span className="lore-name">
+                      {r.name} <OriginalBadge source={r.source} />
+                    </span>
+                    {intro && <span className="lore-tagline">{intro.tagline}</span>}
+                    {intro?.faction && <FactionTag faction={intro.faction} note={intro.factionNote} />}
+                    <span className="lore-facts">
+                      <span>{r.speedFt} ft</span>
+                      <span>{r.size}</span>
+                      {bonus && <span>{bonus}</span>}
+                      {r.grants.darkvisionFt ? <span>darkvision</span> : null}
+                    </span>
+                    {r.subraces.length > 0 && (
+                      <span className="lore-foot">
+                        {r.subraces.length} {r.subraces.length === 1 ? 'lineage' : 'lineages'}: {r.subraces.map((x) => x.name).join(', ')}
+                      </span>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -241,9 +291,11 @@ function RacePage({ race }: { race: RaceDef }) {
             <div>
               <b>{race.name}</b> <OriginalBadge source={race.source} />
               {intro && <span className="muted"> {intro.tagline}</span>}
+              {intro?.faction && <FactionTag faction={intro.faction} note={intro.factionNote} />}
             </div>
           </div>
           {intro && <p>{intro.intro}</p>}
+          {intro?.factionNote && <p className="muted">{intro.factionNote}</p>}
           <p className="small">
             Speed {race.speedFt} ft · {race.size}
           </p>

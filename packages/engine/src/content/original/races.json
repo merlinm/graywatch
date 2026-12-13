@@ -45,7 +45,7 @@
       {
         "id": "original:subrace:ember-reynar",
         "name": "Ember reynar",
-        "summary": "Red-coated tricksters of the hedgerows and market towns, who weave little illusions to sell a tall tale.",
+        "summary": "Red-coated swindlers of the hedgerows and market towns, who weave little illusions to sell a lie.",
         "grants": {
           "abilityBonus": {
             "cha": 1
@@ -90,7 +90,7 @@
       {
         "id": "original:subrace:dusk-reynar",
         "name": "Dusk reynar",
-        "summary": "Grey foxes of the twilight woods: clever planners who climb trees as easily as they walk.",
+        "summary": "Grey foxes of the twilight woods: patient schemers who climb trees as easily as they walk.",
         "grants": {
           "abilityBonus": {
             "int": 1
@@ -425,7 +425,7 @@
       {
         "id": "original:subrace:timber-lupren",
         "name": "Timber lupren",
-        "summary": "Grey wolves of the great forests, patient hunters who read the wind.",
+        "summary": "Grey wolves of the great forests, cold hunters who read the wind and strike from downwind.",
         "grants": {
           "abilityBonus": {
             "wis": 1
@@ -444,7 +444,7 @@
       {
         "id": "original:subrace:tundra-lupren",
         "name": "Tundra lupren",
-        "summary": "Big white wolves of the frozen wastes, who can run for days through a blizzard.",
+        "summary": "Big white wolves of the frozen wastes, who can run their prey down for days through a blizzard.",
         "grants": {
           "abilityBonus": {
             "str": 1
@@ -469,7 +469,7 @@
       {
         "id": "original:subrace:howler-lupren",
         "name": "Howler lupren",
-        "summary": "Moon-singers whose howl carries for miles and chills the blood of anyone who hunts them.",
+        "summary": "Moon-singers whose howl carries for miles and chills the blood of everyone who hears it.",
         "grants": {
           "abilityBonus": {
             "cha": 1
@@ -551,7 +551,7 @@
       {
         "id": "original:subrace:shadow-pardin",
         "name": "Shadow pardin",
-        "summary": "Black panthers of the night jungle, nothing but a pair of eyes in the dark.",
+        "summary": "Black panthers of the night jungle, nothing but a pair of eyes in the dark, and then a scream.",
         "grants": {
           "abilityBonus": {
             "wis": 1
@@ -570,7 +570,7 @@
       {
         "id": "original:subrace:rosette-pardin",
         "name": "Rosette pardin",
-        "summary": "Spotted leopards who haul their catch up into the treetops, out of everyone else's reach.",
+        "summary": "Spotted leopards who drag their kills up into the treetops, out of everyone else's reach.",
         "grants": {
           "abilityBonus": {
             "str": 1
@@ -589,7 +589,7 @@
       {
         "id": "original:subrace:snow-pardin",
         "name": "Snow pardin",
-        "summary": "Pale, long-tailed mountain cats who leap from crag to crag above the clouds.",
+        "summary": "Pale, long-tailed mountain cats who leap from crag to crag above the clouds and fall on travellers.",
         "grants": {
           "abilityBonus": {
             "con": 1
@@ -786,7 +786,7 @@
       {
         "id": "original:subrace:highland-cervan",
         "name": "Highland cervan",
-        "summary": "Proud stags and hinds of the high moors, whose bugle call rallies everyone who hears it.",
+        "summary": "Haughty stags and hinds of the high moors, whose bugle call summons their vassals to war.",
         "grants": {
           "abilityBonus": {
             "cha": 1
@@ -808,7 +808,7 @@
       {
         "id": "original:subrace:greenwood-cervan",
         "name": "Greenwood cervan",
-        "summary": "Quiet forest elk, friends of every tree, who make the woods bloom where they walk.",
+        "summary": "Cold forest lords who make the woods bloom where they walk, and close around trespassers.",
         "grants": {
           "abilityBonus": {
             "wis": 1
@@ -829,7 +829,7 @@
       {
         "id": "original:subrace:fen-cervan",
         "name": "Fen cervan",
-        "summary": "Huge, shaggy moose-folk of the marshes: slow to anger, impossible to stop.",
+        "summary": "Huge, shaggy moose-folk of the marshes: slow to anger, impossible to stop, and never forgiving.",
         "grants": {
           "abilityBonus": {
             "con": 1

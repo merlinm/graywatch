@@ -382,6 +382,15 @@ export function withSubraces(r: RaceDef, extra: readonly SubraceDef[], source: s
 const ORIGINAL_SUBRACES = originalSubracesJson as Record<string, SubraceDef[]>;
 
 /** What a class is about, for a player choosing one: Graywatch's own words. */
+export interface RaceIntro {
+  tagline: string;
+  intro: string;
+  /** The beast-folk side with one; the SRD races have none. */
+  faction?: FactionId;
+  /** Why a race sides as it does, when that is not the whole story. */
+  factionNote?: string;
+}
+
 export interface ClassIntro {
   tagline: string;
   primary: Ability[];
@@ -390,11 +399,21 @@ export interface ClassIntro {
 const INTROS = introsJson as {
   classes: Record<string, ClassIntro>;
   subclasses: Record<string, string>;
-  races: Record<string, { tagline: string; intro: string }>;
+  races: Record<string, RaceIntro>;
   subraces: Record<string, string>;
+  factions: Record<FactionId, Faction>;
 };
 export const classIntro = (classId: string): ClassIntro | undefined => INTROS.classes[classId];
-export const raceIntro = (raceId: string): { tagline: string; intro: string } | undefined => INTROS.races[raceId];
+export const raceIntro = (raceId: string): RaceIntro | undefined => INTROS.races[raceId];
+
+/** The two sides the beast-folk take: the Hearth (good) and the Fang (evil). */
+export type FactionId = 'hearth' | 'fang';
+export interface Faction {
+  name: string;
+  tagline: string;
+  intro: string;
+}
+export const FACTIONS = INTROS.factions;
 
 /** The SRD's subclasses get a one-line summary too, so every option in the picker has one. */
 function withSummaries(c: ClassDef): ClassDef {
@@ -1026,8 +1045,26 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
      * chosen, as the half-elf's) become choices over all six abilities, each
      * on a different one. A human's +1 to everything leaves nothing to choose.
      */
-    const amounts = [race.grants, sub?.grants].flatMap((g) => Object.values(g?.abilityBonus ?? {}) as number[]);
-    for (const c of [...race.choices, ...(sub?.choices ?? [])]) if (c.kind === 'ability') amounts.push(...Array<number>(c.count).fill(c.amount ?? 1));
+    const bonusesOf = (g: Grants | undefined, cs: readonly ChoiceDef[] | undefined): number[] => [
+      ...(Object.values(g?.abilityBonus ?? {}) as number[]),
+      ...(cs ?? []).filter((c) => c.kind === 'ability').flatMap((c) => Array<number>(c.count).fill(c.amount ?? 1)),
+    ];
+    /*
+     * Before a lineage is picked, its bonuses count too when every lineage
+     * gives the same ones (a +1 each), so they can be placed straight away
+     * and do not vanish meanwhile.
+     */
+    const lineageBonuses = (): number[] => {
+      if (sub) return bonusesOf(sub.grants, sub.choices);
+      if (race.subraceOptional || !race.subraces.length) return [];
+      const each = race.subraces.map((x) =>
+        bonusesOf(x.grants, x.choices)
+          .sort((a, b) => a - b)
+          .join(','),
+      );
+      return each.every((e) => e === each[0]) ? bonusesOf(race.subraces[0]!.grants, race.subraces[0]!.choices) : [];
+    };
+    const amounts = [...bonusesOf(race.grants, race.choices), ...lineageBonuses()];
     const everyOne = amounts.length >= ABILITIES.length;
     const flexible = build.racialBonuses === 'two-one' || (build.racialBonuses === 'choose' && !everyOne);
     /* What is put where the player likes: the race's own bonuses, or +2 and +1 in place of a bonus on every ability. */
@@ -1053,7 +1090,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         for (const c of (sub.choices ?? []).filter(keep)) choose(c, `subrace/${c.id}`);
       }
     }
-    if (flexible && (!race.subraces.length || sub || race.subraceOptional)) {
+    if (flexible && flexAmounts.length) {
       const picked: string[] = [];
       for (const amount of [...new Set(flexAmounts)].sort((a, b) => b - a)) {
         const count = flexAmounts.filter((x) => x === amount).length;

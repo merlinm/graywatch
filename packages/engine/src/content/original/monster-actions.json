@@ -1,0 +1,74 @@
+[
+  {
+    "id": "original:action:lupren-howl",
+    "name": "Chilling Howl",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 10,
+    "classes": [],
+    "target": { "kind": "cone", "lengthFt": 30 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "conditions": ["frightened"], "repeatSave": true } }],
+    "dc": 12,
+    "recharge": 5,
+    "summary": "30 ft cone: Wisdom save DC 12 or frightened for 1 minute, repeating the save each turn. Recharge 5–6."
+  },
+  {
+    "id": "original:action:alpha-howl",
+    "name": "Alpha Howl",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 10,
+    "classes": [],
+    "target": { "kind": "cone", "lengthFt": 60 },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "wis",
+        "half": true,
+        "damage": [{ "dice": "4d8", "type": "psychic" }],
+        "effect": { "conditions": ["frightened"], "repeatSave": true }
+      }
+    ],
+    "dc": 16,
+    "recharge": 5,
+    "summary": "60 ft cone: Wisdom save DC 16 or 4d8 psychic and frightened for 1 minute (repeating the save each turn); half and not frightened on a success. Recharge 5–6."
+  },
+  {
+    "id": "original:action:fen-stomp",
+    "name": "Trampling Stomp",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": { "kind": "cube", "sizeFt": 15 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "5d8", "type": "bludgeoning" }] }],
+    "dc": 15,
+    "recharge": 5,
+    "summary": "15 ft cube: Dexterity save DC 15, 5d8 bludgeoning, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "original:action:sovereign-bugle",
+    "name": "Sovereign Bugle",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": { "kind": "cone", "lengthFt": 60 },
+    "steps": [{ "op": "save", "ability": "con", "half": true, "damage": [{ "dice": "8d8", "type": "thunder" }], "pushFt": 10 }],
+    "dc": 17,
+    "recharge": 5,
+    "summary": "60 ft cone: Constitution save DC 17, 8d8 thunder and pushed 10 ft away, or half and no push. Recharge 5–6."
+  }
+]

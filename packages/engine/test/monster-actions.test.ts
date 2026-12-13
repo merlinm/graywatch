@@ -76,4 +76,20 @@ describe('monster actions', () => {
     expect(mob('wolf', 'w').traits).toEqual({ packTactics: true });
     expect(mob('goblin', 'g').traits).toBeUndefined();
   });
+
+  it('a lupren howler’s howl frightens those who fail, and the Fang’s own monsters name their race', () => {
+    const t = new Table();
+    t.monster(monsterInit(monster('original:monster:lupren-howler')!, { id: 'h' }), 1, 1, { side: 'party' });
+    t.monster(mob('goblin', 'g1', 30), 4, 1);
+    t.monster(mob('goblin', 'g2', 30), 4, 2);
+    t.start([20, 1, 1]);
+    /* Wisdom saves (goblins −1) against DC 12: 5 fails, 19 holds. */
+    const r = t.do({ type: 'cast', casterId: 'h', spellId: 'original:action:lupren-howl', toward: sq(8, 1) }, [5, 19]);
+    expect(r.filter((e) => e.event.type === 'save.rolled').map((e) => (e.event as { dc: number }).dc)).toEqual([12, 12]);
+    expect(t.c('g1').conditions).toContain('frightened');
+    expect(t.c('g2').conditions).not.toContain('frightened');
+    const beastFolk = MONSTERS.filter((m) => m.id.startsWith('original:monster:'));
+    expect(beastFolk.length).toBeGreaterThanOrEqual(48);
+    for (const m of beastFolk) expect(m.type).toMatch(/^humanoid \((reynar|lupren|pardin|cervan|brackan|felari|whisken|bramblin)\)$/);
+  });
 });

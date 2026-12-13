@@ -282,6 +282,21 @@ describe('chosen racial bonuses', () => {
     expect(r.sheet.abilities).toMatchObject({ str: 17, dex: 13, con: con - 2, wis: 13 - 0 });
   });
 
+  it('offers the bonuses before a lineage is picked, so they never vanish, and keeps the picks once it is', () => {
+    const b = { ...dwarfFighter(), subrace: null, racialBonuses: 'choose' as const };
+    const r = deriveSheet(b);
+    expect(r.choices.filter((c) => c.kind === 'ability').map((c) => [c.id, c.count, c.amount])).toEqual([
+      ['race/bonus-2', 1, 2],
+      ['race/bonus-1', 1, 1],
+    ]);
+    expect(r.pending.map((p) => p.id)).toEqual(expect.arrayContaining(['subrace', 'race/bonus-2', 'race/bonus-1']));
+    b.choices = { ...b.choices, 'race/bonus-2': ['con'], 'race/bonus-1': ['wis'] };
+    expect(deriveSheet(b).sheet.abilityParts?.con.race).toBe(2);
+    const picked = deriveSheet({ ...b, subrace: dwarfFighter().subrace });
+    expect(picked.sheet.abilityParts?.wis.race).toBe(1);
+    expect(picked.pending.map((p) => p.id)).not.toContain('race/bonus-1');
+  });
+
   it("folds a half-elf's own choice in, and leaves a human's +1s alone", () => {
     const half = deriveSheet({ ...dwarfFighter(), race: 'srd51:race:half-elf', subrace: null, racialBonuses: 'choose' });
     expect(half.choices.filter((c) => c.kind === 'ability').map((c) => [c.id, c.count])).toEqual([

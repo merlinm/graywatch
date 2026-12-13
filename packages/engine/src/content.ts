@@ -1,3 +1,4 @@
+import originalMonstersJson from './content/original/monsters.json';
 import monstersJson from './content/srd51/monsters.json';
 import weaponsJson from './content/srd51/weapons.json';
 import { SIZE_FT, type SizeCategory } from './grid';
@@ -61,7 +62,8 @@ export interface WeaponDef {
   source?: string;
 }
 
-export const MONSTERS: readonly MonsterDef[] = monstersJson as MonsterDef[];
+/** The SRD's monsters, then Graywatch's own: the beast-folk of the Hearth and the Fang. */
+export const MONSTERS: readonly MonsterDef[] = [...(monstersJson as MonsterDef[]), ...(originalMonstersJson as MonsterDef[])];
 export const WEAPONS: readonly WeaponDef[] = fromSource('srd51', weaponsJson as WeaponDef[]);
 
 export const monster = (id: string) => MONSTERS.find((m) => m.id === id || m.id === `srd51:monster:${id}`);

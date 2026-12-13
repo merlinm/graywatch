@@ -119,36 +119,45 @@
       "intro": "Tieflings bear the horns and eyes of a bargain struck by their forebears. The classic tiefling's pact was with the burning lords below; other lineages trace theirs to stranger courts, and trade the fire for something else."
     },
     "original:race:reynar": {
-      "tagline": "Fox-folk: quick, clever and never short of a story.",
-      "intro": "Reynar are fox-folk with tall ears, bright eyes and a brush of a tail. They are quick on their feet and quicker with their tongues, and few of them have ever lost an argument or failed to talk their way out of trouble. Ember reynar wrap their tall tales in little illusions, frost reynar vanish into the snow, and dusk reynar climb the twilight woods."
+      "tagline": "Fox-folk: sly, silver-tongued and loyal only to themselves.",
+      "intro": "Reynar are fox-folk with tall ears, bright eyes and a brush of a tail. They are quick on their feet and quicker with their tongues, and a reynar's word is worth exactly what it earns them. They run with the Fang because the Fang is winning, and every one of them keeps a back door open in case that changes. Ember reynar wrap their lies in little illusions, frost reynar vanish into the snow, and dusk reynar watch from the twilight trees, scheming.",
+      "faction": "fang",
+      "factionNote": "Sides with the Fang for its own gain, and would sell it out for a better offer."
     },
     "original:race:brackan": {
       "tagline": "Dog-folk: loyal, keen-nosed and steady as a rock.",
-      "intro": "Brackan are dog-folk, and their friendship, once given, is never taken back. They smell a lie, or a trail, from a mile off, and a bite to back up their bark. Shepherds stand guard over their friends, trackers never lose a scent, and coursers outrun everyone."
+      "intro": "Brackan are dog-folk, and their friendship, once given, is never taken back. They smell a lie, or a trail, from a mile off, and have a bite to back up their bark. They are the Hearth's watchdogs, first to stand between the Fang and the farms. Shepherds stand guard over their friends, trackers never lose a scent, and coursers outrun everyone.",
+      "faction": "hearth"
     },
     "original:race:felari": {
       "tagline": "Cat-folk: graceful, curious and always landing on their feet.",
-      "intro": "Felari are cat-folk who move without a sound, see in the dark and carry their claws wherever they go. They fall from rooftops and walk away. Alley felari are lucky scoundrels, temple felari solemn shrine-keepers who seem to sense what is coming, and lynx felari the hunters of the winter woods."
+      "intro": "Felari are cat-folk who move without a sound, see in the dark and carry their claws wherever they go. They fall from rooftops and walk away. The Hearth trusts them with its secrets and its shrines. Alley felari are lucky scoundrels with good hearts, temple felari are solemn shrine-keepers who seem to sense what is coming, and lynx felari guard the winter woods.",
+      "faction": "hearth"
     },
     "original:race:lupren": {
-      "tagline": "Wolf-folk: hunters who never fight alone.",
-      "intro": "Lupren are wolf-folk with a strong bite and a stronger bond to their pack. A lupren with a friend beside them is far more dangerous than one alone. Timber lupren read the wind in the great forests, tundra lupren run for days through blizzards, and howlers sing to the moon, and to their enemies' fear."
+      "tagline": "Wolf-folk: ruthless hunters who never fight alone.",
+      "intro": "Lupren are wolf-folk with a cruel bite and a fiercer bond to their pack, the only law they answer to. One lupren is dangerous; a pack of them is a massacre. They are the Fang's teeth, and they take whatever the pack wants. Timber lupren stalk the great forests downwind of their prey, tundra lupren run victims down through blizzards, and howlers sing to the moon, and to their enemies' fear.",
+      "faction": "fang"
     },
     "original:race:pardin": {
-      "tagline": "Panther-folk: silent, powerful and patient.",
-      "intro": "Pardin are great-cat folk: panthers, leopards and snow cats who stalk, wait and then spring. Their long stride and heavy claws make them fearsome hunters, and a pardin's pounce can bowl a foe right over. Shadow pardin are all but invisible at night, rosette pardin rule the treetops, and snow pardin leap across mountain crags."
+      "tagline": "Panther-folk: silent, cruel and patient.",
+      "intro": "Pardin are great-cat folk: panthers, leopards and snow cats who stalk, wait and then spring. They hunt for the pleasure of it, and toy with what they catch. The Fang's assassins and night raiders are nearly all pardin, and a pardin's pounce can bowl a foe right over. Shadow pardin are all but invisible at night, rosette pardin drag their kills into the treetops, and snow pardin rule the mountain crags.",
+      "faction": "fang"
     },
     "original:race:whisken": {
       "tagline": "Mouse-folk: small, nimble and braver than anyone expects.",
-      "intro": "Whisken are mouse-folk with big round ears, twitching whiskers and hearts much bigger than they are. They scurry between the legs of larger folk and are almost never scared. Field whisken know every burrow and root, house whisken can get into any pantry, and hazel whisken are dormice who sleep only when they choose."
+      "intro": "Whisken are mouse-folk with big round ears, twitching whiskers and hearts much bigger than they are. They scurry between the legs of larger folk and are almost never scared, and many a Fang raider has learned that the Hearth's smallest folk bite back. Field whisken know every burrow and root, house whisken can get into any pantry, and hazel whisken are dormice who sleep only when they choose.",
+      "faction": "hearth"
     },
     "original:race:cervan": {
-      "tagline": "Elk-folk: tall, proud and crowned with antlers.",
-      "intro": "Cervan are elk-folk, long-limbed and strong, who lower their antlers and charge when it comes to a fight. They are gentle with friends and immovable against enemies. Highland cervan rally their allies with a ringing bugle, greenwood cervan make the forest bloom, and fen cervan are huge shaggy moose-folk of the marshes."
+      "tagline": "Elk-folk: tall, haughty and crowned with antlers.",
+      "intro": "Cervan are elk-folk, long-limbed and strong, who look down on the smaller peoples in every sense. They are the lords of the Fang, sure that the old forests and everything in them are theirs by right, and they lower their antlers and charge anyone who says otherwise. Highland cervan summon their vassals with a ringing bugle, greenwood cervan bend the forest to their will, and fen cervan are huge, shaggy moose-folk who rule the marshes.",
+      "faction": "fang"
     },
     "original:race:bramblin": {
       "tagline": "Rabbit-folk: quick, alert and lucky.",
-      "intro": "Bramblin are rabbit-folk with long ears that hear everything and quick feet that carry them out of trouble faster than most can follow. Each carries a little luck, and sometimes shares it with a friend. Meadow bramblin vanish into the briars, longleap bramblin clear hedges in one bound, and snowshoe bramblin turn white with the winter."
+      "intro": "Bramblin are rabbit-folk with long ears that hear everything and quick feet that carry them out of trouble faster than most can follow. They are the Hearth's scouts and messengers. Each carries a little luck, and sometimes shares it with a friend. Meadow bramblin vanish into the briars, longleap bramblin clear hedges in one bound, and snowshoe bramblin turn white with the winter.",
+      "faction": "hearth"
     }
   },
   "subraces": {
@@ -156,5 +165,17 @@
     "srd51:subrace:high-elf": "Elves of the towers of learning, who know a wizard's cantrip.",
     "srd51:subrace:lightfoot": "Wandering halflings who hide behind anyone bigger.",
     "srd51:subrace:rock-gnome": "Tinkerers who build tiny clockwork marvels."
+  },
+  "factions": {
+    "hearth": {
+      "name": "The Hearth",
+      "tagline": "The free folk of farm, burrow and shrine, who stand together.",
+      "intro": "Brackan, felari, whisken and bramblin keep the Hearth: an old alliance of villages, warrens and shrines that guard one another. Its folk are not always the strongest, but they never leave a friend behind."
+    },
+    "fang": {
+      "name": "The Fang",
+      "tagline": "The hunters and the proud, who take what they want.",
+      "intro": "Lupren packs, pardin stalkers and haughty cervan lords make up the Fang, a host that believes the strong should rule the weak. The reynar run with it too, for as long as it pays."
+    }
   }
 }

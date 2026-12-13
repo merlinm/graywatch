@@ -4,7 +4,7 @@
  * map's Tokens tab (compact: no size filter, one row of selects).
  */
 
-import { CR_BANDS, FAMILIES, SIZES, type CrBand, type LibraryQuery } from '../library';
+import { CR_BANDS, FACTION_FAMILIES, FAMILIES, SIZES, type CrBand, type LibraryQuery } from '../library';
 
 export function LibraryFilters({ query, onQuery, compact = false }: { query: LibraryQuery; onQuery(q: LibraryQuery): void; compact?: boolean }) {
   const set = (patch: Partial<LibraryQuery>) => onQuery({ ...query, ...patch });
@@ -24,6 +24,11 @@ export function LibraryFilters({ query, onQuery, compact = false }: { query: Lib
           {FAMILIES.map((f) => (
             <option key={f} value={f}>
               {f[0]!.toUpperCase() + f.slice(1)}
+            </option>
+          ))}
+          {FACTION_FAMILIES.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
             </option>
           ))}
         </select>

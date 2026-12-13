@@ -1,0 +1,3905 @@
+[
+  {
+    "id": "original:monster:reynar-cutpurse",
+    "name": "Reynar Cutpurse",
+    "size": "medium",
+    "type": "humanoid (reynar)",
+    "cr": "1/8",
+    "xp": 25,
+    "ac": 13,
+    "acNote": "leather armor",
+    "hp": 9,
+    "hpDice": "2d8",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 8,
+      "dex": 15,
+      "con": 10,
+      "int": 11,
+      "wis": 10,
+      "cha": 13
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "dagger-thrown",
+        "name": "Dagger (thrown)",
+        "kind": "ranged",
+        "toHit": 4,
+        "rangeFt": [20, 60],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      },
+      {
+        "name": "Fox Ears",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on hearing."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:reynar-trickster",
+    "name": "Reynar Trickster",
+    "size": "medium",
+    "type": "humanoid (reynar)",
+    "cr": "1/2",
+    "xp": 100,
+    "ac": 13,
+    "acNote": "leather armor",
+    "hp": 22,
+    "hpDice": "4d8+4",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 9,
+      "dex": 16,
+      "con": 12,
+      "int": 12,
+      "wis": 10,
+      "cha": 15
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "shortsword",
+        "name": "Shortsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ],
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "1d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "cha",
+      "saveDc": 12,
+      "attackBonus": 4,
+      "casterLevel": 2,
+      "spells": [
+        "srd51:spell:minor-illusion",
+        "srd51:spell:vicious-mockery",
+        "original:spell:stage-fright",
+        "srd51:spell:disguise-self",
+        "srd51:spell:silent-image"
+      ],
+      "slots": [0, 3]
+    },
+    "traits": [
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      },
+      {
+        "name": "Bolt for the Brush",
+        "automated": false,
+        "summary": "Reaction when missed by a melee attack: darts up to half its speed away without provoking opportunity attacks."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "2nd-level caster (Charisma, save DC 12, +4 to hit). Lies wrapped in illusions: vicious mockery, stage fright and silent image."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:reynar-poisoner",
+    "name": "Reynar Poisoner",
+    "size": "medium",
+    "type": "humanoid (reynar)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 14,
+    "acNote": "studded leather",
+    "hp": 33,
+    "hpDice": "6d8+6",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 9,
+      "dex": 16,
+      "con": 12,
+      "int": 14,
+      "wis": 12,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "hand-crossbow",
+        "name": "Poisoned Bolt",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 12
+          },
+          "condition": "poisoned"
+        }
+      },
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 12
+          },
+          "damage": [
+            {
+              "dice": "2d6",
+              "bonus": 0,
+              "type": "poison"
+            }
+          ],
+          "half": true
+        }
+      }
+    ],
+    "traits": [
+      {
+        "name": "Poisoner",
+        "automated": true,
+        "summary": "Its bolts leave a victim poisoned on a failed Constitution save (DC 12)."
+      },
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:reynar-spymaster",
+    "name": "Reynar Spymaster",
+    "size": "medium",
+    "type": "humanoid (reynar)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 15,
+    "acNote": "studded leather",
+    "hp": 60,
+    "hpDice": "11d8+11",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 10,
+      "dex": 18,
+      "con": 12,
+      "int": 14,
+      "wis": 13,
+      "cha": 16
+    },
+    "profBonus": 2,
+    "saveProfs": ["dex", "int"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "rapier",
+        "name": "Rapier",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "3d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      },
+      {
+        "id": "hand-crossbow",
+        "name": "Hand Crossbow",
+        "kind": "ranged",
+        "toHit": 6,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "3d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "cha",
+      "saveDc": 13,
+      "attackBonus": 5,
+      "casterLevel": 3,
+      "spells": ["srd51:spell:minor-illusion", "srd51:spell:charm-person", "srd51:spell:disguise-self", "srd51:spell:suggestion", "srd51:spell:invisibility"],
+      "slots": [0, 4, 2]
+    },
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two rapier attacks or two hand crossbow attacks."
+      },
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      },
+      {
+        "name": "Two Faces",
+        "automated": false,
+        "summary": "Knows a secret about everyone in the room, and has sold most of them already."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "3rd-level caster (Charisma, save DC 13, +5 to hit). Charm person, suggestion and invisibility to talk, or slip, out of anything."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:reynar-illusionist",
+    "name": "Reynar Illusionist",
+    "size": "medium",
+    "type": "humanoid (reynar)",
+    "cr": "5",
+    "xp": 1800,
+    "ac": 12,
+    "acNote": "15 with mage armor",
+    "hp": 82,
+    "hpDice": "15d8+15",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 9,
+      "dex": 15,
+      "con": 12,
+      "int": 18,
+      "wis": 13,
+      "cha": 14
+    },
+    "profBonus": 3,
+    "saveProfs": ["int", "wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "int",
+      "saveDc": 15,
+      "attackBonus": 7,
+      "casterLevel": 9,
+      "spells": [
+        "srd51:spell:minor-illusion",
+        "srd51:spell:fire-bolt",
+        "original:spell:stage-fright",
+        "srd51:spell:color-spray",
+        "srd51:spell:mage-armor",
+        "srd51:spell:mirror-image",
+        "original:spell:veil-of-mist",
+        "srd51:spell:hypnotic-pattern",
+        "srd51:spell:phantasmal-killer",
+        "original:spell:prism-ray",
+        "srd51:spell:seeming"
+      ],
+      "slots": [0, 4, 3, 3, 3, 1]
+    },
+    "traits": [
+      {
+        "name": "Mask of Smoke",
+        "automated": false,
+        "summary": "Creatures have disadvantage on checks to see through its illusions."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "9th-level caster (Intelligence, save DC 15, +7 to hit). A master of false lights: color spray, hypnotic pattern, phantasmal killer and prism ray."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:the-silver-fox",
+    "name": "The Silver Fox",
+    "size": "medium",
+    "type": "humanoid (reynar)",
+    "cr": "8",
+    "xp": 3900,
+    "ac": 17,
+    "acNote": "studded leather, ring of protection",
+    "hp": 143,
+    "hpDice": "22d8+44",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 10,
+      "dex": 20,
+      "con": 14,
+      "int": 18,
+      "wis": 15,
+      "cha": 20
+    },
+    "profBonus": 3,
+    "saveProfs": ["dex", "int", "cha"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "rapier",
+        "name": "Silver Rapier",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 8,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 5,
+            "type": "piercing"
+          },
+          {
+            "dice": "1d8",
+            "bonus": 0,
+            "type": "poison"
+          }
+        ],
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "4d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      },
+      {
+        "id": "hand-crossbow",
+        "name": "Hand Crossbow",
+        "kind": "ranged",
+        "toHit": 8,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 16
+          },
+          "condition": "poisoned"
+        }
+      }
+    ],
+    "spellcasting": {
+      "ability": "cha",
+      "saveDc": 16,
+      "attackBonus": 8,
+      "casterLevel": 9,
+      "spells": [
+        "srd51:spell:minor-illusion",
+        "srd51:spell:vicious-mockery",
+        "srd51:spell:charm-person",
+        "srd51:spell:suggestion",
+        "srd51:spell:hold-person",
+        "srd51:spell:dimension-door",
+        "srd51:spell:dominate-person"
+      ],
+      "slots": [0, 4, 3, 3, 3, 1]
+    },
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Three silver rapier attacks."
+      },
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      },
+      {
+        "name": "A Better Offer",
+        "automated": false,
+        "summary": "Fights for whoever pays best. Once per fight, may offer to switch sides for a price."
+      },
+      {
+        "name": "Evasion",
+        "automated": false,
+        "summary": "Takes no damage on a Dexterity save that would halve it, and half on a failure."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "9th-level caster (Charisma, save DC 16, +8 to hit). Puppet-master magic: suggestion, hold person and dominate person."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:lupren-whelp",
+    "name": "Lupren Whelp",
+    "size": "medium",
+    "type": "humanoid (lupren)",
+    "cr": "1/4",
+    "xp": 50,
+    "ac": 13,
+    "acNote": "hide armor",
+    "hp": 16,
+    "hpDice": "3d8+3",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 13,
+      "dex": 14,
+      "con": 12,
+      "int": 8,
+      "wis": 11,
+      "cha": 8
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "javelin",
+        "name": "Javelin",
+        "kind": "ranged",
+        "ability": "str",
+        "toHit": 3,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "packTactics": true,
+    "traits": [
+      {
+        "name": "Keen Smell",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      },
+      {
+        "name": "Pack Tactics",
+        "automated": true,
+        "summary": "Advantage on attacks when an ally is within 5 ft of the target."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:lupren-raider",
+    "name": "Lupren Raider",
+    "size": "medium",
+    "type": "humanoid (lupren)",
+    "cr": "1/2",
+    "xp": 100,
+    "ac": 14,
+    "acNote": "hide armor, shield",
+    "hp": 26,
+    "hpDice": "4d8+8",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 15,
+      "dex": 13,
+      "con": 14,
+      "int": 9,
+      "wis": 11,
+      "cha": 8
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "spear",
+        "name": "Spear",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "packTactics": true,
+    "traits": [
+      {
+        "name": "Keen Smell",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      },
+      {
+        "name": "Pack Tactics",
+        "automated": true,
+        "summary": "Advantage on attacks when an ally is within 5 ft of the target."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:lupren-howler",
+    "name": "Lupren Howler",
+    "size": "medium",
+    "type": "humanoid (lupren)",
+    "cr": "2",
+    "xp": 450,
+    "ac": 14,
+    "acNote": "hide armor",
+    "hp": 45,
+    "hpDice": "7d8+14",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 15,
+      "dex": 14,
+      "con": 14,
+      "int": 10,
+      "wis": 13,
+      "cha": 14
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 12
+          },
+          "condition": "prone"
+        }
+      },
+      {
+        "id": "handaxe",
+        "name": "Handaxe",
+        "kind": "ranged",
+        "ability": "str",
+        "toHit": 4,
+        "rangeFt": [20, 60],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "actions": ["original:action:lupren-howl"],
+    "packTactics": true,
+    "traits": [
+      {
+        "name": "Chilling Howl",
+        "automated": true,
+        "summary": "Its howl fills a 30 ft cone with dread (recharge 5–6)."
+      },
+      {
+        "name": "Pack Tactics",
+        "automated": true,
+        "summary": "Advantage on attacks when an ally is within 5 ft of the target."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:lupren-moonhowler",
+    "name": "Lupren Moon-Caller",
+    "size": "medium",
+    "type": "humanoid (lupren)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 13,
+    "acNote": "hide armor",
+    "hp": 49,
+    "hpDice": "9d8+9",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 12,
+      "dex": 14,
+      "con": 13,
+      "int": 11,
+      "wis": 17,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": ["wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "quarterstaff",
+        "name": "Bone Staff",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 13,
+      "attackBonus": 5,
+      "casterLevel": 5,
+      "spells": [
+        "srd51:spell:shillelagh",
+        "srd51:spell:ray-of-frost",
+        "srd51:spell:fog-cloud",
+        "srd51:spell:hold-person",
+        "srd51:spell:moonbeam",
+        "srd51:spell:sleet-storm",
+        "srd51:spell:call-lightning"
+      ],
+      "slots": [0, 4, 3, 2]
+    },
+    "traits": [
+      {
+        "name": "Keen Smell",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "5th-level caster (Wisdom, save DC 13, +5 to hit). A tundra shaman of the night sky: moonbeam, sleet storm and call lightning."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:lupren-reaver",
+    "name": "Lupren Reaver",
+    "size": "medium",
+    "type": "humanoid (lupren)",
+    "cr": "4",
+    "xp": 1100,
+    "ac": 15,
+    "acNote": "scale mail",
+    "hp": 75,
+    "hpDice": "10d8+30",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 18,
+      "dex": 13,
+      "con": 16,
+      "int": 9,
+      "wis": 12,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "greataxe",
+        "name": "Greataxe",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d12",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 14
+          },
+          "condition": "prone"
+        }
+      }
+    ],
+    "packTactics": true,
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "One greataxe attack and one bite."
+      },
+      {
+        "name": "Bloodied Fury",
+        "automated": false,
+        "summary": "Below half its hit points, it fights on without a thought for its own hide."
+      },
+      {
+        "name": "Pack Tactics",
+        "automated": true,
+        "summary": "Advantage on attacks when an ally is within 5 ft of the target."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:grey-alpha",
+    "name": "Grey Alpha",
+    "size": "medium",
+    "type": "humanoid (lupren)",
+    "cr": "8",
+    "xp": 3900,
+    "ac": 17,
+    "acNote": "half plate",
+    "hp": 153,
+    "hpDice": "18d8+72",
+    "speedFt": 40,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 20,
+      "dex": 15,
+      "con": 18,
+      "int": 12,
+      "wis": 15,
+      "cha": 16
+    },
+    "profBonus": 3,
+    "saveProfs": ["str", "con", "wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "greatsword",
+        "name": "Greatsword",
+        "kind": "melee",
+        "toHit": 8,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d6",
+            "bonus": 5,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 8,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d6",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 16
+          },
+          "condition": "prone"
+        }
+      }
+    ],
+    "actions": ["original:action:alpha-howl"],
+    "packTactics": true,
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two greatsword attacks and one bite."
+      },
+      {
+        "name": "Lord of the Pack",
+        "automated": false,
+        "summary": "Allied lupren within 30 ft that can hear it cannot be frightened."
+      },
+      {
+        "name": "Alpha Howl",
+        "automated": true,
+        "summary": "A dreadful howl in a 60 ft cone (recharge 5–6)."
+      },
+      {
+        "name": "Pack Tactics",
+        "automated": true,
+        "summary": "Advantage on attacks when an ally is within 5 ft of the target."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:pardin-prowler",
+    "name": "Pardin Prowler",
+    "size": "medium",
+    "type": "humanoid (pardin)",
+    "cr": "1/2",
+    "xp": 100,
+    "ac": 13,
+    "acNote": "leather armor",
+    "hp": 22,
+    "hpDice": "4d8+4",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 14,
+      "dex": 15,
+      "con": 12,
+      "int": 9,
+      "wis": 12,
+      "cha": 8
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "javelin",
+        "name": "Javelin",
+        "kind": "ranged",
+        "ability": "str",
+        "toHit": 4,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Pounce",
+        "automated": false,
+        "summary": "After moving 20 ft straight at a foe and hitting with its claws, the foe makes a DC 12 Strength save or falls prone (with the GM)."
+      },
+      {
+        "name": "Velvet Paws",
+        "automated": false,
+        "summary": "Advantage on Stealth checks in dim light or darkness."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:pardin-night-raider",
+    "name": "Pardin Night Raider",
+    "size": "medium",
+    "type": "humanoid (pardin)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 14,
+    "acNote": "studded leather",
+    "hp": 33,
+    "hpDice": "6d8+6",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 14,
+      "dex": 16,
+      "con": 12,
+      "int": 10,
+      "wis": 12,
+      "cha": 9
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "scimitar",
+        "name": "Scimitar",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "One scimitar attack and one claw attack."
+      },
+      {
+        "name": "Pounce",
+        "automated": false,
+        "summary": "After moving 20 ft straight at a foe and hitting with its claws, the foe makes a DC 12 Strength save or falls prone (with the GM)."
+      },
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:pardin-treetop-archer",
+    "name": "Pardin Treetop Archer",
+    "size": "medium",
+    "type": "humanoid (pardin)",
+    "cr": "2",
+    "xp": 450,
+    "ac": 14,
+    "acNote": "studded leather",
+    "hp": 44,
+    "hpDice": "8d8+8",
+    "speedFt": 35,
+    "speedNote": "climb 35 ft",
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 12,
+      "dex": 18,
+      "con": 12,
+      "int": 10,
+      "wis": 14,
+      "cha": 9
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "longbow",
+        "name": "Longbow",
+        "kind": "ranged",
+        "toHit": 6,
+        "rangeFt": [150, 600],
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two longbow attacks."
+      },
+      {
+        "name": "Up in the Branches",
+        "automated": false,
+        "summary": "Climbs at full speed and has three-quarters cover while perched in a tree."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:snow-pardin-crag-hunter",
+    "name": "Snow Pardin Crag-Hunter",
+    "size": "medium",
+    "type": "humanoid (pardin)",
+    "cr": "4",
+    "xp": 1100,
+    "ac": 15,
+    "acNote": "natural armor",
+    "hp": 75,
+    "hpDice": "10d8+30",
+    "speedFt": 40,
+    "speedNote": "climb 30 ft",
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 18,
+      "dex": 16,
+      "con": 16,
+      "int": 9,
+      "wis": 13,
+      "cha": 9
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": ["cold"],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 14
+          },
+          "condition": "prone"
+        }
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d10",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two claw attacks and one bite."
+      },
+      {
+        "name": "Mountain Leap",
+        "automated": false,
+        "summary": "Leaps up to 30 ft with or without a run-up."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:pardin-assassin",
+    "name": "Pardin Assassin",
+    "size": "medium",
+    "type": "humanoid (pardin)",
+    "cr": "5",
+    "xp": 1800,
+    "ac": 15,
+    "acNote": "studded leather",
+    "hp": 84,
+    "hpDice": "13d8+26",
+    "speedFt": 35,
+    "darkvisionFt": 120,
+    "abilities": {
+      "str": 13,
+      "dex": 18,
+      "con": 14,
+      "int": 12,
+      "wis": 14,
+      "cha": 10
+    },
+    "profBonus": 3,
+    "saveProfs": ["dex", "int"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "shortsword",
+        "name": "Shortsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 14
+          },
+          "damage": [
+            {
+              "dice": "4d6",
+              "bonus": 0,
+              "type": "poison"
+            }
+          ],
+          "half": true
+        },
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "3d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      },
+      {
+        "id": "throwing-knife",
+        "name": "Throwing Knife",
+        "kind": "ranged",
+        "toHit": 7,
+        "rangeFt": [20, 60],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 14
+          },
+          "damage": [
+            {
+              "dice": "2d6",
+              "bonus": 0,
+              "type": "poison"
+            }
+          ],
+          "half": true
+        }
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two shortsword attacks."
+      },
+      {
+        "name": "Strike from Nowhere",
+        "automated": false,
+        "summary": "Advantage on attacks against a creature that has not yet taken a turn in the fight."
+      },
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:pardin-night-matriarch",
+    "name": "Pardin Night Matriarch",
+    "size": "medium",
+    "type": "humanoid (pardin)",
+    "cr": "8",
+    "xp": 3900,
+    "ac": 17,
+    "acNote": "natural armor",
+    "hp": 142,
+    "hpDice": "19d8+57",
+    "speedFt": 40,
+    "darkvisionFt": 120,
+    "abilities": {
+      "str": 18,
+      "dex": 20,
+      "con": 16,
+      "int": 13,
+      "wis": 16,
+      "cha": 16
+    },
+    "profBonus": 3,
+    "saveProfs": ["dex", "wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 8,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d10",
+            "bonus": 5,
+            "type": "slashing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 16
+          },
+          "condition": "prone"
+        },
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "3d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 8,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d6",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 14,
+      "attackBonus": 6,
+      "casterLevel": 7,
+      "spells": ["srd51:spell:darkness", "srd51:spell:pass-without-trace", "srd51:spell:silence", "srd51:spell:fear", "srd51:spell:greater-invisibility"],
+      "slots": [0, 4, 3, 3, 1]
+    },
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two claw attacks and one bite."
+      },
+      {
+        "name": "Pounce",
+        "automated": false,
+        "summary": "After moving 20 ft straight at a foe and hitting with its claws, the foe makes a DC 16 Strength save or falls prone (with the GM)."
+      },
+      {
+        "name": "One with the Night",
+        "automated": false,
+        "summary": "Invisible to darkvision; in darkness it can Hide as a bonus action."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "7th-level caster (Wisdom, save DC 14, +6 to hit). Night-magic: darkness, silence, fear and greater invisibility."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:cervan-yearling",
+    "name": "Cervan Yearling",
+    "size": "medium",
+    "type": "humanoid (cervan)",
+    "cr": "1/2",
+    "xp": 100,
+    "ac": 13,
+    "acNote": "leather armor",
+    "hp": 22,
+    "hpDice": "4d8+4",
+    "speedFt": 35,
+    "abilities": {
+      "str": 15,
+      "dex": 13,
+      "con": 13,
+      "int": 9,
+      "wis": 11,
+      "cha": 11
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "antlers",
+        "name": "Antlers",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "spear",
+        "name": "Spear",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Antler Charge",
+        "automated": false,
+        "summary": "After a 20 ft straight run, its antlers deal 1d6 extra piercing damage (with the GM)."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:cervan-huntsman",
+    "name": "Cervan Huntsman",
+    "size": "medium",
+    "type": "humanoid (cervan)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 14,
+    "acNote": "studded leather",
+    "hp": 33,
+    "hpDice": "6d8+6",
+    "speedFt": 35,
+    "abilities": {
+      "str": 13,
+      "dex": 16,
+      "con": 12,
+      "int": 10,
+      "wis": 14,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "longbow",
+        "name": "Longbow",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [150, 600],
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "antlers",
+        "name": "Antlers",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Lord’s Quarry",
+        "automated": false,
+        "summary": "Gamekeeper of the old forests: advantage on Survival checks to track trespassers."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:cervan-antlered-knight",
+    "name": "Cervan Antlered Knight",
+    "size": "medium",
+    "type": "humanoid (cervan)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 18,
+    "acNote": "plate",
+    "hp": 58,
+    "hpDice": "9d8+18",
+    "speedFt": 35,
+    "abilities": {
+      "str": 18,
+      "dex": 11,
+      "con": 15,
+      "int": 11,
+      "wis": 12,
+      "cha": 15
+    },
+    "profBonus": 2,
+    "saveProfs": ["con"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "lance",
+        "name": "Lance",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 10,
+        "damage": [
+          {
+            "dice": "1d12",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "antlers",
+        "name": "Antlers",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "One lance attack and one antler attack."
+      },
+      {
+        "name": "Antler Charge",
+        "automated": false,
+        "summary": "After a 20 ft straight run, its antlers deal 2d6 extra piercing damage (with the GM)."
+      },
+      {
+        "name": "Disdain",
+        "automated": false,
+        "summary": "Has advantage on saves against being frightened by creatures smaller than itself."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:greenwood-thornwarden",
+    "name": "Greenwood Thornwarden",
+    "size": "medium",
+    "type": "humanoid (cervan)",
+    "cr": "4",
+    "xp": 1100,
+    "ac": 14,
+    "acNote": "bark armor",
+    "hp": 71,
+    "hpDice": "11d8+22",
+    "speedFt": 35,
+    "abilities": {
+      "str": 13,
+      "dex": 12,
+      "con": 15,
+      "int": 12,
+      "wis": 18,
+      "cha": 14
+    },
+    "profBonus": 2,
+    "saveProfs": ["wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "staff",
+        "name": "Thorned Staff",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "bludgeoning"
+          },
+          {
+            "dice": "1d6",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "antlers",
+        "name": "Antlers",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 14,
+      "attackBonus": 6,
+      "casterLevel": 7,
+      "spells": [
+        "srd51:spell:shillelagh",
+        "srd51:spell:produce-flame",
+        "srd51:spell:entangle",
+        "original:spell:briar-grasp",
+        "srd51:spell:barkskin",
+        "srd51:spell:spike-growth",
+        "srd51:spell:moonbeam",
+        "srd51:spell:plant-growth",
+        "srd51:spell:blight"
+      ],
+      "slots": [0, 4, 3, 3, 1]
+    },
+    "traits": [
+      {
+        "name": "Bramble Lord",
+        "automated": false,
+        "summary": "Moves through plant-choked ground without slowing."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "7th-level caster (Wisdom, save DC 14, +6 to hit). The forest obeys it: entangle, briar grasp, spike growth and blight."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:fen-cervan-bog-lord",
+    "name": "Fen Cervan Bog-Lord",
+    "size": "large",
+    "type": "humanoid (cervan)",
+    "cr": "6",
+    "xp": 2300,
+    "ac": 15,
+    "acNote": "natural armor",
+    "hp": 123,
+    "hpDice": "13d10+52",
+    "speedFt": 40,
+    "abilities": {
+      "str": 21,
+      "dex": 9,
+      "con": 19,
+      "int": 10,
+      "wis": 12,
+      "cha": 13
+    },
+    "profBonus": 3,
+    "saveProfs": ["str", "con"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "antlers",
+        "name": "Great Antlers",
+        "kind": "melee",
+        "toHit": 8,
+        "reachFt": 10,
+        "damage": [
+          {
+            "dice": "2d8",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 16
+          },
+          "condition": "prone"
+        }
+      },
+      {
+        "id": "hooves",
+        "name": "Hooves",
+        "kind": "melee",
+        "toHit": 8,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "2d6",
+            "bonus": 5,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "actions": ["original:action:fen-stomp"],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "One great antler attack and two hoof attacks."
+      },
+      {
+        "name": "Marsh Strider",
+        "automated": false,
+        "summary": "Moves through mud and shallow water without slowing."
+      },
+      {
+        "name": "Trampling Stomp",
+        "automated": true,
+        "summary": "Stamps the ground in a 15 ft cube (recharge 5–6)."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:antlered-sovereign",
+    "name": "Antlered Sovereign",
+    "size": "large",
+    "type": "humanoid (cervan)",
+    "cr": "9",
+    "xp": 5000,
+    "ac": 18,
+    "acNote": "plate barding",
+    "hp": 161,
+    "hpDice": "17d10+68",
+    "speedFt": 40,
+    "abilities": {
+      "str": 22,
+      "dex": 12,
+      "con": 19,
+      "int": 14,
+      "wis": 16,
+      "cha": 20
+    },
+    "profBonus": 4,
+    "saveProfs": ["str", "con", "wis", "cha"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "greatsword",
+        "name": "Royal Greatsword",
+        "kind": "melee",
+        "toHit": 10,
+        "reachFt": 10,
+        "damage": [
+          {
+            "dice": "2d10",
+            "bonus": 6,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "antlers",
+        "name": "Crowned Antlers",
+        "kind": "melee",
+        "toHit": 10,
+        "reachFt": 10,
+        "damage": [
+          {
+            "dice": "2d8",
+            "bonus": 6,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 18
+          },
+          "condition": "prone"
+        }
+      }
+    ],
+    "spellcasting": {
+      "ability": "cha",
+      "saveDc": 17,
+      "attackBonus": 9,
+      "casterLevel": 9,
+      "spells": ["srd51:spell:command", "srd51:spell:hold-person", "original:spell:tremor-ring", "srd51:spell:wall-of-fire", "srd51:spell:dominate-person"],
+      "slots": [0, 4, 3, 3, 3, 1]
+    },
+    "actions": ["original:action:sovereign-bugle"],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two greatsword attacks and one antler attack."
+      },
+      {
+        "name": "Sovereign Bugle",
+        "automated": true,
+        "summary": "A bugle call that shakes the forest, in a 60 ft cone (recharge 5–6)."
+      },
+      {
+        "name": "Contempt for the Small",
+        "automated": false,
+        "summary": "Small creatures have disadvantage on saves against its bugle."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "9th-level caster (Charisma, save DC 17, +9 to hit). A lordly will: command, hold person and dominate person."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:brackan-watchdog",
+    "name": "Brackan Watchdog",
+    "size": "medium",
+    "type": "humanoid (brackan)",
+    "cr": "1/8",
+    "xp": 25,
+    "ac": 12,
+    "acNote": "leather armor",
+    "hp": 11,
+    "hpDice": "2d8+2",
+    "speedFt": 30,
+    "abilities": {
+      "str": 13,
+      "dex": 12,
+      "con": 12,
+      "int": 9,
+      "wis": 12,
+      "cha": 9
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "club",
+        "name": "Club",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 1,
+            "type": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Keen Nose",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:brackan-shepherd",
+    "name": "Brackan Shepherd",
+    "size": "medium",
+    "type": "humanoid (brackan)",
+    "cr": "1/2",
+    "xp": 100,
+    "ac": 13,
+    "acNote": "hide armor",
+    "hp": 32,
+    "hpDice": "5d8+10",
+    "speedFt": 30,
+    "abilities": {
+      "str": 14,
+      "dex": 13,
+      "con": 14,
+      "int": 10,
+      "wis": 14,
+      "cha": 11
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "quarterstaff",
+        "name": "Crook",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "id": "sling",
+        "name": "Sling",
+        "kind": "ranged",
+        "toHit": 3,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 1,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Keen Nose",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      },
+      {
+        "name": "Guard the Flock",
+        "automated": false,
+        "summary": "Reaction: when an ally within 5 ft is attacked, imposes disadvantage on the attack."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:brackan-bloodhound-tracker",
+    "name": "Brackan Bloodhound Tracker",
+    "size": "medium",
+    "type": "humanoid (brackan)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 14,
+    "acNote": "studded leather",
+    "hp": 33,
+    "hpDice": "6d8+6",
+    "speedFt": 30,
+    "abilities": {
+      "str": 13,
+      "dex": 15,
+      "con": 12,
+      "int": 10,
+      "wis": 16,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "longbow",
+        "name": "Longbow",
+        "kind": "ranged",
+        "toHit": 4,
+        "rangeFt": [150, 600],
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "handaxe",
+        "name": "Handaxe",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two longbow attacks."
+      },
+      {
+        "name": "Never Loses a Scent",
+        "automated": false,
+        "summary": "Advantage on checks to track; cannot be surprised by a creature it has smelled."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:brackan-shieldguard",
+    "name": "Brackan Shieldguard",
+    "size": "medium",
+    "type": "humanoid (brackan)",
+    "cr": "2",
+    "xp": 450,
+    "ac": 18,
+    "acNote": "chain mail, shield",
+    "hp": 45,
+    "hpDice": "7d8+14",
+    "speedFt": 30,
+    "abilities": {
+      "str": 16,
+      "dex": 11,
+      "con": 15,
+      "int": 10,
+      "wis": 13,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "longsword",
+        "name": "Longsword",
+        "kind": "melee",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "One longsword attack and one bite."
+      },
+      {
+        "name": "Loyal Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being charmed."
+      },
+      {
+        "name": "Shield Wall",
+        "automated": false,
+        "summary": "Allies within 5 ft of it have half cover."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:brackan-hearth-priest",
+    "name": "Brackan Hearth-Priest",
+    "size": "medium",
+    "type": "humanoid (brackan)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 16,
+    "acNote": "chain mail",
+    "hp": 52,
+    "hpDice": "8d8+16",
+    "speedFt": 30,
+    "abilities": {
+      "str": 13,
+      "dex": 10,
+      "con": 14,
+      "int": 11,
+      "wis": 17,
+      "cha": 13
+    },
+    "profBonus": 2,
+    "saveProfs": ["wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "mace",
+        "name": "Mace",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 13,
+      "attackBonus": 5,
+      "casterLevel": 5,
+      "spells": [
+        "srd51:spell:sacred-flame",
+        "srd51:spell:spare-the-dying",
+        "srd51:spell:bless",
+        "srd51:spell:cure-wounds",
+        "srd51:spell:healing-word",
+        "original:spell:kindled-welcome",
+        "srd51:spell:aid",
+        "srd51:spell:spiritual-weapon",
+        "srd51:spell:mass-healing-word",
+        "srd51:spell:spirit-guardians"
+      ],
+      "slots": [0, 4, 3, 2]
+    },
+    "traits": [
+      {
+        "name": "Loyal Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being charmed."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "5th-level caster (Wisdom, save DC 13, +5 to hit). Keeper of the village hearth: healing word, aid and spirit guardians."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:brackan-watch-captain",
+    "name": "Brackan Captain of the Watch",
+    "size": "medium",
+    "type": "humanoid (brackan)",
+    "cr": "6",
+    "xp": 2300,
+    "ac": 19,
+    "acNote": "splint, shield",
+    "hp": 112,
+    "hpDice": "15d8+45",
+    "speedFt": 30,
+    "abilities": {
+      "str": 18,
+      "dex": 12,
+      "con": 16,
+      "int": 11,
+      "wis": 14,
+      "cha": 14
+    },
+    "profBonus": 3,
+    "saveProfs": ["str", "con", "wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "longsword",
+        "name": "Longsword",
+        "kind": "melee",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "slashing"
+          },
+          {
+            "dice": "1d6",
+            "bonus": 0,
+            "type": "radiant"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "heavy-crossbow",
+        "name": "Heavy Crossbow",
+        "kind": "ranged",
+        "toHit": 4,
+        "rangeFt": [100, 400],
+        "damage": [
+          {
+            "dice": "1d10",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two longsword attacks and one bite."
+      },
+      {
+        "name": "Rally the Watch",
+        "automated": false,
+        "summary": "Bonus action: one ally within 30 ft that can hear it may make one weapon attack as a reaction."
+      },
+      {
+        "name": "Loyal Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being charmed."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:felari-alleycat",
+    "name": "Felari Alleycat",
+    "size": "medium",
+    "type": "humanoid (felari)",
+    "cr": "1/4",
+    "xp": 50,
+    "ac": 13,
+    "acNote": "leather armor",
+    "hp": 13,
+    "hpDice": "3d8",
+    "speedFt": 30,
+    "speedNote": "climb 20 ft",
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 9,
+      "dex": 16,
+      "con": 10,
+      "int": 11,
+      "wis": 10,
+      "cha": 13
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "dagger-thrown",
+        "name": "Thrown Dagger",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [20, 60],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      },
+      {
+        "name": "Cat’s Landing",
+        "automated": false,
+        "summary": "Takes 10 less falling damage and never lands prone."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:felari-lynx-ranger",
+    "name": "Felari Lynx Ranger",
+    "size": "medium",
+    "type": "humanoid (felari)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 14,
+    "acNote": "studded leather",
+    "hp": 33,
+    "hpDice": "6d8+6",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 12,
+      "dex": 16,
+      "con": 12,
+      "int": 10,
+      "wis": 14,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "shortbow",
+        "name": "Shortbow",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [80, 320],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "shortsword",
+        "name": "Shortsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two shortbow attacks or two shortsword attacks."
+      },
+      {
+        "name": "Snow Paws",
+        "automated": false,
+        "summary": "Moves through snow and ice without slowing."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:felari-temple-seer",
+    "name": "Felari Temple Seer",
+    "size": "medium",
+    "type": "humanoid (felari)",
+    "cr": "2",
+    "xp": 450,
+    "ac": 13,
+    "acNote": "chain shirt",
+    "hp": 33,
+    "hpDice": "6d8+6",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 9,
+      "dex": 14,
+      "con": 12,
+      "int": 12,
+      "wis": 16,
+      "cha": 13
+    },
+    "profBonus": 2,
+    "saveProfs": ["wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "quarterstaff",
+        "name": "Quarterstaff",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 13,
+      "attackBonus": 5,
+      "casterLevel": 4,
+      "spells": [
+        "srd51:spell:sacred-flame",
+        "srd51:spell:guidance",
+        "srd51:spell:bless",
+        "srd51:spell:guiding-bolt",
+        "srd51:spell:sanctuary",
+        "srd51:spell:hold-person",
+        "srd51:spell:augury",
+        "original:spell:starward-blessing"
+      ],
+      "slots": [0, 4, 3]
+    },
+    "traits": [
+      {
+        "name": "Foresight",
+        "automated": false,
+        "summary": "Cannot be surprised, and adds its Wisdom bonus to initiative."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "4th-level caster (Wisdom, save DC 13, +5 to hit). Reads tomorrow in the stars: guiding bolt, hold person and starward blessing."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:felari-duelist",
+    "name": "Felari Duelist",
+    "size": "medium",
+    "type": "humanoid (felari)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 16,
+    "acNote": "studded leather",
+    "hp": 55,
+    "hpDice": "10d8+10",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 11,
+      "dex": 18,
+      "con": 13,
+      "int": 12,
+      "wis": 12,
+      "cha": 15
+    },
+    "profBonus": 2,
+    "saveProfs": ["dex"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "rapier",
+        "name": "Rapier",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two rapier attacks and one claw attack."
+      },
+      {
+        "name": "Parry",
+        "automated": false,
+        "summary": "Reaction: adds 3 to its AC against one melee hit it can see."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:felari-nightblade",
+    "name": "Felari Nightblade",
+    "size": "medium",
+    "type": "humanoid (felari)",
+    "cr": "4",
+    "xp": 1100,
+    "ac": 15,
+    "acNote": "studded leather",
+    "hp": 66,
+    "hpDice": "12d8+12",
+    "speedFt": 35,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 10,
+      "dex": 19,
+      "con": 13,
+      "int": 13,
+      "wis": 14,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "shortsword",
+        "name": "Shortsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "3d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      },
+      {
+        "id": "hand-crossbow",
+        "name": "Hand Crossbow",
+        "kind": "ranged",
+        "toHit": 6,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "conditional": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack",
+            "dice": "3d6",
+            "when": "advantage-or-ally",
+            "oncePerTurn": true
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two shortsword attacks."
+      },
+      {
+        "name": "Velvet Paws",
+        "automated": false,
+        "summary": "Moves silently; advantage on Stealth checks."
+      },
+      {
+        "name": "Evasion",
+        "automated": false,
+        "summary": "Takes no damage on a Dexterity save that would halve it."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:felari-sun-oracle",
+    "name": "Felari Sun-Oracle",
+    "size": "medium",
+    "type": "humanoid (felari)",
+    "cr": "7",
+    "xp": 2900,
+    "ac": 17,
+    "acNote": "half plate",
+    "hp": 104,
+    "hpDice": "16d8+32",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 12,
+      "dex": 14,
+      "con": 14,
+      "int": 13,
+      "wis": 20,
+      "cha": 16
+    },
+    "profBonus": 3,
+    "saveProfs": ["wis", "cha"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "mace",
+        "name": "Sun Mace",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "bludgeoning"
+          },
+          {
+            "dice": "2d8",
+            "bonus": 0,
+            "type": "radiant"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 16,
+      "attackBonus": 8,
+      "casterLevel": 11,
+      "spells": [
+        "srd51:spell:sacred-flame",
+        "srd51:spell:light",
+        "srd51:spell:guiding-bolt",
+        "srd51:spell:cure-wounds",
+        "srd51:spell:spiritual-weapon",
+        "srd51:spell:lesser-restoration",
+        "srd51:spell:spirit-guardians",
+        "srd51:spell:beacon-of-hope",
+        "srd51:spell:banishment",
+        "srd51:spell:flame-strike",
+        "srd51:spell:mass-cure-wounds",
+        "original:spell:beacon-flare"
+      ],
+      "slots": [0, 4, 3, 3, 3, 2, 1]
+    },
+    "traits": [
+      {
+        "name": "Divine Insight",
+        "automated": false,
+        "summary": "Advantage on Wisdom saves; it already knew you would try that."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "11th-level caster (Wisdom, save DC 16, +8 to hit). High priest of the dawn shrine: spirit guardians, flame strike and mass cure wounds."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:whisken-scamp",
+    "name": "Whisken Scamp",
+    "size": "small",
+    "type": "humanoid (whisken)",
+    "cr": "1/8",
+    "xp": 25,
+    "ac": 13,
+    "acNote": "padded vest",
+    "hp": 7,
+    "hpDice": "2d6",
+    "speedFt": 25,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 6,
+      "dex": 16,
+      "con": 10,
+      "int": 11,
+      "wis": 11,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "needle",
+        "name": "Sewing Needle",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "sling",
+        "name": "Sling",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Scurry",
+        "automated": false,
+        "summary": "Moves through the space of any creature larger than itself."
+      },
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:whisken-slinger",
+    "name": "Whisken Slinger",
+    "size": "small",
+    "type": "humanoid (whisken)",
+    "cr": "1/4",
+    "xp": 50,
+    "ac": 14,
+    "acNote": "leather armor",
+    "hp": 10,
+    "hpDice": "3d6",
+    "speedFt": 25,
+    "senses": "blindsight 10 ft",
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 7,
+      "dex": 17,
+      "con": 11,
+      "int": 10,
+      "wis": 12,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "sling",
+        "name": "Sling",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Scurry",
+        "automated": false,
+        "summary": "Moves through the space of any creature larger than itself."
+      },
+      {
+        "name": "Brave Little Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being frightened."
+      },
+      {
+        "name": "Twitching Whiskers",
+        "automated": false,
+        "summary": "Senses any creature within 10 ft, even one it cannot see."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:whisken-burrow-warden",
+    "name": "Whisken Burrow-Warden",
+    "size": "small",
+    "type": "humanoid (whisken)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 16,
+    "acNote": "scale mail, shield",
+    "hp": 38,
+    "hpDice": "7d6+14",
+    "speedFt": 25,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 12,
+      "dex": 14,
+      "con": 14,
+      "int": 10,
+      "wis": 12,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "spear",
+        "name": "Spear",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "shortsword",
+        "name": "Shortsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two spear attacks."
+      },
+      {
+        "name": "Scurry",
+        "automated": false,
+        "summary": "Moves through the space of any creature larger than itself."
+      },
+      {
+        "name": "Brave Little Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being frightened."
+      },
+      {
+        "name": "Hold the Tunnel",
+        "automated": false,
+        "summary": "In a passage 5 ft wide or less, creatures larger than it cannot move past it."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:whisken-hedge-witch",
+    "name": "Whisken Hedge-Witch",
+    "size": "small",
+    "type": "humanoid (whisken)",
+    "cr": "2",
+    "xp": 450,
+    "ac": 12,
+    "acNote": "15 with barkskin",
+    "hp": 36,
+    "hpDice": "8d6+8",
+    "speedFt": 25,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 7,
+      "dex": 14,
+      "con": 12,
+      "int": 13,
+      "wis": 16,
+      "cha": 12
+    },
+    "profBonus": 2,
+    "saveProfs": ["wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "staff",
+        "name": "Hazel Staff",
+        "kind": "melee",
+        "ability": "wis",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 13,
+      "attackBonus": 5,
+      "casterLevel": 4,
+      "spells": [
+        "srd51:spell:shillelagh",
+        "srd51:spell:produce-flame",
+        "srd51:spell:entangle",
+        "srd51:spell:goodberry",
+        "srd51:spell:healing-word",
+        "original:spell:swarm-sting",
+        "srd51:spell:barkskin",
+        "srd51:spell:moonbeam"
+      ],
+      "slots": [0, 4, 3]
+    },
+    "traits": [
+      {
+        "name": "Scurry",
+        "automated": false,
+        "summary": "Moves through the space of any creature larger than itself."
+      },
+      {
+        "name": "Brave Little Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being frightened."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "4th-level caster (Wisdom, save DC 13, +5 to hit). Hedgerow magic: entangle, swarm sting and moonbeam."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:whisken-needle-duelist",
+    "name": "Whisken Needle-Duelist",
+    "size": "small",
+    "type": "humanoid (whisken)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 17,
+    "acNote": "studded leather, buckler",
+    "hp": 49,
+    "hpDice": "11d6+11",
+    "speedFt": 30,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 10,
+      "dex": 20,
+      "con": 13,
+      "int": 11,
+      "wis": 12,
+      "cha": 14
+    },
+    "profBonus": 2,
+    "saveProfs": ["dex"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "rapier",
+        "name": "Needle Rapier",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "dagger",
+        "name": "Main-Gauche",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two needle rapier attacks and one main-gauche attack."
+      },
+      {
+        "name": "Scurry",
+        "automated": false,
+        "summary": "Moves through the space of any creature larger than itself."
+      },
+      {
+        "name": "Brave Little Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being frightened."
+      },
+      {
+        "name": "Duck and Weave",
+        "automated": false,
+        "summary": "Larger creatures have disadvantage on opportunity attacks against it."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:whisken-dormouse-sage",
+    "name": "Whisken Dormouse Sage",
+    "size": "small",
+    "type": "humanoid (whisken)",
+    "cr": "5",
+    "xp": 1800,
+    "ac": 12,
+    "acNote": "15 with mage armor",
+    "hp": 63,
+    "hpDice": "14d6+14",
+    "speedFt": 25,
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 6,
+      "dex": 15,
+      "con": 12,
+      "int": 19,
+      "wis": 15,
+      "cha": 12
+    },
+    "profBonus": 3,
+    "saveProfs": ["int", "wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "int",
+      "saveDc": 15,
+      "attackBonus": 7,
+      "casterLevel": 9,
+      "spells": [
+        "srd51:spell:fire-bolt",
+        "srd51:spell:mage-hand",
+        "srd51:spell:sleep",
+        "srd51:spell:magic-missile",
+        "srd51:spell:shield",
+        "srd51:spell:mage-armor",
+        "srd51:spell:web",
+        "srd51:spell:misty-step",
+        "srd51:spell:fireball",
+        "original:spell:hourglass-curse",
+        "srd51:spell:ice-storm",
+        "srd51:spell:cone-of-cold"
+      ],
+      "slots": [0, 4, 3, 3, 3, 1]
+    },
+    "traits": [
+      {
+        "name": "Brave Little Heart",
+        "automated": false,
+        "summary": "Advantage on saves against being frightened."
+      },
+      {
+        "name": "Deep Sleep",
+        "automated": false,
+        "summary": "Sleeps only when it chooses to; magic cannot put it to sleep."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "9th-level caster (Intelligence, save DC 15, +7 to hit). Old and learned: sleep, web, fireball and cone of cold."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:bramblin-runner",
+    "name": "Bramblin Runner",
+    "size": "small",
+    "type": "humanoid (bramblin)",
+    "cr": "1/8",
+    "xp": 25,
+    "ac": 13,
+    "acNote": "leather armor",
+    "hp": 7,
+    "hpDice": "2d6",
+    "speedFt": 40,
+    "abilities": {
+      "str": 8,
+      "dex": 16,
+      "con": 10,
+      "int": 10,
+      "wis": 12,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "club",
+        "name": "Throwing Stick",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [20, 60],
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Quick Feet",
+        "automated": false,
+        "summary": "Dashes as a bonus action."
+      },
+      {
+        "name": "Long Ears",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on hearing."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:bramblin-briar-scout",
+    "name": "Bramblin Briar-Scout",
+    "size": "small",
+    "type": "humanoid (bramblin)",
+    "cr": "1/4",
+    "xp": 50,
+    "ac": 14,
+    "acNote": "leather armor",
+    "hp": 10,
+    "hpDice": "3d6",
+    "speedFt": 40,
+    "abilities": {
+      "str": 8,
+      "dex": 17,
+      "con": 11,
+      "int": 10,
+      "wis": 13,
+      "cha": 9
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "shortbow",
+        "name": "Shortbow",
+        "kind": "ranged",
+        "toHit": 5,
+        "rangeFt": [80, 320],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "shortsword",
+        "name": "Shortsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Nimble Escape",
+        "automated": false,
+        "summary": "Disengage or Hide as a bonus action."
+      },
+      {
+        "name": "Briar Hide",
+        "automated": false,
+        "summary": "Can hide in light undergrowth or brambles."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:bramblin-warren-guard",
+    "name": "Bramblin Warren-Guard",
+    "size": "small",
+    "type": "humanoid (bramblin)",
+    "cr": "1",
+    "xp": 200,
+    "ac": 16,
+    "acNote": "chain shirt, shield",
+    "hp": 38,
+    "hpDice": "7d6+14",
+    "speedFt": 40,
+    "abilities": {
+      "str": 12,
+      "dex": 15,
+      "con": 14,
+      "int": 10,
+      "wis": 13,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "spear",
+        "name": "Spear",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "javelin",
+        "name": "Javelin",
+        "kind": "ranged",
+        "ability": "str",
+        "toHit": 3,
+        "rangeFt": [30, 120],
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two spear attacks."
+      },
+      {
+        "name": "Lucky Foot",
+        "automated": false,
+        "summary": "Once per day, when it or an ally within 30 ft fails an attack, check or save, the roll is made again."
+      },
+      {
+        "name": "Thump Warning",
+        "automated": false,
+        "summary": "Stamps to warn the warren: allies within 60 ft cannot be surprised."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:bramblin-longleap-lancer",
+    "name": "Bramblin Longleap Lancer",
+    "size": "small",
+    "type": "humanoid (bramblin)",
+    "cr": "2",
+    "xp": 450,
+    "ac": 15,
+    "acNote": "studded leather",
+    "hp": 40,
+    "hpDice": "9d6+9",
+    "speedFt": 45,
+    "abilities": {
+      "str": 13,
+      "dex": 17,
+      "con": 13,
+      "int": 10,
+      "wis": 12,
+      "cha": 11
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 2,
+    "attacks": [
+      {
+        "id": "lance",
+        "name": "Light Lance",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 5,
+        "reachFt": 10,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "hind-kick",
+        "name": "Hind Kick",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d6",
+            "bonus": 1,
+            "type": "bludgeoning"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 12
+          },
+          "condition": "prone"
+        }
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "One lance attack and one hind kick."
+      },
+      {
+        "name": "Bounding Leap",
+        "automated": false,
+        "summary": "Leaps up to 30 ft over obstacles as part of its move."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:bramblin-thistle-druid",
+    "name": "Bramblin Thistle-Druid",
+    "size": "small",
+    "type": "humanoid (bramblin)",
+    "cr": "3",
+    "xp": 700,
+    "ac": 13,
+    "acNote": "hide armor",
+    "hp": 40,
+    "hpDice": "9d6+9",
+    "speedFt": 40,
+    "abilities": {
+      "str": 8,
+      "dex": 15,
+      "con": 13,
+      "int": 12,
+      "wis": 17,
+      "cha": 11
+    },
+    "profBonus": 2,
+    "saveProfs": ["wis"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "sickle",
+        "name": "Sickle",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "saveDc": 13,
+      "attackBonus": 5,
+      "casterLevel": 5,
+      "spells": [
+        "srd51:spell:produce-flame",
+        "srd51:spell:druidcraft",
+        "srd51:spell:entangle",
+        "srd51:spell:faerie-fire",
+        "srd51:spell:healing-word",
+        "original:spell:briar-grasp",
+        "srd51:spell:spike-growth",
+        "srd51:spell:pass-without-trace",
+        "srd51:spell:call-lightning",
+        "srd51:spell:plant-growth"
+      ],
+      "slots": [0, 4, 3, 2]
+    },
+    "traits": [
+      {
+        "name": "Lucky Foot",
+        "automated": false,
+        "summary": "Once per day, when it or an ally within 30 ft fails an attack, check or save, the roll is made again."
+      },
+      {
+        "name": "Spellcasting",
+        "automated": true,
+        "summary": "5th-level caster (Wisdom, save DC 13, +5 to hit). Briar-patch magic: entangle, spike growth and call lightning."
+      }
+    ]
+  },
+  {
+    "id": "original:monster:bramblin-hare-knight",
+    "name": "Bramblin Hare-Knight",
+    "size": "small",
+    "type": "humanoid (bramblin)",
+    "cr": "5",
+    "xp": 1800,
+    "ac": 18,
+    "acNote": "half plate, shield",
+    "hp": 77,
+    "hpDice": "14d6+28",
+    "speedFt": 45,
+    "abilities": {
+      "str": 16,
+      "dex": 18,
+      "con": 15,
+      "int": 11,
+      "wis": 14,
+      "cha": 15
+    },
+    "profBonus": 3,
+    "saveProfs": ["dex", "con"],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 3,
+    "attacks": [
+      {
+        "id": "longsword",
+        "name": "Longsword",
+        "kind": "melee",
+        "ability": "dex",
+        "toHit": 7,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "hind-kick",
+        "name": "Hind Kick",
+        "kind": "melee",
+        "toHit": 6,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "str",
+            "dc": 15
+          },
+          "condition": "prone"
+        }
+      }
+    ],
+    "traits": [
+      {
+        "name": "Multiattack",
+        "automated": true,
+        "summary": "Two longsword attacks and one hind kick."
+      },
+      {
+        "name": "Lucky Foot",
+        "automated": false,
+        "summary": "Once per day, when it or an ally within 30 ft fails an attack, check or save, the roll is made again."
+      },
+      {
+        "name": "Champion of the Warren",
+        "automated": false,
+        "summary": "Allies within 10 ft have advantage on saves against being frightened."
+      }
+    ]
+  }
+]

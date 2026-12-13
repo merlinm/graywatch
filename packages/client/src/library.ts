@@ -9,7 +9,7 @@
  * picture).
  */
 
-import { MONSTER_ART, MONSTERS, monsterInit, type MonsterDef, type MonsterInit } from '@graywatch/engine';
+import { FACTIONS, MONSTER_ART, MONSTERS, monsterInit, raceIntro, type FactionId, type MonsterDef, type MonsterInit } from '@graywatch/engine';
 
 export interface LibraryEntry {
   key: string;
@@ -24,7 +24,18 @@ export interface LibraryEntry {
   family: string;
   /** Challenge as a number, for sorting and bands (1/4 is 0.25). */
   crValue: number;
+  /** The side a beast-folk monster's race takes: the Hearth or the Fang. */
+  faction: FactionId | null;
 }
+
+/** A beast-folk monster's faction, from the race in its type: "humanoid (lupren)". */
+const factionOf = (m: MonsterDef): FactionId | null => {
+  const race = /\((\w+)\)$/.exec(m.type)?.[1];
+  return (race && raceIntro(`original:race:${race}`)?.faction) || null;
+};
+
+/** The family filter's value for one faction's monsters. */
+export const factionFamily = (f: FactionId) => `faction:${f}`;
 
 const crValue = (cr: string) => (cr.includes('/') ? Number(cr.split('/')[0]) / Number(cr.split('/')[1]) : Number(cr));
 
@@ -39,6 +50,7 @@ export const LIBRARY: readonly LibraryEntry[] = MONSTERS.map((m) => {
     def: m,
     family: m.type.split(/[\s(]/)[0]!.toLowerCase(),
     crValue: crValue(m.cr),
+    faction: factionOf(m),
   };
 }).sort((a, b) => a.name.localeCompare(b.name));
 
@@ -46,6 +58,9 @@ export const libraryEntry = (key: string) => LIBRARY.find((e) => e.key === key);
 
 /** The picture a monster is placed with in this campaign: the campaign's own, else the built-in one. */
 export const artFor = (e: LibraryEntry, monsterArt: Record<string, string> | undefined): string | null => monsterArt?.[e.key] ?? e.art;
+
+/** The factions, for the family filter: the beast-folk on each side. */
+export const FACTION_FAMILIES = (Object.keys(FACTIONS) as FactionId[]).map((f) => ({ value: factionFamily(f), label: `${FACTIONS[f].name} (beast-folk)` }));
 
 /** The families and sizes the library has, for filters. */
 export const FAMILIES: readonly string[] = [...new Set(LIBRARY.map((e) => e.family))].sort();
@@ -77,8 +92,8 @@ export function searchLibrary(query: Partial<LibraryQuery> | string): LibraryEnt
   const band = CR_BANDS.find((b) => b.id === f.cr) ?? CR_BANDS[0];
   const found = LIBRARY.filter(
     (e) =>
-      words.every((w) => e.name.toLowerCase().includes(w) || e.def.type.toLowerCase().includes(w)) &&
-      (!f.family || e.family === f.family) &&
+      words.every((w) => e.name.toLowerCase().includes(w) || e.def.type.toLowerCase().includes(w) || (!!e.faction && e.faction.includes(w))) &&
+      (!f.family || e.family === f.family || (!!e.faction && factionFamily(e.faction) === f.family)) &&
       (!f.size || e.def.size === f.size) &&
       band.test(e.crValue),
   );

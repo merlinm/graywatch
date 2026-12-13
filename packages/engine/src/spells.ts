@@ -1,6 +1,7 @@
 import originalSpellsJson from './content/original/spells.json';
 import spellsJson from './content/srd51/spells.json';
 import monsterActionsJson from './content/srd51/monster-actions.json';
+import originalMonsterActionsJson from './content/original/monster-actions.json';
 import { coveredCells, terrainAt, withinFt } from './grid';
 import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type EffectMods, type GridMap } from './types';
 
@@ -195,7 +196,9 @@ export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.step
 export const SPELLS: readonly SpellDef[] = SPELL_LIST.filter(playable);
 
 /** Monsters' own actions played like spells (breath weapons): on no class list, never in the spell library. */
-export const MONSTER_ACTIONS: readonly SpellDef[] = (monsterActionsJson as SpellEntry[]).filter(playable).map((a) => ({ ...a, monsterAction: true }));
+export const MONSTER_ACTIONS: readonly SpellDef[] = ([...monsterActionsJson, ...originalMonsterActionsJson] as SpellEntry[])
+  .filter(playable)
+  .map((a) => ({ ...a, monsterAction: true }));
 
 const sid = (id: string) => (id.includes(':') ? id : `srd51:spell:${id}`);
 /** A spell the engine plays, or undefined. */

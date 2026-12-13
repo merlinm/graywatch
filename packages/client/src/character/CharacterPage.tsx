@@ -14,6 +14,7 @@ import {
   ABILITIES,
   classIntro,
   raceIntro,
+  FACTIONS,
   deriveSheet,
   emptyBuild,
   levelChoicePrefix,
@@ -33,6 +34,7 @@ import {
   type Problem,
   type LevelHp,
 } from '@graywatch/engine';
+import { FactionTag } from '../LorePages';
 import { ClassCallout, SubclassCallout } from './ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
 import { Crumbs, Steady, SubTabs, TileGrid, Traits, type Crumb } from './EditorParts';
@@ -72,6 +74,12 @@ function withDefaults(b: CharacterBuild): CharacterBuild {
   }
   return n;
 }
+
+/** A beast-folk race's side, named on its tile. */
+const factionOf = (raceId: string) => {
+  const f = raceIntro(raceId)?.faction;
+  return f && FACTIONS[f].name;
+};
 
 export function CharacterPage({ me, characterId }: { me: Me; characterId: number }) {
   const [view, setView] = useState<CharacterView | null>(null);
@@ -218,7 +226,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                     note: raceIntro(r.id)?.tagline ?? `${r.speedFt} ft · ${r.size}`,
                     icon: <RaceEmblem raceId={r.id} size={56} />,
                     glow: raceGlow(r.id),
-                    tag: r.source === 'original' ? 'Graywatch original' : undefined,
+                    tag: factionOf(r.id) ?? (r.source === 'original' ? 'Graywatch original' : undefined),
                   }))}
                   value={build.race}
                   onPick={(id) =>
@@ -279,6 +287,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                           <div>
                             <b>{sub?.name ?? shown.name}</b>
                             <span className="muted"> {sub?.summary ?? intro?.tagline}</span>
+                            {intro?.faction && <FactionTag faction={intro.faction} note={intro.factionNote} />}
                           </div>
                         </div>
                         {intro && <p>{intro.intro}</p>}
