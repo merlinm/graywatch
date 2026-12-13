@@ -133,6 +133,8 @@ function steady(prev: SceneView | null, next: SceneView): SceneView {
 
 export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: number; sceneId: number }) {
   const [view, setView] = useState<SceneView | null>(null);
+  const viewRef = useRef<SceneView | null>(null);
+  viewRef.current = view;
   const [log, setLog] = useState<StoredEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   /* The character whose hit points are being changed by hand, if any. */
@@ -239,7 +241,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const submitting = useRef(0);
   const reload = useCallback(async () => {
     try {
-      const next = await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`);
+      /* The map this page holds: the server leaves it out when it is still the scene's. */
+      const held = viewRef.current?.map?.id;
+      let next = await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}${held ? `?map=${encodeURIComponent(held)}` : ''}`);
+      if (next.map === undefined) {
+        const have = viewRef.current?.map;
+        next = have && have.id === held ? { ...next, map: have } : await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`);
+      }
       setView((prev) => steady(prev, next));
       setShut(false);
     } catch (err) {

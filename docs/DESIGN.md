@@ -655,6 +655,13 @@ up to a global position: the table exactly as it was at that moment.
 
 ### The gateway
 
+Responses go gzipped when the browser takes it (a big map's scene is mostly
+long per-cell strings, which shrink to a few kB); connections stay open two
+minutes between requests; each API answer carries a `Server-Timing` header
+(time waiting on the database, and in all). A scene's page sends the id of
+the map it holds (`?map=<id>`) and the map is left out when it is still the
+scene's: a map id names one version for good.
+
 One Node process (`packages/server/src/gateway.ts`) serves the HTTP API, the
 WebSocket feed and the built client.
 

@@ -14,11 +14,13 @@
  * development sign-in (pick an account), enabled by GRAYWATCH_DEV_SIGNIN=1.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { createGzip, gzipSync } from 'node:zlib';
 import {
   ENGINE_VERSION,
   MAP_LIMITS,
@@ -292,9 +294,28 @@ async function sendMapPicture(
   res.end(img.bytes);
 }
 
+/*
+ * A request's timing, for its Server-Timing header (the browser's network
+ * panel shows it): time spent waiting on the database, and in all.
+ */
+const timing = new AsyncLocalStorage<{ t0: number; db: number }>();
+/* Responses whose browser takes gzip. */
+const gzipOk = new WeakSet<http.ServerResponse>();
+/* Smaller than this, a body goes as it is. */
+const GZIP_FROM = 1400;
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
+
 function send(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
-  res.end(JSON.stringify(body));
+  const json = JSON.stringify(body);
+  const t = timing.getStore();
+  const head: Record<string, string> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers };
+  if (t) head['server-timing'] = `db;dur=${t.db.toFixed(1)}, app;dur=${(performance.now() - t.t0).toFixed(1)}`;
+  if (gzipOk.has(res) && json.length >= GZIP_FROM) {
+    res.writeHead(status, { ...head, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
+    return res.end(gzipSync(json, { level: 4 }));
+  }
+  res.writeHead(status, head);
+  res.end(json);
 }
 
 /* A name for an account: 3 to 24 letters, digits, spaces and - _ . ', starting with a letter or digit. */
@@ -327,6 +348,20 @@ const TYPES: Record<string, string> = {
 
 export function createGateway(opts: GatewayOptions): Gateway {
   const { pool } = opts;
+  /* Time spent waiting on the database, for the request that asked. */
+  const query = pool.query.bind(pool) as (...a: unknown[]) => unknown;
+  pool.query = ((...a: unknown[]) => {
+    const t = timing.getStore();
+    const r = query(...a);
+    if (t && r instanceof Promise) {
+      const start = performance.now();
+      const done = () => {
+        t.db += performance.now() - start;
+      };
+      r.then(done, done);
+    }
+    return r;
+  }) as typeof pool.query;
   const staticRoot = opts.staticDir && existsSync(opts.staticDir) ? resolve(opts.staticDir) : null;
   const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`;
 
@@ -825,8 +860,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const view = read?.view;
       if (!view) throw new HttpError(404, 'not_found', 'no such scene');
       const gm = role === 'gm';
-      if (path.length === 3) return send(res, 200, { ...view, scene: gm ? view.scene : redactScene(view.scene), role });
       const url = new URL(req.url ?? '/', 'http://x');
+      /* The map the page already holds (?map=<id>): a map id names one version for good, so it needn't come again. */
+      if (path.length === 3) {
+        const kept = view.map !== null && url.searchParams.get('map') === view.scene.map.id;
+        return send(res, 200, { ...view, map: kept ? undefined : view.map, scene: gm ? view.scene : redactScene(view.scene), role });
+      }
       const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : Math.max(0, view.scene.version - 200);
       if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, 'invalid', 'after must be a whole number');
       const events = await readEvents(pool, { stream: 'scene', campaignId, sceneId }, after);
@@ -843,28 +882,45 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(staticRoot, 'index.html'); /* client-side routes */
     if (!existsSync(file)) return send(res, 404, { code: 'not_found' });
     const hashed = /\/assets\//.test(file);
+    const type = TYPES[extname(file)] ?? 'application/octet-stream';
+    const zip = gzipOk.has(res) && COMPRESSIBLE.test(type) && statSync(file).size >= GZIP_FROM;
     res.writeHead(200, {
-      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'content-type': type,
       'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+      ...(zip ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}),
     });
     if (req.method === 'HEAD') return res.end();
-    createReadStream(file).pipe(res);
+    if (zip)
+      createReadStream(file)
+        .pipe(createGzip({ level: 6 }))
+        .pipe(res);
+    else createReadStream(file).pipe(res);
   }
 
   const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://x');
+    if (/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) gzipOk.add(res);
     if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
     const path = url.pathname.slice(5).split('/').filter(Boolean);
-    api(req, res, path, url).catch((err: unknown) => {
-      if (err instanceof HttpError) return send(res, err.status, { ok: false, code: err.code, message: err.message });
-      const coded = err as { code?: string; message?: string };
-      if (coded.code === 'forbidden' || coded.code === 'not_found' || coded.code === 'invalid')
-        return send(res, coded.code === 'invalid' ? 400 : coded.code === 'forbidden' ? 403 : 404, { ok: false, code: coded.code, message: coded.message });
-      console.error(err);
-      send(res, 500, { ok: false, code: 'internal', message: 'something went wrong' });
-    });
+    timing
+      .run({ t0: performance.now(), db: 0 }, () => api(req, res, path, url))
+      .catch((err: unknown) => {
+        if (err instanceof HttpError) return send(res, err.status, { ok: false, code: err.code, message: err.message });
+        const coded = err as { code?: string; message?: string };
+        if (coded.code === 'forbidden' || coded.code === 'not_found' || coded.code === 'invalid')
+          return send(res, coded.code === 'invalid' ? 400 : coded.code === 'forbidden' ? 403 : 404, { ok: false, code: coded.code, message: coded.message });
+        console.error(err);
+        send(res, 500, { ok: false, code: 'internal', message: 'something went wrong' });
+      });
   };
   const server = opts.tls ? https.createServer({ cert: opts.tls.cert, key: opts.tls.key }, handle) : http.createServer(handle);
+  /*
+   * Browsers keep a connection open between requests; Node's default closes
+   * it after 5 idle seconds, so a move after a pause paid a new connection
+   * and TLS handshake (a few round trips). Two minutes covers a turn.
+   */
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
 
   /* ---------------- live events ---------------- */
 
