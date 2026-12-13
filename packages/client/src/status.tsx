@@ -150,8 +150,14 @@ export function ConcentrationBar({ items, onDrop }: { items: { who: string; entr
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setSure(e.key)} title="Stop concentrating: the spell ends for everyone it holds">
-              Drop
+            <button
+              type="button"
+              className="map-conc-x"
+              onClick={() => setSure(e.key)}
+              title="Stop concentrating: the spell ends for everyone it holds"
+              aria-label={`Drop concentration on ${e.label.replace(/^Concentrating on /, '')}`}
+            >
+              ✕
             </button>
           )}
         </div>

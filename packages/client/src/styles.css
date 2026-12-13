@@ -7589,6 +7589,13 @@ button.link.danger-link {
   font-size: 13px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
+.map-conc-row button.map-conc-x {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  line-height: 1;
+  font-size: 13px;
+}
 .map-conc-row small {
   color: #d8c08a;
 }
