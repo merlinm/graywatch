@@ -323,8 +323,15 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
       <header className="cs-banner">
         <nav className="cs-nav" aria-label="Character">
           <a href={`#/character/${characterId}`}>Edit & level up</a>
-          {view.campaign && <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>}
-          {scene && <a href={`#/scene/${scene[0]}/${scene[1]}`}>To the table</a>}
+          {/* The campaign and its table in one: to the table when the character is on a map, else to the campaign's page. */}
+          {view.campaign &&
+            (scene ? (
+              <a href={`#/scene/${scene[0]}/${scene[1]}`} title={`To the table in ${view.campaign.name}`}>
+                {view.campaign.name} – to the table
+              </a>
+            ) : (
+              <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>
+            ))}
           {note && <span className="cs-note">{note}</span>}
         </nav>
         <div className="cs-identity">
