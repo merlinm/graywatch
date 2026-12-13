@@ -3,7 +3,23 @@
   "levels": "1 to 3",
   "summary": "Autumn in the Lantern Vale. The village of Millrace's tithe to the Winter Queen has been robbed on the river road, and her collector wants it again, doubled, by the new moon. A short first campaign that introduces the setting and the game.",
   "scenes": [
-    { "name": "Millrace", "library": "crossroads-village" },
+    {
+      "name": "Millrace",
+      "library": "crossroads-village",
+      "encounters": [
+        {
+          "name": "The night raid on the common house",
+          "monsters": [
+            { "monster": "thug", "name": "Lisk's hired man", "x": 190, "y": 142 },
+            { "monster": "original:monster:reynar-cutpurse", "name": "Reynar lad", "x": 244, "y": 116 },
+            { "monster": "original:monster:reynar-cutpurse", "name": "Reynar lad", "x": 244, "y": 130 },
+            { "monster": "bandit", "name": "Hired hand", "x": 198, "y": 144, "from": 4 },
+            { "monster": "thug", "name": "Lisk's hired man", "x": 182, "y": 142, "from": 6 },
+            { "monster": "original:monster:reynar-cutpurse", "name": "Reynar lad", "x": 256, "y": 112, "from": 6 }
+          ]
+        }
+      ]
+    },
     {
       "name": "The willow ford",
       "library": "river-bridge",
@@ -15,6 +31,31 @@
             { "monster": "wolf", "x": 68, "y": 78 },
             { "monster": "wolf", "x": 60, "y": 84, "from": 4 },
             { "monster": "wolf", "x": 46, "y": 70, "from": 6 }
+          ]
+        },
+        {
+          "name": "Coyle's watchers",
+          "monsters": [
+            { "monster": "scout", "name": "Teague Marl", "x": 30, "y": 125 },
+            { "monster": "bandit", "name": "Hired hand", "x": 70, "y": 135 },
+            { "monster": "bandit", "name": "Hired hand", "x": 60, "y": 165, "from": 4 },
+            { "monster": "bandit", "name": "Hired hand", "x": 85, "y": 118, "from": 6 },
+            { "monster": "mastiff", "x": 40, "y": 140, "from": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bracken's Field",
+      "library": "roadside-inn",
+      "encounters": [
+        {
+          "name": "Spiders in the byre",
+          "monsters": [
+            { "monster": "giant-wolf-spider", "x": 132, "y": 16 },
+            { "monster": "giant-wolf-spider", "x": 124, "y": 28 },
+            { "monster": "giant-wolf-spider", "x": 138, "y": 28, "from": 4 },
+            { "monster": "giant-wolf-spider", "x": 116, "y": 28, "from": 6 }
           ]
         }
       ]
@@ -50,6 +91,22 @@
             { "monster": "thug", "name": "Hired thug", "x": 68, "y": 80, "from": 6 },
             { "monster": "bandit", "name": "Hired hand", "x": 74, "y": 74, "from": 6 },
             { "monster": "bandit", "name": "Hired hand", "x": 74, "y": 86, "from": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The Foxhole",
+      "library": "bandit-hideout",
+      "encounters": [
+        {
+          "name": "Coyle's crew at the Foxhole",
+          "monsters": [
+            { "monster": "bandit", "name": "Coyle's man", "x": 42, "y": 56 },
+            { "monster": "bandit", "name": "Coyle's man", "x": 56, "y": 56 },
+            { "monster": "wolf", "name": "Chained wolf", "x": 38, "y": 48 },
+            { "monster": "bandit", "name": "Lookout", "x": 60, "y": 84, "from": 4 },
+            { "monster": "thug", "name": "Brannock", "x": 62, "y": 54, "from": 6 }
           ]
         }
       ]

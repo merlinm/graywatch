@@ -151,3 +151,13 @@ Late winter. The Watch has sent no word for a month; its beacon, the High Light,
 **Ending.** The Watch held, the High Light burning, children saved, and the players holding the Warden's order: proof that the leader of
 the free peoples has sold them. From the beacon tower, far up the pass in the dusk, the towers of Vael Karoth, and on one of them, for
 a moment, a crowned figure who does not move, and whose breath does not show in the cold.
+
+## Added when The Tithe Cart was rebalanced (more fights, puzzles and exploration)
+
+- **Teague Marl**, a downriver brackan tracker in Sim Coyle's pay (Scout); **Brannock**, Coyle's dog-man (Thug).
+- **The Foxhole**: an old poachers' cave at the Greenway's edge where Coyle's crew lay up; it holds iron wolf collars from over the pass.
+- **Bracken's Field**: Nell's abandoned farm, her baby's small cairn under an ash, the count chalked on the doorpost, a Greenway cache under the hearth.
+- **Greenway trail-signs**, knife-cut: a crow's-foot arrow (this way), a ring (snare), an upside-down mark (a lie).
+- It rained the afternoon of the robbery. Lisk had a **water gate** at the end of the old sluice under the mill; Coyle carried its key.
+- **Wendel's old oak barrel** in the mill store bears the crown-and-acorn mark (*"I came in that, my old dad said"*): a light clue to the Barrow line.
+- Lisk's strongbox opens to **8 0 1 2 0** (the doubled tithe: eighty sacks, a hundred and twenty crowns).

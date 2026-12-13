@@ -87,14 +87,27 @@ players should love Millrace before it fails them.
 
 ## Chapter summaries
 
-1. **Millrace** (level 1). Vorne reads the terms and sets the doubled tithe. The players question the village, find the burnt cart at the
-   willow ford with wolves at the dead pony, and follow the trail into the Greenway.
-2. **The Greenway** (level 1, then 2). Snares, lookouts, and Nell's camp in an old drovers' sheepfold. Nell shows them the chest of stones
-   and the note that told her where to wait. Fight or talk; talk is better. That night Coyle's men attack, and the players can stand with
-   the outlaws.
-3. **The Mill Cellar** (level 2, then 3). The sheaf mark, the cloves and the stones lead home to Lisk. Rats, an old trap at the wheel-pit,
-   Lisk's men and Lisk; then the coin, the coded letter and the marked roll. Vorne returns on the new moon and the players choose. Next
-   morning, Wren is gone.
+1. **Millrace** (level 1). Vorne reads the terms and sets the doubled tithe. The players question the village, drive the wolves off the dead
+   pony at the willow ford, read from the ash and the rain that the cart was burned later by someone from Millrace, and run into Coyle's
+   watchers hunting the same trail.
+2. **The Greenway** (level 1, then 2). Bracken's Field, Nell's empty farm, with spiders in the byre and a child's slate that teaches the
+   outlaws' trail-marks; snares and lookouts; Nell's camp in an old drovers' sheepfold. Nell shows them the chest of stones and the note.
+   Fight or talk; talk is better. Before dawn Coyle's men attack, and the players stand with the outlaws; at dawn they clear the Foxhole,
+   Coyle's lair, and find a key to the mill's water gate.
+3. **The Mill Cellar** (level 2, then 3). Lisk's men try to take back the evidence from the common house by night. Then the cellar: rats, an
+   old trap, Lisk's men and Lisk; the tally lock on his strongbox; the coin, the coded letter and the marked roll. Vorne returns on the new
+   moon and the players choose. Next morning, Wren is gone.
+
+## Pacing
+
+Each session is about four hours. Aim for roughly six parts in ten fighting, two exploring, one solving puzzles and one talking. Keep the
+read-aloud short and the talking scenes brisk; the hidden truth in these guides is for you, not for the table.
+
+- **Fights (ten):** wolves at the ford; Coyle's watchers; spiders in the byre; Nell's people (optional, only if it comes to blows); the
+  night attack on the camp; the Foxhole; the night raid on the common house; the rats; Lisk's men; Master Lisk. The hen-house thieves in
+  chapter 1 are a talk dressed as a fight.
+- **Puzzles (four):** reading the ford; the trail-marks; the tally lock; the coded letter.
+- **Places to explore (five):** the willow ford; Bracken's Field; the Foxhole; the approach to the camp; the mill cellar.
 
 ## The ending choice
 
@@ -131,16 +144,17 @@ Plant them lightly, never point at them, and note which ones the players noticed
 ## Running for three or six, and for new players
 
 Every encounter gives numbers for three and for six characters; for four or five, use the middle line. With **three**, give the party a
-friend (Pip in the Greenway, Hettie in the cellar), let an outlaw drag a downed character clear, lean on talk and stealth, and allow a short
-rest before Lisk. With **six**, split the spotlight: run chapter 1's interviews in parallel, give chapter 2's attack a second front the
-party must split to hold, and use the cellar's tight spaces so not everyone reaches Lisk at once.
+friend (Pip in the Greenway, Kit at the Foxhole, Hettie in the cellar), let an outlaw drag a downed character clear, lean on talk and
+stealth, and allow a short rest before Lisk. With **six**, split the spotlight: run chapter 1's interviews in parallel, give chapter 2's
+attack a second front the party must split to hold, and use the cellar's tight spaces so not everyone reaches Lisk at once.
 
 The campaign teaches the game a piece at a time. Name each lesson the first time it comes up, then step back.
 
 - **Chapter 1**: ability checks and skills (tracking, questioning, noticing), advantage and disadvantage, and social play with Insight and
-  Persuasion. The wolves at the ford are a gentle first fight: initiative, attacks, hit points, and enemies who run.
-- **Chapter 2**: combat proper (movement, cover behind drystone walls, ranged and melee, morale, protecting the helpless), a short rest, and
-  the lesson that a fight can be talked away.
+  Persuasion. The wolves at the ford are a gentle first fight: initiative, attacks, hit points, and enemies who run. Coyle's watchers add
+  an archer who keeps his distance.
+- **Chapter 2**: combat proper (movement, cover behind drystone walls, ranged and melee, morale, protecting the helpless), hidden
+  enemies and poison, a long rest and a short rest, surprise, and the lesson that a fight can be talked away.
 - **Chapter 3**: light and darkness (dim light, darkvision, who holds the lantern), fog of war, finding and disarming traps, and a boss who
   talks, bargains and runs.
 
