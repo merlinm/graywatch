@@ -17,6 +17,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { MAP_LIMITS, MONSTERS, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
 import type pg from 'pg';
@@ -64,10 +65,14 @@ export interface GatewayOptions {
   secureCookies?: boolean;
   /** Google sign-in, if set up. */
   google?: GoogleOptions | null;
+  /** Serve HTTPS with this certificate (PEM) rather than plain HTTP, for running without a reverse proxy. */
+  tls?: { cert: Buffer; key: Buffer } | null;
 }
 
 export interface Gateway {
-  server: http.Server;
+  server: http.Server | https.Server;
+  /** A renewed certificate, taken up without a restart (HTTPS only). */
+  setTls(tls: { cert: Buffer; key: Buffer }): void;
   close(): Promise<void>;
 }
 
@@ -495,7 +500,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     createReadStream(file).pipe(res);
   }
 
-  const server = http.createServer((req, res) => {
+  const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://x');
     if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
     const path = url.pathname.slice(5).split('/').filter(Boolean);
@@ -507,7 +512,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
       console.error(err);
       send(res, 500, { ok: false, code: 'internal', message: 'something went wrong' });
     });
-  });
+  };
+  const server = opts.tls ? https.createServer({ cert: opts.tls.cert, key: opts.tls.key }, handle) : http.createServer(handle);
 
   /* ---------------- live events ---------------- */
 
@@ -668,6 +674,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
 
   return {
     server,
+    setTls(tls) {
+      if (server instanceof https.Server) server.setSecureContext({ cert: tls.cert, key: tls.key });
+    },
     async close() {
       closed = true;
       clearInterval(heartbeat);

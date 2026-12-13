@@ -17,10 +17,13 @@ docker compose -f deploy/compose.yml "${profile[@]}" up -d --build --remove-orph
 docker image prune -f >/dev/null
 
 # Wait for it to answer (it applies any new database migrations as it starts).
-port=$(grep -E '^GRAYWATCH_PORT=' deploy/.env | cut -d= -f2)
+listen=$(grep -E '^GRAYWATCH_LISTEN=' deploy/.env | cut -d= -f2)
+port=${listen##*:}
 port=${port:-8090}
+scheme=http
+if grep -qE '^GRAYWATCH_TLS_CERT=.+' deploy/.env; then scheme=https; fi
 for _ in $(seq 1 60); do
-  if curl -fs "http://127.0.0.1:${port}/api/health" >/dev/null; then
+  if curl -fsk "${scheme}://127.0.0.1:${port}/api/health" >/dev/null; then
     echo "Graywatch is up ($(git rev-parse --short HEAD))"
     exit 0
   fi

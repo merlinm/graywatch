@@ -127,6 +127,24 @@ same three things are needed there: proxy the hostname to
 `127.0.0.1:8090`, pass WebSocket upgrades on `/ws`, and allow request
 bodies up to 25 MB.
 
+## Without a reverse proxy: HTTPS on a port of its own
+
+When ports 80 and 443 belong to another site and you would rather not put a
+reverse proxy in front of it, Graywatch can serve HTTPS itself on another
+port, e.g. `https://play.your-domain:8443`:
+
+1. Get a certificate for the name with certbot, the way the other site's was
+   (its renewal file, `/etc/letsencrypt/renewal/*.conf`, shows the method).
+2. Hand it to Graywatch, now and on every renewal:
+   ```bash
+   sudo ln -s "$PWD/deploy/certbot-hook.sh" /etc/letsencrypt/renewal-hooks/deploy/graywatch.sh
+   sudo RENEWED_LINEAGE=/etc/letsencrypt/live/play.your-domain deploy/certbot-hook.sh
+   ```
+3. In `deploy/.env`: `GRAYWATCH_LISTEN=0.0.0.0:8443`, the two
+   `GRAYWATCH_TLS_*` lines, and the port in `GRAYWATCH_PUBLIC_URL` (and so in
+   the Google client's redirect URI).
+4. A VPC firewall rule letting TCP 8443 in to the VM.
+
 ## Updating
 
 ```bash

@@ -25,7 +25,11 @@ services:
       GRAYWATCH_SECURE: '1'
       GRAYWATCH_DEV_SIGNIN: '0'
       GRAYWATCH_SEED: '0'
+    # 127.0.0.1:8090 behind a reverse proxy; 0.0.0.0:8443 when Graywatch serves HTTPS itself.
     ports:
-      - '127.0.0.1:${GRAYWATCH_PORT:-8090}:8080'
+      - '${GRAYWATCH_LISTEN:-127.0.0.1:8090}:8080'
+    # Its certificate, when it serves HTTPS: copied here by certbot-hook.sh.
+    volumes:
+      - ./certs:/certs:ro
     mem_limit: 512m
     restart: unless-stopped

@@ -12,8 +12,11 @@
  *   GOOGLE_CLIENT_ID       Google sign-in: the OAuth client (both, or neither)
  *   GOOGLE_CLIENT_SECRET
  *   GRAYWATCH_ALLOWED_EMAILS  who may sign in with Google: emails or @domains; unset, anyone
+ *   GRAYWATCH_TLS_CERT     serve HTTPS: the certificate chain (PEM file), and
+ *   GRAYWATCH_TLS_KEY      its private key; a renewed one is taken up within the hour
  */
 
+import { readFileSync, watchFile } from 'node:fs';
 import pg from 'pg';
 import { createGateway } from './gateway';
 import { parseAllow, type GoogleOptions } from './google';
@@ -61,9 +64,36 @@ if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
   console.log(`Google sign-in is on${allow.length ? ` for ${allow.length} allowed address(es)` : ' for anyone with a Google account'}`);
 } else if (!devSignIn) console.warn('no sign-in is set up: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
 
-const gateway = createGateway({ pool, devSignIn, google, staticDir: env.GRAYWATCH_STATIC_DIR ?? null, secureCookies: env.GRAYWATCH_SECURE === '1' });
+const certFile = env.GRAYWATCH_TLS_CERT;
+const keyFile = env.GRAYWATCH_TLS_KEY;
+if (!!certFile !== !!keyFile) {
+  console.error('HTTPS needs both GRAYWATCH_TLS_CERT and GRAYWATCH_TLS_KEY');
+  process.exit(1);
+}
+const readTls = () => ({ cert: readFileSync(certFile!), key: readFileSync(keyFile!) });
+const tls = certFile ? readTls() : null;
+
+const gateway = createGateway({
+  pool,
+  devSignIn,
+  google,
+  tls,
+  staticDir: env.GRAYWATCH_STATIC_DIR ?? null,
+  secureCookies: env.GRAYWATCH_SECURE === '1' || !!tls,
+});
+if (tls) {
+  /* Certificates are renewed every couple of months: look for a new one hourly. */
+  watchFile(certFile!, { interval: 3_600_000 }, () => {
+    try {
+      gateway.setTls(readTls());
+      console.log('took up the renewed certificate');
+    } catch (err) {
+      console.error(`could not read the renewed certificate: ${(err as Error).message}`);
+    }
+  });
+}
 const port = Number(env.PORT ?? 8080);
-gateway.server.listen(port, () => console.log(`graywatch listening on :${port}`));
+gateway.server.listen(port, () => console.log(`graywatch listening on :${port}${tls ? ' (HTTPS)' : ''}`));
 
 const stop = async () => {
   await gateway.close();

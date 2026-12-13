@@ -3,3 +3,4 @@ dist/
 .pgdata/
 *.log
 deploy/.env
+deploy/certs/
