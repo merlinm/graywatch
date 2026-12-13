@@ -437,6 +437,58 @@ button.icon[aria-pressed='true'] {
     opacity 0.25s,
     transform 0.25s;
 }
+/* Movement left this turn: a leather tab with footprints, the feet left, and a bar that empties as the creature moves. */
+.turn-stride {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px 0 6px;
+  border-radius: 14px;
+  border: 2px solid #c79a5a;
+  background: linear-gradient(180deg, #8a5a2e, #5a3518 70%, #3a220f);
+  color: #fff3dc;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+  transition: filter 0.25s;
+}
+.turn-stride svg {
+  width: 17px;
+  height: 17px;
+  fill: #f1d29a;
+}
+.turn-stride-ft b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.turn-stride-ft small {
+  font-size: 10px;
+  opacity: 0.8;
+}
+.turn-stride-bar {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.turn-stride-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f5d77a, #e8b923);
+  transition: width 0.3s;
+}
+.turn-stride.spent {
+  border-color: #5c564e;
+  background: linear-gradient(180deg, #5a544c, #3d3832 70%, #24201c);
+  color: #a39b8f;
+}
+.turn-stride.spent svg {
+  fill: #8d867c;
+}
 .turn-pip.bonus {
   border-color: #a9d98a;
   background: radial-gradient(circle at 35% 30%, #a8dd86, #4f8f34 70%, #24461a);

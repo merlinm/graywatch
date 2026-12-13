@@ -21,6 +21,7 @@ import {
   boardOf,
   distanceFt,
   findPath,
+  effectiveSpeed,
   movementBudget,
   numbered,
   defaultSlot,
@@ -1633,19 +1634,31 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 }
 
 /* What the creature whose turn it is has left: gems that dim and tick off as the action, bonus action and reaction are spent. */
-function TurnPips({
-  c,
-}: {
-  c: { name: string; turn: { actionUsed: boolean; bonusUsed: boolean; reactionUsed: boolean; hasteUsed?: boolean }; hasted?: boolean };
-}) {
+function TurnPips({ c }: { c: Creature }) {
   const pips: { key: string; glyph: string; label: string; spent: boolean }[] = [
     { key: 'action', glyph: '⚔', label: 'Action', spent: c.turn.actionUsed },
     { key: 'bonus', glyph: '✦', label: 'Bonus action', spent: c.turn.bonusUsed },
     { key: 'reaction', glyph: '⛨', label: 'Reaction', spent: c.turn.reactionUsed },
   ];
   if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
+  /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
+  const left = movementBudget(c);
+  const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0));
+  const stride = `Movement: ${left} of ${whole} ft left${c.turn.dashed || c.turn.hasteDashed ? ' (dashed)' : ''}`;
   return (
     <span className="turn-pips" aria-label={`${c.name}: what is left this turn`}>
+      <span className={`turn-stride ${left ? '' : 'spent'}`} title={stride} aria-label={stride}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7.5 3c1.6 0 2.5 1.7 2.5 4s-.6 4.5-2.5 4.5S5 9.3 5 7s.9-4 2.5-4zM5.6 12.6h3.8l-.3 2.2a1.6 1.6 0 0 1-3.2 0zM16.5 8c1.6 0 2.5 1.7 2.5 4s-.6 4.5-2.5 4.5S14 14.3 14 12s.9-4 2.5-4zM14.6 17.6h3.8l-.3 2.2a1.6 1.6 0 0 1-3.2 0z" />
+        </svg>
+        <span className="turn-stride-ft">
+          <b>{left}</b>
+          <small> ft</small>
+        </span>
+        <span className="turn-stride-bar" aria-hidden="true">
+          <span style={{ width: `${whole ? Math.min(100, (100 * left) / whole) : 0}%` }} />
+        </span>
+      </span>
       {pips.map((p) => (
         <span
           key={p.key}
