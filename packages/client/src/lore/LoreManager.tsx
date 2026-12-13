@@ -7,9 +7,10 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { api, lorePictureUrl, session, type CampaignPackageInfo, type CampaignView, type LoreEntry, type Me } from '../api';
+import { api, lorePictureUrl, type CampaignPackageInfo, type CampaignView, type LoreEntry, type Me } from '../api';
 import { upload } from '../art';
 import { LoreViewer, type LoreRef } from './LoreViewer';
+import { installPackage } from './packages';
 import { loreTitle, useLore } from './useLore';
 
 const TEXT = /\.(md|markdown|txt)$/i;
@@ -77,19 +78,15 @@ export function LoreManager({ me, view, reload }: { me: Me; view: CampaignView; 
   /* A built-in campaign: its lore, then a scene for each of its maps the campaign does not have yet. */
   const addPackage = (p: CampaignPackageInfo) =>
     run(async () => {
-      const r = await api<{ lore: number; scenes: { name: string; library: string }[] }>('POST', `/campaigns/${campaignId}/packages/${p.id}`);
-      const have = new Set(view.scenes.map((s) => s.name));
-      const skipped: string[] = [];
-      let opened = 0;
-      for (const s of r.scenes) {
-        if (have.has(s.name)) continue;
-        const res = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: s.name, library: s.library } as never);
-        if (res.ok) opened++;
-        else skipped.push(s.name);
-      }
+      const r = await installPackage(
+        me.accountId,
+        campaignId,
+        p.id,
+        view.scenes.map((s) => s.name),
+      );
       await reload();
       setNote(
-        `Added ${p.title}: ${r.lore} pieces of lore, ${opened} new map${opened === 1 ? '' : 's'}${skipped.length ? `; not opened: ${skipped.join(', ')}` : ''}.`,
+        `Added ${p.title}: ${r.lore} pieces of lore, ${r.opened} new map${r.opened === 1 ? '' : 's'}${r.skipped.length ? `; not opened: ${r.skipped.join(', ')}` : ''}.`,
       );
     });
 

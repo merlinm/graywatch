@@ -4,9 +4,10 @@
  * campaign and run it as GM.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
-import { api, session, type Me } from '../api';
+import { api, session, type CampaignPackageInfo, type Me } from '../api';
+import { installPackage } from '../lore/packages';
 import { readBackup, restoreCharacter } from './restore';
 
 export const nameOf = (id: string | null | undefined) =>
@@ -17,6 +18,18 @@ export function Home({ me }: { me: Me }) {
   const [error, setError] = useState<string | null>(null);
   const [campaignName, setCampaignName] = useState('');
   const [making, setMaking] = useState(false);
+  /* The built-in campaigns one can start from; '' starts a blank one. */
+  const [packs, setPacks] = useState<CampaignPackageInfo[]>([]);
+  const [from, setFrom] = useState('');
+  const pack = packs.find((p) => p.id === from);
+
+  useEffect(() => {
+    if (making && !packs.length)
+      api<{ packages: CampaignPackageInfo[] }>('GET', '/packages').then(
+        (r) => setPacks(r.packages),
+        () => {},
+      );
+  }, [making, packs.length]);
 
   const newCharacter = async () => {
     setBusy(true);
@@ -57,7 +70,8 @@ export function Home({ me }: { me: Me }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: campaignName });
+      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: campaignName.trim() || pack?.title });
+      if (pack) await installPackage(me.accountId, r.campaignId, pack.id);
       location.hash = `#/campaign/${r.campaignId}`;
     } catch (err) {
       setError((err as Error).message);
@@ -126,14 +140,27 @@ export function Home({ me }: { me: Me }) {
               }}
             >
               <label>
-                Campaign name <input autoFocus value={campaignName} maxLength={80} onChange={(e) => setCampaignName(e.target.value)} />
+                Start from{' '}
+                <select value={from} onChange={(e) => setFrom(e.target.value)}>
+                  <option value="">A blank campaign</option>
+                  {packs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} (levels {p.levels})
+                    </option>
+                  ))}
+                </select>
               </label>
-              <button className="primary" disabled={busy || !campaignName.trim()}>
-                Create
+              <label>
+                Campaign name{' '}
+                <input autoFocus value={campaignName} maxLength={80} placeholder={pack?.title} onChange={(e) => setCampaignName(e.target.value)} />
+              </label>
+              <button className="primary" disabled={busy || !(campaignName.trim() || pack)}>
+                {busy && pack ? 'Setting up…' : 'Create'}
               </button>
               <button type="button" className="link" onClick={() => setMaking(false)}>
                 cancel
               </button>
+              {pack && <p className="small">{pack.summary} Its handouts, GM guides and maps come with it; you reveal the handouts in play.</p>}
               <p className="muted">You will be its GM. Invite players from the campaign page.</p>
             </form>
           )}
