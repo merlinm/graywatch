@@ -66,6 +66,8 @@ import {
   tokenImage,
   type Crop,
   type Image,
+  keptThumb,
+  thumbOf,
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, MAP_LIBRARY } from './mapLibrary';
@@ -80,7 +82,7 @@ import {
   setStoredMapPicture,
   storedMap,
   storedMapFile,
-  storedMapPicture,
+  mapPictureRead,
   storedMaps,
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
@@ -232,6 +234,59 @@ function sendImage(res: http.ServerResponse, img: Image | null, changes?: http.I
     res.writeHead(304, headers);
     return res.end();
   }
+  res.writeHead(200, { 'content-type': img.mime, ...headers });
+  res.end(img.bytes);
+}
+
+/** The sha256 a request already holds, from If-None-Match (a thumbnail's marked .t). */
+function heldSha(req: http.IncomingMessage): string | null {
+  const m = /^(?:W\/)?"([0-9a-f]{64})(\.t)?"$/.exec(req.headers['if-none-match'] ?? '');
+  return m ? m[1]! : null;
+}
+
+/** The sha256 last seen for each map picture, so a kept thumbnail can be named as known. */
+const lastSha = new Map<string, string>();
+
+/*
+ * A map's picture, or with ?thumb its thumbnail, in one query. The browser
+ * asks again each time (the picture can be replaced); when its copy is
+ * current, or the server keeps the thumbnail, no picture bytes are read.
+ */
+async function sendMapPicture(
+  pool: pg.Pool,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  viewer: number,
+  campaignId: number | null,
+  owner: number,
+  mapId: number,
+) {
+  const thumb = url.searchParams.has('thumb');
+  const key = `${owner}.${mapId}`;
+  const known: string[] = [];
+  const held = heldSha(req);
+  if (held) known.push(held);
+  const last = thumb ? lastSha.get(key) : undefined;
+  if (last && keptThumb(last)) known.push(last);
+  let r = await mapPictureRead(pool, viewer, campaignId, owner, mapId, known);
+  if (!r) throw new HttpError(404, 'not_found', 'no such picture');
+  lastSha.set(key, r.sha256);
+  if (lastSha.size > 4096) lastSha.delete(lastSha.keys().next().value!);
+  const etag = `"${r.sha256}${thumb ? '.t' : ''}"`;
+  const headers = { 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff', etag };
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  let img: Image | null = r.bytes ? { mime: r.mime, bytes: r.bytes, sha256: r.sha256 } : thumb ? keptThumb(r.sha256) : null;
+  if (!img) {
+    /* Named as known but not to hand after all (a thumbnail let go meanwhile): read it whole. */
+    r = await mapPictureRead(pool, viewer, campaignId, owner, mapId, []);
+    if (!r?.bytes) throw new HttpError(404, 'not_found', 'no such picture');
+    img = { mime: r.mime, bytes: r.bytes, sha256: r.sha256 };
+  }
+  if (thumb) img = await thumbOf(img);
   res.writeHead(200, { 'content-type': img.mime, ...headers });
   res.end(img.bytes);
 }
@@ -435,7 +490,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (!m) throw new HttpError(404, 'not_found', 'no such map');
         return send(res, 200, m);
       }
-      if (method === 'GET' && path[3] === 'picture' && path.length === 4) return sendImage(res, await storedMapPicture(pool, accountId, owner, mapId), req);
+      if (method === 'GET' && path[3] === 'picture' && path.length === 4) return sendMapPicture(pool, req, res, url, accountId, null, owner, mapId);
       if (method === 'GET' && path[3] === 'file' && path.length === 4) {
         const file = await storedMapFile(pool, accountId, owner, mapId);
         if (!file) throw new HttpError(404, 'not_found', 'no such map');
@@ -636,7 +691,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       /* Campaign pictures: any member sees them; the GM uploads them. They go with the campaign. */
       if (path[2] === 'assets') {
         const role = await requireMember(accountId, campaignId);
-        if (method === 'GET' && path.length === 4) return sendImage(res, await campaignAsset(pool, campaignId, posInt(path[3], 'asset')));
+        if (method === 'GET' && path.length === 4) {
+          const img = await campaignAsset(pool, campaignId, posInt(path[3], 'asset'));
+          return sendImage(res, img && url.searchParams.has('thumb') ? await thumbOf(img) : img);
+        }
         /* POST .../assets: a token picture (256 px square); POST .../assets/map: a map picture (its own shape). */
         if (method === 'POST' && (path.length === 3 || (path.length === 4 && path[3] === 'map'))) {
           if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds pictures');
@@ -650,7 +708,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       /* The picture of a library map a scene here is on (scene art m<account>.<map>): any member sees it. */
       if (method === 'GET' && path.length === 5 && path[2] === 'map-pictures') {
         await requireMember(accountId, campaignId);
-        return sendImage(res, await scenePicture(pool, campaignId, posInt(path[3], 'map owner'), posInt(path[4], 'map')), req);
+        return sendMapPicture(pool, req, res, url, accountId, campaignId, posInt(path[3], 'map owner'), posInt(path[4], 'map'));
       }
       /* The campaign's own picture for a library monster (the GM's), or back to the built-in one with art null. */
       if (method === 'PUT' && path.length === 3 && path[2] === 'monster-art') {

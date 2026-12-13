@@ -198,7 +198,15 @@ describe('map intake and map files', () => {
     expect(cellar).toMatchObject({ widthFt: 40, heightFt: 20, shared: false, mine: true });
     expect(cellar.picture).toBe('own');
     const base = `/api/maps/${cellar.accountId}/${cellar.mapId}`;
-    expect((await gm.raw('GET', `${base}/picture`)).status).toBe(200);
+    const full = await gm.raw('GET', `${base}/picture`);
+    expect(full.status).toBe(200);
+    /* A thumbnail for the map pickers: small, its own etag, and "not modified" once held. */
+    const thumb = await gm.raw('GET', `${base}/picture?thumb`);
+    expect(thumb.status).toBe(200);
+    expect(thumb.headers.get('etag')).toBe(full.headers.get('etag')!.replace(/"$/, '.t"'));
+    expect((await sharp(Buffer.from(await thumb.arrayBuffer())).metadata()).width).toBe(320);
+    expect((await gm.raw('GET', `${base}/picture?thumb`, undefined, undefined, { 'if-none-match': thumb.headers.get('etag')! })).status).toBe(304);
+    expect((await gm.raw('GET', `${base}/picture`, undefined, undefined, { 'if-none-match': full.headers.get('etag')! })).status).toBe(304);
 
     /* The owner draws a wall across, paints low ground, places a light, and shares it. */
     const got = (await gm.call('GET', base)).body;
@@ -216,6 +224,7 @@ describe('map intake and map files', () => {
     const alice = new Browser();
     await alice.signIn('Alice');
     expect((await alice.call('GET', base)).status).toBe(404);
+    expect((await alice.raw('GET', `${base}/picture?thumb`)).status).toBe(404);
     expect((await alice.call('PUT', base, { name: 'Mine now', shared: true, file })).status).toBe(403);
     expect((await gm.call('PUT', base, { name: 'Cellar', shared: true, file: { ...file, widthFt: 45 } })).status).toBe(400);
     const saved = await gm.call('PUT', base, { name: 'Wine cellar', shared: true, file });
@@ -247,6 +256,7 @@ describe('map intake and map files', () => {
     expect(shown.headers.get('cache-control')).toContain('no-cache');
     const again = await alice.raw('GET', picUrl, undefined, undefined, { 'if-none-match': etag });
     expect(again.status).toBe(304);
+    expect((await alice.raw('GET', picUrl + '?thumb')).status).toBe(200);
     const bob = new Browser();
     await bob.signIn('Bob');
     expect((await bob.call('GET', picUrl)).status).toBe(404);

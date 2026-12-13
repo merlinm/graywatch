@@ -43,6 +43,41 @@ export interface Image {
   sha256: string;
 }
 
+/*
+ * Thumbnails for lists (the map pickers): 320 px across at most, made once
+ * per picture and kept in memory by the picture's sha256, the last 512.
+ */
+const THUMB_SIDE = 320;
+const thumbs = new Map<string, Image>();
+
+/** The thumbnail kept for a picture, if any. */
+export function keptThumb(sha256: string): Image | null {
+  const t = thumbs.get(sha256);
+  if (!t) return null;
+  thumbs.delete(sha256);
+  thumbs.set(sha256, t);
+  return t;
+}
+
+/** A picture's thumbnail (its etag the picture's, marked .t), made if not kept. */
+export async function thumbOf(img: Image): Promise<Image> {
+  const kept = keptThumb(img.sha256);
+  if (kept) return kept;
+  let made: Image;
+  try {
+    const bytes = await sharp(img.bytes, { limitInputPixels: 200_000_000 })
+      .resize(THUMB_SIDE, THUMB_SIDE, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 75 })
+      .toBuffer();
+    made = { mime: 'image/webp', bytes, sha256: img.sha256 + '.t' };
+  } catch {
+    return img;
+  }
+  thumbs.set(img.sha256, made);
+  if (thumbs.size > 512) thumbs.delete(thumbs.keys().next().value!);
+  return made;
+}
+
 /** Turns an upload into a token picture, or throws ImageError. */
 export async function tokenImage(upload: Buffer): Promise<Image> {
   let bytes: Buffer;

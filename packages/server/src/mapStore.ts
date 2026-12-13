@@ -173,16 +173,34 @@ async function ownPicture(db: Db, accountId: number, mapId: number): Promise<Ima
   return r.rows[0] ?? null;
 }
 
-/** A map's picture, for whoever may see the map. */
 /** A map's picture for a member of a campaign with a scene on it (scene art m<account>.<map>); null otherwise. */
 export async function scenePicture(db: Db, campaignId: number, owner: number, mapId: number): Promise<Image | null> {
   const r = await db.query<{ ok: boolean }>('SELECT gw.campaign_uses_map($1, $2, $3) AS ok', [campaignId, owner, mapId]);
   return r.rows[0]!.ok ? ownPicture(db, owner, mapId) : null;
 }
 
-export async function storedMapPicture(db: Db, accountId: number, owner: number, mapId: number): Promise<Image | null> {
-  const r = await mapRow(db, accountId, owner, mapId);
-  return r?.background_asset === 'own' ? ownPicture(db, r.account_id, r.map_id) : null;
+/** A map's picture as gw.map_picture_read gives it: no bytes when its sha256 was among those known. */
+export interface PictureRead {
+  mime: string;
+  sha256: string;
+  bytes: Buffer | null;
+}
+
+/**
+ * A map's picture and its door in one query: with a campaign, for a member
+ * of it (checked by the caller) when a scene there is on the map; without,
+ * for its owner or one it is shared with. Null when there is none to see.
+ */
+export async function mapPictureRead(
+  db: Db,
+  viewer: number,
+  campaignId: number | null,
+  owner: number,
+  mapId: number,
+  known: string[],
+): Promise<PictureRead | null> {
+  const r = await db.query<PictureRead>('SELECT mime, sha256, bytes FROM gw.map_picture_read($1, $2, $3, $4, $5)', [viewer, campaignId, owner, mapId, known]);
+  return r.rows[0] ?? null;
 }
 
 export class MapSaveError extends Error {}

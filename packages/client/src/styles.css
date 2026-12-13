@@ -2323,6 +2323,19 @@ button.token-row .row-sub {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* In "Add a map" the choices scroll in their own box, so the name and the Add button stay in reach. */
+.add-map .map-library {
+  max-height: min(48vh, 420px);
+  overflow-y: auto;
+  align-content: flex-start;
+  padding: 6px;
+  border: 1px solid rgba(138, 106, 42, 0.45);
+  border-radius: 4px;
+  background: rgba(255, 250, 235, 0.35);
+}
+.add-map .map-find {
+  max-width: 24em;
+}
 .map-choice {
   display: flex;
   flex-direction: column;

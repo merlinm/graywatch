@@ -4,7 +4,7 @@
  * link, and approves characters and grants levels (milestone levelling).
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, thumbUrl, upload } from '../art';
@@ -40,6 +40,18 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
     | null
   >(null);
   const [library, setLibrary] = useState<LibraryMap[] | null>(null);
+  /* Words to find a map by, in its name or description. */
+  const [find, setFind] = useState('');
+  const found = (...texts: (string | undefined)[]) => {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+    const hay = texts.join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+  /* The name, the details and the Add button, brought into view once a map is chosen. */
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (start) actions.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [start]);
   /* The GM's own maps and those others share, newest first. */
   const [stored, setStored] = useState<StoredMapEntry[]>([]);
   useEffect(() => {
@@ -274,6 +286,14 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
             }}
           >
             <h4>Add a map</h4>
+            <input
+              type="search"
+              className="map-find"
+              placeholder="Find a map by name…"
+              aria-label="Find a map"
+              value={find}
+              onChange={(e) => setFind(e.currentTarget.value)}
+            />
             <div className="map-library" role="radiogroup" aria-label="Start from">
               <button type="button" role="radio" aria-checked={false} className="map-choice" disabled={busy} onClick={() => void choosePicture()}>
                 <span className="map-thumb">
@@ -301,47 +321,53 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                   </a>
                 </span>
               </button>
-              {(library ?? []).map((m) => (
-                <button
-                  type="button"
-                  role="radio"
-                  key={m.id}
-                  aria-checked={start?.kind === 'library' && start.map.id === m.id}
-                  className="map-choice"
-                  title={m.about}
-                  onClick={() => {
-                    setStart({ kind: 'library', map: m });
-                    setName(m.name);
-                  }}
-                >
-                  <span className="map-thumb">
-                    <img src={thumbUrl(artUrl(m.picture, campaignId))} alt="" />
-                  </span>
-                  <b>{m.name}</b>
-                  <span className="muted small">
-                    {m.widthFt / 5} × {m.heightFt / 5} squares
-                  </span>
-                </button>
-              ))}
-              {stored.map((m) => (
-                <button
-                  type="button"
-                  role="radio"
-                  key={`${m.accountId}.${m.mapId}`}
-                  aria-checked={start?.kind === 'stored' && start.map.accountId === m.accountId && start.map.mapId === m.mapId}
-                  className="map-choice"
-                  onClick={() => {
-                    setStart({ kind: 'stored', map: m });
-                    setName(m.name);
-                  }}
-                >
-                  <span className="map-thumb">{storedMapPicture(m) ? <img src={thumbUrl(storedMapPicture(m)!)} alt="" /> : <span>no picture</span>}</span>
-                  <b>{m.name}</b>
-                  <span className="muted small">
-                    {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}
-                  </span>
-                </button>
-              ))}
+              {(library ?? [])
+                .filter((m) => found(m.name, m.about))
+                .map((m) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    key={m.id}
+                    aria-checked={start?.kind === 'library' && start.map.id === m.id}
+                    className="map-choice"
+                    title={m.about}
+                    onClick={() => {
+                      setStart({ kind: 'library', map: m });
+                      setName(m.name);
+                    }}
+                  >
+                    <span className="map-thumb">
+                      <img src={thumbUrl(artUrl(m.picture, campaignId))} alt="" loading="lazy" decoding="async" />
+                    </span>
+                    <b>{m.name}</b>
+                    <span className="muted small">
+                      {m.widthFt / 5} × {m.heightFt / 5} squares
+                    </span>
+                  </button>
+                ))}
+              {stored
+                .filter((m) => found(m.name, m.owner))
+                .map((m) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    key={`${m.accountId}.${m.mapId}`}
+                    aria-checked={start?.kind === 'stored' && start.map.accountId === m.accountId && start.map.mapId === m.mapId}
+                    className="map-choice"
+                    onClick={() => {
+                      setStart({ kind: 'stored', map: m });
+                      setName(m.name);
+                    }}
+                  >
+                    <span className="map-thumb">
+                      {storedMapPicture(m) ? <img src={thumbUrl(storedMapPicture(m)!)} alt="" loading="lazy" decoding="async" /> : <span>no picture</span>}
+                    </span>
+                    <b>{m.name}</b>
+                    <span className="muted small">
+                      {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}
+                    </span>
+                  </button>
+                ))}
               <button
                 type="button"
                 role="radio"
@@ -412,7 +438,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                 </label>
               </div>
             )}
-            <div className="row-actions">
+            <div className="row-actions" ref={actions}>
               {start && (
                 <button className="primary" type="submit" disabled={busy || !name.trim()}>
                   {busy ? 'Adding…' : 'Add map'}

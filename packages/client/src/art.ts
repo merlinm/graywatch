@@ -12,8 +12,16 @@ export function artUrl(art: string, campaignId: number | null, characterId?: str
   return `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;
 }
 
-/** A small copy for lists: the built-in map pictures come with one (map-<id>.thumb.webp). */
-export const thumbUrl = (url: string) => (/^\/art\/map-[\w-]+\.webp$/.test(url) ? url.replace(/\.webp$/, '.thumb.webp') : url);
+/**
+ * A small copy for lists: the built-in map pictures come with one
+ * (map-<id>.thumb.webp); the server makes one of an uploaded map picture (?thumb).
+ */
+export const thumbUrl = (url: string) =>
+  /^\/art\/map-[\w-]+\.webp$/.test(url)
+    ? url.replace(/\.webp$/, '.thumb.webp')
+    : /^\/api\/(maps\/\d+\/\d+\/picture|campaigns\/\d+\/(map-pictures\/\d+\/\d+|assets\/\d+))$/.test(url)
+      ? url + '?thumb'
+      : url;
 
 /** Sends a picture file; the server answers with its new id. */
 export async function upload<T>(path: string, file: File): Promise<T> {
