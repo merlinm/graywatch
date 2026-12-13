@@ -33,8 +33,18 @@ import { FLOAT_MS, STRIKE_MS, type Fx } from './effects';
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
 
-/** 'height' (GM): drag over squares to paint them at the chosen height. */
-export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height' | 'shape';
+/** 'height' (GM): drag over squares to paint them at the chosen height. 'map' (GM): edit the map's terrain. */
+export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height' | 'shape' | 'map';
+
+/** The map editor's tools: what a drag or a click does. */
+export type EditKind = 'brush' | 'line' | 'room' | 'fill' | 'door';
+
+/**
+ * What the map editor's tool did on the board: a brush stroke from one foot
+ * to the next (reported as the pointer moves), a line or room from one grid
+ * corner to another, or a click on a foot.
+ */
+export type EditOp = { kind: 'stroke'; from: Cell; to: Cell } | { kind: 'line' | 'room'; from: Cell; to: Cell } | { kind: 'click'; at: Cell };
 
 /**
  * Terrain colours, shared with the map legend: one hue each, and walls the
@@ -50,6 +60,8 @@ export const TERRAIN_COLORS: Record<string, string> = {
   o: '#5f8a74',
   '^': '#c4584a',
 };
+/** A colour '#rrggbb' as its red, green and blue. */
+const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#c39a2a' };
 
 /** The GM's height brush: how a painted square previews. The map itself shows heights by their edges. */
@@ -139,6 +151,10 @@ export interface BoardProps {
   canEditShape?(id: string): boolean;
   /** The shape tool clicked without drawing: the shape there, or none. */
   onPickShape?(id: string | null): void;
+  /** The map editor's tool, its grid (whole 5 ft squares or single feet), and what it did. */
+  editKind?: EditKind;
+  editFt?: 1 | 5;
+  onEdit?(op: EditOp): void;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
 }
@@ -414,6 +430,7 @@ type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
   | { kind: 'paint' }
+  | { kind: 'edit'; last: Cell; from: Cell; x: number; y: number }
   | { kind: 'shape'; x: number; y: number }
   | { kind: 'shapeMove'; id: string; x: number; y: number; dragging: boolean }
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
@@ -462,6 +479,8 @@ export function Board(props: BoardProps) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
+  /* The map editor's line or room being drawn, grid corner to grid corner. */
+  const [editLine, setEditLine] = useState<{ kind: 'line' | 'room' | 'door'; from: Cell; to: Cell } | null>(null);
   /* The shape being drawn, in feet. */
   /* A placed object being dragged (GM): where it would go. */
   /* The picked shape being dragged: by how far, in whole feet. */
@@ -482,11 +501,23 @@ export function Board(props: BoardProps) {
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
-    for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++) {
-        ctx.fillStyle = TERRAIN_COLORS[map.terrain[y * map.width + x]!] ?? '#f0f';
-        ctx.fillRect(x * PX, y * PX, PX, PX);
-      }
+    /* A pixel a foot, scaled up: quick enough to redraw at each move of the map editor's brush. */
+    const small = document.createElement('canvas');
+    small.width = map.width;
+    small.height = map.height;
+    const sg = small.getContext('2d')!;
+    const img = sg.createImageData(map.width, map.height);
+    for (let i = 0; i < map.terrain.length; i++) {
+      const [r, gr, b] = rgbOf(TERRAIN_COLORS[map.terrain[i]!] ?? '#f0f');
+      img.data[i * 4] = r;
+      img.data[i * 4 + 1] = gr;
+      img.data[i * 4 + 2] = b;
+      img.data[i * 4 + 3] = 255;
+    }
+    sg.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, map.width * PX, map.height * PX);
+    ctx.drawImage(small, 0, 0, map.width * PX, map.height * PX);
     /* The 5 ft grid on its own layer, so it shows in every view. */
     const g = gridCanvas.current?.getContext('2d');
     if (!g) return;
@@ -633,6 +664,7 @@ export function Board(props: BoardProps) {
     if (props.tool !== 'ruler') setRuler(null);
     if (props.tool !== 'height') setPaint(null);
     if (props.tool !== 'shape') setSketch(null);
+    if (props.tool !== 'map') setEditLine(null);
   }, [props.tool]);
 
   /** The foot under the pointer. */
@@ -642,6 +674,13 @@ export function Board(props: BoardProps) {
       x: Math.min(map.width - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * map.width))),
       y: Math.min(map.height - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * map.height))),
     };
+  };
+  /** The grid corner nearest the pointer, on the editor's grid. */
+  const corner = (e: { clientX: number; clientY: number }): Cell => {
+    const p = at(e);
+    const k = props.editFt ?? 5;
+    const snap = (v: number, max: number) => Math.min(max, Math.max(0, Math.round(v / k) * k));
+    return { x: snap(p.x, map.width), y: snap(p.y, map.height) };
   };
   /** The point under the pointer, in feet (not rounded to a cell). */
   const at = (e: { clientX: number; clientY: number }) => {
@@ -718,6 +757,13 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'shape', x: p.x, y: p.y };
       return;
     }
+    if (props.tool === 'map' && props.onEdit) {
+      const p = feet(e);
+      const from = corner(e);
+      gesture.current = { kind: 'edit', last: p, from, x: e.clientX, y: e.clientY };
+      if (props.editKind === 'brush') props.onEdit({ kind: 'stroke', from: p, to: p });
+      return;
+    }
     if (props.tool === 'height' && !props.aiming && props.onPaintHeight) {
       const p = feet(e);
       setPaint({ from: p, to: p });
@@ -760,7 +806,16 @@ export function Board(props: BoardProps) {
       setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
     } else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
     else if (g.kind === 'paint') setPaint((r) => r && { from: r.from, to: p });
-    else if (g.kind === 'shape') {
+    else if (g.kind === 'edit') {
+      const kind = props.editKind;
+      if (kind === 'brush') {
+        if (p.x !== g.last.x || p.y !== g.last.y) props.onEdit?.({ kind: 'stroke', from: g.last, to: p });
+        g.last = p;
+      } else if (kind === 'line' || kind === 'room' || kind === 'door') {
+        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
+        setEditLine({ kind, from: g.from, to: corner(e) });
+      }
+    } else if (g.kind === 'shape') {
       const sh = shapeOf(g, e);
       setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
     } else if (g.kind === 'shapeMove') {
@@ -818,6 +873,15 @@ export function Board(props: BoardProps) {
       const o = props.objects?.find((x) => x.id === g.id);
       const to = feet(e);
       if (o && (o.pos.x !== to.x || o.pos.y !== to.y)) props.onMoveObject?.(g.id, to);
+      return;
+    }
+    if (g?.kind === 'edit') {
+      setEditLine(null);
+      const kind = props.editKind;
+      const moved = Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 5;
+      if (kind === 'fill' || (kind === 'door' && !moved)) props.onEdit?.({ kind: 'click', at: feet(e) });
+      else if ((kind === 'line' || kind === 'door') && moved) props.onEdit?.({ kind: 'line', from: g.from, to: corner(e) });
+      else if (kind === 'room' && moved) props.onEdit?.({ kind: 'room', from: g.from, to: corner(e) });
       return;
     }
     if (g?.kind === 'paint') {
@@ -915,7 +979,7 @@ export function Board(props: BoardProps) {
         ? 'crosshair'
         : props.tool === 'pan'
           ? 'grab'
-          : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape'
+          : props.tool === 'ruler' || props.tool === 'ping' || props.tool === 'height' || props.tool === 'shape' || props.tool === 'map'
             ? 'crosshair'
             : overObj
               ? 'grab'
@@ -1020,6 +1084,32 @@ export function Board(props: BoardProps) {
             const at = z.at ?? props.board.creatures[z.casterId]?.pos;
             return at ? <ZoneMark key={z.id} zone={z} at={at} /> : null;
           })}
+          {/* The editor's wall, door or room as it is drawn: along the grid lines, corner to corner. */}
+          {editLine &&
+            (editLine.kind === 'room' ? (
+              <rect
+                x={Math.min(editLine.from.x, editLine.to.x) * PX}
+                y={Math.min(editLine.from.y, editLine.to.y) * PX}
+                width={Math.abs(editLine.to.x - editLine.from.x) * PX}
+                height={Math.abs(editLine.to.y - editLine.from.y) * PX}
+                fill="rgba(244, 239, 227, 0.35)"
+                stroke={TERRAIN_COLORS['#']}
+                strokeWidth={PX}
+                pointerEvents="none"
+              />
+            ) : (
+              <line
+                x1={editLine.from.x * PX}
+                y1={editLine.from.y * PX}
+                x2={editLine.to.x * PX}
+                y2={editLine.to.y * PX}
+                stroke={editLine.kind === 'door' ? TERRAIN_COLORS['+'] : TERRAIN_COLORS['#']}
+                strokeWidth={PX}
+                strokeLinecap="square"
+                opacity={0.8}
+                pointerEvents="none"
+              />
+            ))}
           {paintRect && (
             <rect
               x={paintRect.x}

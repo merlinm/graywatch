@@ -793,6 +793,12 @@ export type SceneIntent =
   | { type: 'scene.flatten' }
   /** Opens or shuts a door (its key from doorsOf). */
   | { type: 'scene.door'; door: string; open: boolean }
+  /**
+   * The GM's edit of the map: its whole terrain, one code per foot, run
+   * length encoded (see rleEncode), the same size as now. The server keeps it
+   * as a new version of the map, and the scene moves onto it.
+   */
+  | { type: 'scene.map'; terrain: string }
   /** Draws a shape on the map (anyone at the table). */
   | { type: 'shape.add'; kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number; color: string }
   /** Takes a shape away (whoever drew it, or the GM). */
@@ -989,6 +995,8 @@ export type SceneEvent =
   | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height; ft?: 1 }
   | { type: 'scene.flattened' }
   | { type: 'scene.doorSet'; door: string; open: boolean }
+  /** The scene moves onto an edited version of its map; its doors stand as the edit drew them. */
+  | { type: 'scene.mapSet'; map: MapRef }
   | { type: 'shape.added'; shape: MapShape }
   | { type: 'shape.removed'; id: string }
   | { type: 'shape.moved'; id: string; x: number; y: number }

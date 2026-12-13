@@ -5990,3 +5990,67 @@ button.lore-card-head {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
   cursor: help;
 }
+
+/* The map editor's bar: tools, terrain, grid, and Save; it wraps on a narrow map. */
+.map-editor {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 120px);
+  row-gap: 6px;
+}
+.map-editor .seg {
+  display: flex;
+}
+.map-editor .seg button:not(.link) {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.map-editor .seg button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.map-editor .seg button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+.map-editor .terrain-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+}
+.map-editor .edit-opacity {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.map-editor .edit-opacity input {
+  width: 80px;
+}
+.map-editor .warn {
+  color: #a33;
+  font-size: 12px;
+  white-space: normal;
+}
+.map-editor .edit-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: 6px;
+}
+.map-editor .edit-actions button.primary:not(:disabled) {
+  background: #1b4fa8;
+  border-color: #1b4fa8;
+  color: #fff;
+}
+/* Edits not saved yet: a dot on the Edit map button. */
+.toolbar button.unsaved {
+  position: relative;
+}
+.toolbar button.unsaved::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e8590c;
+}

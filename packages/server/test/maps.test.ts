@@ -3,9 +3,10 @@
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { doorsOf } from '@graywatch/engine';
+import { boardOf, doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
 import { createGateway } from '../src/gateway';
 import { seedDemo } from '../src/seed';
+import { verifyStream } from '../src/store';
 import { newPool, resetDb } from './db';
 
 const pool = newPool();
@@ -150,5 +151,56 @@ describe('map intake and map files', () => {
       intent: { type: 'scene.open', name: 'X', mapFile: { format: 'graywatch-map', version: 1, rows: ['###', '#.'] }, background: null },
     });
     expect([bad.status, bad.body.message]).toEqual([400, 'rows row 2 has 2 squares, expected 3 like row 1']);
+  });
+
+  it('lets the GM edit the map: a new version the scene moves onto, doors as drawn', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const made = await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', name: 'Edited', library: 'crypt-hall' });
+    const sceneId = made.sceneId as number;
+    const at = { campaignId: 1, sceneId };
+    const before = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
+    const door = doorsOf({ id: '', ...before.map })[0]!;
+    expect((await gm.intent(at, { type: 'scene.door', door: door.key, open: true })).ok).toBe(true);
+
+    /* The editor starts from the map as it stands (that door open) and draws a wall along the top row. */
+    const shown = boardOf({ scene: before.scene, characters: before.characters, map: before.map }).map;
+    const now = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
+    const open = boardOf({ scene: now.scene, characters: now.characters, map: now.map }).map.terrain;
+    expect(open).not.toBe(shown.terrain);
+    const t = open.split('');
+    for (let x = 0; x < now.map.width; x++) t[now.map.width * 7 + x] = '~';
+    const edited = t.join('');
+
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    expect((await alice.intent(at, { type: 'scene.map', terrain: rleEncode(edited) })).code).toBe('forbidden');
+    expect((await gm.intent(at, { type: 'scene.map', terrain: rleEncode(edited.slice(1)) })).code).toBe('invalid');
+    expect((await gm.intent(at, { type: 'scene.map', terrain: rleEncode(edited.replace('#', 'X')) })).code).toBe('invalid');
+
+    const r = await gm.intent(at, { type: 'scene.map', terrain: rleEncode(edited) });
+    expect(r.ok).toBe(true);
+    const after = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
+    const [acct, mapId, version] = (before.map.id as string).split('.');
+    expect(after.map.id).toBe(`${acct}.${mapId}.${Number(version) + 1}`);
+    expect(after.map.terrain).toBe(edited);
+    expect(after.scene.doors).toEqual({});
+    /* The door stays open: the edit drew it so. */
+    const d2 = doorsOf({ id: '', ...after.map }).find((d) => d.cells.includes(door.cells[0]!))!;
+    expect(after.map.terrain[d2.cells[0]!]).toBe('/');
+    expect((await gm.intent(at, { type: 'scene.door', door: d2.key, open: false })).ok).toBe(true);
+
+    /* The old version is still there for the scene's history, and the library map has the new terrain. */
+    const rows = (await pool.query('SELECT version, terrain FROM gw.map_version WHERE account_id = $1 AND map_id = $2 ORDER BY version', [acct, mapId])).rows;
+    expect(rows.map((x) => x.version)).toEqual([Number(version), Number(version) + 1]);
+    expect((await pool.query('SELECT terrain FROM gw.map WHERE account_id = $1 AND map_id = $2', [acct, mapId])).rows[0].terrain).toBe(edited);
+    expect((await pool.query('SELECT map_version FROM gw.scene WHERE campaign_id = 1 AND scene_id = $1', [sceneId])).rows[0].map_version).toBe(
+      Number(version) + 1,
+    );
+    expect(await verifyStream(pool, { stream: 'scene', campaignId: 1, sceneId })).toMatchObject({ ok: true });
+
+    /* The map file has the edit. */
+    const file = (await gm.call('GET', `/api/scenes/1/${sceneId}/map-file`)).body;
+    expect(rleDecode(file.terrain, 1e6)!.slice(now.map.width * 7, now.map.width * 8)).toBe('~'.repeat(now.map.width));
   });
 });

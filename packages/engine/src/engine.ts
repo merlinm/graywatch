@@ -104,6 +104,8 @@ export interface SceneDecideContext {
   now?: number;
   /** For scene.create: set by the server from the campaign, never by the client. */
   create?: { campaignId: string | null; settings?: Partial<SceneSettings>; clock?: number };
+  /** For scene.map: the edited map as the server will keep it (its new version's id), from the intent's terrain. */
+  edit?: GridMap;
 }
 
 export type SceneDecideResult = { ok: true; events: Routed[]; world: World } | { ok: false; error: { code: RuleError['code']; message: string } };
@@ -1878,6 +1880,16 @@ const HANDLERS: Handlers = {
       if (inWay) fail('blocked', `${inWay.name} stands in the doorway`);
     }
     scene(c, { type: 'scene.doorSet', door: door.key, open: i.open });
+  },
+
+  'scene.map'(c, i) {
+    gmOnly(c);
+    const now = c.w.map!;
+    const map = c.edit ?? fail('invalid', 'the server keeps the edited map');
+    if (map.width !== now.width || map.height !== now.height) fail('invalid', `the edited map must stay ${now.width} × ${now.height} ft`);
+    validateMap(map);
+    scene(c, { type: 'scene.mapSet', map: { id: map.id, width: map.width, height: map.height } });
+    c.w.map = map;
   },
 
   'scene.background'(c, i) {

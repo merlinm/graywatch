@@ -26,6 +26,7 @@ import {
   monsterInit,
   replayCharacter,
   replayScene,
+  rleDecode,
   sceneCharacterIds,
   type CampaignContext,
   type CampaignRules,
@@ -335,13 +336,32 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
     create = { campaignId: String(input.campaignId), settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls }, clock };
   }
 
+  /* The GM's edit of the map: kept as the map's next version once the engine takes it. */
+  let edit: { map: GridMap; account: number; mapId: number; version: number } | undefined;
+  if (input.intent?.type === 'scene.map' && map && role === 'gm') {
+    const terrain = rleDecode(input.intent.terrain, map.width * map.height);
+    if (terrain === null || terrain.length !== map.width * map.height)
+      return refuse(c, x, 'invalid', `the edited terrain must be ${map.width * map.height} cells, run length encoded`);
+    const [account, mapId] = map.id.split('.').map(Number) as [number, number];
+    const version = (
+      await c.query<{ next_version: number }>('SELECT next_version FROM gw.map WHERE account_id = $1 AND map_id = $2 FOR UPDATE', [account, mapId])
+    ).rows[0]?.next_version;
+    if (!version) return refuse(c, x, 'not_found', 'the map is no longer in the library');
+    edit = { map: { id: mapName(account, mapId, version), width: map.width, height: map.height, terrain }, account, mapId, version };
+  }
+
   const result = decideScene(world, input.intent, {
     actor: { userId: String(input.accountId), role },
     rng: input.rng ?? cryptoRng,
     now: input.now ?? Date.now(),
     ...(create ? { create } : {}),
+    ...(edit ? { edit: edit.map } : {}),
   });
   if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
+  if (edit) {
+    /* Not cached here: the transaction may yet roll back, and the version number be used again. */
+    await c.query('SELECT gw.map_edit($1, $2, $3, $4, $5, $6)', [input.campaignId, input.sceneId, edit.account, edit.mapId, edit.version, edit.map.terrain]);
+  }
 
   for (const r of result.events) if (r.stream === 'scene' && r.id !== name) throw new Error(`event for scene ${r.id} from scene ${name}`);
   const stored = await commit(c, x, result.events);
