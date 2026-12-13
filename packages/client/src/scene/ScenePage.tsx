@@ -397,6 +397,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
   /** A path to a point within reach this turn, and where it would provoke an opportunity attack. */
   const freeMoves = scene?.pathfinding === false;
+  /* The GM's free hand: their drags put any token anywhere, any time, outside the rules (gm.set); remembered in this browser. */
+  const [freeHandOn, setFreeHand] = useState(() => localStorage.getItem('graywatch.freeHand') === 'on');
+  const freeHand = gm && freeHandOn;
+  const toggleFreeHand = () => {
+    localStorage.setItem('graywatch.freeHand', freeHandOn ? 'off' : 'on');
+    setFreeHand(!freeHandOn);
+  };
   /** A route to a point: found round walls, or (pathfinding off) straight there, paying the straight-line distance. */
   const route = (id: string, to: Cell): { path: Cell[]; costFt: number } | null => {
     const c = board?.creatures[id];
@@ -410,12 +417,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const planPath = useCallback(
     (id: string, to: Cell) => {
       const c = board?.creatures[id];
+      if (c && freeHand) {
+        const { width, height } = board!.map;
+        const off = to.x < 0 || to.y < 0 || to.x >= width || to.y >= height || (to.x === c.pos.x && to.y === c.pos.y);
+        return off ? null : { path: [to], warn: null };
+      }
       const found = c && route(id, to);
       if (found && freeMoves) return { path: found.path, warn: null };
       if (!found) return null;
       return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null };
     },
-    [board, combat, freeMoves],
+    [board, combat, freeMoves, freeHand],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
@@ -1070,6 +1082,21 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 {freeMoves && <path d="M4 4l16 16" />}
               </svg>
             </button>
+            <button
+              className={freeHand ? 'icon free-hand' : 'icon'}
+              aria-label={freeHand ? 'Follow the rules when moving tokens' : 'Move tokens with a free hand'}
+              aria-pressed={freeHand}
+              title={
+                freeHand
+                  ? 'Free hand: you move any token anywhere, any time, outside the rules (turns, speed, walls). Only your moves; players still follow the rules. Click to follow the rules again.'
+                  : 'Your moves follow the rules: turns, speed and pathfinding. Click for a free hand: move any token anywhere, any time.'
+              }
+              onClick={toggleFreeHand}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.8-2.4L4.3 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5" />
+              </svg>
+            </button>
             <span className="time-menu">
               <button
                 className="clock"
@@ -1289,7 +1316,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
-            canDrag={(id) => mine(id) && !action}
+            canDrag={(id) => (freeHand || mine(id)) && !action}
             planPath={planPath}
             onHover={setHover}
             onPoint={onPoint}
@@ -1317,7 +1344,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             dropType={TOKEN_DRAG}
             artUrl={(a: string, id?: string) => artUrl(a, campaignId, id)}
             onToken={onToken}
-            onDrop={(id, path) => submit({ type: 'move', creatureId: id, path })}
+            onDrop={(id, path) =>
+              freeHand
+                ? submit({ type: 'gm.set', targetId: id, set: { pos: path[path.length - 1] }, reason: 'moved by the GM' })
+                : submit({ type: 'move', creatureId: id, path })
+            }
             onMark={(p) => feed.current?.mark(p)}
             onMenu={(p, tokenId, at) => {
               /* Right click while aiming cancels the action; otherwise it opens the menu. */

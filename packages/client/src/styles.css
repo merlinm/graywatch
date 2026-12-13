@@ -3022,6 +3022,12 @@ a {
 .topbar .scene-controls button.icon[aria-pressed='true'] {
   color: #ff8a73;
 }
+/* The GM's free hand: lit, so it is not left on by mistake. */
+.topbar .scene-controls button.icon.free-hand[aria-pressed='true'] {
+  color: #1d1408;
+  background: #e8b923;
+  border-radius: 6px;
+}
 .topbar .chip {
   background: rgba(201, 162, 74, 0.2);
   color: var(--gilt-light);

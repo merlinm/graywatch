@@ -160,4 +160,13 @@ describe('initiative order', () => {
     expect(t.refuse({ type: 'gm.set', targetId: 'ana', set: { ac: 30 } })).toBe('invalid');
     expect(t.refuse({ type: 'gm.set', targetId: 'g1', set: { hp: 30 } })).toBe('invalid');
   });
+
+  it('the GM puts a token anywhere on the map, outside the rules, but not past its edge', () => {
+    const t = room();
+    const { width, height } = t.w.map!;
+    t.do({ type: 'gm.set', targetId: 'g1', set: { pos: { x: width - 1, y: height - 1 } } });
+    expect(t.c('g1').pos).toEqual({ x: width - 1, y: height - 1 });
+    expect(t.refuse({ type: 'gm.set', targetId: 'g1', set: { pos: { x: width, y: 0 } } })).toBe('invalid');
+    expect(t.refuse({ type: 'gm.set', targetId: 'g1', set: { pos: { x: 0, y: height } } })).toBe('invalid');
+  });
 });

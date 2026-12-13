@@ -1665,7 +1665,7 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
     fail('invalid', 'slotsUsed is ten whole numbers ≥ 0, one per spell level 0-9');
   if (has('pos')) {
     const p = set.pos!;
-    if (!num(p?.x, 0) || !num(p?.y, 0) || p.x > c.w.scene.map.width || p.y > c.w.scene.map.height) fail('invalid', 'position is off the map');
+    if (!num(p?.x, 0) || !num(p?.y, 0) || p.x >= c.w.scene.map.width || p.y >= c.w.scene.map.height) fail('invalid', 'position is off the map');
   }
   if (has('hidden') && !bool(set.hidden)) fail('invalid', 'hidden is true or false');
   if (has('side') && !['party', 'foe', 'neutral'].includes(set.side as string)) fail('invalid', 'side is party, foe or neutral');
