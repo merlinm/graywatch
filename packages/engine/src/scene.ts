@@ -205,10 +205,6 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.doorSet':
       s.doors = { ...(s.doors ?? {}), [e.door]: e.open };
       break;
-    case 'scene.mapSet':
-      s.map = structuredClone(e.map);
-      s.doors = {};
-      break;
     case 'token.placed':
       s.tokens[e.token.id] = structuredClone(e.token);
       s.tokenOrder = [...s.tokenOrder, e.token.id];

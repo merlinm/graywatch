@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
-import { ApiError, api, session, type CampaignView, type InvitePreview, type LibraryMap, type Me } from '../api';
+import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { nameOf } from '../home/Home';
 import { MapIntake } from './MapIntake';
@@ -99,15 +99,22 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
     | { kind: 'picture'; file: File }
     | { kind: 'file'; data: MapFileData; fileName: string; picture?: File }
     | { kind: 'library'; map: LibraryMap }
+    | { kind: 'stored'; map: StoredMapEntry }
     | { kind: 'blank' }
     | null
   >(null);
   const [library, setLibrary] = useState<LibraryMap[] | null>(null);
+  /* The GM's own maps and those others share, newest first. */
+  const [stored, setStored] = useState<StoredMapEntry[]>([]);
   useEffect(() => {
     if (!adding || library) return;
     api<{ maps: LibraryMap[] }>('GET', '/maps/library').then(
       (r) => setLibrary(r.maps),
       () => setLibrary([]),
+    );
+    api<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] }>('GET', '/maps').then(
+      (r) => setStored([...r.mine, ...r.shared]),
+      () => setStored([]),
     );
   }, [adding, library]);
 
@@ -155,6 +162,12 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       let r;
       if (start?.kind === 'library')
         r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: start.map.id });
+      else if (start?.kind === 'stored')
+        r = await session.submit(
+          me.accountId,
+          { campaignId, newScene: true },
+          { type: 'scene.open', name: name.trim(), map: { accountId: start.map.accountId, mapId: start.map.mapId } },
+        );
       else if (start?.kind === 'file') {
         /* The picture goes up on its own (the request would be too big with it); a built-in one is named in the file. */
         const pic = start.data.picture;
@@ -338,6 +351,25 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                   </span>
                 </button>
               ))}
+              {stored.map((m) => (
+                <button
+                  type="button"
+                  role="radio"
+                  key={`${m.accountId}.${m.mapId}`}
+                  aria-checked={start?.kind === 'stored' && start.map.accountId === m.accountId && start.map.mapId === m.mapId}
+                  className="map-choice"
+                  onClick={() => {
+                    setStart({ kind: 'stored', map: m });
+                    setName(m.name);
+                  }}
+                >
+                  <span className="map-thumb">{storedMapPicture(m) ? <img src={storedMapPicture(m)!} alt="" /> : <span>no picture</span>}</span>
+                  <b>{m.name}</b>
+                  <span className="muted small">
+                    {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}
+                  </span>
+                </button>
+              ))}
               <button
                 type="button"
                 role="radio"
@@ -363,6 +395,12 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
               </label>
             )}
             {start?.kind === 'library' && <p className="muted small">{start.map.about} It comes with its walls, doors and terrain; you place the monsters.</p>}
+            {start?.kind === 'stored' && (
+              <p className="muted small">
+                A new scene on this map as it stands, with its heights and lights.{' '}
+                {start.map.mine && <a href={`#/map/${start.map.accountId}/${start.map.mapId}`}>Edit the map</a>}
+              </p>
+            )}
             {start?.kind === 'file' &&
               (() => {
                 const [c, r] = squaresOf(start.data);

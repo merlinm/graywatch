@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters (GMs). */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters (GMs). */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -13,6 +13,8 @@ import { Home } from './home/Home';
 import { ScenePage } from './scene/ScenePage';
 import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
+import { MapEditorPage } from './maps/MapEditorPage';
+import { MapsPage } from './maps/MapsPage';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -47,6 +49,8 @@ export function App() {
 
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
   if (scene) return <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />;
+  const mapPage = /^#\/map\/(\d+)\/(\d+)$/.exec(hash);
+  if (mapPage) return <MapEditorPage key={hash} owner={Number(mapPage[1])} mapId={Number(mapPage[2])} />;
   const fullSheet = /^#\/character\/(\d+)\/sheet$/.exec(hash);
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
@@ -78,6 +82,8 @@ export function App() {
           )
         ) : hash === '#/monsters' && me.campaigns.some((c) => c.role === 'gm') ? (
           <MonsterLibraryPage />
+        ) : hash === '#/maps' ? (
+          <MapsPage />
         ) : hash === '#/items' ? (
           <ItemLibraryPage />
         ) : hash === '#/feats' ? (

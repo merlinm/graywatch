@@ -1,0 +1,377 @@
+/*
+ * The map page: a map in the library, full screen. Its owner edits what a
+ * new scene on it starts from (terrain, doors, heights, light and lights),
+ * names it and shares it; anyone else it is shared with only looks. Saving
+ * reaches the scenes opened on it afterwards; scenes already open keep their
+ * own copy.
+ */
+
+import {
+  HEIGHT_CODE,
+  mapEdit,
+  PLACED_LIGHTS,
+  rleDecode,
+  rleEncode,
+  type Board as RulesBoard,
+  type Cell,
+  type GridMap,
+  type Height,
+  type LightLevel,
+  type MapFile,
+  type MapLight,
+} from '@graywatch/engine';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api';
+import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
+
+/** A map as GET /maps/<owner>/<id> gives it. */
+interface StoredMap {
+  accountId: number;
+  mapId: number;
+  name: string;
+  shared: boolean;
+  owner: string;
+  mine: boolean;
+  picture: string | null;
+  file: MapFile;
+}
+
+/** What the page edits; saved as a map file's fields. */
+interface Draft {
+  name: string;
+  shared: boolean;
+  terrain: string;
+  /** A code per foot (HEIGHT_CODE); null: flat. */
+  heights: string | null;
+  light: LightLevel;
+  lights: MapFile['lights'];
+}
+
+type PageTool = EditKind | 'height' | 'pan';
+
+const TOOLS: { tool: PageTool; label: string; note: string }[] = [
+  { tool: 'brush', label: 'Brush', note: 'Drag to paint squares with the terrain picked' },
+  { tool: 'line', label: 'Wall', note: 'Drag along the grid lines, corner to corner: a wall a foot thick' },
+  { tool: 'room', label: 'Room', note: 'Drag corner to corner: floor inside a wall' },
+  { tool: 'fill', label: 'Fill', note: 'Click: the area joined to that spot takes the terrain picked' },
+  { tool: 'door', label: 'Door', note: 'Drag across a gap in a wall: a shut door. Click a door to open or shut it' },
+  { tool: 'height', label: 'Heights', note: 'Drag to paint ground high, low, or a ramp between' },
+  { tool: 'light', label: 'Lights', note: 'Click to place the light picked; click a light to take it away' },
+  { tool: 'pan', label: 'Move map', note: 'Drag the map around (the middle button always does)' },
+];
+const CODES: { code: string; label: string }[] = [
+  { code: '.', label: 'Floor' },
+  { code: '#', label: 'Wall' },
+  { code: ',', label: 'Difficult' },
+  { code: '~', label: 'Water' },
+  { code: 'o', label: 'Obstacle' },
+  { code: '^', label: 'Hazard' },
+];
+const LEVELS: { level: Height; label: string }[] = [
+  { level: 'high', label: 'High' },
+  { level: 'medium', label: 'Ramp' },
+  { level: 'low', label: 'Low' },
+];
+const LETTER_TO_CODE: Record<string, string> = { L: HEIGHT_CODE.low, M: HEIGHT_CODE.medium, H: HEIGHT_CODE.high };
+const CODE_TO_LETTER: Record<string, string> = { [HEIGHT_CODE.low]: 'L', [HEIGHT_CODE.medium]: 'M', [HEIGHT_CODE.high]: 'H' };
+
+function draftOf(m: StoredMap): Draft {
+  const n = m.file.widthFt * m.file.heightFt;
+  const letters = m.file.heights ? rleDecode(m.file.heights, n) : null;
+  return {
+    name: m.name,
+    shared: m.shared,
+    terrain: rleDecode(m.file.terrain, n) ?? '.'.repeat(n),
+    heights: letters ? letters.replace(/[LMH]/g, (c) => LETTER_TO_CODE[c]!) : null,
+    light: m.file.light,
+    lights: m.file.lights,
+  };
+}
+
+const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+
+export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }) {
+  const [stored, setStored] = useState<StoredMap | null>(null);
+  const [saved, setSaved] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [tool, setTool] = useState<PageTool>('brush');
+  const [ft, setFt] = useState<1 | 5>(5);
+  const [code, setCode] = useState('#');
+  const [level, setLevel] = useState<Height>('low');
+  const [lightKind, setLightKind] = useState(1);
+  const [opacity, setOpacity] = useState(0.6);
+
+  useEffect(() => {
+    api<StoredMap>('GET', `/maps/${owner}/${mapId}`).then(
+      (m) => {
+        setStored(m);
+        setSaved(draftOf(m));
+        setDraft(draftOf(m));
+      },
+      (err) => setError((err as Error).message),
+    );
+  }, [owner, mapId]);
+
+  const dirty = !!draft && !!saved && !same(draft, saved);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const width = stored?.file.widthFt ?? 0;
+  const height = stored?.file.heightFt ?? 0;
+  const map: GridMap | null = useMemo(
+    () => (draft ? { id: `edit.${owner}.${mapId}`, width, height, terrain: draft.terrain } : null),
+    [draft, owner, mapId, width, height],
+  );
+  const objects: MapLight[] = useMemo(() => (draft?.lights ?? []).map((l, i) => ({ ...l, id: `ob${i + 1}`, kind: 'light' })), [draft]);
+  const board: RulesBoard | null = useMemo(() => (map ? { map, creatures: {}, heights: draft!.heights, objects, zones: [] } : null), [map, draft, objects]);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!stored || !draft || !map || !board) return <p className="loading">Loading…</p>;
+  const editable = stored.mine;
+  const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
+
+  const onEdit = (op: EditOp) =>
+    setDraft((d) => {
+      if (!d) return d;
+      const t = { width, height, terrain: d.terrain };
+      if (op.kind === 'click' && tool === 'light') {
+        const near = d.lights.findIndex((l) => Math.hypot(l.pos.x - op.at.x, l.pos.y - op.at.y) <= 2);
+        if (near >= 0) return { ...d, lights: d.lights.filter((_, i) => i !== near) };
+        const kind = PLACED_LIGHTS[lightKind]!;
+        return { ...d, lights: [...d.lights, { pos: op.at, name: kind.name, brightFt: kind.brightFt, dimFt: kind.dimFt, lit: true }].slice(0, 200) };
+      }
+      let terrain = d.terrain;
+      if (op.kind === 'stroke') terrain = mapEdit.brush(t, op.from, op.to, ft, code);
+      else if (op.kind === 'room') terrain = mapEdit.room(t, op.from, op.to);
+      else if (op.kind === 'line') terrain = mapEdit.line(t, op.from, op.to, tool === 'door' ? '+' : '#');
+      else if (op.kind === 'click' && tool === 'fill') terrain = mapEdit.fill(t, op.at, code);
+      else if (op.kind === 'click' && tool === 'door') terrain = mapEdit.toggleDoor(t, op.at) ?? terrain;
+      return terrain === d.terrain ? d : { ...d, terrain };
+    });
+  const paintHeight = (from: Cell, to: Cell) =>
+    setDraft((d) => {
+      if (!d) return d;
+      const cells = (d.heights ?? HEIGHT_CODE.high.repeat(width * height)).split('');
+      for (let y = from.y; y <= to.y; y++) for (let x = from.x; x <= to.x; x++) cells[y * width + x] = HEIGHT_CODE[level];
+      const heights = cells.join('');
+      return { ...d, heights: heights.includes(HEIGHT_CODE.low) || heights.includes(HEIGHT_CODE.medium) ? heights : null };
+    });
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const file: Partial<MapFile> = {
+        widthFt: width,
+        heightFt: height,
+        name: draft.name,
+        terrain: rleEncode(draft.terrain),
+        heights: draft.heights ? rleEncode(draft.heights.replace(/./g, (c) => CODE_TO_LETTER[c] ?? 'H')) : null,
+        light: draft.light,
+        lights: draft.lights,
+      };
+      const m = await api<StoredMap>('PUT', `/maps/${owner}/${mapId}`, { name: draft.name, shared: draft.shared, file });
+      setStored(m);
+      setSaved(draftOf(m));
+      setDraft(draftOf(m));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const revert = () => {
+    if (saved && confirm('Throw away your changes since the last save?')) setDraft(saved);
+  };
+
+  const picture = stored.picture?.startsWith('builtin/') ? `/art/${stored.picture.slice(8)}` : stored.picture ? `/api/maps/${owner}/${mapId}/picture` : null;
+  const boardTool: Tool = !editable ? 'inspect' : tool === 'pan' ? 'pan' : tool === 'height' ? 'height' : 'map';
+  const noop = () => undefined;
+
+  return (
+    <div className="map-page">
+      <header className="map-page-bar">
+        <a href="#/maps" className="back">
+          ← Maps
+        </a>
+        {editable ? (
+          <input className="map-page-name" aria-label="Name" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />
+        ) : (
+          <h1>{stored.name}</h1>
+        )}
+        <span className="muted">
+          {width} × {height} ft{editable ? '' : ` · shared by ${stored.owner}`}
+        </span>
+        {editable && (
+          <label className="map-page-shared" title="Shared: any GM can open scenes on it. Private: only you.">
+            <input type="checkbox" checked={draft.shared} onChange={(e) => set({ shared: e.target.checked })} /> Shared with other GMs
+          </label>
+        )}
+        <span className="spacer" />
+        {error && <span className="error">{error}</span>}
+        <a className="link" href={`/api/maps/${owner}/${mapId}/file`} download>
+          Download map
+        </a>
+        {editable && (
+          <>
+            <button disabled={!dirty} onClick={revert}>
+              Revert
+            </button>
+            <button className="primary" disabled={!dirty || saving || !draft.name.trim()} onClick={() => void save()}>
+              {saving ? 'Saving…' : dirty ? 'Save map' : 'Saved'}
+            </button>
+          </>
+        )}
+      </header>
+      <div className="map-page-body">
+        {editable && (
+          <aside className="map-page-tools" aria-label="Map tools">
+            <h3>Tool</h3>
+            <div className="tool-list" role="radiogroup" aria-label="Tool">
+              {TOOLS.map((t) => (
+                <button
+                  key={t.tool}
+                  role="radio"
+                  aria-checked={tool === t.tool}
+                  className={tool === t.tool ? 'on' : ''}
+                  title={t.note}
+                  onClick={() => setTool(t.tool)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">{TOOLS.find((t) => t.tool === tool)?.note}</p>
+
+            {(tool === 'brush' || tool === 'fill') && (
+              <>
+                <h3>Terrain</h3>
+                <div className="tool-list" role="radiogroup" aria-label="Terrain">
+                  {CODES.map((c) => (
+                    <button key={c.code} role="radio" aria-checked={code === c.code} className={code === c.code ? 'on' : ''} onClick={() => setCode(c.code)}>
+                      <span className="terrain-swatch" style={{ background: TERRAIN_COLORS[c.code] }} aria-hidden="true" />
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {tool === 'height' && (
+              <>
+                <h3>Height</h3>
+                <div className="tool-list" role="radiogroup" aria-label="Height">
+                  {LEVELS.map((l) => (
+                    <button
+                      key={l.level}
+                      role="radio"
+                      aria-checked={level === l.level}
+                      className={level === l.level ? 'on' : ''}
+                      onClick={() => setLevel(l.level)}
+                    >
+                      <span className={`height-swatch ${l.level}`} aria-hidden="true" />
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+                <button className="link" disabled={!draft.heights} onClick={() => set({ heights: null })}>
+                  Make it all flat
+                </button>
+              </>
+            )}
+            {tool === 'light' && (
+              <>
+                <h3>Light to place</h3>
+                <select aria-label="Light to place" value={lightKind} onChange={(e) => setLightKind(Number(e.target.value))}>
+                  {PLACED_LIGHTS.map((l, i) => (
+                    <option key={l.name} value={i}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            {['brush', 'line', 'room', 'door', 'height'].includes(tool) && (
+              <>
+                <h3>Grid</h3>
+                <div className="tool-seg" role="radiogroup" aria-label="Grid">
+                  {([5, 1] as const).map((k) => (
+                    <button key={k} role="radio" aria-checked={ft === k} className={ft === k ? 'on' : ''} onClick={() => setFt(k)}>
+                      {k} ft
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <h3>The map</h3>
+            <label className="field">
+              Light
+              <select value={draft.light} onChange={(e) => set({ light: e.target.value as LightLevel })}>
+                <option value="bright">Bright</option>
+                <option value="dim">Dim</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
+            {picture && (
+              <label className="field">
+                Terrain over the picture
+                <input type="range" min={0} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} />
+              </label>
+            )}
+            <p className="muted small">Saving changes the scenes opened on this map from now on. Scenes already open keep their own copy.</p>
+          </aside>
+        )}
+        <main className="map-area">
+          <Board
+            map={map}
+            board={board}
+            tool={boardTool}
+            aiming={false}
+            selectedId={null}
+            activeId={null}
+            inspectId={null}
+            targets={[]}
+            candidates={[]}
+            path={null}
+            warn={null}
+            area={null}
+            marks={[]}
+            fx={[]}
+            objects={objects}
+            exactHp={() => true}
+            canDrag={() => false}
+            planPath={() => null}
+            onHover={noop}
+            onPoint={noop}
+            onToken={noop}
+            onDrop={noop}
+            onMark={noop}
+            ghost={null}
+            artUrl={(a) => a}
+            background={picture}
+            terrainOpacity={picture ? opacity : 1}
+            heights={draft.heights}
+            showHeights
+            paintLevel={level}
+            paintFt={ft}
+            onPaintHeight={editable ? paintHeight : undefined}
+            shapes={[]}
+            shapeKind="rect"
+            shapeColor="#000"
+            selectedShape={null}
+            editKind={tool === 'height' || tool === 'pan' ? undefined : tool}
+            editFt={ft}
+            onEdit={editable ? onEdit : undefined}
+            onMenu={noop}
+          />
+        </main>
+      </div>
+    </div>
+  );
+}

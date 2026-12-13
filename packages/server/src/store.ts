@@ -26,7 +26,6 @@ import {
   monsterInit,
   replayCharacter,
   replayScene,
-  rleDecode,
   sceneCharacterIds,
   type CampaignContext,
   type CampaignRules,
@@ -94,7 +93,7 @@ export interface CharacterInput extends Actor {
   rng?: Rng;
 }
 
-type Db = pg.Pool | pg.PoolClient;
+export type Db = pg.Pool | pg.PoolClient;
 const coded = (message: string, code: string) => Object.assign(new Error(message), { code });
 const isKey = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
 /** A character id as the engine writes it ('41'), as a key, or null. */
@@ -336,32 +335,13 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
     create = { campaignId: String(input.campaignId), settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls }, clock };
   }
 
-  /* The GM's edit of the map: kept as the map's next version once the engine takes it. */
-  let edit: { map: GridMap; account: number; mapId: number; version: number } | undefined;
-  if (input.intent?.type === 'scene.map' && map && role === 'gm') {
-    const terrain = rleDecode(input.intent.terrain, map.width * map.height);
-    if (terrain === null || terrain.length !== map.width * map.height)
-      return refuse(c, x, 'invalid', `the edited terrain must be ${map.width * map.height} cells, run length encoded`);
-    const [account, mapId] = map.id.split('.').map(Number) as [number, number];
-    const version = (
-      await c.query<{ next_version: number }>('SELECT next_version FROM gw.map WHERE account_id = $1 AND map_id = $2 FOR UPDATE', [account, mapId])
-    ).rows[0]?.next_version;
-    if (!version) return refuse(c, x, 'not_found', 'the map is no longer in the library');
-    edit = { map: { id: mapName(account, mapId, version), width: map.width, height: map.height, terrain }, account, mapId, version };
-  }
-
   const result = decideScene(world, input.intent, {
     actor: { userId: String(input.accountId), role },
     rng: input.rng ?? cryptoRng,
     now: input.now ?? Date.now(),
     ...(create ? { create } : {}),
-    ...(edit ? { edit: edit.map } : {}),
   });
   if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
-  if (edit) {
-    /* Not cached here: the transaction may yet roll back, and the version number be used again. */
-    await c.query('SELECT gw.map_edit($1, $2, $3, $4, $5, $6)', [input.campaignId, input.sceneId, edit.account, edit.mapId, edit.version, edit.map.terrain]);
-  }
 
   for (const r of result.events) if (r.stream === 'scene' && r.id !== name) throw new Error(`event for scene ${r.id} from scene ${name}`);
   const stored = await commit(c, x, result.events);
@@ -505,6 +485,8 @@ export async function createScene(
     background?: string | null;
     /** More to do as the scene opens, in order, under the same intent number (a library map's heights, a map file's doors and lights). */
     steps?: SceneIntent[];
+    /** A map in the library, the GM's own or one shared with them: the scene opens on its terrain as it stands. */
+    fromMap?: { accountId: number; mapId: number };
   },
 ): Promise<{ campaignId: number; sceneId: number; map: MapRef }> {
   return tx(pool, async (c) => {
@@ -516,31 +498,50 @@ export async function createScene(
       return { campaignId: input.campaignId, sceneId, map: s.map };
     }
     if ((await roleOf(c, input.campaignId, input.accountId)) !== 'gm') throw coded('only the GM opens scenes', 'forbidden');
-    const n = (
-      await c.query<{ scene_id: number; scene_name: string; map_id: number; map_version: number; width: number; height: number; placements: Placement[] }>(
-        'SELECT * FROM gw.scene_new($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
-        [
-          input.campaignId,
-          input.accountId,
-          input.name ?? null,
-          input.mapId ?? null,
-          input.setupId ?? null,
-          input.map?.width ?? null,
-          input.map?.height ?? null,
-          input.map?.terrain ?? null,
-          input.adventureId ?? null,
-          input.position ?? null,
-          ENGINE_VERSION,
-        ],
-      )
-    ).rows[0]!;
-    const versionId = mapName(input.accountId, n.map_id, n.map_version);
+    const from = input.fromMap;
+    const n = from
+      ? {
+          ...(
+            await c.query<{ scene_id: number; map_version: number; width: number; height: number }>('SELECT * FROM gw.scene_from_map($1, $2, $3, $4, $5)', [
+              input.campaignId,
+              from.accountId,
+              from.mapId,
+              input.name ?? null,
+              ENGINE_VERSION,
+            ])
+          ).rows[0]!,
+          scene_name: input.name ?? null,
+          map_id: from.mapId,
+          placements: [] as Placement[],
+        }
+      : (
+          await c.query<{ scene_id: number; scene_name: string; map_id: number; map_version: number; width: number; height: number; placements: Placement[] }>(
+            'SELECT * FROM gw.scene_new($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+            [
+              input.campaignId,
+              input.accountId,
+              input.name ?? null,
+              input.mapId ?? null,
+              input.setupId ?? null,
+              input.map?.width ?? null,
+              input.map?.height ?? null,
+              input.map?.terrain ?? null,
+              input.adventureId ?? null,
+              input.position ?? null,
+              ENGINE_VERSION,
+            ],
+          )
+        ).rows[0]!;
+    const versionId = mapName(from?.accountId ?? input.accountId, n.map_id, n.map_version);
     let step = 0;
     const run = async (intent: SceneIntent) => {
       const r = await sceneInTx(c, { ...input, sceneId: n.scene_id, intent }, step++);
       if (!r.ok) throw coded(r.message, r.code);
     };
-    await run({ type: 'scene.create', name: n.scene_name, mapId: versionId });
+    const sceneName =
+      n.scene_name ??
+      (await c.query<{ name: string }>('SELECT name FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2', [input.campaignId, n.scene_id])).rows[0]!.name;
+    await run({ type: 'scene.create', name: sceneName, mapId: versionId });
     if (input.background) await run({ type: 'scene.background', art: input.background });
     for (const intent of input.steps ?? []) await run(intent);
     for (const p of n.placements) {

@@ -37,7 +37,7 @@ export const PX = 10;
 export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height' | 'shape' | 'map';
 
 /** The map editor's tools: what a drag or a click does. */
-export type EditKind = 'brush' | 'line' | 'room' | 'fill' | 'door';
+export type EditKind = 'brush' | 'line' | 'room' | 'fill' | 'door' | 'light';
 
 /**
  * What the map editor's tool did on the board: a brush stroke from one foot
@@ -879,7 +879,7 @@ export function Board(props: BoardProps) {
       setEditLine(null);
       const kind = props.editKind;
       const moved = Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 5;
-      if (kind === 'fill' || (kind === 'door' && !moved)) props.onEdit?.({ kind: 'click', at: feet(e) });
+      if (kind === 'fill' || kind === 'light' || (kind === 'door' && !moved)) props.onEdit?.({ kind: 'click', at: feet(e) });
       else if ((kind === 'line' || kind === 'door') && moved) props.onEdit?.({ kind: 'line', from: g.from, to: corner(e) });
       else if (kind === 'room' && moved) props.onEdit?.({ kind: 'room', from: g.from, to: corner(e) });
       return;

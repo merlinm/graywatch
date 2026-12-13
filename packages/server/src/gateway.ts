@@ -66,6 +66,7 @@ import {
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, MAP_LIBRARY } from './mapLibrary';
+import { MapSaveError, openingOf, rememberMap, saveStoredMap, storedMap, storedMapFile, storedMapPicture, storedMaps } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
@@ -325,6 +326,40 @@ export function createGateway(opts: GatewayOptions): Gateway {
 
     if (route === 'GET /me') return send(res, 200, await home(pool, accountId));
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
+    /* Maps in the library: the viewer's own (edited on the map page) and those other GMs share. */
+    if (route === 'GET /maps') return send(res, 200, await storedMaps(pool, accountId));
+    if (path[0] === 'maps' && path.length >= 3 && /^\d+$/.test(path[1]!)) {
+      const owner = posInt(path[1], 'map owner');
+      const mapId = posInt(path[2], 'map');
+      if (method === 'GET' && path.length === 3) {
+        const m = await storedMap(pool, accountId, owner, mapId);
+        if (!m) throw new HttpError(404, 'not_found', 'no such map');
+        return send(res, 200, m);
+      }
+      if (method === 'GET' && path[3] === 'picture' && path.length === 4) return sendImage(res, await storedMapPicture(pool, accountId, owner, mapId));
+      if (method === 'GET' && path[3] === 'file' && path.length === 4) {
+        const file = await storedMapFile(pool, accountId, owner, mapId);
+        if (!file) throw new HttpError(404, 'not_found', 'no such map');
+        const fileName = `${
+          file.name
+            .replace(/[^\w -]+/g, '')
+            .trim()
+            .replace(/\s+/g, '-')
+            .slice(0, 60) || 'map'
+        }.graywatch-map.json`;
+        return send(res, 200, file, { 'content-disposition': `attachment; filename="${fileName}"` });
+      }
+      if (method === 'PUT' && path.length === 3) {
+        if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner edits a map');
+        try {
+          if (!(await saveStoredMap(pool, accountId, mapId, await readJson(req)))) throw new HttpError(404, 'not_found', 'no such map of yours');
+        } catch (err) {
+          if (err instanceof MapSaveError) throw new HttpError(400, 'invalid', err.message);
+          throw err;
+        }
+        return send(res, 200, await storedMap(pool, accountId, owner, mapId));
+      }
+    }
 
     /* A session for one browser tab: it numbers its intents from 1. */
     if (route === 'POST /sessions') {
@@ -363,6 +398,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
           background?: unknown;
           library?: unknown;
           mapFile?: unknown;
+          map?: { accountId?: unknown; mapId?: unknown };
         };
         if (i.type !== 'scene.open') throw new HttpError(400, 'invalid', 'a new map starts with scene.open');
         const name = typeof i.name === 'string' ? i.name.trim().slice(0, 80) : '';
@@ -379,15 +415,21 @@ export function createGateway(opts: GatewayOptions): Gateway {
             throw err;
           }
         }
-        if (!name && !lib && !file?.name) throw new HttpError(400, 'invalid', 'a map needs a name');
+        const campaignId = posInt(target.campaignId, 'campaignId');
+        /* A map in the library (the GM's own, or shared): its terrain as it stands, and the picture, heights, light and lights it starts with. */
+        if (i.map !== undefined && (await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM opens scenes');
+        const stored =
+          i.map === undefined ? undefined : await openingOf(pool, accountId, campaignId, posInt(i.map?.accountId, 'map owner'), posInt(i.map?.mapId, 'map'));
+        if (stored === null) throw new HttpError(400, 'invalid', 'no such map in the library');
+        if (!name && !lib && !file?.name && !stored) throw new HttpError(400, 'invalid', 'a map needs a name');
         const ft = (v: unknown, what: string) => {
           if (!Number.isInteger(v) || (v as number) < 5 || (v as number) > MAP_LIMITS.maxFt || (v as number) % 5)
             throw new HttpError(400, 'invalid', `${what} is 5 to ${MAP_LIMITS.maxFt} ft, in whole squares`);
           return v as number;
         };
-        const campaignId = posInt(target.campaignId, 'campaignId');
         let open: Parameters<typeof createScene>[1];
-        if (file) {
+        if (stored) open = { ...actor, campaignId, name: name || stored.name, fromMap: stored.fromMap, background: stored.background, steps: stored.steps };
+        else if (file) {
           const pic = (i.mapFile as { picture?: { builtin?: unknown } }).picture;
           const builtin = typeof pic?.builtin === 'string' && /^builtin\/[a-z0-9][\w.-]{0,80}$/.test(pic.builtin) ? pic.builtin : null;
           const background = typeof i.background === 'string' ? i.background : builtin;
@@ -409,6 +451,11 @@ export function createGateway(opts: GatewayOptions): Gateway {
         }
         try {
           const r = await createScene(pool, open);
+          /* New material makes a map in the GM's library, with what the scene opened with. */
+          if (!stored) {
+            const scene = await loadScene(pool, campaignId, r.sceneId);
+            if (scene) await rememberMap(pool, accountId, campaignId, scene, lib ? String(i.library) : undefined);
+          }
           return send(res, 200, { ok: true, events: [], replayed: false, sceneId: r.sceneId });
         } catch (err) {
           const code = (err as { code?: string }).code;

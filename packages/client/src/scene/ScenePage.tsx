@@ -39,15 +39,13 @@ import {
   type SceneIntent,
   type SpellDef,
   type World,
-  mapEdit,
-  rleEncode,
 } from '@graywatch/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, shapeAt, shapeSize, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from './Board';
+import { Board, hpBand, shapeAt, shapeSize, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { Brand, LibraryMenu } from '../nav';
@@ -71,24 +69,6 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: bo
   { tool: 'pan', label: 'Drag the map', key: 'h', icon: 'M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3' },
   { tool: 'shape', label: 'Draw shapes', key: 's', icon: 'M3 3h10v10H3zM13 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z' },
   { tool: 'height', label: 'Paint heights', key: 'e', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
-  { tool: 'map', label: 'Edit map', key: 'm', icon: 'M3 21h4L19 9l-4-4L3 17zM14 6l4 4M3 3h7M3 3v7', gmOnly: true },
-];
-/* The map editor's tools. */
-const EDIT_KINDS: { kind: EditKind; label: string; note: string }[] = [
-  { kind: 'brush', label: 'Brush', note: 'Drag to paint squares with the terrain picked' },
-  { kind: 'line', label: 'Wall', note: 'Drag along the grid lines, corner to corner: a wall a foot thick' },
-  { kind: 'room', label: 'Room', note: 'Drag corner to corner: floor inside a wall' },
-  { kind: 'fill', label: 'Fill', note: 'Click: the area joined to that spot takes the terrain picked' },
-  { kind: 'door', label: 'Door', note: 'Drag across a gap in a wall: a shut door. Click a door to open or shut it' },
-];
-/* What the brush and fill paint. Floor rubs out. */
-const EDIT_CODES: { code: string; label: string }[] = [
-  { code: '.', label: 'Floor' },
-  { code: '#', label: 'Wall' },
-  { code: ',', label: 'Difficult' },
-  { code: '~', label: 'Water' },
-  { code: 'o', label: 'Obstacle' },
-  { code: '^', label: 'Hazard' },
 ];
 const LEVELS: { level: Height; label: string; note: string }[] = [
   { level: 'high', label: 'High', note: 'full-size tokens' },
@@ -130,17 +110,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [tool, setTool] = useState<Tool>('inspect');
   const [paintLevel, setPaintLevel] = useState<Height>('low');
   const [paintFt, setPaintFt] = useState<1 | 5>(5);
-  /* The map editor (GM): its tool, its grid, what the brush paints, how much the picture shows through. */
-  const [editKind, setEditKind] = useState<EditKind>('brush');
-  const [editFt, setEditFt] = useState<1 | 5>(5);
-  const [editCode, setEditCode] = useState('#');
-  const [editOpacity, setEditOpacity] = useState(0.6);
-  /*
-   * The GM's edit, seen by no one else until saved: the terrain as it was
-   * when editing started (doors as they stood) and as edited.
-   */
-  const [draft, setDraft] = useState<{ start: string; terrain: string } | null>(null);
-  const [saving, setSaving] = useState(false);
   /* The shape tool: what it draws, in which colour, and the shape picked. */
   const [shapeKind, setShapeKind] = useState<'rect' | 'circle'>('rect');
   const [shapeColor, setShapeColor] = useState<string>(SHAPE_COLORS[0]);
@@ -314,47 +283,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const scene = view?.scene;
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
-
-  /* The map editor: a draft of the map as it stands (doors open or shut), kept until saved or cancelled. */
-  const standing = fullBoard?.map ?? null;
-  const dirty = !!draft && draft.terrain !== draft.start;
-  useEffect(() => {
-    if (!gm || tool !== 'map' || !standing) return;
-    /* Untouched, the draft follows the map (a door opened meanwhile, the saved edit). */
-    if (!draft || (draft.terrain === draft.start && draft.start !== standing.terrain)) setDraft({ start: standing.terrain, terrain: standing.terrain });
-  }, [gm, tool, standing, draft]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', warn);
-    return () => removeEventListener('beforeunload', warn);
-  }, [dirty]);
-  const mapEditing = gm && tool === 'map' && !!draft && !!standing;
-  const drawn = useMemo(() => (mapEditing ? { ...standing!, terrain: draft!.terrain } : null), [mapEditing, standing, draft]);
-  const onEdit = (op: EditOp) =>
-    setDraft((d) => {
-      if (!d || !standing) return d;
-      const t = { width: standing.width, height: standing.height, terrain: d.terrain };
-      let terrain = d.terrain;
-      if (op.kind === 'stroke') terrain = mapEdit.brush(t, op.from, op.to, editFt, editCode);
-      else if (op.kind === 'room') terrain = mapEdit.room(t, op.from, op.to);
-      else if (op.kind === 'line') terrain = mapEdit.line(t, op.from, op.to, editKind === 'door' ? '+' : '#');
-      else if (op.kind === 'click' && editKind === 'fill') terrain = mapEdit.fill(t, op.at, editCode);
-      else if (op.kind === 'click' && editKind === 'door') terrain = mapEdit.toggleDoor(t, op.at) ?? terrain;
-      return terrain === d.terrain ? d : { ...d, terrain };
-    });
-  const saveMap = async () => {
-    if (!draft) return;
-    setSaving(true);
-    const ok = await submit({ type: 'scene.map', terrain: rleEncode(draft.terrain) });
-    setSaving(false);
-    if (ok) setDraft(null);
-  };
-  const cancelEdit = () => {
-    if (dirty && !confirm('Throw away your changes to the map?')) return;
-    setDraft(null);
-    setTool('inspect');
-  };
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
 
   /* When an encounter's fight starts, the encounter panel shows it. */
@@ -1301,7 +1229,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
         <main className="map-area">
           <Board
-            map={drawn ?? board.map}
+            map={board.map}
             board={board}
             tool={tool}
             aiming={!!action}
@@ -1323,11 +1251,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onHover={setHover}
             onPoint={onPoint}
             ghost={ghost}
-            background={scene.background && (mapEditing || viewMode !== 'terrain') ? artUrl(scene.background, campaignId) : null}
-            terrainOpacity={mapEditing ? (scene.background ? editOpacity : 1) : viewMode === 'picture' ? 0 : viewMode === 'terrain' ? 1 : mapView.opacity}
-            editKind={editKind}
-            editFt={editFt}
-            onEdit={mapEditing ? onEdit : undefined}
+            background={scene.background && viewMode !== 'terrain' ? artUrl(scene.background, campaignId) : null}
+            terrainOpacity={viewMode === 'picture' ? 0 : viewMode === 'terrain' ? 1 : mapView.opacity}
             heights={scene.heights ?? null}
             showHeights={tool === 'height' || viewMode !== 'picture'}
             paintLevel={paintLevel}
@@ -1390,9 +1315,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             {TOOLS.filter((t) => gm || !t.gmOnly).map((t) => (
               <button
                 key={t.tool}
-                className={[tool === t.tool ? 'on' : '', t.tool === 'map' && dirty ? 'unsaved' : ''].join(' ').trim()}
+                className={tool === t.tool ? 'on' : ''}
                 aria-pressed={tool === t.tool}
-                title={`${t.label} (${t.key.toUpperCase()})${t.tool === 'map' && dirty ? ': changes not saved yet' : ''}`}
+                title={`${t.label} (${t.key.toUpperCase()})`}
                 aria-label={t.label}
                 onClick={() => setTool(t.tool)}
               >
@@ -1443,74 +1368,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 Flat map
               </button>
               <span className="muted">{paintFt === 5 ? 'Drag over squares to paint them.' : 'Drag to paint, a foot at a time.'}</span>
-            </div>
-          )}
-
-          {/* The map editor: its tools, what the brush paints, the grid it snaps to, and saving the edit for everyone. */}
-          {mapEditing && (
-            <div className="height-palette map-editor" role="group" aria-label="Edit the map">
-              <span className="seg" role="radiogroup" aria-label="Tool">
-                {EDIT_KINDS.map((k) => (
-                  <button
-                    key={k.kind}
-                    role="radio"
-                    aria-checked={editKind === k.kind}
-                    className={editKind === k.kind ? 'on' : ''}
-                    title={k.note}
-                    onClick={() => setEditKind(k.kind)}
-                  >
-                    {k.label}
-                  </button>
-                ))}
-              </span>
-              {(editKind === 'brush' || editKind === 'fill') && (
-                <span className="seg edit-codes" role="radiogroup" aria-label="Terrain">
-                  {EDIT_CODES.map((c) => (
-                    <button
-                      key={c.code}
-                      role="radio"
-                      aria-checked={editCode === c.code}
-                      className={editCode === c.code ? 'on' : ''}
-                      onClick={() => setEditCode(c.code)}
-                    >
-                      <span className="terrain-swatch" style={{ background: TERRAIN_COLORS[c.code] }} aria-hidden="true" />
-                      {c.label}
-                    </button>
-                  ))}
-                </span>
-              )}
-              {editKind !== 'fill' && (
-                <span className="seg" role="radiogroup" aria-label="Grid">
-                  {([5, 1] as const).map((ft) => (
-                    <button
-                      key={ft}
-                      role="radio"
-                      aria-checked={editFt === ft}
-                      className={editFt === ft ? 'on' : ''}
-                      title={ft === 5 ? 'Whole 5 ft squares' : 'Single feet, for walls off the grid'}
-                      onClick={() => setEditFt(ft)}
-                    >
-                      {ft} ft
-                    </button>
-                  ))}
-                </span>
-              )}
-              {scene.background && (
-                <label className="edit-opacity" title="How much of the terrain shows over the picture">
-                  Terrain
-                  <input type="range" min={0.1} max={1} step={0.05} value={editOpacity} onChange={(e) => setEditOpacity(Number(e.target.value))} />
-                </label>
-              )}
-              <button className="link" title="Heights are painted straight onto the map" onClick={() => setTool('height')}>
-                Heights…
-              </button>
-              {combat && <span className="warn">A fight is on: walls drawn over tokens hold no one in.</span>}
-              <span className="edit-actions">
-                <button onClick={cancelEdit}>{dirty ? 'Cancel' : 'Close'}</button>
-                <button className="primary" disabled={!dirty || saving} onClick={() => void saveMap()}>
-                  {saving ? 'Saving…' : 'Save map'}
-                </button>
-              </span>
             </div>
           )}
 

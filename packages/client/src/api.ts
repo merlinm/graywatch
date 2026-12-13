@@ -84,7 +84,28 @@ export type NewMapIntent =
   | { type: 'scene.open'; name: string; widthFt: number; heightFt: number; background: string | null }
   | { type: 'scene.open'; name: string; library: string }
   /** A map file's map (its picture uploaded first, as background, unless it names a built-in one). */
-  | { type: 'scene.open'; name: string; mapFile: unknown; background: string | null };
+  | { type: 'scene.open'; name: string; mapFile: unknown; background: string | null }
+  /** A map in the library: the GM's own, or one another GM shares. */
+  | { type: 'scene.open'; name: string; map: { accountId: number; mapId: number } };
+
+/** A map in the library (GET /maps): the viewer's own, edited on the map page, or one another GM shares. */
+export interface StoredMapEntry {
+  accountId: number;
+  mapId: number;
+  name: string;
+  widthFt: number;
+  heightFt: number;
+  shared: boolean;
+  owner: string;
+  mine: boolean;
+  /** builtin/<file>, 'own' (its own picture), or null. */
+  picture: string | null;
+  updated: string;
+}
+
+/** Where a library map's picture is served. */
+export const storedMapPicture = (m: { accountId: number; mapId: number; picture: string | null }) =>
+  m.picture?.startsWith('builtin/') ? `/art/${m.picture.slice(8)}` : m.picture ? `/api/maps/${m.accountId}/${m.mapId}/picture` : null;
 
 /** A map in the built-in library (GET /maps/library): walls, terrain and picture ready to play. */
 export interface LibraryMap {

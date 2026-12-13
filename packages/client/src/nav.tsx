@@ -28,6 +28,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/spells') return [{ label: 'Spell library' }];
   if (hash === '#/feats') return [{ label: 'Feats' }];
   if (hash === '#/items') return [{ label: 'Items' }];
+  if (hash === '#/maps') return [{ label: 'Maps' }];
   if (hash === '#/monsters') return [{ label: 'Monsters' }];
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
   if (lore) {
@@ -96,6 +97,9 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
             Monsters
           </a>
         )}
+        <a role="menuitem" href="#/maps" onClick={close} {...target}>
+          Maps
+        </a>
         {runs.map((c) => (
           <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
             Tokens{runs.length > 1 ? <small> · {c.name}</small> : null}

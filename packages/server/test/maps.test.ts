@@ -3,10 +3,9 @@
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { boardOf, doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
+import { doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
 import { createGateway } from '../src/gateway';
 import { seedDemo } from '../src/seed';
-import { verifyStream } from '../src/store';
 import { newPool, resetDb } from './db';
 
 const pool = newPool();
@@ -153,54 +152,75 @@ describe('map intake and map files', () => {
     expect([bad.status, bad.body.message]).toEqual([400, 'rows row 2 has 2 squares, expected 3 like row 1']);
   });
 
-  it('lets the GM edit the map: a new version the scene moves onto, doors as drawn', async () => {
+  it('keeps maps in the library: the owner edits them, shared ones open in any campaign, open scenes keep their copy', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
-    const made = await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', name: 'Edited', library: 'crypt-hall' });
-    const sceneId = made.sceneId as number;
-    const at = { campaignId: 1, sceneId };
-    const before = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
-    const door = doorsOf({ id: '', ...before.map })[0]!;
-    expect((await gm.intent(at, { type: 'scene.door', door: door.key, open: true })).ok).toBe(true);
+    const pic = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#753' } })
+      .png()
+      .toBuffer();
+    const { art } = (await (await gm.raw('POST', '/api/campaigns/1/assets/map', pic, 'image/png')).json()) as { art: string };
+    const made = await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', name: 'Cellar', widthFt: 40, heightFt: 20, background: art });
+    const first = made.sceneId as number;
+    /* A built-in map opened is not one of the GM's own. */
+    await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', name: 'Built-in hall', library: 'crypt-hall' });
 
-    /* The editor starts from the map as it stands (that door open) and draws a wall along the top row. */
-    const shown = boardOf({ scene: before.scene, characters: before.characters, map: before.map }).map;
-    const now = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
-    const open = boardOf({ scene: now.scene, characters: now.characters, map: now.map }).map.terrain;
-    expect(open).not.toBe(shown.terrain);
-    const t = open.split('');
-    for (let x = 0; x < now.map.width; x++) t[now.map.width * 7 + x] = '~';
-    const edited = t.join('');
+    const list = (await gm.call('GET', '/api/maps')).body;
+    expect(list.mine.map((m: any) => m.name)).toContain('Cellar');
+    expect(list.mine.map((m: any) => m.name)).not.toContain('Built-in hall');
+    const cellar = list.mine.find((m: any) => m.name === 'Cellar');
+    expect(cellar).toMatchObject({ widthFt: 40, heightFt: 20, shared: false, mine: true });
+    expect(cellar.picture).toBe('own');
+    const base = `/api/maps/${cellar.accountId}/${cellar.mapId}`;
+    expect((await gm.raw('GET', `${base}/picture`)).status).toBe(200);
+
+    /* The owner draws a wall across, paints low ground, places a light, and shares it. */
+    const got = (await gm.call('GET', base)).body;
+    const t = rleDecode(got.file.terrain, 800)!.split('');
+    for (let x = 0; x < 40; x++) t[10 * 40 + x] = '#';
+    const heights = 'H'.repeat(400) + 'L'.repeat(400);
+    const file = {
+      ...got.file,
+      terrain: rleEncode(t.join('')),
+      heights: rleEncode(heights),
+      light: 'dim',
+      lights: [{ pos: { x: 5, y: 5 }, name: 'Torch', brightFt: 20, dimFt: 20, lit: true }],
+    };
 
     const alice = new Browser();
     await alice.signIn('Alice');
-    expect((await alice.intent(at, { type: 'scene.map', terrain: rleEncode(edited) })).code).toBe('forbidden');
-    expect((await gm.intent(at, { type: 'scene.map', terrain: rleEncode(edited.slice(1)) })).code).toBe('invalid');
-    expect((await gm.intent(at, { type: 'scene.map', terrain: rleEncode(edited.replace('#', 'X')) })).code).toBe('invalid');
+    expect((await alice.call('GET', base)).status).toBe(404);
+    expect((await alice.call('PUT', base, { name: 'Mine now', shared: true, file })).status).toBe(403);
+    expect((await gm.call('PUT', base, { name: 'Cellar', shared: true, file: { ...file, widthFt: 45 } })).status).toBe(400);
+    const saved = await gm.call('PUT', base, { name: 'Wine cellar', shared: true, file });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ name: 'Wine cellar', shared: true });
 
-    const r = await gm.intent(at, { type: 'scene.map', terrain: rleEncode(edited) });
-    expect(r.ok).toBe(true);
-    const after = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
-    const [acct, mapId, version] = (before.map.id as string).split('.');
-    expect(after.map.id).toBe(`${acct}.${mapId}.${Number(version) + 1}`);
-    expect(after.map.terrain).toBe(edited);
-    expect(after.scene.doors).toEqual({});
-    /* The door stays open: the edit drew it so. */
-    const d2 = doorsOf({ id: '', ...after.map }).find((d) => d.cells.includes(door.cells[0]!))!;
-    expect(after.map.terrain[d2.cells[0]!]).toBe('/');
-    expect((await gm.intent(at, { type: 'scene.door', door: d2.key, open: false })).ok).toBe(true);
+    /* The scene already open keeps the map it opened with. */
+    const old = (await gm.call('GET', `/api/scenes/1/${first}`)).body;
+    expect(old.map.terrain).toBe('.'.repeat(800));
 
-    /* The old version is still there for the scene's history, and the library map has the new terrain. */
-    const rows = (await pool.query('SELECT version, terrain FROM gw.map_version WHERE account_id = $1 AND map_id = $2 ORDER BY version', [acct, mapId])).rows;
-    expect(rows.map((x) => x.version)).toEqual([Number(version), Number(version) + 1]);
-    expect((await pool.query('SELECT terrain FROM gw.map WHERE account_id = $1 AND map_id = $2', [acct, mapId])).rows[0].terrain).toBe(edited);
-    expect((await pool.query('SELECT map_version FROM gw.scene WHERE campaign_id = 1 AND scene_id = $1', [sceneId])).rows[0].map_version).toBe(
-      Number(version) + 1,
+    /* Another GM sees it shared, can't change it, and opens a scene on it in their own campaign. */
+    expect((await alice.call('GET', '/api/maps')).body.shared.map((m: any) => m.name)).toContain('Wine cellar');
+    expect((await alice.call('GET', base)).body).toMatchObject({ mine: false, owner: 'Morgan' });
+    const campaignId = (await alice.call('POST', '/api/campaigns', { name: 'Alice runs one' })).body.campaignId as number;
+    const opened = await alice.intent({ campaignId, newScene: true }, { type: 'scene.open', map: { accountId: cellar.accountId, mapId: cellar.mapId } });
+    expect(opened.ok).toBe(true);
+    const v = (await alice.call('GET', `/api/scenes/${campaignId}/${opened.sceneId}`)).body;
+    expect(v.scene.name).toBe('Wine cellar');
+    expect(v.map.terrain.slice(400, 440)).toBe('#'.repeat(40));
+    expect(v.scene.heights).toMatch(/^2{400}0{400}$/);
+    expect(v.scene.light).toBe('dim');
+    expect(v.scene.objects).toMatchObject([{ kind: 'light', name: 'Torch', pos: { x: 5, y: 5 } }]);
+    expect(v.scene.background).toMatch(/^c\d+$/);
+    expect((await alice.raw('GET', `/api/campaigns/${campaignId}/assets/${v.scene.background.slice(1)}`)).status).toBe(200);
+
+    /* Made private again, it is the owner's alone. */
+    await gm.call('PUT', base, { name: 'Wine cellar', shared: false, file });
+    expect((await alice.intent({ campaignId, newScene: true }, { type: 'scene.open', map: { accountId: cellar.accountId, mapId: cellar.mapId } })).code).toBe(
+      'invalid',
     );
-    expect(await verifyStream(pool, { stream: 'scene', campaignId: 1, sceneId })).toMatchObject({ ok: true });
-
-    /* The map file has the edit. */
-    const file = (await gm.call('GET', `/api/scenes/1/${sceneId}/map-file`)).body;
-    expect(rleDecode(file.terrain, 1e6)!.slice(now.map.width * 7, now.map.width * 8)).toBe('~'.repeat(now.map.width));
+    const dl = await gm.raw('GET', `${base}/file`);
+    expect(dl.headers.get('content-disposition')).toContain('Wine-cellar.graywatch-map.json');
+    expect(((await dl.json()) as any).picture.mime).toBe('image/webp');
   });
 });
