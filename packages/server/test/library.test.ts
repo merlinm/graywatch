@@ -30,6 +30,6 @@ describe('the planned map library', () => {
       expect(existsSync(`${ART}map-${m.id}.webp`)).toBe(true);
       expect(m.plan().build()).toEqual({ map, steps });
       /* Most of the open ground can be reached from the rest (doors opened, ramps climbed). */
-      expect(reachable(p)).toBeGreaterThan(0.9);
+      expect(reachable(p)).toBeGreaterThan(0.95);
     });
 });

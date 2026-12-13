@@ -124,6 +124,8 @@ export const ICE_WYRM_NEST: PlannedMap = {
     p.level(union(upper, hollow, both(step, rect(0, 0, 300, 136))), 'high');
     p.floor(rect(186, 124, 16, 26), 'snow');
     p.stairs(rect(186, 124, 16, 26));
+    /* The ramp's foot opens south onto the lower cave: a ramp is climbed from its ends, not its sides. */
+    p.floor(rect(184, 150, 20, 10), 'snow');
     /* Icicle pillars, glinting in the pale light. */
     for (const [x, y, r] of [
       [128, 232, 1.4],

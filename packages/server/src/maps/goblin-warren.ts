@@ -6,7 +6,7 @@ export const GOBLIN_WARREN: PlannedMap = {
   name: 'Goblin warren',
   width: 160,
   height: 120,
-  about: 'Caves behind a wooded hillside: a guarded mouth, a stream to wade, a campfire hall and the chief’s den up a ramp.',
+  about: 'Caves behind a wooded hillside: a guarded mouth, a stream to wade, a campfire hall and the chief’s den up a ladder.',
   plan: () => {
     const p = new Plan({ w: 160, h: 120, ground: 'cave', solid: 'rock', light: 'dark', seed: 11 });
     /* Outside: the slope and its trees along the south. */
@@ -67,10 +67,15 @@ export const GOBLIN_WARREN: PlannedMap = {
     );
     p.water(blob(26, 16, 4, 9, 0.2));
     p.rough(blob(104, 50, 5, 12), 'rubble');
-    /* The chief's den sits higher: a ramp up from the passage. */
+    /*
+     * The chief's den sits higher: a short ladder up from the passage (3 ft
+     * from low to high, so the engine plays it as a ladder, not a ramp).
+     */
+    p.floor(rect(108, 40, 12, 9), 'cave');
     p.level(rect(0, 0, 160, 120), 'low');
-    p.level(blob(132, 32, 16, 6), 'high');
-    p.stairs(rect(112, 40, 6, 9));
+    p.level(rect(116, 0, 44, 90), 'high');
+    p.level(rect(113, 38, 3, 13), 'medium');
+    p.prop('ladder', 114.5, 44.5, { w: 3, h: 4, rot: 90 });
     /* The hall: a campfire, bedrolls, stores. */
     p.prop('campfire', 62, 58);
     for (const [x, y] of [
