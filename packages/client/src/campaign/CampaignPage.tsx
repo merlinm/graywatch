@@ -1,7 +1,9 @@
 /*
- * A campaign's page. Players see the maps, who is playing, and bring a
- * character. The GM also adds maps and their pictures, manages the invite
- * link, and approves characters and grants levels (milestone levelling).
+ * A campaign's page, fitted to the screen in two columns. On the left: who
+ * is in it (and, for the GM, the invite link), the characters, and the
+ * GM's list of maps, which scrolls on its own. On the right: the map the GM
+ * has picked, large, with what can be done with it, or the map browser
+ * while the GM adds one; for a player, the way into play.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,55 +19,9 @@ const clampSquares = (n: number) => Math.max(1, Math.min(MAX_SQUARES, Math.round
 
 type Scene = CampaignView['scenes'][number];
 
-/** The campaign's maps: open one; the GM adds maps and changes their pictures. */
-function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reload: () => Promise<void>; onError: (m: string | null) => void }) {
-  const gm = view.role === 'gm';
-  const campaignId = view.campaignId;
-  const [adding, setAdding] = useState(false);
+/** A busy flag and a runner that reports failures (and clears them on success). */
+function useRun(onError: (m: string | null) => void): [boolean, (f: () => Promise<void>) => Promise<void>] {
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState('');
-  const [across, setAcross] = useState(16);
-  const [down, setDown] = useState(10);
-  /*
-   * Where a new map starts: a picture of the GM's own (through intake), a
-   * map file, a library map, or blank floor. The library is fetched when the
-   * GM first opens "Add a map".
-   */
-  const [start, setStart] = useState<
-    | { kind: 'picture'; file: File }
-    | { kind: 'file'; data: MapFileData; fileName: string; picture?: File }
-    | { kind: 'library'; map: LibraryMap }
-    | { kind: 'stored'; map: StoredMapEntry }
-    | { kind: 'blank' }
-    | null
-  >(null);
-  const [library, setLibrary] = useState<LibraryMap[] | null>(null);
-  /* Words to find a map by, in its name or description. */
-  const [find, setFind] = useState('');
-  const found = (...texts: (string | undefined)[]) => {
-    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-    const hay = texts.join(' ').toLowerCase();
-    return words.every((w) => hay.includes(w));
-  };
-  /* The name, the details and the Add button, brought into view once a map is chosen. */
-  const actions = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (start) actions.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [start]);
-  /* The GM's own maps and those others share, newest first. */
-  const [stored, setStored] = useState<StoredMapEntry[]>([]);
-  useEffect(() => {
-    if (!adding || library) return;
-    api<{ maps: LibraryMap[] }>('GET', '/maps/library').then(
-      (r) => setLibrary(r.maps),
-      () => setLibrary([]),
-    );
-    api<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] }>('GET', '/maps').then(
-      (r) => setStored([...r.mine, ...r.shared]),
-      () => setStored([]),
-    );
-  }, [adding, library]);
-
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -77,14 +33,270 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       setBusy(false);
     }
   };
-  const done = async () => {
-    setAdding(false);
-    setStart(null);
-    setName('');
-    setAcross(16);
-    setDown(10);
-    onError(null);
+  return [busy, run];
+}
+
+const sizeOf = (s: { widthFt: number; heightFt: number }) => `${s.widthFt / 5} × ${s.heightFt / 5}`;
+
+/** The GM's switch: open the campaign to the players (on the map they were last on, or the first), or close it. */
+function OpenSwitch({ view, reload, onError }: { view: CampaignView; reload: () => Promise<void>; onError: (m: string | null) => void }) {
+  const [busy, run] = useRun(onError);
+  return (
+    <button
+      className={`open-toggle head-open ${view.open ? 'on' : ''}`}
+      aria-pressed={view.open}
+      disabled={busy || (!view.open && view.scenes.length === 0)}
+      title={
+        view.open
+          ? 'Players can enter, on the map marked "Players here". Click to close the campaign to them.'
+          : view.scenes.length
+            ? 'Players see no map. Click to open the campaign to them.'
+            : 'Add a map, then open the campaign to players.'
+      }
+      onClick={() =>
+        void run(async () => {
+          const open = !view.open;
+          const sceneId = open ? (view.currentSceneId ?? view.scenes[0]?.sceneId ?? null) : null;
+          await api('POST', `/campaigns/${view.campaignId}/open`, { open, sceneId });
+          await reload();
+        })
+      }
+    >
+      {view.open ? 'Open to players' : 'Closed to players'}
+    </button>
+  );
+}
+
+/** The GM's list of the campaign's maps: pick one to see it on the right, or add one. */
+function MapList({
+  view,
+  picked,
+  onPick,
+  adding,
+  onAdd,
+}: {
+  view: CampaignView;
+  picked: number | null;
+  onPick(id: number): void;
+  adding: boolean;
+  onAdd(): void;
+}) {
+  /* Keep the picked map in sight (a map just added is at the end). */
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [picked, view.scenes.length]);
+  return (
+    <section className="card camp-maps">
+      <h3>
+        Maps
+        <button className={adding ? 'pressed' : ''} aria-pressed={adding} onClick={onAdd}>
+          {adding ? 'Adding…' : '+ Add a map'}
+        </button>
+      </h3>
+      {view.scenes.length === 0 ? (
+        <p className="muted">No maps yet.</p>
+      ) : (
+        <ul ref={list} className="plain camp-map-list" role="listbox" aria-label="The campaign's maps">
+          {view.scenes.map((s) => (
+            <li
+              key={s.sceneId}
+              role="option"
+              tabIndex={0}
+              aria-selected={!adding && s.sceneId === picked}
+              onClick={() => onPick(s.sceneId)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(s.sceneId))}
+              onDoubleClick={() => (location.hash = `#/scene/${view.campaignId}/${s.sceneId}`)}
+            >
+              <span className="map-thumb">
+                {s.background ? <img src={thumbUrl(artUrl(s.background, view.campaignId))} alt="" loading="lazy" decoding="async" /> : <span>no picture</span>}
+              </span>
+              <span>
+                <b>{s.name}</b>
+                {s.sceneId === view.currentSceneId && <span className="tag players-tag">{view.open ? 'Players here' : 'Players start here'}</span>}
+                <span className="muted small">
+                  {sizeOf(s)} · {s.mode === 'combat' ? 'in combat' : s.status}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The picked map, large: open it, show it to the players, change or download its picture, download it. */
+function MapDetail({
+  me,
+  view,
+  scene,
+  reload,
+  onError,
+}: {
+  me: Me;
+  view: CampaignView;
+  scene: Scene;
+  reload: () => Promise<void>;
+  onError: (m: string | null) => void;
+}) {
+  const [busy, run] = useRun(onError);
+  const campaignId = view.campaignId;
+  const background = (art: string | null) =>
+    run(async () => {
+      const r = await session.submit(me.accountId, { campaignId, sceneId: scene.sceneId }, { type: 'scene.background', art });
+      if (!r.ok) throw new Error(r.message);
+      await reload();
+    });
+  const changePicture = async () => {
+    const f = await pickImage();
+    if (!f) return;
+    await run(async () => {
+      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, f);
+      const r = await session.submit(me.accountId, { campaignId, sceneId: scene.sceneId }, { type: 'scene.background', art });
+      if (!r.ok) throw new Error(r.message);
+      await reload();
+    });
+  };
+  const here = scene.sceneId === view.currentSceneId;
+  const href = `#/scene/${campaignId}/${scene.sceneId}`;
+  return (
+    <section className="card camp-pane map-detail">
+      <h3>
+        {scene.name}
+        {here && <span className="tag players-tag">{view.open ? 'Players here' : 'Players start here'}</span>}
+        <a className="button primary" href={href}>
+          Open the map
+        </a>
+      </h3>
+      <a className="map-detail-picture" href={href} aria-label={`Open ${scene.name}`}>
+        {scene.background ? <img src={artUrl(scene.background, campaignId)} alt="" decoding="async" /> : <span>no picture: open floor</span>}
+      </a>
+      <p className="muted small">
+        {sizeOf(scene)} squares ({scene.widthFt} × {scene.heightFt} ft) · {scene.mode === 'combat' ? 'in combat' : scene.status}
+      </p>
+      <div className="row-actions">
+        {!here && (
+          <button
+            disabled={busy}
+            title="Players see only the map they are on: move them to this one"
+            onClick={() =>
+              void run(async () => {
+                await api('POST', `/campaigns/${campaignId}/current`, { sceneId: scene.sceneId });
+                await reload();
+              })
+            }
+          >
+            Show to players
+          </button>
+        )}
+        <button disabled={busy} onClick={() => void changePicture()}>
+          {scene.background ? 'Change picture…' : 'Add picture…'}
+        </button>
+        {scene.background && (
+          <button className="link" disabled={busy} onClick={() => void background(null)}>
+            Remove picture
+          </button>
+        )}
+        <a className="button" href={`/api/scenes/${campaignId}/${scene.sceneId}/map-file`} download>
+          Download map
+        </a>
+        {scene.background && (
+          <a className="link small" href={artUrl(scene.background, campaignId)} download={`${scene.name}.webp`}>
+            Download picture
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A player's way in: the map the GM has put the players on. */
+function Play({ view }: { view: CampaignView }) {
+  const at = view.scenes.find((s) => s.sceneId === view.currentSceneId);
+  return (
+    <section className="card camp-pane enter-campaign">
+      <h3>
+        Play
+        {at && view.open && (
+          <a className="button primary" href={`#/scene/${view.campaignId}/${at.sceneId}`}>
+            Enter: {at.name}
+          </a>
+        )}
+      </h3>
+      {at && view.open ? (
+        <>
+          <a className="map-detail-picture" href={`#/scene/${view.campaignId}/${at.sceneId}`} aria-label={`Enter ${at.name}`}>
+            {at.background ? <img src={artUrl(at.background, view.campaignId)} alt="" decoding="async" /> : <span>open floor</span>}
+          </a>
+          <p className="muted small">The GM chooses the map you play on.</p>
+        </>
+      ) : !view.open ? (
+        <p className="muted">The campaign is closed: the GM has not opened it to players yet.</p>
+      ) : (
+        <p className="muted">The GM has no map ready yet.</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Adding a map, in the whole right column: start from a picture of the
+ * GM's own (through intake), a map file, a library map, one of the GM's
+ * maps or one shared with them, or blank floor. The name, the details and
+ * the Add button sit at the foot, out of the scrolling.
+ */
+function AddMap({
+  me,
+  view,
+  reload,
+  onError,
+  onClose,
+}: {
+  me: Me;
+  view: CampaignView;
+  reload: () => Promise<void>;
+  onError: (m: string | null) => void;
+  onClose(sceneId?: number): void;
+}) {
+  const campaignId = view.campaignId;
+  const [busy, run] = useRun(onError);
+  const [name, setName] = useState('');
+  const [across, setAcross] = useState(16);
+  const [down, setDown] = useState(10);
+  const [start, setStart] = useState<
+    | { kind: 'picture'; file: File }
+    | { kind: 'file'; data: MapFileData; fileName: string; picture?: File }
+    | { kind: 'library'; map: LibraryMap }
+    | { kind: 'stored'; map: StoredMapEntry }
+    | { kind: 'blank' }
+    | null
+  >(null);
+  const [library, setLibrary] = useState<LibraryMap[] | null>(null);
+  /* The GM's own maps and those others share, newest first. */
+  const [stored, setStored] = useState<StoredMapEntry[]>([]);
+  useEffect(() => {
+    api<{ maps: LibraryMap[] }>('GET', '/maps/library').then(
+      (r) => setLibrary(r.maps),
+      () => setLibrary([]),
+    );
+    api<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] }>('GET', '/maps').then(
+      (r) => setStored([...r.mine, ...r.shared]),
+      () => setStored([]),
+    );
+  }, []);
+  /* Words to find a map by, in its name or description. */
+  const [find, setFind] = useState('');
+  const found = (...texts: (string | undefined)[]) => {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+    const hay = texts.join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+
+  /* Done: the list again, with the new map picked. */
+  const done = async (sceneId?: number) => {
     await reload();
+    onClose(sceneId);
   };
   const choosePicture = async () => {
     const f = await pickImage();
@@ -110,13 +322,16 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       { type: 'scene.open', name: sceneName, map: { accountId: m.accountId, mapId: m.mapId } },
     );
     if (!r.ok) throw new Error(r.message);
+    return r.sceneId;
   };
   const add = () =>
     run(async () => {
+      let sceneId: number | undefined;
       if (start?.kind === 'library') {
         const r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: start.map.id });
         if (!r.ok) throw new Error(r.message);
-      } else if (start?.kind === 'stored') await openOn(start.map, name.trim());
+        sceneId = r.sceneId;
+      } else if (start?.kind === 'stored') sceneId = await openOn(start.map, name.trim());
       else if (start?.kind === 'file') {
         /* The picture goes up on its own (the request would be too big with it); a built-in one is named in the file. */
         const pic = start.data.picture;
@@ -130,276 +345,173 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
           const [w, h] = await imageSize(start.picture);
           await upload(`/maps/${made.accountId}/${made.mapId}/picture${gridCrop(start.data, w, h)}`, start.picture);
         }
-        await openOn(made, name.trim());
+        sceneId = await openOn(made, name.trim());
       } else {
         const made = await api<StoredMapEntry>('POST', '/maps', { name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5 });
-        await openOn(made, name.trim());
+        sceneId = await openOn(made, name.trim());
       }
-      await done();
-    });
-  const changePicture = (s: Scene) =>
-    run(async () => {
-      const f = await pickImage();
-      if (!f) return;
-      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, f);
-      const r = await session.submit(me.accountId, { campaignId, sceneId: s.sceneId }, { type: 'scene.background', art });
-      if (!r.ok) throw new Error(r.message);
-      await reload();
-    });
-  const removePicture = (s: Scene) =>
-    run(async () => {
-      const r = await session.submit(me.accountId, { campaignId, sceneId: s.sceneId }, { type: 'scene.background', art: null });
-      if (!r.ok) throw new Error(r.message);
-      await reload();
-    });
-  /* Players see only the map they are on: the GM picks it. */
-  const movePlayers = (s: Scene) =>
-    run(async () => {
-      await api('POST', `/campaigns/${campaignId}/current`, { sceneId: s.sceneId });
-      await reload();
+      await done(sceneId);
     });
 
-  /* Open the campaign to the players (on the map they were last on, or the first) or close it. */
-  const setOpen = (open: boolean) =>
-    run(async () => {
-      const sceneId = open ? (view.currentSceneId ?? view.scenes[0]?.sceneId ?? null) : null;
-      await api('POST', `/campaigns/${campaignId}/open`, { open, sceneId });
-      await reload();
-    });
-
-  /* A player does not choose a map: they enter the campaign, on the map the GM has put them on. */
-  if (!gm) {
-    const at = view.scenes.find((s) => s.sceneId === view.currentSceneId);
+  if (start?.kind === 'picture')
     return (
-      <section className="card enter-campaign">
-        <h3>Play</h3>
-        {at ? (
-          <>
-            <a className="button primary" href={`#/scene/${campaignId}/${at.sceneId}`}>
-              Enter the campaign
-            </a>
-            <p className="muted small">The GM chooses the map you play on.</p>
-          </>
-        ) : !view.open ? (
-          <p className="muted">The campaign is closed: the GM has not opened it to players yet.</p>
-        ) : (
-          <p className="muted">The GM has no map ready yet.</p>
-        )}
+      <section className="card camp-pane add-map" aria-label="Add a map">
+        <h3>Add a map: your picture</h3>
+        <div className="camp-scroll">
+          <MapIntake
+            file={start.file}
+            save={async (m) => {
+              const made = await api<StoredMapEntry>('POST', '/maps', { name: m.name, widthFt: m.widthFt, heightFt: m.heightFt });
+              await upload(`/maps/${made.accountId}/${made.mapId}/picture${m.crop}`, start.file);
+              await done(await openOn(made, m.name));
+            }}
+            onCancel={() => setStart(null)}
+          />
+        </div>
       </section>
     );
-  }
 
   return (
-    <section className="card">
-      <h3>Maps</h3>
-      <div className="open-row">
-        <button
-          className={`open-toggle ${view.open ? 'on' : ''}`}
-          aria-pressed={view.open}
-          disabled={busy || (!view.open && view.scenes.length === 0)}
-          title={
-            view.open
-              ? 'Players can enter, on the map marked "Players here". Click to close the campaign to them.'
-              : 'Players see no map. Click to open the campaign to them.'
-          }
-          onClick={() => setOpen(!view.open)}
-        >
-          {view.open ? 'Open to players' : 'Closed to players'}
+    <form
+      className="card camp-pane add-map"
+      aria-label="Add a map"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void add();
+      }}
+    >
+      <h3>
+        Add a map
+        <input
+          type="search"
+          className="map-find"
+          placeholder="Find a map by name…"
+          aria-label="Find a map"
+          value={find}
+          onChange={(e) => setFind(e.currentTarget.value)}
+        />
+        <button type="button" className="link" disabled={busy} onClick={() => onClose()}>
+          Close
         </button>
-        <span className="muted small">
-          {view.open
-            ? 'Players can enter, on the map marked “Players here”.'
-            : view.scenes.length
-              ? 'Players cannot enter until you open the campaign.'
-              : 'Add a map, then open the campaign to players.'}
-        </span>
-      </div>
-      {view.scenes.length === 0 ? (
-        <p className="muted">No maps yet. Add one below.</p>
-      ) : (
-        <ul className="plain map-list">
-          {view.scenes.map((s) => (
-            <li key={s.sceneId}>
-              <a className="map-thumb" href={`#/scene/${campaignId}/${s.sceneId}`} aria-label={`Open ${s.name}`}>
-                {s.background ? <img src={thumbUrl(artUrl(s.background, campaignId))} alt="" /> : <span>no picture</span>}
-              </a>
-              <div>
-                <a href={`#/scene/${campaignId}/${s.sceneId}`}>
-                  <b>{s.name}</b>
-                </a>
-                {s.sceneId === view.currentSceneId && <span className="tag players-tag">{view.open ? 'Players here' : 'Players start here'}</span>}
-                <div className="muted small">
-                  {s.widthFt / 5} × {s.heightFt / 5} squares · {s.mode === 'combat' ? 'in combat' : s.status}
-                </div>
-                {gm && (
-                  <div className="row-actions">
-                    <button disabled={busy} onClick={() => changePicture(s)}>
-                      {s.background ? 'Change picture…' : 'Add picture…'}
-                    </button>
-                    {s.background && (
-                      <button className="link" disabled={busy} onClick={() => removePicture(s)}>
-                        Remove picture
-                      </button>
-                    )}
-                    <a className="button" href={`/api/scenes/${campaignId}/${s.sceneId}/map-file`} download>
-                      Download map
-                    </a>
-                    {s.background && (
-                      <a className="link small" href={artUrl(s.background, campaignId)} download={`${s.name}.webp`}>
-                        Download picture
-                      </a>
-                    )}
-                    {s.sceneId !== view.currentSceneId && (
-                      <button disabled={busy} title="Players see only the map they are on" onClick={() => movePlayers(s)}>
-                        Move players here
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {gm &&
-        (adding && start?.kind === 'picture' ? (
-          <section className="add-map" aria-label="Add a map">
-            <h4>Add a map</h4>
-            <MapIntake
-              file={start.file}
-              save={async (m) => {
-                const made = await api<StoredMapEntry>('POST', '/maps', { name: m.name, widthFt: m.widthFt, heightFt: m.heightFt });
-                await upload(`/maps/${made.accountId}/${made.mapId}/picture${m.crop}`, start.file);
-                await openOn(made, m.name);
-                await done();
+      </h3>
+      <div className="camp-scroll map-library" role="radiogroup" aria-label="Start from">
+        <button type="button" role="radio" aria-checked={false} className="map-choice" disabled={busy} onClick={() => void choosePicture()}>
+          <span className="map-thumb">
+            <span>your picture</span>
+          </span>
+          <b>Your own picture…</b>
+          <span className="muted small">Set its scale, crop it</span>
+        </button>
+        <button type="button" role="radio" aria-checked={start?.kind === 'file'} className="map-choice" disabled={busy} onClick={() => void chooseMapFile()}>
+          <span className="map-thumb">
+            <span>{start?.kind === 'file' ? start.fileName : 'map file'}</span>
+          </span>
+          <b>Map file…</b>
+          <span className="muted small">
+            From "Download map", or written to the{' '}
+            <a href="/map-format.html" target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+              map format
+            </a>
+          </span>
+        </button>
+        {(library ?? [])
+          .filter((m) => found(m.name, m.about))
+          .map((m) => (
+            <button
+              type="button"
+              role="radio"
+              key={m.id}
+              aria-checked={start?.kind === 'library' && start.map.id === m.id}
+              className="map-choice"
+              title={m.about}
+              onClick={() => {
+                setStart({ kind: 'library', map: m });
+                setName(m.name);
               }}
-              onCancel={() => setStart(null)}
-            />
-          </section>
-        ) : adding ? (
-          <form
-            className="add-map"
-            aria-label="Add a map"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void add();
-            }}
-          >
-            <h4>Add a map</h4>
-            <input
-              type="search"
-              className="map-find"
-              placeholder="Find a map by name…"
-              aria-label="Find a map"
-              value={find}
-              onChange={(e) => setFind(e.currentTarget.value)}
-            />
-            <div className="map-library" role="radiogroup" aria-label="Start from">
-              <button type="button" role="radio" aria-checked={false} className="map-choice" disabled={busy} onClick={() => void choosePicture()}>
-                <span className="map-thumb">
-                  <span>your picture</span>
-                </span>
-                <b>Your own picture…</b>
-                <span className="muted small">Set its scale, crop it</span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={start?.kind === 'file'}
-                className="map-choice"
-                disabled={busy}
-                onClick={() => void chooseMapFile()}
-              >
-                <span className="map-thumb">
-                  <span>{start?.kind === 'file' ? start.fileName : 'map file'}</span>
-                </span>
-                <b>Map file…</b>
-                <span className="muted small">
-                  From "Download map", or written to the{' '}
-                  <a href="/map-format.html" target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                    map format
-                  </a>
-                </span>
-              </button>
-              {(library ?? [])
-                .filter((m) => found(m.name, m.about))
-                .map((m) => (
-                  <button
-                    type="button"
-                    role="radio"
-                    key={m.id}
-                    aria-checked={start?.kind === 'library' && start.map.id === m.id}
-                    className="map-choice"
-                    title={m.about}
-                    onClick={() => {
-                      setStart({ kind: 'library', map: m });
-                      setName(m.name);
-                    }}
-                  >
-                    <span className="map-thumb">
-                      <img src={thumbUrl(artUrl(m.picture, campaignId))} alt="" loading="lazy" decoding="async" />
-                    </span>
-                    <b>{m.name}</b>
-                    <span className="muted small">
-                      {m.widthFt / 5} × {m.heightFt / 5} squares
-                    </span>
-                  </button>
-                ))}
-              {stored
-                .filter((m) => found(m.name, m.owner))
-                .map((m) => (
-                  <button
-                    type="button"
-                    role="radio"
-                    key={`${m.accountId}.${m.mapId}`}
-                    aria-checked={start?.kind === 'stored' && start.map.accountId === m.accountId && start.map.mapId === m.mapId}
-                    className="map-choice"
-                    onClick={() => {
-                      setStart({ kind: 'stored', map: m });
-                      setName(m.name);
-                    }}
-                  >
-                    <span className="map-thumb">
-                      {storedMapPicture(m) ? <img src={thumbUrl(storedMapPicture(m)!)} alt="" loading="lazy" decoding="async" /> : <span>no picture</span>}
-                    </span>
-                    <b>{m.name}</b>
-                    <span className="muted small">
-                      {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}
-                    </span>
-                  </button>
-                ))}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={start?.kind === 'blank'}
-                className="map-choice"
-                onClick={() => {
-                  setStart({ kind: 'blank' });
-                  setName('');
-                }}
-              >
-                <span className="map-thumb">
-                  <span>no picture</span>
-                </span>
-                <b>Blank floor</b>
-                <span className="muted small">Open floor, any size</span>
-              </button>
-            </div>
-            {library === null && <p className="muted small">Loading the map library…</p>}
-            {start && (
-              <label>
+            >
+              <span className="map-thumb">
+                <img src={thumbUrl(artUrl(m.picture, campaignId))} alt="" loading="lazy" decoding="async" />
+              </span>
+              <b>{m.name}</b>
+              <span className="muted small">{sizeOf(m)} squares</span>
+            </button>
+          ))}
+        {stored
+          .filter((m) => found(m.name, m.owner))
+          .map((m) => (
+            <button
+              type="button"
+              role="radio"
+              key={`${m.accountId}.${m.mapId}`}
+              aria-checked={start?.kind === 'stored' && start.map.accountId === m.accountId && start.map.mapId === m.mapId}
+              className="map-choice"
+              onClick={() => {
+                setStart({ kind: 'stored', map: m });
+                setName(m.name);
+              }}
+            >
+              <span className="map-thumb">
+                {storedMapPicture(m) ? <img src={thumbUrl(storedMapPicture(m)!)} alt="" loading="lazy" decoding="async" /> : <span>no picture</span>}
+              </span>
+              <b>{m.name}</b>
+              <span className="muted small">
+                {sizeOf(m)} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}
+              </span>
+            </button>
+          ))}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={start?.kind === 'blank'}
+          className="map-choice"
+          onClick={() => {
+            setStart({ kind: 'blank' });
+            setName('');
+          }}
+        >
+          <span className="map-thumb">
+            <span>no picture</span>
+          </span>
+          <b>Blank floor</b>
+          <span className="muted small">Open floor, any size</span>
+        </button>
+        {library === null && <p className="muted small">Loading the map library…</p>}
+      </div>
+      <div className="add-map-foot">
+        {!start ? (
+          <p className="muted small">Choose where the map starts from: a picture, a map file, the library or your maps, or blank floor.</p>
+        ) : (
+          <>
+            <div className="row-actions">
+              <label className="add-map-name">
                 Name
                 <input value={name} maxLength={80} required onChange={(e) => setName(e.currentTarget.value)} />
               </label>
-            )}
-            {start?.kind === 'library' && <p className="muted small">{start.map.about} It comes with its walls, doors and terrain; you place the monsters.</p>}
-            {start?.kind === 'stored' && (
+              {start.kind === 'blank' && (
+                <>
+                  <label>
+                    Squares across
+                    <input type="number" min={1} max={MAX_SQUARES} value={across} onChange={(e) => setAcross(Number(e.currentTarget.value))} />
+                  </label>
+                  <label>
+                    down
+                    <input type="number" min={1} max={MAX_SQUARES} value={down} onChange={(e) => setDown(Number(e.currentTarget.value))} />
+                  </label>
+                </>
+              )}
+              <button className="primary" type="submit" disabled={busy || !name.trim()}>
+                {busy ? 'Adding…' : 'Add map'}
+              </button>
+            </div>
+            {start.kind === 'library' && <p className="muted small">{start.map.about} It comes with its walls, doors and terrain; you place the monsters.</p>}
+            {start.kind === 'stored' && (
               <p className="muted small">
                 A new scene on this map as it stands, with its heights and lights.{' '}
                 {start.map.mine && <a href={`#/map/${start.map.accountId}/${start.map.mapId}`}>Edit the map</a>}
               </p>
             )}
-            {start?.kind === 'file' &&
+            {start.kind === 'blank' && <p className="muted small">Open floor; draw walls and terrain on it from the map.</p>}
+            {start.kind === 'file' &&
               (() => {
                 const [c, r] = squaresOf(start.data);
                 const pic = start.data.picture;
@@ -426,41 +538,10 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                   </>
                 );
               })()}
-            {start?.kind === 'blank' && (
-              <div className="row-actions">
-                <label>
-                  Squares across
-                  <input type="number" min={1} max={MAX_SQUARES} value={across} onChange={(e) => setAcross(Number(e.currentTarget.value))} />
-                </label>
-                <label>
-                  down
-                  <input type="number" min={1} max={MAX_SQUARES} value={down} onChange={(e) => setDown(Number(e.currentTarget.value))} />
-                </label>
-              </div>
-            )}
-            <div className="row-actions" ref={actions}>
-              {start && (
-                <button className="primary" type="submit" disabled={busy || !name.trim()}>
-                  {busy ? 'Adding…' : 'Add map'}
-                </button>
-              )}
-              <button
-                type="button"
-                className="link"
-                disabled={busy}
-                onClick={() => {
-                  setAdding(false);
-                  setStart(null);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button onClick={() => setAdding(true)}>Add a map…</button>
-        ))}
-    </section>
+          </>
+        )}
+      </div>
+    </form>
   );
 }
 
@@ -470,6 +551,9 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   const [busy, setBusy] = useState(false);
   const [bring, setBring] = useState('');
   const [copied, setCopied] = useState(false);
+  /* The GM's picked map (shown on the right), and whether the right holds the map browser instead. */
+  const [picked, setPicked] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -528,9 +612,12 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   const mine = view.characters.filter((c) => c.ownerId === me.accountId);
   /* Finished characters of mine that are in no campaign. */
   const free = me.characters.filter((c) => c.status === 'active' && !c.joined);
+  /* The map on the right: the one picked, else the players', else the first. */
+  const shown = view.scenes.find((s) => s.sceneId === picked) ?? view.scenes.find((s) => s.sceneId === view.currentSceneId) ?? view.scenes[0];
+  const browsing = gm && (adding || view.scenes.length === 0);
 
   return (
-    <div className="page wide">
+    <div className="page wide campaign fitted">
       <div className="editor-head">
         <h1>{view.name}</h1>
         <span className="tag">{gm ? 'You are the GM' : 'Player'}</span>
@@ -539,13 +626,56 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
             Token library
           </a>
         )}
+        {gm && <OpenSwitch view={view} reload={load} onError={setError} />}
       </div>
       {error && <p className="error">{error}</p>}
-      <div className="home">
-        <section>
-          <Maps me={me} view={view} reload={load} onError={setError} />
-
+      <div className="camp-grid">
+        <div className="camp-col">
           <section className="card">
+            <h3>
+              People
+              {gm && !link && (
+                <button disabled={busy} onClick={() => invite(true)}>
+                  Invite link…
+                </button>
+              )}
+            </h3>
+            <ul className="plain camp-people">
+              {view.members.map((m) => (
+                <li key={m.accountId}>
+                  <b>{m.displayName}</b> <span className="muted">{m.role === 'gm' ? 'GM' : 'player'}</span>
+                </li>
+              ))}
+            </ul>
+            {gm && link && (
+              <div className="camp-invite">
+                <div className="row-actions">
+                  <input className="invite-link" readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
+                  <button
+                    onClick={async () => {
+                      await navigator.clipboard?.writeText(link).catch(() => undefined);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    }}
+                  >
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <p className="muted small">
+                  Anyone signed in who opens this link joins as a player.{' '}
+                  <button className="link" disabled={busy} onClick={() => invite(true)}>
+                    New link
+                  </button>{' '}
+                  (stops the old one) ·{' '}
+                  <button className="link" disabled={busy} onClick={() => invite(false)}>
+                    Turn invites off
+                  </button>
+                </p>
+              </div>
+            )}
+          </section>
+
+          <section className="card camp-chars">
             <h3>Characters</h3>
             {view.characters.length === 0 && <p className="muted">No characters yet.</p>}
             <ul className="plain char-list">
@@ -613,69 +743,44 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               </div>
             )}
           </section>
-        </section>
 
-        <section>
           {gm && (
-            <section className="card">
-              <h3>Invite players</h3>
-              {link ? (
-                <>
-                  <p>Anyone signed in who opens this link joins as a player:</p>
-                  <div className="row-actions">
-                    <input className="invite-link" readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
-                    <button
-                      onClick={async () => {
-                        await navigator.clipboard?.writeText(link).catch(() => undefined);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1500);
-                      }}
-                    >
-                      {copied ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                  <div className="row-actions">
-                    <button disabled={busy} onClick={() => invite(true)}>
-                      New link
-                    </button>
-                    <button className="link" disabled={busy} onClick={() => invite(false)}>
-                      Turn invites off
-                    </button>
-                  </div>
-                  <p className="muted small">A new link stops the old one from working.</p>
-                </>
-              ) : (
-                <>
-                  <p className="muted">Invites are off.</p>
-                  <button className="primary" disabled={busy} onClick={() => invite(true)}>
-                    Make an invite link
-                  </button>
-                </>
-              )}
-            </section>
+            <MapList
+              view={view}
+              picked={shown?.sceneId ?? null}
+              onPick={(id) => {
+                setPicked(id);
+                setAdding(false);
+              }}
+              adding={browsing}
+              onAdd={() => setAdding(!adding)}
+            />
           )}
-          <section className="card">
-            <h3>People</h3>
-            <ul className="plain">
-              {view.members.map((m) => (
-                <li key={m.accountId}>
-                  {m.displayName} <span className="muted">{m.role === 'gm' ? 'GM' : 'player'}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
           {gm && (
-            <section className="card danger-zone">
-              <h3>Delete the campaign</h3>
-              <p className="muted small">
-                Its scenes, tokens, pictures and log go for good. Characters stay with their players, free to join another campaign; maps stay in your maps.
-              </p>
-              <button className="danger" disabled={busy} onClick={() => void deleteCampaign()}>
-                Delete campaign…
-              </button>
-            </section>
+            <button className="link danger-link" disabled={busy} onClick={() => void deleteCampaign()}>
+              Delete the campaign…
+            </button>
           )}
-        </section>
+        </div>
+
+        <div className="camp-col camp-right">
+          {!gm ? (
+            <Play view={view} />
+          ) : browsing ? (
+            <AddMap
+              me={me}
+              view={view}
+              reload={load}
+              onError={setError}
+              onClose={(id) => {
+                if (id) setPicked(id);
+                setAdding(false);
+              }}
+            />
+          ) : (
+            shown && <MapDetail key={shown.sceneId} me={me} view={view} scene={shown} reload={load} onError={setError} />
+          )}
+        </div>
       </div>
     </div>
   );
