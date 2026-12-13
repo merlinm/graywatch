@@ -148,6 +148,51 @@ export async function sceneView(db: Db, campaignId: number, sceneId: number): Pr
   return { scene, characters, map: scene.map.id ? await loadMap(db, scene.map.id) : null, members };
 }
 
+/** A reader's standing in a campaign: their role, whether it is open to players, and the map the players are on. */
+export interface SceneAccess {
+  role: 'gm' | 'player' | null;
+  is_open: boolean;
+  current: number | null;
+}
+
+/**
+ * A scene as its page shows it (sceneView), with the reader's standing in
+ * its campaign, in one round trip (gw.scene_read); characters linked from
+ * elsewhere by an effect, rarely any, take one more. Null when there is no
+ * such campaign; view null when there is no such scene.
+ */
+export async function sceneRead(
+  db: Db,
+  accountId: number,
+  campaignId: number,
+  sceneId: number,
+): Promise<{ access: SceneAccess; view: SceneView | null } | null> {
+  const r = (
+    await db.query<SceneAccess & { state: SceneState | null; characters: Record<string, CharacterState>; members: SceneView['members'] }>(
+      'SELECT * FROM gw.scene_read($1, $2, $3)',
+      [campaignId, sceneId, accountId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const access = { role: r.role, is_open: r.is_open, current: r.current };
+  if (!r.state) return { access, view: null };
+  const characters = r.characters;
+  for (;;) {
+    const keys = linkedCharacterIds(r.state, characters).filter((id) => /^\d+$/.test(id) && !characters[id]);
+    if (!keys.length) break;
+    const rows = (
+      await db.query<{ character_id: number; state: CharacterState }>(
+        'SELECT character_id, state FROM gw.character WHERE character_id = ANY($1) AND state IS NOT NULL',
+        [keys.map(Number)],
+      )
+    ).rows;
+    if (!rows.length) break;
+    for (const x of rows) characters[String(x.character_id)] = x.state;
+  }
+  const map = r.state.map.id ? await loadMap(db, r.state.map.id) : null;
+  return { access, view: { scene: r.state, characters, map, members: r.members } };
+}
+
 export async function sessionActive(db: Db, accountId: number, sessionId: number): Promise<boolean> {
   const r = await db.query('SELECT 1 FROM gw.session WHERE account_id = $1 AND session_id = $2 AND ended IS NULL', [accountId, sessionId]);
   return r.rowCount === 1;

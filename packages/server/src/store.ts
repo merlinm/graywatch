@@ -86,6 +86,23 @@ export interface SceneInput extends Actor {
   rng?: Rng;
   /** Injected for tests; defaults to the clock. */
   now?: number;
+  /**
+   * Hold players to the map the GM has open, and to none while the campaign
+   * is closed (the gateway's rule), checked as the scene is locked; a breach
+   * throws SceneDenied.
+   */
+  gate?: boolean;
+}
+
+/** A gated intent (SceneInput.gate) from someone who may not act on that scene now. */
+export class SceneDenied extends Error {
+  constructor(
+    readonly status: 403 | 404,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 export interface CharacterInput extends Actor {
   characterId: number;
@@ -226,7 +243,11 @@ async function priorRow(c: pg.PoolClient, x: Actor, step: number): Promise<Prior
 
 /** If this intent was seen before, the original outcome. */
 async function priorOutcome(c: pg.PoolClient, x: Intended): Promise<SubmitResult | null> {
-  const p = await priorRow(c, x, x.step);
+  return outcomeOf(await priorRow(c, x, x.step), x);
+}
+
+/** The outcome of an intent seen before (its gw.intent_prior row), for this one; null if it is new. */
+function outcomeOf(p: PriorRow | null, x: Intended): SubmitResult | null {
   if (!p) return null;
   const same = p.campaign_id === x.target.campaignId && p.scene_id === x.target.sceneId && p.character_id === x.target.characterId;
   if (!same) return { ok: false, code: 'invalid', message: 'that intent number was used for something else', replayed: true };
@@ -241,19 +262,29 @@ async function refuse(c: pg.PoolClient, x: Intended, code: string, message: stri
 
 /** Records the accepted intent and appends its events, each to its own stream, in order. */
 async function commit(c: pg.PoolClient, x: Intended, routed: Routed[]): Promise<StoredEvent[]> {
-  const events = routed.map((r) => {
+  const rows = (
+    await c.query<StoredRow>('SELECT * FROM gw.intent_commit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
+      ...keyArgs(x),
+      ...targetArgs(x),
+      JSON.stringify(x.intent),
+      JSON.stringify(routedRows(routed)),
+      ENGINE_VERSION,
+    ])
+  ).rows;
+  return rows.map(storedOf);
+}
+
+type StoredRow = { stream: StreamType; stream_id: string; seq: number; gpos: number; event_type: string; payload: AnyEvent };
+const storedOf = (r: StoredRow): StoredEvent => ({ stream: r.stream, streamId: r.stream_id, seq: r.seq, gpos: r.gpos, type: r.event_type, payload: r.payload });
+
+/** Events as gw.intent_commit takes them: each with its character, if it is a character's. */
+function routedRows(routed: Routed[]) {
+  return routed.map((r) => {
     if (r.stream === 'scene') return { payload: r.event };
     const id = charKey(r.id);
     if (id === null) throw new Error(`no such character ${r.id}`);
     return { character_id: id, payload: r.event };
   });
-  const rows = (
-    await c.query<{ stream: StreamType; stream_id: string; seq: number; gpos: number; event_type: string; payload: AnyEvent }>(
-      'SELECT * FROM gw.intent_commit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-      [...keyArgs(x), ...targetArgs(x), JSON.stringify(x.intent), JSON.stringify(events), ENGINE_VERSION],
-    )
-  ).rows;
-  return rows.map((r) => ({ stream: r.stream, streamId: r.stream_id, seq: r.seq, gpos: r.gpos, type: r.event_type, payload: r.payload }));
 }
 
 /* ================================================================== */
@@ -310,13 +341,28 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   if (!isKey(input.campaignId) || !isKey(input.sceneId)) return notFound;
   if (!isKey(input.intentNo)) return { ok: false, code: 'invalid', message: 'intents are numbered from 1', replayed: false };
   const x: Intended = { ...input, step, target: { campaignId: input.campaignId, sceneId: input.sceneId, characterId: null } };
-  const row = (await c.query<{ state: SceneState | null; last_seq: number }>('SELECT * FROM gw.scene_lock($1, $2)', [input.campaignId, input.sceneId])).rows[0];
+  /* One round trip: the scene, locked, with the actor's role, the campaign's door, and any earlier outcome of this intent. */
+  const row = (
+    await c.query<{
+      state: SceneState | null;
+      last_seq: number;
+      role: 'gm' | 'player' | null;
+      is_open: boolean;
+      current: number | null;
+      prior: PriorRow | null;
+    }>('SELECT * FROM gw.scene_open($1, $2, $3, $4, $5, $6)', [input.campaignId, input.sceneId, input.accountId, input.sessionId, input.intentNo, step])
+  ).rows[0];
+  if (input.gate) {
+    if (!row?.role) throw new SceneDenied(404, 'not_found', 'no such campaign');
+    if (row.role !== 'gm' && !row.is_open) throw new SceneDenied(403, 'closed', 'the GM has not opened the campaign to players');
+    if (row.role !== 'gm' && row.current !== input.sceneId) throw new SceneDenied(403, 'forbidden', 'the GM has not opened this map to players');
+  }
   if (!row) return notFound;
 
-  const prior = await priorOutcome(c, x);
+  const prior = outcomeOf(row.prior, x);
   if (prior) return prior;
 
-  const role = await roleOf(c, input.campaignId, input.accountId);
+  const role = row.role;
   if (!role) return refuse(c, x, 'forbidden', 'not a member of this campaign');
 
   /* A token handed to a player (a summons, a hireling): only to a player of this campaign. */
@@ -349,21 +395,27 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
 
   for (const r of result.events) if (r.stream === 'scene' && r.id !== name) throw new Error(`event for scene ${r.id} from scene ${name}`);
-  const stored = await commit(c, x, result.events);
-
-  await c.query('SELECT gw.scene_save($1, $2, $3, $4, $5)', [
-    input.campaignId,
-    input.sceneId,
-    JSON.stringify(result.world.scene),
-    JSON.stringify(tokenRows(result.world)),
-    ENGINE_VERSION,
-  ]);
+  /* One round trip: the intent and its events, the scene, and every character the intent changed. */
   const touched = new Set(result.events.filter((r) => r.stream === 'character').map((r) => r.id));
-  for (const id of touched) {
+  const characters = [...touched].map((id) => {
     const events = result.events.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
-    await saveCharacter(c, Number(id), result.world.characters[id]!, events);
-  }
-  return { ok: true, events: stored, replayed: false };
+    const state = result.world.characters[id]!;
+    return { id: Number(id), state, preview: previewOf(state), events };
+  });
+  const rows = (
+    await c.query<StoredRow>('SELECT * FROM gw.scene_commit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)', [
+      ...keyArgs(x),
+      input.campaignId,
+      input.sceneId,
+      JSON.stringify(x.intent),
+      JSON.stringify(routedRows(result.events)),
+      ENGINE_VERSION,
+      JSON.stringify(result.world.scene),
+      JSON.stringify(tokenRows(result.world)),
+      JSON.stringify(characters),
+    ])
+  ).rows;
+  return { ok: true, events: rows.map(storedOf), replayed: false };
 }
 
 /** The scene_token rows for a world. */
@@ -391,9 +443,10 @@ type CharRow = { character_id: number; state: CharacterState; last_seq: number }
  * Loads and locks the characters an intent on this scene can touch: everyone
  * on it, a character being placed, and characters elsewhere linked to it by
  * an effect (linkedCharacterIds). The scene is already locked; characters
- * are locked after it, in id order. Links are found from a plain read first
- * and checked again under lock: one that appeared in between is locked too,
- * out of order, which can deadlock (tx retries).
+ * are locked after it, in id order: those on it and those the scene itself
+ * links to, in one round trip. A link found only through a character's own
+ * state (rare) is locked after, out of order, which can deadlock (tx
+ * retries).
  */
 async function lockCharacters(c: pg.PoolClient, s: SceneState, intent: SceneIntent | undefined): Promise<CharRow[]> {
   const base = new Set<number>();
@@ -401,34 +454,25 @@ async function lockCharacters(c: pg.PoolClient, s: SceneState, intent: SceneInte
   const placing = charKey(intent?.type === 'token.place' ? intent.characterId : undefined);
   if (placing !== null) base.add(placing);
 
-  const read = async (ids: number[], lock: boolean) => {
-    if (!ids.length) return [];
-    const sql = lock
-      ? 'SELECT * FROM gw.character_lock($1)'
-      : 'SELECT character_id, state, last_seq FROM gw.character WHERE character_id = ANY($1) ORDER BY character_id';
-    /* A 'new' character has no snapshot: nothing a scene can use. */
-    return (await c.query<CharRow>(sql, [ids])).rows.filter((r) => r.state);
-  };
-  const closure = async (rows: CharRow[], lock: boolean) => {
-    const byId = new Map(rows.map((r) => [r.character_id, r]));
-    const tried = new Set(byId.keys());
-    for (;;) {
-      const states = Object.fromEntries([...byId].map(([id, r]) => [String(id), r.state]));
-      const more = linkedCharacterIds(s, states)
-        .map(charKey)
-        .filter((id): id is number => id !== null && !tried.has(id));
-      if (!more.length) return [...byId.values()];
-      for (const id of more) tried.add(id);
-      for (const r of await read(more, lock)) byId.set(r.character_id, r);
-    }
-  };
+  for (const id of linkedCharacterIds(s, {})) {
+    const k = charKey(id);
+    if (k !== null) base.add(k);
+  }
 
-  const guess = (await closure(await read([...base], false), false)).map((r) => r.character_id);
-  const locked = await read(
-    [...new Set([...base, ...guess])].sort((a, b) => a - b),
-    true,
-  );
-  return (await closure(locked, true)).sort((a, b) => a.character_id - b.character_id);
+  /* A 'new' character has no snapshot: nothing a scene can use. */
+  const lock = async (ids: number[]) => (ids.length ? (await c.query<CharRow>('SELECT * FROM gw.character_lock($1)', [ids])).rows.filter((r) => r.state) : []);
+  const tried = new Set(base);
+  const byId = new Map((await lock([...base].sort((a, b) => a - b))).map((r) => [r.character_id, r]));
+  for (;;) {
+    const states = Object.fromEntries([...byId].map(([id, r]) => [String(id), r.state]));
+    const more = linkedCharacterIds(s, states)
+      .map(charKey)
+      .filter((id): id is number => id !== null && !tried.has(id));
+    if (!more.length) break;
+    for (const id of more) tried.add(id);
+    for (const r of await lock(more.sort((a, b) => a - b))) byId.set(r.character_id, r);
+  }
+  return [...byId.values()].sort((a, b) => a.character_id - b.character_id);
 }
 
 interface Placement {
@@ -608,9 +652,14 @@ async function characterInTx(c: pg.PoolClient, input: CharacterInput): Promise<S
   return { ok: true, events: stored, replayed: false };
 }
 
-async function saveCharacter(c: pg.PoolClient, id: number, s: CharacterState, events: CharacterEvent[]) {
+/** A draft character's sheet as it would be, for the character list; null once it is made. */
+function previewOf(s: CharacterState) {
   const d = s.status === 'draft' ? deriveSheet(s.build, { rolled: s.rolled }) : null;
-  const preview = d ? { sheet: d.sheet, pending: d.pending, errors: d.errors, complete: d.complete } : null;
+  return d ? { sheet: d.sheet, pending: d.pending, errors: d.errors, complete: d.complete } : null;
+}
+
+async function saveCharacter(c: pg.PoolClient, id: number, s: CharacterState, events: CharacterEvent[]) {
+  const preview = previewOf(s);
   await c.query('SELECT gw.character_save($1, $2, $3, $4, $5)', [
     id,
     JSON.stringify(s),

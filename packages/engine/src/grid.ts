@@ -103,7 +103,14 @@ let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: Readon
  */
 export function laddersList(map: { width: number; height: number }, heights: string | null | undefined): Ladder[] {
   if (!heights) return [];
-  if (ladderMemo && ladderMemo.key === heights && ladderMemo.w === map.width && ladderMemo.h === map.height) return ladderMemo.list;
+  if (ladderMemo && ladderMemo.w === map.width && ladderMemo.h === map.height && ladderMemo.key === heights) {
+    /*
+     * Equal, but perhaps another copy (a reload parses a new string): keep
+     * this one, so the next compare is by reference, not 40,000 characters.
+     */
+    ladderMemo.key = heights;
+    return ladderMemo.list;
+  }
   const { cols, rows } = heightGrid(map);
   const med = HEIGHT_CODE.medium;
   const seen = new Uint8Array(cols * rows);
@@ -428,11 +435,10 @@ function heightStepOk(board: Board, a: Cell, b: Cell): boolean {
   return straightStepOk(board, a, b);
 }
 
-function straightStepOk(board: Board, a: Cell, b: Cell): boolean {
+function straightStepOk(board: Board, a: Cell, b: Cell, axis = rampAxis(board.map, board.heights!)): boolean {
   const ha = heightAt(board, a);
   const hb = heightAt(board, b);
   if ((ha === 'high' && hb === 'low') || (ha === 'low' && hb === 'high')) return false;
-  const axis = rampAxis(board.map, board.heights!);
   const ra = axis[heightSquare(board.map, a)]!;
   const rb = axis[heightSquare(board.map, b)]!;
   if (ra === rb) return true;
@@ -679,7 +685,8 @@ function groundFor(board: Board, sizeFt: number): Ground {
   if (!kept) groundMemo.set(board.map, (kept = []));
   /* Heights are a long string: compared, not hashed (the same string, as a rule, so a quick compare). */
   let hit = kept.find((e) => e.sizeFt === sizeFt && e.heights === heights);
-  if (!hit) {
+  if (hit) hit.heights = heights; /* this copy from now on: the next compare is by reference */
+  else {
     if (kept.length >= 8) kept.shift();
     kept.push((hit = { heights, sizeFt, ground: buildGround(board, sizeFt) }));
   }
@@ -701,11 +708,12 @@ function buildGround(board: Board, sizeFt: number): Ground {
   const south = new Uint8Array(n).fill(1);
   const ladder = new Uint8Array(n);
   if (board.heights) {
+    const axis = rampAxis(board.map, board.heights);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        if (x + 1 < w) east[i] = straightStepOk(board, { x, y }, { x: x + 1, y }) ? 1 : 0;
-        if (y + 1 < h) south[i] = straightStepOk(board, { x, y }, { x, y: y + 1 }) ? 1 : 0;
+        if (x + 1 < w) east[i] = straightStepOk(board, { x, y }, { x: x + 1, y }, axis) ? 1 : 0;
+        if (y + 1 < h) south[i] = straightStepOk(board, { x, y }, { x, y: y + 1 }, axis) ? 1 : 0;
       }
     for (const i of laddersOf(board.map, board.heights)) if (i < n) ladder[i] = 1;
   }

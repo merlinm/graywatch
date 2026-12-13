@@ -49,6 +49,7 @@ import {
   sessionAccount,
   submitCharacterIntent,
   submitSceneIntent,
+  SceneDenied,
   type StoredEvent,
 } from './store';
 import {
@@ -83,7 +84,19 @@ import {
   storedMaps,
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
-import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
+import {
+  campaignView,
+  characterView,
+  hiddenIds,
+  home,
+  invitePreview,
+  redactScene,
+  sceneRead,
+  scenesOfCharacter,
+  sessionActive,
+  visibleEvents,
+  type SceneAccess,
+} from './views';
 
 export interface GatewayOptions {
   pool: pg.Pool;
@@ -110,6 +123,19 @@ const COOKIE = 'gw_signin';
 /* While signing in with Google: the state sent there, and the page to come back to. */
 const OAUTH_COOKIE = 'gw_oauth';
 const MAX_BODY = 1 << 20;
+
+/*
+ * Players see only the map the GM has open, and none while the campaign is
+ * closed; the GM sees every map. The reader's role, if they may be here.
+ */
+function allowed(a: SceneAccess | null | undefined, sceneId: number): 'gm' | 'player' {
+  if (!a?.role) throw new HttpError(404, 'not_found', 'no such campaign');
+  if (a.role !== 'gm') {
+    if (!a.is_open) throw new HttpError(403, 'closed', 'the GM has not opened the campaign to players');
+    if (a.current !== sceneId) throw new HttpError(403, 'forbidden', 'the GM has not opened this map to players');
+  }
+  return a.role;
+}
 
 class HttpError extends Error {
   constructor(
@@ -248,9 +274,36 @@ export function createGateway(opts: GatewayOptions): Gateway {
   const staticRoot = opts.staticDir && existsSync(opts.staticDir) ? resolve(opts.staticDir) : null;
   const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`;
 
+  /*
+   * Signed-in browsers and their tabs' intent sessions, remembered for a
+   * while: a request then needs no database round trip to say who sent it.
+   * Signing out (here, on this one server) forgets them at once.
+   */
+  const signedIn = new Map<string, { accountId: number; until: number }>();
+  const liveSessions = new Set<string>();
+  const REMEMBER_MS = 5 * 60_000;
+
   async function accountOf(req: http.IncomingMessage): Promise<number | null> {
     const token = cookieToken(req);
-    return token ? sessionAccount(pool, hashToken(token)) : null;
+    if (!token) return null;
+    const now = Date.now();
+    const hit = signedIn.get(token);
+    if (hit && hit.until > now) return hit.accountId;
+    const accountId = await sessionAccount(pool, hashToken(token));
+    if (accountId === null) signedIn.delete(token);
+    else {
+      if (signedIn.size > 10_000) signedIn.clear();
+      signedIn.set(token, { accountId, until: now + REMEMBER_MS });
+    }
+    return accountId;
+  }
+
+  async function requireSession(accountId: number, sessionId: number) {
+    const key = `${accountId}.${sessionId}`;
+    if (liveSessions.has(key)) return;
+    if (!(await sessionActive(pool, accountId, sessionId))) throw new HttpError(404, 'not_found', 'no such session');
+    if (liveSessions.size > 10_000) liveSessions.clear();
+    liveSessions.add(key);
   }
 
   async function requireAccount(req: http.IncomingMessage): Promise<number> {
@@ -265,18 +318,15 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return role;
   }
 
-  /* Players see only the map the GM has open, and none while the campaign is closed; the GM sees every map. */
+  /* Who may see a scene (allowed): one round trip. */
   async function requireSceneAccess(accountId: number, campaignId: number, sceneId: number) {
-    const role = await requireMember(accountId, campaignId);
-    if (role !== 'gm') {
-      const r = await pool.query<{ open: boolean; current: number | null }>(
-        'SELECT c.is_open AS open, gw.campaign_current(c.campaign_id) AS current FROM gw.campaign c WHERE c.campaign_id = $1',
-        [campaignId],
-      );
-      if (!r.rows[0]?.open) throw new HttpError(403, 'closed', 'the GM has not opened the campaign to players');
-      if (r.rows[0].current !== sceneId) throw new HttpError(403, 'forbidden', 'the GM has not opened this map to players');
-    }
-    return role;
+    const r = (
+      await pool.query<SceneAccess>(
+        'SELECT gw.member_role(c.campaign_id, $2) AS role, c.is_open, gw.campaign_current(c.campaign_id) AS current FROM gw.campaign c WHERE c.campaign_id = $1',
+        [campaignId, accountId],
+      )
+    ).rows[0];
+    return allowed(r, sceneId);
   }
 
   async function signInCookie(accountId: number) {
@@ -351,6 +401,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (route === 'POST /signout') {
       const token = cookieToken(req);
       if (token) await endSession(pool, hashToken(token));
+      if (token) signedIn.delete(token);
       return send(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; ${cookieFlags}; Max-Age=0` });
     }
 
@@ -437,7 +488,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const body = await readJson(req);
       const sessionId = posInt(body.sessionId, 'sessionId');
       const intentNo = posInt(body.intentNo, 'intentNo');
-      if (!(await sessionActive(pool, accountId, sessionId))) throw new HttpError(404, 'not_found', 'no such session');
+      await requireSession(accountId, sessionId);
       const target = (body.target ?? {}) as Record<string, unknown>;
       const intent = body.intent;
       if (!intent || typeof intent !== 'object') throw new HttpError(400, 'invalid', 'intent must be an object');
@@ -536,8 +587,11 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
       const campaignId = posInt(target.campaignId, 'campaignId');
       const sceneId = posInt(target.sceneId, 'sceneId');
-      await requireSceneAccess(accountId, campaignId, sceneId);
-      const r = await submitSceneIntent(pool, { ...actor, campaignId, sceneId, intent: intent as SceneIntent });
+      /* Who may act here is checked as the scene is locked (gate): no round trip of its own. */
+      const r = await submitSceneIntent(pool, { ...actor, campaignId, sceneId, intent: intent as SceneIntent, gate: true }).catch((err) => {
+        if (err instanceof SceneDenied) throw new HttpError(err.status, err.code, err.message);
+        throw err;
+      });
       return send(res, 200, r);
     }
 
@@ -687,8 +741,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (method === 'GET' && path[0] === 'scenes' && (path.length === 3 || (path.length === 4 && path[3] === 'events'))) {
       const campaignId = posInt(path[1], 'campaign');
       const sceneId = posInt(path[2], 'scene');
-      const role = await requireSceneAccess(accountId, campaignId, sceneId);
-      const view = await sceneView(pool, campaignId, sceneId);
+      const read = await sceneRead(pool, accountId, campaignId, sceneId);
+      const role = allowed(read?.access, sceneId);
+      const view = read?.view;
       if (!view) throw new HttpError(404, 'not_found', 'no such scene');
       const gm = role === 'gm';
       if (path.length === 3) return send(res, 200, { ...view, scene: gm ? view.scene : redactScene(view.scene), role });

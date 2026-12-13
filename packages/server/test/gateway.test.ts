@@ -224,6 +224,11 @@ describe('gateway', () => {
     expect((await alice.call('GET', '/api/scenes/1/1')).body.scene.secretRolls).toEqual([]);
     expect((await gm.call('GET', '/api/scenes/1/1')).body.scene.secretRolls).toHaveLength(1);
     expect((await gm.call('GET', '/api/scenes/1/1')).body.members.map((m: { displayName: string }) => m.displayName)).toEqual(['Morgan', 'Alice', 'Bob']);
+    /* The scene comes with the characters on it, by id. */
+    const read = (await gm.call('GET', '/api/scenes/1/1')).body;
+    const onIt = Object.values(read.scene.tokens as Record<string, { id: string; kind: string }>).filter((t) => t.kind === 'character');
+    expect(onIt.length).toBeGreaterThan(0);
+    expect(Object.keys(read.characters).sort()).toEqual(onIt.map((t) => t.id).sort());
 
     await gm.call('POST', '/api/intents', { sessionId: gs.sessionId, intentNo: 2, target, intent: { type: 'roll.reveal', rollId } });
     const shown = (await a.next('events')).events[0];
@@ -377,6 +382,19 @@ describe('gateway', () => {
     expect((await alice.call('GET', '/api/campaigns/1')).body).toMatchObject({ open: false, scenes: [] });
     expect((await alice.call('GET', '/api/me')).body.campaigns[0]).toMatchObject({ open: false, scenes: [] });
     expect((await gm.call('GET', '/api/scenes/1/1')).status).toBe(200);
+    /* Nor may players act on a map while it is closed; checked as the scene is locked. */
+    const s = (await alice.call('POST', '/api/sessions')).body;
+    const brannoc = String((await alice.call('GET', '/api/me')).body.characters[0].characterId);
+    const step = (intentNo: number, campaignId: number, sceneId: number) => ({
+      sessionId: s.sessionId,
+      intentNo,
+      target: { campaignId, sceneId },
+      intent: { type: 'move', creatureId: brannoc, path: [{ x: 22, y: 37 }] },
+    });
+    const shut = await alice.call('POST', '/api/intents', step(1, 1, 1));
+    expect([shut.status, shut.body.code]).toEqual([403, 'closed']);
+    const stranger = await alice.call('POST', '/api/intents', step(2, 999, 1));
+    expect([stranger.status, stranger.body.code]).toEqual([404, 'not_found']);
 
     /* Opened from another map: the players are there now. */
     const other = (await gm.call('GET', '/api/campaigns/1')).body.scenes.find((s: { sceneId: number }) => s.sceneId !== 1).sceneId as number;
@@ -385,6 +403,8 @@ describe('gateway', () => {
     expect(await a.next('current')).toEqual({ op: 'current', campaignId: 1, sceneId: other, open: true });
     expect((await alice.call('GET', `/api/scenes/1/${other}`)).status).toBe(200);
     expect((await alice.call('GET', '/api/scenes/1/1')).status).toBe(403);
+    const elsewhere = await alice.call('POST', '/api/intents', step(3, 1, 1));
+    expect([elsewhere.status, elsewhere.body.code]).toEqual([403, 'forbidden']);
     a.ws.close();
     await gm.call('POST', '/api/campaigns/1/open', { open: true, sceneId: 1 });
   });

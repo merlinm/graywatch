@@ -101,6 +101,23 @@ function readClip(): Clip | null {
   }
 }
 
+/**
+ * A reloaded view that keeps the last one's map and heights when they are
+ * the same: the engine's memos are keyed on them (by reference, or by a
+ * compare that is quick only for the same string), so a fresh copy of each
+ * after every intent would rebuild the ground and ramp tables from scratch.
+ */
+/** An event's place in its stream, the same from the intent's answer and from the live feed. */
+const eventKey = (e: StoredEvent) => `${e.stream}:${e.streamId}:${e.seq}`;
+
+function steady(prev: SceneView | null, next: SceneView): SceneView {
+  if (!prev) return next;
+  const map = prev.map && next.map && prev.map.id === next.map.id ? prev.map : next.map;
+  const ph = prev.scene.heights;
+  const scene = ph && ph === next.scene.heights ? { ...next.scene, heights: ph } : next.scene;
+  return map === next.map && scene === next.scene ? next : { ...next, map, scene };
+}
+
 export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: number; sceneId: number }) {
   const [view, setView] = useState<SceneView | null>(null);
   const [log, setLog] = useState<StoredEvent[]>([]);
@@ -202,9 +219,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
   }, []);
 
+  /* Events of our own intents that a reload already covers: the live feed brings them too (stream, id, seq). */
+  const covered = useRef(new Set<string>());
+  /* Intents of ours awaiting an answer: their events may be on the feed first. */
+  const submitting = useRef(0);
   const reload = useCallback(async () => {
     try {
-      setView(await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`));
+      const next = await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`);
+      setView((prev) => steady(prev, next));
       setShut(false);
     } catch (err) {
       /* The GM has closed the campaign: wait, and come back when it opens. */
@@ -228,16 +250,27 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     reload();
     api<StoredEvent[]>('GET', `/scenes/${campaignId}/${sceneId}/events`).then(addLog, () => undefined);
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const later = () => {
+    /* Events the next reload is for; '*' for anything else that changed. */
+    let pending: string[] = [];
+    const later = (keys: string[] = ['*']) => {
+      pending.push(...keys);
       if (timer) clearTimeout(timer);
-      timer = setTimeout(reload, 50);
+      const fire = () => {
+        /* An intent of ours unanswered: its answer may yet cover these events. */
+        if (submitting.current > 0) return void (timer = setTimeout(fire, 50));
+        /* Our own intent's events: the reload after it (which may have started since) shows them. */
+        const left = pending.filter((k) => k === '*' || !covered.current.delete(k));
+        pending = [];
+        if (left.length) reload();
+      };
+      timer = setTimeout(fire, 50);
     };
     feed.current = watchScene(campaignId, sceneId, {
       events(events) {
         addLog(events, true);
-        later();
+        later(events.map(eventKey));
       },
-      reconnect: later,
+      reconnect: () => later(),
       mark: (m) => setMarks((ms) => [...ms.filter((x) => Date.now() - x.at < 3000), m]),
       current: (to, open) => {
         setPlayersAt(to);
@@ -250,7 +283,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         else later();
       },
     });
-    return () => feed.current?.close();
+    return () => {
+      if (timer) clearTimeout(timer);
+      feed.current?.close();
+    };
   }, [campaignId, sceneId, reload, addLog]);
 
   /* Fading pings need a redraw after they expire. */
@@ -333,10 +369,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     async (intent: object) => {
       setError(null);
       try {
-        const r = await session.submit(me.accountId, { campaignId, sceneId }, intent as SceneIntent);
+        submitting.current++;
+        const r = await session.submit(me.accountId, { campaignId, sceneId }, intent as SceneIntent).finally(() => submitting.current--);
         if (!r.ok) setError(r.message);
         else {
           addLog(r.events, true);
+          /* This reload shows these events: the live feed, bringing them too, needn't fetch the scene again. */
+          for (const e of r.events) covered.current.add(eventKey(e));
           await reload();
         }
         return r.ok;

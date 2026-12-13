@@ -29,7 +29,14 @@ if (!env.DATABASE_URL) {
   process.exit(1);
 }
 
-const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
+/*
+ * Connections stay open: the database may be across a network (Cloud SQL),
+ * where opening one costs several round trips and a TLS handshake, and the
+ * pool would otherwise close each after ten idle seconds, between two moves.
+ */
+const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10, idleTimeoutMillis: 0, keepAlive: true });
+/* An idle connection that drops (the proxy restarts, the network blips) leaves the pool; the next query opens another. */
+pool.on('error', (err) => console.error('database connection lost:', err.message));
 
 /* The database may still be starting (docker compose): try for a minute. */
 for (let attempt = 1; ; attempt++) {

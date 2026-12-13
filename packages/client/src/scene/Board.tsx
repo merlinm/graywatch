@@ -107,7 +107,8 @@ export interface BoardProps {
   onHover(p: Cell | null): void;
   onPoint(p: Cell): void;
   onToken(id: string): void;
-  onDrop(id: string, path: Cell[]): void;
+  /** A token dropped at the end of a path; while what it returns is pending, the token shows where it was dropped. */
+  onDrop(id: string, path: Cell[]): unknown;
   onMark(p: Cell): void;
   /** The GM placing a token: a see-through one where it would go. */
   ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
@@ -496,6 +497,8 @@ export function Board(props: BoardProps) {
   const scaleAt = (p: Cell) => HEIGHT_SCALE[heightAt({ map, heights: props.heights }, p) ?? 'high'];
   const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
+  /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
+  const [landing, setLanding] = useState<{ id: string; to: Cell } | null>(null);
   const gesture = useRef<Gesture | null>(null);
   /* When the right button last came up: the browser's own context menu event that may follow is then ignored. */
   const rightUp = useRef(0);
@@ -898,7 +901,13 @@ export function Board(props: BoardProps) {
     if (!g || g.kind !== 'press') return;
     if (g.dragging) {
       setDrag(null);
-      if (g.id && g.plan) props.onDrop(g.id, g.plan.path);
+      if (g.id && g.plan) {
+        const id = g.id;
+        const to = g.plan.path[g.plan.path.length - 1];
+        const mark = to ? { id, to } : null;
+        setLanding(mark);
+        void Promise.resolve(props.onDrop(id, g.plan.path)).finally(() => setLanding((l) => (l === mark ? null : l)));
+      }
       return;
     }
     if (props.tool === 'ping' && !props.aiming) props.onMark(feet(e));
@@ -920,6 +929,8 @@ export function Board(props: BoardProps) {
    * into its space; the selected token's bar is drawn on top.
    */
   const chosen = (cr: Creature) => cr.id === props.selectedId || cr.id === props.inspectId;
+  /** The creatures as drawn: a token just dropped stands where it was dropped. */
+  const shown = Object.values(board.creatures).map((cr) => (landing && cr.id === landing.id ? { ...cr, pos: landing.to } : cr));
   /** A token: its rings, its base or picture; the chosen one lifts off the map with a halo. */
   const token = (cr: Creature) => {
     const r = radius(cr);
@@ -1195,20 +1206,14 @@ export function Board(props: BoardProps) {
            * Layers: hit point bars under the tokens, the tokens, their names; then the
            * chosen token with its bar and name, on top of everything.
            */}
-          {Object.values(board.creatures)
-            .filter((cr) => !chosen(cr) && !isDead(cr))
-            .map(hpBar)}
+          {shown.filter((cr) => !chosen(cr) && !isDead(cr)).map(hpBar)}
           {/* The dead lie under the living. */}
-          {Object.values(board.creatures)
+          {shown
             .filter((cr) => !chosen(cr))
             .sort((a, b) => Number(isDead(b)) - Number(isDead(a)))
             .map(token)}
-          {Object.values(board.creatures)
-            .filter((cr) => !chosen(cr))
-            .map(nameOf)}
-          {Object.values(board.creatures)
-            .filter(chosen)
-            .map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
+          {shown.filter((cr) => !chosen(cr)).map(nameOf)}
+          {shown.filter(chosen).map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
           {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
           {drag &&
             board.creatures[drag.id] &&
