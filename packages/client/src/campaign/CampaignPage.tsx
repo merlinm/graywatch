@@ -708,7 +708,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
             <ul className="plain char-list">
               {view.characters.map((c) => (
                 <li key={c.characterId}>
-                  <div>
+                  <div className="char-line" title={`${c.name}: level ${c.level} ${nameOf(c.race)} ${nameOf(c.classId)} · ${c.ownerName}`}>
                     <b>{c.name}</b>{' '}
                     <span className="muted">
                       level {c.level} {nameOf(c.race)} {nameOf(c.classId)} · {c.ownerName}
@@ -727,8 +727,14 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
                       </button>
                     )}
                     {gm && (
-                      <button className="link" disabled={busy} onClick={() => act(c.characterId, { type: 'character.detach', reason: 'removed by the GM' })}>
-                        {c.status === 'pending' ? 'Turn away' : 'Remove'}
+                      <button
+                        className="icon-x"
+                        disabled={busy}
+                        title={c.status === 'pending' ? `Turn ${c.name} away` : `Remove ${c.name} from the campaign`}
+                        aria-label={c.status === 'pending' ? `Turn ${c.name} away` : `Remove ${c.name}`}
+                        onClick={() => act(c.characterId, { type: 'character.detach', reason: 'removed by the GM' })}
+                      >
+                        ×
                       </button>
                     )}
                   </div>

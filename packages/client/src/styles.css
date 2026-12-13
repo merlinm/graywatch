@@ -8017,3 +8017,40 @@ button.link.danger-link {
   color: var(--crimson);
   align-self: center;
 }
+
+/* A character's line never wraps: what does not fit is cut short (the whole line is its tooltip). */
+.camp-chars .char-list > li > .char-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.camp-chars .char-list > li {
+  flex-wrap: nowrap;
+}
+.camp-chars .char-list > li:has(.warnings) {
+  flex-wrap: wrap;
+}
+/* A small × that removes: quiet until pointed at. */
+button.icon-x,
+.camp-chars .char-list .row-actions button.icon-x {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  opacity: 0.55;
+  font-size: 18px;
+  line-height: 20px;
+  text-align: center;
+  cursor: pointer;
+}
+button.icon-x:hover:not(:disabled),
+button.icon-x:focus-visible {
+  opacity: 1;
+  color: var(--crimson);
+  background: rgba(139, 30, 26, 0.1);
+}
