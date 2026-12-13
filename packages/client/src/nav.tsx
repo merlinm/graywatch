@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import type { Me } from './api';
+import { Crest } from './Crest';
 
 export interface Crumb {
   label: string;
@@ -43,14 +44,12 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   return [];
 }
 
-/** The mark, linking home. */
+/** The crest with the name on a ribbon running out from behind it: the way home. */
 export function Brand() {
   return (
     <a className="brand" href="#/" title="Graywatch: home">
-      <span className="brand-mark" aria-hidden="true">
-        ◆
-      </span>
-      Graywatch
+      <Crest className="brand-crest" />
+      <span className="brand-ribbon">Graywatch</span>
     </a>
   );
 }
@@ -116,10 +115,10 @@ export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onS
     <header className="topnav">
       <Brand />
       <nav className="crumbs" aria-label="You are here">
-        {crumbs.length === 0 ? <span aria-current="page">Characters & campaigns</span> : <a href="#/">Home</a>}
+        {crumbs.length === 0 && <span aria-current="page">Characters & campaigns</span>}
         {crumbs.map((c, i) => (
           <span key={i}>
-            <i aria-hidden="true">›</i>
+            {i > 0 && <i aria-hidden="true">›</i>}
             {c.href ? <a href={c.href}>{c.label}</a> : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>}
           </span>
         ))}

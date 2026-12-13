@@ -982,7 +982,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         </button>
         <Brand />
         <nav className="crumbs" aria-label="You are here">
-          <i aria-hidden="true">›</i>
           <a href={`#/campaign/${campaignId}`}>{campaignName}</a>
           <i aria-hidden="true">›</i>
         </nav>

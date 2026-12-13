@@ -16,6 +16,7 @@ import { TopNav, crumbsFor } from './nav';
 import { MapEditorPage } from './maps/MapEditorPage';
 import { MapsPage } from './maps/MapsPage';
 import { AccountPage, unchosenName } from './AccountPage';
+import { CrestBadge } from './Crest';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -136,7 +137,9 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const next = location.hash.replace(/^#/, '') || '/';
   return (
     <div className="page signin">
-      <h1>Graywatch</h1>
+      <h1>
+        <CrestBadge className="signin-crest" />
+      </h1>
       {error && <p className="error">Sign-in failed: {error}</p>}
       {methods && !methods.google && !methods.dev && <p className="error">Sign-in is not set up on this server yet.</p>}
       {methods?.google && (

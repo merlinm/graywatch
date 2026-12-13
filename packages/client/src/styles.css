@@ -3015,18 +3015,49 @@ a {
 .brand {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 17px;
-  font-weight: 700;
-  font-variant: small-caps;
-  letter-spacing: 0.08em;
-  color: #f6e3b4 !important;
+  flex: none;
   text-decoration: none !important;
-  text-shadow: 0 0 12px rgba(201, 162, 74, 0.35);
 }
-.brand-mark {
-  color: var(--gilt);
-  font-size: 12px;
+/* The divider between the crest and where you are. */
+.brand::after {
+  content: '';
+  width: 1px;
+  height: 22px;
+  margin-left: 12px;
+  background: var(--gilt-dark);
+}
+.brand-crest {
+  width: 36px;
+  height: 36px;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
+/* An iron ribbon, gilt-edged, with a swallowtail end. */
+.brand-ribbon {
+  margin-left: -9px;
+  padding: 0 20px 0 16px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  font: 600 13px/1 var(--serif);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f6e3b4;
+  text-shadow: 0 1px 0 #000;
+  background: linear-gradient(180deg, #3c4552, #1a1f27);
+  border-top: 1px solid var(--gilt);
+  border-bottom: 1px solid #7a5a22;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
+}
+.brand:hover .brand-ribbon {
+  color: var(--gilt-light);
+}
+/* The map screen's bar is full of tools: there the crest alone stands for the name, unless the screen is wide. */
+@media (max-width: 1500px) {
+  .topbar .brand-ribbon {
+    display: none;
+  }
 }
 .crumbs {
   display: flex;
@@ -3367,6 +3398,16 @@ input.init-num:hover,
 input.init-num:focus {
   background: var(--parch-hi);
   border-color: var(--gilt-dark);
+}
+.signin-crest {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  margin: 0 auto;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+.crest-name {
+  font-family: var(--serif);
 }
 .signin {
   max-width: 440px;
