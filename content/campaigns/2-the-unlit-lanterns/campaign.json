@@ -29,12 +29,40 @@
             { "monster": "original:monster:lupren-raider", "x": 80, "y": 80, "from": 6 }
           ] }
       ] },
+    { "name": "The thorn wood above the ferry", "library": "forest-camp",
+      "encounters": [
+        { "name": "The watchers in the thorn wood",
+          "monsters": [
+            { "monster": "original:monster:lupren-raider", "x": 104, "y": 94 },
+            { "monster": "original:monster:lupren-whelp", "x": 98, "y": 106 },
+            { "monster": "wolf", "x": 116, "y": 108 },
+            { "monster": "wolf", "x": 120, "y": 94 },
+            { "monster": "original:monster:lupren-raider", "x": 112, "y": 87, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 132, "y": 107, "from": 6 },
+            { "monster": "wolf", "x": 92, "y": 96, "from": 6 }
+          ] }
+      ] },
     { "name": "The Ferry Light", "library": "lantern-shrine",
       "encounters": [
         { "name": "Skarn comes back (midnight watch)",
           "monsters": [
             { "monster": "original:monster:lupren-howler", "name": "Skarn", "x": 110, "y": 150 },
-            { "monster": "original:monster:lupren-raider", "x": 104, "y": 157 }
+            { "monster": "original:monster:lupren-raider", "x": 104, "y": 157 },
+            { "monster": "wolf", "x": 96, "y": 150, "from": 4 },
+            { "monster": "wolf", "x": 118, "y": 160, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 112, "y": 166, "from": 6 }
+          ] }
+      ] },
+    { "name": "Ditchley", "library": "crossroads-village",
+      "encounters": [
+        { "name": "Sorrel's collectors",
+          "monsters": [
+            { "monster": "original:monster:reynar-poisoner", "name": "Vesk", "x": 150, "y": 182 },
+            { "monster": "thug", "x": 146, "y": 166 },
+            { "monster": "thug", "x": 156, "y": 168 },
+            { "monster": "thug", "x": 150, "y": 174, "from": 4 },
+            { "monster": "thug", "x": 142, "y": 176, "from": 6 },
+            { "monster": "thug", "x": 160, "y": 178, "from": 6 }
           ] }
       ] },
     { "name": "Copperdell mine", "library": "old-mine",
@@ -55,39 +83,103 @@
             { "monster": "giant-spider", "x": 55, "y": 150, "from": 4 },
             { "monster": "giant-spider", "x": 130, "y": 145, "from": 6 }
           ] },
+        { "name": "The Cleft",
+          "monsters": [
+            { "monster": "original:monster:lupren-howler", "name": "Brakka", "x": 210, "y": 84 },
+            { "monster": "original:monster:lupren-whelp", "name": "Lupren Whelp (3 characters only)", "x": 217, "y": 97 },
+            { "monster": "original:monster:lupren-raider", "x": 206, "y": 74, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 206, "y": 94, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 216, "y": 76, "from": 6 },
+            { "monster": "original:monster:lupren-whelp", "x": 220, "y": 88, "from": 6 }
+          ] },
         { "name": "The Deep Chapel",
           "monsters": [
-            { "monster": "original:monster:lupren-moonhowler", "name": "Hask", "x": 210, "y": 84 },
-            { "monster": "original:monster:lupren-raider", "x": 215, "y": 95 },
-            { "monster": "original:monster:lupren-raider", "x": 200, "y": 74, "from": 6 },
-            { "monster": "original:monster:lupren-raider", "x": 214, "y": 74, "from": 6 }
+            { "monster": "original:monster:lupren-moonhowler", "name": "Hask", "x": 212, "y": 157 },
+            { "monster": "original:monster:lupren-raider", "x": 217, "y": 157 },
+            { "monster": "original:monster:lupren-raider", "x": 207, "y": 157, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 232, "y": 157, "from": 6 }
           ] },
         { "name": "The whelps in the vestry",
           "monsters": [
-            { "monster": "original:monster:lupren-whelp", "x": 206, "y": 156 },
-            { "monster": "original:monster:lupren-whelp", "x": 226, "y": 172 },
-            { "monster": "original:monster:lupren-whelp", "x": 212, "y": 160, "from": 4 },
-            { "monster": "original:monster:lupren-whelp", "x": 221, "y": 166, "from": 6 }
+            { "monster": "original:monster:lupren-whelp", "x": 227, "y": 167 },
+            { "monster": "original:monster:lupren-whelp", "x": 222, "y": 167 },
+            { "monster": "original:monster:lupren-whelp", "x": 227, "y": 172, "from": 6 },
+            { "monster": "original:monster:lupren-whelp", "x": 222, "y": 172, "from": 6 }
+          ] },
+        { "name": "The sump (optional)",
+          "monsters": [
+            { "monster": "ochre-jelly", "x": 160, "y": 165 },
+            { "monster": "gray-ooze", "x": 147, "y": 157, "from": 4 },
+            { "monster": "gray-ooze", "x": 167, "y": 157, "from": 6 },
+            { "monster": "gray-ooze", "x": 172, "y": 157, "from": 6 }
+          ] },
+        { "name": "Bats in the shaft (optional)",
+          "monsters": [
+            { "monster": "swarm-of-bats", "x": 217, "y": 122 },
+            { "monster": "swarm-of-bats", "x": 222, "y": 137, "from": 6 }
           ] }
       ] },
     { "name": "Sallow Fen", "library": "swamp-hut",
       "encounters": [
         { "name": "The snake under the hut",
           "monsters": [
-            { "monster": "giant-constrictor-snake", "x": 143, "y": 78 }
+            { "monster": "giant-constrictor-snake", "x": 143, "y": 78 },
+            { "monster": "swarm-of-rats", "x": 157, "y": 97, "from": 6 },
+            { "monster": "swarm-of-rats", "x": 157, "y": 102, "from": 6 }
           ] },
         { "name": "Granny Nettle",
           "monsters": [
-            { "monster": "green-hag", "name": "Granny Nettle", "x": 170, "y": 86 }
+            { "monster": "green-hag", "name": "Granny Nettle", "x": 170, "y": 86 },
+            { "monster": "harpy", "x": 176, "y": 98, "from": 4 },
+            { "monster": "harpy", "x": 162, "y": 98, "from": 6 }
           ] },
         { "name": "The Lesser Hollow",
           "monsters": [
             { "monster": "original:monster:lesser-hollow", "x": 220, "y": 42 },
             { "monster": "original:monster:lesser-hollow", "x": 100, "y": 133, "from": 6 }
+          ] },
+        { "name": "The Sallow singers",
+          "monsters": [
+            { "monster": "harpy", "x": 37, "y": 32 },
+            { "monster": "harpy", "x": 36, "y": 38 },
+            { "monster": "harpy", "x": 60, "y": 140, "from": 4 },
+            { "monster": "harpy", "x": 100, "y": 50, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Causeway End", "library": "forest-camp",
+      "encounters": [
+        { "name": "The wagon escort",
+          "monsters": [
+            { "monster": "original:monster:reynar-trickster", "name": "Wagon driver", "x": 118, "y": 40 },
+            { "monster": "original:monster:lupren-raider", "x": 112, "y": 50 },
+            { "monster": "original:monster:lupren-raider", "x": 122, "y": 50 },
+            { "monster": "original:monster:lupren-howler", "name": "Skarn or Rusk", "x": 116, "y": 58, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 117, "y": 62, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 126, "y": 62, "from": 6 }
+          ] }
+      ] },
+    { "name": "Lamp Isle", "library": "lantern-shrine",
+      "encounters": [
+        { "name": "The drowned of Lamp Isle",
+          "monsters": [
+            { "monster": "specter", "name": "Withy Marsh", "x": 100, "y": 110 },
+            { "monster": "will-o-wisp", "x": 66, "y": 70 },
+            { "monster": "specter", "x": 128, "y": 104, "from": 4 },
+            { "monster": "specter", "x": 76, "y": 118, "from": 6 },
+            { "monster": "will-o-wisp", "x": 150, "y": 96, "from": 6 }
           ] }
       ] },
     { "name": "The Crook and Kettle", "library": "roadside-inn",
       "encounters": [
+        { "name": "The hayloft",
+          "monsters": [
+            { "monster": "original:monster:pardin-night-raider", "name": "Moth", "x": 124, "y": 26 },
+            { "monster": "original:monster:pardin-night-raider", "x": 132, "y": 28 },
+            { "monster": "original:monster:pardin-night-raider", "x": 116, "y": 28, "from": 4 },
+            { "monster": "original:monster:pardin-night-raider", "x": 137, "y": 27, "from": 6 },
+            { "monster": "original:monster:pardin-prowler", "x": 118, "y": 44, "from": 6 },
+            { "monster": "original:monster:pardin-prowler", "x": 132, "y": 44, "from": 6 }
+          ] },
         { "name": "Sorrel's escape",
           "monsters": [
             { "monster": "original:monster:reynar-illusionist", "name": "Fennick Sorrel", "x": 52, "y": 22 },
@@ -97,15 +189,28 @@
           "monsters": [
             { "monster": "original:monster:reynar-trickster", "name": "Fitch", "x": 16, "y": 44 },
             { "monster": "original:monster:reynar-trickster", "name": "Sable", "x": 30, "y": 44, "from": 4 },
-            { "monster": "original:monster:reynar-poisoner", "name": "Vesk", "x": 108, "y": 62, "from": 6 }
+            { "monster": "original:monster:reynar-poisoner", "name": "Vesk", "x": 117, "y": 62, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Wend bridge (optional chase)", "library": "river-bridge",
+      "encounters": [
+        { "name": "Sorrel at the bridge",
+          "monsters": [
+            { "monster": "original:monster:reynar-illusionist", "name": "Fennick Sorrel", "x": 150, "y": 70 },
+            { "monster": "original:monster:reynar-poisoner", "name": "Vesk or Corran", "x": 196, "y": 70 }
           ] }
       ] },
     { "name": "Beacon Hill", "library": "lantern-shrine",
       "encounters": [
-        { "name": "The grey shapes at the edge of the light",
+        { "name": "The last watch on Beacon Hill",
           "monsters": [
+            { "monster": "original:monster:lupren-howler", "name": "Rusk (3 characters only)", "x": 104, "y": 140 },
+            { "monster": "original:monster:lupren-raider", "x": 112, "y": 150 },
             { "monster": "original:monster:lesser-hollow", "x": 100, "y": 124 },
+            { "monster": "original:monster:lupren-reaver", "name": "Garrow", "x": 100, "y": 160, "from": 4 },
             { "monster": "original:monster:lesser-hollow", "x": 114, "y": 120, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 92, "y": 150, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 120, "y": 140, "from": 6 },
             { "monster": "original:monster:lesser-hollow", "x": 86, "y": 120, "from": 6 }
           ] }
       ] }

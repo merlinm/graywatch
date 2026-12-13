@@ -161,3 +161,12 @@ a moment, a crowned figure who does not move, and whose breath does not show in 
 - It rained the afternoon of the robbery. Lisk had a **water gate** at the end of the old sluice under the mill; Coyle carried its key.
 - **Wendel's old oak barrel** in the mill store bears the crown-and-acorn mark (*"I came in that, my old dad said"*): a light clue to the Barrow line.
 - Lisk's strongbox opens to **8 0 1 2 0** (the doubled tithe: eighty sacks, a hundred and twenty crowns).
+
+## Added when The Unlit Lanterns was rebalanced
+
+- **Garrow**, a Lupren Reaver who captains Sorrel's night-wagon escorts and attacks the Hill vigil; **Rusk**, his second (Lupren Howler). His winter orders read *"By the old road. Not through the gate."* (a hint at the wagon tunnel in *The Gray Watch*).
+- **Brakka**, Hask's second (Lupren Howler), who holds the Cleft in Copperdell mine. **Moth**, a pardin knife-for-hire.
+- **Withy Marsh**, the Fen Light's last keeper, drowned and now a specter on Lamp Isle; **Ebb Sedge**, the drowned fisher at Tollow's Ferry.
+- **Vesk** first appears at Ditchley's tithe barn (chapter 2) and reaches chapter 4 only if he escapes.
+- **Places:** Hag's Mere and its harpies (the Sallow singers); the Cleft; the keepers' cupboard on Tollow Knoll.
+- **Things:** Sorrel's brass kettle token (the inn's back door after hours); a key on the night wagon's ring that fits Granny's cages; a note to Granny in Sorrel's violet ink, signed "F.S.".

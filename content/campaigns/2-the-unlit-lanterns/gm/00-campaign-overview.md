@@ -101,6 +101,9 @@ Let the players notice.
 - **Fennick Sorrel**, reynar, the Silver Ledger (chapter 4). *Wants* to close his account and get out before the spring. Charming, amused,
   never raises his voice. *"Everyone in this valley has a price. I simply write it down."*
 - **Collector Sabeth Vorne**, cervan. Seen, not fought: on the road at dusk, watching a lantern being lit.
+- **Sorrel's people**, met along the way: **Skarn**, the grey-muzzled lupren who frightened Tam (chapter 1); **Vesk**, his reynar poisoner,
+  who collects from the miners who took his silver (chapter 2); **Brakka**, Hask's second (chapter 2); **Moth**, a pardin knife-for-hire
+  (chapter 4); and **Garrow**, the lupren reaver who captains the night wagons' escorts, with his second **Rusk** (chapters 3 and 4).
 
 ## How the campaign begins
 
@@ -119,13 +122,32 @@ Greenway keeper can join any village's keepers if a player sends for them. Outla
 ## Chapters at a glance
 
 1. **The Ferry Light.** At Tollow's Ferry the keeper has been bribed and threatened into dousing his lamp and ferrying night wagons. The
-   players catch a wagon crossing, find the Warden's pass, and win the hamlet back. Will-o'-wisps on the dark water.
-2. **The Dell Light.** Lupren outcasts hold the Copperdell mine. The players go down through spiders and falling rock to the Deep Chapel
-   and must then talk the miners into coming back down into the dark. Level 4.
-3. **The Fen Light.** Granny Nettle holds Wren and three other children, and the wagon is due. The players race through the frozen fen,
-   meet their first Lesser Hollow, and bring the children out. Reedwick must face what it traded.
-4. **The Silver Ledger.** The money leads to Fennick Sorrel at the Crook and Kettle. The players take, or tear, his ledger, and carry the
-   flame home to Beacon Hill for the last vigil. The ledger points to the Gray Watch. Level 5.
+   players clear the lupren watching his kits, catch a wagon crossing, find the Warden's pass, and win the hamlet back. Wolves on the
+   road, a will-o'-wisp on the dark water, Skarn at the midnight watch.
+2. **The Dell Light.** Lupren outcasts hold the Copperdell mine. The players face Sorrel's poisoner at Ditchley, read the miners' signs,
+   go down through spiders and the Cleft to the Deep Chapel, and must then talk the miners into coming back down into the dark. Level 4.
+3. **The Fen Light.** Granny Nettle holds Wren and three other children, and the wagon is due. The players race over Hag's Mere past her
+   harpies, bargain or fight for the children, meet their first Lesser Hollow, and face the wagon's escort. Reedwick must face what it
+   traded, and its drowned keeper.
+4. **The Silver Ledger.** The money leads to Fennick Sorrel at the Crook and Kettle. The players survive his knives, take, or tear, his
+   ledger, and carry the flame home to Beacon Hill for the last vigil, where the wagons' escort comes to put it out. The ledger points to
+   the Gray Watch. Level 5.
+
+## The shape of a session
+
+Each chapter is about two sessions of four hours. Aim each session at about three fights (forty-five minutes each), one puzzle (twenty
+to thirty minutes), one or two places to explore (twenty to thirty minutes each), and short talk between them: roughly six parts fight,
+two parts exploring, one part puzzling and one part talk. Every chapter opens with a "Running the chapter" list in that shape.
+
+- **Fights.** Twenty set pieces (five, five, six and four by chapter), plus three optional ones (the sump and the winding shaft in chapter
+  2, the chase on the Vale road in chapter 4). Each has numbers for three, four or five, and six characters, and is prepared on a scene.
+- **Puzzles.** Seven: the windlass tally and the keepers' cupboard (chapter 1), the miners' signs and the light-shaft mirrors (chapter 2),
+  the wands of Hag's Mere and Granny's riddles (chapter 3), Sorrel's strongbox (chapter 4). Each has its clues, its answer, hints, and a
+  check to fall back on so the game never stalls.
+- **Exploration.** Eleven places: Tollow's Ferry, the reed beds and Tollow Knoll; Copperdell village, the workings and the Deep Chapel;
+  Hag's Mere, Granny's hut and Lamp Isle; the Crook and Kettle by night and Beacon Hill.
+- **Talk.** Keep read-aloud to a few sentences and every talking scene short. The clues the players need are also in the places and the
+  fights: the pass in Tam's coat, the kettle token on Skarn, the route in the wagon's letter-case, the note in Granny's bottle.
 
 ## Clues planted
 
@@ -140,7 +162,7 @@ Greenway keeper can join any village's keepers if a player sends for them. Outla
 
 ## Three players or six
 
-Every encounter has notes for three and six characters. Beyond those:
+Every fight has numbers for three, four or five, and six characters. Beyond those:
 
 - **Three players.** Give them a helper NPC each chapter: Pip in chapter 1, a Copperdell miner with a lamp in chapter 2, Mags Heath in
   chapter 3. Allow one extra short rest per chapter. Let the vigil's restore-Resolve trick work twice per watch.
