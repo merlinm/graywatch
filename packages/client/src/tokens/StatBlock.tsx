@@ -25,8 +25,13 @@ export function StatBlock({ entry, art, src }: { entry: LibraryEntry; art: strin
           </p>
           <p>
             <b>AC</b> {d.ac}
-            {d.acNote ? ` (${d.acNote})` : ''} · <b>HP</b> {d.hp} ({d.hpDice}) · <b>Speed</b> {d.speedFt} ft
+            {d.acNote ? ` (${d.acNote})` : ''} · <b>HP</b> {d.hp} ({d.hpDice}) · <b>Speed</b> {d.speedFt} ft{d.speedNote ? `, ${d.speedNote}` : ''}
           </p>
+          {d.senses || d.darkvisionFt ? (
+            <p>
+              <b>Senses</b> {d.senses ?? `darkvision ${d.darkvisionFt} ft`}
+            </p>
+          ) : null}
         </div>
       </div>
       <table className="monster-abilities">

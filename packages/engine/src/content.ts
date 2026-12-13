@@ -24,6 +24,12 @@ export interface MonsterDef {
   hp: number;
   hpDice: string;
   speedFt: number;
+  /** Other ways it moves, in words: "climb 30 ft, fly 60 ft". Not yet played on the map. */
+  speedNote?: string;
+  /** Darkvision, blindsight and the like, in words: "darkvision 60 ft". */
+  senses?: string;
+  /** How far it sees in the dark, played on lit maps. */
+  darkvisionFt?: number;
   abilities: Record<Ability, number>;
   profBonus: number;
   saveProfs: Ability[];
@@ -86,6 +92,7 @@ export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; 
     conditionImmune: [...def.conditionImmune],
     spellcasting: spellcastingOf(def),
     ...(def.packTactics ? { traits: { packTactics: true } } : {}),
+    ...(def.darkvisionFt ? { darkvisionFt: def.darkvisionFt } : {}),
   };
 }
 

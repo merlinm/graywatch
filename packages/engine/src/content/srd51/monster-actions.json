@@ -9,10 +9,764 @@
     "concentration": false,
     "durationRounds": null,
     "classes": [],
-    "target": { "kind": "cone", "lengthFt": 15 },
-    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "7d6", "type": "fire" }] }],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "7d6",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
     "dc": 13,
     "recharge": 5,
     "summary": "15 ft cone: Dexterity save DC 13, 7d6 fire, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:winter-wolf-cold-breath",
+    "name": "Cold Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "4d8",
+            "type": "cold"
+          }
+        ]
+      }
+    ],
+    "dc": 12,
+    "recharge": 5,
+    "summary": "15 ft cone: Dexterity save DC 12, 4d8 cold, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:quasit-scare",
+    "name": "Scare",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": 20,
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "creatures",
+      "count": 1
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "wis",
+        "half": false,
+        "effect": {
+          "conditions": ["frightened"],
+          "repeatSave": true
+        }
+      }
+    ],
+    "dc": 10,
+    "perDay": 1,
+    "summary": "One creature within 20 ft: Wisdom save DC 10 or frightened for 1 minute, repeating the save each turn. Once per day."
+  },
+  {
+    "id": "srd51:action:hell-hound-fire-breath",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "6d6",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 12,
+    "recharge": 5,
+    "summary": "15 ft cone: Dexterity save DC 12, 6d6 fire, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:gibbering-mouther-blinding-spittle",
+    "name": "Blinding Spittle",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": 15,
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "sphere",
+      "radiusFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": false,
+        "effect": {
+          "conditions": ["blinded"]
+        }
+      }
+    ],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "5 ft radius around a point within 15 ft: Dexterity save DC 13 or blinded until the end of the mouther's next turn. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:dust-mephit-blinding-breath",
+    "name": "Blinding Breath",
+    "level": 0,
+    "school": "conjuration",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": false,
+        "effect": {
+          "conditions": ["blinded"],
+          "repeatSave": true
+        }
+      }
+    ],
+    "dc": 10,
+    "recharge": 6,
+    "summary": "15 ft cone: Dexterity save DC 10 or blinded for 1 minute, repeating the save each turn. Recharge 6."
+  },
+  {
+    "id": "srd51:action:ice-mephit-frost-breath",
+    "name": "Frost Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "2d4",
+            "type": "cold"
+          }
+        ]
+      }
+    ],
+    "dc": 10,
+    "recharge": 6,
+    "summary": "15 ft cone: Dexterity save DC 10, 2d4 cold, half on a success. Recharge 6."
+  },
+  {
+    "id": "srd51:action:magma-mephit-fire-breath",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "2d6",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 11,
+    "recharge": 6,
+    "summary": "15 ft cone: Dexterity save DC 11, 2d6 fire, half on a success. Recharge 6."
+  },
+  {
+    "id": "srd51:action:steam-mephit-steam-breath",
+    "name": "Steam Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "1d8",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 10,
+    "recharge": 6,
+    "summary": "15 ft cone: Dexterity save DC 10, 1d8 fire, half on a success. Recharge 6."
+  },
+  {
+    "id": "srd51:action:chimera-fire-breath",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "7d8",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 15,
+    "recharge": 5,
+    "summary": "15 ft cone: Dexterity save DC 15, 7d8 fire, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:ankheg-acid-spray",
+    "name": "Acid Spray",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "line",
+      "lengthFt": 30,
+      "widthFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "3d6",
+            "type": "acid"
+          }
+        ]
+      }
+    ],
+    "dc": 13,
+    "recharge": 6,
+    "summary": "30 ft line, 5 ft wide: Dexterity save DC 13, 3d6 acid, half on a success. Recharge 6."
+  },
+  {
+    "id": "srd51:action:gorgon-petrifying-breath",
+    "name": "Petrifying Breath",
+    "level": 0,
+    "school": "transmutation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 30
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": false,
+        "effect": {
+          "conditions": ["restrained"],
+          "repeatSave": true
+        }
+      }
+    ],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "30 ft cone: Constitution save DC 13 or restrained as the body stiffens to stone; repeat the save to end it. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:white-dragon-wyrmling-cold-breath",
+    "name": "Cold Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": true,
+        "damage": [
+          {
+            "dice": "5d8",
+            "type": "cold"
+          }
+        ]
+      }
+    ],
+    "dc": 12,
+    "recharge": 5,
+    "summary": "15 ft cone: Constitution save DC 12, 5d8 cold, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:black-dragon-wyrmling-acid-breath",
+    "name": "Acid Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "line",
+      "lengthFt": 15,
+      "widthFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "5d8",
+            "type": "acid"
+          }
+        ]
+      }
+    ],
+    "dc": 11,
+    "recharge": 5,
+    "summary": "15 ft line, 5 ft wide: Dexterity save DC 11, 5d8 acid, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:green-dragon-wyrmling-poison-breath",
+    "name": "Poison Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": true,
+        "damage": [
+          {
+            "dice": "6d6",
+            "type": "poison"
+          }
+        ]
+      }
+    ],
+    "dc": 11,
+    "recharge": 5,
+    "summary": "15 ft cone: Constitution save DC 11, 6d6 poison, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:blue-dragon-wyrmling-lightning-breath",
+    "name": "Lightning Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "line",
+      "lengthFt": 30,
+      "widthFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "4d10",
+            "type": "lightning"
+          }
+        ]
+      }
+    ],
+    "dc": 12,
+    "recharge": 5,
+    "summary": "30 ft line, 5 ft wide: Dexterity save DC 12, 4d10 lightning, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:brass-dragon-wyrmling-fire-breath",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "line",
+      "lengthFt": 20,
+      "widthFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "4d6",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 11,
+    "recharge": 5,
+    "summary": "20 ft line, 5 ft wide: Dexterity save DC 11, 4d6 fire, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:bronze-dragon-wyrmling-lightning-breath",
+    "name": "Lightning Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "line",
+      "lengthFt": 40,
+      "widthFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "3d10",
+            "type": "lightning"
+          }
+        ]
+      }
+    ],
+    "dc": 12,
+    "recharge": 5,
+    "summary": "40 ft line, 5 ft wide: Dexterity save DC 12, 3d10 lightning, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:copper-dragon-wyrmling-acid-breath",
+    "name": "Acid Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "line",
+      "lengthFt": 20,
+      "widthFt": 5
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "4d8",
+            "type": "acid"
+          }
+        ]
+      }
+    ],
+    "dc": 11,
+    "recharge": 5,
+    "summary": "20 ft line, 5 ft wide: Dexterity save DC 11, 4d8 acid, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:silver-dragon-wyrmling-cold-breath",
+    "name": "Cold Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": true,
+        "damage": [
+          {
+            "dice": "4d8",
+            "type": "cold"
+          }
+        ]
+      }
+    ],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "15 ft cone: Constitution save DC 13, 4d8 cold, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:silver-dragon-wyrmling-paralyzing-breath",
+    "name": "Paralyzing Breath",
+    "level": 0,
+    "school": "enchantment",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": false,
+        "effect": {
+          "conditions": ["paralyzed"],
+          "repeatSave": true
+        }
+      }
+    ],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "15 ft cone: Constitution save DC 13 or paralyzed for up to a minute, repeating the save each turn. Recharge 5–6 (shared with Cold Breath)."
+  },
+  {
+    "id": "srd51:action:gold-dragon-wyrmling-fire-breath",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 15
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "4d10",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 13,
+    "recharge": 5,
+    "summary": "15 ft cone: Dexterity save DC 13, 4d10 fire, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:young-white-dragon-cold-breath",
+    "name": "Cold Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 30
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": true,
+        "damage": [
+          {
+            "dice": "10d8",
+            "type": "cold"
+          }
+        ]
+      }
+    ],
+    "dc": 15,
+    "recharge": 5,
+    "summary": "30 ft cone: Constitution save DC 15, 10d8 cold, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:young-green-dragon-poison-breath",
+    "name": "Poison Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 30
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "con",
+        "half": true,
+        "damage": [
+          {
+            "dice": "12d6",
+            "type": "poison"
+          }
+        ]
+      }
+    ],
+    "dc": 14,
+    "recharge": 5,
+    "summary": "30 ft cone: Constitution save DC 14, 12d6 poison, half on a success. Recharge 5–6."
+  },
+  {
+    "id": "srd51:action:young-red-dragon-fire-breath",
+    "name": "Fire Breath",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "action",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": null,
+    "classes": [],
+    "target": {
+      "kind": "cone",
+      "lengthFt": 30
+    },
+    "steps": [
+      {
+        "op": "save",
+        "ability": "dex",
+        "half": true,
+        "damage": [
+          {
+            "dice": "16d6",
+            "type": "fire"
+          }
+        ]
+      }
+    ],
+    "dc": 17,
+    "recharge": 5,
+    "summary": "30 ft cone: Dexterity save DC 17, 16d6 fire, half on a success. Recharge 5–6."
   }
 ]
