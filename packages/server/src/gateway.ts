@@ -73,6 +73,7 @@ import {
   openingOf,
   rememberMap,
   deleteStoredMap,
+  scenePicture,
   saveStoredMap,
   setStoredMapPicture,
   storedMap,
@@ -187,15 +188,24 @@ async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'toke
   }
 }
 
-/* Pictures never change under their number, so they can be cached; private, as they are behind sign-in. */
-function sendImage(res: http.ServerResponse, img: Image | null) {
+/*
+ * Pictures never change under their number, so they can be cached; private, as they are behind sign-in.
+ * A map's own picture can be replaced under the same address (`changes`): the browser asks again each
+ * time, and gets "not modified" while it is the same.
+ */
+function sendImage(res: http.ServerResponse, img: Image | null, changes?: http.IncomingMessage) {
   if (!img) throw new HttpError(404, 'not_found', 'no such picture');
-  res.writeHead(200, {
-    'content-type': img.mime,
-    'cache-control': 'private, max-age=31536000, immutable',
+  const etag = `"${img.sha256}"`;
+  const headers = {
+    'cache-control': changes ? 'private, no-cache' : 'private, max-age=31536000, immutable',
     'x-content-type-options': 'nosniff',
-    etag: `"${img.sha256}"`,
-  });
+    etag,
+  };
+  if (changes && changes.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  res.writeHead(200, { 'content-type': img.mime, ...headers });
   res.end(img.bytes);
 }
 
@@ -362,7 +372,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (!m) throw new HttpError(404, 'not_found', 'no such map');
         return send(res, 200, m);
       }
-      if (method === 'GET' && path[3] === 'picture' && path.length === 4) return sendImage(res, await storedMapPicture(pool, accountId, owner, mapId));
+      if (method === 'GET' && path[3] === 'picture' && path.length === 4) return sendImage(res, await storedMapPicture(pool, accountId, owner, mapId), req);
       if (method === 'GET' && path[3] === 'file' && path.length === 4) {
         const file = await storedMapFile(pool, accountId, owner, mapId);
         if (!file) throw new HttpError(404, 'not_found', 'no such map');
@@ -464,8 +474,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         const campaignId = posInt(target.campaignId, 'campaignId');
         /* A map in the library (the GM's own, or shared): its terrain as it stands, and the picture, heights, light and lights it starts with. */
         if (i.map !== undefined && (await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM opens scenes');
-        const stored =
-          i.map === undefined ? undefined : await openingOf(pool, accountId, campaignId, posInt(i.map?.accountId, 'map owner'), posInt(i.map?.mapId, 'map'));
+        const stored = i.map === undefined ? undefined : await openingOf(pool, accountId, posInt(i.map?.accountId, 'map owner'), posInt(i.map?.mapId, 'map'));
         if (stored === null) throw new HttpError(400, 'invalid', 'no such map in the library');
         if (!name && !lib && !file?.name && !stored) throw new HttpError(400, 'invalid', 'a map needs a name');
         const ft = (v: unknown, what: string) => {
@@ -567,6 +576,11 @@ export function createGateway(opts: GatewayOptions): Gateway {
         /* GET .../assets: the list, for the token library page. */
         if (method === 'GET' && path.length === 3) return send(res, 200, { pictures: await campaignAssets(pool, campaignId) });
       }
+      /* The picture of a library map a scene here is on (scene art m<account>.<map>): any member sees it. */
+      if (method === 'GET' && path.length === 5 && path[2] === 'map-pictures') {
+        await requireMember(accountId, campaignId);
+        return sendImage(res, await scenePicture(pool, campaignId, posInt(path[3], 'map owner'), posInt(path[4], 'map')), req);
+      }
       /* The campaign's own picture for a library monster (the GM's), or back to the built-in one with art null. */
       if (method === 'PUT' && path.length === 3 && path[2] === 'monster-art') {
         if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM sets pictures');
@@ -640,8 +654,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (!scene || !map) throw new HttpError(404, 'not_found', 'no such scene');
       const file: MapFile = mapFileOf(scene, map, ENGINE_VERSION);
       const bg = scene.background ?? null;
+      const shared = bg ? /^m(\d+)\.(\d+)$/.exec(bg) : null;
       if (bg?.startsWith('builtin/')) file.picture = { builtin: bg };
-      else if (bg && /^c\d+$/.test(bg)) {
+      else if (shared) {
+        const img = await scenePicture(pool, campaignId, Number(shared[1]), Number(shared[2]));
+        if (img) file.picture = { mime: img.mime, data: Buffer.from(img.bytes).toString('base64') };
+      } else if (bg && /^c\d+$/.test(bg)) {
         const img = await campaignAsset(pool, campaignId, Number(bg.slice(1)));
         if (img) file.picture = { mime: img.mime, data: Buffer.from(img.bytes).toString('base64') };
       }

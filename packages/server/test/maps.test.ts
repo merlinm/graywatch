@@ -28,8 +28,12 @@ afterAll(async () => {
 
 class Browser {
   cookie = '';
-  async raw(method: string, path: string, body?: Buffer | string, type = 'application/json') {
-    const res = await fetch(`http://${base}${path}`, { method, headers: { 'content-type': type, cookie: this.cookie }, body: body as BodyInit | undefined });
+  async raw(method: string, path: string, body?: Buffer | string, type = 'application/json', headers: Record<string, string> = {}) {
+    const res = await fetch(`http://${base}${path}`, {
+      method,
+      headers: { 'content-type': type, cookie: this.cookie, ...headers },
+      body: body as BodyInit | undefined,
+    });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0]!;
     return res;
@@ -234,8 +238,37 @@ describe('map intake and map files', () => {
     expect(v.scene.heights).toMatch(/^2{400}0{400}$/);
     expect(v.scene.light).toBe('dim');
     expect(v.scene.objects).toMatchObject([{ kind: 'light', name: 'Torch', pos: { x: 5, y: 5 } }]);
-    expect(v.scene.background).toMatch(/^c\d+$/);
-    expect((await alice.raw('GET', `/api/campaigns/${campaignId}/assets/${v.scene.background.slice(1)}`)).status).toBe(200);
+    /* Its picture is the map's own, not a copy: members of a campaign with a scene on it see it there. */
+    expect(v.scene.background).toBe(`m${cellar.accountId}.${cellar.mapId}`);
+    const picUrl = `/api/campaigns/${campaignId}/map-pictures/${cellar.accountId}/${cellar.mapId}`;
+    const shown = await alice.raw('GET', picUrl);
+    expect(shown.status).toBe(200);
+    const etag = shown.headers.get('etag')!;
+    expect(shown.headers.get('cache-control')).toContain('no-cache');
+    const again = await alice.raw('GET', picUrl, undefined, undefined, { 'if-none-match': etag });
+    expect(again.status).toBe(304);
+    const bob = new Browser();
+    await bob.signIn('Bob');
+    expect((await bob.call('GET', picUrl)).status).toBe(404);
+    expect((await alice.call('GET', `/api/campaigns/${campaignId}/map-pictures/${cellar.accountId}/1`)).status).toBe(404);
+
+    /* A second scene on the unchanged map shares its stored version; an edit makes a new one. */
+    const second = await alice.intent({ campaignId, newScene: true }, { type: 'scene.open', map: { accountId: cellar.accountId, mapId: cellar.mapId } });
+    const versions = async () =>
+      (await pool.query<{ v: number }>('SELECT map_version AS v FROM gw.scene WHERE campaign_id = $1 ORDER BY scene_id', [campaignId])).rows.map((r) => r.v);
+    const [v1, v2] = await versions();
+    expect(v2).toBe(v1);
+
+    /* The owner replaces the picture: every scene on the map shows the new one. */
+    const red = await sharp({ create: { width: 40, height: 20, channels: 3, background: '#a00' } })
+      .png()
+      .toBuffer();
+    const up = await gm.raw('POST', `${base}/picture`, red, 'image/png');
+    expect(up.status).toBe(200);
+    const after = await alice.raw('GET', picUrl, undefined, undefined, { 'if-none-match': etag });
+    expect(after.status).toBe(200);
+    expect(after.headers.get('etag')).not.toBe(etag);
+    expect(second.ok).toBe(true);
 
     /* Made private again, it is the owner's alone. */
     await gm.call('PUT', base, { name: 'Wine cellar', shared: false, file });

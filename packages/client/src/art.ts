@@ -7,6 +7,7 @@
  */
 export function artUrl(art: string, campaignId: number | null, characterId?: string | number): string {
   if (art.startsWith('builtin/')) return `/art/${art.slice(8)}`;
+  if (art.startsWith('m')) return `/api/campaigns/${campaignId}/map-pictures/${art.slice(1).replace('.', '/')}`;
   if (art.startsWith('p')) return `/api/characters/${characterId}/pictures/${art.slice(1)}`;
   return `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;
 }

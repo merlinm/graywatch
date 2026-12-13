@@ -731,7 +731,8 @@ function slotIn(c: Ctx, order: string[], id: string, total: number, bonus: numbe
 /** A picture reference: built-in art, or one of the campaign's images. */
 function artRef(art: unknown): string | null {
   if (art === undefined || art === null) return null;
-  if (typeof art !== 'string' || !/^(builtin\/[a-z0-9][\w.-]{0,80}|c[1-9]\d{0,9})$/.test(art)) fail('invalid', 'art is builtin/<file> or c<number>');
+  if (typeof art !== 'string' || !/^(builtin\/[a-z0-9][\w.-]{0,80}|c[1-9]\d{0,9}|m[1-9]\d{0,9}\.[1-9]\d{0,9})$/.test(art))
+    fail('invalid', 'art is builtin/<file>, c<number> or m<account>.<map>');
   return art as string;
 }
 

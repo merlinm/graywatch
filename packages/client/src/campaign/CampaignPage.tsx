@@ -86,36 +86,43 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       setStart({ kind: 'file', data, fileName: f.name });
       setName((String(data.name ?? '').trim() || f.name.replace(/(\.graywatch-map)?\.json$/i, '').replace(/[-_]+/g, ' ')).slice(0, 80));
     });
+  /*
+   * New material (a picture, a map file, a blank floor) becomes a map in the
+   * GM's library first, and the scene opens on it: the scene shows the
+   * map's picture rather than a copy of it.
+   */
+  const openOn = async (m: { accountId: number; mapId: number }, sceneName: string) => {
+    const r = await session.submit(
+      me.accountId,
+      { campaignId, newScene: true },
+      { type: 'scene.open', name: sceneName, map: { accountId: m.accountId, mapId: m.mapId } },
+    );
+    if (!r.ok) throw new Error(r.message);
+  };
   const add = () =>
     run(async () => {
-      let r;
-      if (start?.kind === 'library')
-        r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: start.map.id });
-      else if (start?.kind === 'stored')
-        r = await session.submit(
-          me.accountId,
-          { campaignId, newScene: true },
-          { type: 'scene.open', name: name.trim(), map: { accountId: start.map.accountId, mapId: start.map.mapId } },
-        );
+      if (start?.kind === 'library') {
+        const r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: start.map.id });
+        if (!r.ok) throw new Error(r.message);
+      } else if (start?.kind === 'stored') await openOn(start.map, name.trim());
       else if (start?.kind === 'file') {
         /* The picture goes up on its own (the request would be too big with it); a built-in one is named in the file. */
         const pic = start.data.picture;
-        let background: string | null = null;
-        if (pic && 'data' in pic) background = (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, fileOf(pic))).art;
+        const made = await api<StoredMapEntry>('POST', '/maps', {
+          name: name.trim(),
+          mapFile: { ...start.data, picture: pic && 'builtin' in pic ? pic : null },
+        });
+        if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, fileOf(pic));
         else if (start.picture) {
           /* A picture given with the file: cut to the file's grid, so the squares line up; with no grid, stretched over the map. */
           const [w, h] = await imageSize(start.picture);
-          background = (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map${gridCrop(start.data, w, h)}`, start.picture)).art;
+          await upload(`/maps/${made.accountId}/${made.mapId}/picture${gridCrop(start.data, w, h)}`, start.picture);
         }
-        const mapFile = { ...start.data, picture: pic && 'builtin' in pic ? pic : null };
-        r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), mapFile, background });
-      } else
-        r = await session.submit(
-          me.accountId,
-          { campaignId, newScene: true },
-          { type: 'scene.open', name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5, background: null },
-        );
-      if (!r.ok) throw new Error(r.message);
+        await openOn(made, name.trim());
+      } else {
+        const made = await api<StoredMapEntry>('POST', '/maps', { name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5 });
+        await openOn(made, name.trim());
+      }
       await done();
     });
   const changePicture = (s: Scene) =>
@@ -222,13 +229,9 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
             <MapIntake
               file={start.file}
               save={async (m) => {
-                const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map${m.crop}`, start.file);
-                const r = await session.submit(
-                  me.accountId,
-                  { campaignId, newScene: true },
-                  { type: 'scene.open', name: m.name, widthFt: m.widthFt, heightFt: m.heightFt, background: art },
-                );
-                if (!r.ok) throw new Error(r.message);
+                const made = await api<StoredMapEntry>('POST', '/maps', { name: m.name, widthFt: m.widthFt, heightFt: m.heightFt });
+                await upload(`/maps/${made.accountId}/${made.mapId}/picture${m.crop}`, start.file);
+                await openOn(made, m.name);
                 await done();
               }}
               onCancel={() => setStart(null)}

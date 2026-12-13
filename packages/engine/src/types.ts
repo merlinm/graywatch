@@ -620,7 +620,10 @@ export interface SceneState {
    * reaches open ground.
    */
   pathfinding?: boolean;
-  /** The picture under the map (`c<n>`, a campaign picture, or `builtin/<file>`), stretched over its whole extent. None: terrain only. */
+  /**
+   * The picture under the map, stretched over its whole extent: `c<n>` (a campaign picture), `m<account>.<map>` (the
+   * picture of the library map the scene was opened on, shared with every scene on it) or `builtin/<file>`. None: terrain only.
+   */
   background?: string | null;
   /**
    * Ground height by 1 ft cell, row-major like the terrain (see heightAt);

@@ -20,7 +20,7 @@ import {
   type SceneState,
 } from '@graywatch/engine';
 import type { Db } from './store';
-import { campaignAsset, putCampaignAsset, type Image } from './assets';
+import { campaignAsset, type Image } from './assets';
 
 /** A map in the library as the map page and "Add a map" see it. */
 export interface LibraryEntry {
@@ -174,6 +174,12 @@ async function ownPicture(db: Db, accountId: number, mapId: number): Promise<Ima
 }
 
 /** A map's picture, for whoever may see the map. */
+/** A map's picture for a member of a campaign with a scene on it (scene art m<account>.<map>); null otherwise. */
+export async function scenePicture(db: Db, campaignId: number, owner: number, mapId: number): Promise<Image | null> {
+  const r = await db.query<{ ok: boolean }>('SELECT gw.campaign_uses_map($1, $2, $3) AS ok', [campaignId, owner, mapId]);
+  return r.rows[0]!.ok ? ownPicture(db, owner, mapId) : null;
+}
+
 export async function storedMapPicture(db: Db, accountId: number, owner: number, mapId: number): Promise<Image | null> {
   const r = await mapRow(db, accountId, owner, mapId);
   return r?.background_asset === 'own' ? ownPicture(db, r.account_id, r.map_id) : null;
@@ -305,16 +311,14 @@ export async function deleteStoredMap(db: Db, accountId: number, mapId: number):
  * name, its picture copied into the campaign, and the intents that put
  * its heights, light and lights on the scene. Null: no such map to see.
  */
-export async function openingOf(db: Db, accountId: number, campaignId: number, owner: number, mapId: number) {
+export async function openingOf(db: Db, accountId: number, owner: number, mapId: number) {
   const r = await mapRow(db, accountId, owner, mapId);
   if (!r) return null;
   let background: string | null = null;
   const pic = r.background_asset;
+  /* The map's own picture is shared by every scene on it, not copied: replacing it changes them all. */
   if (pic?.startsWith('builtin/')) background = pic;
-  else if (pic) {
-    const img = await ownPicture(db, r.account_id, r.map_id);
-    if (img) background = `c${await putCampaignAsset(db, campaignId, img, 'map')}`;
-  }
+  else if (pic && (await ownPicture(db, r.account_id, r.map_id))) background = `m${r.account_id}.${r.map_id}`;
   const { steps } = readMapFile(fileOf(r));
   return { fromMap: { accountId: r.account_id, mapId: r.map_id }, name: r.name, background, steps };
 }
