@@ -170,3 +170,13 @@ a moment, a crowned figure who does not move, and whose breath does not show in 
 - **Vesk** first appears at Ditchley's tithe barn (chapter 2) and reaches chapter 4 only if he escapes.
 - **Places:** Hag's Mere and its harpies (the Sallow singers); the Cleft; the keepers' cupboard on Tollow Knoll.
 - **Things:** Sorrel's brass kettle token (the inn's back door after hours); a key on the night wagon's ring that fits Granny's cages; a note to Granny in Sorrel's violet ink, signed "F.S.".
+
+## Added when The Gray Watch was rebalanced
+
+- **Cuddy Fell**, the old goatherd of the Hornstair named in Stone's log; now dead, his bothy on the ledge road.
+- **Sythe's crew**: snow pardin from the high crags who watch the road, built the false cairn and attack the party by night. Their thin black throwing knives match the one that killed Stone.
+- **Sythe's ration cut** has been feeding the Fang band in the gully (ogre haulers). The Fang keep a **troll in harness** to drag the wagons up the pass.
+- **Hal Penny**, the first rider, lies in the Old Cut's cistern with **Stone's first letter to the Warden** (GM read-aloud, not a handout).
+- **Watch lore:** the signal card (white all's well, red attack, green friends coming in, open the gate); the Hornstair cairns count 11 down to 1 at the gate, the slate by the Hut is cut with 12; *A Watch Song*'s chorus opens the Watch's locker and its last verse Stone's hearth; the High Light's four bronze mirrors (made by Aldis the Good) throw its light to the Fen, Hill, Dell and Ferry Lights; the adjutant's room is the gatehouse's east guardroom; the Hearthking miners hung a runaway gate in the Old Cut.
+- **Orvek's leash-rod** has four studs: moon, fang, crown (which seals every command) and a hidden broken ring.
+- The wagon tunnel is called **the Old Cut**. Its lamp-room holds a scrap of last autumn's orders signed *Garrow*: *"By the old road. Not through the gate."*

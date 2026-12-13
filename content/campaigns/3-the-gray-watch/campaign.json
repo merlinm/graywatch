@@ -16,6 +16,15 @@
             { "monster": "original:monster:lupren-raider", "x": 92, "y": 138, "from": 6 },
             { "monster": "original:monster:lupren-howler", "x": 132, "y": 124, "from": 6 }
           ] },
+        { "name": "Crag-hunters at the goatherd's bothy",
+          "monsters": [
+            { "monster": "original:monster:snow-pardin-crag-hunter", "x": 206, "y": 48 },
+            { "monster": "original:monster:pardin-prowler", "x": 176, "y": 40 },
+            { "monster": "original:monster:pardin-prowler", "x": 232, "y": 44 },
+            { "monster": "original:monster:pardin-night-raider", "x": 170, "y": 44, "from": 4 },
+            { "monster": "original:monster:pardin-night-raider", "x": 240, "y": 48, "from": 4 },
+            { "monster": "original:monster:snow-pardin-crag-hunter", "x": 226, "y": 56, "from": 6 }
+          ] },
         { "name": "Winter wolves on the switchbacks",
           "monsters": [
             { "monster": "winter-wolf", "x": 320, "y": 45 },
@@ -39,6 +48,16 @@
       ] },
     { "name": "The Gray Watch", "library": "gray-watch",
       "encounters": [
+        { "name": "Knives in the night",
+          "monsters": [
+            { "monster": "original:monster:pardin-night-raider", "x": 100, "y": 134 },
+            { "monster": "original:monster:pardin-night-raider", "x": 78, "y": 162 },
+            { "monster": "original:monster:pardin-prowler", "x": 100, "y": 160 },
+            { "monster": "original:monster:pardin-prowler", "x": 80, "y": 132 },
+            { "monster": "original:monster:snow-pardin-crag-hunter", "x": 122, "y": 150, "from": 4 },
+            { "monster": "original:monster:pardin-night-raider", "x": 78, "y": 142, "from": 6 },
+            { "monster": "original:monster:pardin-prowler", "x": 100, "y": 142, "from": 6 }
+          ] },
         { "name": "Through the postern",
           "monsters": [
             { "monster": "original:monster:lupren-raider", "x": 222, "y": 177 },
@@ -50,12 +69,35 @@
             { "monster": "original:monster:lupren-raider", "x": 247, "y": 183, "from": 6 },
             { "monster": "original:monster:lupren-reaver", "x": 257, "y": 183, "from": 6 }
           ] },
-        { "name": "The last of the Hollow (optional)",
+        { "name": "The gatehouse",
           "monsters": [
-            { "monster": "original:monster:lesser-hollow", "x": 202, "y": 112 },
+            { "monster": "original:monster:lupren-reaver", "x": 160, "y": 90 },
+            { "monster": "original:monster:lupren-raider", "x": 142, "y": 90 },
+            { "monster": "original:monster:lupren-raider", "x": 173, "y": 102 },
+            { "monster": "original:monster:lupren-raider", "x": 145, "y": 106, "from": 4 },
+            { "monster": "original:monster:lupren-howler", "x": 160, "y": 104, "from": 4 },
+            { "monster": "original:monster:lupren-reaver", "x": 156, "y": 98, "from": 6 }
+          ] },
+        { "name": "Holding the north wall",
+          "monsters": [
+            { "monster": "original:monster:lupren-reaver", "x": 200, "y": 99 },
+            { "monster": "original:monster:lupren-raider", "x": 100, "y": 99 },
+            { "monster": "original:monster:lupren-raider", "x": 115, "y": 99 },
+            { "monster": "original:monster:lupren-raider", "x": 215, "y": 99 },
+            { "monster": "original:monster:lupren-raider", "x": 232, "y": 99, "from": 4 },
+            { "monster": "original:monster:lupren-howler", "x": 245, "y": 99, "from": 4 },
+            { "monster": "original:monster:lupren-reaver", "x": 90, "y": 99, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 75, "y": 99, "from": 6 }
+          ] },
+        { "name": "The last of the Hollow",
+          "monsters": [
+            { "monster": "original:monster:greater-hollow", "x": 250, "y": 96 },
+            { "monster": "original:monster:lesser-hollow", "x": 240, "y": 99 },
             { "monster": "original:monster:lesser-hollow", "x": 208, "y": 118 },
-            { "monster": "original:monster:lesser-hollow", "x": 214, "y": 112 },
-            { "monster": "original:monster:lesser-hollow", "x": 197, "y": 121 }
+            { "monster": "original:monster:lesser-hollow", "x": 197, "y": 121 },
+            { "monster": "original:monster:lesser-hollow", "x": 214, "y": 112, "from": 4 },
+            { "monster": "original:monster:lesser-hollow", "x": 225, "y": 99, "from": 4 },
+            { "monster": "original:monster:greater-hollow", "x": 205, "y": 99, "from": 6 }
           ] }
       ] },
     { "name": "The Watch's great hall", "library": "great-hall",
@@ -67,8 +109,43 @@
             { "monster": "original:monster:pardin-night-raider", "x": 48, "y": 12, "from": 6 }
           ] }
       ] },
-    { "name": "The wagon tunnel", "library": "wagon-tunnel",
+    { "name": "The Watch's undercroft", "library": "dungeon-cells",
       "encounters": [
+        { "name": "Thieves in the ice cellar",
+          "monsters": [
+            { "monster": "ogre", "x": 18, "y": 124 },
+            { "monster": "original:monster:lupren-raider", "x": 28, "y": 128 },
+            { "monster": "original:monster:lupren-raider", "x": 12, "y": 132 },
+            { "monster": "worg", "x": 72, "y": 96 },
+            { "monster": "worg", "x": 90, "y": 122, "from": 4 },
+            { "monster": "original:monster:lupren-howler", "x": 14, "y": 126, "from": 4 },
+            { "monster": "ogre", "x": 30, "y": 118, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 26, "y": 68, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Old Cut", "library": "wagon-tunnel",
+      "encounters": [
+        { "name": "The picket at the byre",
+          "monsters": [
+            { "monster": "original:monster:lupren-howler", "x": 54, "y": 118 },
+            { "monster": "original:monster:lupren-raider", "x": 30, "y": 120 },
+            { "monster": "original:monster:lupren-raider", "x": 36, "y": 100 },
+            { "monster": "worg", "x": 28, "y": 134 },
+            { "monster": "worg", "x": 40, "y": 140 },
+            { "monster": "original:monster:lupren-raider", "x": 24, "y": 108, "from": 4 },
+            { "monster": "ogre", "x": 66, "y": 122, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 14, "y": 100, "from": 6 },
+            { "monster": "worg", "x": 30, "y": 150, "from": 6 },
+            { "monster": "ogre", "x": 14, "y": 80, "from": 6 }
+          ] },
+        { "name": "The black water",
+          "monsters": [
+            { "monster": "black-pudding", "x": 215, "y": 157 },
+            { "monster": "gray-ooze", "x": 192, "y": 174 },
+            { "monster": "gray-ooze", "x": 237, "y": 176, "from": 4 },
+            { "monster": "gray-ooze", "x": 222, "y": 152, "from": 6 },
+            { "monster": "gray-ooze", "x": 200, "y": 156, "from": 6 }
+          ] },
         { "name": "The tithe wagon",
           "monsters": [
             { "monster": "original:monster:cervan-antlered-knight", "name": "Collector Sabeth Vorne", "x": 244, "y": 106 },
@@ -83,10 +160,55 @@
             { "monster": "original:monster:lupren-howler", "x": 210, "y": 118, "from": 6 },
             { "monster": "original:monster:lesser-hollow", "x": 118, "y": 100, "from": 6 },
             { "monster": "original:monster:lesser-hollow", "x": 124, "y": 98, "from": 6 }
+          ] },
+        { "name": "The rearguard",
+          "monsters": [
+            { "monster": "original:monster:lesser-hollow", "x": 88, "y": 102 },
+            { "monster": "original:monster:lesser-hollow", "x": 96, "y": 101 },
+            { "monster": "original:monster:lesser-hollow", "x": 104, "y": 101 },
+            { "monster": "original:monster:lupren-raider", "x": 112, "y": 98 },
+            { "monster": "original:monster:lupren-raider", "x": 100, "y": 108 },
+            { "monster": "worg", "x": 150, "y": 100 },
+            { "monster": "original:monster:lesser-hollow", "x": 92, "y": 108, "from": 4 },
+            { "monster": "worg", "x": 165, "y": 106, "from": 4 },
+            { "monster": "original:monster:lesser-hollow", "x": 84, "y": 106, "from": 6 },
+            { "monster": "original:monster:lesser-hollow", "x": 108, "y": 104, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 91, "y": 101, "from": 6 }
+          ] },
+        { "name": "The sledge at the upper mouth",
+          "monsters": [
+            { "monster": "troll", "x": 378, "y": 108 },
+            { "monster": "worg", "x": 388, "y": 96 },
+            { "monster": "original:monster:lupren-raider", "x": 386, "y": 124, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 372, "y": 98, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 392, "y": 132, "from": 6 },
+            { "monster": "worg", "x": 394, "y": 104, "from": 6 },
+            { "monster": "original:monster:lupren-howler", "x": 390, "y": 140, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Hornstair glacier", "library": "mountain-pass",
+      "encounters": [
+        { "name": "The hungry snows",
+          "monsters": [
+            { "monster": "saber-toothed-tiger", "x": 260, "y": 130 },
+            { "monster": "saber-toothed-tiger", "x": 285, "y": 120 },
+            { "monster": "saber-toothed-tiger", "x": 336, "y": 126 },
+            { "monster": "polar-bear", "x": 288, "y": 152, "from": 4 },
+            { "monster": "saber-toothed-tiger", "x": 240, "y": 118, "from": 6 },
+            { "monster": "polar-bear", "x": 278, "y": 150, "from": 6 }
           ] }
       ] },
     { "name": "The wyrm's nest", "library": "ice-wyrm-nest",
       "encounters": [
+        { "name": "The keeper's dogs",
+          "monsters": [
+            { "monster": "winter-wolf", "x": 60, "y": 266 },
+            { "monster": "original:monster:lupren-raider", "x": 44, "y": 264 },
+            { "monster": "original:monster:lupren-raider", "x": 76, "y": 268 },
+            { "monster": "winter-wolf", "x": 92, "y": 266, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 30, "y": 268, "from": 6 },
+            { "monster": "original:monster:lupren-howler", "x": 20, "y": 264, "from": 6 }
+          ] },
         { "name": "Skelvarre and her keeper",
           "monsters": [
             { "monster": "original:monster:collared-wyrm", "name": "Skelvarre", "x": 150, "y": 170 },

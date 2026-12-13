@@ -118,13 +118,23 @@ have; Vorne saying, sincerely, that she only does what she is told.
 
 ## Chapters
 
-1. **The Road Up**: the climb, the cold, the frozen relief column, lupren and winter wolves, a night at the Halfway Hut with Pip and small
-   grey figures at the edge of the firelight. Reveal *A Watch Song*.
-2. **The Silent Fortress**: the sealed notes, the body in the ice cellar, the strongbox, Sythe unmasked, the garrison's choice. Reveal *The
-   Commander's Last Log* and *The Warden's Standing Order*. Level 6.
-3. **The Wagon Road**: the Old Cut at the dark of the moon, Vorne, the Hollow, the children who can be saved and those who cannot. Reveal
-   *The Order Signed V.* and *The Lineage Fragment*.
-4. **The White Wyrm**: Skelvarre killed or freed; the High Light lit; the glimpse up the pass. Level 7.
+1. **The Road Up**: the climb, the cold, the frozen relief column, the Halfway Hut with Pip and small grey figures at the edge of the
+   firelight, a false cairn and Sythe's road-watchers at the goatherd's bothy, winter wolves on the switchbacks. Reveal *A Watch Song*.
+2. **The Silent Fortress**: the sealed notes, knives in the night, thieves in the ice cellar, the body under the ice, the commander's
+   hearth and the adjutant's grille, Sythe unmasked, the garrison's choice, and the green flare that brings the Fang in through the postern
+   and over the gatehouse. Reveal *The Commander's Last Log* and *The Warden's Standing Order*. Level 6.
+3. **The Wagon Road**: the Old Cut at the dark of the moon: the picket at the byre, the black water, the runaway gate, Vorne and the
+   Hollow, a running fight to the cellar arch, the Fang's troll at the upper mouth. Reveal *The Order Signed V.* and *The Lineage Fragment*.
+4. **The White Wyrm**: holding the north wall, the climb and its starving beasts, the keeper's hide, Skelvarre killed or freed, the mirrors
+   of the High Light and the last of the Hollow; the glimpse up the pass. Level 7.
+
+## The shape of the table
+
+The campaign runs six to eight sessions of about four hours. Each session should hold about three fights, one puzzle, one or two places to
+search, and short talk: about **sixty per cent fighting, a fifth exploring, a tenth puzzles and a tenth talk**. The chapter guides are built
+that way: nineteen prepared fights (each on a scene in the campaign's maps), seven puzzles with a fallback check so the game never stalls,
+and keyed places to search in every chapter. Keep read-aloud short and conversations to the facts listed; the clues the players need are in
+the things they find.
 
 ## The Hollow in force
 

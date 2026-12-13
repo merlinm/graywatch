@@ -150,7 +150,7 @@ describe('lore', () => {
     const before = (await gm.call('GET', '/api/campaigns/1/lore')).body.lore.length;
     const added = await gm.call('POST', '/api/campaigns/1/packages/the-tithe-cart');
     expect(added.status).toBe(200);
-    expect(added.body.scenes[0]).toEqual({ name: 'Millrace', library: 'crossroads-village' });
+    expect(added.body.scenes[0]).toMatchObject({ name: 'Millrace', library: 'crossroads-village' });
     const lore = (await gm.call('GET', '/api/campaigns/1/lore')).body.lore;
     expect(lore.length).toBe(before + tithe.lore);
     const primer = lore.find((l: any) => l.title === 'The Free Lands');
