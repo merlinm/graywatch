@@ -762,23 +762,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                       }}
                     />
                     {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
-                    <div className="row-actions">
-                      <button
-                        className="primary"
-                        disabled={busy || !preview?.complete || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= cls.hitDie))}
-                        onClick={() =>
-                          run({ type: 'character.levelUp', choices: levelChoices, hp: hpIntent }, () => {
-                            setLevelling(false);
-                            setLevelChoices({});
-                          })
-                        }
-                      >
-                        Become level {next}
-                      </button>
-                      <button className="link" onClick={() => (setLevelling(false), setLevelChoices({}))}>
-                        cancel
-                      </button>
-                    </div>
                   </div>
                 )}
               </>
@@ -870,6 +853,24 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
               </>
             )}
           </section>
+          {/* Always in sight below the level's choices, however long they run. */}
+          {tab === 'level' && levelling && cls && (
+            <div className="pane-foot levelup-foot">
+              <button onClick={() => (setLevelling(false), setLevelChoices({}))}>Cancel</button>
+              <button
+                className="primary"
+                disabled={busy || !preview?.complete || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= cls.hitDie))}
+                onClick={() =>
+                  run({ type: 'character.levelUp', choices: levelChoices, hp: hpIntent }, () => {
+                    setLevelling(false);
+                    setLevelChoices({});
+                  })
+                }
+              >
+                Become level {next}
+              </button>
+            </div>
+          )}
         </div>
         <aside className="editor-sheet">
           {preview ? <SheetPreview sheet={preview.sheet} caption={`Preview at level ${next}`} /> : <SheetPreview sheet={edited ? editPreview.sheet : sheet} />}
