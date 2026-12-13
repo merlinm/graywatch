@@ -29,6 +29,22 @@ describe('dice roller and chat', () => {
     expect(t.refuse({ type: 'roll', check: { creatureId: 'ana', kind: 'save', key: 'luck' } }, ana)).toBe('invalid');
   });
 
+  it('rolls a tool check with the ability asked: proficiency, doubled by expertise, only with tools one knows', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    const sheet = t.w.characters.ana!.sheet!;
+    Object.assign(sheet, { tools: ['dice-set', 'thieves-tools'], toolExpertise: ['thieves-tools'] });
+    const wis = sheet.mods.wis;
+    const dice = ev(t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'tool', key: 'dice-set/wis' } }, [10], ana), 'dice.rolled');
+    expect(dice).toMatchObject({ total: 10 + wis + sheet.profBonus, label: 'Dice set (WIS)' });
+    const locks = ev(t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'tool', key: 'thieves-tools/dex' } }, [10], ana), 'dice.rolled');
+    expect(locks.total).toBe(10 + sheet.mods.dex + 2 * sheet.profBonus);
+    const lute = ev(t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'tool', key: 'lute/cha' } }, [10], ana), 'dice.rolled');
+    expect(lute.total).toBe(10 + sheet.mods.cha);
+    expect(t.refuse({ type: 'roll', check: { creatureId: 'ana', kind: 'tool', key: 'banjo/cha' } }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'roll', check: { creatureId: 'ana', kind: 'tool', key: 'lute' } }, ana)).toBe('invalid');
+  });
+
   it('keeps GM rolls secret until revealed', () => {
     const t = new Table();
     t.monster(monsterInit(monster('goblin')!, { id: 'g1' }), 5, 1);

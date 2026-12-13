@@ -339,6 +339,7 @@ and a list of steps built from a few primitives:
 | 0 HP | monsters die; characters fall unconscious and prone, roll death saves at turn start (natural 1 = two failures, natural 20 = up with 1 HP), take failures from damage (crit = two), stabilise at three successes, die at three failures or from massive damage |
 | Saves | on-hit saving throw riders (wolf's bite knocks prone); auto-fail Str/Dex saves when paralyzed etc.; condition immunities |
 | Spells | Fire Bolt, Sacred Flame, Magic Missile, Cure Wounds, Bless, Burning Hands, Sleep, Hold Person, Fireball; slots, upcasting, cantrip scaling; concentration; durations; repeat saves; areas with walls |
+| Checks | ability checks, saves and skills; tool checks (`kind: 'tool'`, key `<tool>/<ability>`): the GM names the ability, proficiency adds the bonus (doubled with expertise). `toolUse` gives each tool its usual ability and a line on what it is for, shown on the sheet and in the builder |
 | Opportunity attacks | provoked when leaving a hostile's reach (not when disengaged, not by surprised or incapacitated creatures, not with the reaction already used); resolved through the reaction window |
 
 ## Character creation

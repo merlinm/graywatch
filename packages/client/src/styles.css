@@ -839,6 +839,20 @@ button.row:disabled {
 .skills button:hover:not(:disabled) {
   background: #f3eee2;
 }
+.tool-checks {
+  columns: 1;
+  border-top: 1px solid #e4dccb;
+  padding-top: 4px;
+}
+.tool-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tool-check select {
+  font-size: 11px;
+  padding: 1px 2px;
+}
 .features {
   margin: 0;
   padding-left: 18px;

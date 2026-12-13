@@ -14,6 +14,8 @@ import {
   type Ability,
   type Attack,
   statusOf,
+  toolUse,
+  SRD_CONTENT,
   type CharacterState,
   type Creature,
   type CreatureRef,
@@ -91,7 +93,7 @@ export function Sheet({
   /* Post a spell's description to the log: for whoever controls the creature, or the GM. */
   const share = (s: { id: string }) => (canAct || gm ? () => void submit({ type: 'spell.share', creatureId: c.id, spellId: s.id }) : undefined);
   const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
-  const roll = (kind: 'ability' | 'save' | 'skill', key: string) => {
+  const roll = (kind: 'ability' | 'save' | 'skill' | 'tool', key: string) => {
     if (!canAct) return;
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
     setRollMode('normal');
@@ -403,6 +405,20 @@ export function Sheet({
               ))}
           </ul>
         )}
+        {sheet && sheet.tools.length > 0 && (
+          <ul className="skills tool-checks" aria-label="Tool checks">
+            {sheet.tools.map((id) => (
+              <ToolCheck
+                key={id}
+                id={id}
+                mods={sheet.mods}
+                prof={(sheet.toolExpertise?.includes(id) ? 2 : 1) * sheet.profBonus}
+                canAct={canAct}
+                onRoll={(ability) => roll('tool', `${id}/${ability}`)}
+              />
+            ))}
+          </ul>
+        )}
       </section>
 
       {sheet && sheet.features.length > 0 && (
@@ -427,5 +443,46 @@ export function Sheet({
         </section>
       )}
     </div>
+  );
+}
+
+/** A tool one is proficient with: its check, with the ability it usually takes; the GM may ask for another. */
+function ToolCheck({
+  id,
+  mods,
+  prof,
+  canAct,
+  onRoll,
+}: {
+  id: string;
+  mods: Record<Ability, number>;
+  prof: number;
+  canAct: boolean;
+  onRoll(ability: Ability): void;
+}) {
+  const tool = SRD_CONTENT.tools.find((t) => t.id === id);
+  const use = toolUse(id, tool?.group);
+  const [ability, setAbility] = useState<Ability>(use.ability);
+  const name = tool?.name ?? titleCase(id);
+  return (
+    <li className="tool-check">
+      <button disabled={!canAct} onClick={() => onRoll(ability)} className="prof" title={`${name}: ${use.use}`}>
+        <span>{name}</span>
+        <span>{fmt(mods[ability] + prof)}</span>
+      </button>
+      <select
+        aria-label={`${name}: which ability`}
+        title="The ability the GM asks for"
+        value={ability}
+        disabled={!canAct}
+        onChange={(e) => setAbility(e.currentTarget.value as Ability)}
+      >
+        {ABILITIES.map((a) => (
+          <option key={a} value={a}>
+            {a.toUpperCase()}
+          </option>
+        ))}
+      </select>
+    </li>
   );
 }

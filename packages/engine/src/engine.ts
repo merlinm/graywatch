@@ -223,7 +223,7 @@ const fail = (code: RuleError['code'], msg: string): never => {
 const sortIds = (ids: Iterable<string>) => [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** A check's bonus from the creature: a character's sheet where it has one, else its abilities. */
-function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill', key: string): { bonus: number; name: string } {
+function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 'tool', key: string): { bonus: number; name: string } {
   const sheet = who.kind === 'character' ? c.w.characters[who.id]?.sheet : null;
   const ability = (k: string) => ((ABILITIES as readonly string[]).includes(k) ? (k as Ability) : fail('invalid', `no ability "${String(k).slice(0, 20)}"`));
   if (kind === 'ability') {
@@ -240,7 +240,15 @@ function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill', k
     const bonus = sheet?.skills[key]?.bonus ?? abilityMod(who.abilities[def.ability]);
     return { bonus, name: `${def.name} check` };
   }
-  return fail('invalid', 'kind is ability, save or skill');
+  if (kind === 'tool') {
+    /* `<tool>/<ability>`: the GM says which ability fits; proficiency (doubled with expertise) adds the bonus. */
+    const [toolId = '', abilityKey = ''] = String(key).split('/');
+    const tool = SRD_CONTENT.tools.find((t) => t.id === toolId) ?? fail('invalid', `no tool "${toolId.slice(0, 30)}"`);
+    const a = ability(abilityKey);
+    const prof = sheet?.tools.includes(tool.id) ? (sheet.toolExpertise?.includes(tool.id) ? 2 : 1) * sheet.profBonus : 0;
+    return { bonus: (sheet?.mods[a] ?? abilityMod(who.abilities[a])) + prof, name: `${tool.name} (${a.toUpperCase()})` };
+  }
+  return fail('invalid', 'kind is ability, save, skill or tool');
 }
 
 function gmOnly(c: Ctx) {

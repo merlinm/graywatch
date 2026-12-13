@@ -13,6 +13,7 @@ export * from './character';
 export * from './charstream';
 export * from './sources';
 export * from './status';
+export * from './tools';
 export * from './tokenArt';
 export * from './mapfile';
 export * as mapEdit from './mapedit';

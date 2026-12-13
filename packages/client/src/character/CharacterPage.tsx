@@ -25,6 +25,7 @@ import {
   playable,
   spellEntry,
   SRD_CONTENT,
+  toolUse,
   type Ability,
   type BackgroundDef,
   type RaceDef,
@@ -63,6 +64,9 @@ const isEquipment = (id: string) => /(^|\/)equip-\d/.test(id);
  * starting-equipment option at every equipment choice (gear is changed later
  * from the sheet's inventory), and the background when there is only one.
  */
+/** Choices whose options may be tools: each shows what the tool is for. */
+const TOOL_KINDS = new Set(['tool', 'tool-or-language', 'expertise']);
+
 function withDefaults(b: CharacterBuild): CharacterBuild {
   const n = structuredClone(b);
   if (!n.background && BACKGROUNDS.length === 1) n.background = BACKGROUNDS[0]!.id;
@@ -1334,13 +1338,16 @@ function ChoiceList({
                 {c.options.map((o) => {
                   const on = picked.includes(o.id);
                   const already = have(c, o.id);
+                  const tool = TOOL_KINDS.has(c.kind) ? SRD_CONTENT.tools.find((t) => t.id === o.id) : undefined;
+                  const use = tool && toolUse(tool.id, tool.group);
+                  const note = o.note ?? use?.use;
                   return (
                     <button
                       key={o.id}
                       role={c.count === 1 ? 'radio' : 'checkbox'}
                       aria-checked={on}
                       className={`${on ? 'on' : ''} ${clash(o.id) ? 'clash' : ''}`}
-                      title={clash(o.id)?.message ?? (already ? 'You already have this' : (o.note ?? spellNote(c, o.id)))}
+                      title={clash(o.id)?.message ?? (already ? 'You already have this' : (note ?? spellNote(c, o.id)))}
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
                     >
@@ -1348,10 +1355,11 @@ function ChoiceList({
                         <i className="opt-seal" aria-hidden />
                         {o.label}
                         {c.kind === 'skill' && SKILL_ABILITY[o.id] && <span className="opt-ability">{SKILL_ABILITY[o.id]}</span>}
+                        {use && <span className="opt-ability">{use.ability.toUpperCase()}</span>}
                         {already && <span className="opt-have">have</span>}
                         {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
                       </span>
-                      {o.note && <small className="option-note">{o.note}</small>}
+                      {note && <small className="option-note">{note}</small>}
                     </button>
                   );
                 })}

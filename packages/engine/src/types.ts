@@ -878,7 +878,7 @@ export type SceneIntent =
       /** A free roll: `2d6+3`. Give this or `check`. */
       dice?: string;
       /** A check the server works out from the creature's sheet. */
-      check?: { creatureId: string; kind: 'ability' | 'save' | 'skill'; key: string };
+      check?: { creatureId: string; kind: 'ability' | 'save' | 'skill' | 'tool'; /** A tool's is `<tool>/<ability>`. */ key: string };
       /** Advantage or disadvantage on a check's d20. */
       mode?: RollMode;
       label?: string;
