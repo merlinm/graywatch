@@ -104,6 +104,8 @@ export interface BoardProps {
   /** Fog of war and light, a value per 1 ft cell (viewCells: 0 never seen, 1 remembered, 2 bright, 3 dim, 4 dark); tint: the GM's light shading, not the players' black. Null: neither. */
   fog?: { cells: Uint8Array; tint: boolean } | null;
   exactHp(c: Creature): boolean;
+  /** The GM's fog of war switch, beside the zoom buttons. Absent: none (players). */
+  fogToggle?: { on: boolean; onToggle(on: boolean): void };
   /** The game clock, in seconds: for the time a token's effects have left, in its tooltip. */
   clock?: number;
   canDrag(id: string): boolean;
@@ -1478,6 +1480,20 @@ export function Board(props: BoardProps) {
         </svg>
       </div>
       <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
+        {props.fogToggle && (
+          <button
+            className={`fog-toggle${props.fogToggle.on ? ' on' : ''}`}
+            aria-pressed={props.fogToggle.on}
+            title={
+              props.fogToggle.on
+                ? 'Fog of war is on: players see only what their party has seen. Click to lift it.'
+                : 'Fog of war is off: players see the whole map. Click to cover it.'
+            }
+            onClick={() => props.fogToggle!.onToggle(!props.fogToggle!.on)}
+          >
+            Fog {props.fogToggle.on ? 'on' : 'off'}
+          </button>
+        )}
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>
           +
         </button>

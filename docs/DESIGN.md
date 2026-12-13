@@ -269,6 +269,15 @@ and a list of steps built from a few primitives:
   badges; the character sheet shows what a character carries between
   scenes. A player's concentration also sits on the map, bottom left, to
   drop at once. Everyone sees every status of the creatures they can see.
+- **Fog of war** (`scene.fog`): a scene the server makes starts with fog on
+  (`fog.set` right after `scene.created`). Players see black where their
+  party has never looked, a dark wash over what it has seen before, and the
+  map as lit where it looks now (bright, or shaded dim and dark by the
+  scene's light). The party's sight reveals cells as its tokens move
+  (`fog.revealed`). The GM turns fog on or off with the Fog button beside the
+  zoom buttons, and from the map panel pauses revealing, covers it all again,
+  or looks as the players do. Without
+  fog, a dark scene is only shaded: the whole map shows.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it

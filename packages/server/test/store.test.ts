@@ -84,7 +84,7 @@ afterAll(() => pool.end());
  */
 async function duel() {
   const pc = await readyCharacter();
-  const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Crypt', map: MAP });
+  const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Crypt', map: MAP });
   for (const intent of [
     { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } },
     { type: 'token.place', monster: monsterInit(monster('goblin')!, { id: 'g', hp: 30 }), pos: { x: 17, y: 7 } },
@@ -148,7 +148,7 @@ describe('event store', () => {
 
   it("keeps a player's saving throw waiting across requests (campaign default: players roll)", async () => {
     const pc = await readyCharacter();
-    const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Tower', map: MAP });
+    const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Tower', map: MAP });
     for (const intent of [
       { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } },
       { type: 'token.place', monster: monsterInit(monster('mage')!, { id: 'mage' }), pos: { x: 42, y: 7 } },
@@ -184,7 +184,7 @@ describe('event store', () => {
   it('reaches a character on another scene through an effect, and keeps the campaign clock', async () => {
     const pc = await readyCharacter();
     const start = await clockOf();
-    const a = (await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Chapel', map: MAP })).sceneId;
+    const a = (await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Chapel', map: MAP })).sceneId;
     for (const intent of [
       { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } },
       { type: 'token.place', monster: monsterInit(monster('acolyte')!, { id: 'priest' }), pos: { x: 17, y: 7 } },
@@ -193,7 +193,7 @@ describe('event store', () => {
     ] as SceneIntent[])
       expect(await scene(a, gm, intent)).toMatchObject({ ok: true });
     /* Brannoc walks into another scene, still blessed by the priest back in the chapel. */
-    const b = (await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Road', map: MAP })).sceneId;
+    const b = (await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Road', map: MAP })).sceneId;
     expect(await scene(b, gm, { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } })).toMatchObject({ ok: true });
     expect((await character(pc))!.live!.effects.map((x) => x.name)).toEqual(['Bless']);
 
@@ -210,7 +210,7 @@ describe('event store', () => {
 
     /* The campaign clock is where the chapel got to; a new scene starts there. */
     expect(await clockOf()).toBe(start + 60);
-    const c = (await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Inn', map: MAP })).sceneId;
+    const c = (await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Inn', map: MAP })).sceneId;
     expect((await sceneState(c))!.clock).toBe(start + 60);
   });
 
@@ -254,8 +254,8 @@ describe('event store', () => {
     const { sceneId, pc } = await duel();
     /* Opening a scene is several steps under one number; a retry returns the same scene. */
     const open = gm.actor();
-    const first = await createScene(pool, { campaignId: campaign, ...open, name: 'Again', map: MAP });
-    expect(await createScene(pool, { campaignId: campaign, ...open, name: 'Again', map: MAP })).toEqual(first);
+    const first = await createScene(pool, { campaignId: campaign, ...open, fog: false, name: 'Again', map: MAP });
+    expect(await createScene(pool, { campaignId: campaign, ...open, fog: false, name: 'Again', map: MAP })).toEqual(first);
     const made = await createCharacter(pool, { ...alice.actor(), name: 'Once' });
     expect(await createCharacter(pool, { ...alice.actor(alice.last), name: 'Once' })).toEqual(made);
     /* A number already used on another stream is refused, not replayed. */
@@ -377,5 +377,14 @@ describe('scenes held in memory', () => {
     expect(s.version).toBe(8);
     expect((await worldAt(pool, campaign, sceneId)).scene).toEqual(s);
     expect(await verifyStream(pool, sceneKey(sceneId))).toEqual({ ok: true, events: 8 });
+  });
+});
+
+describe('fog of war', () => {
+  it('a new scene starts with fog on, unless asked not to', async () => {
+    const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Dark hall', map: MAP });
+    expect((await sceneState(sceneId))?.fog).toEqual({ on: true, paused: false, revealed: null });
+    const open = (await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Open field', map: MAP })).sceneId;
+    expect((await sceneState(open))?.fog ?? null).toBeNull();
   });
 });

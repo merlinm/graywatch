@@ -10,6 +10,14 @@ const W = 60;
 const at = (p: { x: number; y: number }) => p.y * W + p.x;
 const ana = player('ana');
 
+describe('fog from the start', () => {
+  it('a scene made with fog is black until the party first sees it', () => {
+    const t = new Table({ rows: ROOMS, fog: true });
+    expect(t.w.scene.fog).toEqual({ on: true, paused: false, revealed: null });
+    expect(new Table({ rows: ROOMS }).w.scene.fog ?? null).toBeNull();
+  });
+});
+
 describe('sight', () => {
   it('walls and shut doors stop it; an open door lets it through', () => {
     const t = new Table({ rows: ROOMS });

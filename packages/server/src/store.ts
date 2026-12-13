@@ -577,11 +577,12 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   const map = typeof mapId === 'string' ? await loadMap(c, mapId) : null;
   const world: World = { scene: state, characters: Object.fromEntries(chars.map((r) => [String(r.character_id), r.state])), map };
 
-  let create: { campaignId: string; settings: { reactionTimeoutSec: number | null; saveRolls: CampaignRules['saveRolls'] }; clock: number } | undefined;
+  let create:
+    { campaignId: string; settings: { reactionTimeoutSec: number | null; saveRolls: CampaignRules['saveRolls'] }; clock: number; fog: boolean } | undefined;
   if (input.intent?.type === 'scene.create') {
     const rules = (await campaignRules(c, input.campaignId)) ?? DEFAULT_RULES;
     const clock = (await c.query<{ clock: number }>('SELECT clock FROM gw.campaign WHERE campaign_id = $1', [input.campaignId])).rows[0]?.clock ?? 0;
-    create = { campaignId: String(input.campaignId), settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls }, clock };
+    create = { campaignId: String(input.campaignId), settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls }, clock, fog: true };
   }
 
   const result = decideScene(world, input.intent, {
@@ -734,6 +735,8 @@ export async function createScene(
     steps?: SceneIntent[];
     /** A map in the library, the GM's own or one shared with them: the scene opens on its terrain as it stands. */
     fromMap?: { accountId: number; mapId: number };
+    /** Start with fog of war (default: on). */
+    fog?: boolean;
   },
 ): Promise<{ campaignId: number; sceneId: number; map: MapRef }> {
   return tx(pool, async (c) => {
@@ -788,7 +791,7 @@ export async function createScene(
     const sceneName =
       n.scene_name ??
       (await c.query<{ name: string }>('SELECT name FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2', [input.campaignId, n.scene_id])).rows[0]!.name;
-    await run({ type: 'scene.create', name: sceneName, mapId: versionId });
+    await run({ type: 'scene.create', name: sceneName, mapId: versionId, ...(input.fog === false ? { fog: false } : {}) });
     if (input.background) await run({ type: 'scene.background', art: input.background });
     for (const intent of input.steps ?? []) await run(intent);
     for (const p of n.placements) {

@@ -7630,3 +7630,12 @@ button.link.danger-link {
   margin: 0 2px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
+/* The GM's fog switch, beside the zoom buttons: lit while the fog is on. */
+.zoom-controls button.fog-toggle {
+  padding: 0 10px;
+}
+.zoom-controls button.fog-toggle.on {
+  background: linear-gradient(#3a3550, #1f1b2e);
+  color: #efe6ff;
+  border-color: #8f86b8;
+}

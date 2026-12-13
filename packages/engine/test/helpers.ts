@@ -150,11 +150,11 @@ export class Table {
   now = 1_000_000;
 
   /** `rows` is laid out in 5 ft squares (each character becomes 5 × 5 one-foot cells). */
-  constructor(opts: { rows?: string[]; campaignId?: string | null; settings?: Partial<SceneSettings> } = {}) {
+  constructor(opts: { rows?: string[]; campaignId?: string | null; settings?: Partial<SceneSettings>; fog?: boolean } = {}) {
     const map = mapFromRows(opts.rows ?? ROOM, { scale: 5, id: 'map-1' });
     this.w = { scene: emptyScene('sc-1'), characters: {}, map };
     this.do({ type: 'scene.create', name: 'Test', mapId: map.id }, [], GM, {
-      create: { campaignId: opts.campaignId ?? null, ...(opts.settings ? { settings: opts.settings } : {}) },
+      create: { campaignId: opts.campaignId ?? null, ...(opts.settings ? { settings: opts.settings } : {}), ...(opts.fog ? { fog: true } : {}) },
     });
   }
 

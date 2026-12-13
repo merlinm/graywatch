@@ -793,7 +793,7 @@ export interface GmSetFields {
 }
 
 export type SceneIntent =
-  | { type: 'scene.create'; name: string; mapId: string }
+  | { type: 'scene.create'; name: string; mapId: string; /** Start with fog of war: by default as the server says (on). */ fog?: boolean }
   | { type: 'scene.lock'; locked: boolean }
   | { type: 'scene.pathfinding'; on: boolean }
   | { type: 'scene.background'; art: string | null }

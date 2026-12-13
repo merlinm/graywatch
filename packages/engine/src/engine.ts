@@ -104,7 +104,12 @@ export interface SceneDecideContext {
   /** Epoch ms, for reaction deadlines. The server passes the clock; recorded in events, so replay never reads it. */
   now?: number;
   /** For scene.create: set by the server from the campaign, never by the client. */
-  create?: { campaignId: string | null; settings?: Partial<SceneSettings>; clock?: number };
+  create?: {
+    campaignId: string | null;
+    settings?: Partial<SceneSettings>;
+    clock?: number;
+    /** Start with fog of war on (the server's scenes do). */ fog?: boolean;
+  };
 }
 
 export type SceneDecideResult = { ok: true; events: Routed[]; world: World } | { ok: false; error: { code: RuleError['code']; message: string } };
@@ -1759,6 +1764,8 @@ const HANDLERS: Handlers = {
       settings,
       clock,
     });
+    /* Fog of war from the start, where asked: players see only what their party has seen until the GM lifts it. */
+    if (typeof i.fog === 'boolean' ? i.fog : c.create?.fog) scene(c, { type: 'fog.set', on: true });
   },
 
   'scene.lock'(c, i) {
