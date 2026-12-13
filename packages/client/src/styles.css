@@ -7147,3 +7147,310 @@ button.link.danger-link {
   border-color: #8e3a2d;
   background: #3a1410b0;
 }
+
+/* ================================================================== */
+/* The character builder's pick steps: tiles on the left, the write-up */
+/* on the right, each scrolling on its own; the sheet can be folded.   */
+/* ================================================================== */
+.editor.fitted .editor-grid {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.editor.fitted .editor-grid.sheet-shut {
+  grid-template-columns: minmax(0, 1fr) 34px;
+}
+.editor-section.tab-panel.pick-panel {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 12px;
+}
+.pick-step {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 16px;
+}
+.pick-main,
+.pick-side {
+  min-height: 0;
+  overflow: auto;
+  /* Room for a lifted tile's glow, inside the scroll box. */
+  padding: 4px 8px 8px 4px;
+}
+.pick-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.pick-head h3 {
+  margin: 0;
+}
+.pick-head .seg {
+  margin-left: auto;
+  border-color: var(--gilt-dark);
+  background: rgba(120, 80, 30, 0.1);
+}
+.pick-head .seg button {
+  padding: 3px 14px;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.pick-head .seg button + button {
+  border-left-color: var(--gilt-dark);
+}
+.pick-head .seg button.on,
+.pick-head .seg button.on:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--gilt-light), var(--gilt) 60%, #a8822f);
+  color: #2b1d12;
+  font-weight: 700;
+}
+.pick-main .tile-grid {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+.pick-main .tile-grid.small {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+.pick-main .tile {
+  padding: 10px 8px 9px;
+  gap: 3px;
+}
+.pick-main .tile-name {
+  font-size: 15px;
+}
+.pick-main .tile-note {
+  font-size: 11px;
+}
+.pick-side {
+  border-left: 1px solid rgba(120, 80, 30, 0.25);
+  padding-left: 14px;
+}
+.pick-side .class-callout {
+  margin: 0;
+}
+
+/* The sheet beside the steps: folds to a tab to give the steps more room. */
+.editor-sheet {
+  position: relative;
+}
+.sheet-toggle {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+}
+.sheet-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+  background: linear-gradient(90deg, #3b2817, #24170b);
+  color: #f2e4c0;
+  font-family: var(--serif);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.sheet-tab span {
+  writing-mode: vertical-rl;
+}
+.sheet-tab:hover:not(:disabled) {
+  background: linear-gradient(90deg, #5c3e26, #3a2516);
+  color: #fff4d6;
+}
+@media (max-width: 1100px) {
+  .pick-step {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .pick-side {
+    border-left: none;
+    border-top: 1px solid rgba(120, 80, 30, 0.25);
+    padding: 8px 4px 0;
+  }
+}
+@media (max-width: 900px) {
+  .editor-section.tab-panel.pick-panel {
+    overflow: visible;
+  }
+  .pick-step {
+    display: block;
+  }
+  .pick-main,
+  .pick-side {
+    overflow: visible;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* The Choices step: each choice a small card, its picks as seals.     */
+/* ------------------------------------------------------------------ */
+.choices .choice {
+  margin: 0 0 12px;
+  padding: 10px 14px 12px;
+  border: 1px solid rgba(139, 100, 40, 0.35);
+  border-left: 4px solid var(--gilt-dark);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255, 250, 235, 0.7), rgba(240, 226, 196, 0.45));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 5px rgba(60, 40, 15, 0.15);
+}
+.choices .choice.done {
+  border-left-color: #3d7a46;
+}
+.choices .choice-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.choice-title {
+  font-family: var(--serif);
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.choice-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.choice-pips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--gilt-dark);
+  background: rgba(255, 250, 235, 0.8);
+}
+.choice-pips i.on {
+  border-color: #8a6420;
+  background: radial-gradient(circle at 35% 35%, #fff1c2, var(--gilt) 55%, #8a6420);
+  box-shadow: 0 0 5px rgba(224, 180, 90, 0.8);
+}
+.choice-done {
+  font-size: 12px;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  color: #3d7a46;
+  font-weight: 700;
+}
+.choices .option-grid {
+  gap: 8px;
+}
+.choices .option-grid > button,
+.choices .option-grid > button:hover:not(:disabled) {
+  min-width: 0;
+  padding: 5px 13px 5px 10px;
+  border: 1px solid #b08d4a;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0, #efe0bd);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 14.5px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(60, 40, 15, 0.25);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+.choices .option-grid > button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--gilt);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 0 9px rgba(224, 180, 90, 0.75),
+    0 3px 5px rgba(60, 40, 15, 0.25);
+}
+.choices .option-grid > button.on,
+.choices .option-grid > button.on:hover:not(:disabled) {
+  border-color: var(--gilt-light);
+  background: radial-gradient(ellipse at 50% 20%, rgba(224, 180, 90, 0.35), transparent 70%), linear-gradient(170deg, #4a3119, #24170b 75%);
+  color: #f7e3a4;
+  text-shadow: 0 1px 1px #000;
+  box-shadow:
+    inset 0 0 0 1px rgba(241, 211, 138, 0.35),
+    0 0 10px rgba(224, 180, 90, 0.7),
+    0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.choices .option-grid > button:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+}
+.choices .option-grid > button.clash {
+  border-color: #b23a2a;
+  background: linear-gradient(180deg, #fbe6df, #f0c9bd);
+  color: #6e1d12;
+}
+.choices .option-grid > button small {
+  margin: 2px 0 0 18px;
+  max-width: 34em;
+  font-size: 11.5px;
+}
+.opt-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.opt-seal {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1.5px solid #9c7a3a;
+  background: transparent;
+}
+.on .opt-seal {
+  border-color: #fff1c2;
+  background: radial-gradient(circle, #fff1c2, var(--gilt));
+  box-shadow: 0 0 6px #f1d38a;
+}
+.opt-ability {
+  font-size: 10px;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  opacity: 0.65;
+}
+.opt-have {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(120, 80, 30, 0.18);
+  font-size: 10px;
+  font-variant: small-caps;
+}
+.choices .counter {
+  padding: 3px 4px 3px 12px;
+  border: 1px solid #b08d4a;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0, #efe0bd);
+  font-family: var(--serif);
+}
+.choices .counter button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+}
+.choices h4 {
+  margin: 14px 0 8px;
+  font-family: var(--serif);
+  font-variant: small-caps;
+  color: var(--ink-soft);
+}

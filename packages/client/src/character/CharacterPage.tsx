@@ -9,7 +9,7 @@
  * campaign, once the GM grants a level), and join or leave a campaign.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ABILITIES,
   classIntro,
@@ -27,6 +27,8 @@ import {
   SRD_CONTENT,
   type Ability,
   type BackgroundDef,
+  type RaceDef,
+  type SubraceDef,
   type CharacterBuild,
   type CharacterIntent,
   type CharacterSheet,
@@ -171,26 +173,51 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     else await reload();
   };
 
-  const choiceList = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c.id));
+  /* The subclass, when it comes at 1st level, is a step of its own; what hangs under it stays in Choices. */
+  const subclassChoice = derived.choices.find((c) => c.subclass);
+  const choiceList = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c.id) && !c.subclass);
   const groups = choiceGroups(choiceList, derived.pending);
-  const [tab, setTab] = useState('race');
+  const [tabWanted, setTab] = useState('race');
   const [subTab, setSubTab] = useState<string | null>(null);
   const sub = groups.find((g) => g.id === subTab) ?? groups[0];
+  const [subracePreview, setSubracePreview] = useState<string | null>(null);
+  const [subclassPreview, setSubclassPreview] = useState<string | null>(null);
+  const [raceGroup, setRaceGroup] = useState<'classic' | 'beast'>(race?.source === 'original' ? 'beast' : 'classic');
+  const [sheetOpen, setSheetOpen] = useState(() => localStorage.getItem('gw.builderSheet') !== 'closed');
+  const toggleSheet = () =>
+    setSheetOpen((o) => {
+      localStorage.setItem('gw.builderSheet', o ? 'closed' : 'open');
+      return !o;
+    });
 
+  const subraceStep = !!race && (race.subraces.length > 1 || !!race.subraceOptional);
   const crumbs: Crumb[] = [
-    { id: 'race', label: 'Race', left: build.race ? (race?.subraces.length && !race.subraceOptional && !build.subrace ? 1 : 0) : 1 },
+    { id: 'race', label: 'Race', left: build.race ? 0 : 1 },
+    ...(subraceStep ? [{ id: 'subrace', label: race!.subraceOptional ? 'Lineage' : 'Subrace', left: build.subrace || race!.subraceOptional ? 0 : 1 }] : []),
     { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
+    ...(subclassChoice ? [{ id: 'subclass', label: 'Subclass', left: open([subclassChoice.id]) }] : []),
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
     { id: 'story', label: 'Name & story', left: build.details.name.trim() ? 0 : 1 },
     { id: 'finish', label: 'Finish', left: null },
   ];
+  /* A step that went away (a race with no subraces) falls back to the one before it. */
+  const tab = crumbs.some((c) => c.id === tabWanted) ? tabWanted : tabWanted === 'subrace' ? 'race' : 'class';
   const at = crumbs.findIndex((c) => c.id === tab);
   const go = (id: string) => {
     setTab(id);
     document.getElementById('editor-tab')?.scrollTo({ top: 0 });
   };
+  const pickSubclass = (c: ChoicePoint, id: string) =>
+    change((b) => {
+      /* Changing it drops the choices that hung under the old one. */
+      for (const old of b.choices[c.id] ?? []) if (old !== id) for (const k of Object.keys(b.choices)) if (k.startsWith(`${c.id}=${old}/`)) delete b.choices[k];
+      b.choices[c.id] = [id];
+      return b;
+    });
+  const RACE_GROUPS = { classic: SRD_CONTENT.races.filter((r) => r.source !== 'original'), beast: SRD_CONTENT.races.filter((r) => r.source === 'original') };
+  const shownSheet = sheetOpen || tab === 'finish';
 
   return (
     <div className="page wide editor fitted">
@@ -212,19 +239,39 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
         </span>
       </div>
       <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" />
-      <div className="editor-grid">
+      <div className={`editor-grid ${shownSheet ? '' : 'sheet-shut'}`}>
         <div className="editor-pane">
-          <section className="editor-section tab-panel" id="editor-tab" role="tabpanel" aria-labelledby={`crumb-${tab}`}>
+          <section
+            className={`editor-section tab-panel ${['race', 'subrace', 'class', 'subclass', 'background'].includes(tab) ? 'pick-panel' : ''}`}
+            id="editor-tab"
+            role="tabpanel"
+            aria-labelledby={`crumb-${tab}`}
+          >
             {tab === 'race' && (
-              <>
-                <h3>Choose your race</h3>
+              <PickStep
+                title="Choose your race"
+                tools={
+                  <div className="seg race-groups" role="radiogroup" aria-label="Peoples">
+                    {(['classic', 'beast'] as const).map((g) => (
+                      <button key={g} role="radio" aria-checked={raceGroup === g} className={raceGroup === g ? 'on' : ''} onClick={() => setRaceGroup(g)}>
+                        {g === 'classic' ? 'Classic peoples' : 'Beast-folk'}
+                      </button>
+                    ))}
+                  </div>
+                }
+                side={(() => {
+                  /* Hovering a race shows it; otherwise the one picked. */
+                  const shown = SRD_CONTENT.races.find((r) => r.id === racePreview) ?? race;
+                  return shown ? <RaceCallout race={shown} preview={shown !== race} /> : <p className="muted small">Point at a race to read about it.</p>;
+                })()}
+              >
                 <TileGrid
                   label="Race"
-                  tiles={SRD_CONTENT.races.map((r) => ({
+                  tiles={RACE_GROUPS[raceGroup].map((r) => ({
                     id: r.id,
                     label: r.name,
                     note: raceIntro(r.id)?.tagline ?? `${r.speedFt} ft · ${r.size}`,
-                    icon: <RaceEmblem raceId={r.id} size={56} />,
+                    icon: <RaceEmblem raceId={r.id} size={48} />,
                     glow: raceGlow(r.id),
                     tag: factionOf(r.id) ?? (r.source === 'original' ? 'Graywatch original' : undefined),
                   }))}
@@ -235,106 +282,115 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                       return {
                         ...dropChoices(b, 'race/', 'subrace/'),
                         race: id,
-                        subrace: r?.subraces.length === 1 && !r.subraceOptional ? r.subraces[0]!.id : null,
+                        subrace: r?.subraces.length === 1 && !r.subraceOptional ? r.subraces[0]!.id : b.race === id ? b.subrace : null,
                       };
                     })
                   }
                   onPreview={setRacePreview}
                 />
-                {race && (race.subraces.length > 1 || race.subraceOptional) && (
-                  <>
-                    <h4>{race.subraceOptional ? 'Lineage (optional)' : 'Subrace'}</h4>
-                    <TileGrid
-                      label={race.subraceOptional ? 'Lineage' : 'Subrace'}
-                      tiles={[
-                        ...(race.subraceOptional
-                          ? [
-                              {
-                                id: CLASSIC,
-                                label: `Classic ${race.name.toLowerCase()}`,
-                                note: 'The race as the SRD gives it, with no lineage.',
-                                icon: <RaceEmblem raceId={race.id} size={48} />,
-                                glow: raceGlow(race.id),
-                              },
-                            ]
-                          : []),
-                        ...race.subraces.map((x) => ({
-                          id: x.id,
-                          label: x.name,
-                          note: x.summary,
-                          tag: x.source === 'original' ? 'Graywatch original' : undefined,
-                          icon: <RaceEmblem raceId={race.id} subraceId={x.id} size={48} />,
-                          glow: raceGlow(race.id, x.id),
-                        })),
-                      ]}
-                      value={build.subrace ?? (race.subraceOptional ? CLASSIC : null)}
-                      onPick={(id) => change((b) => ({ ...dropChoices(b, 'subrace/'), subrace: id === CLASSIC ? null : id }))}
-                    />
-                  </>
-                )}
-                <Steady group="race">
-                  {(() => {
-                    /* Hovering a race shows it; otherwise the one picked, with its subrace. */
-                    const shown = SRD_CONTENT.races.find((r) => r.id === racePreview) ?? race;
-                    if (!shown) return <p className="muted small">Point at a race to read about it.</p>;
-                    const sub = shown === race ? race.subraces.find((x) => x.id === build.subrace) : undefined;
-                    const gone = sub?.replaces ?? {};
-                    const intro = raceIntro(shown.id);
-                    return (
-                      <div className={`class-callout ${shown !== race ? 'preview' : ''}`}>
-                        <div className="callout-head with-emblem">
-                          <RaceEmblem raceId={shown.id} subraceId={sub?.id} size={72} />
-                          <div>
-                            <b>{sub?.name ?? shown.name}</b>
-                            <span className="muted"> {sub?.summary ?? intro?.tagline}</span>
-                            {intro?.faction && <FactionTag faction={intro.faction} note={intro.factionNote} />}
-                          </div>
-                        </div>
-                        {intro && <p>{intro.intro}</p>}
-                        <p className="small">
-                          Speed {shown.speedFt} ft · {shown.size}
-                        </p>
-                        <Traits
-                          grants={[
-                            {
-                              ...shown.grants,
-                              features: shown.grants.features?.filter((f) => !gone.features?.includes(f.id)),
-                            },
-                            sub?.grants,
-                          ]}
-                        />
-                      </div>
-                    );
-                  })()}
-                </Steady>
-              </>
+              </PickStep>
+            )}
+
+            {tab === 'subrace' && race && (
+              <PickStep
+                title={race.subraceOptional ? `${race.name} lineage (optional)` : `${race.name} subrace`}
+                side={(() => {
+                  const id = subracePreview ?? build.subrace;
+                  const shown = race.subraces.find((x) => x.id === id);
+                  return <RaceCallout race={race} sub={shown} preview={!!subracePreview && subracePreview !== build.subrace} />;
+                })()}
+              >
+                <TileGrid
+                  label={race.subraceOptional ? 'Lineage' : 'Subrace'}
+                  tiles={[
+                    ...(race.subraceOptional
+                      ? [
+                          {
+                            id: CLASSIC,
+                            label: `Classic ${race.name.toLowerCase()}`,
+                            note: 'The race as the SRD gives it, with no lineage.',
+                            icon: <RaceEmblem raceId={race.id} size={48} />,
+                            glow: raceGlow(race.id),
+                          },
+                        ]
+                      : []),
+                    ...race.subraces.map((x) => ({
+                      id: x.id,
+                      label: x.name,
+                      note: x.summary,
+                      tag: x.source === 'original' ? 'Graywatch original' : undefined,
+                      icon: <RaceEmblem raceId={race.id} subraceId={x.id} size={48} />,
+                      glow: raceGlow(race.id, x.id),
+                    })),
+                  ]}
+                  value={build.subrace ?? (race.subraceOptional ? CLASSIC : null)}
+                  onPick={(id) => change((b) => ({ ...dropChoices(b, 'subrace/'), subrace: id === CLASSIC ? null : id }))}
+                  onPreview={(id) => setSubracePreview(id === CLASSIC ? null : id)}
+                />
+              </PickStep>
             )}
 
             {tab === 'class' && (
-              <>
-                <h3>Choose your class</h3>
+              <PickStep
+                title="Choose your class"
+                side={(() => {
+                  /* Hovering a class shows it; otherwise the one picked. */
+                  const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
+                  return shown ? (
+                    <>
+                      <ClassCallout cls={shown} preview={shown !== cls} />
+                      <p className="muted small">Levels 1 to {maxClassLevel(shown)} are available so far.</p>
+                    </>
+                  ) : (
+                    <p className="muted small">Point at a class to read about it.</p>
+                  );
+                })()}
+              >
                 <TileGrid
                   label="Class"
                   tiles={SRD_CONTENT.classes.map((c) => ({
                     id: c.id,
                     label: c.name,
                     note: classIntro(c.id)?.tagline,
-                    icon: <Emblem classId={c.id} size={64} />,
+                    icon: <Emblem classId={c.id} size={48} />,
                     glow: emblemGlow(c.id),
                   }))}
                   value={build.classId}
                   onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
                   onPreview={setClassPreview}
                 />
-                <Steady group="class">
-                  {(() => {
-                    /* Hovering a class shows it; otherwise the one picked. */
-                    const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
-                    return shown ? <ClassCallout cls={shown} preview={shown !== cls} /> : <p className="muted small">Point at a class to read about it.</p>;
-                  })()}
-                </Steady>
-                {cls && <p className="muted small">Levels 1 to {maxClassLevel(cls)} are available so far.</p>}
-              </>
+              </PickStep>
+            )}
+
+            {tab === 'subclass' && subclassChoice && cls && (
+              <PickStep
+                title={subclassChoice.label}
+                side={(() => {
+                  /* The subclass pointed at, or the one picked: what it brings level by level. */
+                  const id = subclassPreview ?? build.choices[subclassChoice.id]?.[0];
+                  const o = subclassChoice.options.find((x) => x.id === id);
+                  return o ? (
+                    <SubclassCallout cls={cls} subclassId={o.id} label={o.label} summary={o.note} />
+                  ) : (
+                    <p className="muted small">Point at one to see what it brings at each level.</p>
+                  );
+                })()}
+              >
+                <TileGrid
+                  label={subclassChoice.label}
+                  tiles={subclassChoice.options.map((o) => ({
+                    id: o.id,
+                    label: o.label,
+                    note: o.note,
+                    tag: o.source === 'original' ? 'Graywatch original' : undefined,
+                    icon: <Emblem classId={cls.id} subclassId={o.id} size={48} />,
+                    glow: emblemGlow(cls.id, o.id),
+                  }))}
+                  value={build.choices[subclassChoice.id]?.[0]}
+                  onPick={(id) => pickSubclass(subclassChoice, id)}
+                  onPreview={setSubclassPreview}
+                />
+              </PickStep>
             )}
 
             {tab === 'abilities' && (
@@ -351,8 +407,17 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             )}
 
             {tab === 'background' && (
-              <>
-                <h3>Background</h3>
+              <PickStep
+                title="Background"
+                side={(() => {
+                  const shown = BACKGROUNDS.find((b) => b.id === (bgPreview ?? build.background));
+                  return shown ? (
+                    <BackgroundCallout bg={shown} preview={!!bgPreview && bgPreview !== build.background} />
+                  ) : (
+                    <p className="muted small">Point at a background to read about it.</p>
+                  );
+                })()}
+              >
                 <TileGrid
                   label="Background"
                   size="small"
@@ -365,13 +430,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                   onPick={(id) => change((b) => ({ ...dropChoices(b, 'background/'), background: id }))}
                   onPreview={setBgPreview}
                 />
-                <Steady group="background">
-                  {(() => {
-                    const shown = BACKGROUNDS.find((b) => b.id === (bgPreview ?? build.background));
-                    return shown ? <BackgroundCallout bg={shown} preview={!!bgPreview && bgPreview !== build.background} /> : null;
-                  })()}
-                </Steady>
-              </>
+              </PickStep>
             )}
 
             {tab === 'choices' && (
@@ -428,10 +487,70 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             )}
           </div>
         </div>
-        <aside className="editor-sheet">
-          <SheetPreview sheet={derived.sheet} />
-        </aside>
+        {shownSheet ? (
+          <aside className="editor-sheet">
+            {tab !== 'finish' && (
+              <button className="sheet-toggle" aria-label="Hide the character sheet" title="Hide the sheet" onClick={toggleSheet}>
+                ›
+              </button>
+            )}
+            <SheetPreview sheet={derived.sheet} />
+          </aside>
+        ) : (
+          <button className="sheet-tab" aria-label="Show the character sheet" onClick={toggleSheet}>
+            <span>Character sheet</span>
+          </button>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** A pick step: the tiles on the left, what the one pointed at (or picked) is about on the right. */
+function PickStep({ title, tools, side, children }: { title: string; tools?: ReactNode; side: ReactNode; children: ReactNode }) {
+  return (
+    <div className="pick-step">
+      <div className="pick-main">
+        <div className="pick-head">
+          <h3>{title}</h3>
+          {tools}
+        </div>
+        {children}
+      </div>
+      <aside className="pick-side" aria-live="polite">
+        {side}
+      </aside>
+    </div>
+  );
+}
+
+/** A race, or one of its lineages, as a player would weigh it. */
+function RaceCallout({ race, sub, preview }: { race: RaceDef; sub?: SubraceDef | undefined; preview: boolean }) {
+  const intro = raceIntro(race.id);
+  const gone = sub?.replaces ?? {};
+  return (
+    <div className={`class-callout ${preview ? 'preview' : ''}`}>
+      <div className="callout-head with-emblem">
+        <RaceEmblem raceId={race.id} subraceId={sub?.id} size={72} />
+        <div>
+          <b>{sub?.name ?? race.name}</b>
+          <span className="muted"> {sub?.summary ?? intro?.tagline}</span>
+          {intro?.faction && <FactionTag faction={intro.faction} note={intro.factionNote} />}
+        </div>
+      </div>
+      {intro && <p>{intro.intro}</p>}
+      <p className="small">
+        Speed {race.speedFt} ft · {race.size}
+      </p>
+      <Traits
+        grants={[
+          {
+            ...race.grants,
+            features: race.grants.features?.filter((f) => !gone.features?.includes(f.id)),
+          },
+          sub?.grants,
+        ]}
+      />
     </div>
   );
 }
@@ -1072,6 +1191,9 @@ const SOURCE: [string, string][] = [
 const sourceOf = (id: string) =>
   id.startsWith('class@') ? `Class level ${id.slice(6, id.indexOf('/'))}` : (SOURCE.find(([p]) => id.startsWith(p))?.[1] ?? 'Other');
 
+/** Each skill's ability, short, shown on its pick. */
+const SKILL_ABILITY: Record<string, string> = Object.fromEntries(SRD_CONTENT.skills.map((k) => [k.id, k.ability.toUpperCase()]));
+
 /** The Choices tab's sub-tab a choice sits in: where it comes from, with spells apart. */
 const groupOf = (c: ChoicePoint) => (c.kind === 'cantrip' || c.kind === 'spell' ? 'Spells' : sourceOf(c.id));
 function choiceGroups(choices: ChoicePoint[], pending: { id: string }[]): Crumb[] {
@@ -1132,17 +1254,24 @@ function ChoiceList({
     <div className="choices" onMouseLeave={() => setPreview(null)}>
       {choices.map((c) => {
         const head = sourceOf(c.id);
-        const showHead = head !== last;
+        const showHead = head !== last && choices.some((x) => sourceOf(x.id) !== head);
         last = head;
         const picked = build.choices[c.id] ?? [];
         const clashes = errors.filter((e) => e.path === c.id && e.option);
         const clash = (id: string) => clashes.find((e) => e.option === id);
         const status = clashes.length ? `change ${clashes.length}` : picked.length === c.count ? '✓' : `choose ${c.count - picked.length} more`;
         return (
-          <div key={c.id} className="choice">
+          <div key={c.id} className={`choice ${picked.length === c.count && !clashes.length ? 'done' : ''}`}>
             {showHead && <h4>{head}</h4>}
             <div className="choice-label">
-              {c.label} <span className={status === '✓' ? 'muted' : 'need'}>{status}</span>
+              <span className="choice-title">{c.label}</span>
+              {/* A pip for each pick: filled as it is made. */}
+              <span className="choice-pips" aria-hidden>
+                {Array.from({ length: c.count }, (_, i) => (
+                  <i key={i} className={i < picked.length ? 'on' : ''} />
+                ))}
+              </span>
+              <span className={status === '✓' ? 'choice-done' : 'need'}>{status === '✓' ? 'done' : status}</span>
             </div>
             {clashes.map((e) => (
               <div key={e.option} className="clash-note">
@@ -1214,8 +1343,11 @@ function ChoiceList({
                       disabled={!on && (already || (c.count > 1 && picked.length >= c.count))}
                       onClick={() => set(c, c.count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
                     >
-                      <span>
+                      <span className="opt-line">
+                        <i className="opt-seal" aria-hidden />
                         {o.label}
+                        {c.kind === 'skill' && SKILL_ABILITY[o.id] && <span className="opt-ability">{SKILL_ABILITY[o.id]}</span>}
+                        {already && <span className="opt-have">have</span>}
                         {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
                       </span>
                       {o.note && <small className="option-note">{o.note}</small>}
