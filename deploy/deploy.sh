@@ -10,7 +10,10 @@ if [ ! -f deploy/.env ]; then
 fi
 
 git pull --ff-only
-docker compose -f deploy/compose.yml up -d --build
+# The Cloud SQL Auth Proxy runs only when CLOUDSQL_INSTANCE is set.
+profile=()
+if grep -qE '^CLOUDSQL_INSTANCE=.+' deploy/.env; then profile=(--profile proxy); fi
+docker compose -f deploy/compose.yml "${profile[@]}" up -d --build --remove-orphans
 docker image prune -f >/dev/null
 
 # Wait for it to answer (it applies any new database migrations as it starts).

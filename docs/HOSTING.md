@@ -8,7 +8,7 @@ to the right site by its hostname.
 ```
 internet ─► :443 nginx ─┬─ www.your-domain      ─► the existing site (unchanged)
                         └─ play.your-domain     ─► 127.0.0.1:8090 Graywatch (Docker)
-                                                     └─ Cloud SQL Auth Proxy (Docker) ─► Cloud SQL
+                                                     └─► Cloud SQL (its public IP)
 ```
 
 `play.your-domain` stands for the address you choose throughout.
@@ -25,8 +25,10 @@ services > Cloud DNS > the zone > Add standard. Check with
 1. **Database and user.** Cloud SQL > the instance > Databases > Create:
    `graywatch`. Users > Add user account: `graywatch`, with a strong password.
    Graywatch creates its own tables (schema `gw`) when it starts.
-2. **Let the VM connect.** The Cloud SQL Auth Proxy signs in as the VM's
-   service account:
+2. **Let the VM connect.** Simplest: the VM's external IP is on the
+   instance's **authorized networks** (Connections > Networking), and
+   `DATABASE_URL` names the instance's public IP. Or, instead, the Cloud SQL
+   Auth Proxy, which signs in as the VM's service account:
    - Enable the **Cloud SQL Admin API** (APIs & Services > Library).
    - IAM: give the VM's service account (Compute Engine > the VM > Details >
      Service account) the role **Cloud SQL Client**.
@@ -35,8 +37,8 @@ services > Cloud DNS > the zone > Add standard. Check with
      minute (Edit > Access scopes). Check from the VM:
      `curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/scopes`
      should list `cloud-platform` or `sqlservice.admin`.
-3. Note the instance's **Connection name** (Overview page):
-   `project:region:instance`.
+3. For the proxy only: note the instance's **Connection name** (Overview
+   page), `project:region:instance`, for `CLOUDSQL_INSTANCE`.
 
 Cloud SQL keeps automated backups; check they are on (the instance > Backups).
 Everything Graywatch keeps, uploaded pictures included, is in that database.
