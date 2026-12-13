@@ -3,11 +3,112 @@
   "levels": "3 to 5",
   "summary": "Winter. The lantern shrines that guard the Lantern Vale are going dark one by one, and with each the roads grow more dangerous and more folk go missing. Someone is putting the lights out on purpose.",
   "scenes": [
-    { "name": "Tollow's Ferry", "library": "river-bridge" },
-    { "name": "The Ferry Light", "library": "lantern-shrine" },
-    { "name": "Copperdell mine", "library": "old-mine" },
-    { "name": "Sallow Fen", "library": "swamp-hut" },
-    { "name": "The Crook and Kettle", "library": "roadside-inn" }
+    { "name": "Tollow's Ferry", "library": "river-bridge",
+      "encounters": [
+        { "name": "Wolves on the river road",
+          "monsters": [
+            { "monster": "wolf", "x": 22, "y": 90 },
+            { "monster": "wolf", "x": 32, "y": 96 },
+            { "monster": "wolf", "x": 18, "y": 104 },
+            { "monster": "wolf", "x": 42, "y": 92, "from": 4 },
+            { "monster": "wolf", "x": 36, "y": 106, "from": 6 },
+            { "monster": "dire-wolf", "x": 12, "y": 120, "from": 6 }
+          ] },
+        { "name": "Lights on the water",
+          "monsters": [
+            { "monster": "will-o-wisp", "x": 176, "y": 122 },
+            { "monster": "will-o-wisp", "x": 140, "y": 160, "from": 6 }
+          ] },
+        { "name": "The night wagon",
+          "monsters": [
+            { "monster": "original:monster:reynar-trickster", "name": "Pell", "x": 86, "y": 71 },
+            { "monster": "original:monster:lupren-howler", "name": "Skarn", "x": 91, "y": 71 },
+            { "monster": "original:monster:lupren-raider", "x": 96, "y": 66 },
+            { "monster": "original:monster:lupren-raider", "x": 96, "y": 78, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 80, "y": 64, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 80, "y": 80, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Ferry Light", "library": "lantern-shrine",
+      "encounters": [
+        { "name": "Skarn comes back (midnight watch)",
+          "monsters": [
+            { "monster": "original:monster:lupren-howler", "name": "Skarn", "x": 110, "y": 150 },
+            { "monster": "original:monster:lupren-raider", "x": 104, "y": 157 }
+          ] }
+      ] },
+    { "name": "Copperdell mine", "library": "old-mine",
+      "encounters": [
+        { "name": "The mine mouth",
+          "monsters": [
+            { "monster": "original:monster:lupren-raider", "x": 15, "y": 38 },
+            { "monster": "original:monster:lupren-whelp", "x": 6, "y": 42 },
+            { "monster": "original:monster:lupren-whelp", "x": 24, "y": 43, "from": 4 },
+            { "monster": "original:monster:lupren-whelp", "x": 46, "y": 46, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 26, "y": 37, "from": 6 }
+          ] },
+        { "name": "The old gallery",
+          "monsters": [
+            { "monster": "giant-spider", "x": 85, "y": 150 },
+            { "monster": "giant-wolf-spider", "name": "Giant Wolf Spider (3 characters only)", "x": 112, "y": 145 },
+            { "monster": "giant-wolf-spider", "name": "Giant Wolf Spider (3 characters only)", "x": 122, "y": 157 },
+            { "monster": "giant-spider", "x": 55, "y": 150, "from": 4 },
+            { "monster": "giant-spider", "x": 130, "y": 145, "from": 6 }
+          ] },
+        { "name": "The Deep Chapel",
+          "monsters": [
+            { "monster": "original:monster:lupren-moonhowler", "name": "Hask", "x": 210, "y": 84 },
+            { "monster": "original:monster:lupren-raider", "x": 215, "y": 95 },
+            { "monster": "original:monster:lupren-raider", "x": 200, "y": 74, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 214, "y": 74, "from": 6 }
+          ] },
+        { "name": "The whelps in the vestry",
+          "monsters": [
+            { "monster": "original:monster:lupren-whelp", "x": 206, "y": 156 },
+            { "monster": "original:monster:lupren-whelp", "x": 226, "y": 172 },
+            { "monster": "original:monster:lupren-whelp", "x": 212, "y": 160, "from": 4 },
+            { "monster": "original:monster:lupren-whelp", "x": 221, "y": 166, "from": 6 }
+          ] }
+      ] },
+    { "name": "Sallow Fen", "library": "swamp-hut",
+      "encounters": [
+        { "name": "The snake under the hut",
+          "monsters": [
+            { "monster": "giant-constrictor-snake", "x": 143, "y": 78 }
+          ] },
+        { "name": "Granny Nettle",
+          "monsters": [
+            { "monster": "green-hag", "name": "Granny Nettle", "x": 170, "y": 86 }
+          ] },
+        { "name": "The Lesser Hollow",
+          "monsters": [
+            { "monster": "original:monster:lesser-hollow", "x": 220, "y": 42 },
+            { "monster": "original:monster:lesser-hollow", "x": 100, "y": 133, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Crook and Kettle", "library": "roadside-inn",
+      "encounters": [
+        { "name": "Sorrel's escape",
+          "monsters": [
+            { "monster": "original:monster:reynar-illusionist", "name": "Fennick Sorrel", "x": 52, "y": 22 },
+            { "monster": "spy", "name": "Corran", "x": 36, "y": 22 }
+          ] },
+        { "name": "The common room",
+          "monsters": [
+            { "monster": "original:monster:reynar-trickster", "name": "Fitch", "x": 16, "y": 44 },
+            { "monster": "original:monster:reynar-trickster", "name": "Sable", "x": 30, "y": 44, "from": 4 },
+            { "monster": "original:monster:reynar-poisoner", "name": "Vesk", "x": 108, "y": 62, "from": 6 }
+          ] }
+      ] },
+    { "name": "Beacon Hill", "library": "lantern-shrine",
+      "encounters": [
+        { "name": "The grey shapes at the edge of the light",
+          "monsters": [
+            { "monster": "original:monster:lesser-hollow", "x": 100, "y": 124 },
+            { "monster": "original:monster:lesser-hollow", "x": 114, "y": 120, "from": 4 },
+            { "monster": "original:monster:lesser-hollow", "x": 86, "y": 120, "from": 6 }
+          ] }
+      ] }
   ],
-  "titles": { "07-map-of-the-vale.webp": "Map of the Lantern Vale" }
+  "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"}
 }

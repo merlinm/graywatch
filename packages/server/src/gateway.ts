@@ -517,7 +517,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
           title: p.title,
           levels: p.levels,
           summary: p.summary,
-          scenes: p.scenes,
+          scenes: p.scenes.map((s) => ({ name: s.name, library: s.library, encounters: s.encounters?.length ?? 0 })),
           lore: p.lore.length,
         })),
       });

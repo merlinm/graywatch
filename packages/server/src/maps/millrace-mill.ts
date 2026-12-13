@@ -188,11 +188,11 @@ export const MILLRACE_MILL: PlannedMap = {
       p.prop('haystack', x, y, { r: 1.4 });
     p.prop('barrel', 86, 230).prop('barrel', 90, 230).prop('barrel', 88, 226).prop('crate', 46, 230).prop('crate', 50, 230).prop('crate', 70, 226);
     /* The store rented to the grain-factor: a passage with a loose flag that springs a trap, a locked door, his strongbox. */
-    p.floor(rect(162, 206, 30, 8), 'flagstone');
-    p.paint(rect(176, 207, 5, 6), 'tile');
+    p.floor(rect(160, 205, 32, 10), 'flagstone');
+    p.paint(rect(175, 205, 5, 10), 'tile');
     p.room(rect(190, 194, 64, 48), { floor: 'flagstone', wall: 'stonewall', t: 2, doors: [{ side: 'w', at: 12, w: 4 }] });
-    p.line(222, 195, 222, 216, { t: 2 });
-    p.door(rect(222, 216, 2, 4));
+    p.line(222, 195, 222, 215, { t: 2 });
+    p.door(rect(222, 215, 2, 5));
     p.line(222, 220, 222, 241, { t: 2 });
     p.prop('crate', 198, 200).prop('crate', 202, 200).prop('crate', 198, 236).prop('crate', 202, 236).prop('barrel', 214, 236).prop('barrel', 214, 232);
     p.prop('table', 206, 220, { w: 6, h: 4 }).prop('chair', 210, 225).prop('chair', 203, 225).prop('bed', 216, 202, { w: 4, h: 7 });

@@ -86,7 +86,7 @@ export function LoreManager({ me, view, reload }: { me: Me; view: CampaignView; 
       );
       await reload();
       setNote(
-        `Added ${p.title}: ${r.lore} pieces of lore, ${r.opened} new map${r.opened === 1 ? '' : 's'}${r.skipped.length ? `; not opened: ${r.skipped.join(', ')}` : ''}.`,
+        `Added ${p.title}: ${r.lore} pieces of lore, ${r.opened} new map${r.opened === 1 ? '' : 's'}, ${r.encounters} encounter${r.encounters === 1 ? '' : 's'}${r.skipped.length ? `; not set up: ${r.skipped.join(', ')}` : ''}.`,
       );
     });
 
@@ -237,7 +237,8 @@ export function LoreManager({ me, view, reload }: { me: Me; view: CampaignView; 
                 </div>
                 <p className="small">{p.summary}</p>
                 <p className="muted small">
-                  {p.lore} pieces of lore (handouts and GM guides) and {p.scenes.length} maps. Adding it again brings its lore up to date.
+                  {p.lore} pieces of lore (handouts and GM guides), {p.scenes.length} maps and {p.scenes.reduce((n, s) => n + s.encounters, 0)} encounters,
+                  their monsters placed hidden. Adding it again brings its lore up to date.
                 </p>
                 <button className="primary small" disabled={busy} onClick={() => void addPackage(p)}>
                   Add {p.title}

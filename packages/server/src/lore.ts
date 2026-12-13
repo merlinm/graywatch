@@ -164,14 +164,31 @@ export function loreTitle(fileName: string, text?: string): string {
 
 /* ---------------- campaign packages ---------------- */
 
+/**
+ * A fight prepared on a package's scene: its monsters placed hidden, and an
+ * encounter of those needed for a party of three. A monster with `from` is
+ * for bigger parties: placed (hidden, its name saying so) but left out of
+ * the roster, for the GM to add.
+ */
+export interface PackageEncounter {
+  name: string;
+  monsters: { monster: string; name?: string; x: number; y: number; from?: number; shown?: boolean }[];
+}
+
+export interface PackageScene {
+  name: string;
+  library: string;
+  encounters?: PackageEncounter[];
+}
+
 /** A built-in campaign: its lore (players' and GM's) and the maps of its scenes. */
 export interface CampaignPackage {
   id: string;
   title: string;
   levels: string;
   summary: string;
-  /** Scenes to open, in order: a library map each. */
-  scenes: { name: string; library: string }[];
+  /** Scenes to open, in order: a library map each, with the fights prepared on it. */
+  scenes: PackageScene[];
   /** The lore, in order: the players' first, then the GM's. */
   lore: { ref: string; title: string; gmOnly: boolean; file: string; kind: 'text' | 'image' }[];
 }

@@ -4,8 +4,95 @@
   "summary": "Autumn in the Lantern Vale. The village of Millrace's tithe to the Winter Queen has been robbed on the river road, and her collector wants it again, doubled, by the new moon. A short first campaign that introduces the setting and the game.",
   "scenes": [
     { "name": "Millrace", "library": "crossroads-village" },
-    { "name": "The Greenway camp", "library": "forest-camp" },
-    { "name": "The Barrow mill", "library": "millrace-mill" }
+    {
+      "name": "The willow ford",
+      "library": "river-bridge",
+      "encounters": [
+        {
+          "name": "Wolves at the ford",
+          "monsters": [
+            { "monster": "wolf", "x": 52, "y": 78 },
+            { "monster": "wolf", "x": 68, "y": 78 },
+            { "monster": "wolf", "x": 60, "y": 84, "from": 4 },
+            { "monster": "wolf", "x": 46, "y": 70, "from": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The Greenway camp",
+      "library": "forest-camp",
+      "encounters": [
+        {
+          "name": "Nell's people (if it comes to blows)",
+          "monsters": [
+            { "monster": "bandit-captain", "name": "Nell Bracken", "x": 114, "y": 92 },
+            { "monster": "bandit", "name": "Outlaw with a sling", "x": 98, "y": 84 },
+            { "monster": "bandit", "name": "Outlaw with a sling", "x": 120, "y": 114 },
+            { "monster": "bandit", "name": "Dace Holt", "x": 88, "y": 106, "from": 4 },
+            { "monster": "bandit", "name": "Outlaw with a sling", "x": 136, "y": 84, "from": 6 },
+            { "monster": "bandit", "name": "Outlaw with a sling", "x": 78, "y": 92, "from": 6 }
+          ]
+        },
+        {
+          "name": "The night attack: the players' gap",
+          "monsters": [
+            { "monster": "thug", "name": "Sim Coyle", "x": 120, "y": 50 },
+            { "monster": "wolf", "x": 134, "y": 62 },
+            { "monster": "wolf", "x": 104, "y": 46, "from": 4 },
+            { "monster": "bandit", "name": "Hired hand", "x": 126, "y": 40, "from": 4 },
+            { "monster": "thug", "name": "Hired thug", "x": 118, "y": 40, "from": 6 }
+          ]
+        },
+        {
+          "name": "The night attack: the far gap",
+          "monsters": [
+            { "monster": "thug", "name": "Hired thug", "x": 68, "y": 80, "from": 6 },
+            { "monster": "bandit", "name": "Hired hand", "x": 74, "y": 74, "from": 6 },
+            { "monster": "bandit", "name": "Hired hand", "x": 74, "y": 86, "from": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The Barrow mill",
+      "library": "millrace-mill",
+      "encounters": [
+        {
+          "name": "The hen-house thieves",
+          "monsters": [
+            { "monster": "bandit", "name": "Kit Fallow", "x": 72, "y": 148 },
+            { "monster": "bandit", "name": "Jem Holt", "x": 80, "y": 156 }
+          ]
+        },
+        {
+          "name": "The rats",
+          "monsters": [
+            { "monster": "swarm-of-rats", "x": 58, "y": 212 },
+            { "monster": "giant-rat", "x": 64, "y": 206 },
+            { "monster": "giant-rat", "x": 66, "y": 220 },
+            { "monster": "swarm-of-rats", "x": 56, "y": 224, "from": 4 },
+            { "monster": "giant-rat", "x": 78, "y": 210, "from": 6 },
+            { "monster": "giant-rat", "x": 80, "y": 220, "from": 6 }
+          ]
+        },
+        {
+          "name": "Lisk's men",
+          "monsters": [
+            { "monster": "thug", "name": "Lisk's man", "x": 156, "y": 208 },
+            { "monster": "thug", "name": "Lisk's man", "x": 156, "y": 213, "from": 4 },
+            { "monster": "original:monster:reynar-cutpurse", "x": 146, "y": 210, "from": 6 }
+          ]
+        },
+        {
+          "name": "Master Lisk",
+          "monsters": [
+            { "monster": "original:monster:reynar-spymaster", "name": "Master Lisk", "x": 230, "y": 210 },
+            { "monster": "original:monster:reynar-trickster", "name": "Lisk's clerk", "x": 232, "y": 232, "from": 6 }
+          ]
+        }
+      ]
+    }
   ],
   "titles": { "08-map-of-the-vale.webp": "Map of the Lantern Vale" }
 }

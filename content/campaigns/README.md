@@ -19,6 +19,11 @@ Each campaign folder holds its lore, in the order a GM would meet it:
 A file's name (less its number and extension) is only for sorting; the lore's title is its first heading. Pictures (`.webp`, `.png`,
 `.jpg`) are lore too; a picture's title comes from `titles` in `campaign.json`, else from its file name.
 
+Each scene in `campaign.json` may carry `encounters`: the fights prepared on its map. When a GM adds the campaign, each
+monster is placed as a hidden token and each fight becomes an encounter roster, sized for three characters. Monsters marked
+`"from": 4` (or 5, 6) are for bigger parties: placed hidden, named for the party size, and left out of the roster for the GM
+to add. Positions are in feet; `pnpm --filter @graywatch/server exec tsx src/packageCheck.ts` lists any monster off open floor.
+
 The map of the Lantern Vale grows with the story: `art/region_map.py` draws it as three SVGs, one per campaign, and
 `art/render-maps.cjs` renders them into each campaign's `players/` folder, so the server never draws text:
 

@@ -3,12 +3,97 @@
   "levels": "5 to 7",
   "summary": "Late winter. The fortress that holds Hollowcrown Pass has gone silent, its beacon dark. Up the frozen road lies the last door between the free lands and the Winter Queen's mountains, and something has gone very wrong behind it.",
   "scenes": [
-    { "name": "Hollowcrown road", "library": "mountain-pass" },
-    { "name": "The waystation", "library": "snowbound-waystation" },
-    { "name": "The Gray Watch", "library": "gray-watch" },
-    { "name": "The Watch's great hall", "library": "great-hall" },
-    { "name": "The wagon tunnel", "library": "wagon-tunnel" },
-    { "name": "The wyrm's nest", "library": "ice-wyrm-nest" }
+    { "name": "Hollowcrown road", "library": "mountain-pass",
+      "encounters": [
+        { "name": "Lupren at the Elbow",
+          "monsters": [
+            { "monster": "original:monster:lupren-raider", "x": 100, "y": 126 },
+            { "monster": "original:monster:lupren-raider", "x": 122, "y": 128 },
+            { "monster": "original:monster:lupren-raider", "x": 114, "y": 146 },
+            { "monster": "original:monster:lupren-raider", "x": 98, "y": 148 },
+            { "monster": "original:monster:lupren-howler", "name": "Krage", "x": 110, "y": 122 },
+            { "monster": "original:monster:lupren-reaver", "name": "Krage (reaver)", "x": 124, "y": 136, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 92, "y": 138, "from": 6 },
+            { "monster": "original:monster:lupren-howler", "x": 132, "y": 124, "from": 6 }
+          ] },
+        { "name": "Winter wolves on the switchbacks",
+          "monsters": [
+            { "monster": "winter-wolf", "x": 320, "y": 45 },
+            { "monster": "wolf", "x": 305, "y": 42 },
+            { "monster": "wolf", "x": 338, "y": 50 },
+            { "monster": "winter-wolf", "x": 285, "y": 40, "from": 4 },
+            { "monster": "winter-wolf", "x": 350, "y": 50, "from": 6 }
+          ] }
+      ] },
+    { "name": "The waystation", "library": "snowbound-waystation",
+      "encounters": [
+        { "name": "The Hollow at the Halfway Hut",
+          "monsters": [
+            { "monster": "original:monster:lesser-hollow", "x": 180, "y": 108 },
+            { "monster": "original:monster:lesser-hollow", "x": 145, "y": 124 },
+            { "monster": "original:monster:lesser-hollow", "x": 118, "y": 110 },
+            { "monster": "original:monster:lesser-hollow", "x": 165, "y": 130, "from": 4 },
+            { "monster": "original:monster:lesser-hollow", "x": 192, "y": 132, "from": 6 },
+            { "monster": "original:monster:lesser-hollow", "x": 102, "y": 126, "from": 6 }
+          ] }
+      ] },
+    { "name": "The Gray Watch", "library": "gray-watch",
+      "encounters": [
+        { "name": "Through the postern",
+          "monsters": [
+            { "monster": "original:monster:lupren-raider", "x": 222, "y": 177 },
+            { "monster": "original:monster:lupren-raider", "x": 232, "y": 177 },
+            { "monster": "original:monster:lupren-raider", "x": 242, "y": 177 },
+            { "monster": "original:monster:lupren-raider", "x": 252, "y": 177, "from": 4 },
+            { "monster": "original:monster:lupren-howler", "x": 227, "y": 183, "from": 4 },
+            { "monster": "original:monster:lupren-raider", "x": 237, "y": 183, "from": 6 },
+            { "monster": "original:monster:lupren-raider", "x": 247, "y": 183, "from": 6 },
+            { "monster": "original:monster:lupren-reaver", "x": 257, "y": 183, "from": 6 }
+          ] },
+        { "name": "The last of the Hollow (optional)",
+          "monsters": [
+            { "monster": "original:monster:lesser-hollow", "x": 202, "y": 112 },
+            { "monster": "original:monster:lesser-hollow", "x": 208, "y": 118 },
+            { "monster": "original:monster:lesser-hollow", "x": 214, "y": 112 },
+            { "monster": "original:monster:lesser-hollow", "x": 197, "y": 121 }
+          ] }
+      ] },
+    { "name": "The Watch's great hall", "library": "great-hall",
+      "encounters": [
+        { "name": "Unmasking the Quiet Hand",
+          "monsters": [
+            { "monster": "original:monster:pardin-assassin", "name": "Sythe", "x": 28, "y": 22 },
+            { "monster": "original:monster:pardin-night-raider", "x": 24, "y": 12, "from": 4 },
+            { "monster": "original:monster:pardin-night-raider", "x": 48, "y": 12, "from": 6 }
+          ] }
+      ] },
+    { "name": "The wagon tunnel", "library": "wagon-tunnel",
+      "encounters": [
+        { "name": "The tithe wagon",
+          "monsters": [
+            { "monster": "original:monster:cervan-antlered-knight", "name": "Collector Sabeth Vorne", "x": 244, "y": 106 },
+            { "monster": "original:monster:lupren-raider", "x": 242, "y": 111 },
+            { "monster": "original:monster:greater-hollow", "x": 216, "y": 114 },
+            { "monster": "original:monster:lesser-hollow", "x": 228, "y": 108 },
+            { "monster": "original:monster:lesser-hollow", "x": 228, "y": 116 },
+            { "monster": "original:monster:lupren-raider", "x": 242, "y": 103, "from": 4 },
+            { "monster": "original:monster:lesser-hollow", "x": 222, "y": 112, "from": 4 },
+            { "monster": "original:monster:pardin-assassin", "name": "Sythe, if he escaped", "x": 232, "y": 111, "from": 5 },
+            { "monster": "original:monster:lupren-raider", "x": 236, "y": 106, "from": 6 },
+            { "monster": "original:monster:lupren-howler", "x": 210, "y": 118, "from": 6 },
+            { "monster": "original:monster:lesser-hollow", "x": 118, "y": 100, "from": 6 },
+            { "monster": "original:monster:lesser-hollow", "x": 124, "y": 98, "from": 6 }
+          ] }
+      ] },
+    { "name": "The wyrm's nest", "library": "ice-wyrm-nest",
+      "encounters": [
+        { "name": "Skelvarre and her keeper",
+          "monsters": [
+            { "monster": "original:monster:collared-wyrm", "name": "Skelvarre", "x": 150, "y": 170 },
+            { "monster": "original:monster:lupren-moonhowler", "name": "Orvek", "x": 170, "y": 128 },
+            { "monster": "original:monster:lupren-reaver", "name": "Orvek's bodyguard", "x": 164, "y": 126, "from": 6 }
+          ] }
+      ] }
   ],
-  "titles": { "07-map-of-the-vale.webp": "Map of the Lantern Vale" }
+  "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"}
 }
