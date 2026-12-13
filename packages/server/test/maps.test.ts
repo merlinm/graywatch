@@ -130,4 +130,25 @@ describe('map intake and map files', () => {
     });
     expect(refused.status).toBe(400);
   });
+
+  it('adds a map written in the authoring form, and says where a mistake is', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const rows = ['#####', '#..o#', '#...+', '#####'];
+    const ok = await gm.intent(
+      { campaignId: 1, newScene: true },
+      { type: 'scene.open', name: '', mapFile: { format: 'graywatch-map', version: 1, name: 'Shed', rows }, background: null },
+    );
+    expect(ok.ok).toBe(true);
+    const v = (await gm.call('GET', `/api/scenes/1/${ok.sceneId}`)).body;
+    expect([v.scene.name, v.map.width, v.map.height]).toEqual(['Shed', 25, 20]);
+    const s = await gm.call('POST', '/api/sessions');
+    const bad = await gm.call('POST', '/api/intents', {
+      sessionId: s.body.sessionId,
+      intentNo: s.body.nextIntentNo,
+      target: { campaignId: 1, newScene: true },
+      intent: { type: 'scene.open', name: 'X', mapFile: { format: 'graywatch-map', version: 1, rows: ['###', '#.'] }, background: null },
+    });
+    expect([bad.status, bad.body.message]).toEqual([400, 'rows row 2 has 2 squares, expected 3 like row 1']);
+  });
 });

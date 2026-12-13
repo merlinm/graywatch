@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Map format · Graywatch</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 40px 16px;
+        background: linear-gradient(160deg, #3a2618, #24160d 60%, #1a0f08);
+        font:
+          16px/1.6 'Iowan Old Style',
+          'Palatino Linotype',
+          Palatino,
+          Georgia,
+          serif;
+        color: #2b1d12;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 28px 36px;
+        background: linear-gradient(135deg, #f7ecd2, #f4e7c8 45%, #ecd9ae);
+        border: 1px solid #8a6a2a;
+        border-radius: 4px;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+      }
+      h1,
+      h2 {
+        font-variant: small-caps;
+        letter-spacing: 0.08em;
+        color: #8b1e1a;
+      }
+      h1 {
+        margin-top: 0;
+      }
+      a {
+        color: #8b1e1a;
+      }
+      .muted {
+        color: #5c4630;
+        font-size: 14px;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 14px;
+      }
+      pre {
+        margin: 0 0 1em;
+        padding: 12px 14px;
+        overflow-x: auto;
+        background: #fbf4e2;
+        border: 1px solid #c9b48a;
+        border-radius: 4px;
+        line-height: 1.35;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 0 0 1em;
+      }
+      th,
+      td {
+        padding: 4px 12px 4px 0;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid #d8c49a;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>The Graywatch map format</h1>
+      <p class="muted">Version 1 · 13 December 2026</p>
+      <p>
+        A Graywatch map is a picture with a grid of 5 ft squares over it, and for each square what it is: floor, wall, door, water and so on. This page
+        describes a plain text file that says what each square is. Anyone can write one, by hand, with a spreadsheet, or by asking an AI to read a map picture,
+        and add it to a campaign with <b>Add a map → Map file…</b>. Graywatch is not involved in making the file.
+      </p>
+
+      <h2>The file</h2>
+      <p>A JSON file, conventionally named <code>something.graywatch-map.json</code>:</p>
+      <pre>
+{
+  "format": "graywatch-map",
+  "version": 1,
+  "name": "Guard post",
+  "grid": { "pixelsPerSquare": 70, "originX": 23, "originY": 17 },
+  "rows": [
+    "##########",
+    "#........#",
+    "#..o..o..#",
+    "#........+",
+    "#..~~~...#",
+    "##/#######"
+  ]
+}</pre>
+      <table>
+        <tr>
+          <th>Field</th>
+          <th>What it is</th>
+        </tr>
+        <tr>
+          <td><code>format</code>, <code>version</code></td>
+          <td>Always <code>"graywatch-map"</code> and <code>1</code>.</td>
+        </tr>
+        <tr>
+          <td><code>name</code></td>
+          <td>Optional. The map's name, up to 80 characters; the game master can change it when adding the map.</td>
+        </tr>
+        <tr>
+          <td><code>rows</code></td>
+          <td>Required. One text string per row of squares, top to bottom; one character per square, left to right. Every row has the same length.</td>
+        </tr>
+        <tr>
+          <td><code>grid</code></td>
+          <td>Optional. Where the squares are on the picture (below). Without it, the picture is stretched over the map.</td>
+        </tr>
+        <tr>
+          <td><code>heightRows</code></td>
+          <td>Optional. Ground height per square (below).</td>
+        </tr>
+        <tr>
+          <td><code>light</code></td>
+          <td>Optional. <code>"bright"</code> (the default), <code>"dim"</code> or <code>"dark"</code>.</td>
+        </tr>
+      </table>
+      <p>Anything else in the file is ignored. A map is at most 80 squares (400 ft) each way.</p>
+
+      <h2>The squares</h2>
+      <table>
+        <tr>
+          <th>Character</th>
+          <th>Square</th>
+          <th>Use it for</th>
+        </tr>
+        <tr>
+          <td><code>.</code></td>
+          <td>Floor</td>
+          <td>Open ground anyone can walk on: floors, roads, grass, bridges.</td>
+        </tr>
+        <tr>
+          <td><code>#</code></td>
+          <td>Wall</td>
+          <td>Walls, solid rock, anything that blocks both movement and sight. Also the void around a dungeon.</td>
+        </tr>
+        <tr>
+          <td><code>+</code></td>
+          <td>Door, shut</td>
+          <td>A door, gate or portcullis that starts closed. It blocks movement and sight until opened in play.</td>
+        </tr>
+        <tr>
+          <td><code>/</code></td>
+          <td>Door, open</td>
+          <td>A door that starts open. It can be shut in play.</td>
+        </tr>
+        <tr>
+          <td><code>,</code></td>
+          <td>Difficult</td>
+          <td>Rubble, undergrowth, deep snow, steep stairs: walkable at double cost.</td>
+        </tr>
+        <tr>
+          <td><code>~</code></td>
+          <td>Shallow water</td>
+          <td>Water a creature can wade through: difficult ground.</td>
+        </tr>
+        <tr>
+          <td><code>o</code></td>
+          <td>Obstacle</td>
+          <td>Something in the way that does not block sight: pillars, statues, large furniture, boulders, trees, deep water.</td>
+        </tr>
+        <tr>
+          <td><code>^</code></td>
+          <td>Hazard</td>
+          <td>Walkable but worth marking: traps, fire, a pit's edge. The game master decides what it does.</td>
+        </tr>
+      </table>
+      <ul>
+        <li>
+          A square takes the character for what covers <b>most</b> of it. A thin wall drawn along the edge between two squares belongs to one of them: pick the
+          side the wall is drawn on, and be consistent.
+        </li>
+        <li>
+          A door is drawn as one or more door squares in a line, in a gap in a wall. Door squares that touch side by side are one door, opened and shut
+          together.
+        </li>
+        <li>Everything outside the walls that nobody should walk into is wall (<code>#</code>), not floor.</li>
+      </ul>
+
+      <h2>Lining the picture up: <code>grid</code></h2>
+      <p>
+        <code>pixelsPerSquare</code> is the size of one square in the picture's own pixels. <code>originX</code> and <code>originY</code> are the pixel where
+        the top left corner of row 1, square 1 lies (both 0 if the grid starts at the picture's corner). Graywatch keeps exactly the part of the picture the
+        rows cover, so partial squares at the edges and anything around the map (a title, a legend) are cut off. If the picture has a grid drawn on it, measure
+        one drawn square for <code>pixelsPerSquare</code>.
+      </p>
+
+      <h2>Heights: <code>heightRows</code></h2>
+      <p>
+        Up to three levels of ground: <code>H</code> high, <code>M</code> medium, <code>L</code> low, one letter per square, the same size as <code>rows</code>.
+        High is the normal ground level; use <code>M</code> and <code>L</code> for ground below it, such as a sunken floor, a ditch or a gully. Moving between
+        levels is only possible where the game master marks a ramp or ladder in play. Leave <code>heightRows</code> out for a flat map.
+      </p>
+
+      <h2>Writing one with an AI</h2>
+      <p>
+        An AI that can read pictures can draft the rows. Tell it the grid: it is far better at saying what is in a square than at counting squares. Then check
+        the result against the picture, fix what it got wrong, and add it. A prompt that works as a start:
+      </p>
+      <pre>
+Attached is a top-down battle map. Its grid is 70 px per square, starting at
+pixel (23, 17); it is 19 squares across and 14 down. Following the Graywatch map
+format below, write a graywatch-map JSON file for it with exactly 14 rows of
+exactly 19 characters. Use # for walls and everything outside them, . for floor,
++ and / for shut and open doors, , for difficult ground, ~ for shallow water,
+o for pillars, statues, furniture and other obstacles, ^ for hazards. Include
+"grid": {"pixelsPerSquare": 70, "originX": 23, "originY": 17}. Output only the
+JSON.
+
+[paste this page]</pre>
+      <p>
+        The squares across and down are what Graywatch's own intake shows when you set the scale of the picture there, so it can help to try the picture in
+        <b>Your own picture…</b> first and copy the numbers.
+      </p>
+
+      <h2>Mistakes</h2>
+      <p>
+        Adding a file checks it and says where a mistake is, for example <i>row 7 has 18 squares, expected 19 like row 1</i>, or
+        <i>row 3, square 12: "X" is not one of …</i>. Nothing is added until the whole file is right.
+      </p>
+
+      <h2>The full form</h2>
+      <p>
+        <b>Download map</b> on a campaign's page writes the full form of a map file: the same format and version, with the terrain foot by foot (run-length
+        encoded) in place of <code>rows</code>, the heights, which doors are open, the light, placed lights and the picture inside the file. It is meant to be
+        made by Graywatch rather than by hand. Graywatch reads both forms.
+      </p>
+
+      <p class="muted"><a href="/">Graywatch</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+    </main>
+  </body>
+</html>

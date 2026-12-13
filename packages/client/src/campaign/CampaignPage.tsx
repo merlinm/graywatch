@@ -19,11 +19,46 @@ type MapFileData = {
   format: string;
   version: number;
   name?: string;
-  widthFt: number;
-  heightFt: number;
+  /* The full form (from "Download map"). */
+  widthFt?: number;
+  heightFt?: number;
   picture?: { builtin: string } | { mime: string; data: string } | null;
+  /* The authoring form (/map-format.html): a character per 5 ft square, and where the squares are on the picture. */
+  rows?: unknown;
+  grid?: { pixelsPerSquare?: unknown; originX?: unknown; originY?: unknown };
   [k: string]: unknown;
 };
+
+/** Squares across and down in a map file, either form. */
+function squaresOf(d: MapFileData): [number, number] {
+  if (Array.isArray(d.rows)) return [typeof d.rows[0] === 'string' ? d.rows[0].length : 0, d.rows.length];
+  return [Math.round((d.widthFt ?? 0) / 5), Math.round((d.heightFt ?? 0) / 5)];
+}
+
+/** The part of a picture a map file's grid covers, as the map upload's query; none when the file has no grid. */
+function gridCrop(d: MapFileData, w: number, h: number): string {
+  const pps = Number(d.grid?.pixelsPerSquare);
+  if (!(pps > 0)) return '';
+  const [c, r] = squaresOf(d);
+  const part = [Number(d.grid?.originX) || 0, Number(d.grid?.originY) || 0, c * pps, r * pps].map((v) => Math.round(v * 100) / 100);
+  return `?crop=${part.join(',')}&of=${w},${h}`;
+}
+
+function imageSize(file: File): Promise<[number, number]> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      resolve([img.naturalWidth, img.naturalHeight]);
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      reject(new Error('That file is not a picture this browser can read.'));
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+}
 
 const fileOf = (p: { mime: string; data: string }) => {
   const bin = atob(p.data);
@@ -61,7 +96,11 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
    * GM first opens "Add a map".
    */
   const [start, setStart] = useState<
-    { kind: 'picture'; file: File } | { kind: 'file'; data: MapFileData; fileName: string } | { kind: 'library'; map: LibraryMap } | { kind: 'blank' } | null
+    | { kind: 'picture'; file: File }
+    | { kind: 'file'; data: MapFileData; fileName: string; picture?: File }
+    | { kind: 'library'; map: LibraryMap }
+    | { kind: 'blank' }
+    | null
   >(null);
   const [library, setLibrary] = useState<LibraryMap[] | null>(null);
   useEffect(() => {
@@ -109,7 +148,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       if (data?.format !== 'graywatch-map') throw new Error('That file is not a Graywatch map file.');
       if (data.version !== 1) throw new Error('That map file was made by a newer Graywatch: it cannot be read here yet.');
       setStart({ kind: 'file', data, fileName: f.name });
-      setName(String(data.name ?? '').slice(0, 80));
+      setName((String(data.name ?? '').trim() || f.name.replace(/(\.graywatch-map)?\.json$/i, '').replace(/[-_]+/g, ' ')).slice(0, 80));
     });
   const add = () =>
     run(async () => {
@@ -119,7 +158,13 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       else if (start?.kind === 'file') {
         /* The picture goes up on its own (the request would be too big with it); a built-in one is named in the file. */
         const pic = start.data.picture;
-        const background = pic && 'data' in pic ? (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, fileOf(pic))).art : null;
+        let background: string | null = null;
+        if (pic && 'data' in pic) background = (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, fileOf(pic))).art;
+        else if (start.picture) {
+          /* A picture given with the file: cut to the file's grid, so the squares line up; with no grid, stretched over the map. */
+          const [w, h] = await imageSize(start.picture);
+          background = (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map${gridCrop(start.data, w, h)}`, start.picture)).art;
+        }
         const mapFile = { ...start.data, picture: pic && 'builtin' in pic ? pic : null };
         r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), mapFile, background });
       } else
@@ -264,7 +309,12 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                   <span>{start?.kind === 'file' ? start.fileName : 'map file'}</span>
                 </span>
                 <b>Map file…</b>
-                <span className="muted small">From "Download map"</span>
+                <span className="muted small">
+                  From "Download map", or written to the{' '}
+                  <a href="/map-format.html" target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                    map format
+                  </a>
+                </span>
               </button>
               {(library ?? []).map((m) => (
                 <button
@@ -313,11 +363,33 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
               </label>
             )}
             {start?.kind === 'library' && <p className="muted small">{start.map.about} It comes with its walls, doors and terrain; you place the monsters.</p>}
-            {start?.kind === 'file' && (
-              <p className="muted small">
-                {start.data.widthFt} × {start.data.heightFt} ft, with its walls, doors, heights and lights, as it was saved.
-              </p>
-            )}
+            {start?.kind === 'file' &&
+              (() => {
+                const [c, r] = squaresOf(start.data);
+                const pic = start.data.picture;
+                const pps = Number(start.data.grid?.pixelsPerSquare);
+                return (
+                  <>
+                    <p className="muted small">
+                      {c} × {r} squares ({c * 5} × {r * 5} ft), with its walls and doors
+                      {Array.isArray(start.data.rows) ? '' : ', heights and lights, as it was saved'}.
+                    </p>
+                    {!pic && (
+                      <div className="row-actions">
+                        <button type="button" disabled={busy} onClick={() => void pickImage().then((f) => f && setStart({ ...start, picture: f }))}>
+                          {start.picture ? 'Change picture…' : 'Add its picture…'}
+                        </button>
+                        <span className="muted small">
+                          {start.picture ? `${start.picture.name}: ` : ''}
+                          {pps > 0
+                            ? `lined up by the file's grid, ${pps} px a square from ${Number(start.data.grid?.originX) || 0}, ${Number(start.data.grid?.originY) || 0}.`
+                            : 'the file has no grid, so the picture is stretched over the map.'}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             {start?.kind === 'blank' && (
               <div className="row-actions">
                 <label>

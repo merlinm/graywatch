@@ -48,4 +48,21 @@ describe('map files', () => {
     expect(() => readMapFile({ format: 'graywatch-map', version: 2 })).toThrow(/newer/);
     expect(() => readMapFile({ format: 'other' })).toThrow(/not a Graywatch map/);
   });
+
+  it('reads the authoring form: a character per 5 ft square, with heights, and says where a mistake is', () => {
+    const r = readMapFile({ format: 'graywatch-map', version: 1, name: 'Hut', rows: ['###', '#+#', '#.#'], heightRows: ['HHH', 'HLH', 'HLH'], light: 'dim' });
+    expect([r.name, r.map.width, r.map.height]).toEqual(['Hut', 15, 15]);
+    expect(r.map.terrain.slice(0, 15)).toBe('#'.repeat(15));
+    expect(r.map.terrain[5 * 15 + 5]).toBe('+');
+    expect(r.steps).toEqual([
+      { type: 'scene.height', from: { x: 5, y: 5 }, to: { x: 9, y: 14 }, level: 'low' },
+      { type: 'scene.light', level: 'dim' },
+    ]);
+    const base = { format: 'graywatch-map', version: 1 };
+    expect(() => readMapFile({ ...base, rows: ['###', '##', '###'] })).toThrow('rows row 2 has 2 squares, expected 3 like row 1');
+    expect(() => readMapFile({ ...base, rows: ['#X#'] })).toThrow(/row 1, square 2: "X"/);
+    expect(() => readMapFile({ ...base, rows: ['#'.repeat(81)] })).toThrow(/at most 80|1 to 80/);
+    expect(() => readMapFile({ ...base, rows: ['##'], heightRows: ['L'] })).toThrow(/must be 2 × 1/);
+    expect(() => readMapFile({ ...base, rows: [] })).toThrow(/list of text rows/);
+  });
 });

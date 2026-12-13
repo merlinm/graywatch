@@ -5,7 +5,7 @@
  * intents that made it, so a map from a file is an ordinary scene.
  */
 
-import { doorOpen, doorsOf, HEIGHT_CODE, MAP_LIMITS, TERRAIN } from './grid';
+import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from './grid';
 import type { GridMap, Height, LightLevel, MapLight, SceneIntent, SceneState } from './types';
 
 export const MAP_FILE_FORMAT = 'graywatch-map';
@@ -136,6 +136,7 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
   const x = f as Record<string, unknown>;
   if (x.format !== MAP_FILE_FORMAT) bad('that is not a Graywatch map file');
   if (x.version !== 1) bad('that map file was made by a newer Graywatch');
+  if (x.rows !== undefined) return readRows(x, bad);
   const ft = (v: unknown, what: string) =>
     Number.isInteger(v) && (v as number) >= 5 && (v as number) <= MAP_LIMITS.maxFt ? (v as number) : bad(`its ${what} is not 5 to ${MAP_LIMITS.maxFt} ft`);
   const width = ft(x.widthFt, 'width');
@@ -177,4 +178,40 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
   }
   const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';
   return { name, map, steps };
+}
+
+/**
+ * The authoring form (docs: /map-format.html): one character per 5 ft
+ * square in `rows`, and optionally one height letter per square in
+ * `heightRows`. Easy to write by hand or have an AI write; checked here
+ * line by line so a mistake says where it is.
+ */
+function readRows(x: Record<string, unknown>, bad: (m: string) => never): { name: string; map: Omit<GridMap, 'id'>; steps: SceneIntent[] } {
+  const max = MAP_LIMITS.maxFt / 5;
+  const grid = (v: unknown, what: string, ok: (c: string) => boolean, list: string): string[] => {
+    if (!Array.isArray(v) || v.length === 0) bad(`${what} must be a list of text rows`);
+    const rows = v as unknown[];
+    if (rows.length > max) bad(`${what} has ${rows.length} rows: at most ${max} (${MAP_LIMITS.maxFt} ft)`);
+    const w = typeof rows[0] === 'string' ? rows[0].length : 0;
+    if (w < 1 || w > max) bad(`${what} row 1 has ${w} squares: 1 to ${max}`);
+    rows.forEach((r, i) => {
+      if (typeof r !== 'string') bad(`${what} row ${i + 1} is not text`);
+      if ((r as string).length !== w) bad(`${what} row ${i + 1} has ${(r as string).length} squares, expected ${w} like row 1`);
+      const c = [...(r as string)].findIndex((ch) => !ok(ch));
+      if (c >= 0) bad(`${what} row ${i + 1}, square ${c + 1}: "${(r as string)[c]}" is not one of ${list}`);
+    });
+    return rows as string[];
+  };
+  const rows = grid(x.rows, 'rows', (c) => !!TERRAIN[c] && !/\d/.test(c), Object.keys(TERRAIN).join(' '));
+  const map = mapFromRows(rows, { scale: 5 });
+  const steps: SceneIntent[] = [];
+  if (x.heightRows !== undefined && x.heightRows !== null) {
+    const h = grid(x.heightRows, 'heightRows', (c) => c === 'L' || c === 'M' || c === 'H', 'L M H');
+    if (h.length !== rows.length || h[0]!.length !== rows[0]!.length) bad(`heightRows must be ${rows[0]!.length} × ${rows.length} like rows`);
+    const feet = mapFromRows(h, { scale: 5 }).terrain;
+    for (const r of heightRects(feet, map.width, map.height)) steps.push({ type: 'scene.height', ...r });
+  }
+  if (x.light === 'dim' || x.light === 'dark') steps.push({ type: 'scene.light', level: x.light });
+  const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';
+  return { name, map: { width: map.width, height: map.height, terrain: map.terrain }, steps };
 }

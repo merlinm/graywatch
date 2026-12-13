@@ -36,6 +36,10 @@ Start over with `docker compose down -v`.
 To host it for real (Google sign-in, Cloud SQL, behind nginx), see
 [docs/HOSTING.md](docs/HOSTING.md).
 
+Maps can be written outside Graywatch, by hand or with an AI that reads the picture: the
+format is [packages/client/public/map-format.html](packages/client/public/map-format.html),
+also served by every Graywatch at `/map-format.html`.
+
 ## Develop
 
 ```bash
