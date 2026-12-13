@@ -6377,9 +6377,6 @@ a.who:hover {
 .campaign .editor-head h1 {
   margin: 2px 0;
 }
-.campaign .head-open {
-  margin-left: auto;
-}
 .camp-grid {
   flex: 1;
   min-height: 0;
