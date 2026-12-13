@@ -387,4 +387,27 @@ describe('fog of war', () => {
     const open = (await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Open field', map: MAP })).sceneId;
     expect((await sceneState(open))?.fog ?? null).toBeNull();
   });
+
+  it("a big map's per-cell strings are stored deflated and read back as they were", async () => {
+    const big = mapFromRows(['#'.repeat(60), ...Array(18).fill('#' + '.'.repeat(58) + '#'), '#'.repeat(60)], { scale: 5 });
+    const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Long hall', map: big });
+    const painted = await submitSceneIntent(pool, {
+      campaignId: campaign,
+      sceneId,
+      ...gm.actor(900),
+      intent: { type: 'scene.height', from: { x: 10, y: 10 }, to: { x: 40, y: 30 }, level: 'low' },
+    });
+    expect(painted.ok).toBe(true);
+    const state = (await sceneState(sceneId))!;
+    expect(typeof state.heights).toBe('string');
+    expect(state.heights!.length).toBe(300 * 100);
+    const raw = (
+      await pool.query<{ h: unknown; n: number }>(
+        "SELECT state->'heights' AS h, length(state::TEXT) AS n FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2",
+        [campaign, sceneId],
+      )
+    ).rows[0]!;
+    expect(raw.h).toEqual({ z: expect.any(String) });
+    expect(raw.n).toBeLessThan(5000);
+  });
 });

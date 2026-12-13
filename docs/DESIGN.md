@@ -662,6 +662,12 @@ minutes between requests; each API answer carries a `Server-Timing` header
 the map it holds (`?map=<id>`) and the map is left out when it is still the
 scene's: a map id names one version for good.
 
+A scene's snapshot keeps its per-cell strings (heights, the fog's revealed)
+deflated in the database (`{z: base64}`, packScene.ts): one character per
+1 ft cell is 80,000 on a big map, written with every intent, and the
+database may be a region away. Plain ones, from before, read as they are;
+SQL that reads those fields must expect either.
+
 One Node process (`packages/server/src/gateway.ts`) serves the HTTP API, the
 WebSocket feed and the built client.
 

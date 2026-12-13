@@ -10,6 +10,7 @@
  * version by '<account_id>.<map_id>.<version>', an account by its id.
  */
 
+import { packScene, unpackScene } from './packScene';
 import {
   applyCharacter,
   boardOf,
@@ -336,6 +337,7 @@ async function hold(db: Db, campaignId: number, sceneId: number, accountId: numb
     }>('SELECT gw.scene_world($1, $2, $3) AS w', [campaignId, sceneId, accountId])
   ).rows[0]?.w;
   if (!w?.state) return null;
+  w.state = unpackScene(w.state);
   const characters = w.characters;
   for (const tried = new Set(Object.keys(characters)); ;) {
     const states = Object.fromEntries(Object.entries(characters).map(([id, c]) => [id, c.state]));
@@ -426,7 +428,7 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
         ...base,
         events: routedRows(result.events),
         engine_version: ENGINE_VERSION,
-        state: result.world.scene,
+        state: packScene(result.world.scene),
         tokens: tokenRows(result.world),
         characters: [...touched].map((id) => {
           const state = result.world.characters[id]!;
@@ -573,7 +575,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   }
 
   const name = sceneName(input.campaignId, input.sceneId);
-  const state = row.state ?? emptyScene(name);
+  const state = unpackScene(row.state) ?? emptyScene(name);
   const chars = await lockCharacters(c, state, input.intent);
   const mapId = input.intent?.type === 'scene.create' ? input.intent.mapId : state.map.id;
   const map = typeof mapId === 'string' ? await loadMap(c, mapId) : null;
@@ -611,7 +613,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
       JSON.stringify(x.intent),
       JSON.stringify(routedRows(result.events)),
       ENGINE_VERSION,
-      JSON.stringify(result.world.scene),
+      JSON.stringify(packScene(result.world.scene)),
       JSON.stringify(tokenRows(result.world)),
       JSON.stringify(characters),
     ])
@@ -1003,6 +1005,7 @@ export async function readEvents(db: Db, key: StreamKey, afterSeq: number, toSeq
 
 export async function loadScene(db: Db, campaignId: number, sceneId: number): Promise<SceneState | null> {
   const r = await db.query<{ state: SceneState | null }>('SELECT state FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2', [campaignId, sceneId]);
+  for (const row of r.rows) row.state = unpackScene(row.state);
   return r.rows[0]?.state ?? null;
 }
 

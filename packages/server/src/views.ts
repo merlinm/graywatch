@@ -3,6 +3,7 @@
  * as the client draws it. Plain queries; nothing here writes.
  */
 
+import { unpackScene } from './packScene';
 import { linkedCharacterIds, sceneCharacterIds, type CharacterState, type GridMap, type SceneState } from '@graywatch/engine';
 import type pg from 'pg';
 import { loadMap, loadScene } from './store';
@@ -176,6 +177,7 @@ export async function sceneRead(
   if (!r) return null;
   const access = { role: r.role, is_open: r.is_open, current: r.current };
   if (!r.state) return { access, view: null };
+  r.state = unpackScene(r.state);
   const characters = r.characters;
   for (;;) {
     const keys = linkedCharacterIds(r.state, characters).filter((id) => /^\d+$/.test(id) && !characters[id]);
