@@ -92,10 +92,20 @@ export function lightCells(board: Board, extra: { light: LightKind; at: Cell }[]
   return out;
 }
 
-/** Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if already worked out. */
-export function partySight(board: Board, light: LightLevel, extra: { creature: Creature; at: Cell }[] = [], lit?: Uint8Array): Uint8Array {
+/**
+ * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if
+ * already worked out. `whose`: only these of the party look (a player's own tokens).
+ */
+export function partySight(
+  board: Board,
+  light: LightLevel,
+  extra: { creature: Creature; at: Cell }[] = [],
+  lit?: Uint8Array,
+  whose?: (c: Creature) => boolean,
+): Uint8Array {
   const out = new Uint8Array(board.map.width * board.map.height);
-  const looks = [...partyEyes(board).map((c) => ({ creature: c, at: c.pos })), ...extra];
+  const eyes = partyEyes(board).filter((c) => !whose || whose(c));
+  const looks = [...eyes.map((c) => ({ creature: c, at: c.pos })), ...extra];
   if (light !== 'dark') {
     for (const e of looks) viewshed(board.map, e.at, Infinity, out);
     return out;

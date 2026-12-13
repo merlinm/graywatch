@@ -274,7 +274,10 @@ and a list of steps built from a few primitives:
   party has never looked, a dark wash over what it has seen before, and the
   map as lit where it looks now (bright, or shaded dim and dark by the
   scene's light). The party's sight reveals cells as its tokens move
-  (`fog.revealed`). The GM turns fog on or off (the cloud) and sets the light
+  (`fog.revealed`), and the explored map is the whole party's; what is seen
+  now, and lit, is only what a player's own tokens see (a player with no
+  token on the scene, and the GM looking as players, see through the whole
+  party). Party tokens always show. The GM turns fog on or off (the cloud) and sets the light
   (lit, dim, dark: the sun's menu) from icons in the top bar, beside the
   movement ones; the map panel also pauses revealing, covers it all again, or looks as the
   players do. Without

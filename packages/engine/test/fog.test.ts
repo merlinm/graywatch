@@ -1,7 +1,7 @@
 /* The fog of war: what party tokens reveal, the GM's pause and reset, and sight in the dark. */
 
 import { describe, expect, it } from 'vitest';
-import { doorsOf, lightCells, monster, monsterInit, replayScene, viewshed, withDoors, type SceneLogEvent } from '../src';
+import { doorsOf, lightCells, partySight, monster, monsterInit, replayScene, viewshed, withDoors, type SceneLogEvent } from '../src';
 import { player, sq, Table } from './helpers';
 
 /* Two rooms, a door between (5 ft squares: 12 by 5, so 60 by 25 ft). */
@@ -35,6 +35,20 @@ describe('sight', () => {
     viewshed(t.w.map!, sq(2, 2), 6, near);
     expect(near[at({ x: 12, y: 12 })]).toBe(1);
     expect(near[at(sq(1, 1))]).toBe(0);
+  });
+});
+
+describe('whose eyes', () => {
+  it('a player sees now through their own tokens; the party through all of them', () => {
+    const t = new Table({ rows: ROOMS });
+    t.hero('ana', 2, 2);
+    t.hero('cy', 8, 2);
+    const ana_ = t.board.creatures.ana!.controller;
+    expect(ana_).not.toBe(t.board.creatures.cy!.controller);
+    const all = partySight(t.board, 'bright');
+    const hers = partySight(t.board, 'bright', [], undefined, (c) => c.controller === ana_);
+    expect([all[at(sq(1, 1))], all[at(sq(9, 2))]]).toEqual([1, 1]);
+    expect([hers[at(sq(1, 1))], hers[at(sq(9, 2))]]).toEqual([1, 0]);
   });
 });
 

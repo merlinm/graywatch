@@ -318,8 +318,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const light = view?.scene.light ?? 'bright';
   /* Lights carried, where the map is not in full light. */
   const lit = useMemo(() => (light !== 'bright' && fullBoard ? lightCells(fullBoard) : null), [light, fullBoard]);
-  const sight = useMemo(() => (fogOn && fullBoard ? partySight(fullBoard, light, [], lit ?? undefined) : null), [fogOn, fullBoard, light, lit]);
   const fogView = !gm || asPlayers;
+  /*
+   * A player sees now through their own tokens (the explored map is the party's). The GM looking as players, or a player with no token here, sees
+   * through the whole party.
+   */
+  const sight = useMemo(() => {
+    if (!fogOn || !fullBoard) return null;
+    const me_ = String(me.accountId);
+    const own = !gm && Object.values(fullBoard.creatures).some((c) => c.side === 'party' && c.controller === me_);
+    return partySight(fullBoard, light, [], lit ?? undefined, own ? (c) => c.controller === me_ : undefined);
+  }, [fogOn, fullBoard, light, lit, gm, me.accountId]);
   const board = useMemo(() => (sight && fullBoard && fogView ? seenBoard(fullBoard, sight) : fullBoard), [sight, fullBoard, fogView]);
   /* What to shade: fog (unexplored, remembered) and the light (dim, dark). */
   const fog = useMemo(
