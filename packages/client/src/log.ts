@@ -116,8 +116,12 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return p.text;
     case 'tempHp.gained':
       return `${name(p.targetId)} gains ${p.after - p.before} temporary HP (${p.source})`;
-    case 'hp.healed':
-      return `${name(p.targetId)} heals ${p.amount}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP` : ''}`;
+    case 'hp.healed': {
+      /* What it actually healed: the maximum may stop it short of what was rolled or asked for. */
+      const healed = p.hpAfter - p.hpBefore;
+      const capped = healed < p.amount ? (p.roll ? ` (rolled ${p.amount}; at the maximum)` : ' (to the maximum)') : '';
+      return `${name(p.targetId)} heals ${healed}${capped}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP` : ''}`;
+    }
     case 'condition.added':
       return `${name(p.targetId)} is ${p.condition}`;
     case 'condition.removed':

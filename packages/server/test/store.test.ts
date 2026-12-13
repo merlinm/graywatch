@@ -10,6 +10,7 @@ import {
   loadScene,
   openSession,
   readEvents,
+  readSceneLog,
   submitCharacterIntent,
   submitSceneIntent,
   verifyStream,
@@ -144,6 +145,31 @@ describe('event store', () => {
     const before = await worldAt(pool, campaign, sceneId, gpos[0]! - 1);
     expect(before.characters[pc]!.live!.hp).toBe(14);
     expect((await worldAt(pool, campaign, sceneId)).characters[pc]!.live!.hp).toBe(9);
+  });
+
+  it("a scene's log brings the hand changes of characters on it, in their places", async () => {
+    const pc = await readyCharacter();
+    const away = await readyCharacter();
+    const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), fog: false, name: 'Hall of records', map: MAP });
+    expect((await scene(sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 12, y: 7 } })).ok).toBe(true);
+    const hurt = await submitCharacterIntent(pool, {
+      characterId: Number(pc),
+      ...alice.actor(),
+      intent: { type: 'character.hp', op: 'damage', amount: 0, parts: [{ type: 'fire', amount: 3 }] },
+    });
+    expect(hurt.ok).toBe(true);
+    /* One not on this scene: its hand changes stay out. */
+    expect(
+      (await submitCharacterIntent(pool, { characterId: Number(away), ...alice.actor(), intent: { type: 'character.hp', op: 'damage', amount: 1 } })).ok,
+    ).toBe(true);
+    expect((await scene(sceneId, gm, { type: 'scene.light', level: 'dim' })).ok).toBe(true);
+    const log = await readSceneLog(pool, campaign, sceneId, 0, [Number(pc)]);
+    const tail = log.filter((e) => ['token.placed', 'damage.dealt', 'scene.lit'].includes(e.type)).map((e) => [e.stream, e.streamId, e.type]);
+    expect(tail).toEqual([
+      ['scene', `${campaign}.${sceneId}`, 'token.placed'],
+      ['character', pc, 'damage.dealt'],
+      ['scene', `${campaign}.${sceneId}`, 'scene.lit'],
+    ]);
   });
 
   it("keeps a player's saving throw waiting across requests (campaign default: players roll)", async () => {

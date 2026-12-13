@@ -28,6 +28,7 @@ import {
   MapFileError,
   MONSTERS,
   readMapFile,
+  sceneCharacterIds,
   type CharacterIntent,
   type MapFile,
   type SceneIntent,
@@ -48,6 +49,7 @@ import {
   loadScene,
   openSession,
   readEvents,
+  readSceneLog,
   roleOf,
   sessionAccount,
   submitCharacterIntent,
@@ -868,7 +870,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
       const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : Math.max(0, view.scene.version - 200);
       if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, 'invalid', 'after must be a whole number');
-      const events = await readEvents(pool, { stream: 'scene', campaignId, sceneId }, after);
+      const characterIds = sceneCharacterIds(view.scene)
+        .filter((id) => /^\d+$/.test(id))
+        .map(Number);
+      const events = await readSceneLog(pool, campaignId, sceneId, after, characterIds);
       return send(res, 200, gm ? events : visibleEvents(events, hiddenIds(view.scene)));
     }
 

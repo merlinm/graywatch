@@ -1003,6 +1003,32 @@ export async function readEvents(db: Db, key: StreamKey, afterSeq: number, toSeq
   return r.rows.map(toStored);
 }
 
+/**
+ * A scene's log from a point on, as its page shows it: the scene's own
+ * events, and in their places among them those of characters that intents
+ * on this scene wrote, or that were changed by hand (from a sheet) while on
+ * it: hit points, conditions. In one round trip; older than the scene's
+ * first event in it, nothing of a character's.
+ */
+export async function readSceneLog(db: Db, campaignId: number, sceneId: number, afterSeq: number, characterIds: number[]): Promise<StoredEvent[]> {
+  const r = await db.query<EventRow>(
+    `WITH s AS (
+       SELECT 'scene' AS stream, campaign_id || '.' || scene_id AS stream_id, seq, gpos, type, payload
+       FROM gw.scene_event
+       WHERE campaign_id = $1 AND scene_id = $2 AND seq > $3)
+     SELECT * FROM s
+     UNION ALL
+     SELECT 'character', e.character_id::TEXT, e.seq, e.gpos, e.type, e.payload
+     FROM gw.character_event e
+     JOIN gw.intent i USING (account_id, session_id, intent_no, step)
+     WHERE e.gpos >= (SELECT min(gpos) FROM s)
+       AND ((i.campaign_id = $1 AND i.scene_id = $2) OR (i.character_id = e.character_id AND e.character_id = ANY($4)))
+     ORDER BY gpos`,
+    [campaignId, sceneId, afterSeq, characterIds],
+  );
+  return r.rows.map(toStored);
+}
+
 export async function loadScene(db: Db, campaignId: number, sceneId: number): Promise<SceneState | null> {
   const r = await db.query<{ state: SceneState | null }>('SELECT state FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2', [campaignId, sceneId]);
   for (const row of r.rows) row.state = unpackScene(row.state);
