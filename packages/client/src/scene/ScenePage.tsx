@@ -1082,10 +1082,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         )}
         <span className="spacer" />
         <LibraryMenu me={me} newTab />
-        <span className="muted">
+        <a className="muted who" href="#/account" target="_blank" rel="noopener" title="Your account: the name other players see">
           {me.displayName}
           {gm ? ' · GM' : ''}
-        </span>
+        </a>
         <button
           className="icon"
           aria-label={rightOpen ? 'Hide the log panel' : 'Show the log panel'}

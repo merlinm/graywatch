@@ -40,6 +40,7 @@ import {
   endSession,
   nextIntentNo,
   deleteCampaign,
+  renameAccount,
   loadMap,
   loadScene,
   openSession,
@@ -214,6 +215,15 @@ function send(res: http.ServerResponse, status: number, body: unknown, headers: 
   res.end(JSON.stringify(body));
 }
 
+/* A name for an account: 3 to 24 letters, digits, spaces and - _ . ', starting with a letter or digit. */
+function accountName(v: unknown): string {
+  const name = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
+  if (name.length < 3 || name.length > 24) throw new HttpError(400, 'invalid', 'a name is 3 to 24 characters');
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} '._-]*$/u.test(name))
+    throw new HttpError(400, 'invalid', "a name is letters, digits, spaces and - _ . ', starting with a letter or digit");
+  return name;
+}
+
 const posInt = (v: unknown, what: string): number => {
   const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
   if (!Number.isSafeInteger(n) || (n as number) < 1) throw new HttpError(400, 'invalid', `${what} must be a whole number from 1`);
@@ -300,12 +310,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (!state || !code || url.searchParams.get('state') !== state) return fail('the sign-in took too long or was started elsewhere; try again');
     try {
       const who = await exchange(g, code);
-      const r = await pool.query<{ account_id: number }>('SELECT account_id FROM gw.account_login($1, $2, $3, $4)', [
-        'google',
-        who.subject,
-        who.email,
-        who.name,
-      ]);
+      /* The provider's name for the person is not used: their name here is their own choice, on the account page. */
+      const r = await pool.query<{ account_id: number }>('SELECT account_id FROM gw.account_login($1, $2, $3)', ['google', who.subject, who.email]);
       return redirect(res, `/#${next}`, [clear, await signInCookie(Number(r.rows[0]!.account_id))]);
     } catch (err) {
       if (err instanceof SignInError) return fail(err.message);
@@ -351,6 +357,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
     const accountId = await requireAccount(req);
 
     if (route === 'GET /me') return send(res, 200, await home(pool, accountId));
+    /* The account's name, the one every other player sees: its own choice, unique on the server. */
+    if (route === 'PUT /account') {
+      const name = accountName((await readJson(req)).displayName);
+      if (!(await renameAccount(pool, accountId, name))) throw new HttpError(409, 'taken', `“${name}” is taken: try another`);
+      return send(res, 200, { displayName: name });
+    }
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
     /* Maps in the library: the viewer's own (edited on the map page) and those other GMs share. */
     if (route === 'GET /maps') return send(res, 200, await storedMaps(pool, accountId));

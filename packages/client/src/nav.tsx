@@ -29,6 +29,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/feats') return [{ label: 'Feats' }];
   if (hash === '#/items') return [{ label: 'Items' }];
   if (hash === '#/maps') return [{ label: 'Maps' }];
+  if (hash === '#/account') return [{ label: 'Your account' }];
   if (hash === '#/monsters') return [{ label: 'Monsters' }];
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
   if (lore) {
@@ -124,7 +125,9 @@ export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onS
         ))}
       </nav>
       <LibraryMenu me={me} />
-      <span className="who">{me.displayName}</span>
+      <a className="who" href="#/account" title="Your account: the name other players see">
+        {me.displayName}
+      </a>
       <button className="link signout" onClick={onSignOut}>
         Sign out
       </button>

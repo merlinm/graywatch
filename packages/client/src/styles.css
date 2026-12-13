@@ -6159,3 +6159,31 @@ button.danger:disabled,
 .map-in-use p {
   margin: 0.25rem 0 0;
 }
+
+/* The account page, and the nudge to choose a name. */
+.account-page .card {
+  max-width: 36rem;
+}
+a.who {
+  color: inherit;
+  text-decoration: none;
+}
+a.who:hover {
+  text-decoration: underline;
+}
+.choose-name {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--gilt);
+  background: var(--parch-hi);
+}
+.account-page .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: bold;
+}
+.account-page .field input {
+  max-width: 20rem;
+  font-weight: normal;
+}

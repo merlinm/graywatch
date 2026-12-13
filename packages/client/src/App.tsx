@@ -15,6 +15,7 @@ import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
 import { MapEditorPage } from './maps/MapEditorPage';
 import { MapsPage } from './maps/MapsPage';
+import { AccountPage, unchosenName } from './AccountPage';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -66,7 +67,14 @@ export function App() {
     <div className="shell">
       <TopNav me={me} crumbs={crumbsFor(hash, me)} onSignOut={signOut} />
       <main className="shell-main">
-        {fullSheet ? (
+        {unchosenName(me.displayName) && hash !== '#/account' && (
+          <p className="choose-name">
+            Other players see you as “{me.displayName}”. <a href="#/account">Choose your name</a>
+          </p>
+        )}
+        {hash === '#/account' ? (
+          <AccountPage me={me} reloadMe={load} />
+        ) : fullSheet ? (
           <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />
         ) : character ? (
           <CharacterPage key={hash} me={me} characterId={Number(character[1])} />

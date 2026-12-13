@@ -90,7 +90,8 @@ describe('Google sign-in', () => {
     const first = await signIn('c1');
     expect(first.location).toBe('/#/invite/abc');
     const me = await (await get('/api/me', first.signin)).json();
-    expect(me.displayName).toBe('Ada Quill');
+    /* Not the name Google gives: the account chooses its own. */
+    expect(me.displayName).toBe('Adventurer');
 
     people.c2 = claims({ name: 'Ada Q.' });
     const again = await signIn('c2', '/');
@@ -118,7 +119,7 @@ describe('Google sign-in', () => {
     expect((await signIn('c6')).signin).toBeDefined();
     expect(
       (await pool.query("SELECT display_name FROM gw.account a JOIN gw.account_login l USING (account_id) WHERE l.subject = '2005'")).rows[0].display_name,
-    ).toBe('cy');
+    ).toBe('Adventurer 2');
   });
 
   it('refuses a callback whose state does not match the one it sent', async () => {

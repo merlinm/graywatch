@@ -134,6 +134,11 @@ export async function createAccount(db: Db, displayName: string): Promise<number
 }
 
 /** A new session for an account, numbering its intents from 1. A sign-in gives its token's hash. */
+/** The account takes a new name; false if another account has it (letter case aside). */
+export async function renameAccount(db: Db, accountId: number, name: string): Promise<boolean> {
+  return (await db.query<{ ok: boolean }>('SELECT gw.account_rename($1, $2) AS ok', [accountId, name])).rows[0]!.ok;
+}
+
 export async function openSession(db: Db, accountId: number, tokenHash: Buffer | null = null): Promise<number> {
   return (await db.query<{ s: number }>('SELECT gw.session_open($1, $2) AS s', [accountId, tokenHash])).rows[0]!.s;
 }
