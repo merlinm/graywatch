@@ -19,7 +19,17 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { MAP_LIMITS, MONSTERS, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
+import {
+  ENGINE_VERSION,
+  MAP_LIMITS,
+  mapFileOf,
+  MapFileError,
+  MONSTERS,
+  readMapFile,
+  type CharacterIntent,
+  type MapFile,
+  type SceneIntent,
+} from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
@@ -29,6 +39,7 @@ import {
   createScene,
   endSession,
   nextIntentNo,
+  loadMap,
   loadScene,
   openSession,
   readEvents,
@@ -50,6 +61,7 @@ import {
   putCampaignAsset,
   putCharacterAsset,
   tokenImage,
+  type Crop,
   type Image,
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
@@ -126,7 +138,21 @@ async function readJson(req: http.IncomingMessage): Promise<Record<string, unkno
 }
 
 /** An uploaded picture, as a token image. */
-async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'token'): Promise<Image> {
+/** ?crop=x,y,w,h&of=W,H on a map upload: the part of the picture to keep (see Crop). */
+function cropOf(url: URL): Crop | undefined {
+  if (!url.searchParams.has('crop')) return undefined;
+  const nums = (k: string, n: number) => {
+    const v = (url.searchParams.get(k) ?? '').split(',').map(Number);
+    if (v.length !== n || v.some((x) => !Number.isFinite(x) || x < 0 || x > 1e6)) throw new HttpError(400, 'invalid', `${k} is ${n} numbers`);
+    return v;
+  };
+  const [x, y, w, h] = nums('crop', 4) as [number, number, number, number];
+  const [ow, oh] = nums('of', 2) as [number, number];
+  if (w < 1 || h < 1 || ow < 1 || oh < 1) throw new HttpError(400, 'invalid', 'the part to keep is empty');
+  return { x, y, w, h, of: { w: ow, h: oh } };
+}
+
+async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop): Promise<Image> {
   const chunks: Buffer[] = [];
   let size = 0;
   const max = use === 'map' ? MAX_MAP_UPLOAD : MAX_UPLOAD;
@@ -137,7 +163,7 @@ async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'toke
   }
   if (!size) throw new HttpError(400, 'invalid', 'send the picture as the request body');
   try {
-    return await (use === 'map' ? mapImage : tokenImage)(Buffer.concat(chunks));
+    return await (use === 'map' ? mapImage(Buffer.concat(chunks), crop) : tokenImage(Buffer.concat(chunks)));
   } catch (err) {
     if (err instanceof ImageError) throw new HttpError(400, 'invalid', err.message);
     throw err;
@@ -329,13 +355,31 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
       /* A new map for a campaign (GM): open floor of the given size, with its picture; numbered like any intent. */
       if (target.newScene === true) {
-        const i = intent as { type?: unknown; name?: unknown; widthFt?: unknown; heightFt?: unknown; background?: unknown; library?: unknown };
+        const i = intent as {
+          type?: unknown;
+          name?: unknown;
+          widthFt?: unknown;
+          heightFt?: unknown;
+          background?: unknown;
+          library?: unknown;
+          mapFile?: unknown;
+        };
         if (i.type !== 'scene.open') throw new HttpError(400, 'invalid', 'a new map starts with scene.open');
         const name = typeof i.name === 'string' ? i.name.trim().slice(0, 80) : '';
         /* A map from the library: its walls, terrain, heights and picture; the name is the GM's or the library's. */
         const lib = i.library === undefined ? undefined : libraryMap(String(i.library));
         if (i.library !== undefined && !lib) throw new HttpError(400, 'invalid', 'no such map in the library');
-        if (!name && !lib) throw new HttpError(400, 'invalid', 'a map needs a name');
+        /* A map file: its terrain, heights, doors and lights; its picture uploaded first (background), or a built-in one it names. */
+        let file: ReturnType<typeof readMapFile> | undefined;
+        if (i.mapFile !== undefined) {
+          try {
+            file = readMapFile(i.mapFile);
+          } catch (err) {
+            if (err instanceof MapFileError) throw new HttpError(400, 'invalid', err.message);
+            throw err;
+          }
+        }
+        if (!name && !lib && !file?.name) throw new HttpError(400, 'invalid', 'a map needs a name');
         const ft = (v: unknown, what: string) => {
           if (!Number.isInteger(v) || (v as number) < 5 || (v as number) > MAP_LIMITS.maxFt || (v as number) % 5)
             throw new HttpError(400, 'invalid', `${what} is 5 to ${MAP_LIMITS.maxFt} ft, in whole squares`);
@@ -343,7 +387,20 @@ export function createGateway(opts: GatewayOptions): Gateway {
         };
         const campaignId = posInt(target.campaignId, 'campaignId');
         let open: Parameters<typeof createScene>[1];
-        if (lib) open = { ...actor, campaignId, name: name || lib.name, map: lib.map, background: lib.background, heights: lib.heights };
+        if (file) {
+          const pic = (i.mapFile as { picture?: { builtin?: unknown } }).picture;
+          const builtin = typeof pic?.builtin === 'string' && /^builtin\/[a-z0-9][\w.-]{0,80}$/.test(pic.builtin) ? pic.builtin : null;
+          const background = typeof i.background === 'string' ? i.background : builtin;
+          open = { ...actor, campaignId, name: name || file.name, map: file.map, background, steps: file.steps };
+        } else if (lib)
+          open = {
+            ...actor,
+            campaignId,
+            name: name || lib.name,
+            map: lib.map,
+            background: lib.background,
+            steps: lib.heights.map((h): SceneIntent => ({ type: 'scene.height', ...h })),
+          };
         else {
           const width = ft(i.widthFt, 'width');
           const height = ft(i.heightFt, 'height');
@@ -411,7 +468,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (method === 'POST' && (path.length === 3 || (path.length === 4 && path[3] === 'map'))) {
           if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds pictures');
           const kind = path.length === 4 ? 'map' : 'token';
-          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req, kind), kind)}` });
+          const crop = kind === 'map' ? cropOf(url) : undefined;
+          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req, kind, crop), kind)}` });
         }
         /* GET .../assets: the list, for the token library page. */
         if (method === 'GET' && path.length === 3) return send(res, 200, { pictures: await campaignAssets(pool, campaignId) });
@@ -478,6 +536,30 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (!campaignId) throw new HttpError(404, 'not_found', 'this invite link is not valid any more');
         return send(res, 200, { campaignId: Number(campaignId) });
       }
+    }
+    /* A map as a file (GM): terrain, heights, doors, light, lights and its picture; added to a campaign from "Add a map". */
+    if (method === 'GET' && path[0] === 'scenes' && path.length === 4 && path[3] === 'map-file') {
+      const campaignId = posInt(path[1], 'campaign');
+      const sceneId = posInt(path[2], 'scene');
+      if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM downloads maps');
+      const scene = await loadScene(pool, campaignId, sceneId);
+      const map = scene && (await loadMap(pool, scene.map.id));
+      if (!scene || !map) throw new HttpError(404, 'not_found', 'no such scene');
+      const file: MapFile = mapFileOf(scene, map, ENGINE_VERSION);
+      const bg = scene.background ?? null;
+      if (bg?.startsWith('builtin/')) file.picture = { builtin: bg };
+      else if (bg && /^c\d+$/.test(bg)) {
+        const img = await campaignAsset(pool, campaignId, Number(bg.slice(1)));
+        if (img) file.picture = { mime: img.mime, data: Buffer.from(img.bytes).toString('base64') };
+      }
+      const fileName = `${
+        scene.name
+          .replace(/[^\w -]+/g, '')
+          .trim()
+          .replace(/\s+/g, '-')
+          .slice(0, 60) || 'map'
+      }.graywatch-map.json`;
+      return send(res, 200, file, { 'content-disposition': `attachment; filename="${fileName}"` });
     }
     if (method === 'GET' && path[0] === 'scenes' && (path.length === 3 || (path.length === 4 && path[3] === 'events'))) {
       const campaignId = posInt(path[1], 'campaign');

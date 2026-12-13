@@ -56,12 +56,40 @@ export async function tokenImage(upload: Buffer): Promise<Image> {
   return { mime: 'image/webp', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
-/** Turns an upload into a map picture: its own shape, shrunk to fit 4096 px if larger. Throws ImageError. */
-export async function mapImage(upload: Buffer): Promise<Image> {
+/**
+ * A part of a picture to keep: x, y, w, h in the pixels of the picture as
+ * the browser showed it, `of` px wide and high (an SVG may be drawn here at
+ * another size, so the part is scaled to the picture as drawn).
+ */
+export interface Crop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  of: { w: number; h: number };
+}
+
+/** Turns an upload into a map picture: its own shape (or the part cropped), shrunk to fit 4096 px if larger. Throws ImageError. */
+export async function mapImage(upload: Buffer, crop?: Crop): Promise<Image> {
   let bytes: Buffer;
   try {
-    const img = await open(upload, 200_000_000, MAP_SIDE);
-    bytes = await img.rotate().resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    let img = await open(upload, 200_000_000, MAP_SIDE);
+    if (crop) {
+      const meta = await img.metadata();
+      /* EXIF orientations 5 to 8 turn the picture a quarter: the browser shows it turned. */
+      const turned = (meta.orientation ?? 1) >= 5;
+      const W = (turned ? meta.height : meta.width) ?? 0;
+      const H = (turned ? meta.width : meta.height) ?? 0;
+      const sx = W / crop.of.w;
+      const sy = H / crop.of.h;
+      const left = Math.max(0, Math.round(crop.x * sx));
+      const top = Math.max(0, Math.round(crop.y * sy));
+      const width = Math.min(W - left, Math.round(crop.w * sx));
+      const height = Math.min(H - top, Math.round(crop.h * sy));
+      if (width < 1 || height < 1) throw new ImageError('the part to keep is outside the picture');
+      img = sharp(await img.rotate().extract({ left, top, width, height }).toBuffer(), { limitInputPixels: 200_000_000 });
+    } else img = img.rotate();
+    bytes = await img.resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
   } catch (err) {
     if (err instanceof ImageError) throw err;
     throw new ImageError('that is not a picture this server can read');

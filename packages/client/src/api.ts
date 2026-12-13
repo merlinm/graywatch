@@ -81,7 +81,10 @@ export type Target = { campaignId: number; sceneId: number } | { characterId: nu
 
 /** Opens a new map in a campaign (GM): open floor of this size, with its picture, or a map from the library. */
 export type NewMapIntent =
-  { type: 'scene.open'; name: string; widthFt: number; heightFt: number; background: string | null } | { type: 'scene.open'; name: string; library: string };
+  | { type: 'scene.open'; name: string; widthFt: number; heightFt: number; background: string | null }
+  | { type: 'scene.open'; name: string; library: string }
+  /** A map file's map (its picture uploaded first, as background, unless it names a built-in one). */
+  | { type: 'scene.open'; name: string; mapFile: unknown; background: string | null };
 
 /** A map in the built-in library (GET /maps/library): walls, terrain and picture ready to play. */
 export interface LibraryMap {

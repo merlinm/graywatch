@@ -9,28 +9,38 @@ import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, type CampaignView, type InvitePreview, type LibraryMap, type Me } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { nameOf } from '../home/Home';
+import { MapIntake } from './MapIntake';
 
 const MAX_SQUARES = 80;
 const clampSquares = (n: number) => Math.max(1, Math.min(MAX_SQUARES, Math.round(n) || 1));
 
-/** Squares across and down for a picture: its shape, 20 squares on the long side. */
-function squaresFor(w: number, h: number): [number, number] {
-  return w >= h ? [20, clampSquares((20 * h) / w)] : [clampSquares((20 * w) / h), 20];
-}
+/** A map file (GET /scenes/<c>/<s>/map-file) as read here; the server checks the rest. */
+type MapFileData = {
+  format: string;
+  version: number;
+  name?: string;
+  widthFt: number;
+  heightFt: number;
+  picture?: { builtin: string } | { mime: string; data: string } | null;
+  [k: string]: unknown;
+};
 
-function imageSize(file: File): Promise<[number, number]> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      resolve([img.naturalWidth, img.naturalHeight]);
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
-      reject(new Error('That file is not a picture this browser can read.'));
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
+const fileOf = (p: { mime: string; data: string }) => {
+  const bin = atob(p.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new File([bytes], 'map', { type: p.mime });
+};
+
+/** Opens the file picker for one file of these types; null if cancelled. */
+function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
   });
 }
 
@@ -43,12 +53,17 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
-  const [file, setFile] = useState<File | null>(null);
   const [across, setAcross] = useState(16);
   const [down, setDown] = useState(10);
-  /* The built-in maps, fetched when the GM first opens "Add a map"; the one picked, or null for a picture of their own. */
+  /*
+   * Where a new map starts: a picture of the GM's own (through intake), a
+   * map file, a library map, or blank floor. The library is fetched when the
+   * GM first opens "Add a map".
+   */
+  const [start, setStart] = useState<
+    { kind: 'picture'; file: File } | { kind: 'file'; data: MapFileData; fileName: string } | { kind: 'library'; map: LibraryMap } | { kind: 'blank' } | null
+  >(null);
   const [library, setLibrary] = useState<LibraryMap[] | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     if (!adding || library) return;
     api<{ maps: LibraryMap[] }>('GET', '/maps/library').then(
@@ -56,7 +71,6 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       () => setLibrary([]),
     );
   }, [adding, library]);
-  const fromLibrary = library?.find((m) => m.id === picked) ?? null;
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
@@ -69,46 +83,53 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
       setBusy(false);
     }
   };
-  const choose = async (f: File | null) => {
-    setFile(f);
-    if (!f) return;
-    if (!name.trim())
-      setName(
-        f.name
-          .replace(/\.[^.]+$/, '')
-          .replace(/[-_]+/g, ' ')
-          .slice(0, 80),
-      );
-    try {
-      const [w, h] = await imageSize(f);
-      const [a, d] = squaresFor(w, h);
-      setAcross(a);
-      setDown(d);
-    } catch (err) {
-      onError((err as Error).message);
-    }
+  const done = async () => {
+    setAdding(false);
+    setStart(null);
+    setName('');
+    setAcross(16);
+    setDown(10);
+    onError(null);
+    await reload();
   };
+  const choosePicture = async () => {
+    const f = await pickImage();
+    if (f) setStart({ kind: 'picture', file: f });
+  };
+  const chooseMapFile = () =>
+    run(async () => {
+      const f = await pickFile('.json,application/json');
+      if (!f) return;
+      let data: MapFileData;
+      try {
+        data = JSON.parse(await f.text()) as MapFileData;
+      } catch {
+        throw new Error('That file is not a Graywatch map file.');
+      }
+      if (data?.format !== 'graywatch-map') throw new Error('That file is not a Graywatch map file.');
+      if (data.version !== 1) throw new Error('That map file was made by a newer Graywatch: it cannot be read here yet.');
+      setStart({ kind: 'file', data, fileName: f.name });
+      setName(String(data.name ?? '').slice(0, 80));
+    });
   const add = () =>
     run(async () => {
       let r;
-      if (fromLibrary)
-        r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: fromLibrary.id });
-      else {
-        const background = file ? (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, file)).art : null;
+      if (start?.kind === 'library')
+        r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), library: start.map.id });
+      else if (start?.kind === 'file') {
+        /* The picture goes up on its own (the request would be too big with it); a built-in one is named in the file. */
+        const pic = start.data.picture;
+        const background = pic && 'data' in pic ? (await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map`, fileOf(pic))).art : null;
+        const mapFile = { ...start.data, picture: pic && 'builtin' in pic ? pic : null };
+        r = await session.submit(me.accountId, { campaignId, newScene: true }, { type: 'scene.open', name: name.trim(), mapFile, background });
+      } else
         r = await session.submit(
           me.accountId,
           { campaignId, newScene: true },
-          { type: 'scene.open', name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5, background },
+          { type: 'scene.open', name: name.trim(), widthFt: clampSquares(across) * 5, heightFt: clampSquares(down) * 5, background: null },
         );
-      }
       if (!r.ok) throw new Error(r.message);
-      setAdding(false);
-      setPicked(null);
-      setName('');
-      setFile(null);
-      setAcross(16);
-      setDown(10);
-      await reload();
+      await done();
     });
   const changePicture = (s: Scene) =>
     run(async () => {
@@ -187,6 +208,14 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                         Remove picture
                       </button>
                     )}
+                    <a className="button" href={`/api/scenes/${campaignId}/${s.sceneId}/map-file`} download>
+                      Download map
+                    </a>
+                    {s.background && (
+                      <a className="link small" href={artUrl(s.background, campaignId)} download={`${s.name}.webp`}>
+                        Download picture
+                      </a>
+                    )}
                     {s.sceneId !== view.currentSceneId && (
                       <button disabled={busy} title="Players see only the map they are on" onClick={() => movePlayers(s)}>
                         Move players here
@@ -200,7 +229,12 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
         </ul>
       )}
       {gm &&
-        (adding ? (
+        (adding && start?.kind === 'picture' ? (
+          <section className="add-map" aria-label="Add a map">
+            <h4>Add a map</h4>
+            <MapIntake accountId={me.accountId} campaignId={campaignId} file={start.file} onAdded={done} onCancel={() => setStart(null)} />
+          </section>
+        ) : adding ? (
           <form
             className="add-map"
             aria-label="Add a map"
@@ -211,24 +245,38 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
           >
             <h4>Add a map</h4>
             <div className="map-library" role="radiogroup" aria-label="Start from">
-              <button type="button" role="radio" aria-checked={picked === null} className="map-choice" onClick={() => setPicked(null)}>
+              <button type="button" role="radio" aria-checked={false} className="map-choice" disabled={busy} onClick={() => void choosePicture()}>
                 <span className="map-thumb">
                   <span>your picture</span>
                 </span>
-                <b>Your own picture</b>
-                <span className="muted small">Open floor, any size</span>
+                <b>Your own picture…</b>
+                <span className="muted small">Set its scale, crop it</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={start?.kind === 'file'}
+                className="map-choice"
+                disabled={busy}
+                onClick={() => void chooseMapFile()}
+              >
+                <span className="map-thumb">
+                  <span>{start?.kind === 'file' ? start.fileName : 'map file'}</span>
+                </span>
+                <b>Map file…</b>
+                <span className="muted small">From "Download map"</span>
               </button>
               {(library ?? []).map((m) => (
                 <button
                   type="button"
                   role="radio"
                   key={m.id}
-                  aria-checked={picked === m.id}
+                  aria-checked={start?.kind === 'library' && start.map.id === m.id}
                   className="map-choice"
                   title={m.about}
                   onClick={() => {
-                    setPicked(m.id);
-                    if (!name.trim() || library?.some((l) => l.name === name.trim())) setName(m.name);
+                    setStart({ kind: 'library', map: m });
+                    setName(m.name);
                   }}
                 >
                   <span className="map-thumb">
@@ -240,46 +288,63 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
                   </span>
                 </button>
               ))}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={start?.kind === 'blank'}
+                className="map-choice"
+                onClick={() => {
+                  setStart({ kind: 'blank' });
+                  setName('');
+                }}
+              >
+                <span className="map-thumb">
+                  <span>no picture</span>
+                </span>
+                <b>Blank floor</b>
+                <span className="muted small">Open floor, any size</span>
+              </button>
             </div>
             {library === null && <p className="muted small">Loading the map library…</p>}
-            {!fromLibrary && (
+            {start && (
               <label>
-                Picture
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                  onChange={(e) => void choose(e.currentTarget.files?.[0] ?? null)}
-                />
+                Name
+                <input value={name} maxLength={80} required onChange={(e) => setName(e.currentTarget.value)} />
               </label>
             )}
-            <label>
-              Name
-              <input value={name} maxLength={80} required onChange={(e) => setName(e.currentTarget.value)} />
-            </label>
-            {fromLibrary ? (
-              <p className="muted small">{fromLibrary.about} It comes with its walls, doors and terrain; you place the monsters.</p>
-            ) : (
-              <>
-                <div className="row-actions">
-                  <label>
-                    Squares across
-                    <input type="number" min={1} max={MAX_SQUARES} value={across} onChange={(e) => setAcross(Number(e.currentTarget.value))} />
-                  </label>
-                  <label>
-                    down
-                    <input type="number" min={1} max={MAX_SQUARES} value={down} onChange={(e) => setDown(Number(e.currentTarget.value))} />
-                  </label>
-                </div>
-                <p className="muted small">
-                  A square is 5 ft; the picture is stretched over the grid. The map starts as open floor: walls and terrain are drawn on it later.
-                </p>
-              </>
+            {start?.kind === 'library' && <p className="muted small">{start.map.about} It comes with its walls, doors and terrain; you place the monsters.</p>}
+            {start?.kind === 'file' && (
+              <p className="muted small">
+                {start.data.widthFt} × {start.data.heightFt} ft, with its walls, doors, heights and lights, as it was saved.
+              </p>
+            )}
+            {start?.kind === 'blank' && (
+              <div className="row-actions">
+                <label>
+                  Squares across
+                  <input type="number" min={1} max={MAX_SQUARES} value={across} onChange={(e) => setAcross(Number(e.currentTarget.value))} />
+                </label>
+                <label>
+                  down
+                  <input type="number" min={1} max={MAX_SQUARES} value={down} onChange={(e) => setDown(Number(e.currentTarget.value))} />
+                </label>
+              </div>
             )}
             <div className="row-actions">
-              <button className="primary" type="submit" disabled={busy || !name.trim()}>
-                {busy ? 'Adding…' : 'Add map'}
-              </button>
-              <button type="button" className="link" disabled={busy} onClick={() => setAdding(false)}>
+              {start && (
+                <button className="primary" type="submit" disabled={busy || !name.trim()}>
+                  {busy ? 'Adding…' : 'Add map'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="link"
+                disabled={busy}
+                onClick={() => {
+                  setAdding(false);
+                  setStart(null);
+                }}
+              >
                 Cancel
               </button>
             </div>
