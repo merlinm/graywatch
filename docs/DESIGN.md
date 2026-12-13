@@ -386,6 +386,13 @@ sheet is always derived.
   Drafts are edited freely and stored with a derived `preview`; finalizing
   freezes the sheet into an event and starts the character's live state (HP,
   conditions, death saves, hit dice) and its class levels.
+- Campaign membership: a player brings as many characters as they like, each
+  in one campaign at a time. Detaching (the owner leaving, or the GM
+  removing it) takes the character's token off its map first, as step 0 of
+  the same intent (`token.remove` with the GM's authority), then detaches it.
+  The GM removes a player (`campaign.removeMember`): each of their
+  characters leaves its map and the campaign, then they leave; the
+  characters are kept.
 - Class levels: `levels` records each level taken (which class, and the HP
   it gave), so multiclassing and level-up slot in without reshaping the data.
   1st level is maximum HP; later levels follow the campaign's `hpPerLevel`

@@ -100,6 +100,8 @@ export interface SceneInput extends Actor {
    * throws SceneDenied.
    */
   gate?: boolean;
+  /** Server only, never from a request: act with the GM's authority (a character leaving its campaign leaves its map). */
+  asGm?: boolean;
 }
 
 /** A gated intent (SceneInput.gate) from someone who may not act on that scene now. */
@@ -560,7 +562,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   const prior = outcomeOf(row.prior, x);
   if (prior) return prior;
 
-  const role = row.role;
+  const role = input.asGm ? 'gm' : row.role;
   if (!role) return refuse(c, x, 'forbidden', 'not a member of this campaign');
 
   /* A token handed to a player (a summons, a hireling): only to a player of this campaign. */
@@ -813,14 +815,34 @@ export async function createScene(
 /* ================================================================== */
 
 export function submitCharacterIntent(pool: pg.Pool, input: CharacterInput): Promise<SubmitResult> {
-  return tx(pool, (c) => characterInTx(c, input));
+  return tx(pool, async (c) => {
+    if (input.intent?.type !== 'character.detach' || !isKey(input.characterId)) return characterInTx(c, input);
+    /* Leaving a campaign leaves its map: the token goes first (step 0), then the character (step 1). */
+    const off = await offTheMap(c, input, input.characterId, 0);
+    return off && !off.ok ? off : characterInTx(c, input, 1);
+  });
 }
 
-async function characterInTx(c: pg.PoolClient, input: CharacterInput): Promise<SubmitResult> {
+/*
+ * Takes a character's token off the map it stands on, for its owner or its
+ * campaign's GM, as the step `step` of their intent: the scene first, then
+ * the character, the order every scene intent locks them in. Null: it is
+ * on no map, or the actor may not move it (the detach then says why).
+ */
+async function offTheMap(c: pg.PoolClient, actor: Actor, characterId: number, step: number): Promise<SubmitResult | null> {
+  const s = await loadCharacter(c, characterId);
+  const at = s?.sceneId ? /^(\d+)\.(\d+)$/.exec(s.sceneId) : null;
+  if (!s || !at || !s.campaign || s.campaign.id !== at[1]) return null;
+  const campaignId = Number(at[1]);
+  if (s.ownerId !== String(actor.accountId) && (await roleOf(c, campaignId, actor.accountId)) !== 'gm') return null;
+  return sceneInTx(c, { ...actor, campaignId, sceneId: Number(at[2]), intent: { type: 'token.remove', tokenId: String(characterId) }, asGm: true }, step);
+}
+
+async function characterInTx(c: pg.PoolClient, input: CharacterInput, step = 0): Promise<SubmitResult> {
   const notFound: SubmitResult = { ok: false, code: 'not_found', message: 'no such character', replayed: false };
   if (!isKey(input.characterId)) return notFound;
   if (!isKey(input.intentNo)) return { ok: false, code: 'invalid', message: 'intents are numbered from 1', replayed: false };
-  const x: Intended = { ...input, step: 0, target: { campaignId: null, sceneId: null, characterId: input.characterId } };
+  const x: Intended = { ...input, step, target: { campaignId: null, sceneId: null, characterId: input.characterId } };
   const row = (await c.query<CharRow>('SELECT * FROM gw.character_lock($1)', [[input.characterId]])).rows[0];
   if (!row) return notFound;
 
@@ -918,6 +940,36 @@ export async function deleteCampaign(pool: pg.Pool, actor: Actor, campaignId: nu
       campaignId,
     ]);
     return (await c.query<{ ok: boolean }>('SELECT gw.campaign_delete($1, $2) AS ok', [actor.accountId, campaignId])).rows[0]!.ok;
+  });
+}
+
+/*
+ * The GM removes a player from the campaign, under one intent number: each
+ * of the player's characters leaves its map and the campaign, two steps
+ * each, then the player goes. Not the GM. A retry finds them gone.
+ */
+export async function removeMember(pool: pg.Pool, actor: Actor, campaignId: number, accountId: number): Promise<void> {
+  return tx(pool, async (c) => {
+    if ((await roleOf(c, campaignId, actor.accountId)) !== 'gm') throw coded('only the GM removes players', 'forbidden');
+    const role = await roleOf(c, campaignId, accountId);
+    if (role === 'gm') throw coded('the GM cannot be removed', 'invalid');
+    const ids = (
+      await c.query<{ character_id: number }>(
+        `SELECT cc.character_id
+         FROM gw.campaign_character cc JOIN gw.character ch USING (character_id)
+         WHERE cc.campaign_id = $1 AND ch.account_id = $2 AND cc.status IN ('pending', 'approved')
+         ORDER BY cc.character_id`,
+        [campaignId, accountId],
+      )
+    ).rows.map((r) => r.character_id);
+    let step = 0;
+    for (const characterId of ids) {
+      const off = await offTheMap(c, actor, characterId, step++);
+      if (off && !off.ok) throw coded(off.message, off.code);
+      const r = await characterInTx(c, { ...actor, characterId, intent: { type: 'character.detach', reason: 'player removed by the GM' } }, step++);
+      if (!r.ok) throw coded(r.message, r.code);
+    }
+    await c.query('DELETE FROM gw.campaign_member WHERE campaign_id = $1 AND account_id = $2 AND role = $3', [campaignId, accountId, 'player']);
   });
 }
 

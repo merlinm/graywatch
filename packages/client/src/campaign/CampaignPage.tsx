@@ -594,6 +594,19 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
       setBusy(false);
     }
   };
+  const removeMember = async (m: { accountId: number; displayName: string }) => {
+    if (!confirm(`Remove ${m.displayName} from “${view!.name}”? Their characters leave its maps and the campaign; the characters themselves are kept.`)) return;
+    setBusy(true);
+    try {
+      const r = await session.submit(me.accountId, { campaignId, removeMember: true }, { type: 'campaign.removeMember', accountId: m.accountId });
+      setError(r.ok ? null : r.message);
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const invite = async (on: boolean) => {
     setBusy(true);
     try {
@@ -640,6 +653,19 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               {view.members.map((m) => (
                 <li key={m.accountId}>
                   <b>{m.displayName}</b> <span className="muted">{m.role === 'gm' ? 'GM' : 'player'}</span>
+                  {gm && m.role === 'player' && (
+                    <>
+                      {' '}
+                      <button
+                        className="link"
+                        disabled={busy}
+                        title="Take them out of the campaign, with their characters"
+                        onClick={() => void removeMember(m)}
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -704,9 +730,9 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
                 </li>
               ))}
             </ul>
-            {!gm && mine.length === 0 && (
+            {!gm && (mine.length === 0 || free.length > 0) && (
               <div className="bring">
-                <h4>Bring a character</h4>
+                <h4>{mine.length ? 'Bring another character' : 'Bring a character'}</h4>
                 {free.length > 0 ? (
                   <div className="row-actions">
                     <select aria-label="Character to bring" value={bring} onChange={(e) => setBring(e.target.value)}>

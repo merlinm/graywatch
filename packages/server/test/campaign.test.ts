@@ -7,6 +7,8 @@ import {
   joinCampaign,
   loadCharacter,
   loadScene,
+  removeMember,
+  roleOf,
   submitCharacterIntent,
   submitSceneIntent,
   verifyStream,
@@ -186,7 +188,6 @@ describe('campaigns', () => {
     expect(back.ok).toBe(true);
     expect(await onScenes()).toEqual([sceneId]);
     expect(await verifyStream(pool, { stream: 'scene', campaignId: campaign, sceneId: second.sceneId })).toMatchObject({ ok: true });
-    expect(await act(characterId, alice, { type: 'character.detach' })).toMatchObject({ ok: false, code: 'invalid' });
 
     const start = await sceneAct(campaign, sceneId, gm, { type: 'combat.start' });
     expect(start.ok).toBe(true);
@@ -196,14 +197,66 @@ describe('campaigns', () => {
     expect(await verifyStream(pool, { stream: 'character', characterId })).toMatchObject({ ok: true });
   });
 
+  it('the GM removes a character standing on a map mid-fight: it leaves the map and the campaign in one go', async () => {
+    const pc = String(characterId);
+    const sceneId = Number((await pool.query('SELECT scene_id FROM gw.scene WHERE campaign_id = $1 ORDER BY scene_id LIMIT 1', [campaign])).rows[0].scene_id);
+    expect((await sceneAct(campaign, sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 7, y: 7 } })).ok).toBe(true);
+    expect((await loadScene(pool, campaign, sceneId))!.combat!.order).toContain(pc);
+    expect(await act(characterId, bob, { type: 'character.detach' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect((await loadScene(pool, campaign, sceneId))!.tokens[pc]).toBeDefined();
+
+    const removed = await act(characterId, gm, { type: 'character.detach', reason: 'removed by the GM' });
+    expect(removed).toMatchObject({ ok: true });
+    expect(await act(characterId, gm, { type: 'character.detach', reason: 'removed by the GM' }, { intentNo: gm.last })).toMatchObject({
+      ok: true,
+      replayed: true,
+    });
+    const scene = (await loadScene(pool, campaign, sceneId))!;
+    expect(scene.tokens[pc]).toBeUndefined();
+    expect(scene.combat!.order).not.toContain(pc);
+    expect(await loadCharacter(pool, characterId)).toMatchObject({ campaign: null, sceneId: null });
+    expect(await verifyStream(pool, { stream: 'scene', campaignId: campaign, sceneId })).toMatchObject({ ok: true });
+    expect(await verifyStream(pool, { stream: 'character', characterId })).toMatchObject({ ok: true });
+    /* Back again, for what follows. */
+    expect(await act(characterId, alice, { type: 'character.attach', campaignId: String(campaign) })).toMatchObject({ ok: true });
+  });
+
   it('players can leave, and then join another campaign', async () => {
     expect(await act(characterId, alice, { type: 'character.detach', reason: 'new table' })).toMatchObject({ ok: true });
     expect(await act(characterId, alice, { type: 'character.attach', campaignId: String(other) })).toMatchObject({ ok: true });
     const rows = (await pool.query('SELECT campaign_id, status FROM gw.campaign_character WHERE character_id = $1 ORDER BY attached', [characterId])).rows;
     expect(rows).toEqual([
       { campaign_id: campaign, status: 'left' },
+      { campaign_id: campaign, status: 'left' },
       { campaign_id: other, status: 'pending' },
     ]);
     expect(await verifyStream(pool, { stream: 'character', characterId })).toMatchObject({ ok: true });
+  });
+});
+
+describe('players', () => {
+  it('a player brings more than one character, and the GM removes a player with all of theirs', async () => {
+    await joinCampaign(pool, campaign, bob.accountId, 'player');
+    const made: number[] = [];
+    for (const name of ['Torga', 'Wren']) {
+      const { characterId } = await createCharacter(pool, { ...bob.actor(), name });
+      await act(characterId, bob, { type: 'character.saveDraft', build: { ...build(), details: { name } } });
+      await act(characterId, bob, { type: 'character.finalize' });
+      expect(await act(characterId, bob, { type: 'character.attach', campaignId: String(campaign) })).toMatchObject({ ok: true });
+      expect(await act(characterId, gm, { type: 'character.approve' })).toMatchObject({ ok: true });
+      made.push(characterId);
+    }
+    const sceneId = Number((await pool.query('SELECT scene_id FROM gw.scene WHERE campaign_id = $1 ORDER BY scene_id LIMIT 1', [campaign])).rows[0].scene_id);
+    expect((await sceneAct(campaign, sceneId, gm, { type: 'token.place', characterId: String(made[0]), pos: { x: 12, y: 12 } })).ok).toBe(true);
+
+    await expect(removeMember(pool, alice.actor(), campaign, bob.accountId)).rejects.toThrow(/only the GM/);
+    await expect(removeMember(pool, gm.actor(), campaign, gm.accountId)).rejects.toThrow(/GM cannot be removed/);
+    await removeMember(pool, gm.actor(), campaign, bob.accountId);
+    expect(await roleOf(pool, campaign, bob.accountId)).toBeNull();
+    for (const id of made) expect(await loadCharacter(pool, id)).toMatchObject({ status: 'active', campaign: null, sceneId: null });
+    expect((await loadScene(pool, campaign, sceneId))!.tokens[String(made[0])]).toBeUndefined();
+    expect(await verifyStream(pool, { stream: 'scene', campaignId: campaign, sceneId })).toMatchObject({ ok: true });
+    /* A retry of the same intent finds them gone. */
+    await removeMember(pool, { ...gm.actor(gm.last) }, campaign, bob.accountId);
   });
 });

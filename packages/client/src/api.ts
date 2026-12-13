@@ -90,7 +90,8 @@ export type Target =
   | { characterId: number }
   | { newCharacter: true }
   | { campaignId: number; newScene: true }
-  | { campaignId: number; deleteCampaign: true };
+  | { campaignId: number; deleteCampaign: true }
+  | { campaignId: number; removeMember: true };
 
 /** Opens a new map in a campaign (GM): open floor of this size, with its picture, or a map from the library. */
 export type NewMapIntent =
@@ -101,7 +102,9 @@ export type NewMapIntent =
   /** A map in the library: the GM's own, or one another GM shares. */
   | { type: 'scene.open'; name: string; map: { accountId: number; mapId: number } }
   /** The campaign's maker deletes it (target deleteCampaign); its characters go back to their owners. */
-  | { type: 'campaign.delete' };
+  | { type: 'campaign.delete' }
+  /** The GM removes a player (target removeMember): their characters leave the maps and the campaign, and are kept. */
+  | { type: 'campaign.removeMember'; accountId: number };
 
 /** A map in the library (GET /maps): the viewer's own, edited on the map page, or one another GM shares. */
 export interface StoredMapEntry {
