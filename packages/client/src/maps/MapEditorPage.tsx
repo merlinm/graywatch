@@ -22,6 +22,7 @@ import {
 } from '@graywatch/engine';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { pickImage, upload } from '../art';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
 
 /** A map as GET /maps/<owner>/<id> gives it. */
@@ -186,6 +187,26 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       setSaving(false);
     }
   };
+  const replacePicture = async () => {
+    const f = await pickImage();
+    if (!f) return;
+    setError(null);
+    try {
+      const m = await upload<StoredMap>(`/maps/${owner}/${mapId}/picture`, f);
+      setStored(m);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const remove = async () => {
+    if (!confirm(`Take “${stored.name}” out of your maps? Scenes already open on it keep their copy.`)) return;
+    try {
+      await api('DELETE', `/maps/${owner}/${mapId}`);
+      location.hash = '#/maps';
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const revert = () => {
     if (saved && confirm('Throw away your changes since the last save?')) setDraft(saved);
   };
@@ -324,7 +345,13 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 <input type="range" min={0} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} />
               </label>
             )}
+            <button onClick={() => void replacePicture()} title="The picture is stretched over the map as it is">
+              {picture ? 'Replace picture…' : 'Add a picture…'}
+            </button>
             <p className="muted small">Saving changes the scenes opened on this map from now on. Scenes already open keep their own copy.</p>
+            <button className="link danger" onClick={() => void remove()}>
+              Remove this map
+            </button>
           </aside>
         )}
         <main className="map-area">

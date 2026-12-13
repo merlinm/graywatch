@@ -6,6 +6,147 @@
 
 import { useEffect, useState } from 'react';
 import { api, storedMapPicture, type StoredMapEntry } from '../api';
+import { pickImage, upload } from '../art';
+import { MapIntake } from '../campaign/MapIntake';
+import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from './mapFiles';
+
+const MAX_SQUARES = 80;
+const open = (m: { accountId: number; mapId: number }) => (location.hash = `#/map/${m.accountId}/${m.mapId}`);
+
+/*
+ * A new map, apart from any campaign: from a picture (scaled and cropped
+ * to its grid), a map file, or blank floor. It opens on its map page.
+ */
+function NewMap({ onError }: { onError: (m: string | null) => void }) {
+  const [mode, setMode] = useState<
+    null | { kind: 'picture'; file: File } | { kind: 'blank' } | { kind: 'filePicture'; data: MapFileData; made: StoredMapEntry }
+  >(null);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState('');
+  const [across, setAcross] = useState(16);
+  const [down, setDown] = useState(10);
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    onError(null);
+    try {
+      await f();
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fromFile = () =>
+    run(async () => {
+      const f = await pickFile('.json,application/json');
+      if (!f) return;
+      const data = await readMapFileData(f);
+      const pic = data.picture;
+      const made = await api<StoredMapEntry>('POST', '/maps', {
+        name: String(data.name ?? '').trim() || f.name.replace(/(\.graywatch-map)?\.json$/i, '').replace(/[-_]+/g, ' '),
+        mapFile: { ...data, picture: pic && 'builtin' in pic ? pic : null },
+      });
+      if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, fileOf(pic));
+      /* A file drawn over a picture (the authoring form's grid) asks for that picture, to cut it to the grid. */
+      if (!pic && data.grid) setMode({ kind: 'filePicture', data, made });
+      else open(made);
+    });
+  const filePicture = (data: MapFileData, made: StoredMapEntry) =>
+    run(async () => {
+      const f = await pickImage();
+      if (!f) return;
+      const [w, h] = await imageSize(f);
+      await upload(`/maps/${made.accountId}/${made.mapId}/picture${gridCrop(data, w, h)}`, f);
+      open(made);
+    });
+
+  if (mode?.kind === 'picture')
+    return (
+      <MapIntake
+        file={mode.file}
+        save={async (m) => {
+          const made = await api<StoredMapEntry>('POST', '/maps', { name: m.name, widthFt: m.widthFt, heightFt: m.heightFt });
+          await upload(`/maps/${made.accountId}/${made.mapId}/picture${m.crop}`, mode.file);
+          open(made);
+        }}
+        onCancel={() => setMode(null)}
+      />
+    );
+  return (
+    <div className="new-map">
+      <div className="new-map-choices">
+        <button
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const f = await pickImage();
+              if (f) setMode({ kind: 'picture', file: f });
+            })
+          }
+        >
+          From a picture…
+        </button>
+        <button disabled={busy} onClick={() => void fromFile()}>
+          From a map file…
+        </button>
+        <button disabled={busy} className={mode?.kind === 'blank' ? 'on' : ''} onClick={() => setMode({ kind: 'blank' })}>
+          Blank floor
+        </button>
+        <a className="small" href="/map-format.html" target="_blank" rel="noopener">
+          The map file format
+        </a>
+      </div>
+      {mode?.kind === 'filePicture' && (
+        <p>
+          “{mode.made.name}” is drawn over a picture ({squaresOf(mode.data).join(' × ')} squares).{' '}
+          <button disabled={busy} onClick={() => void filePicture(mode.data, mode.made)}>
+            Add its picture…
+          </button>{' '}
+          <button className="link" onClick={() => open(mode.made)}>
+            Without a picture
+          </button>
+        </p>
+      )}
+      {mode?.kind === 'blank' && (
+        <form
+          className="new-map-blank"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              open(await api<StoredMapEntry>('POST', '/maps', { name: name.trim(), widthFt: across * 5, heightFt: down * 5 }));
+            });
+          }}
+        >
+          <label>
+            Name
+            <input value={name} maxLength={80} required onChange={(e) => setName(e.currentTarget.value)} />
+          </label>
+          <label>
+            Squares across
+            <input
+              type="number"
+              min={1}
+              max={MAX_SQUARES}
+              value={across}
+              onChange={(e) => setAcross(Math.max(1, Math.min(MAX_SQUARES, Number(e.currentTarget.value) || 1)))}
+            />
+          </label>
+          <label>
+            Down
+            <input
+              type="number"
+              min={1}
+              max={MAX_SQUARES}
+              value={down}
+              onChange={(e) => setDown(Math.max(1, Math.min(MAX_SQUARES, Number(e.currentTarget.value) || 1)))}
+            />
+          </label>
+          <button disabled={busy || !name.trim()}>Make it</button>
+        </form>
+      )}
+    </div>
+  );
+}
 
 function MapCard({ m }: { m: StoredMapEntry }) {
   const pic = storedMapPicture(m);
@@ -26,16 +167,17 @@ export function MapsPage() {
   useEffect(() => {
     api<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] }>('GET', '/maps').then(setMaps, (err) => setError((err as Error).message));
   }, []);
-  if (error) return <p className="error">{error}</p>;
-  if (!maps) return <p className="loading">Loading…</p>;
+  if (!maps) return error ? <p className="error">{error}</p> : <p className="loading">Loading…</p>;
   return (
     <div className="page maps-page">
       <h1>Maps</h1>
+      {error && <p className="error">{error}</p>}
       <section className="card">
         <h2>Your maps</h2>
+        <NewMap onError={setError} />
         <p className="muted small">
-          Each map you add to a campaign is kept here. Open one to edit its walls, doors, heights and lights, or to share it with other GMs. A new scene on a
-          map starts from it as it stands; scenes already open keep their own copy.
+          Make maps here, or add them to a campaign with “Add a map…”: both are kept here. Open one to edit its walls, doors, heights and lights, or to share it
+          with other GMs. A new scene on a map starts from it as it stands; scenes already open keep their own copy.
         </p>
         {maps.mine.length ? (
           <div className="map-grid">
@@ -44,7 +186,7 @@ export function MapsPage() {
             ))}
           </div>
         ) : (
-          <p className="muted">No maps yet: add one to a campaign with “Add a map…”.</p>
+          <p className="muted">No maps yet.</p>
         )}
       </section>
       <section className="card">

@@ -66,7 +66,19 @@ import {
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, MAP_LIBRARY } from './mapLibrary';
-import { MapSaveError, openingOf, rememberMap, saveStoredMap, storedMap, storedMapFile, storedMapPicture, storedMaps } from './mapStore';
+import {
+  createStoredMap,
+  MapSaveError,
+  openingOf,
+  rememberMap,
+  removeStoredMap,
+  saveStoredMap,
+  setStoredMapPicture,
+  storedMap,
+  storedMapFile,
+  storedMapPicture,
+  storedMaps,
+} from './mapStore';
 import { backupFileName, characterBackup } from './backup';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
@@ -328,6 +340,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
     /* Maps in the library: the viewer's own (edited on the map page) and those other GMs share. */
     if (route === 'GET /maps') return send(res, 200, await storedMaps(pool, accountId));
+    /* A new map in the viewer's library, apart from any campaign: blank floor of a size, or a map file. */
+    if (route === 'POST /maps') {
+      try {
+        const made = await createStoredMap(pool, accountId, await readJson(req));
+        return send(res, 200, await storedMap(pool, accountId, made.accountId, made.mapId));
+      } catch (err) {
+        if (err instanceof MapSaveError) throw new HttpError(400, 'invalid', err.message);
+        throw err;
+      }
+    }
     if (path[0] === 'maps' && path.length >= 3 && /^\d+$/.test(path[1]!)) {
       const owner = posInt(path[1], 'map owner');
       const mapId = posInt(path[2], 'map');
@@ -348,6 +370,17 @@ export function createGateway(opts: GatewayOptions): Gateway {
             .slice(0, 60) || 'map'
         }.graywatch-map.json`;
         return send(res, 200, file, { 'content-disposition': `attachment; filename="${fileName}"` });
+      }
+      if (method === 'POST' && path[3] === 'picture' && path.length === 4) {
+        if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner changes a map');
+        if (!(await setStoredMapPicture(pool, accountId, mapId, await readImage(req, 'map', cropOf(url)))))
+          throw new HttpError(404, 'not_found', 'no such map of yours');
+        return send(res, 200, await storedMap(pool, accountId, owner, mapId));
+      }
+      if (method === 'DELETE' && path.length === 3) {
+        if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner removes a map');
+        if (!(await removeStoredMap(pool, accountId, mapId))) throw new HttpError(404, 'not_found', 'no such map of yours');
+        return send(res, 200, { ok: true });
       }
       if (method === 'PUT' && path.length === 3) {
         if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner edits a map');

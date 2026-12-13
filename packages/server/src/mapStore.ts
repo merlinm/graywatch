@@ -8,15 +8,15 @@
 
 import {
   ENGINE_VERSION,
+  doorsOf,
   HEIGHT_CODE,
   MAP_FILE_FORMAT,
+  MAP_LIMITS,
   MapFileError,
   readMapFile,
-  rleDecode,
   rleEncode,
   type LightLevel,
   type MapFile,
-  type SceneIntent,
   type SceneState,
 } from '@graywatch/engine';
 import type { Db } from './store';
@@ -78,7 +78,10 @@ const entryOf = (r: MapRow, viewer: number): LibraryEntry => ({
 /** The viewer's own maps and those others share, each newest first. */
 export async function storedMaps(db: Db, accountId: number): Promise<{ mine: LibraryEntry[]; shared: LibraryEntry[] }> {
   const rows = (
-    await db.query<MapRow>(`${SELECT} WHERE m.library_id IS NULL AND (m.account_id = $1 OR m.shared) ORDER BY m.updated DESC, m.map_id DESC`, [accountId])
+    await db.query<MapRow>(
+      `${SELECT} WHERE m.library_id IS NULL AND m.removed IS NULL AND (m.account_id = $1 OR m.shared) ORDER BY m.updated DESC, m.map_id DESC`,
+      [accountId],
+    )
   ).rows;
   return {
     mine: rows.filter((r) => r.account_id === accountId).map((r) => entryOf(r, accountId)),
@@ -88,12 +91,12 @@ export async function storedMaps(db: Db, accountId: number): Promise<{ mine: Lib
 
 /** A map the viewer may see (their own, or shared), or null. */
 async function mapRow(db: Db, accountId: number, owner: number, mapId: number): Promise<MapRow | null> {
-  const r = (await db.query<MapRow>(`${SELECT} WHERE m.account_id = $1 AND m.map_id = $2 AND m.library_id IS NULL`, [owner, mapId])).rows[0];
+  const r = (await db.query<MapRow>(`${SELECT} WHERE m.account_id = $1 AND m.map_id = $2 AND m.library_id IS NULL AND m.removed IS NULL`, [owner, mapId]))
+    .rows[0];
   return r && (r.shared || r.account_id === accountId) ? r : null;
 }
 
 const TO_LETTER: Record<string, string> = { [HEIGHT_CODE.low]: 'L', [HEIGHT_CODE.medium]: 'M', [HEIGHT_CODE.high]: 'H' };
-const FROM_LETTER: Record<string, string> = { L: HEIGHT_CODE.low, M: HEIGHT_CODE.medium, H: HEIGHT_CODE.high };
 
 /** A map as a map file (without its picture): what the map page edits and a download carries. */
 function fileOf(r: MapRow): MapFile {
@@ -156,49 +159,119 @@ export async function storedMapPicture(db: Db, accountId: number, owner: number,
 export class MapSaveError extends Error {}
 
 /**
+ * A map file as a library map holds it: its size and terrain (doors drawn
+ * as the file leaves them), and its heights, light and lights. Throws
+ * MapSaveError when it is not one that can be played.
+ */
+function readStored(f: unknown): { name: string; width: number; height: number; terrain: string; details: MapDetails } {
+  let read: ReturnType<typeof readMapFile>;
+  try {
+    read = readMapFile(f);
+  } catch (err) {
+    if (err instanceof MapFileError) throw new MapSaveError(err.message);
+    throw err;
+  }
+  const { width, height } = read.map;
+  const t = read.map.terrain.split('');
+  const drawn = doorsOf({ id: '', ...read.map });
+  let heights: string | null = null;
+  const lights: MapFile['lights'] = [];
+  let light: LightLevel = 'bright';
+  for (const step of read.steps) {
+    if (step.type === 'scene.door') for (const j of drawn.find((d) => d.key === step.door)?.cells ?? []) t[j] = step.open ? '/' : '+';
+    else if (step.type === 'scene.light') light = step.level;
+    else if (step.type === 'object.add') lights.push({ pos: step.pos, name: step.name, brightFt: step.brightFt, dimFt: step.dimFt, lit: true });
+    else if (step.type === 'object.set' && step.lit === false) {
+      const l = lights[Number(step.id.slice(2)) - 1];
+      if (l) l.lit = false;
+    } else if (step.type === 'scene.height') {
+      const cells: string[] = ((heights as string | null) ?? HEIGHT_CODE.high.repeat(width * height)).split('');
+      const [x0, x1] = [Math.min(step.from.x, step.to.x), Math.max(step.from.x, step.to.x)];
+      const [y0, y1] = [Math.min(step.from.y, step.to.y), Math.max(step.from.y, step.to.y)];
+      for (let y = y0; y <= Math.min(height - 1, y1); y++) for (let x = x0; x <= Math.min(width - 1, x1); x++) cells[y * width + x] = HEIGHT_CODE[step.level];
+      heights = cells.join('');
+    }
+  }
+  return { name: read.name, width, height, terrain: t.join(''), details: { heights, light, lights } };
+}
+
+/**
  * The owner saves their map from the map page: its name, whether it is
  * shared, and its terrain, heights, light and lights as a map file holds
  * them (the same size as before). False: no such map of theirs.
  */
 export async function saveStoredMap(db: Db, accountId: number, mapId: number, body: unknown): Promise<boolean> {
   const b = (body ?? {}) as { name?: unknown; shared?: unknown; file?: unknown };
-  const r = (await db.query<MapRow>(`${SELECT} WHERE m.account_id = $1 AND m.map_id = $2 AND m.library_id IS NULL`, [accountId, mapId])).rows[0];
+  const r = await ownRow(db, accountId, mapId);
   if (!r) return false;
   const name = typeof b.name === 'string' ? b.name.trim().slice(0, 80) : '';
   if (!name) throw new MapSaveError('a map needs a name');
   if (typeof b.shared !== 'boolean') throw new MapSaveError('shared is true or false');
   const f = (b.file ?? {}) as Partial<MapFile>;
   if (f.widthFt !== r.width || f.heightFt !== r.height) throw new MapSaveError(`the map stays ${r.width} × ${r.height} ft`);
-  let read: ReturnType<typeof readMapFile>;
-  try {
-    read = readMapFile({ ...f, format: MAP_FILE_FORMAT, version: 1, doors: {} });
-  } catch (err) {
-    if (err instanceof MapFileError) throw new MapSaveError(err.message);
-    throw err;
-  }
-  const letters = f.heights == null ? null : rleDecode(f.heights, r.width * r.height);
-  const heights = letters && /[LM]/.test(letters) ? letters.replace(/[LMH]/g, (c) => FROM_LETTER[c]!) : null;
-  const lights = read.steps
-    .filter((s): s is Extract<SceneIntent, { type: 'object.add' }> => s.type === 'object.add')
-    .map((s, i) => ({
-      pos: s.pos,
-      name: s.name,
-      brightFt: s.brightFt,
-      dimFt: s.dimFt,
-      lit: !read.steps.some((x) => x.type === 'object.set' && x.id === `ob${i + 1}` && x.lit === false),
-    }));
-  const light = read.steps.find((s): s is Extract<SceneIntent, { type: 'scene.light' }> => s.type === 'scene.light')?.level ?? 'bright';
-  const details: MapDetails = { heights, light, lights };
+  const read = readStored({ ...f, format: MAP_FILE_FORMAT, version: 1, doors: {} });
   await db.query('SELECT gw.map_save($1, $2, $3, $4, $5, $6, $7)', [
     accountId,
     mapId,
     name,
-    read.map.terrain,
-    JSON.stringify(details),
+    read.terrain,
+    JSON.stringify(read.details),
     r.background_asset,
     b.shared,
   ]);
   return true;
+}
+
+/** One of the viewer's own maps, or null. */
+async function ownRow(db: Db, accountId: number, mapId: number): Promise<MapRow | null> {
+  return (
+    (await db.query<MapRow>(`${SELECT} WHERE m.account_id = $1 AND m.map_id = $2 AND m.library_id IS NULL AND m.removed IS NULL`, [accountId, mapId]))
+      .rows[0] ?? null
+  );
+}
+
+/**
+ * A new map in the viewer's library, made on the maps page: open floor of
+ * a size (its picture given next), or a map file (a built-in picture it
+ * names comes with it; one of its own is given next). Private to begin with.
+ */
+export async function createStoredMap(db: Db, accountId: number, body: unknown): Promise<{ accountId: number; mapId: number }> {
+  const b = (body ?? {}) as { name?: unknown; widthFt?: unknown; heightFt?: unknown; mapFile?: unknown };
+  let made: ReturnType<typeof readStored>;
+  let picture: string | null = null;
+  if (b.mapFile !== undefined) {
+    made = readStored(b.mapFile);
+    const pic = (b.mapFile as { picture?: { builtin?: unknown } }).picture;
+    if (typeof pic?.builtin === 'string' && /^builtin\/[a-z0-9][\w.-]{0,80}$/.test(pic.builtin)) picture = pic.builtin;
+  } else {
+    const ft = (v: unknown, what: string) => {
+      if (!Number.isInteger(v) || (v as number) < 5 || (v as number) > MAP_LIMITS.maxFt || (v as number) % 5)
+        throw new MapSaveError(`${what} is 5 to ${MAP_LIMITS.maxFt} ft, in whole squares`);
+      return v as number;
+    };
+    const width = ft(b.widthFt, 'width');
+    const height = ft(b.heightFt, 'height');
+    made = { name: '', width, height, terrain: '.'.repeat(width * height), details: {} };
+  }
+  const name = (typeof b.name === 'string' && b.name.trim() ? b.name : made.name).trim().slice(0, 80);
+  if (!name) throw new MapSaveError('a map needs a name');
+  const mapId = (
+    await db.query<{ map_id: number }>('SELECT map_id FROM gw.map_create($1, $2, $3, $4, $5)', [accountId, name, made.width, made.height, made.terrain])
+  ).rows[0]!.map_id;
+  await db.query('SELECT gw.map_remember($1, $2, $3, $4, NULL)', [accountId, mapId, picture, JSON.stringify(made.details)]);
+  return { accountId, mapId };
+}
+
+/** The owner gives their map a picture of its own, in place of any it had. False: no such map of theirs. */
+export async function setStoredMapPicture(db: Db, accountId: number, mapId: number, img: Image): Promise<boolean> {
+  if (!(await ownRow(db, accountId, mapId))) return false;
+  await db.query('SELECT gw.map_picture_set($1, $2, $3, $4, $5)', [accountId, mapId, img.mime, img.bytes, img.sha256]);
+  return true;
+}
+
+/** The owner takes a map out of the library: no new scene opens on it; those open keep their copy. False: no such map of theirs. */
+export async function removeStoredMap(db: Db, accountId: number, mapId: number): Promise<boolean> {
+  return (await db.query<{ ok: boolean }>('SELECT gw.map_remove($1, $2) AS ok', [accountId, mapId])).rows[0]!.ok;
 }
 
 /**

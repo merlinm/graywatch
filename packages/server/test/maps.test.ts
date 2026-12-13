@@ -223,4 +223,52 @@ describe('map intake and map files', () => {
     expect(dl.headers.get('content-disposition')).toContain('Wine-cellar.graywatch-map.json');
     expect(((await dl.json()) as any).picture.mime).toBe('image/webp');
   });
+
+  it('makes, pictures and removes maps on the maps page, apart from any campaign', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    expect((await gm.call('POST', '/api/maps', { name: 'Odd', widthFt: 33, heightFt: 20 })).status).toBe(400);
+    const blank = (await gm.call('POST', '/api/maps', { name: 'Courtyard', widthFt: 30, heightFt: 20 })).body;
+    expect(blank).toMatchObject({ name: 'Courtyard', widthFt: 30, heightFt: 20, shared: false, mine: true, picture: null });
+    const base = `/api/maps/${blank.accountId}/${blank.mapId}`;
+
+    const pic = await sharp({ create: { width: 600, height: 400, channels: 3, background: '#575' } })
+      .png()
+      .toBuffer();
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    expect((await alice.raw('POST', `${base}/picture`, pic, 'image/png')).status).toBe(403);
+    const pictured = await gm.raw('POST', `${base}/picture?crop=0,0,300,200&of=600,400`, pic, 'image/png');
+    expect(((await pictured.json()) as any).picture).toBe('own');
+    const img = await sharp(Buffer.from(await (await gm.raw('GET', `${base}/picture`)).arrayBuffer())).metadata();
+    expect([img.width, img.height]).toEqual([300, 200]);
+
+    /* A map file: its doors, heights and light come with it. */
+    const file = {
+      format: 'graywatch-map',
+      version: 1,
+      name: 'Gatehouse',
+      rows: ['#####', '#.+.#', '#####'],
+      heightRows: ['HHHHH', 'HLLLH', 'HHHHH'],
+      light: 'dim',
+    };
+    const gate = (await gm.call('POST', '/api/maps', { mapFile: file })).body;
+    expect(gate).toMatchObject({ name: 'Gatehouse', widthFt: 25, heightFt: 15 });
+    const got = (await gm.call('GET', `/api/maps/${gate.accountId}/${gate.mapId}`)).body;
+    expect(got.file.light).toBe('dim');
+    expect(rleDecode(got.file.heights, 375)).toContain('L');
+    expect(rleDecode(got.file.terrain, 375)).toContain('+');
+
+    /* Taken out: gone from the list and from "Add a map"; a scene already on it carries on. */
+    const opened = await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', map: { accountId: gate.accountId, mapId: gate.mapId } });
+    expect(opened.ok).toBe(true);
+    expect((await alice.call('DELETE', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(403);
+    expect((await gm.call('DELETE', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(200);
+    expect((await gm.call('GET', '/api/maps')).body.mine.map((m: any) => m.name)).not.toContain('Gatehouse');
+    expect((await gm.call('GET', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(404);
+    expect((await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', map: { accountId: gate.accountId, mapId: gate.mapId } })).code).toBe(
+      'invalid',
+    );
+    expect((await gm.call('GET', `/api/scenes/1/${opened.sceneId}`)).body.scene.name).toBe('Gatehouse');
+  });
 });

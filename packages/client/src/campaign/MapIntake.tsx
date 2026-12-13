@@ -7,8 +7,6 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { MAP_LIMITS } from '@graywatch/engine';
-import { session } from '../api';
-import { upload } from '../art';
 
 const MAX_SQ = MAP_LIMITS.maxFt / 5;
 const STAGE_H = 480;
@@ -16,19 +14,15 @@ const STAGE_H = 480;
 type Method = 'measure' | 'px' | 'across';
 type Drag = { kind: 'measure'; x0: number; y0: number; x1: number; y1: number } | { kind: 'crop'; x0: number; y0: number; c0: number; r0: number };
 
-export function MapIntake({
-  accountId,
-  campaignId,
-  file,
-  onAdded,
-  onCancel,
-}: {
-  accountId: number;
-  campaignId: number;
-  file: File;
-  onAdded: () => Promise<void>;
-  onCancel: () => void;
-}) {
+/** What the intake settled: the map's name and size, and the part of the picture kept (?crop=x,y,w,h&of=W,H, for the upload). */
+export interface IntakeResult {
+  name: string;
+  widthFt: number;
+  heightFt: number;
+  crop: string;
+}
+
+export function MapIntake({ file, save, onCancel }: { file: File; save: (r: IntakeResult) => Promise<void>; onCancel: () => void }) {
   const [url] = useState(() => URL.createObjectURL(file));
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -156,14 +150,7 @@ export function MapIntake({
     setFailed(null);
     try {
       const part = [ox + cropC * sq, oy + cropR * sq, keepC * sq, keepR * sq].map((v) => Math.round(v * 100) / 100).join(',');
-      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map?crop=${part}&of=${W},${H}`, file);
-      const r = await session.submit(
-        accountId,
-        { campaignId, newScene: true },
-        { type: 'scene.open', name: name.trim(), widthFt: keepC * 5, heightFt: keepR * 5, background: art },
-      );
-      if (!r.ok) throw new Error(r.message);
-      await onAdded();
+      await save({ name: name.trim(), widthFt: keepC * 5, heightFt: keepR * 5, crop: `?crop=${part}&of=${W},${H}` });
     } catch (err) {
       setFailed((err as Error).message);
       setBusy(false);

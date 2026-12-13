@@ -10,74 +10,10 @@ import { ApiError, api, session, storedMapPicture, type CampaignView, type Invit
 import { artUrl, pickImage, upload } from '../art';
 import { nameOf } from '../home/Home';
 import { MapIntake } from './MapIntake';
+import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
 
 const MAX_SQUARES = 80;
 const clampSquares = (n: number) => Math.max(1, Math.min(MAX_SQUARES, Math.round(n) || 1));
-
-/** A map file (GET /scenes/<c>/<s>/map-file) as read here; the server checks the rest. */
-type MapFileData = {
-  format: string;
-  version: number;
-  name?: string;
-  /* The full form (from "Download map"). */
-  widthFt?: number;
-  heightFt?: number;
-  picture?: { builtin: string } | { mime: string; data: string } | null;
-  /* The authoring form (/map-format.html): a character per 5 ft square, and where the squares are on the picture. */
-  rows?: unknown;
-  grid?: { pixelsPerSquare?: unknown; originX?: unknown; originY?: unknown };
-  [k: string]: unknown;
-};
-
-/** Squares across and down in a map file, either form. */
-function squaresOf(d: MapFileData): [number, number] {
-  if (Array.isArray(d.rows)) return [typeof d.rows[0] === 'string' ? d.rows[0].length : 0, d.rows.length];
-  return [Math.round((d.widthFt ?? 0) / 5), Math.round((d.heightFt ?? 0) / 5)];
-}
-
-/** The part of a picture a map file's grid covers, as the map upload's query; none when the file has no grid. */
-function gridCrop(d: MapFileData, w: number, h: number): string {
-  const pps = Number(d.grid?.pixelsPerSquare);
-  if (!(pps > 0)) return '';
-  const [c, r] = squaresOf(d);
-  const part = [Number(d.grid?.originX) || 0, Number(d.grid?.originY) || 0, c * pps, r * pps].map((v) => Math.round(v * 100) / 100);
-  return `?crop=${part.join(',')}&of=${w},${h}`;
-}
-
-function imageSize(file: File): Promise<[number, number]> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      resolve([img.naturalWidth, img.naturalHeight]);
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
-      reject(new Error('That file is not a picture this browser can read.'));
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
-  });
-}
-
-const fileOf = (p: { mime: string; data: string }) => {
-  const bin = atob(p.data);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new File([bytes], 'map', { type: p.mime });
-};
-
-/** Opens the file picker for one file of these types; null if cancelled. */
-function pickFile(accept: string): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = accept;
-    input.onchange = () => resolve(input.files?.[0] ?? null);
-    input.oncancel = () => resolve(null);
-    input.click();
-  });
-}
 
 type Scene = CampaignView['scenes'][number];
 
@@ -146,14 +82,7 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
     run(async () => {
       const f = await pickFile('.json,application/json');
       if (!f) return;
-      let data: MapFileData;
-      try {
-        data = JSON.parse(await f.text()) as MapFileData;
-      } catch {
-        throw new Error('That file is not a Graywatch map file.');
-      }
-      if (data?.format !== 'graywatch-map') throw new Error('That file is not a Graywatch map file.');
-      if (data.version !== 1) throw new Error('That map file was made by a newer Graywatch: it cannot be read here yet.');
+      const data = await readMapFileData(f);
       setStart({ kind: 'file', data, fileName: f.name });
       setName((String(data.name ?? '').trim() || f.name.replace(/(\.graywatch-map)?\.json$/i, '').replace(/[-_]+/g, ' ')).slice(0, 80));
     });
@@ -290,7 +219,20 @@ function Maps({ me, view, reload, onError }: { me: Me; view: CampaignView; reloa
         (adding && start?.kind === 'picture' ? (
           <section className="add-map" aria-label="Add a map">
             <h4>Add a map</h4>
-            <MapIntake accountId={me.accountId} campaignId={campaignId} file={start.file} onAdded={done} onCancel={() => setStart(null)} />
+            <MapIntake
+              file={start.file}
+              save={async (m) => {
+                const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/map${m.crop}`, start.file);
+                const r = await session.submit(
+                  me.accountId,
+                  { campaignId, newScene: true },
+                  { type: 'scene.open', name: m.name, widthFt: m.widthFt, heightFt: m.heightFt, background: art },
+                );
+                if (!r.ok) throw new Error(r.message);
+                await done();
+              }}
+              onCancel={() => setStart(null)}
+            />
           </section>
         ) : adding ? (
           <form

@@ -6117,3 +6117,28 @@ button.lore-card-head {
   width: 100%;
   height: 110px;
 }
+.new-map-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+.new-map-blank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.new-map-blank label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.new-map-blank input[type='number'] {
+  width: 70px;
+}
+.map-page-tools > button:not(.link) {
+  margin-top: 6px;
+}
