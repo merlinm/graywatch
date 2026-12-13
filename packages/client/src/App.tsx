@@ -151,6 +151,9 @@ function SignIn({ onDone }: { onDone: () => void }) {
           </div>
         </>
       )}
+      <p className="muted small">
+        <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
+      </p>
     </div>
   );
 }
