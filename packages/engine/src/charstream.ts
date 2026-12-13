@@ -134,7 +134,17 @@ export type CharacterIntent =
   /** Inspiration given (by the GM, usually) or spent, by the owner or the GM. */
   | { type: 'character.inspiration'; on: boolean }
   /** The character's picture (`p<n>` or `builtin/<file>`), or null for none; by the owner or the campaign's GM. */
-  | { type: 'character.portrait'; art: string | null };
+  | { type: 'character.portrait'; art: string | null }
+  /** Fill a character just created from a backup file (see backupOf): its owner only, before anything else happens to it. */
+  | { type: 'character.restore'; character: CharacterBackup };
+
+/**
+ * A character as a backup file holds it: everything but its campaign, its
+ * place on a map, and spells others cast on it or it holds on others.
+ */
+export type CharacterBackup = Pick<CharacterState, 'status' | 'build' | 'rolled' | 'sheet' | 'levels' | 'live' | 'reactionOrders'> & {
+  portrait?: string | null;
+};
 
 /**
  * damage: temporary hit points first, then hit points, with falling and
@@ -171,6 +181,7 @@ export type CharacterEvent =
   | { type: 'inspiration.set'; on: boolean }
   | { type: 'hitDice.set'; left: number }
   | { type: 'portrait.set'; art: string | null }
+  | { type: 'character.restored'; character: CharacterBackup }
   /** What the rest gave back, as the values afterwards. */
   | {
       type: 'character.rested';
@@ -317,6 +328,23 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
     case 'portrait.set':
       n.portrait = e.art;
       break;
+    case 'character.restored': {
+      const c = structuredClone(e.character);
+      Object.assign(n, {
+        status: c.status,
+        build: c.build,
+        rolled: c.rolled,
+        sheet: c.sheet,
+        levels: c.levels,
+        live: c.live,
+        reactionOrders: c.reactionOrders,
+      });
+      n.portrait = c.portrait ?? null;
+      n.campaign = null;
+      n.sceneId = null;
+      n.levelsGranted = 0;
+      break;
+    }
     case 'character.rested':
       if (n.live) {
         if (n.live.hp === 0 && e.hp > 0) n.live.death = freshDeath();
@@ -341,6 +369,69 @@ export function replayCharacter(id: string, events: CharacterEvent[]): Character
 const fail = (code: RuleError['code'], msg: string): never => {
   throw new RuleError(code, msg);
 };
+
+/**
+ * The character for a backup file. Spells from a fight do not travel: the
+ * effects on it (and the conditions only they impose) and its concentration
+ * are left out, as are its campaign and its place on a map.
+ */
+export function backupOf(s: CharacterState): CharacterBackup {
+  const live = s.live ? structuredClone(s.live) : null;
+  if (live) {
+    const fromEffects = new Set(live.effects.flatMap((e) => e.conditions));
+    live.conditions = live.conditions.filter((c) => !fromEffects.has(c));
+    live.effects = [];
+    live.concentration = null;
+  }
+  return structuredClone({
+    status: s.status,
+    build: s.build,
+    rolled: s.rolled,
+    sheet: s.sheet,
+    levels: s.levels,
+    live,
+    reactionOrders: s.reactionOrders,
+    portrait: s.portrait ?? null,
+  });
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Checks a backup's character is whole enough to play: anything else in it is the owner's to edit. */
+function checkBackup(b: unknown): CharacterBackup {
+  if (!isObj(b)) fail('invalid', 'the backup has no character');
+  const x = b as Record<string, unknown>;
+  if (x.status !== 'draft' && x.status !== 'active' && x.status !== 'retired') fail('invalid', 'the backup has no character status');
+  const build = sanitizeBuild(x.build);
+  if (x.rolled !== null && x.rolled !== undefined && !isObj(x.rolled)) fail('invalid', 'the rolled ability scores are not readable');
+  if (!Array.isArray(x.levels) || !x.levels.every((l) => isObj(l) && typeof l.classId === 'string' && Number.isInteger(l.hp)))
+    fail('invalid', 'the levels are not readable');
+  if (x.reactionOrders !== undefined && !isObj(x.reactionOrders)) fail('invalid', 'the reaction orders are not readable');
+  const portrait = x.portrait ?? null;
+  if (portrait !== null && (typeof portrait !== 'string' || !/^(builtin\/[a-z0-9][\w.-]{0,80}|p[1-9]\d{0,9})$/.test(portrait)))
+    fail('invalid', 'a picture is p<number> or builtin/<file>');
+  const live = x.live ?? null;
+  if (x.status === 'draft') {
+    if (x.sheet !== null && x.sheet !== undefined) fail('invalid', 'a draft has no finished sheet');
+  } else {
+    if (!isObj(x.sheet) || !Number.isInteger(x.sheet.maxHp)) fail('invalid', 'the sheet is not readable');
+    if ((x.levels as unknown[]).length === 0) fail('invalid', 'a finished character has levels');
+    if (!isObj(live) || !Number.isInteger(live.hp) || !Array.isArray(live.conditions) || !Array.isArray(live.slotsUsed) || !isObj(live.death))
+      fail('invalid', 'the hit points and resources are not readable');
+  }
+  const restored: CharacterBackup = {
+    status: x.status as CharacterBackup['status'],
+    build,
+    rolled: (x.rolled ?? null) as CharacterBackup['rolled'],
+    sheet: (x.status === 'draft' ? null : x.sheet) as CharacterBackup['sheet'],
+    levels: x.levels as CharacterBackup['levels'],
+    live: x.status === 'draft' ? null : { ...(live as NonNullable<CharacterBackup['live']>), effects: [], concentration: null },
+    reactionOrders: (x.reactionOrders ?? {}) as CharacterBackup['reactionOrders'],
+    portrait: portrait as string | null,
+  };
+  if (JSON.stringify(restored).length > 1_000_000) fail('invalid', 'the backup is too large');
+  return restored;
+}
 
 /** Strips a client-sent build down to known fields with sane sizes. */
 export function sanitizeBuild(b: unknown): CharacterBuild {
@@ -682,6 +773,11 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }
+      case 'character.restore':
+        owner();
+        if (s.version !== 1) fail('wrong_status', 'a backup is restored into a character just created for it');
+        emit({ type: 'character.restored', character: checkBackup(intent.character) });
+        break;
       case 'character.portrait': {
         if (s.status === 'new') fail('wrong_status', 'character does not exist');
         const c = ctx.campaign;

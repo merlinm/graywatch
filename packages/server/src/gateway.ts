@@ -54,6 +54,7 @@ import {
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, MAP_LIBRARY } from './mapLibrary';
+import { backupFileName, characterBackup } from './backup';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
@@ -382,6 +383,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (role === 'player') throw new HttpError(403, 'forbidden', "only the owner or the GM changes a character's picture");
         return send(res, 200, { art: `p${await putCharacterAsset(pool, characterId, await readImage(req))}` });
       }
+    }
+    /* A character's backup file, for its owner: restored as a new character from the home page. */
+    if (method === 'GET' && path[0] === 'characters' && path[2] === 'backup' && path.length === 3) {
+      const file = await characterBackup(pool, posInt(path[1], 'character'), accountId);
+      if (!file) throw new HttpError(404, 'not_found', 'no such character of yours');
+      return send(res, 200, file, { 'content-disposition': `attachment; filename="${backupFileName(file.name)}"` });
     }
     if (method === 'GET' && path[0] === 'characters' && path.length === 2) {
       const v = await characterView(pool, posInt(path[1], 'character'), accountId);

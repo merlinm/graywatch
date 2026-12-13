@@ -2020,6 +2020,12 @@ button.token-row .row-sub {
 .add-map input[type='number'] {
   width: 6em;
 }
+.backup-link {
+  display: inline-block;
+  margin: 4px 0 0 4px;
+  color: var(--on-leather);
+  opacity: 0.85;
+}
 .map-library {
   display: flex;
   flex-wrap: wrap;

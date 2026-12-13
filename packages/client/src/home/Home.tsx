@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import { api, session, type Me } from '../api';
+import { readBackup, restoreCharacter } from './restore';
 
 export const nameOf = (id: string | null | undefined) =>
   id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? id) : '';
@@ -31,6 +32,27 @@ export function Home({ me }: { me: Me }) {
     }
   };
 
+  /* A backup file comes back as a new character; the one it was made from is never touched. */
+  const restore = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      setBusy(true);
+      setError(null);
+      try {
+        location.hash = `#/character/${await restoreCharacter(me.accountId, await readBackup(file))}`;
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    };
+    input.click();
+  };
+
   const newCampaign = async () => {
     setBusy(true);
     setError(null);
@@ -53,9 +75,14 @@ export function Home({ me }: { me: Me }) {
         <section>
           <div className="section-head">
             <h2>Your characters</h2>
-            <button className="primary" disabled={busy} onClick={newCharacter}>
-              New character
-            </button>
+            <div className="row-actions">
+              <button disabled={busy} title="Bring back a character from a backup file, as a new copy" onClick={restore}>
+                Restore from backup…
+              </button>
+              <button className="primary" disabled={busy} onClick={newCharacter}>
+                New character
+              </button>
+            </div>
           </div>
           {me.characters.length === 0 && <p className="muted">No characters yet. Make one, then bring it to a campaign.</p>}
           <ul className="cards">
@@ -72,6 +99,9 @@ export function Home({ me }: { me: Me }) {
                       {c.joined.status === 'pending' ? 'waiting to join' : 'playing in'} {campaignName_(c.joined.campaignId) ?? 'a campaign'}
                     </span>
                   )}
+                </a>
+                <a className="backup-link small" href={`/api/characters/${c.characterId}/backup`} download>
+                  Download backup
                 </a>
               </li>
             ))}

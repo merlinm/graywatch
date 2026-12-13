@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  backupOf,
   decideCharacter,
   DEFAULT_RULES,
   deriveSheet,
@@ -938,5 +939,65 @@ describe("Graywatch's own subraces", () => {
     expect(deriveSheet(bare(as('tiefling', 'frostmantle-tiefling'))).sheet.ac.value).toBe(deriveSheet(bare(as('tiefling', null))).sheet.ac.value + 1);
     expect(deriveSheet(as('dwarf', 'deepdelver-dwarf')).sheet.darkvisionFt).toBe(120);
     expect(deriveSheet(as('dragonborn', 'hoardsworn-dragonborn')).sheet.initiative).toBe(deriveSheet(as('dragonborn', null)).sheet.initiative + 2);
+  });
+});
+
+describe('character backups', () => {
+  const finished = () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign() });
+    c.do({ type: 'character.hp', op: 'damage', amount: 3 });
+    c.do({ type: 'character.portrait', art: 'p2' });
+    return c;
+  };
+
+  it('restores a finished character as it was, out of its campaign and off the map, without the spells of its last fight', () => {
+    const from = finished();
+    expect(from.s.status).toBe('active');
+    const live = from.s.live!;
+    live.conditions = ['prone', 'paralyzed'];
+    live.effects = [
+      { id: 's1/1', spellId: 'hold', name: 'Hold Person', caster: { id: 'm1', sceneId: 's1' }, concentration: true, conditions: ['paralyzed'] } as never,
+    ];
+    live.concentration = { effectId: 's1/2' } as never;
+    const backup = JSON.parse(JSON.stringify(backupOf(from.s)));
+    expect(backup.live.conditions).toEqual(['prone']);
+    expect([backup.live.effects, backup.live.concentration, backup.campaign, backup.sceneId]).toEqual([[], null, undefined, undefined]);
+
+    const to = new Sheet();
+    to.s = emptyCharacter('ch-2');
+    to.do({ type: 'character.create', name: 'Brannoc' }, { actor: { userId: 'u-new' } });
+    expect(to.do({ type: 'character.restore', character: backup }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    to.do({ type: 'character.restore', character: backup }, { actor: { userId: 'u-new' } });
+    expect(to.s).toMatchObject({ id: 'ch-2', ownerId: 'u-new', status: 'active', campaign: null, sceneId: null, levelsGranted: 0, portrait: 'p2' });
+    expect([to.s.sheet, to.s.levels, to.s.build, to.s.live!.hp]).toEqual([from.s.sheet, from.s.levels, from.s.build, from.s.live!.hp]);
+    expect(replayCharacter('ch-2', to.log)).toEqual(to.s);
+    /* Only into a character just made for it. */
+    expect(to.do({ type: 'character.restore', character: backup }, { actor: { userId: 'u-new' } })).toMatch(/just created/);
+  });
+
+  it('restores a draft, and refuses a backup that is not whole', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Half done' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    const draft = backupOf(c.s);
+    const fresh = () => {
+      const t = new Sheet();
+      t.do({ type: 'character.create', name: '' });
+      return t;
+    };
+    const t = fresh();
+    t.do({ type: 'character.restore', character: draft });
+    expect([t.s.status, t.s.build]).toEqual(['draft', c.s.build]);
+
+    const good = backupOf(finished().s);
+    expect(fresh().do({ type: 'character.restore', character: { ...good, status: 'new' } as never })).toMatch(/status/);
+    expect(fresh().do({ type: 'character.restore', character: { ...good, sheet: null } })).toMatch(/sheet/);
+    expect(fresh().do({ type: 'character.restore', character: { ...good, live: null } })).toMatch(/hit points/);
+    expect(fresh().do({ type: 'character.restore', character: { ...good, portrait: 'https://x' } })).toMatch(/picture/);
+    expect(fresh().do({ type: 'character.restore', character: null as never })).toMatch(/no character/);
   });
 });
