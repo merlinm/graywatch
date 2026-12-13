@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own wight token (CC0). A gaunt barrow lord in a rusted nasal helm and studded leather, long white hair, icy pinpoint eyes, a sword hilt over his shoulder, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#4c3c28"/><stop offset="0.6" stop-color="#221a10"/><stop offset="1" stop-color="#090604"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="41" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="61" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="44"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="skin" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#c2bca2"/><stop offset="0.4" stop-color="#8a8470"/><stop offset="0.78" stop-color="#4a463a"/><stop offset="1" stop-color="#1e1c16"/></radialGradient>
+    <linearGradient id="iron" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#9a9a96"/><stop offset="0.45" stop-color="#55544f"/><stop offset="1" stop-color="#1a1a18"/></linearGradient>
+    <linearGradient id="leather" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a4a30"/><stop offset="0.55" stop-color="#3a2818"/><stop offset="1" stop-color="#120c06"/></linearGradient>
+    <clipPath id="wface"><path d="M128 66 C154 66 170 86 170 112 C170 134 164 150 156 164 C150 182 140 194 128 196 C116 194 106 182 100 164 C92 150 86 134 86 112 C86 86 102 66 128 66 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#b09a70" opacity="0.14" filter="url(#haze)"/>
+  <!-- Sword hilt over the shoulder -->
+  <g filter="url(#brush)">
+    <path d="M198 154 L212 156 L202 196 L190 192 Z" fill="url(#iron)"/>
+    <path d="M178 142 L232 156 L230 164 L176 150 Z" fill="url(#iron)"/>
+    <path d="M200 150 L214 92 L224 94 L210 153 Z" fill="#3a2414"/>
+    <circle cx="221" cy="84" r="9" fill="url(#iron)"/>
+  </g>
+<g fill="none" stroke="#c09a68" stroke-width="1.6" stroke-linecap="round" opacity="0.5"><path d="M204 140 L216 94"/><path d="M203 116 L219 120"/><path d="M201 128 L217 132"/><path d="M206 104 L221 108"/></g>
+  <path d="M180 144 L228 156" stroke="#e8e8e0" stroke-width="1.4" opacity="0.6"/>
+  <circle cx="218" cy="81" r="2.4" fill="#f0f0e8" opacity="0.7"/>
+  <!-- Studded leather and a torn cloak -->
+  <g filter="url(#brush)">
+    <path d="M10 256 C16 212 44 188 90 180 L128 204 L166 180 C212 188 240 212 246 256 Z" fill="url(#leather)"/>
+    <path d="M10 256 C16 220 34 200 58 190 C50 214 48 236 52 256 Z M246 256 C240 220 222 200 198 190 C206 214 208 236 204 256 Z" fill="#1a1a1e" opacity="0.85"/>
+    <path d="M150 190 C196 196 226 220 236 256 L150 256 Z" fill="#000" opacity="0.4" filter="url(#softer)"/>
+  </g>
+  <g fill="#c8b890"><circle cx="72" cy="206" r="2.6"/><circle cx="88" cy="200" r="2.6"/><circle cx="80" cy="222" r="2.6"/><circle cx="96" cy="216" r="2.6"/><circle cx="104" cy="232" r="2.6"/><circle cx="88" cy="238" r="2.6"/><circle cx="160" cy="216" r="2.2" opacity="0.6"/><circle cx="174" cy="206" r="2.2" opacity="0.6"/><circle cx="168" cy="230" r="2.2" opacity="0.6"/><circle cx="184" cy="222" r="2.2" opacity="0.6"/></g>
+<g fill="none" stroke="#b89a70" stroke-width="2" stroke-linecap="round" opacity="0.35"><path d="M40 214 C56 198 74 190 92 186"/><path d="M110 200 C114 214 116 230 114 250"/></g>
+  <path d="M112 186 L114 206 C120 212 136 212 142 206 L144 186 Z" fill="#3e3a2e"/>
+  <!-- Long white hair below the helm -->
+  <g filter="url(#brush)" fill="none" stroke-linecap="round">
+    <g stroke="#7a766a" stroke-width="5" opacity="0.8"><path d="M86 104 C80 140 74 170 62 200"/><path d="M92 110 C88 146 84 176 76 206"/><path d="M170 104 C176 140 182 170 194 200"/><path d="M164 110 C168 146 172 176 180 206"/></g>
+    <g stroke="#e2ddd0" stroke-width="2" opacity="0.6"><path d="M84 104 C78 140 72 170 60 198"/><path d="M90 112 C86 146 82 176 74 204"/><path d="M96 114 C94 140 92 160 88 182"/></g>
+  </g>
+  <!-- Face -->
+  <path d="M128 66 C154 66 170 86 170 112 C170 134 164 150 156 164 C150 182 140 194 128 196 C116 194 106 182 100 164 C92 150 86 134 86 112 C86 86 102 66 128 66 Z" fill="url(#skin)"/>
+  <g clip-path="url(#wface)">
+    <path d="M146 70 C178 90 176 150 150 186 L190 196 L190 70 Z" fill="#100e0a" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="102" cy="150" rx="8" ry="16" fill="#2a2620" opacity="0.7" filter="url(#softer)"/>
+    <ellipse cx="156" cy="150" rx="8" ry="16" fill="#0e0c0a" opacity="0.8" filter="url(#softer)"/>
+    <ellipse cx="98" cy="132" rx="9" ry="5" fill="#e0dac2" opacity="0.5" filter="url(#soft)"/>
+    <ellipse cx="110" cy="114" rx="13" ry="10" fill="#0a0806" opacity="0.9" filter="url(#soft)"/>
+    <ellipse cx="146" cy="114" rx="13" ry="10" fill="#050403" opacity="0.95" filter="url(#soft)"/>
+  </g>
+<g fill="none" stroke="#3a362a" stroke-width="1.4" stroke-linecap="round" opacity="0.6"><path d="M104 140 C106 150 106 160 104 170"/><path d="M152 140 C150 150 150 160 152 170"/><path d="M118 186 C124 190 132 190 138 186"/></g>
+  <!-- Iron nasal helm -->
+  <g filter="url(#brush)">
+    <path d="M80 106 C78 68 100 46 128 46 C156 46 178 68 176 106 C162 98 146 96 128 96 C110 96 94 98 80 106 Z" fill="url(#iron)"/>
+    <path d="M123 92 L133 92 L132 132 L128 136 L124 132 Z" fill="url(#iron)"/>
+    <path d="M80 106 C94 98 110 96 128 96 C146 96 162 98 176 106 L176 112 C162 104 146 102 128 102 C110 102 94 104 80 112 Z" fill="#2a2926"/>
+  </g>
+<g fill="none" stroke="#e0e0da" stroke-width="2.5" stroke-linecap="round" opacity="0.45" filter="url(#soft)"><path d="M90 82 C96 64 110 54 126 52"/><path d="M125 96 L125 128"/></g>
+<g fill="none" stroke="#7a3e1a" stroke-width="3" stroke-linecap="round" opacity="0.35"><path d="M150 60 C156 70 158 80 156 90"/><path d="M100 70 C98 78 100 86 96 92"/></g>
+  <g fill="#c8c8c0" opacity="0.8"><circle cx="92" cy="100" r="1.8"/><circle cx="110" cy="96" r="1.8"/><circle cx="146" cy="96" r="1.6"/><circle cx="164" cy="100" r="1.6"/></g>
+  <!-- Icy pinpoint eyes -->
+  <circle cx="110" cy="116" r="8" fill="#8ad8ff" opacity="0.5" filter="url(#soft)"/>
+  <circle cx="146" cy="116" r="8" fill="#8ad8ff" opacity="0.4" filter="url(#soft)"/>
+  <circle cx="110" cy="116" r="3" fill="#dff6ff"/><circle cx="146" cy="116" r="2.6" fill="#c8ecff"/>
+  <circle cx="109" cy="115" r="0.9" fill="#fff"/>
+  <!-- Lipless grimace -->
+  <path d="M108 168 C116 164 140 164 148 168 C144 178 136 182 128 182 C120 182 112 178 108 168 Z" fill="#140c08"/>
+  <path d="M111 169 L145 169 L144 174 L112 174 Z" fill="#cfc4a4"/>
+  <path d="M116 169 L116 174 M121 169 L121 175 M126 169 L126 175 M131 169 L131 175 M136 169 L136 175 M141 169 L141 174" stroke="#3a2e20" stroke-width="0.9"/>
+  <path d="M112 177 L144 177 L142 180 L114 180 Z" fill="#b0a688"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

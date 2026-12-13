@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own flesh-golem token (CC0). A hulking, patchwork man of stitched-together skins with a stapled scalp scar, copper electrodes sparking at the temples, mismatched eyes and a storm crackling behind, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#2c3648"/><stop offset="0.6" stop-color="#121826"/><stop offset="1" stop-color="#05070c"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="101" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="121" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="104"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="skin" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#d8d0b8"/><stop offset="0.4" stop-color="#9a947a"/><stop offset="0.8" stop-color="#4a4838"/><stop offset="1" stop-color="#1e1e16"/></radialGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d0d4d8"/><stop offset="1" stop-color="#2a2e32"/></linearGradient>
+    <clipPath id="fg"><path d="M128 50 C162 50 182 70 184 100 C186 124 184 146 178 164 C172 186 154 204 128 206 C102 204 84 186 78 164 C72 146 70 124 72 100 C74 70 94 50 128 50 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#a0b8e0" opacity="0.14" filter="url(#haze)"/>
+  <!-- Storm lightning behind -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 20 L50 60 L40 66 L62 104 M226 30 L206 70 L218 74 L196 120" stroke="#9ac8ff" stroke-width="6" opacity="0.35" filter="url(#soft)"/>
+    <path d="M30 20 L50 60 L40 66 L62 104 M226 30 L206 70 L218 74 L196 120" stroke="#e8f4ff" stroke-width="1.6" opacity="0.8"/>
+  </g>
+  <g filter="url(#brush)">
+    <!-- Massive shoulders in a rough smock -->
+    <path d="M4 256 C10 204 44 180 92 176 L164 176 C212 180 246 204 252 256 Z" fill="#3a3428"/>
+    <path d="M150 180 C200 186 236 210 246 256 L150 256 Z" fill="#000" opacity="0.45" filter="url(#softer)"/>
+    <path d="M100 168 L98 196 C112 206 144 206 158 196 L156 168 Z" fill="#7a7462"/>
+    <path d="M128 50 C162 50 182 70 184 100 C186 124 184 146 178 164 C172 186 154 204 128 206 C102 204 84 186 78 164 C72 146 70 124 72 100 C74 70 94 50 128 50 Z" fill="url(#skin)"/>
+  </g>
+  <g clip-path="url(#fg)">
+    <!-- Patches of different skins -->
+    <path d="M128 50 L136 112 L184 120 L184 50 Z" fill="#b08a80" opacity="0.55"/>
+    <path d="M72 140 L118 132 L122 206 L72 206 Z" fill="#8a9a7a" opacity="0.5"/>
+    <path d="M136 150 L184 140 L184 206 L140 206 Z" fill="#7a6a54" opacity="0.5"/>
+    <path d="M152 52 C190 74 192 150 160 200 L200 206 L200 50 Z" fill="#0a0a08" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="96" cy="140" rx="10" ry="6" fill="#f0ead6" opacity="0.4" filter="url(#soft)"/>
+    <!-- Heavy brow shadow -->
+    <path d="M80 104 C100 92 156 92 178 104 L176 126 C156 118 100 118 80 126 Z" fill="#14120c" opacity="0.65" filter="url(#soft)"/>
+  </g>
+  <!-- Stitches along the seams -->
+  <g fill="none" stroke="#1a1410" stroke-linecap="round">
+    <path d="M128 50 L136 112 L184 120 M72 140 L118 132 L122 206 M136 150 L184 140" stroke-width="1.6"/>
+    <path d="M126 62 L134 60 M127 74 L135 72 M129 86 L137 84 M130 98 L138 96 M146 110 L144 120 M158 112 L156 122 M170 114 L168 124 M84 134 L86 144 M98 132 L100 142 M112 130 L114 140 M114 150 L124 150 M115 164 L125 164 M116 178 L126 178 M117 192 L127 192 M148 144 L150 154 M162 142 L164 152 M174 140 L176 150" stroke-width="1.8"/>
+  </g>
+  <!-- Bald scalp: a long stitched scar held with iron staples -->
+  <path d="M84 84 C100 64 128 58 164 66" fill="none" stroke="#5a1e1a" stroke-width="4" opacity="0.7"/>
+  <g stroke="url(#bolt)" stroke-width="3" stroke-linecap="round"><path d="M92 70 L98 82"/><path d="M110 62 L114 74"/><path d="M130 58 L132 70"/><path d="M150 60 L150 72"/></g>
+  <!-- Copper electrodes at the temples -->
+  <circle cx="76" cy="112" r="8" fill="#b06a2a"/><circle cx="74" cy="110" r="3" fill="#f0b070"/>
+  <circle cx="180" cy="112" r="8" fill="#5a3014"/><circle cx="179" cy="110" r="2.4" fill="#a06030"/>
+  <!-- Mismatched eyes -->
+  <ellipse cx="106" cy="118" rx="9" ry="6" fill="#e8e2d0"/><ellipse cx="150" cy="118" rx="8" ry="5" fill="#c8c2b0"/>
+  <circle cx="106" cy="118" r="4" fill="#6aa8d8"/><circle cx="150" cy="118" r="3.4" fill="#5a3a20"/>
+  <circle cx="106" cy="118" r="1.8" fill="#0a0a0a"/><circle cx="150" cy="118" r="1.6" fill="#0a0a0a"/>
+  <circle cx="104.6" cy="116.6" r="1" fill="#fff"/>
+  <path d="M94 110 C102 106 114 108 120 114 M162 110 C154 106 142 108 136 114" fill="none" stroke="#0e0c08" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M126 124 C122 140 120 148 126 152 L134 150" fill="none" stroke="#3a3428" stroke-width="2"/>
+  <!-- Grim slab of a mouth -->
+  <path d="M106 172 C118 168 140 168 152 172 C146 178 112 178 106 172 Z" fill="#1a0e0a"/>
+  <path d="M108 172 C120 170 138 170 150 172" fill="none" stroke="#5a2a22" stroke-width="2"/>
+  <!-- Sparks at the bolts -->
+  <g fill="none" stroke="#bfe4ff" stroke-width="1.4" stroke-linecap="round"><path d="M70 108 L58 100 L62 92 L50 84"/><path d="M186 108 L198 98 L194 92 L206 84"/><path d="M72 118 L60 126 L64 132"/></g>
+  <circle cx="76" cy="112" r="10" fill="#8ac8ff" opacity="0.5" filter="url(#soft)"/><circle cx="180" cy="112" r="10" fill="#8ac8ff" opacity="0.4" filter="url(#soft)"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

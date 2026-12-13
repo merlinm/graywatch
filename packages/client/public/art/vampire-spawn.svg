@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own vampire-spawn token (CC0). A pallid, feral blood-drinker with slicked black hair, red eyes and long fangs, blood at the lip, in a torn shirt and dark coat, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#5a1220"/><stop offset="0.6" stop-color="#28060e"/><stop offset="1" stop-color="#0a0204"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="53" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="73" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="56"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="skin" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#eceaf0"/><stop offset="0.4" stop-color="#b8b2c0"/><stop offset="0.78" stop-color="#5e5668"/><stop offset="1" stop-color="#241e2a"/></radialGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2a34"/><stop offset="1" stop-color="#08050a"/></linearGradient>
+    <clipPath id="vface"><path d="M128 58 C156 58 174 80 174 108 C174 132 168 150 160 164 C152 182 142 196 128 198 C114 196 104 182 96 164 C88 150 82 132 82 108 C82 80 100 58 128 58 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#d06070" opacity="0.14" filter="url(#haze)"/>
+  <ellipse cx="128" cy="120" rx="100" ry="90" fill="#c0202a" opacity="0.22" filter="url(#haze)"/>
+  <g filter="url(#brush)">
+    <!-- Dark coat, torn white shirt -->
+    <path d="M12 256 C18 212 48 186 94 180 L128 230 L162 180 C208 186 238 212 244 256 Z" fill="url(#coat)"/>
+    <path d="M94 180 L60 150 L72 196 Z M162 180 L196 150 L184 196 Z" fill="#1a0e16"/>
+    <path d="M100 184 L128 236 L156 184 L144 192 L128 214 L112 192 Z" fill="#d8d2cc"/>
+    <path d="M112 196 L120 208 L116 214 Z M140 196 L136 214 L132 206 Z" fill="#7a1018" opacity="0.8"/>
+    <path d="M112 176 L114 196 C120 202 136 202 142 196 L144 176 Z" fill="#9e98a6"/>
+    <!-- Pointed ears -->
+    <path d="M84 106 L64 84 L88 132 Z" fill="#a8a2b0"/><path d="M172 106 L192 84 L168 132 Z" fill="#4e4658"/>
+    <path d="M128 58 C156 58 174 80 174 108 C174 132 168 150 160 164 C152 182 142 196 128 198 C114 196 104 182 96 164 C88 150 82 132 82 108 C82 80 100 58 128 58 Z" fill="url(#skin)"/>
+  </g>
+  <g clip-path="url(#vface)">
+    <path d="M146 60 C180 80 180 150 150 192 L190 200 L190 60 Z" fill="#140e18" opacity="0.55" filter="url(#softer)"/>
+    <ellipse cx="100" cy="150" rx="8" ry="14" fill="#4a3e56" opacity="0.5" filter="url(#softer)"/>
+    <ellipse cx="96" cy="128" rx="9" ry="5" fill="#fff" opacity="0.4" filter="url(#soft)"/>
+    <ellipse cx="110" cy="112" rx="14" ry="9" fill="#3a2a40" opacity="0.6" filter="url(#soft)"/>
+    <ellipse cx="146" cy="112" rx="14" ry="9" fill="#1e1422" opacity="0.7" filter="url(#soft)"/>
+  </g>
+  <!-- Wild, slicked-back black hair with a widow's peak -->
+  <g filter="url(#brush)">
+    <path d="M80 106 C74 66 96 40 128 40 C160 40 182 66 176 106 C170 88 160 76 146 72 L128 90 L110 72 C96 76 86 88 80 106 Z" fill="#0c080e"/>
+    <path d="M80 106 C70 120 66 140 70 160 L80 140 Z M176 106 C186 120 190 140 186 160 L176 140 Z" fill="#0c080e"/>
+  </g>
+<g fill="none" stroke="#6a5a78" stroke-width="1.8" stroke-linecap="round" opacity="0.55"><path d="M100 50 C88 60 82 76 82 94"/><path d="M112 46 C104 56 100 66 98 76"/><path d="M122 44 C118 56 120 68 124 82"/></g>
+<g fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" opacity="0.6"><path d="M150 48 C164 58 172 74 174 94"/><path d="M140 46 C150 56 156 66 158 76"/></g>
+  <!-- Red eyes -->
+  <ellipse cx="110" cy="113" rx="10" ry="6" fill="#ff1a2a" opacity="0.55" filter="url(#soft)"/>
+  <ellipse cx="146" cy="113" rx="10" ry="6" fill="#ff1a2a" opacity="0.45" filter="url(#soft)"/>
+  <path d="M100 113 C104 108 116 108 120 113 C116 117 104 117 100 113 Z" fill="#e8202e"/>
+  <path d="M156 113 C152 108 140 108 136 113 C140 117 152 117 156 113 Z" fill="#c81a28"/>
+  <circle cx="110" cy="113" r="1.8" fill="#200004"/><circle cx="146" cy="113" r="1.6" fill="#200004"/>
+  <circle cx="108.5" cy="111.6" r="0.9" fill="#fff"/>
+  <path d="M96 104 C104 100 116 102 122 108 M160 104 C152 100 140 102 134 108" fill="none" stroke="#0c080e" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M126 122 C124 134 122 142 126 146 C128 147 130 147 132 146" fill="none" stroke="#5e5668" stroke-width="1.6"/>
+  <!-- Snarl with long fangs and blood -->
+  <path d="M106 160 C116 154 140 154 150 160 C146 174 138 180 128 180 C118 180 110 174 106 160 Z" fill="#2a0408"/>
+  <path d="M108 160 C118 157 138 157 148 160 L146 163 L110 163 Z" fill="#e8e2da"/>
+  <path d="M113 161 L116 178 L119 161 Z M137 161 L140 178 L143 161 Z" fill="#f4f0ea"/>
+  <path d="M110 176 C118 182 138 182 146 176 L144 179 C136 184 120 184 112 179 Z" fill="#d8d0c8"/>
+  <path d="M140 180 C142 188 140 194 142 202" stroke="#a0101c" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle cx="142" cy="203" r="2.2" fill="#a0101c"/>
+  <path d="M106 160 C116 154 140 154 150 160" fill="none" stroke="#4a1a24" stroke-width="2"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

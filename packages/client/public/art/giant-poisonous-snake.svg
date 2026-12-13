@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<!-- Graywatch's own giant-poisonous-snake token (CC0). A giant green viper rearing to strike, mouth agape with long fangs dripping venom, painted. -->
+<defs>
+<radialGradient id="bg" cx="42%" cy="36%" r="75%"><stop offset="0" stop-color="#5a2a40"/><stop offset="0.6" stop-color="#2a1020"/><stop offset="1" stop-color="#0c0408"/></radialGradient>
+<radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+<filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="102" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+<filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" seed="11" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.4 0 0 0 -0.55"/></filter>
+<radialGradient id="scale" cx="35%" cy="28%" r="85%"><stop offset="0" stop-color="#d8f080"/><stop offset="0.4" stop-color="#6aa030"/><stop offset="0.8" stop-color="#2a4a10"/><stop offset="1" stop-color="#0c1804"/></radialGradient>
+<radialGradient id="mouth" cx="50%" cy="30%" r="70%"><stop offset="0" stop-color="#f0b0b8"/><stop offset="0.7" stop-color="#b05868"/><stop offset="1" stop-color="#4a1420"/></radialGradient>
+<filter id="rbh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>
+<mask id="rmh" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><path d="M128 44 C162 44 200 60 208 86 C212 102 200 112 184 116 L72 116 C56 112 44 102 48 86 C56 60 94 44 128 44 Z" fill="#fff"/><path d="M128 44 C162 44 200 60 208 86 C212 102 200 112 184 116 L72 116 C56 112 44 102 48 86 C56 60 94 44 128 44 Z" fill="#000" transform="translate(-4 -2)" filter="url(#rbh)"/></mask>
+<clipPath id="hd"><path d="M128 44 C162 44 200 60 208 86 C212 102 200 112 184 116 L72 116 C56 112 44 102 48 86 C56 60 94 44 128 44 Z"/></clipPath>
+</defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<ellipse cx="72" cy="62" rx="72" ry="56" fill="#e0a0c0" opacity="0.14" filter="url(#haze)"/>
+<g filter="url(#brush)">
+<path d="M150 270 C210 230 200 190 150 180 C110 172 100 150 120 120" fill="none" stroke="#000" stroke-width="34" opacity="0.5" filter="url(#soft)" transform="translate(3 5)"/><path d="M150 270 C210 230 200 190 150 180 C110 172 100 150 120 120" fill="none" stroke="#142408" stroke-width="30" stroke-linecap="round"/><path d="M150 270 C210 230 200 190 150 180 C110 172 100 150 120 120" fill="none" stroke="#5a9028" stroke-width="24.0" stroke-linecap="round" transform="translate(-1 -2)"/><path d="M150 270 C210 230 200 190 150 180 C110 172 100 150 120 120" fill="none" stroke="#1a3008" stroke-width="16.5" stroke-dasharray="6 10" stroke-linecap="round" transform="translate(-1 -2)" opacity="0.85"/><path d="M150 270 C210 230 200 190 150 180 C110 172 100 150 120 120" fill="none" stroke="#e0f8a0" stroke-width="6.6" opacity="0.45" filter="url(#soft)" transform="translate(-3 -7.5)" stroke-linecap="round"/>
+<path d="M128 44 C162 44 200 60 208 86 C212 102 200 112 184 116 L72 116 C56 112 44 102 48 86 C56 60 94 44 128 44 Z" fill="#000" opacity="0.5" filter="url(#softer)" transform="translate(4 6)"/>
+<path d="M80 112 C88 160 108 196 128 200 C148 196 168 160 176 112 Z" fill="#2a4a10"/>
+<path d="M84 112 C96 150 112 178 128 180 C144 178 160 150 172 112 Z" fill="url(#mouth)"/>
+<path d="M128 182 C124 164 126 150 128 140 L128 140 C130 150 132 164 128 182 Z" fill="#6a1828" opacity="0.6"/>
+<path d="M128 170 L128 146 L122 136 M128 146 L134 136" fill="none" stroke="#2a0410" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M128 44 C162 44 200 60 208 86 C212 102 200 112 184 116 L72 116 C56 112 44 102 48 86 C56 60 94 44 128 44 Z" fill="url(#scale)"/>
+<g clip-path="url(#hd)"><ellipse cx="186" cy="100" rx="24" ry="18" fill="#000" opacity="0.5" filter="url(#softer)"/><ellipse cx="110" cy="58" rx="30" ry="10" fill="#f8ffc0" opacity="0.45" filter="url(#softer)"/><path d="M128 48 L112 64 L128 80 L144 64 Z M96 60 L86 72 L98 84 L108 72 Z M160 60 L170 72 L158 84 L148 72 Z" fill="#1a3008" opacity="0.6"/><g fill="none" stroke="#f0ffc0" stroke-linecap="round" opacity="0.25"><path stroke-width="1" d="M78.3 87.3Q74.5 84.8 73.1 80.5M90.2 54.8Q87.5 53.1 87.5 49.9M116.5 69.1Q115.2 65.5 116.5 62M122.7 100.6Q120.9 97.6 122.5 94.5M105.8 58.1Q104.6 54.4 106 50.7M155 55.3Q158 51 155 46.7"/><path stroke-width="1.5" d="M78.7 87Q75.5 84 71.4 82.1M144.4 84Q145 80.1 144.2 76.2M154.6 86.6Q154.8 82.5 157.7 79.6M104.6 91.3Q102.3 87.4 100.8 83.1M87 85.3Q85.4 82.1 83.2 79.2M142 104.9Q146.1 102.6 145.5 97.9M181.6 73.1Q186 70.6 185.7 65.5M120.7 89.8Q117.8 87 118.3 83M168.6 73.4Q174.4 71.9 175.8 66.1M59.3 85Q57 81 52.4 81M164.1 95.3Q166.2 94 168.3 92.6M89.9 103Q86.9 101.5 84.1 99.7M125.7 62.3Q123.5 58.5 123.1 54"/><path stroke-width="2" d="M181.1 94.1Q182.1 90.8 185.4 89.8M151.6 103.3Q154.5 100.3 157.6 97.5M120.6 87.5Q120.5 83.2 121.6 79M113.8 106.3Q111.8 103.5 113.3 100.5M99.6 94.6Q98.2 90.8 94.5 89.3M88.6 88.9Q87.4 83.9 83.7 80.3M147.3 78.5Q150 76.4 150.6 73.1M77.9 77.1Q77.4 72.9 73.7 70.9M141.8 78.3Q144.7 73.5 142.4 68.4M192.3 83.2Q192.5 78.2 196.8 75.8M148.8 62.4Q147.7 59.8 148.9 57.2"/></g><rect width="256" height="256" fill="#ffb0d0" opacity="0.45" mask="url(#rmh)"/></g>
+<path d="M50 74 C62 66 76 70 88 82 C76 80 62 80 50 80 Z" fill="#3a6018"/>
+<path d="M206 74 C194 66 180 70 168 82 C180 80 194 80 206 80 Z" fill="#3a6018"/>
+</g>
+<g><ellipse cx="70" cy="88" rx="12.6" ry="10.8" fill="#e8f040" opacity="0.45" filter="url(#soft)"/><ellipse cx="70" cy="88" rx="7" ry="6" fill="#f0d020"/><ellipse cx="70" cy="88" rx="1.6" ry="5.2" fill="#080605"/><ellipse cx="70" cy="88" rx="7" ry="6" fill="none" stroke="#0c0a08" stroke-width="1.6"/><circle cx="67.5" cy="85.6" r="1.7" fill="#fffbea" opacity="0.95"/></g>
+<g><ellipse cx="186" cy="88" rx="12.6" ry="10.8" fill="#e8f040" opacity="0.45" filter="url(#soft)"/><ellipse cx="186" cy="88" rx="7" ry="6" fill="#f0d020"/><ellipse cx="186" cy="88" rx="1.6" ry="5.2" fill="#080605"/><ellipse cx="186" cy="88" rx="7" ry="6" fill="none" stroke="#0c0a08" stroke-width="1.6"/><circle cx="183.6" cy="85.6" r="1.7" fill="#fffbea" opacity="0.95"/></g>
+<path d="M94 114 C95 130 100 146 104 156 C102 142 101 128 102 114 Z" fill="#f8f4e4"/>
+<path d="M96 116 C97 130 100 144 103 152" fill="none" stroke="#fff" stroke-width="1" opacity="0.8"/>
+<circle cx="104" cy="162" r="3.4" fill="#a8f040"/><path d="M100.6 162 L104 154 L107.4 162 Z" fill="#a8f040"/><circle cx="103" cy="161" r="1" fill="#fff"/>
+<circle cx="104" cy="160" r="7" fill="#c8ff50" opacity="0.4" filter="url(#soft)"/>
+<path d="M154 114 C155 130 156 146 152 156 C154 142 161 128 162 114 Z" fill="#f8f4e4"/>
+<path d="M156 116 C157 130 156 144 153 152" fill="none" stroke="#fff" stroke-width="1" opacity="0.8"/>
+<circle cx="152" cy="162" r="3.4" fill="#a8f040"/><path d="M148.6 162 L152 154 L155.4 162 Z" fill="#a8f040"/><circle cx="151" cy="161" r="1" fill="#fff"/>
+<circle cx="152" cy="160" r="7" fill="#c8ff50" opacity="0.4" filter="url(#soft)"/>
+<ellipse cx="116" cy="52" rx="2.4" ry="1.6" fill="#0a1404"/><ellipse cx="140" cy="52" rx="2.4" ry="1.6" fill="#0a1404"/>
+<rect width="256" height="256" filter="url(#canvas)" opacity="0.1"/>
+<rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+<rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own wraith token (CC0). A tall, tattered black hood with nothing inside but two burning red eyes and a clawed gauntlet, in violet smoke, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#3c1a34"/><stop offset="0.6" stop-color="#1a0b18"/><stop offset="1" stop-color="#060206"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="43" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="26"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <linearGradient id="cloak" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#5a4664"/><stop offset="0.4" stop-color="#2a1f30"/><stop offset="1" stop-color="#08060a"/></linearGradient>
+    <radialGradient id="void" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#1a0408"/><stop offset="1" stop-color="#000"/></radialGradient>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#8a4a9a" opacity="0.2" filter="url(#haze)"/>
+  <ellipse cx="128" cy="200" rx="110" ry="60" fill="#b0203a" opacity="0.28" filter="url(#haze)"/>
+  <!-- Violet smoke streaming off -->
+  <g filter="url(#softer)" fill="none" stroke="#6a3a80" stroke-linecap="round" opacity="0.5">
+    <path d="M180 90 C204 76 214 56 236 48" stroke-width="10"/><path d="M190 150 C214 146 228 130 248 126" stroke-width="8"/><path d="M70 120 C48 110 34 92 14 90" stroke-width="8"/>
+  </g>
+  <g filter="url(#brush)">
+    <path d="M128 22 C150 38 176 62 184 100 C190 128 186 150 196 168 C214 182 232 206 236 256 L20 256 C24 206 42 182 60 168 C70 150 66 128 72 100 C80 62 106 38 128 22 Z" fill="url(#cloak)"/>
+    <!-- Ragged hem cutting into the dark -->
+    <path d="M20 256 L30 228 L40 246 L52 220 L60 250 L74 226 L82 256 Z M236 256 L228 230 L216 248 L206 222 L196 252 L184 230 L176 256 Z" fill="#0b070d"/>
+    <path d="M150 44 C178 70 186 110 184 140 C188 160 200 176 216 196 L236 256 L150 256 Z" fill="#050306" opacity="0.6" filter="url(#softer)"/>
+  </g>
+<g fill="none" stroke="#9c84b0" stroke-width="2.5" stroke-linecap="round" opacity="0.4" filter="url(#soft)"><path d="M118 32 C104 48 88 70 80 100"/><path d="M76 120 C74 140 70 156 62 170"/><path d="M56 182 C44 196 36 214 30 236"/></g>
+<g fill="none" stroke="#8a70a0" stroke-width="1.6" stroke-linecap="round" opacity="0.3"><path d="M100 180 C96 204 96 226 100 252"/><path d="M84 186 C76 208 72 230 74 252"/><path d="M120 186 C118 210 118 232 122 254"/></g>
+<g fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" opacity="0.45"><path d="M150 180 C154 206 156 230 152 254"/><path d="M170 176 C180 200 186 222 186 250"/><path d="M136 186 C138 210 138 232 136 254"/></g>
+<g fill="none" stroke="#c04a70" stroke-width="2" stroke-linecap="round" opacity="0.45" filter="url(#soft)"><path d="M186 108 C190 132 188 152 198 170"/><path d="M204 180 C218 196 228 216 232 240"/></g>
+
+  <!-- The empty hood -->
+  <path d="M128 64 C152 68 164 92 164 118 C164 144 150 166 128 176 C106 166 92 144 92 118 C92 92 104 68 128 64 Z" fill="url(#void)" filter="url(#brush)"/>
+  <path d="M96 100 C100 80 112 68 128 66" fill="none" stroke="#7a6290" stroke-width="2" opacity="0.5"/>
+  <!-- Burning red eyes -->
+  <ellipse cx="114" cy="114" rx="13" ry="9" fill="#ff2a1a" opacity="0.55" filter="url(#softer)"/>
+  <ellipse cx="144" cy="114" rx="13" ry="9" fill="#ff2a1a" opacity="0.5" filter="url(#softer)"/>
+  <path d="M104 112 C110 108 118 109 124 114 C118 118 110 117 104 112 Z" fill="#ff5030"/>
+  <path d="M154 112 C148 108 140 109 134 114 C140 118 148 117 154 112 Z" fill="#ff5030"/>
+  <ellipse cx="114" cy="113" rx="4" ry="2" fill="#ffe0a0"/><ellipse cx="144" cy="113" rx="4" ry="2" fill="#ffd090"/>
+  <circle cx="112.5" cy="112.4" r="0.9" fill="#fff"/>
+  <!-- A clawed gauntlet rising from the robe -->
+  <g filter="url(#brush)">
+    <path d="M150 256 C152 232 158 214 170 202 L192 210 C186 226 180 242 178 256 Z" fill="#120c14"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M170 206 L160 180 L162 158 M178 202 L178 172 L186 150 M186 204 L196 178 L208 162 M190 212 L208 200 L222 196" stroke="#1a121e" stroke-width="7"/>
+      <path d="M170 206 L160 180 L162 158 M178 202 L178 172 L186 150 M186 204 L196 178 L208 162 M190 212 L208 200 L222 196" stroke="#8a7898" stroke-width="1.4" opacity="0.5" transform="translate(-2 -1)"/>
+    </g>
+  </g>
+  <g fill="#d8c8e0" opacity="0.7"><path d="M162 158 L163 146 L165 158 Z"/><path d="M186 150 L190 138 L189 151 Z"/><path d="M208 162 L215 152 L211 164 Z"/><path d="M222 196 L232 192 L223 199 Z"/></g>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

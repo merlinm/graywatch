@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own will-o-wisp token (CC0). A floating orb of cold blue light with a faint cruel face, crackling with arcs over dark marsh water and reeds, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#1c2c2a"/><stop offset="0.6" stop-color="#0c1614"/><stop offset="1" stop-color="#020605"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="37" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="57" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="40"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="orb" cx="44%" cy="40%" r="55%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.3" stop-color="#e8f4ff"/><stop offset="0.6" stop-color="#7ab8ff"/><stop offset="0.85" stop-color="#2a5cc8" stop-opacity="0.6"/><stop offset="1" stop-color="#1a3a9a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1a1a"/><stop offset="1" stop-color="#020606"/></linearGradient>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#4a7a90" opacity="0.15" filter="url(#haze)"/>
+  <!-- Marsh water and reeds -->
+  <path d="M0 196 C60 190 190 190 256 196 L256 256 L0 256 Z" fill="url(#water)"/>
+  <ellipse cx="128" cy="210" rx="40" ry="5" fill="#7ab8ff" opacity="0.5" filter="url(#soft)"/>
+  <path d="M100 210 L156 210 M108 220 L148 220 M116 230 L140 230" stroke="#bfe0ff" stroke-width="1.5" opacity="0.35"/>
+  <g filter="url(#brush)" fill="#030806">
+    <path d="M20 200 C22 160 26 130 24 100 L28 100 C30 130 30 160 30 200 Z M34 200 C38 170 46 146 58 128 L60 130 C50 150 44 174 42 200 Z M214 200 C216 164 222 140 232 116 L236 118 C228 142 224 166 222 200 Z M228 200 C228 170 230 150 240 132 L242 134 C236 154 236 176 236 200 Z M44 200 L46 150 L50 150 L50 200 Z"/>
+    <ellipse cx="26" cy="96" rx="4" ry="12"/><ellipse cx="234" cy="112" rx="4" ry="10"/>
+  </g>
+  <!-- The orb of light -->
+  <circle cx="128" cy="118" r="96" fill="#2a6cff" opacity="0.18" filter="url(#haze)"/>
+  <circle cx="128" cy="118" r="60" fill="#5aa0ff" opacity="0.35" filter="url(#haze)"/>
+  <circle cx="128" cy="118" r="50" fill="url(#orb)"/>
+  <circle cx="128" cy="118" r="26" fill="#fffbe0" opacity="0.7" filter="url(#softer)"/>
+  <!-- Crackling arcs (Shock) -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M86 92 L70 84 L74 72 L56 62 M170 96 L186 86 L184 74 L202 66 M164 150 L182 160 L178 172 L196 182 M90 148 L74 158 L80 168 L62 176" stroke="#5aa0ff" stroke-width="4" opacity="0.5" filter="url(#soft)"/>
+    <path d="M86 92 L70 84 L74 72 L56 62 M170 96 L186 86 L184 74 L202 66 M164 150 L182 160 L178 172 L196 182 M90 148 L74 158 L80 168 L62 176" stroke="#e8f4ff" stroke-width="1.4"/>
+  </g>
+  <!-- A faint, cruel face in the light -->
+  <path d="M108 108 C114 110 120 112 124 116 C118 118 112 116 108 108 Z M148 108 C142 110 136 112 132 116 C138 118 144 116 148 108 Z" fill="#1a3a8a" opacity="0.55"/>
+  <path d="M114 136 C122 132 134 132 142 136 C134 139 122 139 114 136 Z" fill="#1a3a8a" opacity="0.4"/>
+  <circle cx="110" cy="102" r="7" fill="#fff" opacity="0.8" filter="url(#soft)"/>
+  <!-- Motes -->
+  <g fill="#d8ecff"><circle cx="60" cy="120" r="1.6"/><circle cx="196" cy="126" r="1.4"/><circle cx="150" cy="50" r="1.2"/><circle cx="90" cy="186" r="1.2"/><circle cx="178" cy="44" r="1"/></g>
+  <g fill="#7ab8ff" opacity="0.6" filter="url(#soft)"><circle cx="60" cy="120" r="4"/><circle cx="196" cy="126" r="4"/><circle cx="150" cy="50" r="3"/></g>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

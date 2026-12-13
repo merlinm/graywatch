@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own gray-ooze token (CC0). A wet, stone-grey ooze lying low on a cave floor, a slow pseudopod raised, a rusting sword dissolving into it, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#203836"/><stop offset="0.6" stop-color="#0e1a18"/><stop offset="1" stop-color="#040807"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="131" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="151" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="134"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="ooze" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#d4d8d2"/><stop offset="0.35" stop-color="#8e9490"/><stop offset="0.75" stop-color="#4a504e"/><stop offset="1" stop-color="#1e2222"/></radialGradient>
+    <clipPath id="go"><path d="M24 214 C22 196 40 186 60 186 C70 166 96 152 124 154 C142 136 170 134 186 150 C210 150 232 168 230 190 C244 200 238 218 222 222 C170 232 80 232 24 214 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#80a8a0" opacity="0.14" filter="url(#haze)"/>
+  <!-- Wet cave floor -->
+  <path d="M0 180 L256 180 L256 256 L0 256 Z" fill="#0a1412" opacity="0.8"/>
+  <ellipse cx="128" cy="222" rx="114" ry="14" fill="#000" opacity="0.6" filter="url(#softer)"/>
+  <!-- A corroding sword, half sunk -->
+  <g filter="url(#brush)">
+    <path d="M98 100 L104 96 L150 178 L142 182 Z" fill="#7a5a3a"/>
+    <path d="M86 98 L112 86 L114 92 L88 104 Z" fill="#5a4a3a"/>
+    <path d="M90 74 L98 70 L104 92 L98 94 Z" fill="#3a2a1a"/>
+  </g>
+  <g fill="#a0441a" opacity="0.8"><circle cx="118" cy="128" r="3"/><circle cx="128" cy="146" r="3.4"/><circle cx="110" cy="114" r="2"/><circle cx="136" cy="160" r="2.6"/></g>
+  <path d="M102 102 L140 170" stroke="#c8b8a0" stroke-width="1.4" opacity="0.5"/>
+  <g filter="url(#brush)">
+    <path d="M24 214 C22 196 40 186 60 186 C70 166 96 152 124 154 C142 136 170 134 186 150 C210 150 232 168 230 190 C244 200 238 218 222 222 C170 232 80 232 24 214 Z" fill="url(#ooze)"/>
+    <!-- A slow pseudopod -->
+    <path d="M170 154 C172 126 190 106 212 104 C228 104 230 120 218 126 C204 132 200 146 202 164 Z" fill="url(#ooze)"/>
+  </g>
+  <g clip-path="url(#go)">
+    <path d="M150 140 C210 150 240 190 230 226 L240 236 L240 130 Z" fill="#0a0e0e" opacity="0.5" filter="url(#softer)"/>
+    <g fill="#3a403e" opacity="0.6" filter="url(#soft)"><circle cx="80" cy="200" r="8"/><circle cx="150" cy="190" r="10"/><circle cx="196" cy="204" r="7"/></g>
+    <ellipse cx="112" cy="168" rx="28" ry="8" fill="#f0f4ee" opacity="0.35" filter="url(#softer)"/>
+    <!-- Rust staining where the blade dissolves -->
+    <ellipse cx="146" cy="176" rx="14" ry="6" fill="#a0441a" opacity="0.5" filter="url(#soft)"/>
+  </g>
+<g fill="none" stroke="#f4f8f2" stroke-width="2.5" stroke-linecap="round" opacity="0.5" filter="url(#soft)"><path d="M56 192 C66 184 78 182 90 182"/><path d="M112 160 C122 156 132 156 140 158"/><path d="M184 150 C196 148 206 152 214 158"/><path d="M196 118 C204 112 212 110 218 112"/></g>
+  <g fill="#ffffff"><ellipse cx="104" cy="164" rx="6" ry="2.2" opacity="0.8"/><ellipse cx="62" cy="190" rx="4" ry="1.6" opacity="0.7"/><circle cx="210" cy="114" r="1.8" opacity="0.7"/><circle cx="170" cy="150" r="1.6" opacity="0.6"/></g>
+  <!-- Bubbles -->
+  <g fill="none" stroke="#d8dcd6" stroke-width="1.2" opacity="0.7"><circle cx="130" cy="180" r="3.4"/><circle cx="172" cy="196" r="2.6"/><circle cx="90" cy="206" r="2.2"/></g>
+  <!-- Slick on the floor -->
+  <path d="M30 226 C80 236 180 236 226 226" stroke="#a8b0aa" stroke-width="2" opacity="0.35" fill="none"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

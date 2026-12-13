@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<!-- Graywatch's own swarm-of-insects token (CC0). A dense buzzing cloud of beetles, flies and wasps in a sickly yellow glow, painted. -->
+<defs>
+<radialGradient id="bg" cx="42%" cy="36%" r="75%"><stop offset="0" stop-color="#7a7a30"/><stop offset="0.6" stop-color="#363814"/><stop offset="1" stop-color="#0e0e04"/></radialGradient>
+<radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+<filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="93" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+<filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" seed="11" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.4 0 0 0 -0.55"/></filter>
+<g id="fl"><ellipse cx="-4" cy="-5" rx="7" ry="3.5" fill="#e0f0ff" opacity="0.28" transform="rotate(-30)"/><ellipse cx="4" cy="-5" rx="7" ry="3.5" fill="#e0f0ff" opacity="0.28" transform="rotate(30)"/><ellipse rx="3.2" ry="5.5" fill="#1a1810"/><circle cy="-5" r="2.6" fill="#2a1a10"/><circle cx="-1.2" cy="-6" r="1" fill="#c83020"/><circle cx="1.2" cy="-6" r="1" fill="#c83020"/></g>
+<g id="wp"><ellipse cx="-5" cy="-3" rx="8" ry="3" fill="#f0f0ff" opacity="0.3" transform="rotate(-20)"/><ellipse cx="5" cy="-3" rx="8" ry="3" fill="#f0f0ff" opacity="0.3" transform="rotate(20)"/><ellipse cy="5" rx="3.6" ry="7" fill="#e8b020"/><path d="M-3.4 3 H3.4 M-3.4 7 H3.4" stroke="#1a1004" stroke-width="1.6"/><ellipse cy="-3" rx="2.6" ry="3" fill="#3a2a08"/><circle cy="-7" r="2.4" fill="#1a1004"/><path d="M0 12 L0 15" stroke="#1a1004" stroke-width="1"/></g>
+<g id="bt"><path d="M-6 -2 L-11 -6 M-6 2 L-12 2 M-6 5 L-11 9 M6 -2 L11 -6 M6 2 L12 2 M6 5 L11 9" stroke="#1a1408" stroke-width="1.2"/><ellipse rx="6" ry="8" fill="#2a3a1a"/><path d="M0 -6 V8" stroke="#000" stroke-width="1"/><ellipse cx="-2" cy="-2" rx="1.6" ry="4" fill="#a8d070" opacity="0.6"/><ellipse cy="-9" rx="3.4" ry="2.4" fill="#101408"/></g>
+</defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<ellipse cx="72" cy="62" rx="72" ry="56" fill="#f0f0a0" opacity="0.14" filter="url(#haze)"/>
+<circle cx="128" cy="128" r="90" fill="#d8e070" opacity="0.4" filter="url(#haze)"/><circle cx="128" cy="128" r="50" fill="#f8f0a0" opacity="0.35" filter="url(#haze)"/>
+<g filter="url(#brush)">
+<use href="#fl" transform="translate(30.8 163.5) rotate(344.8) scale(0.5)"/>
+<use href="#bt" transform="translate(202.1 187) rotate(43) scale(0.5)"/>
+<use href="#fl" transform="translate(63.6 194.8) rotate(78.2) scale(0.5)"/>
+<use href="#fl" transform="translate(219.8 164.9) rotate(33.9) scale(0.5)"/>
+<use href="#fl" transform="translate(229.5 140.4) rotate(107.2) scale(0.5)"/>
+<use href="#bt" transform="translate(204.6 151.4) rotate(64.1) scale(0.5)"/>
+<use href="#wp" transform="translate(168.2 223.2) rotate(311.2) scale(0.6)"/>
+<use href="#bt" transform="translate(49.3 124.5) rotate(167.6) scale(0.6)"/>
+<use href="#fl" transform="translate(213.3 149) rotate(242.1) scale(0.6)"/>
+<use href="#bt" transform="translate(211.7 68.4) rotate(281) scale(0.6)"/>
+<use href="#fl" transform="translate(175.8 187.4) rotate(101.9) scale(0.6)"/>
+<use href="#fl" transform="translate(224.4 125.9) rotate(135) scale(0.6)"/>
+<use href="#fl" transform="translate(73.4 118.7) rotate(148.5) scale(0.6)"/>
+<use href="#fl" transform="translate(90.7 167.4) rotate(261.8) scale(0.6)"/>
+<use href="#bt" transform="translate(104.2 212.5) rotate(209.2) scale(0.6)"/>
+<use href="#fl" transform="translate(84.3 127) rotate(257.6) scale(0.6)"/>
+<use href="#bt" transform="translate(158.1 156.9) rotate(128.4) scale(0.7)"/>
+<use href="#wp" transform="translate(136.5 36.8) rotate(141.1) scale(0.7)"/>
+<use href="#wp" transform="translate(155.8 31) rotate(233.5) scale(0.8)"/>
+<use href="#wp" transform="translate(106.4 189.2) rotate(262.6) scale(0.8)"/>
+<use href="#wp" transform="translate(181.7 141.3) rotate(0.5) scale(0.8)"/>
+<use href="#fl" transform="translate(103.2 36.4) rotate(256.2) scale(0.8)"/>
+<use href="#fl" transform="translate(189.1 121.7) rotate(75.7) scale(0.8)"/>
+<use href="#fl" transform="translate(169.2 209.8) rotate(31.4) scale(0.8)"/>
+<use href="#fl" transform="translate(91.3 121.7) rotate(318.8) scale(0.8)"/>
+<use href="#fl" transform="translate(147.9 189.3) rotate(291.6) scale(0.8)"/>
+<use href="#fl" transform="translate(161.5 114.8) rotate(233.5) scale(0.8)"/>
+<use href="#bt" transform="translate(103.6 111.6) rotate(341.9) scale(0.8)"/>
+<use href="#fl" transform="translate(28.8 119.3) rotate(136) scale(0.8)"/>
+<use href="#wp" transform="translate(60.8 84.2) rotate(112.6) scale(0.8)"/>
+<use href="#bt" transform="translate(202 90.4) rotate(274.2) scale(0.8)"/>
+<use href="#fl" transform="translate(180 114.2) rotate(178.9) scale(0.9)"/>
+<use href="#wp" transform="translate(151.4 106.9) rotate(328.4) scale(0.9)"/>
+<use href="#fl" transform="translate(151.1 115.5) rotate(167.7) scale(0.9)"/>
+<use href="#bt" transform="translate(106.4 176.4) rotate(91.6) scale(0.9)"/>
+<use href="#fl" transform="translate(181.1 131.1) rotate(88.4) scale(0.9)"/>
+<use href="#fl" transform="translate(220.6 171.9) rotate(4.3) scale(1)"/>
+<use href="#wp" transform="translate(59.8 197.8) rotate(67.2) scale(1)"/>
+<use href="#wp" transform="translate(172 98.4) rotate(112.2) scale(1)"/>
+<use href="#fl" transform="translate(57.1 142.6) rotate(99.9) scale(1)"/>
+<use href="#fl" transform="translate(201.5 79) rotate(26.7) scale(1)"/>
+<use href="#fl" transform="translate(50.1 168) rotate(257.3) scale(1)"/>
+<use href="#fl" transform="translate(148.7 76.2) rotate(149.5) scale(1)"/>
+<use href="#fl" transform="translate(154.1 215.9) rotate(53.8) scale(1)"/>
+<use href="#wp" transform="translate(199.1 178.5) rotate(53) scale(1)"/>
+<use href="#fl" transform="translate(204.8 123.7) rotate(316.8) scale(1)"/>
+<use href="#wp" transform="translate(134 220.6) rotate(243.3) scale(1)"/>
+<use href="#bt" transform="translate(27.8 130.3) rotate(247.3) scale(1)"/>
+<use href="#wp" transform="translate(230.2 119.4) rotate(127.2) scale(1)"/>
+<use href="#wp" transform="translate(104.6 63.8) rotate(69.5) scale(1)"/>
+<use href="#fl" transform="translate(190.3 89.7) rotate(38.1) scale(1.1)"/>
+<use href="#fl" transform="translate(186.8 202.5) rotate(310.9) scale(1.1)"/>
+<use href="#bt" transform="translate(108 103.1) rotate(197.7) scale(1.1)"/>
+<use href="#fl" transform="translate(185.7 170.4) rotate(300) scale(1.1)"/>
+<use href="#fl" transform="translate(223 114.8) rotate(141.4) scale(1.1)"/>
+<use href="#bt" transform="translate(78 47) rotate(177) scale(1.1)"/>
+<use href="#fl" transform="translate(80.5 141.2) rotate(52.6) scale(1.1)"/>
+<use href="#fl" transform="translate(133.1 151.5) rotate(280) scale(1.1)"/>
+<use href="#bt" transform="translate(32.6 120.5) rotate(39.6) scale(1.2)"/>
+<use href="#bt" transform="translate(72.9 187.4) rotate(107.4) scale(1.2)"/>
+<use href="#fl" transform="translate(191.5 153) rotate(342.4) scale(1.2)"/>
+<use href="#bt" transform="translate(87.5 202.5) rotate(350.4) scale(1.2)"/>
+<use href="#fl" transform="translate(198.2 81.4) rotate(145.4) scale(1.2)"/>
+<use href="#fl" transform="translate(130.8 224.4) rotate(129.4) scale(1.2)"/>
+<use href="#fl" transform="translate(77.8 211.1) rotate(169.3) scale(1.2)"/>
+<use href="#wp" transform="translate(197.3 77.6) rotate(229.9) scale(1.3)"/>
+<use href="#fl" transform="translate(129.2 27.1) rotate(85.7) scale(1.3)"/>
+<use href="#fl" transform="translate(81.5 121) rotate(252.6) scale(1.3)"/>
+<use href="#fl" transform="translate(84.3 211.3) rotate(210.7) scale(1.3)"/>
+<use href="#fl" transform="translate(145 41.7) rotate(145.9) scale(1.3)"/>
+<use href="#bt" transform="translate(121.9 49.7) rotate(157.8) scale(1.3)"/>
+<use href="#bt" transform="translate(95.7 83.5) rotate(96.3) scale(1.4)"/>
+<use href="#fl" transform="translate(168.8 103) rotate(80) scale(1.4)"/>
+<use href="#fl" transform="translate(124.2 111.4) rotate(297.7) scale(1.4)"/>
+<use href="#wp" transform="translate(50.2 147.8) rotate(194.1) scale(1.4)"/>
+<use href="#fl" transform="translate(189.7 141.4) rotate(90.9) scale(1.4)"/>
+<use href="#fl" transform="translate(60.1 129.7) rotate(262.8) scale(1.4)"/>
+<use href="#fl" transform="translate(165.5 98.3) rotate(319) scale(1.4)"/>
+<use href="#fl" transform="translate(201.7 133.2) rotate(212.5) scale(1.4)"/>
+<use href="#fl" transform="translate(171.2 81.1) rotate(141.9) scale(1.5)"/>
+<use href="#fl" transform="translate(114.1 57.7) rotate(150.1) scale(1.5)"/>
+<use href="#fl" transform="translate(103.7 98.2) rotate(320.5) scale(1.5)"/>
+<use href="#fl" transform="translate(108.5 60.7) rotate(299) scale(1.5)"/>
+<use href="#fl" transform="translate(157.1 122.3) rotate(289.7) scale(1.6)"/>
+<use href="#wp" transform="translate(70.6 124.5) rotate(52.5) scale(1.6)"/>
+<use href="#wp" transform="translate(92.1 158.9) rotate(36.9) scale(1.6)"/>
+<use href="#wp" transform="translate(113.4 127.7) rotate(42) scale(1.6)"/>
+<use href="#fl" transform="translate(84 95.3) rotate(82.7) scale(1.7)"/>
+<use href="#bt" transform="translate(140.3 142.3) rotate(10.1) scale(1.7)"/>
+<use href="#bt" transform="translate(114.3 86.8) rotate(296.4) scale(1.7)"/>
+<use href="#wp" transform="translate(132.3 153.9) rotate(167.2) scale(1.7)"/>
+<use href="#fl" transform="translate(134.1 101.5) rotate(175.8) scale(1.8)"/>
+<use href="#wp" transform="translate(99.8 120.9) rotate(270.9) scale(1.8)"/>
+<use href="#wp" transform="translate(105 101.2) rotate(314.8) scale(1.8)"/>
+<use href="#fl" transform="translate(119.7 118) rotate(231) scale(1.9)"/>
+<g fill="none" stroke="#2a2a10" stroke-linecap="round" opacity="0.3"><path stroke-width="1" d="M125.1 164Q119.8 168.2 116.6 162.4M139.2 142.9Q132.9 143.9 127.2 146.7M142.3 182.1Q135.8 187.2 128.1 190.2M148.7 123Q145.7 129.1 152.1 131.2M180.4 152.8Q175.4 155 176.6 160.3M121.9 165.9Q113.5 169.6 104.8 166.5M129.1 112.4Q135.1 113.1 141 111.7M73.5 134.7Q74.8 125.7 67.8 119.9M83.2 184.6Q80.3 175.8 71.6 179M187.3 160Q175.2 161 178.3 172.7M50.3 183.1Q40.1 178.9 45.3 169.1M201 180.6Q204.3 187 197.6 189.6M108.2 122.5Q106.3 114.7 113.9 112M190.9 182Q182.7 185.2 178.7 193M134.3 98.9Q142.5 92 150 99.5M174.8 109.1Q186 111.6 184.8 123M132.2 135.7Q125.9 134 121.5 138.8M187.6 64.2Q187.9 73.6 197.2 73.9M126.2 165.9Q117.5 158.4 108.9 166.1M186.3 77.6Q187 87.2 195.4 92M74.2 163.9Q76.6 155.2 68.7 150.8M121.2 216.3Q113.5 213.9 106.4 217.9M173.4 69Q179.4 72.8 185.5 76.4M38 93.8Q47.6 88.5 43.9 78.1M118.5 146.1Q108.3 144.6 104.6 135M195.2 98.9Q192.2 103.9 197.1 107.1M139.2 202.1Q132.1 201.6 128.3 207.6M154.8 150.4Q152.6 158.4 149 165.7M145.1 150.4Q140.5 159.4 130.4 159.2M80 59.2Q84.1 49.7 93.9 53.2M128.1 57.3Q133.2 57 138.2 56.4"/><path stroke-width="1.5" d="M188.8 175.7Q182.4 179.9 176.8 185M89 106Q90.6 101.3 92.8 96.8M170.4 66.1Q173.5 69 177.2 71.3M206.7 151.8Q198.4 159.2 205.1 168.1M48.6 144.8Q46.7 138.2 43.5 132.1M104.3 165Q99.9 160.1 93.3 159.7M121.4 46.4Q125.3 40.5 130.8 44.8M200.4 74.2Q207.1 77.1 212 82.5M188.7 188.2Q185 192.4 182 197.1"/></g>
+</g>
+<use href="#wp" transform="translate(96 150) rotate(-30) scale(3.2)"/>
+<use href="#bt" transform="translate(164 110) rotate(25) scale(2.8)"/>
+<use href="#fl" transform="translate(150 178) rotate(10) scale(3)"/>
+<use href="#fl" transform="translate(90 92) rotate(-50) scale(2.4)"/>
+<rect width="256" height="256" filter="url(#canvas)" opacity="0.1"/>
+<rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+<rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

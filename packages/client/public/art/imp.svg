@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own imp token (CC0). A small red devil with bat wings, horns, a sly yellow-eyed grin and a scorpion tail dripping green venom, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#6a2a12"/><stop offset="0.6" stop-color="#2e0e06"/><stop offset="1" stop-color="#0c0402"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="87" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="70"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="skin" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#f08a5a"/><stop offset="0.4" stop-color="#c0402a"/><stop offset="0.8" stop-color="#5a140e"/><stop offset="1" stop-color="#220604"/></radialGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a1a14"/><stop offset="1" stop-color="#1a0402"/></linearGradient>
+    <clipPath id="iface"><path d="M128 80 C154 80 170 98 170 122 C170 146 158 168 140 180 C134 184 122 184 116 180 C98 168 86 146 86 122 C86 98 102 80 128 80 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#ffa060" opacity="0.14" filter="url(#haze)"/>
+  <ellipse cx="128" cy="140" rx="110" ry="90" fill="#ff7a20" opacity="0.2" filter="url(#haze)"/>
+  <!-- Embers -->
+  <g fill="#ffb040"><circle cx="40" cy="150" r="1.6"/><circle cx="216" cy="170" r="1.4"/><circle cx="60" cy="210" r="1.2"/><circle cx="200" cy="60" r="1.2"/></g>
+  <!-- Bat wings -->
+  <g filter="url(#brush)">
+    <path d="M100 170 C70 150 44 110 20 80 C26 110 22 130 14 150 C30 144 40 150 46 164 C56 156 70 160 76 174 C84 168 94 170 100 178 Z" fill="url(#wing)"/>
+    <path d="M156 170 C186 150 212 110 236 80 C230 110 234 130 242 150 C226 144 216 150 210 164 C200 156 186 160 180 174 C172 168 162 170 156 178 Z" fill="url(#wing)"/>
+  </g>
+<g fill="none" stroke="#e0603a" stroke-width="2" stroke-linecap="round" opacity="0.6"><path d="M98 170 L22 82"/><path d="M88 170 L44 164"/><path d="M96 172 L76 174"/></g>
+<g fill="none" stroke="#2a0402" stroke-width="2" stroke-linecap="round" opacity="0.6"><path d="M158 170 L234 82"/><path d="M168 170 L210 164"/></g>
+  <!-- Scorpion tail curling over the shoulder -->
+  <g filter="url(#brush)" fill="none" stroke-linecap="round">
+    <path d="M150 240 C200 236 226 200 222 160 C218 120 196 104 176 112" stroke="#3a0806" stroke-width="12"/>
+    <path d="M150 240 C200 236 226 200 222 160 C218 120 196 104 176 112" stroke="#b0341e" stroke-width="8"/>
+  </g>
+  <path d="M206 222 C222 206 230 184 228 158" fill="none" stroke="#f4a070" stroke-width="2" opacity="0.4"/>
+  <path d="M178 104 C166 104 158 112 156 122 C166 116 174 118 180 120 Z" fill="#1a0604"/>
+  <path d="M158 120 L150 130 L160 124 Z" fill="#2a0a06"/>
+  <circle cx="150" cy="132" r="2.6" fill="#8aff4a"/><circle cx="149.3" cy="131.3" r="0.8" fill="#fff"/>
+  <g filter="url(#brush)">
+    <!-- Small body -->
+    <path d="M50 256 C54 226 74 204 108 194 L148 194 C182 204 202 226 206 256 Z" fill="url(#skin)"/>
+    <path d="M96 222 C108 214 120 212 126 218 M160 222 C148 214 136 212 130 218 M128 220 L128 250" fill="none" stroke="#4a0c08" stroke-width="2" opacity="0.6"/>
+    <path d="M70 222 C80 208 94 200 108 198" fill="none" stroke="#ffb090" stroke-width="2.5" opacity="0.4"/>
+    <path d="M140 196 C164 204 180 226 184 256 L140 256 Z" fill="#200604" opacity="0.5" filter="url(#softer)"/>
+    <path d="M118 176 L118 196 L138 196 L138 176 Z" fill="#8a2418"/>
+    <!-- Big pointed ears -->
+    <path d="M90 118 L48 96 L92 144 Z" fill="#c8442a"/><path d="M166 118 L208 96 L164 144 Z" fill="#6a1a10"/>
+    <path d="M88 124 L62 106 L90 138 Z" fill="#5a0a08" opacity="0.6"/>
+    <!-- Horns -->
+    <path d="M104 90 C96 72 98 58 110 46 C108 62 112 74 116 84 Z" fill="#2a1410"/><path d="M152 90 C160 72 158 58 146 46 C148 62 144 74 140 84 Z" fill="#140806"/>
+    <path d="M128 80 C154 80 170 98 170 122 C170 146 158 168 140 180 C134 184 122 184 116 180 C98 168 86 146 86 122 C86 98 102 80 128 80 Z" fill="url(#skin)"/>
+  </g>
+  <path d="M106 86 C100 72 102 60 108 50" stroke="#a88070" stroke-width="1.4" opacity="0.6" fill="none"/>
+  <g clip-path="url(#iface)">
+    <path d="M144 82 C176 100 170 160 140 186 L180 190 L180 80 Z" fill="#1a0402" opacity="0.55" filter="url(#softer)"/>
+    <ellipse cx="104" cy="140" rx="8" ry="5" fill="#ffc090" opacity="0.4" filter="url(#soft)"/>
+  </g>
+  <!-- Sly yellow eyes -->
+  <path d="M102 118 C108 112 118 114 122 122 C114 124 106 123 102 118 Z" fill="#ffd030"/>
+  <path d="M154 118 C148 112 138 114 134 122 C142 124 150 123 154 118 Z" fill="#e8b020"/>
+  <ellipse cx="113" cy="119" rx="1.2" ry="3.2" fill="#1a0600"/><ellipse cx="143" cy="119" rx="1.2" ry="3.2" fill="#1a0600"/>
+  <circle cx="111" cy="117.5" r="0.8" fill="#fff"/>
+  <path d="M98 112 C106 106 116 108 124 118 M158 112 C150 106 140 108 132 118" fill="none" stroke="#2a0604" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M124 138 C126 142 130 142 132 138" fill="none" stroke="#3a0804" stroke-width="1.4"/>
+  <!-- Wide grin -->
+  <path d="M106 152 C118 162 138 162 152 150 C146 164 138 170 128 170 C118 170 110 164 106 152 Z" fill="#2a0204"/>
+  <path d="M110 155 L114 162 L117 158 Z M146 154 L142 162 L139 158 Z" fill="#f8ecd8"/>
+  <path d="M104 150 C108 154 110 156 112 156 M152 148 C150 152 148 154 146 155" fill="none" stroke="#3a0804" stroke-width="1.6"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

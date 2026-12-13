@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own shadow token (CC0). A smoky, faceless figure of living darkness with pale slit eyes and a long reaching hand, against cold dusk light, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#76849a"/><stop offset="0.6" stop-color="#3c4656"/><stop offset="1" stop-color="#12161c"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="31" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="14"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="sbody" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#262b34"/><stop offset="0.45" stop-color="#0c0e12"/><stop offset="1" stop-color="#020203"/></radialGradient>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#c4d0e0" opacity="0.25" filter="url(#haze)"/>
+  <!-- Faint cold light behind, so the dark shape reads -->
+  <ellipse cx="128" cy="110" rx="90" ry="80" fill="#9aa8ba" opacity="0.35" filter="url(#haze)"/>
+  <!-- Smoke spreading off the body -->
+  <g filter="url(#softer)" opacity="0.7" fill="none" stroke="#030405" stroke-linecap="round">
+    <path d="M120 50 C110 36 130 24 118 4" stroke-width="22" opacity="0.5"/>
+    <path d="M90 150 C60 140 46 120 30 116" stroke-width="12"/><path d="M168 150 C196 142 212 126 230 126" stroke-width="10"/>
+    <path d="M128 48 C126 30 132 18 126 0" stroke-width="7"/>
+  </g>
+  <g filter="url(#brush)">
+    <path d="M128 50 C152 50 168 70 168 98 C168 120 160 136 150 146 C176 152 206 170 220 210 C228 232 232 256 232 256 L24 256 C26 232 32 210 42 196 C56 168 84 152 106 146 C96 136 88 120 88 98 C88 70 104 50 128 50 Z" fill="#000" opacity="0.6" filter="url(#softer)"/>
+    <path d="M128 50 C152 50 168 70 168 98 C168 120 160 136 150 146 C176 152 206 170 220 210 C228 232 232 256 232 256 L24 256 C26 232 32 210 42 196 C56 168 84 152 106 146 C96 136 88 120 88 98 C88 70 104 50 128 50 Z" fill="url(#sbody)"/>
+    <!-- Smoke curling off the head and shoulders -->
+    <path d="M100 150 C80 150 70 138 54 140 C62 128 80 136 94 140 Z M156 150 C176 150 188 138 204 142 C196 130 178 136 164 140 Z" fill="#06070a" opacity="0.85"/>
+  </g>
+  <!-- Cool rim light on the edges -->
+<g fill="none" stroke="#8e9cb2" stroke-width="2.5" stroke-linecap="round" opacity="0.35" filter="url(#soft)"><path d="M94 84 C98 66 110 56 126 54"/><path d="M60 176 C72 164 86 156 102 150"/><path d="M88 104 C88 118 92 130 100 140"/></g>
+<g fill="none" stroke="#5c6a80" stroke-width="1.8" stroke-linecap="round" opacity="0.3"><path d="M162 86 C166 100 164 118 156 132"/><path d="M184 168 C198 178 210 194 216 214"/></g>
+<g fill="none" stroke="#1c222c" stroke-width="4" stroke-linecap="round" opacity="0.4"><path d="M70 200 C84 190 100 186 116 188"/><path d="M140 190 C160 186 178 190 192 200"/><path d="M128 170 L128 240"/></g>
+
+  <!-- A long shadow hand reaching up -->
+  <g filter="url(#brush)">
+    <path d="M46 256 C50 230 58 212 70 200 L92 208 C84 224 76 240 72 256 Z" fill="#030405"/>
+    <g fill="none" stroke="#030405" stroke-linecap="round" stroke-linejoin="round" stroke-width="7">
+      <path d="M70 204 L56 176 L52 150"/><path d="M78 202 L72 170 L74 144"/><path d="M86 204 L90 174 L98 152"/><path d="M92 210 L108 190 L120 182"/>
+    </g>
+    <g fill="none" stroke="#7d8ba0" stroke-linecap="round" stroke-width="1.5" opacity="0.4">
+      <path d="M55 174 L51 150"/><path d="M71 168 L73 144"/><path d="M89 172 L97 152"/>
+    </g>
+  </g>
+  <!-- Pale, empty eyes -->
+  <ellipse cx="112" cy="102" rx="12" ry="6" fill="#c8d4ff" opacity="0.6" filter="url(#soft)"/>
+  <ellipse cx="144" cy="102" rx="12" ry="6" fill="#c8d4ff" opacity="0.5" filter="url(#soft)"/>
+  <path d="M102 100 C108 96 116 98 122 104 C114 106 108 105 102 100 Z" fill="#e8eeff"/>
+  <path d="M154 100 C148 96 140 98 134 104 C142 106 148 105 154 100 Z" fill="#d8e0ff"/>
+  <circle cx="110" cy="100.5" r="0.9" fill="#fff"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

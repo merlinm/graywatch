@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own ghost token (CC0). The translucent, green-glowing spirit of a sorrowful woman in an old high-collared gown, hair drifting upward, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#2c2444"/><stop offset="0.6" stop-color="#141226"/><stop offset="1" stop-color="#05040c"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="29" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="49" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="32"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="gskin" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#f2fff4"/><stop offset="0.4" stop-color="#b6e8c4"/><stop offset="0.8" stop-color="#5a9a78"/><stop offset="1" stop-color="#2a5a48"/></radialGradient>
+    <linearGradient id="gdress" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#d8f8e0"/><stop offset="0.5" stop-color="#7ab896"/><stop offset="1" stop-color="#1c4a3a" stop-opacity="0.2"/></linearGradient>
+    <linearGradient id="ghair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6fff0"/><stop offset="1" stop-color="#4a8a6c"/></linearGradient>
+    <clipPath id="gface"><path d="M128 62 C150 62 164 80 164 106 C164 136 150 160 128 166 C106 160 92 136 92 106 C92 80 106 62 128 62 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#8ab0a0" opacity="0.15" filter="url(#haze)"/>
+  <ellipse cx="128" cy="120" rx="100" ry="100" fill="#7ae0a8" opacity="0.22" filter="url(#haze)"/>
+  <!-- A candlestick behind, seen through her -->
+  <path d="M196 256 L196 150 L204 150 L204 256 Z M188 150 L212 150 L208 142 L192 142 Z" fill="#0a0a14" opacity="0.8"/>
+  <g opacity="0.8">
+    <!-- Long hair drifting up as if under water -->
+    <g filter="url(#brush)" fill="none" stroke-linecap="round">
+      <path d="M128 44 C90 44 66 68 62 100 C58 130 52 160 38 192 C64 188 84 174 96 150 L160 150 C172 174 192 188 218 192 C204 160 198 130 194 100 C190 68 166 44 128 44 Z" fill="#6ab090" stroke="none" opacity="0.6" filter="url(#softer)"/>
+      <path d="M128 44 C100 44 80 60 72 86 C68 112 66 140 56 170 C70 160 80 146 86 130 L96 90 Z" fill="#c8f4d8" stroke="none" opacity="0.45" filter="url(#soft)"/>
+      <g stroke="#e4fcec" stroke-width="2" opacity="0.5"><path d="M110 50 C84 58 72 80 70 104 C68 130 60 156 46 184"/><path d="M104 58 C86 70 80 92 80 116 C80 138 74 156 64 176"/><path d="M118 48 C96 54 82 70 76 92"/></g>
+      <g stroke="#2e6a50" stroke-width="2" opacity="0.55"><path d="M146 50 C172 58 184 80 186 104 C188 130 196 156 210 184"/><path d="M152 58 C170 70 176 92 176 116 C176 138 182 156 192 176"/></g>
+    </g>
+    <g filter="url(#brush)">
+      <path d="M94 96 C98 68 114 56 130 56 C148 56 162 68 166 94 C152 76 112 76 94 96 Z" fill="#c8f4d8" opacity="0.85"/>
+      <!-- High-collared old gown -->
+      <path d="M30 256 C34 222 54 200 92 190 L112 172 L144 172 L164 190 C202 200 222 222 226 256 Z" fill="url(#gdress)"/>
+      <path d="M112 164 L112 190 C120 196 136 196 144 190 L144 164 Z" fill="#a6d8b8"/>
+    </g>
+<g fill="none" stroke="#f0fff4" stroke-width="2" stroke-linecap="round" opacity="0.45"><path d="M48 34 C62 58 66 86 74 112"/><path d="M58 30 C70 52 76 74 84 98"/><path d="M72 120 C70 146 62 168 54 184"/></g>
+<g fill="none" stroke="#2e6a52" stroke-width="2" stroke-linecap="round" opacity="0.4"><path d="M212 40 C198 64 192 90 188 116"/><path d="M200 52 C190 72 184 92 180 112"/><path d="M188 130 C190 150 196 166 204 180"/></g>
+<g fill="none" stroke="#e8fff0" stroke-width="2.5" stroke-linecap="round" opacity="0.35" filter="url(#soft)"><path d="M70 220 C80 208 92 200 104 196"/><path d="M100 210 C102 230 100 244 98 256"/><path d="M126 200 L126 256"/></g>
+<g fill="none" stroke="#1c4a3a" stroke-width="3" stroke-linecap="round" opacity="0.35"><path d="M160 210 C162 230 164 244 168 256"/><path d="M180 204 C194 214 204 230 210 250"/></g>
+
+    <!-- Face -->
+    <path d="M128 62 C150 62 164 80 164 106 C164 136 150 160 128 166 C106 160 92 136 92 106 C92 80 106 62 128 62 Z" fill="url(#gskin)"/>
+    <g clip-path="url(#gface)">
+      <path d="M144 64 C172 80 170 140 140 168 L180 170 L180 60 Z" fill="#1e4a3a" opacity="0.55" filter="url(#softer)"/>
+      <ellipse cx="106" cy="128" rx="9" ry="6" fill="#ffffff" opacity="0.4" filter="url(#soft)"/>
+      <ellipse cx="112" cy="106" rx="12" ry="8" fill="#2a5a48" opacity="0.6" filter="url(#soft)"/>
+      <ellipse cx="146" cy="106" rx="12" ry="8" fill="#1a3a30" opacity="0.7" filter="url(#soft)"/>
+    </g>
+  </g>
+  <!-- Sorrowful features -->
+  <path d="M100 96 C106 92 116 94 120 100 M156 96 C150 92 142 94 138 100" fill="none" stroke="#1a3a2e" stroke-width="1.8" stroke-linecap="round"/>
+  <ellipse cx="111" cy="106" rx="8" ry="5" fill="#d8fff0" opacity="0.8" filter="url(#soft)"/>
+  <ellipse cx="145" cy="106" rx="8" ry="5" fill="#d8fff0" opacity="0.6" filter="url(#soft)"/>
+  <path d="M103 106 C107 102 115 102 119 106 C115 109 107 109 103 106 Z" fill="#f4fffa"/>
+  <path d="M153 106 C149 102 141 102 137 106 C141 109 149 109 153 106 Z" fill="#e0fff0"/>
+  <circle cx="110" cy="105" r="0.9" fill="#fff"/>
+  <path d="M128 112 C126 122 124 128 128 132" fill="none" stroke="#3a6a56" stroke-width="1.4" opacity="0.7"/>
+  <path d="M118 144 C122 140 134 140 138 144 C134 152 122 152 118 144 Z" fill="#0e2a20" opacity="0.85"/>
+  <path d="M106 112 C105 124 107 136 104 150" fill="none" stroke="#e8fff4" stroke-width="1.2" opacity="0.5"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

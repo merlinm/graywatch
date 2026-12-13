@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own ochre-jelly token (CC0). A glossy, amber-yellow ooze spreading over damp flagstones, a thick pseudopod reaching out and a lobe splitting away, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#283244"/><stop offset="0.6" stop-color="#121824"/><stop offset="1" stop-color="#05070c"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="113" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="133" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="116"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="jelly" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#ffe890"/><stop offset="0.35" stop-color="#f0b030"/><stop offset="0.75" stop-color="#a0600e"/><stop offset="1" stop-color="#4a2806"/></radialGradient>
+    <clipPath id="oj"><path d="M30 214 C26 190 40 170 62 166 C66 140 86 120 112 122 C118 98 140 84 160 96 C176 72 210 76 214 104 C232 116 236 142 222 160 C236 176 234 204 214 214 C180 226 70 228 30 214 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#8090b0" opacity="0.14" filter="url(#haze)"/>
+  <!-- Damp flagstones -->
+  <path d="M0 190 L256 190 L256 256 L0 256 Z" fill="#0e1218" opacity="0.8"/>
+  <path d="M0 206 L256 206 M0 232 L256 232 M60 190 L50 256 M150 190 L156 256" stroke="#2a3240" stroke-width="2" opacity="0.6"/>
+  <ellipse cx="128" cy="218" rx="112" ry="16" fill="#000" opacity="0.6" filter="url(#softer)"/>
+  <ellipse cx="130" cy="150" rx="110" ry="80" fill="#f0a020" opacity="0.18" filter="url(#haze)"/>
+  <g filter="url(#brush)">
+    <path d="M30 214 C26 190 40 170 62 166 C66 140 86 120 112 122 C118 98 140 84 160 96 C176 72 210 76 214 104 C232 116 236 142 222 160 C236 176 234 204 214 214 C180 226 70 228 30 214 Z" fill="url(#jelly)"/>
+    <!-- A pseudopod reaching up -->
+    <path d="M58 172 C44 150 40 124 50 100 C56 86 70 82 76 92 C80 100 72 106 70 116 C66 134 78 150 92 160 Z" fill="url(#jelly)"/>
+    <!-- A lobe pinching off (Split) -->
+    <path d="M14 230 C10 216 20 206 34 208 C44 210 48 222 42 230 C34 238 20 238 14 230 Z" fill="#c88a1a"/>
+  </g>
+  <g clip-path="url(#oj)">
+    <path d="M150 90 C200 110 240 160 220 216 L240 230 L240 80 Z" fill="#3a1e02" opacity="0.5" filter="url(#softer)"/>
+    <g fill="#ffd870" opacity="0.35" filter="url(#softer)"><ellipse cx="110" cy="188" rx="30" ry="10"/><ellipse cx="180" cy="176" rx="20" ry="8"/></g>
+    <g fill="#fff4c0" opacity="0.35" filter="url(#softer)"><ellipse cx="110" cy="134" rx="24" ry="10"/><ellipse cx="166" cy="104" rx="16" ry="8"/></g>
+  </g>
+<g fill="none" stroke="#fff8d0" stroke-width="3" stroke-linecap="round" opacity="0.45" filter="url(#soft)"><path d="M44 176 C52 168 60 166 68 168"/><path d="M92 130 C104 124 116 124 124 128"/><path d="M168 96 C178 88 190 86 200 92"/><path d="M50 110 C48 122 50 136 56 148"/></g>
+<g fill="none" stroke="#5a3004" stroke-width="3" stroke-linecap="round" opacity="0.4"><path d="M214 160 C226 176 224 196 210 210"/><path d="M150 214 C170 214 190 212 206 208"/></g>
+  <!-- Wet highlights -->
+  <g fill="#ffffff"><ellipse cx="96" cy="134" rx="6" ry="2.4" opacity="0.85"/><ellipse cx="150" cy="104" rx="4" ry="2" opacity="0.8"/><ellipse cx="54" cy="176" rx="4" ry="1.8" opacity="0.7"/><circle cx="58" cy="98" r="2.2" opacity="0.8"/><circle cx="196" cy="116" r="2" opacity="0.6"/><circle cx="26" cy="214" r="1.6" opacity="0.7"/></g>
+  <!-- Drips on the stone -->
+  <g fill="#c0801a"><ellipse cx="226" cy="224" rx="8" ry="3"/><ellipse cx="80" cy="232" rx="10" ry="3"/></g>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

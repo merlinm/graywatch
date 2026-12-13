@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own minotaur-skeleton token (CC0). The bleached skull of a great bull-headed brute with sweeping horns and ember eyes, a greataxe over its shoulder, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#4c2c1e"/><stop offset="0.6" stop-color="#22120c"/><stop offset="1" stop-color="#080403"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="59" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="79" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="62"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="bone" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#ece2c6"/><stop offset="0.4" stop-color="#b4a682"/><stop offset="0.8" stop-color="#5e543c"/><stop offset="1" stop-color="#26211a"/></radialGradient>
+    <linearGradient id="horn" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#d8ccb0"/><stop offset="0.6" stop-color="#8a7a5a"/><stop offset="1" stop-color="#2a2418"/></linearGradient>
+    <linearGradient id="axe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8a8a0"/><stop offset="0.5" stop-color="#5a5a54"/><stop offset="1" stop-color="#1c1c1a"/></linearGradient>
+    <clipPath id="skc"><path d="M92 70 C102 52 154 52 164 70 C174 88 170 106 162 120 C156 142 150 170 146 196 C144 210 138 220 128 220 C118 220 112 210 110 196 C106 170 100 142 94 120 C86 106 82 88 92 70 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#c09070" opacity="0.14" filter="url(#haze)"/>
+  <ellipse cx="128" cy="120" rx="100" ry="90" fill="#c05a2a" opacity="0.18" filter="url(#haze)"/>
+  <!-- Greataxe behind the right shoulder -->
+  <g filter="url(#brush)">
+    <path d="M150 256 L222 104 L230 108 L160 256 Z" fill="#3a2816"/>
+    <path d="M210 112 C196 128 192 150 200 170 L218 136 L236 150 C244 130 240 112 228 100 Z" fill="url(#axe)"/>
+  </g>
+  <path d="M200 166 C194 148 198 128 210 114" fill="none" stroke="#e8e8e0" stroke-width="2" opacity="0.6"/>
+  <g filter="url(#brush)">
+    <!-- Bony shoulders and ribs -->
+    <path d="M14 256 C20 214 50 192 96 188 L160 188 C206 192 236 214 242 256 Z" fill="#1c1610" opacity="0.9"/>
+    <path d="M30 206 C60 190 96 186 120 194 L118 202 C94 196 60 200 34 214 Z M226 206 C196 190 160 186 136 194 L138 202 C162 196 196 200 222 214 Z" fill="url(#bone)"/>
+    <path d="M118 200 L138 200 L136 256 L120 256 Z" fill="#8a7e62"/>
+    <g fill="none" stroke="#a89a78" stroke-width="7" stroke-linecap="round"><path d="M118 214 C96 212 76 222 64 240"/><path d="M118 232 C100 232 86 242 78 256"/><path d="M138 214 C160 212 180 222 192 240"/><path d="M138 232 C156 232 170 242 178 256"/></g>
+    <g fill="none" stroke="#2a2418" stroke-width="2" opacity="0.6"><path d="M138 216 C160 216 178 226 188 242"/><path d="M138 234 C154 236 166 244 174 256"/></g>
+    <!-- Horns -->
+    <g transform="translate(128 76) scale(0.8) translate(-128 -62)">
+    <path d="M94 74 C70 86 42 84 28 66 C20 54 22 38 34 26 C36 44 44 56 60 60 C74 64 86 62 98 62 Z" fill="url(#horn)"/>
+    <path d="M162 74 C186 86 214 84 228 66 C236 54 234 38 222 26 C220 44 212 56 196 60 C182 64 170 62 158 62 Z" fill="url(#horn)"/>
+    </g>
+    <path d="M92 70 C102 52 154 52 164 70 C174 88 170 106 162 120 C156 142 150 170 146 196 C144 210 138 220 128 220 C118 220 112 210 110 196 C106 170 100 142 94 120 C86 106 82 88 92 70 Z" fill="url(#bone)"/>
+  </g>
+<g fill="none" stroke="#f4ecd4" stroke-width="2.2" stroke-linecap="round" opacity="0.5" filter="url(#soft)" transform="translate(128 76) scale(0.8) translate(-128 -62)"><path d="M34 30 C30 44 34 56 48 62"/><path d="M60 66 C72 70 84 70 94 68"/></g>
+<g fill="none" stroke="#3a3020" stroke-width="2.2" stroke-linecap="round" opacity="0.45" transform="translate(128 76) scale(0.8) translate(-128 -62)"><path d="M226 34 C230 48 226 60 212 66"/><path d="M196 66 C184 70 172 70 162 68"/></g>
+  <g clip-path="url(#skc)">
+    <path d="M146 56 C176 76 170 150 146 210 L190 220 L190 56 Z" fill="#141008" opacity="0.6" filter="url(#softer)"/>
+    <ellipse cx="114" cy="74" rx="16" ry="7" fill="#fff8e4" opacity="0.4" filter="url(#soft)"/>
+    <path d="M120 120 C118 150 120 176 124 196" fill="none" stroke="#f4ecd4" stroke-width="3" opacity="0.35" filter="url(#soft)"/>
+    <path d="M136 66 L130 82 L138 94 L132 108" fill="none" stroke="#2a2418" stroke-width="1.4" opacity="0.8"/>
+  </g>
+  <!-- Eye sockets with embers -->
+  <path d="M94 92 C104 88 116 94 118 106 C116 116 106 120 98 116 C92 110 90 100 94 92 Z" fill="#0a0604"/>
+  <path d="M162 92 C152 88 140 94 138 106 C140 116 150 120 158 116 C164 110 166 100 162 92 Z" fill="#050302"/>
+  <circle cx="106" cy="104" r="8" fill="#ff6a1a" opacity="0.5" filter="url(#soft)"/>
+  <circle cx="150" cy="104" r="8" fill="#ff6a1a" opacity="0.4" filter="url(#soft)"/>
+  <circle cx="106" cy="104" r="2.6" fill="#ffc060"/><circle cx="150" cy="104" r="2.2" fill="#ffa040"/>
+  <circle cx="105.2" cy="103.2" r="0.8" fill="#fff"/>
+  <!-- Nostrils and teeth -->
+  <path d="M116 180 C112 190 114 200 120 202 L124 188 Z M140 180 C144 190 142 200 136 202 L132 188 Z" fill="#0a0604"/>
+  <path d="M112 206 C120 214 136 214 144 206 L142 218 C134 222 122 222 114 218 Z" fill="#d8ccac"/>
+  <path d="M120 210 L120 220 M128 211 L128 222 M136 210 L136 220" stroke="#3a3020" stroke-width="1"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

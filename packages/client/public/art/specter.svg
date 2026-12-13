@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own specter token (CC0). A pale, glowing, tattered spirit with hollow slanted eyes, a long wailing mouth and clawing arms, a tomb arch showing through it, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#1f3a48"/><stop offset="0.6" stop-color="#0d1b24"/><stop offset="1" stop-color="#03080b"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="17" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="37" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="20"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="spec" cx="36%" cy="26%" r="85%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#cfeef4"/><stop offset="0.75" stop-color="#6fb0c4"/><stop offset="1" stop-color="#2d6274" stop-opacity="0.4"/></radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.65" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="fadem"><rect width="256" height="256" fill="url(#fade)"/></mask>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#6ab8cc" opacity="0.18" filter="url(#haze)"/>
+  <!-- Old tomb arch seen through the spirit -->
+  <path d="M40 256 L40 120 C40 60 216 60 216 120 L216 256 L196 256 L196 124 C196 80 60 80 60 124 L60 256 Z" fill="#06121a" opacity="0.7"/>
+  <path d="M60 124 C60 84 196 84 196 124" fill="none" stroke="#2a4a58" stroke-width="2" opacity="0.5"/>
+  <ellipse cx="128" cy="120" rx="96" ry="100" fill="#7fd8ec" opacity="0.3" filter="url(#haze)"/>
+  <g mask="url(#fadem)">
+    <path d="M128 34 C162 34 182 62 182 96 C182 124 176 146 186 168 C196 190 216 204 232 222 C208 220 192 212 180 202 C182 222 176 240 168 256 L88 256 C80 240 74 222 76 202 C64 212 48 220 24 222 C40 204 60 190 70 168 C80 146 74 124 74 96 C74 62 94 34 128 34 Z" fill="#a8f0ff" opacity="0.5" filter="url(#softer)"/>
+    <g filter="url(#brush)" opacity="0.78">
+      <!-- Streaming, clawing arms -->
+      <path d="M80 160 C60 146 40 130 18 128 L30 138 L10 142 L28 148 L14 158 C36 160 56 172 72 186 Z" fill="url(#spec)"/>
+      <path d="M176 160 C196 146 216 130 238 128 L226 138 L246 142 L228 148 L242 158 C220 160 200 172 184 186 Z" fill="#5a9ab0"/>
+      <path d="M128 34 C162 34 182 62 182 96 C182 124 176 146 186 168 C196 190 216 204 232 222 C208 220 192 212 180 202 C182 222 176 240 168 256 L88 256 C80 240 74 222 76 202 C64 212 48 220 24 222 C40 204 60 190 70 168 C80 146 74 124 74 96 C74 62 94 34 128 34 Z" fill="url(#spec)"/>
+      <!-- Shadowed right side and fold of the shroud -->
+      <path d="M150 40 C190 60 190 130 186 168 C196 190 214 204 230 222 L240 256 L168 256 C176 240 182 222 180 202 C166 180 162 150 166 120 C170 90 164 60 150 40 Z" fill="#1d4a5a" opacity="0.45" filter="url(#softer)"/>
+    </g>
+  </g>
+<g fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.45" filter="url(#soft)"><path d="M86 70 C94 52 108 42 124 40"/><path d="M80 110 C80 130 82 150 76 168"/><path d="M70 180 C58 196 44 208 30 218"/></g>
+<g fill="none" stroke="#e8fbff" stroke-width="2" stroke-linecap="round" opacity="0.35"><path d="M100 170 C98 196 96 220 98 250"/><path d="M120 176 C120 204 118 228 122 252"/><path d="M64 190 C56 200 46 208 36 214"/></g>
+<g fill="none" stroke="#2c6a7c" stroke-width="2.5" stroke-linecap="round" opacity="0.35"><path d="M150 170 C154 196 156 220 152 250"/><path d="M170 180 C178 200 192 210 210 218"/><path d="M166 80 C172 100 172 120 168 140"/></g>
+
+  <!-- Hollow, wailing face -->
+  <g filter="url(#soft)">
+    <path d="M98 96 C100 84 116 84 120 96 C122 110 116 122 108 124 C100 122 96 110 98 96 Z" fill="#0a2430" opacity="0.9"/>
+    <path d="M158 96 C156 84 140 84 136 96 C134 110 140 122 148 124 C156 122 160 110 158 96 Z" fill="#0a2430" opacity="0.9"/>
+    <path d="M116 138 C116 128 140 128 140 138 C142 160 136 180 128 182 C120 180 114 160 116 138 Z" fill="#0a2430" opacity="0.85"/>
+  </g>
+  <path d="M94 90 C104 92 116 98 121 106 C119 118 111 124 104 122 C96 116 93 104 94 90 Z" fill="#06161e"/>
+  <path d="M162 90 C152 92 140 98 135 106 C137 118 145 124 152 122 C160 116 163 104 162 90 Z" fill="#06161e"/>
+  <path d="M118 136 C122 131 134 131 138 136 C143 164 136 192 128 198 C120 192 113 164 118 136 Z" fill="#06161e"/>
+  <path d="M120 140 L123 150 L126 139 Z M136 140 L133 150 L130 139 Z" fill="#9fe6f4" opacity="0.7"/>
+  <circle cx="108" cy="110" r="2.6" fill="#bff6ff"/><circle cx="148" cy="110" r="2.2" fill="#9fe6f4"/>
+  <circle cx="107.3" cy="109.2" r="0.8" fill="#fff"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

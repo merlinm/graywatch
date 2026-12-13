@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own mummy token (CC0). A linen-wrapped ancient dead in a gold and lapis collar, one eye blazing amber through a gap in the wrappings, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="75%"><stop offset="0" stop-color="#6a4a22"/><stop offset="0.6" stop-color="#33220e"/><stop offset="1" stop-color="#0d0804"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="47" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="67" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="50"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="linen" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#e6d8b0"/><stop offset="0.4" stop-color="#ae9a6e"/><stop offset="0.8" stop-color="#5a4a2e"/><stop offset="1" stop-color="#241c10"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4d878"/><stop offset="0.5" stop-color="#b8882a"/><stop offset="1" stop-color="#4a3008"/></linearGradient>
+    <clipPath id="mhead"><path d="M128 42 C160 42 180 66 180 100 C180 130 174 156 162 178 C154 194 142 204 128 206 C114 204 102 194 94 178 C82 156 76 130 76 100 C76 66 96 42 128 42 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#e0b060" opacity="0.16" filter="url(#haze)"/>
+  <ellipse cx="128" cy="110" rx="100" ry="90" fill="#c08a3a" opacity="0.18" filter="url(#haze)"/>
+  <g filter="url(#brush)">
+    <!-- Wrapped shoulders and a broad gold collar -->
+    <path d="M12 256 C18 214 46 190 92 184 L128 196 L164 184 C210 190 238 214 244 256 Z" fill="#7a6644"/>
+    <path d="M34 222 C60 200 96 196 128 210 C160 196 196 200 222 222 L230 244 C196 220 160 222 128 236 C96 222 60 220 26 244 Z" fill="url(#gold)"/>
+    <path d="M40 230 C66 212 98 210 128 222 C158 210 190 212 216 230" fill="none" stroke="#1a4aa0" stroke-width="5"/>
+    <path d="M30 240 C62 222 96 222 128 234 C160 222 194 222 226 240" fill="none" stroke="#2a8a7a" stroke-width="3"/>
+    <path d="M150 196 C196 196 230 216 240 256 L150 256 Z" fill="#000" opacity="0.35" filter="url(#softer)"/>
+    <path d="M112 190 L112 204 C120 210 136 210 144 204 L144 190 Z" fill="#6a583a"/>
+    <path d="M128 42 C160 42 180 66 180 100 C180 130 174 156 162 178 C154 194 142 204 128 206 C114 204 102 194 94 178 C82 156 76 130 76 100 C76 66 96 42 128 42 Z" fill="url(#linen)"/>
+  </g>
+  <g clip-path="url(#mhead)">
+    <g fill="none" stroke-linecap="round">
+      <path d="M70 58 C100 66 150 50 186 62" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 74 C110 82 150 68 186 80" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 92 C100 86 150 98 186 92" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 132 C100 140 150 124 186 134" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 148 C110 154 150 142 186 152" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 164 C100 160 150 172 186 166" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 180 C110 188 150 176 186 184" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M70 196 C100 192 150 204 186 198" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M80 40 C100 56 120 70 140 76" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/><path d="M150 120 C170 128 180 140 186 150" stroke="#2a200e" stroke-width="2.2" opacity="0.55"/>
+      <path d="M70 58 C100 66 150 50 186 62" stroke="#f4ead0" stroke-width="2" opacity="0.35" transform="translate(0 -3)"/><path d="M70 74 C110 82 150 68 186 80" stroke="#f4ead0" stroke-width="2" opacity="0.35" transform="translate(0 -3)"/><path d="M70 92 C100 86 150 98 186 92" stroke="#f4ead0" stroke-width="2" opacity="0.35" transform="translate(0 -3)"/><path d="M70 132 C100 140 150 124 186 134" stroke="#f4ead0" stroke-width="2" opacity="0.35" transform="translate(0 -3)"/><path d="M70 148 C110 154 150 142 186 152" stroke="#f4ead0" stroke-width="2" opacity="0.35" transform="translate(0 -3)"/><path d="M70 164 C100 160 150 172 186 166" stroke="#f4ead0" stroke-width="2" opacity="0.35" transform="translate(0 -3)"/>
+    </g>
+    <path d="M148 44 C186 70 186 150 160 196 L200 210 L200 40 Z" fill="#120c04" opacity="0.6" filter="url(#softer)"/>
+    <!-- Gap in the wrappings showing a dried face -->
+    <path d="M86 98 C104 92 152 92 172 98 C172 110 168 122 162 128 C140 124 118 124 94 128 C88 120 86 110 86 98 Z" fill="#2a1a0c"/>
+    <path d="M90 100 C108 96 150 96 168 100" fill="none" stroke="#5a4020" stroke-width="3" opacity="0.6"/>
+    <ellipse cx="108" cy="112" rx="13" ry="9" fill="#0a0602"/>
+    <ellipse cx="148" cy="112" rx="13" ry="9" fill="#050301"/>
+    <!-- Torn strip hanging -->
+    <path d="M150 130 C154 150 150 170 156 196 L162 196 C158 170 162 150 158 128 Z" fill="#c8b48a" opacity="0.8"/>
+  </g>
+  <!-- Loose strips trailing off -->
+  <g filter="url(#brush)" fill="#b8a478"><path d="M176 92 C196 98 210 112 222 130 L216 132 C206 118 194 106 176 100 Z"/><path d="M80 170 C68 186 56 196 40 202 L42 196 C56 190 66 180 76 166 Z" opacity="0.8"/></g>
+  <!-- Dreadful glare: one blazing eye -->
+  <circle cx="108" cy="112" r="14" fill="#ffb020" opacity="0.5" filter="url(#softer)"/>
+  <circle cx="108" cy="112" r="4" fill="#ffd04a"/><circle cx="108" cy="112" r="1.8" fill="#fff6d0"/>
+  <circle cx="148" cy="113" r="2.4" fill="#a86a10" opacity="0.8"/>
+  <circle cx="106.6" cy="110.8" r="0.8" fill="#fff"/>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.3"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

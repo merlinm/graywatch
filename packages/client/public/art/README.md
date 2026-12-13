@@ -23,8 +23,6 @@ foot, each with a small copy for lists (`map-<name>.thumb.webp`, 480 px).
 - Every other `map-*.webp` (and its `.thumb.webp`): Graywatch's own, painted
   from the library's map plans (`packages/server/src/maps`) by
   `packages/server/scripts/paint-library.ts`.
-- `goblin.svg`, `wolf.svg`, `skeleton.svg`, `zombie.svg`, `ogre.svg`,
-  `acolyte.svg`, `mage.svg`, `bandit.svg`, `guard.svg`, `cultist.svg`,
-  `thug.svg`, `veteran.svg`, `orc.svg`, `kobold.svg`, `gnoll.svg`,
-  `giant-rat.svg`, `giant-spider.svg`, `dire-wolf.svg`, `ghoul.svg`: Graywatch's own (CC0), drawn for the library's
-  monster tokens (listed in the engine's `MONSTER_ART`).
+- Every monster token `*.svg` here (the SRD monsters and Graywatch's own
+  beast-folk of the Hearth and the Fang): Graywatch's own (CC0), painted for
+  the library's monster tokens and listed in the engine's `MONSTER_ART`.
