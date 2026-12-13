@@ -151,7 +151,34 @@ port, e.g. `https://play.your-domain:8443`:
 cd ~/graywatch && ./deploy/deploy.sh
 ```
 
-Database migrations run by themselves as Graywatch starts.
+It builds the new version first (a failed build leaves the site as it
+was), backs up the game data, then restarts Graywatch, which applies any new
+database migrations as it starts. If the backup fails, nothing is deployed.
+
+## Backups
+
+`./deploy/backup.sh` (run by every deploy, and by hand any time) dumps the
+`gw` schema to `deploy/backups/graywatch-<date>-<commit>.dump` with
+`pg_dump` from the `postgres:18-alpine` image, checks the dump can be read,
+and keeps the newest 30. In `deploy/.env`, `GRAYWATCH_BACKUPS_KEEP` changes
+how many are kept and `GRAYWATCH_PG_IMAGE` the image (its `pg_dump` must be at
+least the database's version). The dumps hold players' data, emails
+included: they stay on the VM and out of git.
+
+To restore one, stop Graywatch, put the schema back, and start it again:
+
+```bash
+docker compose -f deploy/compose.yml stop graywatch
+```
+
+```bash
+docker run --rm -i --network host -e PGURL="postgres://USER:PASSWORD@HOST:5432/graywatch" postgres:18-alpine \
+  sh -c 'psql -q "$PGURL" -c "SET client_min_messages = warning; DROP SCHEMA gw CASCADE" && pg_restore --no-owner -d "$PGURL"' < deploy/backups/FILE.dump
+```
+
+```bash
+./deploy/deploy.sh
+```
 
 ## Checklist
 

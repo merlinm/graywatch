@@ -13,7 +13,15 @@ git pull --ff-only
 # The Cloud SQL Auth Proxy runs only when CLOUDSQL_INSTANCE is set.
 profile=()
 if grep -qE '^CLOUDSQL_INSTANCE=.+' deploy/.env; then profile=(--profile proxy); fi
-docker compose -f deploy/compose.yml "${profile[@]}" up -d --build --remove-orphans
+
+# Build first: a build that fails leaves the running site and its data alone.
+docker compose -f deploy/compose.yml "${profile[@]}" build
+
+# Back up the game data before the new build starts (it applies any new
+# migrations as it starts). No backup, no deploy. Restore: see docs/HOSTING.md.
+./deploy/backup.sh
+
+docker compose -f deploy/compose.yml "${profile[@]}" up -d --remove-orphans
 docker image prune -f >/dev/null
 
 # Wait for it to answer (it applies any new database migrations as it starts).
