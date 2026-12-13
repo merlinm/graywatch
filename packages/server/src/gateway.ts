@@ -10,8 +10,8 @@
  * watches a scene over the WebSocket and is sent that scene's events, and
  * those of characters standing on it, as they are written.
  *
- * Sign-in for now is the development sign-in (pick an account), enabled by
- * GRAYWATCH_DEV_SIGNIN=1. Google sign-in replaces it for real use.
+ * Sign-in is with Google (see google.ts), or, for testing only, the
+ * development sign-in (pick an account), enabled by GRAYWATCH_DEV_SIGNIN=1.
  */
 
 import { createHash, randomBytes } from 'node:crypto';
@@ -51,6 +51,7 @@ import {
   tokenImage,
   type Image,
 } from './assets';
+import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { campaignView, characterView, hiddenIds, home, invitePreview, redactScene, sceneView, scenesOfCharacter, sessionActive, visibleEvents } from './views';
 
 export interface GatewayOptions {
@@ -61,6 +62,8 @@ export interface GatewayOptions {
   staticDir?: string | null;
   /** Mark the sign-in cookie Secure (behind HTTPS). */
   secureCookies?: boolean;
+  /** Google sign-in, if set up. */
+  google?: GoogleOptions | null;
 }
 
 export interface Gateway {
@@ -69,6 +72,8 @@ export interface Gateway {
 }
 
 const COOKIE = 'gw_signin';
+/* While signing in with Google: the state sent there, and the page to come back to. */
+const OAUTH_COOKIE = 'gw_oauth';
 const MAX_BODY = 1 << 20;
 
 class HttpError extends Error {
@@ -83,13 +88,17 @@ class HttpError extends Error {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest();
 
-function cookieToken(req: http.IncomingMessage): string | null {
+function cookieValue(req: http.IncomingMessage, name: string): string | null {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === COOKIE) return v.join('=') || null;
+    if (k === name) return v.join('=') || null;
   }
   return null;
 }
+const cookieToken = (req: http.IncomingMessage) => cookieValue(req, COOKIE);
+
+/* A page to come back to after signing in: a hash route such as /invite/abc, nothing else. */
+const safeNext = (v: unknown) => (typeof v === 'string' && /^\/[\w/-]{0,200}$/.test(v) ? v : '/');
 
 async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -200,19 +209,59 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return role;
   }
 
-  async function signIn(res: http.ServerResponse, accountId: number) {
+  async function signInCookie(accountId: number) {
     const token = randomBytes(32).toString('base64url');
     await openSession(pool, accountId, hashToken(token));
-    send(res, 200, { accountId }, { 'set-cookie': `${COOKIE}=${token}; ${cookieFlags}; Max-Age=${30 * 86400}` });
+    return `${COOKIE}=${token}; ${cookieFlags}; Max-Age=${30 * 86400}`;
+  }
+  async function signIn(res: http.ServerResponse, accountId: number) {
+    send(res, 200, { accountId }, { 'set-cookie': await signInCookie(accountId) });
+  }
+  const redirect = (res: http.ServerResponse, location: string, cookies: string[]) => {
+    res.writeHead(302, { location, 'cache-control': 'no-store', 'set-cookie': cookies });
+    res.end();
+  };
+
+  /* Google: off to Google, then back with a code that becomes a signed-in account. */
+  async function google(req: http.IncomingMessage, res: http.ServerResponse, route: string, url: URL) {
+    const g = opts.google;
+    if (!g) throw new HttpError(404, 'not_found', 'Google sign-in is not set up on this server');
+    const clear = `${OAUTH_COOKIE}=; ${cookieFlags}; Max-Age=0`;
+    if (route === 'GET /auth/google') {
+      const state = randomBytes(24).toString('base64url');
+      const next = Buffer.from(safeNext(url.searchParams.get('next'))).toString('base64url');
+      return redirect(res, authUrl(g, state), [`${OAUTH_COOKIE}=${state}.${next}; ${cookieFlags}; Max-Age=600`]);
+    }
+    const [state, nextB64] = (cookieValue(req, OAUTH_COOKIE) ?? '').split('.');
+    const next = safeNext(nextB64 ? Buffer.from(nextB64, 'base64url').toString('utf8') : '/');
+    const fail = (message: string) => redirect(res, `/?signin_error=${encodeURIComponent(message)}#${next}`, [clear]);
+    if (url.searchParams.get('error')) return fail('sign-in was cancelled');
+    const code = url.searchParams.get('code');
+    if (!state || !code || url.searchParams.get('state') !== state) return fail('the sign-in took too long or was started elsewhere; try again');
+    try {
+      const who = await exchange(g, code);
+      const r = await pool.query<{ account_id: number }>('SELECT account_id FROM gw.account_login($1, $2, $3, $4)', [
+        'google',
+        who.subject,
+        who.email,
+        who.name,
+      ]);
+      return redirect(res, `/#${next}`, [clear, await signInCookie(Number(r.rows[0]!.account_id))]);
+    } catch (err) {
+      if (err instanceof SignInError) return fail(err.message);
+      throw err;
+    }
   }
 
   /* ---------------- routes ---------------- */
 
-  async function api(req: http.IncomingMessage, res: http.ServerResponse, path: string[]) {
+  async function api(req: http.IncomingMessage, res: http.ServerResponse, path: string[], url: URL) {
     const method = req.method ?? 'GET';
     const route = `${method} /${path.join('/')}`;
 
     if (route === 'GET /health') return send(res, 200, { ok: true });
+    if (route === 'GET /auth/methods') return send(res, 200, { google: !!opts.google, dev: opts.devSignIn });
+    if (route === 'GET /auth/google' || route === 'GET /auth/google/callback') return google(req, res, route, url);
 
     if (path[0] === 'dev') {
       if (!opts.devSignIn) throw new HttpError(404, 'not_found', 'no such route');
@@ -450,7 +499,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     const url = new URL(req.url ?? '/', 'http://x');
     if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
     const path = url.pathname.slice(5).split('/').filter(Boolean);
-    api(req, res, path).catch((err: unknown) => {
+    api(req, res, path, url).catch((err: unknown) => {
       if (err instanceof HttpError) return send(res, err.status, { ok: false, code: err.code, message: err.message });
       const coded = err as { code?: string; message?: string };
       if (coded.code === 'forbidden' || coded.code === 'not_found' || coded.code === 'invalid')

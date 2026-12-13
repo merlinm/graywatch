@@ -1,0 +1,31 @@
+# Graywatch in production: the server, talking to Cloud SQL through Google's
+# Cloud SQL Auth Proxy. The proxy signs in as the VM's service account, so no
+# database key is stored here. Settings come from deploy/.env (see
+# .env.example); deploy.sh builds and starts it. Only the reverse proxy on
+# this machine reaches Graywatch: it listens on localhost.
+
+services:
+  cloudsql:
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2
+    command: ['--address=0.0.0.0', '--port=5432', '${CLOUDSQL_INSTANCE:?set CLOUDSQL_INSTANCE in deploy/.env}']
+    restart: unless-stopped
+    mem_limit: 128m
+
+  graywatch:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: graywatch:latest
+    depends_on:
+      - cloudsql
+    env_file: .env
+    environment:
+      PORT: '8080'
+      NODE_ENV: production
+      GRAYWATCH_SECURE: '1'
+      GRAYWATCH_DEV_SIGNIN: '0'
+      GRAYWATCH_SEED: '0'
+    ports:
+      - '127.0.0.1:${GRAYWATCH_PORT:-8090}:8080'
+    mem_limit: 512m
+    restart: unless-stopped

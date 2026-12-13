@@ -8,10 +8,15 @@
  *   GRAYWATCH_DEV_SIGNIN   1: sign in by picking an account (testing only)
  *   GRAYWATCH_SEED         1: seed the demo table into an empty database
  *   GRAYWATCH_SECURE       1: Secure cookies (behind HTTPS)
+ *   GRAYWATCH_PUBLIC_URL   where the site is reached, e.g. https://play.example.com
+ *   GOOGLE_CLIENT_ID       Google sign-in: the OAuth client (both, or neither)
+ *   GOOGLE_CLIENT_SECRET
+ *   GRAYWATCH_ALLOWED_EMAILS  who may sign in with Google: emails or @domains; unset, anyone
  */
 
 import pg from 'pg';
 import { createGateway } from './gateway';
+import { parseAllow, type GoogleOptions } from './google';
 import { migrate } from './migrate';
 import { seedDemo, topUpDemo } from './seed';
 
@@ -45,7 +50,18 @@ if (env.GRAYWATCH_SEED === '1') {
 const devSignIn = env.GRAYWATCH_DEV_SIGNIN === '1';
 if (devSignIn) console.warn('development sign-in is ON: anyone who can reach this server can sign in as anyone');
 
-const gateway = createGateway({ pool, devSignIn, staticDir: env.GRAYWATCH_STATIC_DIR ?? null, secureCookies: env.GRAYWATCH_SECURE === '1' });
+let google: GoogleOptions | null = null;
+if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GRAYWATCH_PUBLIC_URL) {
+    console.error('Google sign-in needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GRAYWATCH_PUBLIC_URL');
+    process.exit(1);
+  }
+  const allow = parseAllow(env.GRAYWATCH_ALLOWED_EMAILS);
+  google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, publicUrl: env.GRAYWATCH_PUBLIC_URL.replace(/\/+$/, ''), allow };
+  console.log(`Google sign-in is on${allow.length ? ` for ${allow.length} allowed address(es)` : ' for anyone with a Google account'}`);
+} else if (!devSignIn) console.warn('no sign-in is set up: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
+
+const gateway = createGateway({ pool, devSignIn, google, staticDir: env.GRAYWATCH_STATIC_DIR ?? null, secureCookies: env.GRAYWATCH_SECURE === '1' });
 const port = Number(env.PORT ?? 8080);
 gateway.server.listen(port, () => console.log(`graywatch listening on :${port}`));
 

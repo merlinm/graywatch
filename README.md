@@ -33,6 +33,9 @@ or a private window to play another account; each tab is its own session.
 Postgres is on 127.0.0.1:5433 (user, password and database `graywatch`).
 Start over with `docker compose down -v`.
 
+To host it for real (Google sign-in, Cloud SQL, behind nginx), see
+[docs/HOSTING.md](docs/HOSTING.md).
+
 ## Develop
 
 ```bash

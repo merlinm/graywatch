@@ -5,3 +5,4 @@ prototype
 docs
 *.log
 .pgdata
+deploy

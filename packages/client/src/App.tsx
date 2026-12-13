@@ -99,34 +99,58 @@ export function App() {
   );
 }
 
-/* Development sign-in: pick an account. Only offered when the server allows it. */
+/*
+ * Sign-in: with Google where the server has it set up, and the development
+ * sign-in (pick an account) only where the server allows it. Coming back
+ * from Google, the page asked for (an invite, say) opens again.
+ */
 function SignIn({ onDone }: { onDone: () => void }) {
+  const [methods, setMethods] = useState<{ google: boolean; dev: boolean } | null>(null);
   const [accounts, setAccounts] = useState<{ accountId: number; displayName: string }[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => new URLSearchParams(location.search).get('signin_error'));
   useEffect(() => {
-    api<{ accountId: number; displayName: string }[]>('GET', '/dev/accounts').then(setAccounts, (err) =>
-      setError(err instanceof ApiError && err.status === 404 ? 'Sign-in is not set up on this server yet.' : err.message),
+    /* A failed Google sign-in comes back with its reason in the address: show it once, then tidy the address. */
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+    api<{ google: boolean; dev: boolean }>('GET', '/auth/methods').then(
+      (m) => {
+        setMethods(m);
+        if (m.dev) api<{ accountId: number; displayName: string }[]>('GET', '/dev/accounts').then(setAccounts, (err) => setError((err as Error).message));
+      },
+      (err) => setError((err as Error).message),
     );
   }, []);
+  const next = location.hash.replace(/^#/, '') || '/';
   return (
     <div className="page signin">
       <h1>Graywatch</h1>
-      <p>Development sign-in: choose who you are.</p>
-      {error && <p className="error">{error}</p>}
-      <div className="buttons">
-        {accounts?.map((a) => (
-          <button
-            key={a.accountId}
-            onClick={async () => {
-              session.forget();
-              await api('POST', '/dev/signin', { accountId: a.accountId });
-              onDone();
-            }}
-          >
-            {a.displayName}
-          </button>
-        ))}
-      </div>
+      {error && <p className="error">Sign-in failed: {error}</p>}
+      {methods && !methods.google && !methods.dev && <p className="error">Sign-in is not set up on this server yet.</p>}
+      {methods?.google && (
+        <p>
+          <a className="button primary google-signin" href={`/api/auth/google?next=${encodeURIComponent(next)}`} onClick={() => session.forget()}>
+            Sign in with Google
+          </a>
+        </p>
+      )}
+      {methods?.dev && (
+        <>
+          <p>Development sign-in: choose who you are.</p>
+          <div className="buttons">
+            {accounts?.map((a) => (
+              <button
+                key={a.accountId}
+                onClick={async () => {
+                  session.forget();
+                  await api('POST', '/dev/signin', { accountId: a.accountId });
+                  onDone();
+                }}
+              >
+                {a.displayName}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
