@@ -35,6 +35,8 @@ interface StoredMap {
   mine: boolean;
   picture: string | null;
   file: MapFile;
+  /** Campaigns with a scene on it (named when you are in them): while any do, it cannot be deleted. */
+  usedIn: { campaignId: number | null; name: string | null }[];
 }
 
 /** What the page edits; saved as a map file's fields. */
@@ -199,7 +201,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     }
   };
   const remove = async () => {
-    if (!confirm(`Take “${stored.name}” out of your maps? Scenes already open on it keep their copy.`)) return;
+    if (!confirm(`Delete “${stored.name}” for good? This cannot be undone.`)) return;
     try {
       await api('DELETE', `/maps/${owner}/${mapId}`);
       location.hash = '#/maps';
@@ -349,9 +351,27 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
               {picture ? 'Replace picture…' : 'Add a picture…'}
             </button>
             <p className="muted small">Saving changes the scenes opened on this map from now on. Scenes already open keep their own copy.</p>
-            <button className="link danger" onClick={() => void remove()}>
-              Remove this map
-            </button>
+            {stored.usedIn.length ? (
+              <div className="map-in-use">
+                <button className="link danger" disabled title="Delete the campaigns that have a scene on it first">
+                  Delete this map
+                </button>
+                <p className="muted small">
+                  It can't be deleted while a campaign has a scene on it:{' '}
+                  {stored.usedIn.map((u, i) => (
+                    <span key={u.campaignId ?? `other${i}`}>
+                      {i > 0 && ', '}
+                      {u.campaignId ? <a href={`#/campaign/${u.campaignId}`}>{u.name}</a> : 'another GM’s campaign'}
+                    </span>
+                  ))}
+                  .
+                </p>
+              </div>
+            ) : (
+              <button className="link danger" onClick={() => void remove()}>
+                Delete this map
+              </button>
+            )}
           </aside>
         )}
         <main className="map-area">

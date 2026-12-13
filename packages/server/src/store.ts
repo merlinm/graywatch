@@ -630,6 +630,42 @@ export async function createCharacter(pool: pg.Pool, input: Actor & { name: stri
   });
 }
 
+/*
+ * The campaign's maker deletes it, under one intent number: each character
+ * in it (pending or approved) is let go first, a step each, by an event on
+ * its own stream; then the campaign goes with its scenes. False: no such
+ * campaign of theirs. A retry finds it gone.
+ */
+export async function deleteCampaign(pool: pg.Pool, actor: Actor, campaignId: number): Promise<boolean> {
+  return tx(pool, async (c) => {
+    const mine = await c.query('SELECT 1 FROM gw.campaign WHERE campaign_id = $1 AND account_id = $2 FOR UPDATE', [campaignId, actor.accountId]);
+    if (!mine.rowCount) return false;
+    const ids = (
+      await c.query<{ character_id: number }>(
+        `SELECT DISTINCT character_id FROM gw.campaign_character WHERE campaign_id = $1 AND status IN ('pending', 'approved') ORDER BY character_id`,
+        [campaignId],
+      )
+    ).rows.map((r) => r.character_id);
+    const rows = ids.length ? (await c.query<CharRow>('SELECT * FROM gw.character_lock($1)', [ids])).rows : [];
+    for (const [step, row] of rows.entries()) {
+      const id = String(row.character_id);
+      const event: CharacterEvent = { type: 'character.campaignDeleted', campaignId: String(campaignId) };
+      const x: Intended = {
+        ...actor,
+        step,
+        target: { campaignId: null, sceneId: null, characterId: row.character_id },
+        intent: { type: 'campaign.delete', campaignId },
+      };
+      await commit(c, x, [{ stream: 'character', id, event }]);
+      await saveCharacter(c, row.character_id, applyCharacter(row.state, event), [event]);
+    }
+    await c.query(`UPDATE gw.campaign_character SET status = 'left', departed = now() WHERE campaign_id = $1 AND status IN ('pending', 'approved')`, [
+      campaignId,
+    ]);
+    return (await c.query<{ ok: boolean }>('SELECT gw.campaign_delete($1, $2) AS ok', [actor.accountId, campaignId])).rows[0]!.ok;
+  });
+}
+
 /* ================================================================== */
 /* Reads and checks                                                   */
 /* ================================================================== */

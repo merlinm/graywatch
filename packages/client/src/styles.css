@@ -6142,3 +6142,20 @@ button.lore-card-head {
 .map-page-tools > button:not(.link) {
   margin-top: 6px;
 }
+
+/* Deleting for good: maps and campaigns. */
+button.danger,
+.link.danger {
+  color: var(--crimson);
+}
+button.danger:disabled,
+.link.danger:disabled {
+  color: var(--ink-soft);
+  opacity: 0.6;
+}
+.danger-zone {
+  border-color: var(--crimson);
+}
+.map-in-use p {
+  margin: 0.25rem 0 0;
+}

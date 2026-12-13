@@ -35,6 +35,14 @@ export interface LibraryEntry {
   /** builtin/<file>, or 'own' (served at /api/maps/<account>/<map>/picture); null: none. */
   picture: string | null;
   updated: string;
+  /** How many campaigns have a scene on it: while any do, it cannot be deleted. */
+  campaigns: number;
+}
+
+/** A campaign with a scene on a map: named when the viewer is in it. */
+export interface MapUse {
+  campaignId: number | null;
+  name: string | null;
 }
 
 /** What a map holds besides its terrain. */
@@ -57,9 +65,11 @@ interface MapRow {
   details: MapDetails;
   updated: Date;
   owner: string;
+  campaigns: number;
 }
 
-const SELECT = `SELECT m.account_id, m.map_id, m.name, m.width, m.height, m.terrain, m.background_asset, m.shared, m.details, m.updated, a.display_name AS owner
+const SELECT = `SELECT m.account_id, m.map_id, m.name, m.width, m.height, m.terrain, m.background_asset, m.shared, m.details, m.updated, a.display_name AS owner,
+    (SELECT count(DISTINCT s.campaign_id)::INT FROM gw.scene s WHERE s.map_account_id = m.account_id AND s.map_id = m.map_id) AS campaigns
   FROM gw.map m JOIN gw.account a USING (account_id)`;
 
 const entryOf = (r: MapRow, viewer: number): LibraryEntry => ({
@@ -73,6 +83,7 @@ const entryOf = (r: MapRow, viewer: number): LibraryEntry => ({
   mine: r.account_id === viewer,
   picture: r.background_asset,
   updated: r.updated.toISOString(),
+  campaigns: r.campaigns,
 });
 
 /** The viewer's own maps and those others share, each newest first. */
@@ -128,7 +139,19 @@ function fileOf(r: MapRow): MapFile {
 /** A map for the map page: the map file, its picture, and whether the viewer may change it. */
 export async function storedMap(db: Db, accountId: number, owner: number, mapId: number) {
   const r = await mapRow(db, accountId, owner, mapId);
-  return r && { ...entryOf(r, accountId), file: fileOf(r) };
+  return r && { ...entryOf(r, accountId), file: fileOf(r), usedIn: await mapUses(db, accountId, owner, mapId) };
+}
+
+/** The campaigns with a scene on a map; those the viewer is not in are left unnamed. */
+async function mapUses(db: Db, accountId: number, owner: number, mapId: number): Promise<MapUse[]> {
+  const rows = (
+    await db.query<{ campaign_id: number; name: string; member: boolean }>(
+      `SELECT u.campaign_id, u.name, EXISTS (SELECT 1 FROM gw.campaign_member cm WHERE cm.campaign_id = u.campaign_id AND cm.account_id = $1) AS member
+       FROM gw.map_campaigns($2, $3) u`,
+      [accountId, owner, mapId],
+    )
+  ).rows;
+  return rows.map((r) => (r.member ? { campaignId: Number(r.campaign_id), name: r.name } : { campaignId: null, name: null }));
 }
 
 /** A map as a file to download, its picture inside. */
@@ -270,8 +293,11 @@ export async function setStoredMapPicture(db: Db, accountId: number, mapId: numb
 }
 
 /** The owner takes a map out of the library: no new scene opens on it; those open keep their copy. False: no such map of theirs. */
-export async function removeStoredMap(db: Db, accountId: number, mapId: number): Promise<boolean> {
-  return (await db.query<{ ok: boolean }>('SELECT gw.map_remove($1, $2) AS ok', [accountId, mapId])).rows[0]!.ok;
+/** The owner deletes a map for good: 'in use' while a campaign has a scene on it; false if it is not theirs. */
+export async function deleteStoredMap(db: Db, accountId: number, mapId: number): Promise<boolean | 'in use'> {
+  if ((await db.query<{ ok: boolean }>('SELECT gw.map_delete($1, $2) AS ok', [accountId, mapId])).rows[0]!.ok) return true;
+  const used = await db.query('SELECT 1 FROM gw.map_campaigns($1, $2)', [accountId, mapId]);
+  return used.rowCount ? 'in use' : false;
 }
 
 /**

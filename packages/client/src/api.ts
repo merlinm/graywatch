@@ -77,7 +77,12 @@ export type SubmitResult =
   | { ok: true; events: StoredEvent[]; replayed: boolean; characterId?: number; sceneId?: number }
   | { ok: false; code: string; message: string; replayed: boolean };
 
-export type Target = { campaignId: number; sceneId: number } | { characterId: number } | { newCharacter: true } | { campaignId: number; newScene: true };
+export type Target =
+  | { campaignId: number; sceneId: number }
+  | { characterId: number }
+  | { newCharacter: true }
+  | { campaignId: number; newScene: true }
+  | { campaignId: number; deleteCampaign: true };
 
 /** Opens a new map in a campaign (GM): open floor of this size, with its picture, or a map from the library. */
 export type NewMapIntent =
@@ -86,7 +91,9 @@ export type NewMapIntent =
   /** A map file's map (its picture uploaded first, as background, unless it names a built-in one). */
   | { type: 'scene.open'; name: string; mapFile: unknown; background: string | null }
   /** A map in the library: the GM's own, or one another GM shares. */
-  | { type: 'scene.open'; name: string; map: { accountId: number; mapId: number } };
+  | { type: 'scene.open'; name: string; map: { accountId: number; mapId: number } }
+  /** The campaign's maker deletes it (target deleteCampaign); its characters go back to their owners. */
+  | { type: 'campaign.delete' };
 
 /** A map in the library (GET /maps): the viewer's own, edited on the map page, or one another GM shares. */
 export interface StoredMapEntry {
@@ -101,6 +108,8 @@ export interface StoredMapEntry {
   /** builtin/<file>, 'own' (its own picture), or null. */
   picture: string | null;
   updated: string;
+  /** How many campaigns have a scene on it: while any do, it cannot be deleted. */
+  campaigns: number;
 }
 
 /** Where a library map's picture is served. */

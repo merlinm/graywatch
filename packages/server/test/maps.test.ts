@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
 import { createGateway } from '../src/gateway';
+import { verifyStream } from '../src/store';
 import { seedDemo } from '../src/seed';
 import { newPool, resetDb } from './db';
 
@@ -281,16 +282,54 @@ describe('map intake and map files', () => {
     expect(rleDecode(got.file.heights, 375)).toContain('L');
     expect(rleDecode(got.file.terrain, 375)).toContain('+');
 
-    /* Taken out: gone from the list and from "Add a map"; a scene already on it carries on. */
+    /* Deleted for good, unless a campaign has a scene on it: the scene would lose its map. */
+    const gateBase = `/api/maps/${gate.accountId}/${gate.mapId}`;
     const opened = await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', map: { accountId: gate.accountId, mapId: gate.mapId } });
     expect(opened.ok).toBe(true);
-    expect((await alice.call('DELETE', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(403);
-    expect((await gm.call('DELETE', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(200);
-    expect((await gm.call('GET', '/api/maps')).body.mine.map((m: any) => m.name)).not.toContain('Gatehouse');
-    expect((await gm.call('GET', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(404);
-    expect((await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', map: { accountId: gate.accountId, mapId: gate.mapId } })).code).toBe(
-      'invalid',
-    );
+    const inUse = (await gm.call('GET', gateBase)).body;
+    expect(inUse.campaigns).toBe(1);
+    expect(inUse.usedIn).toEqual([{ campaignId: 1, name: expect.any(String) }]);
+    expect((await alice.call('DELETE', gateBase)).status).toBe(403);
+    expect((await gm.call('DELETE', gateBase)).status).toBe(409);
     expect((await gm.call('GET', `/api/scenes/1/${opened.sceneId}`)).body.scene.name).toBe('Gatehouse');
+
+    expect((await gm.call('DELETE', base)).status).toBe(200);
+    expect((await gm.call('GET', '/api/maps')).body.mine.map((m: any) => m.name)).not.toContain('Courtyard');
+    expect((await gm.call('GET', base)).status).toBe(404);
+    expect((await gm.call('DELETE', base)).status).toBe(404);
+  });
+
+  it('deletes a campaign whole, letting its characters go, and then its maps can go', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const chars = async () =>
+      (
+        await pool.query<{ character_id: number; campaign_id: number | null; state: any }>(
+          'SELECT character_id, campaign_id, state FROM gw.character ORDER BY 1',
+        )
+      ).rows;
+    const before = (await chars()).filter((c) => c.state?.campaign?.id === '1');
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.some((c) => c.state.sceneId)).toBe(true);
+    const gate = (await gm.call('GET', '/api/maps')).body.mine.find((m: any) => m.name === 'Gatehouse');
+    expect(gate.campaigns).toBe(1);
+
+    expect((await alice.intent({ deleteCampaign: true, campaignId: 1 }, { type: 'campaign.delete' })).code).toBe('not_found');
+    expect((await gm.intent({ deleteCampaign: true, campaignId: 1 }, { type: 'campaign.delete' })).ok).toBe(true);
+    expect((await gm.call('GET', '/api/campaigns/1')).status).toBe(404);
+
+    /* Each character is its owner's still, free to join another campaign, its stream whole. */
+    for (const c of (await chars()).filter((x) => before.some((b) => b.character_id === x.character_id))) {
+      expect([c.campaign_id, c.state.campaign, c.state.sceneId]).toEqual([null, null, null]);
+      expect(c.state.live.effects).toEqual([]);
+      expect(await verifyStream(pool, { stream: 'character', characterId: c.character_id })).toMatchObject({ ok: true });
+    }
+    const left = await pool.query(`SELECT 1 FROM gw.scene WHERE campaign_id = 1 UNION ALL SELECT 1 FROM gw.scene_event WHERE campaign_id = 1`);
+    expect(left.rowCount).toBe(0);
+
+    expect((await gm.call('GET', `/api/maps/${gate.accountId}/${gate.mapId}`)).body.campaigns).toBe(0);
+    expect((await gm.call('DELETE', `/api/maps/${gate.accountId}/${gate.mapId}`)).status).toBe(200);
   });
 });

@@ -174,6 +174,8 @@ export type CharacterEvent =
   | { type: 'level.granted'; campaignId: string }
   | { type: 'character.approved'; campaignId: string }
   | { type: 'character.detached'; campaignId: string; by: 'owner' | 'gm'; reason: string | null }
+  /** Its campaign was deleted: it leaves the campaign, its map, and the spells of that campaign's fights. */
+  | { type: 'character.campaignDeleted'; campaignId: string }
   | { type: 'character.placed'; sceneId: string }
   | { type: 'character.left'; sceneId: string }
   | { type: 'reactions.set'; orders: Partial<Record<ReactionKind, StandingOrder>> }
@@ -279,6 +281,12 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.campaign = null;
       n.levelsGranted = 0;
       break;
+    case 'character.campaignDeleted':
+      n.campaign = null;
+      n.sceneId = null;
+      n.levelsGranted = 0;
+      if (n.live) n.live = withoutFightSpells(n.live);
+      break;
     case 'character.levelled':
       n.build = { ...n.build, choices: { ...n.build.choices, ...structuredClone(e.choices) } };
       n.levels = [...n.levels, structuredClone(e.level)];
@@ -366,6 +374,16 @@ export function replayCharacter(id: string, events: CharacterEvent[]): Character
   return events.reduce(applyCharacter, emptyCharacter(id));
 }
 
+/** Live state without the effects on it, the conditions only they impose, or its concentration. */
+function withoutFightSpells<L extends { effects: { conditions: string[] }[]; conditions: string[]; concentration: unknown }>(l: L): L {
+  const live = structuredClone(l);
+  const fromEffects = new Set(live.effects.flatMap((e) => e.conditions));
+  live.conditions = live.conditions.filter((c) => !fromEffects.has(c));
+  live.effects = [];
+  live.concentration = null;
+  return live;
+}
+
 const fail = (code: RuleError['code'], msg: string): never => {
   throw new RuleError(code, msg);
 };
@@ -376,13 +394,7 @@ const fail = (code: RuleError['code'], msg: string): never => {
  * are left out, as are its campaign and its place on a map.
  */
 export function backupOf(s: CharacterState): CharacterBackup {
-  const live = s.live ? structuredClone(s.live) : null;
-  if (live) {
-    const fromEffects = new Set(live.effects.flatMap((e) => e.conditions));
-    live.conditions = live.conditions.filter((c) => !fromEffects.has(c));
-    live.effects = [];
-    live.concentration = null;
-  }
+  const live = s.live ? withoutFightSpells(s.live) : null;
   return structuredClone({
     status: s.status,
     build: s.build,

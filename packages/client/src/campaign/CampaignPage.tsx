@@ -439,6 +439,21 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
       setBusy(false);
     }
   };
+  const deleteCampaign = async () => {
+    const typed = prompt(`This deletes “${view!.name}” for good, and cannot be undone. Type its name to delete it:`);
+    if (typed === null) return;
+    if (typed.trim() !== view!.name.trim()) return setError('The name did not match: nothing was deleted.');
+    setBusy(true);
+    try {
+      const r = await session.submit(me.accountId, { campaignId, deleteCampaign: true }, { type: 'campaign.delete' });
+      if (!r.ok) throw new Error(r.message);
+      reloadMe();
+      location.hash = '#/';
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
   const invite = async (on: boolean) => {
     setBusy(true);
     try {
@@ -593,6 +608,17 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               ))}
             </ul>
           </section>
+          {gm && (
+            <section className="card danger-zone">
+              <h3>Delete the campaign</h3>
+              <p className="muted small">
+                Its scenes, tokens, pictures and log go for good. Characters stay with their players, free to join another campaign; maps stay in your maps.
+              </p>
+              <button className="danger" disabled={busy} onClick={() => void deleteCampaign()}>
+                Delete campaign…
+              </button>
+            </section>
+          )}
         </section>
       </div>
     </div>

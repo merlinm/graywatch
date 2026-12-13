@@ -39,6 +39,7 @@ import {
   createScene,
   endSession,
   nextIntentNo,
+  deleteCampaign,
   loadMap,
   loadScene,
   openSession,
@@ -71,7 +72,7 @@ import {
   MapSaveError,
   openingOf,
   rememberMap,
-  removeStoredMap,
+  deleteStoredMap,
   saveStoredMap,
   setStoredMapPicture,
   storedMap,
@@ -381,8 +382,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
         return send(res, 200, await storedMap(pool, accountId, owner, mapId));
       }
       if (method === 'DELETE' && path.length === 3) {
-        if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner removes a map');
-        if (!(await removeStoredMap(pool, accountId, mapId))) throw new HttpError(404, 'not_found', 'no such map of yours');
+        if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner deletes a map');
+        const gone = await deleteStoredMap(pool, accountId, mapId);
+        if (gone === 'in use') throw new HttpError(409, 'in_use', 'a campaign has a scene on this map: delete those first');
+        if (!gone) throw new HttpError(404, 'not_found', 'no such map of yours');
         return send(res, 200, { ok: true });
       }
       if (method === 'PUT' && path.length === 3) {
@@ -423,6 +426,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (i.type !== 'character.create') throw new HttpError(400, 'invalid', 'a new character starts with character.create');
         const { characterId } = await createCharacter(pool, { ...actor, name: String(i.name ?? '').slice(0, 80) });
         return send(res, 200, { ok: true, events: [], replayed: false, characterId });
+      }
+      /* The campaign's maker deletes it, letting its characters go; numbered like any intent. */
+      if (target.deleteCampaign === true) {
+        if ((intent as { type?: unknown }).type !== 'campaign.delete') throw new HttpError(400, 'invalid', 'deleting a campaign is campaign.delete');
+        const campaignId = posInt(target.campaignId, 'campaignId');
+        if (!(await deleteCampaign(pool, actor, campaignId))) throw new HttpError(404, 'not_found', 'no such campaign of yours');
+        return send(res, 200, { ok: true, events: [], replayed: false });
       }
       /* A new map for a campaign (GM): open floor of the given size, with its picture; numbered like any intent. */
       if (target.newScene === true) {

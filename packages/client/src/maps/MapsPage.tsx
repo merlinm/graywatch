@@ -156,6 +156,7 @@ function MapCard({ m }: { m: StoredMapEntry }) {
       <b>{m.name}</b>
       <span className="muted small">
         {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? (m.shared ? 'shared' : 'private') : `shared by ${m.owner}`}
+        {m.campaigns > 0 && ` · in ${m.campaigns === 1 ? 'a campaign' : `${m.campaigns} campaigns`}`}
       </span>
     </a>
   );
