@@ -1348,7 +1348,11 @@ function ChoiceList({
     const skill = c.kind === 'skill' && !!sheet.skills[id]?.proficient;
     const lang = (c.kind === 'language' || c.kind === 'tool-or-language') && sheet.languages.includes(id);
     const tool = (c.kind === 'tool' || c.kind === 'tool-or-language') && sheet.tools.includes(id);
-    const spell = (c.kind === 'cantrip' && sheet.cantrips.includes(id)) || (c.kind === 'spell' && !!sheet.casting?.spellbook.includes(id));
+    /* A spell is had if any class knows it, has it in a spellbook or always has it prepared (not what a class prepares today). */
+    const castings = sheet.castings ?? (sheet.casting ? [sheet.casting] : []);
+    const spell =
+      (c.kind === 'cantrip' && sheet.cantrips.includes(id)) ||
+      (c.kind === 'spell' && castings.some((k) => k.spellbook.includes(id) || k.always.includes(id) || (k.prepares === 'known' && k.prepared.includes(id))));
     return skill || lang || tool || spell;
   };
   const set = (c: ChoicePoint, picked: string[]) =>
