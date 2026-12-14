@@ -12,14 +12,14 @@ describe('effects by hand', () => {
   it('the GM puts a plain condition on, and its player takes it off', () => {
     const t = new Table();
     t.hero('ana', 1, 1);
-    expect(t.refuse({ type: 'effect.add', creatureId: 'ana', conditions: ['prone'] }, ana)).toBe('forbidden');
-    const r = t.do({ type: 'effect.add', creatureId: 'ana', conditions: ['prone'] });
+    expect(t.refuse({ type: 'effect.add', creatureId: 'ana', conditions: ['blinded'] }, ana)).toBe('forbidden');
+    const r = t.do({ type: 'effect.add', creatureId: 'ana', conditions: ['blinded'] });
     expect(t.types(r)).toEqual(['condition.added']);
-    expect(t.c('ana').conditions).toEqual(['prone']);
-    expect(t.refuse({ type: 'condition.remove', creatureId: 'ana', condition: 'prone' }, bob)).toBe('forbidden');
-    t.do({ type: 'condition.remove', creatureId: 'ana', condition: 'prone' }, [], ana);
+    expect(t.c('ana').conditions).toEqual(['blinded']);
+    expect(t.refuse({ type: 'condition.remove', creatureId: 'ana', condition: 'blinded' }, bob)).toBe('forbidden');
+    t.do({ type: 'condition.remove', creatureId: 'ana', condition: 'blinded' }, [], ana);
     expect(t.c('ana').conditions).toEqual([]);
-    expect(t.refuse({ type: 'condition.remove', creatureId: 'ana', condition: 'prone' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'condition.remove', creatureId: 'ana', condition: 'blinded' }, ana)).toBe('invalid');
   });
 
   it('works in combat, out of turn', () => {
@@ -74,7 +74,28 @@ describe('effects by hand', () => {
     expect(t.refuse({ type: 'effect.add', creatureId: 'ana', conditions: [] })).toBe('invalid');
     expect(t.refuse({ type: 'effect.add', creatureId: 'ana', conditions: ['sleepy' as never] })).toBe('invalid');
     expect(t.refuse({ type: 'effect.add', creatureId: 'ana', name: 'x', conditions: [], seconds: 0 })).toBe('invalid');
-    t.do({ type: 'effect.add', creatureId: 'ana', conditions: ['prone'] });
+    t.do({ type: 'effect.add', creatureId: 'ana', conditions: ['blinded'] });
+    expect(t.refuse({ type: 'effect.add', creatureId: 'ana', conditions: ['blinded'] })).toBe('invalid');
+  });
+
+  it('prone is for combat only: given only in a fight, got up from by standing, gone when the fight ends', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.monster(goblin('g'), 3, 1);
     expect(t.refuse({ type: 'effect.add', creatureId: 'ana', conditions: ['prone'] })).toBe('invalid');
+    expect(t.refuse({ type: 'effect.add', creatureId: 'ana', name: 'Tripped', conditions: ['prone', 'restrained'] })).toBe('invalid');
+    expect(t.refuse({ type: 'stand', creatureId: 'ana' }, ana)).toBe('invalid');
+    t.start([15, 1]);
+    t.do({ type: 'effect.add', creatureId: 'ana', conditions: ['prone'] });
+    t.do({ type: 'effect.add', creatureId: 'g', conditions: ['prone'] });
+    /* In the fight a player gets up by standing (half her speed); the GM may still lift it. */
+    expect(t.refuse({ type: 'condition.remove', creatureId: 'ana', condition: 'prone' }, ana)).toBe('forbidden');
+    t.do({ type: 'stand', creatureId: 'ana' }, [], ana);
+    expect(t.c('ana').conditions).toEqual([]);
+    t.do({ type: 'effect.add', creatureId: 'ana', conditions: ['prone'] });
+    expect(t.c('g').conditions).toEqual(['prone']);
+    t.do({ type: 'combat.end' });
+    expect(t.c('ana').conditions).toEqual([]);
+    expect(t.c('g').conditions).toEqual([]);
   });
 });

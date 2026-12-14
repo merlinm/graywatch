@@ -920,10 +920,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           pick: (o) => o.intent && submit(o.intent),
         });
       }
-      if (mine(t.id) && t.conditions.includes('prone')) {
-        const intent: SceneIntent = { type: 'stand', creatureId: t.id };
-        items.push({ label: 'Stand up', note: combat && t.inCombat ? 'half its speed' : undefined, reason: dryRun(world, me_, intent), run: run(intent) });
-      }
       if (gm) {
         /* Conditions on and off with a click; anything more (a name, a time, a note) through Add effect…. */
         const conds: Option[] = CONDITIONS.map((k) => {
@@ -1819,6 +1815,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               name={board.creatures[effectFor]!.name}
               creatureId={effectFor}
               has={board.creatures[effectFor]!.conditions}
+              fighting={!!combat && board.creatures[effectFor]!.inCombat}
               submit={submit}
               onClose={() => setEffectFor(null)}
             />

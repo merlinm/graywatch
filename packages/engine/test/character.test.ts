@@ -612,12 +612,14 @@ describe('character stream', () => {
 
     /* Down, dying, a failed save from more damage, then back on their feet. */
     const down = c.do({ type: 'character.hp', op: 'damage', amount: 5 }) as CharacterEvent[];
-    expect(down.map((e) => e.type)).toEqual(['damage.dealt', 'creature.downed', 'condition.added', 'condition.added']);
-    expect(live()).toMatchObject({ hp: 0, conditions: ['unconscious', 'prone'] });
+    /* Away from a fight, no prone: only unconscious. */
+    expect(down.map((e) => e.type)).toEqual(['damage.dealt', 'creature.downed', 'condition.added']);
+    expect(live()).toMatchObject({ hp: 0, conditions: ['unconscious'] });
     c.do({ type: 'character.hp', op: 'damage', amount: 2 });
     expect(live().death.failures).toBe(1);
     c.do({ type: 'character.hp', op: 'heal', amount: 4 });
-    expect(live()).toMatchObject({ hp: 4, conditions: ['prone'], death: { failures: 0 } });
+    /* Healed out of a fight: back on their feet, not left prone. */
+    expect(live()).toMatchObject({ hp: 4, conditions: [], death: { failures: 0 } });
 
     /* Damage left over at 0 that reaches the maximum kills outright. */
     c.do({ type: 'character.hp', op: 'damage', amount: 18 });

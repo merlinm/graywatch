@@ -267,8 +267,13 @@ and a list of steps built from a few primitives:
   condition off by hand (`condition.remove`; not one an effect imposes, and
   not unconscious at 0 HP) or end an effect on it (`effect.end` with a
   target); on the character page, `character.condition.remove` and
-  `character.effect.end` do the same between scenes. Standing from prone
-  this way costs no movement; the Stand up action does.
+  `character.effect.end` do the same between scenes.
+- **Prone is for combat only.** It is given only to a creature in the
+  running fight (a creature dropping to 0 HP elsewhere is unconscious, not
+  prone; one lying at 0 HP becomes prone as it joins a fight), and it goes
+  when the fight ends or the creature leaves it. In the fight, getting up
+  is the Stand up action (half its speed, on its turn); a player cannot
+  lift prone by hand there, the GM can.
 - **Concentration belongs to the caster** (`Concentration` in its vitals):
   the effect, and references (`{id, sceneId}`; `sceneId` set for monsters)
   to everyone holding it. One at a time; casting another concentration spell
@@ -286,8 +291,8 @@ and a list of steps built from a few primitives:
   rim and a turning gold ring while concentrating; the sheet has a chip per
   entry that opens to the details, with Remove… for the GM and the
   creature's player and Drop concentration for the caster's player; the
-  GM's token menu has Conditions (on and off with a click) and Add effect…,
-  and Stand up is in the menu of a prone creature; the encounter list shows the
+  GM's token menu has Conditions (on and off with a click) and Add effect…;
+  the encounter list shows the
   badges; the character sheet shows what a character carries between
   scenes. A player's concentration also sits on the map, bottom left, to
   drop at once. Everyone sees every status of the creatures they can see.
@@ -364,7 +369,7 @@ and a list of steps built from a few primitives:
 | Actions | Dash, Dodge, Disengage; standing up from prone costs half speed |
 | Attacks | reach and range, long-range disadvantage, ranged attack with a hostile adjacent, condition-based advantage/disadvantage, natural 1/20, auto-crit vs paralyzed/unconscious within 5 ft |
 | Damage | per-type resistance, immunity, vulnerability; temporary HP first |
-| 0 HP | monsters die; characters fall unconscious and prone, roll death saves at turn start (natural 1 = two failures, natural 20 = up with 1 HP), take failures from damage (crit = two), stabilise at three successes, die at three failures or from massive damage |
+| 0 HP | monsters die; characters fall unconscious (and prone, in combat), roll death saves at turn start (natural 1 = two failures, natural 20 = up with 1 HP), take failures from damage (crit = two), stabilise at three successes, die at three failures or from massive damage |
 | Saves | on-hit saving throw riders (wolf's bite knocks prone); auto-fail Str/Dex saves when paralyzed etc.; condition immunities |
 | Spells | Fire Bolt, Sacred Flame, Magic Missile, Cure Wounds, Bless, Burning Hands, Sleep, Hold Person, Fireball; slots, upcasting, cantrip scaling; concentration; durations; repeat saves; areas with walls |
 | Checks | ability checks, saves and skills; tool checks (`kind: 'tool'`, key `<tool>/<ability>`): the GM names the ability, proficiency adds the bonus (doubled with expertise). `toolUse` gives each tool its usual ability and a line on what it is for, shown on the sheet and in the builder |

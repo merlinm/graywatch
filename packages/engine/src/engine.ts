@@ -317,8 +317,12 @@ function sortOrder(entries: { id: string; total: number; bonus: number; tiebreak
   return [...entries].sort((a, b) => b.total - a.total || b.bonus - a.bonus || b.tiebreak - a.tiebreak).map((e) => e.id);
 }
 
+/** Prone matters only in a fight: out of combat nobody is knocked down for long, so it is not given. */
+const fighting = (c: Ctx, id: string) => c.w.scene.mode === 'combat' && view(c, id).inCombat;
+
 function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: string | null) {
   if (target.conditionImmune.includes(condition)) return;
+  if (condition === 'prone' && !fighting(c, target.id)) return;
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
   /* Incapacitated creatures can't concentrate. */
   if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`);
@@ -326,6 +330,22 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
 
 function removeCondition(c: Ctx, target: Creature, condition: Condition) {
   if (view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.removed', targetId: target.id, condition });
+}
+
+/** Out of the fight, everyone down on the ground gets up (prone is a combat condition only). */
+function standOutOfCombat(c: Ctx, ids: readonly string[]) {
+  for (const id of ids) {
+    const x = view(c, id);
+    if (!fighting(c, id) && x.conditions.includes('prone')) removeCondition(c, x, 'prone');
+  }
+}
+
+/** Into the fight: a creature lying unconscious at 0 HP is prone there. */
+function downedAreProne(c: Ctx, ids: readonly string[]) {
+  for (const id of ids) {
+    const x = view(c, id);
+    if (x.hp === 0 && x.conditions.includes('unconscious')) addCondition(c, x, 'prone', null);
+  }
 }
 
 function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean, attack?: Attack, halve = false): DamageRecord[] {
@@ -767,6 +787,7 @@ function joinCombat(c: Ctx, who: Creature) {
   const current = cb.order[cb.turnIndex];
   const order = slotIn(c, cb.order, who.id, r.total, r.bonus);
   scene(c, { type: 'combat.joined', ...r, order, turnIndex: current ? order.indexOf(current) : 0 });
+  downedAreProne(c, [who.id]);
 }
 
 /**
@@ -813,6 +834,7 @@ function leaveCombat(c: Ctx, who: Creature) {
   const wasCurrent = idx === cb.turnIndex;
   const turnIndex = wasCurrent ? Math.min(idx, order.length - 1) : idx < cb.turnIndex ? cb.turnIndex - 1 : cb.turnIndex;
   scene(c, { type: 'combat.left', creatureId: who.id, order, turnIndex });
+  standOutOfCombat(c, [who.id]);
   /* Starting at its old place runs on to the next creature, and into the next round if it was last. */
   if (wasCurrent) startTurnFrom(c, idx, cb.round);
 }
@@ -2100,6 +2122,7 @@ const HANDLERS: Handlers = {
     const rolls = who.map((x) => rollInitiative(c, x));
     const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
     scene(c, { type: 'combat.started', rolls, order, surprised: sortIds(new Set(surprised)), encounterId: enc?.id ?? null });
+    downedAreProne(c, order);
     startTurnFrom(c, 0, 1);
   },
 
@@ -2132,7 +2155,9 @@ const HANDLERS: Handlers = {
   'combat.end'(c) {
     gmOnly(c);
     inMode(c, 'combat');
+    const order = c.w.scene.combat!.order;
     scene(c, { type: 'combat.ended' });
+    standOutOfCombat(c, order);
   },
 
   'encounter.create'(c, i) {
@@ -2231,17 +2256,10 @@ const HANDLERS: Handlers = {
   stand(c, i) {
     const who = view(c, i.creatureId);
     if (!who.conditions.includes('prone')) fail('invalid', `${who.name} is not prone`);
-    if (c.w.scene.mode === 'combat' && who.inCombat) {
-      acting(c, who.id);
-      const cost = Math.floor(effectiveSpeed(who) / 2);
-      if (effectiveSpeed(who) === 0 || cost > movementBudget(who)) fail('not_enough_movement', 'standing up takes half your speed');
-      scene(c, { type: 'stood', creatureId: who.id, costFt: cost });
-    } else {
-      noPending(c);
-      control(c, who);
-      if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot stand right now`);
-      scene(c, { type: 'stood', creatureId: who.id, costFt: 0 });
-    }
+    acting(c, who.id);
+    const cost = Math.floor(effectiveSpeed(who) / 2);
+    if (effectiveSpeed(who) === 0 || cost > movementBudget(who)) fail('not_enough_movement', 'standing up takes half your speed');
+    scene(c, { type: 'stood', creatureId: who.id, costFt: cost });
     removeCondition(c, who, 'prone');
   },
 
@@ -2409,6 +2427,7 @@ const HANDLERS: Handlers = {
     const seconds = i.seconds ?? null;
     if (seconds !== null && (!Number.isInteger(seconds) || seconds < 1 || seconds > 365 * 86400)) fail('invalid', 'seconds is a whole number from 1, or none');
     if (!name && !conditions.length) fail('invalid', 'give it a name or a condition');
+    if (conditions.includes('prone') && !fighting(c, who.id)) fail('invalid', 'prone is for combat only');
     /* A condition alone, with nothing else said about it: the plain condition. */
     if (!name && !note && seconds === null && conditions.length === 1) {
       if (who.conditions.includes(conditions[0]!)) fail('invalid', `${who.name} is already ${conditions[0]}`);
@@ -2440,6 +2459,8 @@ const HANDLERS: Handlers = {
     if (!who.conditions.includes(i.condition)) fail('invalid', `${who.name} is not ${i.condition}`);
     if (imposedByEffect(c, who.id, i.condition, null)) fail('invalid', `an effect holds ${who.name} ${i.condition}: end the effect`);
     if (i.condition === 'unconscious' && who.hp === 0) fail('invalid', `${who.name} is at 0 hit points: heal them first`);
+    /* In a fight, getting up is the Stand up action (half its speed); only the GM lifts prone for free. */
+    if (i.condition === 'prone' && fighting(c, who.id) && c.actor.role !== 'gm') fail('forbidden', 'stand up instead (half your speed, on your turn)');
     removeCondition(c, who, i.condition);
   },
 

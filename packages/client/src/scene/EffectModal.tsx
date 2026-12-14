@@ -24,6 +24,7 @@ export function EffectModal({
   name,
   creatureId,
   has,
+  fighting,
   submit,
   onClose,
 }: {
@@ -32,6 +33,8 @@ export function EffectModal({
   creatureId: string;
   /** The conditions it has now (shown, not offered again as plain conditions). */
   has: Condition[];
+  /** In the running fight: prone is for combat only. */
+  fighting: boolean;
   /** Sends it; false if refused (the page shows why). */
   submit(intent: SceneIntent): Promise<boolean>;
   onClose(): void;
@@ -91,9 +94,14 @@ export function EffectModal({
         <fieldset className="effect-conds">
           <legend>Conditions</legend>
           {CONDITIONS.map((k) => (
-            <label key={k} title={CONDITION_TEXT[k]} className={has.includes(k) ? 'has' : ''}>
+            <label
+              key={k}
+              title={k === 'prone' && !fighting ? 'Prone is for combat only' : CONDITION_TEXT[k]}
+              className={has.includes(k) || (k === 'prone' && !fighting) ? 'has' : ''}
+            >
               <input
                 type="checkbox"
+                disabled={k === 'prone' && !fighting}
                 checked={picked.includes(k)}
                 onChange={(e) => setPicked(e.target.checked ? [...picked, k] : picked.filter((x) => x !== k))}
               />

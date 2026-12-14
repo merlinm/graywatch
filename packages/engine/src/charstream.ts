@@ -1130,8 +1130,8 @@ function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: Charact
         return emit({ type: 'death.outcome', creatureId: id, outcome: 'massive-damage' });
       }
       emit({ type: 'creature.downed', creatureId: id, dying: true });
-      for (const condition of ['unconscious', 'prone'] as const)
-        if (!s.live!.conditions.includes(condition)) emit({ type: 'condition.added', targetId: id, condition, sourceId: null });
+      /* Away from a scene there is no fight, so no prone: only unconscious. */
+      if (!s.live!.conditions.includes('unconscious')) emit({ type: 'condition.added', targetId: id, condition: 'unconscious', sourceId: null });
       return;
     }
     case 'heal': {
