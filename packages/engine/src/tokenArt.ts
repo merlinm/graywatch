@@ -213,4 +213,8 @@ export const MONSTER_ART: Readonly<Record<string, string>> = {
   'original:monster:bramblin-longleap-lancer': 'builtin/bramblin-longleap-lancer.svg',
   'original:monster:bramblin-thistle-druid': 'builtin/bramblin-thistle-druid.svg',
   'original:monster:bramblin-hare-knight': 'builtin/bramblin-hare-knight.svg',
+  'srd51:monster:green-hag': 'builtin/green-hag.svg',
+  'original:monster:lesser-hollow': 'builtin/lesser-hollow.svg',
+  'original:monster:greater-hollow': 'builtin/greater-hollow.svg',
+  'original:monster:collared-wyrm': 'builtin/collared-wyrm.svg',
 };

@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own collared wyrm token (CC0). A pale ice dragon, horned and snarling, an iron collar etched with antler tines locked about its throat; lit from the upper left, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="34%" r="78%">
+      <stop offset="0" stop-color="#2c3e52"/>
+      <stop offset="0.6" stop-color="#121c28"/>
+      <stop offset="1" stop-color="#05080c"/>
+    </radialGradient>
+    <radialGradient id="scale" cx="36%" cy="28%" r="82%">
+      <stop offset="0" stop-color="#f2f8fc"/>
+      <stop offset="0.35" stop-color="#bcd2e2"/>
+      <stop offset="0.75" stop-color="#6d879e"/>
+      <stop offset="1" stop-color="#2b3a4a"/>
+    </radialGradient>
+    <linearGradient id="horn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef0ea"/>
+      <stop offset="0.5" stop-color="#a6a8a0"/>
+      <stop offset="1" stop-color="#4a4c46"/>
+    </linearGradient>
+    <linearGradient id="iron" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a8e94"/>
+      <stop offset="0.35" stop-color="#4c5056"/>
+      <stop offset="0.7" stop-color="#2a2d32"/>
+      <stop offset="1" stop-color="#121417"/>
+    </linearGradient>
+    <radialGradient id="eye" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#8fe0ff"/>
+      <stop offset="1" stop-color="#1c78b0"/>
+    </radialGradient>
+    <radialGradient id="breath" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#e8f8ff" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#e8f8ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="23" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+
+  <!-- Neck rising from below -->
+  <path d="M70 256 C76 220 88 196 104 178 L160 178 C174 198 184 224 188 256 Z" fill="#000" opacity="0.45" filter="url(#softer)"/>
+  <path d="M74 256 C80 222 92 198 106 180 L158 180 C172 200 180 224 184 256 Z" fill="url(#scale)"/>
+  <g fill="none" stroke="#2b3a4a" stroke-width="1.2" opacity="0.5">
+    <path d="M96 240 C112 232 144 232 162 240"/><path d="M100 222 C116 214 142 214 158 222"/>
+  </g>
+  <!-- Belly plates -->
+  <g fill="#d9e4ea" opacity="0.6" stroke="#5a6e80" stroke-width="1">
+    <path d="M112 256 L114 238 L142 238 L144 256 Z"/>
+  </g>
+
+  <!-- The collar: a heavy iron band, rivets and antler tines etched in -->
+  <path d="M84 214 C100 198 156 198 172 214 L176 192 C158 176 98 176 80 192 Z" fill="#000" opacity="0.5" filter="url(#soft)" transform="translate(2 4)"/>
+  <path d="M82 214 C98 198 158 198 174 214 L178 190 C160 174 96 174 78 190 Z" fill="url(#iron)"/>
+  <path d="M80 191 C98 177 158 177 176 191" fill="none" stroke="#b8bcc2" stroke-width="1.6" opacity="0.7"/>
+  <path d="M84 213 C100 199 156 199 172 213" fill="none" stroke="#08090a" stroke-width="1.4"/>
+  <!-- Antler tines, etched -->
+  <g fill="none" stroke="#a6acb4" stroke-width="1.3" stroke-linecap="round" opacity="0.85">
+    <path d="M100 202 C106 196 112 194 118 194 M106 197 L104 190 M112 195 L112 188"/>
+    <path d="M156 202 C150 196 144 194 138 194 M150 197 L152 190 M144 195 L144 188"/>
+    <path d="M128 200 L128 186 M128 194 L122 188 M128 194 L134 188"/>
+  </g>
+  <g fill="#c8ccd2"><circle cx="90" cy="198" r="2.4"/><circle cx="166" cy="198" r="2.4"/><circle cx="118" cy="204" r="1.8"/><circle cx="138" cy="204" r="1.8"/></g>
+  <!-- A ring hanging from it -->
+  <circle cx="128" cy="216" r="8" fill="none" stroke="#2a2d32" stroke-width="4"/>
+  <circle cx="128" cy="216" r="8" fill="none" stroke="#8a8e94" stroke-width="1.4" opacity="0.7"/>
+  <!-- Frost on the iron -->
+  <path d="M92 186 C96 184 100 184 104 186 M150 184 C154 183 158 184 162 186" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.5"/>
+
+  <!-- Horns sweeping back -->
+  <path d="M96 84 C80 62 62 40 36 28 C56 44 70 64 82 92 Z" fill="#000" opacity="0.4" filter="url(#soft)" transform="translate(3 3)"/>
+  <path d="M160 84 C176 62 194 40 220 28 C200 44 186 64 174 92 Z" fill="#000" opacity="0.4" filter="url(#soft)" transform="translate(3 3)"/>
+  <path d="M96 84 C80 62 62 40 36 28 C56 44 70 64 82 92 Z" fill="url(#horn)"/>
+  <path d="M160 84 C176 62 194 40 220 28 C200 44 186 64 174 92 Z" fill="url(#horn)"/>
+  <g fill="none" stroke="#3a3c36" stroke-width="1" opacity="0.5">
+    <path d="M86 78 L78 82 M76 66 L68 70 M64 52 L58 56"/><path d="M170 78 L178 82 M180 66 L188 70 M192 52 L198 56"/>
+  </g>
+  <!-- Frill spikes behind the jaw -->
+  <g fill="url(#scale)" stroke="#2b3a4a" stroke-width="1">
+    <path d="M78 132 L52 120 L74 146 Z"/><path d="M76 150 L48 150 L78 164 Z"/>
+    <path d="M178 132 L204 120 L182 146 Z"/><path d="M180 150 L208 150 L178 164 Z"/>
+  </g>
+
+  <!-- Head, seen from the front: brow, long snout, jaw -->
+  <path d="M84 98 C84 74 104 62 128 62 C152 62 172 74 172 98 C174 120 168 138 160 150 C156 166 146 182 128 184 C110 182 100 166 96 150 C88 138 82 120 84 98 Z" fill="#000" opacity="0.4" filter="url(#soft)" transform="translate(3 4)"/>
+  <path d="M84 98 C84 74 104 62 128 62 C152 62 172 74 172 98 C174 120 168 138 160 150 C156 166 146 182 128 184 C110 182 100 166 96 150 C88 138 82 120 84 98 Z" fill="url(#scale)"/>
+  <!-- Brow ridges -->
+  <path d="M90 100 C100 88 114 88 122 96 C112 96 100 98 90 106 Z" fill="#8ea6ba"/>
+  <path d="M166 100 C156 88 142 88 134 96 C144 96 156 98 166 106 Z" fill="#6d879e"/>
+  <!-- Eyes, glacier-blue and slit -->
+  <path d="M98 108 C104 102 114 102 120 108 C114 112 104 112 98 108 Z" fill="#0a1420"/>
+  <path d="M136 108 C142 102 152 102 158 108 C152 112 142 112 136 108 Z" fill="#0a1420"/>
+  <ellipse cx="109" cy="107.5" rx="8" ry="3.4" fill="url(#eye)"/>
+  <ellipse cx="147" cy="107.5" rx="8" ry="3.4" fill="url(#eye)"/>
+  <ellipse cx="109" cy="107.5" rx="1.2" ry="3.2" fill="#06101a"/>
+  <ellipse cx="147" cy="107.5" rx="1.2" ry="3.2" fill="#06101a"/>
+  <!-- Scales on the brow -->
+  <g fill="none" stroke="#4a6074" stroke-width="1" opacity="0.6">
+    <path d="M112 76 C116 80 120 80 124 76 M132 76 C136 80 140 80 144 76 M120 86 C124 90 132 90 136 86"/>
+  </g>
+  <!-- Snout and nostrils -->
+  <path d="M110 128 C116 122 140 122 146 128 C146 140 140 150 128 152 C116 150 110 140 110 128 Z" fill="#a8bed0" opacity="0.6"/>
+  <ellipse cx="120" cy="140" rx="3.2" ry="2.2" fill="#0a1420"/>
+  <ellipse cx="136" cy="140" rx="3.2" ry="2.2" fill="#0a1420"/>
+  <!-- Snarling jaw and teeth -->
+  <path d="M104 156 C112 172 144 172 152 156 C148 176 138 184 128 184 C118 184 108 176 104 156 Z" fill="#14202c"/>
+  <g fill="#f4f8fa">
+    <path d="M108 158 L111 168 L114 160 Z"/><path d="M118 162 L121 172 L124 163 Z"/>
+    <path d="M132 163 L135 172 L138 162 Z"/><path d="M142 160 L145 168 L148 158 Z"/>
+    <path d="M116 176 L119 170 L122 177 Z"/><path d="M134 177 L137 170 L140 176 Z"/>
+  </g>
+  <!-- Cold breath curling from the jaws -->
+  <ellipse cx="70" cy="174" rx="30" ry="16" fill="url(#breath)"/>
+  <ellipse cx="190" cy="176" rx="26" ry="14" fill="url(#breath)" opacity="0.7"/>
+
+  <!-- Snow -->
+  <g fill="#eef9ff">
+    <circle cx="40" cy="96" r="1.6" opacity="0.7"/><circle cx="216" cy="98" r="1.4" opacity="0.6"/>
+    <circle cx="30" cy="200" r="1.4" opacity="0.5"/><circle cx="224" cy="216" r="1.6" opacity="0.5"/>
+    <circle cx="128" cy="30" r="1.2" opacity="0.5"/>
+  </g>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

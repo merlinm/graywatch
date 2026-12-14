@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own greater hollow token (CC0). An old, frost-crowned ghost of a child, its mouth open on a lullaby no living throat could sing, the air about it bitter with cold; made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#22344a"/>
+      <stop offset="0.6" stop-color="#0c1522"/>
+      <stop offset="1" stop-color="#03060b"/>
+    </radialGradient>
+    <radialGradient id="body" cx="42%" cy="26%" r="80%">
+      <stop offset="0" stop-color="#f4fbff"/>
+      <stop offset="0.4" stop-color="#b2c8da"/>
+      <stop offset="0.8" stop-color="#566c82"/>
+      <stop offset="1" stop-color="#22303f"/>
+    </radialGradient>
+    <linearGradient id="shroud" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#d2e2ee" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#6e8498" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#22303f" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f0fdff"/>
+      <stop offset="0.35" stop-color="#8fe2ff"/>
+      <stop offset="1" stop-color="#2a98d0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="48%" r="50%">
+      <stop offset="0.45" stop-color="#a8e4ff" stop-opacity="0"/>
+      <stop offset="0.8" stop-color="#a8e4ff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#a8e4ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#bfe8fb"/>
+      <stop offset="1" stop-color="#5aa6cc"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer>
+    </filter>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- The bitter cold around it -->
+  <circle cx="128" cy="124" r="124" fill="url(#aura)"/>
+  <g fill="none" stroke="#bfeaff" stroke-width="1.4" opacity="0.35" stroke-linecap="round">
+    <path d="M30 128 C30 70 72 26 128 24"/><path d="M226 128 C226 186 184 230 128 232"/>
+    <path d="M40 176 C52 204 76 222 104 230"/><path d="M216 80 C204 52 180 34 152 26"/>
+  </g>
+
+  <!-- Shroud, longer and more ragged -->
+  <path d="M66 256 C62 220 70 178 90 150 L166 150 C186 178 194 220 190 256 Z" fill="#000" opacity="0.4" filter="url(#haze)"/>
+  <path d="M66 250 C60 212 70 174 92 146 C106 132 150 132 164 146 C186 174 196 212 190 250 C182 232 176 252 166 234 C158 252 150 230 140 250 C132 232 124 252 116 232 C106 252 98 230 90 250 C82 232 74 252 66 250 Z" fill="url(#shroud)"/>
+  <g fill="none" stroke="#e6f0f6" stroke-width="1.2" opacity="0.35">
+    <path d="M96 156 C90 184 88 210 90 238"/><path d="M128 152 C128 186 128 212 128 242"/><path d="M160 156 C166 184 168 210 166 238"/>
+  </g>
+
+  <!-- Hood -->
+  <path d="M70 128 C62 78 90 40 128 38 C166 40 194 78 186 128 C180 150 162 160 128 162 C94 160 76 150 70 128 Z" fill="#000" opacity="0.45" filter="url(#soft)" transform="translate(3 4)"/>
+  <path d="M70 128 C62 78 90 40 128 38 C166 40 194 78 186 128 C180 150 162 160 128 162 C94 160 76 150 70 128 Z" fill="url(#shroud)"/>
+
+  <!-- A crown of icicles on the hood -->
+  <g fill="url(#ice)" stroke="#2a5a78" stroke-width="0.8">
+    <path d="M96 56 L100 26 L106 54 Z"/><path d="M112 46 L118 12 L124 44 Z"/><path d="M132 44 L138 10 L144 46 Z"/>
+    <path d="M150 54 L156 24 L160 56 Z"/><path d="M84 70 L84 46 L92 66 Z"/><path d="M164 66 L172 44 L172 70 Z"/>
+  </g>
+
+  <!-- Face -->
+  <ellipse cx="128" cy="108" rx="38" ry="42" fill="url(#body)"/>
+  <ellipse cx="116" cy="92" rx="14" ry="10" fill="#ffffff" opacity="0.25" filter="url(#soft)"/>
+  <g fill="none" stroke="#ecf8ff" stroke-width="1.1" opacity="0.6" stroke-linecap="round">
+    <path d="M94 112 L104 108 M98 118 L106 122 M96 126 L104 130 M92 104 L100 102"/>
+    <path d="M162 112 L152 108 M158 118 L150 122 M160 126 L152 130 M164 104 L156 102"/>
+  </g>
+
+  <!-- Eyes, brighter and colder -->
+  <ellipse cx="112" cy="102" rx="10" ry="12" fill="#06101c"/>
+  <ellipse cx="144" cy="102" rx="10" ry="12" fill="#06101c"/>
+  <circle cx="112" cy="103" r="14" fill="url(#glow)"/>
+  <circle cx="144" cy="103" r="14" fill="url(#glow)"/>
+  <circle cx="112" cy="103" r="3.2" fill="#ffffff"/>
+  <circle cx="144" cy="103" r="3.2" fill="#ffffff"/>
+
+  <!-- Mouth open in song -->
+  <ellipse cx="128" cy="134" rx="9" ry="11" fill="#06101c"/>
+  <ellipse cx="128" cy="136" rx="5" ry="6" fill="#1c3a52" opacity="0.8"/>
+
+  <!-- The lullaby, drifting out as rings of frost -->
+  <g fill="none" stroke="#c8f0ff" stroke-linecap="round" opacity="0.65">
+    <path d="M150 140 C160 146 166 154 168 164" stroke-width="2"/>
+    <path d="M158 132 C174 140 182 154 184 170" stroke-width="1.6" opacity="0.7"/>
+    <path d="M166 124 C186 134 198 152 200 174" stroke-width="1.2" opacity="0.5"/>
+  </g>
+
+  <!-- Hands held to its chest -->
+  <g fill="url(#body)">
+    <ellipse cx="112" cy="176" rx="10" ry="12" transform="rotate(-25 112 176)"/>
+    <ellipse cx="144" cy="176" rx="10" ry="12" transform="rotate(25 144 176)"/>
+  </g>
+
+  <!-- Snow on the air -->
+  <g fill="#eef9ff">
+    <circle cx="46" cy="70" r="1.8" opacity="0.8"/><circle cx="212" cy="60" r="1.6" opacity="0.7"/>
+    <circle cx="220" cy="140" r="2" opacity="0.7"/><circle cx="36" cy="150" r="1.6" opacity="0.6"/>
+    <circle cx="64" cy="210" r="1.4" opacity="0.6"/><circle cx="196" cy="214" r="1.6" opacity="0.6"/>
+    <circle cx="58" cy="114" r="1.1" opacity="0.5"/><circle cx="204" cy="100" r="1.2" opacity="0.5"/>
+  </g>
+
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>
