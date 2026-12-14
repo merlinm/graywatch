@@ -3074,7 +3074,8 @@ export function Board(props: BoardProps) {
             background: color,
             borderColor: SIDE_COLORS[cr.side],
             filter: lv < 0.99 ? `brightness(${lv.toFixed(2)})` : undefined,
-            transform: `translate3d(${-r}px, ${-r}px, ${h}px)`,
+            /* Turned back against the map, so the picture stays heads up whichever way the board is turned. */
+            transform: `translate3d(0, 0, ${h}px) rotateZ(${-cam.yaw}deg) translate(${-r}px, ${-r}px)`,
           }}
         >
           {cr.art && <img src={props.artUrl(cr.art, cr.id)} alt="" draggable={false} className={cr.hp <= 0 ? 'down' : undefined} />}
