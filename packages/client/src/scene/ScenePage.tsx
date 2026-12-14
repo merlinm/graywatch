@@ -1357,6 +1357,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           <span className="map-name">{scene.name}</span>
         )}
         <span className="muted">{combat ? `Combat · round ${combat.round}` : 'Exploring'}</span>
+        {/* The 3D view, each viewer's own choice (also in the map view panel). */}
+        <button
+          className="view3d"
+          aria-pressed={mapView.on3d}
+          title={mapView.on3d ? 'Back to the flat map' : 'Tilt the map back and stand the figures up'}
+          onClick={() => changeMapView({ ...mapView, on3d: !mapView.on3d })}
+        >
+          3D
+        </button>
         {gm ? (
           <span className="scene-controls" role="toolbar" aria-label="Scene controls">
             <button
@@ -1766,6 +1775,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               setMenu({ ...at, p, tokenId });
             }}
             follower={follower}
+            tilt={mapView.on3d ? mapView.tilt : 0}
           />
 
           {

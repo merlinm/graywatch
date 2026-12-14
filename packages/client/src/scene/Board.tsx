@@ -195,7 +195,30 @@ export interface BoardProps {
   onEdit?(op: EditOp): void;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
+  /** The 3D view: how far the board tilts back, in degrees; 0 (or none): the flat map. */
+  tilt?: number;
 }
+
+/*
+ * The 3D view. The whole board (picture, terrain, grid, fog, the SVG of
+ * marks and effects) tilts back about its middle in one CSS transform, with
+ * no lens: the far side is drawn as large as the near, so north stays up and
+ * a foot is a foot across the map. Under that transform the board's box on
+ * screen is still a plain rectangle, squashed top to bottom, so a point on
+ * screen is found on the board just as on the flat map. The figures stand
+ * up off it on cards that face the viewer.
+ */
+const rad = (deg: number) => (deg * Math.PI) / 180;
+/** Where a point of the board (px, z px above it) is drawn in the viewport. */
+const onScreen = (p: { x: number; y: number }, z: number, view: { tilt: number; zoom: number; offset: { x: number; y: number } }, h: number) => ({
+  x: view.offset.x + view.zoom * p.x,
+  y: view.offset.y + view.zoom * ((p.y - h / 2) * Math.cos(rad(view.tilt)) - z * Math.sin(rad(view.tilt)) + h / 2),
+});
+/** The point of the board (px, on the floor) under a point of the viewport. */
+const onFloor = (s: { x: number; y: number }, view: { tilt: number; zoom: number; offset: { x: number; y: number } }, h: number) => ({
+  x: (s.x - view.offset.x) / view.zoom,
+  y: ((s.y - view.offset.y) / view.zoom - h / 2) / Math.cos(rad(view.tilt)) + h / 2,
+});
 
 /** The shape under a point (in feet), the topmost (newest) first. */
 export function shapeAt(shapes: MapShape[], p: { x: number; y: number }): MapShape | null {
@@ -1884,6 +1907,53 @@ export function Board(props: BoardProps) {
   /* When the right button last came up: the browser's own context menu event that may follow is then ignored. */
   const rightUp = useRef(0);
   const fitted = useRef(false);
+  /*
+   * The 3D view as drawn: the tilt, and how far the figures have risen (0
+   * lying flat as tokens, 1 standing). Both ease to what the viewer chose;
+   * at rest at 0 the board is the flat map exactly. The spot in the middle
+   * of the screen stays where it is while the board tilts.
+   */
+  const goalTilt = props.tilt ?? 0;
+  const [cam, setCam] = useState(() => ({ tilt: goalTilt, rise: goalTilt ? 1 : 0 }));
+  const live = useRef({ zoom, offset, cam });
+  live.current = { zoom, offset, cam };
+  useEffect(() => {
+    const goal = { tilt: goalTilt, rise: goalTilt ? 1 : 0 };
+    const start = live.current.cam;
+    if (start.tilt === goal.tilt && start.rise === goal.rise) return;
+    const v = viewport.current;
+    const mid = v ? { x: v.clientWidth / 2, y: v.clientHeight / 2 } : null;
+    const anchor = mid && onFloor(mid, { ...live.current, tilt: start.tilt }, map.height * PX);
+    let last = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      /* By the time gone, not by frames, so a slow machine turns as quickly as a fast one. */
+      const k = 1 - Math.exp(-Math.min(100, now - last) / 110);
+      last = now;
+      const c = live.current.cam;
+      const ease = (a: number, b: number, near: number) => (Math.abs(b - a) < near ? b : a + (b - a) * k);
+      const next = { tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004) };
+      live.current.cam = next;
+      setCam(next);
+      if (anchor && mid) {
+        const o = live.current.offset;
+        const p = onScreen(anchor, 0, { ...live.current, tilt: next.tilt }, map.height * PX);
+        const moved = { x: o.x + mid.x - p.x, y: o.y + mid.y - p.y };
+        live.current.offset = moved;
+        setOffset(moved);
+      }
+      if (next.tilt !== goal.tilt || next.rise !== goal.rise) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [goalTilt, map.height]);
+  const tilted = cam.tilt !== 0 || cam.rise !== 0;
+  /*
+   * Text drawn on the board (the ruler's reading, a dragged token's name)
+   * stretched back up by as much as the tilt squashes it, so it reads as on
+   * the flat map.
+   */
+  const upright = (x: number, y: number) => (cam.tilt ? `translate(${x} ${y}) scale(1 ${1 / Math.cos(rad(cam.tilt))}) translate(${-x} ${-y})` : undefined);
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
@@ -2022,9 +2092,14 @@ export function Board(props: BoardProps) {
   const fit = () => {
     const v = viewport.current;
     if (!v) return;
-    const z = Math.min(2.5, Math.max(0.3, Math.min((v.clientWidth - 40) / (map.width * PX), (v.clientHeight - 80) / (map.height * PX))));
+    /* Tilted, the board is shorter on screen by the cosine of the tilt, its top edge brought down by half what it lost. */
+    const cos = Math.cos(rad(live.current.cam.tilt));
+    const z = Math.min(2.5, Math.max(0.3, Math.min((v.clientWidth - 40) / (map.width * PX), (v.clientHeight - 80) / (map.height * PX * cos))));
     setZoom(z);
-    setOffset({ x: (v.clientWidth - map.width * PX * z) / 2, y: Math.max(56, (v.clientHeight - map.height * PX * z) / 2) });
+    setOffset({
+      x: (v.clientWidth - map.width * PX * z) / 2,
+      y: Math.max(56, (v.clientHeight - map.height * PX * z * cos) / 2) - (z * map.height * PX * (1 - cos)) / 2,
+    });
   };
   useEffect(() => {
     if (!fitted.current) {
@@ -2396,15 +2471,24 @@ export function Board(props: BoardProps) {
             <circle cx={cx} cy={cy} r={r + 2.2} fill="none" stroke="#fff8dc" strokeWidth={3} />
           </>
         )}
-        <circle cx={cx} cy={cy} r={r} fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
-        {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
+        {/* In the 3D view the figure stands on its card: this is its base on the board, fainter. */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill={cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side]}
+          fillOpacity={tilted ? 0.4 : undefined}
+          stroke="#111"
+          strokeWidth={1.5}
+        />
+        {cr.art && !tilted && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
         {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
           <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
         )}
         {props.targets.includes(cr.id) && <circle cx={cx} cy={cy} r={r / 2} fill="none" stroke="#fff" strokeWidth={2} />}
-        {cr.art && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
-        {/* Dead: a red cross over the token. */}
-        {isDead(cr) && (
+        {cr.art && !tilted && <circle cx={cx} cy={cy} r={r} fill="none" stroke={SIDE_COLORS[cr.side]} strokeWidth={2} pointerEvents="none" />}
+        {/* Dead: a red cross over the token (in the 3D view, on its card). */}
+        {isDead(cr) && !tilted && (
           <path
             d={`M${cx - r * 0.7} ${cy - r * 0.7} L${cx + r * 0.7} ${cy + r * 0.7} M${cx + r * 0.7} ${cy - r * 0.7} L${cx - r * 0.7} ${cy + r * 0.7}`}
             stroke="#c1121f"
@@ -2451,7 +2535,7 @@ export function Board(props: BoardProps) {
         )}
         {/* Its status: painted badges round the upper right of the rim, three at most and a count of the rest. */}
         {(() => {
-          if (isDead(cr)) return null;
+          if (isDead(cr) || tilted) return null;
           const list = status.filter((e) => e.kind !== 'concentration');
           if (!list.length) return null;
           const b = Math.min(16, Math.max(10, r * 0.6));
@@ -2474,6 +2558,69 @@ export function Board(props: BoardProps) {
         })()}
         <title>{`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${status.length ? `\n${status.map(statusLine).join('\n')}` : ''}${isDead(cr) ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}</title>
       </g>
+    );
+  };
+  /*
+   * A figure in the 3D view: a card with its picture on a round face and a
+   * post under it, swinging up from where it lies on the board (where it
+   * looks just as the flat map's token) to stand on its square facing the
+   * viewer, its name and hit point bar over its head. The dead stay lying.
+   * Its rings (chosen, active, targeted) stay on the board under it.
+   */
+  const standee = (cr: Creature) => {
+    const r = radius(cr);
+    const d = 2 * r;
+    const post = Math.max(6, d * 0.45);
+    const tall = d + post;
+    const dead = isDead(cr);
+    const k = dead ? 0 : cam.rise;
+    const status = dead ? [] : statusOf(cr, props.clock ?? 0, cr.inCombat).filter((e) => e.kind !== 'concentration');
+    const exact = props.exactHp(cr);
+    const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    const b = Math.min(16, Math.max(10, r * 0.6));
+    return (
+      <div
+        key={`stand-${cr.id}`}
+        data-token={cr.id}
+        className={chosen(cr) ? 'standee chosen' : props.activeId === cr.id ? 'standee active' : 'standee'}
+        title={`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${dead ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}
+        style={{
+          width: d,
+          height: tall,
+          opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
+          cursor: props.aiming ? 'crosshair' : 'pointer',
+          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${dead ? 0.5 : chosen(cr) ? 2 : 1}px) rotateX(${-cam.tilt * k}deg) translate(${-r}px, ${-r - (tall - r) * k}px)`,
+        }}
+      >
+        <div
+          className="standee-face"
+          style={{ width: d, height: d, background: cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side], borderColor: SIDE_COLORS[cr.side] }}
+        >
+          {cr.art && <img src={props.artUrl(cr.art, cr.id)} alt="" draggable={false} className={cr.hp <= 0 ? 'down' : undefined} />}
+          {dead && <i className="standee-dead" style={{ borderWidth: Math.max(3, r * 0.22) / 2 }} />}
+          {status.slice(0, 3).map((e, i) => {
+            const a = ((-75 + i * 38) * Math.PI) / 180;
+            return (
+              <img
+                key={e.key}
+                className="standee-badge"
+                src={statusIconUrl(e.icon)}
+                alt=""
+                style={{ width: b, height: b, left: r + Math.cos(a) * (r + 1) - b / 2, top: r + Math.sin(a) * (r + 1) - b / 2 }}
+              />
+            );
+          })}
+        </div>
+        <div className="standee-post" style={{ height: post, opacity: k }} />
+        {!dead && (
+          <div className="standee-label" style={{ opacity: k }}>
+            <span>{cr.name}</span>
+            <i>
+              <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
+            </i>
+          </div>
+        )}
+      </div>
     );
   };
   /** A name above its token, small and whole. */
@@ -2572,318 +2719,333 @@ export function Board(props: BoardProps) {
         props.onMenu(feet(e), tokenAt(e.target), { x: e.clientX - r.left, y: e.clientY - r.top });
       }}
     >
-      <div className="zoomer" style={{ width: w, height: h, transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}>
-        {props.background && <img className="map-picture" src={props.background} alt="" draggable={false} width={w} height={h} />}
-        <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
-        {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
-        <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
-        <canvas ref={gridCanvas} width={w} height={h} />
-        {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
-        <svg
-          ref={svg}
-          width={w}
-          height={h}
-          data-testid="board"
-          className={quake ? (quake.kind === 'fireball' ? 'fx-shake fx-shake-big' : 'fx-shake') : undefined}
-          style={
-            quake?.kind === 'fireball'
-              ? { animationDelay: `${quake.delay + quake.fly}ms` }
-              : quake?.kind === 'hail'
-                ? { animationDelay: `${quake.delay + HAIL_FIRST_MS + HAIL_FALL_MS}ms` }
-                : undefined
-          }
-        >
-          <defs>
-            <radialGradient id="zone-moon">
-              <stop offset="0%" stopColor="rgba(235, 242, 255, 0.55)" />
-              <stop offset="70%" stopColor="rgba(200, 215, 255, 0.3)" />
-              <stop offset="100%" stopColor="rgba(180, 200, 255, 0.08)" />
-            </radialGradient>
-            <GrowthPatterns />
-            <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="3" />
-            </filter>
-            <filter id="token-glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="2.5" />
-            </filter>
-          </defs>
-          {(props.objects ?? []).map((o) =>
-            objDrag?.id === o.id ? (
-              <g key={o.id}>
-                <g opacity={0.35}>
-                  <LightMark light={o} />
+      <div
+        className={tilted ? 'zoomer tilted' : 'zoomer'}
+        style={{
+          width: w,
+          height: h,
+          transform:
+            `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` +
+            (cam.tilt ? ` translate(${w / 2}px, ${h / 2}px) rotateX(${cam.tilt}deg) translate(${-w / 2}px, ${-h / 2}px)` : ''),
+        }}
+      >
+        {/* The board itself, one flat sheet however it is tilted; the figures stand on it. */}
+        <div className="floor">
+          {props.background && <img className="map-picture" src={props.background} alt="" draggable={false} width={w} height={h} />}
+          <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
+          {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
+          <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
+          <canvas ref={gridCanvas} width={w} height={h} />
+          {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
+          <svg
+            ref={svg}
+            width={w}
+            height={h}
+            data-testid="board"
+            className={quake ? (quake.kind === 'fireball' ? 'fx-shake fx-shake-big' : 'fx-shake') : undefined}
+            style={
+              quake?.kind === 'fireball'
+                ? { animationDelay: `${quake.delay + quake.fly}ms` }
+                : quake?.kind === 'hail'
+                  ? { animationDelay: `${quake.delay + HAIL_FIRST_MS + HAIL_FALL_MS}ms` }
+                  : undefined
+            }
+          >
+            <defs>
+              <radialGradient id="zone-moon">
+                <stop offset="0%" stopColor="rgba(235, 242, 255, 0.55)" />
+                <stop offset="70%" stopColor="rgba(200, 215, 255, 0.3)" />
+                <stop offset="100%" stopColor="rgba(180, 200, 255, 0.08)" />
+              </radialGradient>
+              <GrowthPatterns />
+              <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" />
+              </filter>
+              <filter id="token-glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="2.5" />
+              </filter>
+            </defs>
+            {(props.objects ?? []).map((o) =>
+              objDrag?.id === o.id ? (
+                <g key={o.id}>
+                  <g opacity={0.35}>
+                    <LightMark light={o} />
+                  </g>
+                  <LightMark light={{ ...o, pos: objDrag.to }} />
                 </g>
-                <LightMark light={{ ...o, pos: objDrag.to }} />
-              </g>
-            ) : (
-              <LightMark key={o.id} light={o} />
-            ),
-          )}
-          {props.shapes.map((sh) => (
-            <ShapeMark
-              key={sh.id}
-              shape={shapeDrag?.id === sh.id ? { ...sh, x: sh.x + shapeDrag.dx, y: sh.y + shapeDrag.dy } : sh}
-              selected={sh.id === props.selectedShape}
-              label={shapeDrag?.id === sh.id}
-            />
-          ))}
-          {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
-          {(props.board.zones ?? []).map((z) => {
-            const at = z.at ?? props.board.creatures[z.casterId]?.pos;
-            if (!at) return null;
-            if (z.kind === 'cloud')
-              return (
-                <GroundClip key={z.id} map={props.board.map} at={at} radiusFt={z.radiusFt}>
-                  <CloudMark zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />
-                </GroundClip>
-              );
-            if (z.kind === 'growth')
-              return (
-                <GrowthMark
-                  key={z.id}
-                  map={props.board.map}
-                  zone={z}
-                  at={at}
-                  growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)}
-                />
-              );
-            return <ZoneMark key={z.id} zone={z} at={at} />;
-          })}
-          {/* The editor's wall, door or room as it is drawn: along the grid lines, corner to corner. */}
-          {editLine &&
-            (editLine.kind === 'room' ? (
-              <rect
-                x={Math.min(editLine.from.x, editLine.to.x) * PX}
-                y={Math.min(editLine.from.y, editLine.to.y) * PX}
-                width={Math.abs(editLine.to.x - editLine.from.x) * PX}
-                height={Math.abs(editLine.to.y - editLine.from.y) * PX}
-                fill="rgba(244, 239, 227, 0.35)"
-                stroke={TERRAIN_COLORS['#']}
-                strokeWidth={PX}
-                pointerEvents="none"
-              />
-            ) : (
-              <line
-                x1={editLine.from.x * PX}
-                y1={editLine.from.y * PX}
-                x2={editLine.to.x * PX}
-                y2={editLine.to.y * PX}
-                stroke={editLine.kind === 'door' ? TERRAIN_COLORS['+'] : TERRAIN_COLORS['#']}
-                strokeWidth={PX}
-                strokeLinecap="square"
-                opacity={0.8}
-                pointerEvents="none"
+              ) : (
+                <LightMark key={o.id} light={o} />
+              ),
+            )}
+            {props.shapes.map((sh) => (
+              <ShapeMark
+                key={sh.id}
+                shape={shapeDrag?.id === sh.id ? { ...sh, x: sh.x + shapeDrag.dx, y: sh.y + shapeDrag.dy } : sh}
+                selected={sh.id === props.selectedShape}
+                label={shapeDrag?.id === sh.id}
               />
             ))}
-          {paintRect && (
-            <rect
-              x={paintRect.x}
-              y={paintRect.y}
-              width={paintRect.w}
-              height={paintRect.h}
-              fill={props.paintLevel === 'middle' ? 'rgba(255, 248, 225, 0.18)' : HEIGHT_COLORS[props.paintLevel]}
-              stroke="#c9a24a"
-              strokeWidth={2}
-              strokeDasharray="6 4"
-              pointerEvents="none"
-            />
-          )}
-          {props.range &&
-            (() => {
-              /* The whole map with a hole the size of the spell's reach: everything outside it is dimmed. */
-              const cx = c(props.range.at.x);
-              const cy = c(props.range.at.y);
-              const r = props.range.ft * PX;
-              const hole = `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
-              return (
-                <g pointerEvents="none" data-testid="range-shade">
-                  <path d={`M0 0 H${w} V${h} H0 Z ${hole}`} fillRule="evenodd" fill="rgba(128,124,118,0.5)" />
-                  <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,244,214,0.6)" strokeWidth={2} strokeDasharray="8 6" />
-                </g>
-              );
-            })()}
-          {areaRects.map((r) => (
-            <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
-          ))}
-          {showPath && pathFrom && (
-            <polyline
-              points={[pathFrom, ...showPath].map((p) => `${c(p.x)},${c(p.y)}`).join(' ')}
-              fill="none"
-              stroke="#1b4fa8"
-              strokeWidth={3}
-              strokeDasharray="6 4"
-            />
-          )}
-          {drag && !drag.plan && board.creatures[drag.id] && (
-            <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={(board.creatures[drag.id]!.sizeFt / 2) * PX + 3} fill="none" stroke="#c23b3b" strokeWidth={3}>
-              <title>No way there within reach</title>
-            </circle>
-          )}
-          {props.showDoors !== false &&
-            doorsOf(map).map((d) => {
-              if (doorHidden(d)) return null;
-              const open = doorOpen(map, d);
-              const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
-              const click = props.onDoor && !props.aiming && props.tool === 'inspect';
-              return (
-                <g
-                  key={`door-${d.key}`}
-                  className={click ? 'door-toggle' : undefined}
-                  data-door={d.key}
-                  transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
-                  pointerEvents={click ? 'all' : 'none'}
-                  onPointerDown={click ? (e) => e.stopPropagation() : undefined}
-                  onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
-                >
-                  <title>
-                    {open ? 'An open door' : 'A shut door'}
-                    {click ? (open ? ': click to shut it' : ': click to open it') : ''}
-                  </title>
-                  <DoorGlyph open={open} />
-                </g>
-              );
+            {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
+            {(props.board.zones ?? []).map((z) => {
+              const at = z.at ?? props.board.creatures[z.casterId]?.pos;
+              if (!at) return null;
+              if (z.kind === 'cloud')
+                return (
+                  <GroundClip key={z.id} map={props.board.map} at={at} radiusFt={z.radiusFt}>
+                    <CloudMark zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />
+                  </GroundClip>
+                );
+              if (z.kind === 'growth')
+                return (
+                  <GrowthMark
+                    key={z.id}
+                    map={props.board.map}
+                    zone={z}
+                    at={at}
+                    growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)}
+                  />
+                );
+              return <ZoneMark key={z.id} zone={z} at={at} />;
             })}
-          {/*
-           * Layers: hit point bars under the tokens, the tokens, their names; then the
-           * chosen token with its bar and name, on top of everything.
-           */}
-          {shown.filter((cr) => !chosen(cr) && !isDead(cr)).map(hpBar)}
-          {/* The dead lie under the living. */}
-          {shown
-            .filter((cr) => !chosen(cr))
-            .sort((a, b) => Number(isDead(b)) - Number(isDead(a)))
-            .map(token)}
-          {shown.filter((cr) => !chosen(cr)).map(nameOf)}
-          {shown.filter(chosen).map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
-          {/* A group dragged: a see-through copy of each, where it would go. */}
-          {groupDrag &&
-            group.map((id) => {
-              const cr = board.creatures[id];
-              if (!cr) return null;
-              const to = { x: cr.pos.x + groupDrag.dx, y: cr.pos.y + groupDrag.dy };
-              const r = radius(cr, to);
-              return (
-                <g key={`group-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none">
-                  <circle cx={c(to.x)} cy={c(to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#7fd3ff" strokeWidth={2} />
-                  {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-gghost`} down={false} />}
-                </g>
-              );
-            })}
-          {box && (
-            <rect
-              className="group-box"
-              x={Math.min(box.from.x, box.to.x) * PX}
-              y={Math.min(box.from.y, box.to.y) * PX}
-              width={(Math.abs(box.to.x - box.from.x) + 1) * PX}
-              height={(Math.abs(box.to.y - box.from.y) + 1) * PX}
-              fill="rgba(127, 211, 255, 0.12)"
-              stroke="#7fd3ff"
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              pointerEvents="none"
-            />
-          )}
-          {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
-          {drag &&
-            board.creatures[drag.id] &&
-            (() => {
-              const cr = board.creatures[drag.id]!;
-              const r = radius(cr, drag.to);
-              return (
-                <g className="drag-ghost" opacity={0.55} pointerEvents="none">
-                  <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
-                  {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
-                  <text className="token-name" x={c(drag.to.x)} y={c(drag.to.y) - r - 3}>
-                    {cr.name}
-                  </text>
-                </g>
-              );
-            })()}
-          {props.ghost && (
-            <g className="drag-ghost" opacity={0.55} pointerEvents="none">
-              <circle
-                cx={c(props.ghost.pos.x)}
-                cy={c(props.ghost.pos.y)}
-                r={(props.ghost.sizeFt / 2) * PX - 2}
-                fill={SIDE_COLORS.foe}
-                stroke="#fff"
-                strokeWidth={1.5}
+            {/* The editor's wall, door or room as it is drawn: along the grid lines, corner to corner. */}
+            {editLine &&
+              (editLine.kind === 'room' ? (
+                <rect
+                  x={Math.min(editLine.from.x, editLine.to.x) * PX}
+                  y={Math.min(editLine.from.y, editLine.to.y) * PX}
+                  width={Math.abs(editLine.to.x - editLine.from.x) * PX}
+                  height={Math.abs(editLine.to.y - editLine.from.y) * PX}
+                  fill="rgba(244, 239, 227, 0.35)"
+                  stroke={TERRAIN_COLORS['#']}
+                  strokeWidth={PX}
+                  pointerEvents="none"
+                />
+              ) : (
+                <line
+                  x1={editLine.from.x * PX}
+                  y1={editLine.from.y * PX}
+                  x2={editLine.to.x * PX}
+                  y2={editLine.to.y * PX}
+                  stroke={editLine.kind === 'door' ? TERRAIN_COLORS['+'] : TERRAIN_COLORS['#']}
+                  strokeWidth={PX}
+                  strokeLinecap="square"
+                  opacity={0.8}
+                  pointerEvents="none"
+                />
+              ))}
+            {paintRect && (
+              <rect
+                x={paintRect.x}
+                y={paintRect.y}
+                width={paintRect.w}
+                height={paintRect.h}
+                fill={props.paintLevel === 'middle' ? 'rgba(255, 248, 225, 0.18)' : HEIGHT_COLORS[props.paintLevel]}
+                stroke="#c9a24a"
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                pointerEvents="none"
               />
-              {props.ghost.art && (
-                <Art
-                  href={props.artUrl(props.ghost.art)}
+            )}
+            {props.range &&
+              (() => {
+                /* The whole map with a hole the size of the spell's reach: everything outside it is dimmed. */
+                const cx = c(props.range.at.x);
+                const cy = c(props.range.at.y);
+                const r = props.range.ft * PX;
+                const hole = `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+                return (
+                  <g pointerEvents="none" data-testid="range-shade">
+                    <path d={`M0 0 H${w} V${h} H0 Z ${hole}`} fillRule="evenodd" fill="rgba(128,124,118,0.5)" />
+                    <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,244,214,0.6)" strokeWidth={2} strokeDasharray="8 6" />
+                  </g>
+                );
+              })()}
+            {areaRects.map((r) => (
+              <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
+            ))}
+            {showPath && pathFrom && (
+              <polyline
+                points={[pathFrom, ...showPath].map((p) => `${c(p.x)},${c(p.y)}`).join(' ')}
+                fill="none"
+                stroke="#1b4fa8"
+                strokeWidth={3}
+                strokeDasharray="6 4"
+              />
+            )}
+            {drag && !drag.plan && board.creatures[drag.id] && (
+              <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={(board.creatures[drag.id]!.sizeFt / 2) * PX + 3} fill="none" stroke="#c23b3b" strokeWidth={3}>
+                <title>No way there within reach</title>
+              </circle>
+            )}
+            {props.showDoors !== false &&
+              doorsOf(map).map((d) => {
+                if (doorHidden(d)) return null;
+                const open = doorOpen(map, d);
+                const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
+                const click = props.onDoor && !props.aiming && props.tool === 'inspect';
+                return (
+                  <g
+                    key={`door-${d.key}`}
+                    className={click ? 'door-toggle' : undefined}
+                    data-door={d.key}
+                    transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
+                    pointerEvents={click ? 'all' : 'none'}
+                    onPointerDown={click ? (e) => e.stopPropagation() : undefined}
+                    onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
+                  >
+                    <title>
+                      {open ? 'An open door' : 'A shut door'}
+                      {click ? (open ? ': click to shut it' : ': click to open it') : ''}
+                    </title>
+                    <DoorGlyph open={open} />
+                  </g>
+                );
+              })}
+            {/*
+             * Layers: hit point bars under the tokens, the tokens, their names; then the
+             * chosen token with its bar and name, on top of everything.
+             */}
+            {!tilted && shown.filter((cr) => !chosen(cr) && !isDead(cr)).map(hpBar)}
+            {/* The dead lie under the living. */}
+            {shown
+              .filter((cr) => !chosen(cr))
+              .sort((a, b) => Number(isDead(b)) - Number(isDead(a)))
+              .map(token)}
+            {!tilted && shown.filter((cr) => !chosen(cr)).map(nameOf)}
+            {shown.filter(chosen).map((cr) => (tilted ? token(cr) : [token(cr), hpBar(cr), nameOf(cr)]))}
+            {/* A group dragged: a see-through copy of each, where it would go. */}
+            {groupDrag &&
+              group.map((id) => {
+                const cr = board.creatures[id];
+                if (!cr) return null;
+                const to = { x: cr.pos.x + groupDrag.dx, y: cr.pos.y + groupDrag.dy };
+                const r = radius(cr, to);
+                return (
+                  <g key={`group-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none">
+                    <circle cx={c(to.x)} cy={c(to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#7fd3ff" strokeWidth={2} />
+                    {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-gghost`} down={false} />}
+                  </g>
+                );
+              })}
+            {box && (
+              <rect
+                className="group-box"
+                x={Math.min(box.from.x, box.to.x) * PX}
+                y={Math.min(box.from.y, box.to.y) * PX}
+                width={(Math.abs(box.to.x - box.from.x) + 1) * PX}
+                height={(Math.abs(box.to.y - box.from.y) + 1) * PX}
+                fill="rgba(127, 211, 255, 0.12)"
+                stroke="#7fd3ff"
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+                pointerEvents="none"
+              />
+            )}
+            {/* While dragging, the token stays put and a see-through copy follows the pointer. */}
+            {drag &&
+              board.creatures[drag.id] &&
+              (() => {
+                const cr = board.creatures[drag.id]!;
+                const r = radius(cr, drag.to);
+                return (
+                  <g className="drag-ghost" opacity={0.55} pointerEvents="none">
+                    <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
+                    {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
+                    <text className="token-name" x={c(drag.to.x)} y={c(drag.to.y) - r - 3} transform={upright(c(drag.to.x), c(drag.to.y) - r - 3)}>
+                      {cr.name}
+                    </text>
+                  </g>
+                );
+              })()}
+            {props.ghost && (
+              <g className="drag-ghost" opacity={0.55} pointerEvents="none">
+                <circle
                   cx={c(props.ghost.pos.x)}
                   cy={c(props.ghost.pos.y)}
                   r={(props.ghost.sizeFt / 2) * PX - 2}
-                  id="place-ghost"
-                  down={false}
+                  fill={SIDE_COLORS.foe}
+                  stroke="#fff"
+                  strokeWidth={1.5}
                 />
-              )}
-            </g>
-          )}
-          {swords && <Swords x={swords.x} y={swords.y} />}
-          {props.fx.map((f) =>
-            /* A cloud's billowing is drawn by its zone (CloudMark). */
-            f.kind === 'billow' ? null : f.kind === 'shot' ? (
-              <Shot key={f.id} fx={f} />
-            ) : f.kind === 'lightning' ? (
-              <Lightning key={f.id} fx={f} w={w} h={h} />
-            ) : f.kind === 'jet' ? (
-              <Jet key={f.id} fx={f} />
-            ) : f.kind === 'cone' ? (
-              <ConeBlast key={f.id} fx={f} />
-            ) : f.kind === 'whirl' ? (
-              <Whirl key={f.id} fx={f} />
-            ) : f.kind === 'prism' ? (
-              <PrismBeam key={f.id} fx={f} />
-            ) : f.kind === 'mist' ? (
-              <MistFx key={f.id} fx={f} />
-            ) : f.kind === 'drain' ? (
-              <DrainFx key={f.id} fx={f} />
-            ) : f.kind === 'brand' ? (
-              <BrandFx key={f.id} fx={f} />
-            ) : f.kind === 'mark' ? (
-              <MarkFx key={f.id} fx={f} />
-            ) : f.kind === 'sprout' ? (
-              <GroundClip key={f.id} map={props.board.map} at={f.at} radiusFt={f.radiusFt}>
-                <Sprout fx={f} />
-              </GroundClip>
-            ) : f.kind === 'hail' ? (
-              <Hail key={f.id} fx={f} />
-            ) : f.kind === 'tide' ? (
-              <Tide key={f.id} fx={f} />
-            ) : f.kind === 'fireball' ? (
-              <Fireball key={f.id} fx={f} w={w} h={h} />
-            ) : f.kind === 'clash' ? (
-              <Clash key={f.id} fx={f} />
-            ) : f.kind === 'strike' ? (
-              <StrikeFx key={f.id} fx={f} />
-            ) : f.kind === 'burst' ? (
-              <BurstFx key={f.id} fx={f} />
-            ) : f.kind === 'shimmer' ? (
-              <ShimmerFx key={f.id} fx={f} />
-            ) : (
-              <Floater key={f.id} fx={f} />
-            ),
-          )}
-          {ruler && (
-            <g pointerEvents="none">
-              <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />
-              <rect x={c(ruler.to.x) + 8} y={c(ruler.to.y) - 26} width={58} height={22} rx={4} fill="#111" />
-              <text x={c(ruler.to.x) + 37} y={c(ruler.to.y) - 10} textAnchor="middle" fontSize={13} fontWeight={700} fill="#fff">
-                {dist} ft
-              </text>
-            </g>
-          )}
-          {props.marks
-            .filter((m) => now - m.at < 3000)
-            .map((m) => (
-              <g key={`${m.at}-${m.accountId}`} pointerEvents="none" className="mark">
-                <circle cx={c(m.pos.x)} cy={c(m.pos.y)} r={6} fill={m.color} />
-                <circle cx={c(m.pos.x)} cy={c(m.pos.y)} r={20} fill="none" stroke={m.color} strokeWidth={3} className="ripple" />
+                {props.ghost.art && (
+                  <Art
+                    href={props.artUrl(props.ghost.art)}
+                    cx={c(props.ghost.pos.x)}
+                    cy={c(props.ghost.pos.y)}
+                    r={(props.ghost.sizeFt / 2) * PX - 2}
+                    id="place-ghost"
+                    down={false}
+                  />
+                )}
               </g>
-            ))}
-        </svg>
+            )}
+            {swords && <Swords x={swords.x} y={swords.y} />}
+            {props.fx.map((f) =>
+              /* A cloud's billowing is drawn by its zone (CloudMark). */
+              f.kind === 'billow' ? null : f.kind === 'shot' ? (
+                <Shot key={f.id} fx={f} />
+              ) : f.kind === 'lightning' ? (
+                <Lightning key={f.id} fx={f} w={w} h={h} />
+              ) : f.kind === 'jet' ? (
+                <Jet key={f.id} fx={f} />
+              ) : f.kind === 'cone' ? (
+                <ConeBlast key={f.id} fx={f} />
+              ) : f.kind === 'whirl' ? (
+                <Whirl key={f.id} fx={f} />
+              ) : f.kind === 'prism' ? (
+                <PrismBeam key={f.id} fx={f} />
+              ) : f.kind === 'mist' ? (
+                <MistFx key={f.id} fx={f} />
+              ) : f.kind === 'drain' ? (
+                <DrainFx key={f.id} fx={f} />
+              ) : f.kind === 'brand' ? (
+                <BrandFx key={f.id} fx={f} />
+              ) : f.kind === 'mark' ? (
+                <MarkFx key={f.id} fx={f} />
+              ) : f.kind === 'sprout' ? (
+                <GroundClip key={f.id} map={props.board.map} at={f.at} radiusFt={f.radiusFt}>
+                  <Sprout fx={f} />
+                </GroundClip>
+              ) : f.kind === 'hail' ? (
+                <Hail key={f.id} fx={f} />
+              ) : f.kind === 'tide' ? (
+                <Tide key={f.id} fx={f} />
+              ) : f.kind === 'fireball' ? (
+                <Fireball key={f.id} fx={f} w={w} h={h} />
+              ) : f.kind === 'clash' ? (
+                <Clash key={f.id} fx={f} />
+              ) : f.kind === 'strike' ? (
+                <StrikeFx key={f.id} fx={f} />
+              ) : f.kind === 'burst' ? (
+                <BurstFx key={f.id} fx={f} />
+              ) : f.kind === 'shimmer' ? (
+                <ShimmerFx key={f.id} fx={f} />
+              ) : (
+                <Floater key={f.id} fx={f} />
+              ),
+            )}
+            {ruler && (
+              <g pointerEvents="none">
+                <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />
+                <g transform={upright(c(ruler.to.x), c(ruler.to.y))}>
+                  <rect x={c(ruler.to.x) + 8} y={c(ruler.to.y) - 26} width={58} height={22} rx={4} fill="#111" />
+                  <text x={c(ruler.to.x) + 37} y={c(ruler.to.y) - 10} textAnchor="middle" fontSize={13} fontWeight={700} fill="#fff">
+                    {dist} ft
+                  </text>
+                </g>
+              </g>
+            )}
+            {props.marks
+              .filter((m) => now - m.at < 3000)
+              .map((m) => (
+                <g key={`${m.at}-${m.accountId}`} pointerEvents="none" className="mark">
+                  <circle cx={c(m.pos.x)} cy={c(m.pos.y)} r={6} fill={m.color} />
+                  <circle cx={c(m.pos.x)} cy={c(m.pos.y)} r={20} fill="none" stroke={m.color} strokeWidth={3} className="ripple" />
+                </g>
+              ))}
+          </svg>
+        </div>
+        {tilted && <div className="standees">{shown.map(standee)}</div>}
       </div>
       <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>

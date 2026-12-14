@@ -22,16 +22,31 @@ export interface MapViewPrefs {
   collapsed: boolean;
   /** Door icons in picture mode; the other modes always show them. */
   doors: boolean;
+  /** The 3D view: the board tilted back, the figures standing up on it. Off to start with. */
+  on3d: boolean;
+  /** How far the board tilts in the 3D view, in degrees. */
+  tilt: number;
 }
+
+export const TILT_MIN = 10;
+export const TILT_MAX = 55;
+const tiltOf = (v: unknown) => (typeof v === 'number' ? Math.min(TILT_MAX, Math.max(TILT_MIN, v)) : 40);
 
 const KEY = 'gw.mapView';
 
 export function loadMapView(): MapViewPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<MapViewPrefs> | null;
-    return { mode: v?.mode ?? null, opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25, collapsed: true, doors: v?.doors !== false };
+    return {
+      mode: v?.mode ?? null,
+      opacity: typeof v?.opacity === 'number' ? v.opacity : 0.25,
+      collapsed: true,
+      doors: v?.doors !== false,
+      on3d: v?.on3d === true,
+      tilt: tiltOf(v?.tilt),
+    };
   } catch {
-    return { mode: null, opacity: 0.25, collapsed: true, doors: true };
+    return { mode: null, opacity: 0.25, collapsed: true, doors: true, on3d: false, tilt: 40 };
   }
 }
 
@@ -100,6 +115,7 @@ export function MapView({
       <div className="mapview collapsed" aria-label="Map view">
         <button className="mapview-toggle" aria-expanded={false} title="Show the map view panel" onClick={() => onPrefs({ ...prefs, collapsed: false })}>
           ▸ {label}
+          {prefs.on3d && ' · 3D'}
           {fog?.on && <span title={fog.paused ? 'Fog on, revealing paused' : 'Fog on'}> · fog{fog.paused ? ' ⏸' : ''}</span>}
         </button>
       </div>
@@ -142,6 +158,7 @@ export function MapView({
           Show doors
         </label>
       )}
+      <View3d prefs={prefs} onPrefs={onPrefs} />
       {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}
       {fog && <FogPanel {...fog} />}
       {mode !== 'picture' && (
@@ -182,6 +199,34 @@ export function MapView({
             </ul>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The 3D view's switch, and how far the board tilts while it is on. */
+function View3d({ prefs, onPrefs }: { prefs: MapViewPrefs; onPrefs(p: MapViewPrefs): void }) {
+  return (
+    <div className="mapview-3d">
+      <label className="switch">
+        <input type="checkbox" role="switch" checked={prefs.on3d} onChange={(e) => onPrefs({ ...prefs, on3d: e.currentTarget.checked })} />
+        <i aria-hidden="true" />
+        3D view
+      </label>
+      {prefs.on3d && (
+        <label className="mapview-tilt">
+          Tilt
+          <input
+            type="range"
+            min={TILT_MIN}
+            max={TILT_MAX}
+            step={1}
+            value={prefs.tilt}
+            aria-label="How far the board tilts"
+            onChange={(e) => onPrefs({ ...prefs, tilt: Number(e.currentTarget.value) })}
+          />
+          <span>{prefs.tilt}°</span>
+        </label>
       )}
     </div>
   );

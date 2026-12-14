@@ -10484,3 +10484,193 @@ button.lore-leaf.picture:hover:not(:disabled) {
   margin: 6px 0;
   padding-left: 22px;
 }
+
+/* ---------- the 3D view: the board tilted back, the figures standing on it ---------- */
+.zoomer .floor {
+  position: absolute;
+  inset: 0;
+}
+.zoomer.tilted {
+  transform-style: preserve-3d;
+}
+/* No effect that groups the figures (filter, opacity, blending) on this layer: it would lay them flat again. */
+.standees {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.standee {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+}
+.standee-face {
+  position: relative;
+  box-sizing: border-box;
+  border: 2px solid;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #111;
+}
+.standee-face > img:not(.standee-badge) {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.standee-face > img.down {
+  filter: grayscale(1) brightness(0.6);
+}
+.standee.chosen .standee-face {
+  box-shadow:
+    0 0 0 1.5px #1a1408,
+    0 0 0 3.5px #fff8dc,
+    0 0 9px 5px rgba(255, 231, 160, 0.85);
+}
+.standee.active .standee-face {
+  box-shadow:
+    0 0 0 1.5px #111,
+    0 0 0 4px #e8b923;
+}
+.standee-badge {
+  position: absolute;
+  pointer-events: none;
+}
+/* Dead: a red cross over the face. */
+.standee-dead {
+  position: absolute;
+  inset: 15%;
+  pointer-events: none;
+}
+.standee-dead::before,
+.standee-dead::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  height: 120%;
+  border: inherit;
+  border-style: solid;
+  border-color: #c1121f;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+.standee-dead::after {
+  transform: rotate(-45deg);
+}
+.standee-post {
+  width: 3px;
+  margin: -1px auto 0;
+  background: linear-gradient(#3b2f1e, #17110a);
+  border-radius: 0 0 2px 2px;
+}
+.standee-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.standee-label span {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 2.5px rgba(0, 0, 0, 0.8);
+  paint-order: stroke fill;
+}
+.standee-label i {
+  display: block;
+  width: 24px;
+  height: 4px;
+  border-radius: 1.5px;
+  background: #0008;
+  overflow: hidden;
+}
+.standee-label b {
+  display: block;
+  height: 100%;
+}
+/* The 3D switch: in the top bar for everyone, and in the map view panel. */
+.topbar button.view3d {
+  padding: 3px 8px;
+  border: 1px solid rgba(232, 185, 35, 0.45);
+  border-radius: 6px;
+  background: none;
+  color: var(--on-leather);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+.topbar button.view3d[aria-pressed='true'] {
+  color: #1d1408;
+  background: var(--gilt-light);
+  border-color: var(--gilt-light);
+}
+.mapview-3d {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mapview-3d .switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.mapview-3d .switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.mapview-3d .switch i {
+  position: relative;
+  width: 30px;
+  height: 16px;
+  border-radius: 8px;
+  background: #8d7a5b;
+  transition: background 0.15s;
+}
+.mapview-3d .switch i::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+.mapview-3d .switch input:checked + i {
+  background: #c9a24a;
+}
+.mapview-3d .switch input:checked + i::after {
+  left: 16px;
+}
+.mapview-3d .switch input:focus-visible + i {
+  outline: 2px solid #7fd3ff;
+}
+.mapview-tilt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mapview-tilt input {
+  flex: 1;
+  min-width: 0;
+}
+.mapview-tilt span {
+  width: 3em;
+  text-align: right;
+}
