@@ -68,6 +68,16 @@ export type Fx =
   | { id: number; kind: 'drain'; from: Cell; to: Cell; sizeFt: number; hit: boolean; seed: number; delay: number; duration: number }
   | { id: number; kind: 'mist'; at: Cell; sizeFt: number; arrive: boolean; seed: number; delay: number; duration: number }
   | { id: number; kind: 'brand'; at: Cell; sizeFt: number; delay: number; duration: number }
+  /**
+   * The spells with no picture of their own get one of three, in the colour
+   * of what they deal. A strike: a spell lands on a creature (Sacred Flame's
+   * column of light, a burst of acid or poison on the rest). A burst: an area
+   * flares and fades (Shatter, Thunderwave, Sleep). A shimmer: healing
+   * reaches a creature. Effects need none: their status icons show them.
+   */
+  | { id: number; kind: 'strike'; at: Cell; sizeFt: number; color: string; pillar: boolean; delay: number; duration: number }
+  | { id: number; kind: 'burst'; at: Cell; radiusFt: number; square: boolean; color: string; delay: number; duration: number }
+  | { id: number; kind: 'shimmer'; at: Cell; sizeFt: number; tone: 'heal'; seed: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
@@ -81,6 +91,36 @@ export const CONE_REACH_MS = 300;
 
 /** The first damage type a spell or monster action deals, if any. */
 const damageTypeOf = (sp: NonNullable<ReturnType<typeof spell>>): string | null => JSON.stringify(sp.steps).match(/"type":"(\w+)"/)?.[1] ?? null;
+
+/** Strike, burst and shimmer: the shared pictures for spells with none of their own. */
+export const STRIKE_FX_MS = 900;
+export const BURST_MS = 1100;
+export const SHIMMER_MS = 1400;
+
+/** The colour of each kind of damage, for strikes and bursts. */
+const ELEMENT_COLOR: Record<string, string> = {
+  acid: '#9ad94a',
+  cold: '#a8e6ff',
+  fire: '#ff8a3a',
+  force: '#c8a8ff',
+  lightning: '#cfe6ff',
+  necrotic: '#7b4f93',
+  poison: '#86c43c',
+  psychic: '#ff7ad6',
+  radiant: '#fff0a0',
+  thunder: '#d9d2ff',
+  bludgeoning: '#cdbb98',
+  piercing: '#cdbb98',
+  slashing: '#cdbb98',
+};
+/** Areas that deal no damage, by spell: a lull of sleep, a veil of mist, faerie light, a spray of colour. */
+const AREA_COLOR: Record<string, string> = {
+  'srd51:spell:sleep': '#b9a8ff',
+  'srd51:spell:faerie-fire': '#d58bff',
+  'srd51:spell:color-spray': '#ff9ad5',
+  'original:spell:veil-of-mist': '#dfe6ea',
+};
+const colorOf = (sp: NonNullable<ReturnType<typeof spell>>) => AREA_COLOR[sp.id] ?? ELEMENT_COLOR[damageTypeOf(sp) ?? ''] ?? '#e8dcc0';
 
 /** How long a whirlpool spins (it is whole by WHIRL_REACH_MS), and how long a tide shines; it rolls TIDE_MS_PER_FT a foot. */
 export const WHIRL_MS = 2600;
@@ -248,6 +288,109 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     }
   };
 
+  const shimmer = (id: string, tone: 'heal', delay: number) => {
+    const t = board.creatures[id];
+    if (t) out.push({ id: next++, kind: 'shimmer', at: t.pos, sizeFt: t.sizeFt, tone, seed: Math.floor(Math.random() * 1e9), delay, duration: SHIMMER_MS });
+  };
+
+  /*
+   * Chain Lightning: a bolt from the caster to the first creature, which
+   * flares white-hot, then the lightning leaps on from creature to creature,
+   * each nearest the last, every leap a beat after the one before, every
+   * creature struck crackling as it lands.
+   */
+  const cascade = (from: Cell, targets: string[]) => {
+    const [first, ...rest] = targets;
+    const order = [first!];
+    const left = [...rest];
+    while (left.length) {
+      const at = board.creatures[order.at(-1)!]!.pos;
+      left.sort((a, b) => dist(board.creatures[a]!.pos, at) - dist(board.creatures[b]!.pos, at));
+      order.push(left.shift()!);
+    }
+    const LEAP_MS = 230;
+    let src = from;
+    for (const [k, id] of order.entries()) {
+      const c = board.creatures[id]!;
+      const delay = k === 0 ? 0 : STRIKE_MS + 120 + (k - 1) * LEAP_MS;
+      out.push({ id: next++, kind: 'lightning', from: src, to: c.pos, hits: [c.pos], seed: Math.floor(Math.random() * 1e9), delay, duration: LIGHTNING_MS });
+      const land = delay + STRIKE_MS;
+      out.push({
+        id: next++,
+        kind: 'strike',
+        at: c.pos,
+        sizeFt: c.sizeFt,
+        color: ELEMENT_COLOR.lightning!,
+        pillar: false,
+        delay: land,
+        duration: STRIKE_FX_MS,
+      });
+      /* The first, where the bolt struck in full: a ring of charge flares out round it. */
+      if (k === 0) out.push({ id: next++, kind: 'burst', at: c.pos, radiusFt: c.sizeFt, square: false, color: '#e6f4ff', delay: land, duration: BURST_MS });
+      lands.set(id, Math.max(lands.get(id) ?? 0, land + 60));
+      src = c.pos;
+    }
+  };
+
+  /*
+   * A spell with no picture of its own: a strike on each creature it is cast
+   * at (Chain Lightning arcs from one to the next), or a burst over its area.
+   * Effects it brings show as status icons; healing shimmers as it lands.
+   */
+  const plain = (casterId: string, sp: NonNullable<ReturnType<typeof spell>>, p: Record<string, unknown>) => {
+    const caster = board.creatures[casterId];
+    const targets = ((p.targets as string[] | null) ?? []).filter((id) => board.creatures[id]);
+    const t = sp.target;
+    if (sp.id === 'srd51:spell:chain-lightning' && caster && targets.length) return cascade(caster.pos, targets);
+    /* Only damage strikes: a spell that only lays an effect (Hold Person) shows by its status icon. */
+    const harms = sp.steps.some((st) => (st.op === 'save' || st.op === 'damage') && !!st.damage?.length);
+    if ((t.kind === 'creatures' || t.kind === 'foes') && harms) {
+      const color = colorOf(sp);
+      const pillar = damageTypeOf(sp) === 'radiant';
+      for (const [k, id] of targets.entries()) {
+        const c = board.creatures[id]!;
+        out.push({ id: next++, kind: 'strike', at: c.pos, sizeFt: c.sizeFt, color, pillar, delay: k * 90, duration: STRIKE_FX_MS });
+        lands.set(id, Math.max(lands.get(id) ?? 0, k * 90 + 250));
+      }
+      return;
+    }
+    if (t.kind !== 'sphere' && t.kind !== 'cube' && t.kind !== 'square' && t.kind !== 'cone') return;
+    const point = (p.point as Cell | null) ?? null;
+    const toward = (p.toward as Cell | null) ?? null;
+    const area = ((p.area as string[] | null) ?? []).filter((id) => board.creatures[id]);
+    const color = colorOf(sp);
+    if (t.kind === 'sphere' && point)
+      out.push({ id: next++, kind: 'burst', at: point, radiusFt: t.radiusFt, square: false, color, delay: 0, duration: BURST_MS });
+    else {
+      /* A cube, square or cone: a flare over the cells it fills. */
+      try {
+        const w = board.map.width;
+        if (!caster) return;
+        const cells = spellArea(board, sp, caster, point, toward).cells;
+        if (!cells.size) return;
+        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const k of cells) {
+          const [x, y] = [k % w, Math.floor(k / w)];
+          [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+        }
+        const square = t.kind !== 'cone';
+        out.push({
+          id: next++,
+          kind: 'burst',
+          at: { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2 },
+          radiusFt: Math.max(x1 - x0 + 1, y1 - y0 + 1) / 2,
+          square,
+          color,
+          delay: 0,
+          duration: BURST_MS,
+        });
+      } catch {
+        return;
+      }
+    }
+    for (const id of area) lands.set(id, Math.max(lands.get(id) ?? 0, 250));
+  };
+
   /* Call Lightning: a bolt straight down out of the cloud onto the point; anyone within its radius is struck as it lands. */
   const skyBolt = (point: Cell, radiusFt: number) => {
     const struck = Object.values(board.creatures).filter((c) => Math.hypot(c.pos.x - point.x, c.pos.y - point.y) <= radiusFt + c.sizeFt / 2);
@@ -397,6 +540,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
             lands.set(id, Math.max(lands.get(id) ?? 0, delay + 380));
           }
         if (sp?.id === 'original:spell:pearl-tide') tide(p.casterId, (p.targets as string[] | null) ?? []);
+        if (sp && !drawn(sp)) plain(p.casterId, sp, p);
         break;
       }
       case 'zone.added':
@@ -442,12 +586,27 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       }
       case 'hp.healed':
         if (p.amount > 0) float(p.targetId, `+${p.amount}`, 'heal');
+        if (p.amount > 0) shimmer(p.targetId, 'heal', 0);
         break;
     }
   }
   for (const [id, ms] of lands) landsAt.set(id, now + ms);
   return out;
 }
+
+const dist = (a: Cell, b: Cell) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** A spell drawn by a picture of its own (or by an attack roll's, a zone's, a teleport's or a token's). */
+function drawn(sp: NonNullable<ReturnType<typeof spell>>): boolean {
+  const t = sp.target.kind;
+  if (OWN_PICTURE.has(sp.id) || PRISMATIC.has(sp.id)) return true;
+  if (sp.steps.some((st) => st.op === 'attack' || st.op === 'zone' || st.op === 'teleport' || st.op === 'summon')) return true;
+  if (t === 'darts' || t === 'line') return true;
+  if (t === 'cone') return ['cold', 'fire', 'poison'].includes(damageTypeOf(sp) ?? '');
+  if (t === 'sphere') return FIERY.has(sp.id);
+  return false;
+}
+const OWN_PICTURE = new Set(['original:spell:maelstrom', 'srd51:spell:ice-storm', 'original:spell:falling-star', 'original:spell:pearl-tide']);
 
 /** The spell attacks that shine as a rainbow beam: Graywatch's Prism Ray. */
 const PRISMATIC = new Set(['original:spell:prism-ray']);

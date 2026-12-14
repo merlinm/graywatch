@@ -87,6 +87,9 @@ function modsText(m: EffectMods): string[] {
   if (m.untilActs) out.push('ends if it attacks or casts a spell');
   if (m.blurred) out.push('attacks against it have disadvantage');
   if (m.hitDice) out.push(`weapon hits +${m.hitDice.dice} ${m.hitDice.type}`);
+  if (m.flyFt) out.push(`flies ${m.flyFt} ft; heights and ledges do not stop it`);
+  if (m.deathWard) out.push('the first drop to 0 hit points stops at 1');
+  if (m.retaliate) out.push(`melee attackers that hit take ${m.retaliate.dice} ${m.retaliate.type}`);
   if (m.weaponBonus) out.push(`+${m.weaponBonus} to weapon attack and damage rolls`);
   return out;
 }
@@ -112,7 +115,7 @@ function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   if (m.outlined || m.glowing) return 'outlined';
   if (m.weakened) return 'weakened';
   if (m.slowed) return 'bane';
-  if (m.acBase || m.acBonus || m.acMin || m.resist?.length) return 'ward';
+  if (m.acBase || m.acBonus || m.acMin || m.resist?.length || m.deathWard || m.retaliate) return 'ward';
   return bad ? 'bane' : 'boon';
 }
 

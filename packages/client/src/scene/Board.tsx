@@ -511,6 +511,72 @@ function BrandFx({ fx }: { fx: Extract<Fx, { kind: 'brand' }> }) {
   );
 }
 
+/** A spell landing on a creature: a column of light out of the sky (radiant), or a splash in the colour of its damage. */
+function StrikeFx({ fx }: { fx: Extract<Fx, { kind: 'strike' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const r = (fx.sizeFt / 2) * PX;
+  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms`, color: fx.color };
+  return (
+    <g pointerEvents="none" className="fx-strike" transform={`translate(${x} ${y})`} style={{ color: fx.color }}>
+      {fx.pillar && <rect x={-r * 0.55} y={-r * 6} width={r * 1.1} height={r * 6.4} rx={r * 0.5} className="strike-pillar" style={style} />}
+      <circle r={r} className="strike-flash" style={style} />
+      <g className="strike-sparks" style={style}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <circle key={i} cx={r * 1.3} cy={0} r={2.5} transform={`rotate(${i * 45 + 20})`} className="strike-spark" />
+        ))}
+      </g>
+      <circle r={r + 2} className="strike-ring" style={style} />
+    </g>
+  );
+}
+
+/** An area flaring and fading: a sphere's circle, or the square a cube, square or cone fills. */
+function BurstFx({ fx }: { fx: Extract<Fx, { kind: 'burst' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const R = fx.radiusFt * PX;
+  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
+  return (
+    <g pointerEvents="none" className="fx-burst" transform={`translate(${x} ${y})`} style={{ color: fx.color }}>
+      {fx.square ? (
+        <>
+          <rect x={-R} y={-R} width={2 * R} height={2 * R} rx={6} className="burst-fill" style={style} />
+          <rect x={-R} y={-R} width={2 * R} height={2 * R} rx={6} className="burst-edge" style={style} />
+        </>
+      ) : (
+        <>
+          <circle r={R} className="burst-fill" style={style} />
+          <circle r={R} className="burst-edge" style={style} />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Healing reaching a creature: green motes rising around it. */
+function ShimmerFx({ fx }: { fx: Extract<Fx, { kind: 'shimmer' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const r = (fx.sizeFt / 2) * PX;
+  const motes = useMemo(() => {
+    const rand = seeded(fx.seed);
+    return Array.from({ length: 10 }, () => ({ a: rand() * Math.PI * 2, d: r * (0.4 + rand() * 0.7), lag: Math.round(rand() * 400), s: 1.5 + rand() * 2 }));
+  }, [fx.seed, r]);
+  return (
+    <g pointerEvents="none" className={`fx-shimmer shimmer-${fx.tone}`} transform={`translate(${x} ${y})`}>
+      <circle r={r + 3} className="shimmer-ring" style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` }} />
+      {motes.map((m, i) => (
+        <circle
+          key={i}
+          cx={Math.cos(m.a) * m.d}
+          cy={Math.sin(m.a) * m.d}
+          r={m.s}
+          className="shimmer-mote"
+          style={{ animationDelay: `${fx.delay + m.lag}ms`, animationDuration: `${fx.duration - 400}ms` }}
+        />
+      ))}
+    </g>
+  );
+}
+
 function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX + 6;
@@ -2316,6 +2382,24 @@ export function Board(props: BoardProps) {
             pointerEvents="none"
           />
         )}
+        {/* Fire Shield: flames wreathe the token, red-gold (warm) or icy blue (chill), for as long as it lasts. */}
+        {cr.fireShield && !isDead(cr) && (
+          <g className={`token-fireshield ${cr.fireShield === 'cold' ? 'chill' : 'warm'}`} transform={`translate(${cx} ${cy})`} pointerEvents="none">
+            <circle r={r + 6} className="fs-glow" filter="url(#token-glow)" />
+            {[0, 1, 2].map((k) => (
+              <g key={k} className={`fs-ring fs-ring-${k}`}>
+                {Array.from({ length: 10 }, (_, i) => (
+                  <path
+                    key={i}
+                    d={`M${-3.5} ${-(r + 2)} Q0 ${-(r + 9 + ((i + k) % 3) * 3)} ${3.5} ${-(r + 2)} Z`}
+                    transform={`rotate(${i * 36 + k * 12})`}
+                    className="fs-tongue"
+                  />
+                ))}
+              </g>
+            ))}
+          </g>
+        )}
         {/* Holding a spell: a slow gold pulse round the token, there for all to see. */}
         {cr.concentration && !isDead(cr) && (
           <circle className="token-conc" cx={cx} cy={cy} r={r + 3} fill="none" stroke="#f3cd5a" strokeWidth={2.5} strokeDasharray="5 4" pointerEvents="none" />
@@ -2714,6 +2798,12 @@ export function Board(props: BoardProps) {
               <Fireball key={f.id} fx={f} w={w} h={h} />
             ) : f.kind === 'clash' ? (
               <Clash key={f.id} fx={f} />
+            ) : f.kind === 'strike' ? (
+              <StrikeFx key={f.id} fx={f} />
+            ) : f.kind === 'burst' ? (
+              <BurstFx key={f.id} fx={f} />
+            ) : f.kind === 'shimmer' ? (
+              <ShimmerFx key={f.id} fx={f} />
             ) : (
               <Floater key={f.id} fx={f} />
             ),

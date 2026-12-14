@@ -763,6 +763,31 @@ button.row:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A spell with forms to pick: its row holds a button per form. */
+div.row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 5px 6px;
+  margin: 1px 0;
+  border-radius: 5px;
+}
+.row-forms {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.row-forms button {
+  padding: 1px 8px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.row-forms button.on {
+  background: #1b4fa8;
+  color: #fff;
+}
 .spell-level {
   display: flex;
   justify-content: space-between;
@@ -3259,6 +3284,242 @@ table.pointbuy td.bonus-choice button {
     transform-box: fill-box;
     transform-origin: center;
     transform: scale(1.6);
+  }
+}
+
+/* Strike, burst, shimmer: the shared pictures for spells with none of their own (colour from currentColor). */
+.strike-flash,
+.strike-pillar,
+.strike-sparks,
+.strike-ring,
+.burst-fill,
+.burst-edge,
+.shimmer-ring,
+.shimmer-mote {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-fill-mode: both;
+  animation-timing-function: ease-out;
+}
+.strike-flash {
+  fill: currentColor;
+  animation-name: strike-flash;
+}
+@keyframes strike-flash {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 0.75;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+.strike-pillar {
+  fill: currentColor;
+  filter: drop-shadow(0 0 6px currentColor);
+  animation-name: strike-pillar;
+}
+@keyframes strike-pillar {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+  20% {
+    opacity: 0.85;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1) scaleX(0.3);
+  }
+}
+.strike-sparks {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation-name: strike-sparks;
+}
+.strike-spark {
+  fill: currentColor;
+}
+@keyframes strike-sparks {
+  0% {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+.strike-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  animation-name: strike-ring;
+}
+@keyframes strike-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.burst-fill {
+  fill: currentColor;
+  animation-name: burst-fill;
+}
+@keyframes burst-fill {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  25% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.burst-edge {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  filter: drop-shadow(0 0 5px currentColor);
+  animation-name: burst-edge;
+}
+@keyframes burst-edge {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+.shimmer-heal {
+  color: #5fe08a;
+}
+.shimmer-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 5px currentColor);
+  animation-name: shimmer-ring;
+}
+@keyframes shimmer-ring {
+  0% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+  30% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.shimmer-mote {
+  fill: currentColor;
+  filter: drop-shadow(0 0 3px currentColor);
+  animation-name: shimmer-mote;
+}
+@keyframes shimmer-mote {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+/* Fire Shield: a wreath of flame tongues turning round the token, flickering. */
+.token-fireshield.warm {
+  color: #ff8a2a;
+  --fs-core: #ffe08a;
+}
+.token-fireshield.chill {
+  color: #7fd4ff;
+  --fs-core: #eafaff;
+}
+.fs-glow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 7;
+  opacity: 0.45;
+  animation: fs-glow 1.3s ease-in-out infinite;
+}
+@keyframes fs-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+.fs-tongue {
+  fill: currentColor;
+  stroke: var(--fs-core);
+  stroke-width: 0.8;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.fs-ring {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: fs-spin 6s linear infinite;
+}
+.fs-ring-1 {
+  animation-duration: 4.2s;
+  animation-direction: reverse;
+  opacity: 0.75;
+}
+.fs-ring-2 {
+  animation-duration: 8.5s;
+  opacity: 0.55;
+}
+.fs-ring .fs-tongue {
+  animation: fs-flicker 0.5s ease-in-out infinite alternate;
+}
+.fs-ring-1 .fs-tongue {
+  animation-delay: -0.2s;
+}
+.fs-ring-2 .fs-tongue {
+  animation-delay: -0.35s;
+}
+@keyframes fs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fs-flicker {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
   }
 }
 

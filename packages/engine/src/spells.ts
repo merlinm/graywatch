@@ -134,6 +134,8 @@ export type TargetSpec =
       types?: string[];
       /** Every target within this many feet of every other. */
       withinFtOfEachOther?: number;
+      /** Every target after the first within this many feet of the first (Chain Lightning's leaps). */
+      nearFirstFt?: number;
       /** Only creatures not wearing armor (Mage Armor). */
       unarmored?: boolean;
     }
@@ -193,6 +195,13 @@ export function zoneCells(map: GridMap, p: Cell, radiusFt: number): Set<number> 
  * engine plays on the map also carry `target` and `steps` (SpellDef); the
  * rest are settled at the table with the GM.
  */
+/** One form of a spell the caster picks as it is cast. */
+export interface SpellVariant {
+  id: string;
+  label: string;
+  mods: EffectMods;
+}
+
 export interface SpellEntry {
   id: string;
   name: string;
@@ -217,6 +226,11 @@ export interface SpellEntry {
   steps?: SpellStep[];
   /** Cantrip damage dice grow at caster levels 5, 11 and 17. */
   cantripScaling?: boolean;
+  /**
+   * Forms to pick from as it is cast (Protection from Energy: which damage
+   * type): each adds its mods to what the spell's apply step gives.
+   */
+  variants?: SpellVariant[];
   summary: string;
   /**
    * A monster's own action played like a spell (a dragon's breath): its own

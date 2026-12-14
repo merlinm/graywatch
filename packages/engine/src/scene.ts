@@ -576,7 +576,8 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Barkskin: a floor, whatever else it wears. */
   ac = Math.max(ac, ...mods.map((m) => m.acMin ?? 0));
   /* Longstrider adds first, so Haste doubles it too. */
-  const walk = body.speedFt + mods.reduce((n, m) => n + (m.speedBonus ?? 0), 0);
+  /* Fly: its flying speed, when that is the faster way to go. */
+  const walk = Math.max(body.speedFt, ...mods.map((m) => m.flyFt ?? 0)) + mods.reduce((n, m) => n + (m.speedBonus ?? 0), 0);
   let speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), walk);
   const darkvisionFt = Math.max(body.darkvisionFt ?? 0, ...mods.map((m) => m.darkvisionFt ?? 0));
   const resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
@@ -596,7 +597,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     outlined: has('outlined'),
     glowing: has('glowing'),
     slowed: has('slowed'),
-    climbing: has('climbing'),
+    /* A flier goes over ledges and heights as a climber does. */
+    climbing: has('climbing') || mods.some((m) => m.flyFt),
     guided: has('guided'),
     resize: mods.find((m) => m.resize)?.resize ?? null,
     /* Enlarged: twice the size; reduced: half, though nothing goes under a 5 ft square. */
@@ -613,6 +615,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     hasted: has('hasted'),
     lethargic: has('lethargic'),
     ...(mods.some((m) => m.blurred) ? { blurred: true } : {}),
+    ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),
     ...(mods.some((m) => m.weaponBonus) ? { weaponBonus: Math.max(...mods.map((m) => m.weaponBonus ?? 0)) } : {}),
     id,
     kind: t.kind,

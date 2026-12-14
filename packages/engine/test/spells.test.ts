@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(96);
+    expect(SPELLS).toHaveLength(101);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -75,7 +75,13 @@ describe('spell content', () => {
         t.monster(mob('goblin', 'g'), 2, 1);
         /* A spell that takes minutes is cast outside combat. */
         if (s.castingTime !== 'longer') t.start([15, 5, 10]);
-        const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
+        const base = {
+          type: 'cast' as const,
+          casterId: 'wiz',
+          spellId: s.id,
+          ...(slot ? { slot } : {}),
+          ...(s.variants ? { variant: s.variants[0]!.id } : {}),
+        };
         const tries: SceneIntent[] =
           isArea(s.target) || s.target.kind === 'point' || s.target.kind === 'self'
             ? [
@@ -1384,6 +1390,75 @@ describe('Divine Favor, Magic Weapon, Blur, False Life, Heal and more', () => {
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
     t.do({ type: 'cast', casterId: 'cleric', spellId: 'protection-from-poison', targets: ['ana'] }, [], cleric);
     expect(t.c('ana').resist).toContain('poison');
+    replays(t);
+  });
+});
+
+describe('Protection from Energy, Fire Shield, Death Ward, Fly, Chain Lightning', () => {
+  const CASTER: Spellcasting = {
+    ...WIZARD,
+    spells: ['protection-from-energy', 'fire-shield', 'death-ward', 'fly', 'chain-lightning'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 3, 2, 1, 0, 0, 0],
+  };
+
+  it('Protection from Energy resists the type picked, and must be told which', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    expect(() => t.do({ type: 'cast', casterId: 'wiz', spellId: 'protection-from-energy', targets: ['ana'] }, [], wiz)).toThrow(/choose/);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'protection-from-energy', targets: ['ana'], variant: 'cold' }, [], wiz);
+    expect(t.c('ana').resist).toContain('cold');
+    replays(t);
+  });
+
+  it('Fire Shield: a melee hit burns the attacker back; the shield resists the other element', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g', 40), 2, 1);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-shield', variant: 'warm' }, [], wiz);
+    expect(t.c('wiz').resist).toContain('cold');
+    t.start([5, 15]);
+    const hp = t.c('g').hp;
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'wiz', attackId: t.c('g').attacks[0]!.id }, [19, 1, 4, 5], GM);
+    expect(t.c('g').hp).toBe(hp - 9);
+    expect(t.types(r).filter((x) => x === 'damage.dealt')).toHaveLength(2);
+    replays(t);
+  });
+
+  it('Death Ward: the first drop to 0 stops at 1 and spends the ward', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'death-ward', targets: ['ana'] }, [], wiz);
+    t.do({ type: 'gm.set', targetId: 'ana', set: { hp: 2 } }, [], GM);
+    t.start([5, 1, 15]);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: t.c('g').attacks[0]!.id }, [19, 6], GM);
+    expect(t.c('ana').hp).toBe(1);
+    expect(t.c('ana').effects).toHaveLength(0);
+    replays(t);
+  });
+
+  it('Fly: 60 ft of speed, over heights and ledges', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'fly', targets: ['ana'] }, [], wiz);
+    expect(t.c('ana').speedFt).toBe(60);
+    expect(t.c('ana').climbing).toBe(true);
+    replays(t);
+  });
+
+  it('Chain Lightning: leaps only to creatures within 30 ft of the first', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g', 80), 2, 4);
+    t.monster(mob('goblin', 'g2', 80), 2, 2);
+    t.monster(mob('goblin', 'g3', 80), 8, 1);
+    t.start([15, 10, 5, 1]);
+    expect(() => t.do({ type: 'cast', casterId: 'wiz', spellId: 'chain-lightning', targets: ['g', 'g3'] }, [], wiz)).toThrow(/within 30 ft/);
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'chain-lightning', targets: ['g', 'g2'] }, [...Array(10).fill(3), 5, 5], wiz);
+    expect(ev(r, 'spell.cast')).toMatchObject({ targets: ['g', 'g2'] });
     replays(t);
   });
 });

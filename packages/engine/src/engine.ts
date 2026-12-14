@@ -408,7 +408,9 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
   const absorbed = Math.min(t.tempHp, total);
   const toHp = total - absorbed;
   const hpBefore = t.hp;
-  const hpAfter = Math.max(0, hpBefore - toHp);
+  /* Death Ward: the first drop to 0 stops at 1, and the ward is spent. */
+  const ward = hpBefore > 0 && toHp >= hpBefore ? t.effects.find((fx) => fx.mods.deathWard && (fx.endsAt === null || fx.endsAt > c.w.scene.clock)) : undefined;
+  const hpAfter = ward ? 1 : Math.max(0, hpBefore - toHp);
   const overflow = toHp - hpBefore;
   live(c, t.id, {
     type: 'damage.dealt',
@@ -422,6 +424,7 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
     hpBefore,
     hpAfter,
   });
+  if (ward) return loseEffect(c, t.id, ward.id, `${t.name} held on at 1 hit point`);
   if (toHp <= 0) return;
 
   if (t.kind === 'monster') {
@@ -735,6 +738,13 @@ function resolveAttack(
   const halve = !spellId && attacker.weakened && strength;
   if (parts.length) dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack, halve), crit);
   if (smite) brand(c, attackerId, targetId, smite);
+  /* Fire Shield: a melee hit from within 5 ft burns (or chills) the attacker back. */
+  const shield = t.effects.find((fx) => fx.mods.retaliate && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
+  const struck = view(c, attackerId);
+  if (shield && ctx.attack.kind === 'melee' && withinFt(struck, t, 5) && isAlive(struck) && !struck.death.dead) {
+    const back = shield.mods.retaliate!;
+    dealDamage(c, targetId, attackerId, rollDamage(c, struck, [{ dice: back.dice, bonus: 0, type: back.type }], false), false);
+  }
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
   /* More damage on a failed save (venom), rolled now, halved on a success when the rider says so. */
@@ -1465,7 +1475,8 @@ interface CastPlan {
   area: string[] | null;
   point: Cell | null;
   toward: Cell | null;
-  variant: 'enlarge' | 'reduce' | null;
+  /** The form picked (a spell's variants; Enlarge/Reduce: enlarge or reduce). */
+  variant: string | null;
 }
 
 /** Checks everything about a cast before anything happens. */
@@ -1561,6 +1572,10 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
       if (isHostileSpell(sp) && charmedBy(who).includes(x.id)) fail('charmed', `${who.name} is charmed by ${x.name} and cannot target them with ${sp.name}`);
       checkSpellTarget(b, sp, who, x);
     }
+    if (t.kind === 'creatures' && t.nearFirstFt) {
+      const [first, ...rest] = ids.map((id) => view(c, id));
+      for (const z of rest) if (!withinFt(first!, z, t.nearFirstFt)) fail('out_of_range', `${z.name} must be within ${t.nearFirstFt} ft of ${first!.name}`);
+    }
     if (t.kind === 'creatures' && t.withinFtOfEachOther) {
       const xs = ids.map((id) => view(c, id));
       for (const a of xs)
@@ -1580,8 +1595,19 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     area,
     point: aimsAtPoint(t) && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
     toward: aimsToward(t) && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
-    variant: i.variant === undefined ? null : i.variant === 'enlarge' || i.variant === 'reduce' ? i.variant : fail('invalid', 'variant is enlarge or reduce'),
+    variant: variantOf(sp, i.variant),
   };
+}
+
+/** The form a cast picks: one of the spell's variants (it must pick one), or Enlarge/Reduce's. */
+function variantOf(sp: SpellDef, v: unknown): string | null {
+  if (sp.variants?.length) {
+    const hit = sp.variants.find((x) => x.id === v);
+    return hit ? hit.id : fail('invalid', `${sp.name}: choose ${sp.variants.map((x) => x.label).join(', ')}`);
+  }
+  if (v === undefined) return null;
+  if (sp.steps.some((st) => st.op === 'resize') && (v === 'enlarge' || v === 'reduce')) return v;
+  return fail('invalid', `${sp.name} has no form "${String(v)}"`);
 }
 
 function castSpell(c: Ctx, plan: CastPlan) {
@@ -1727,6 +1753,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
         if (spec.mods?.smite) spec.mods = { ...spec.mods, smite: scaleDice(spec.mods.smite, 1, smitePerSlot, up) };
         /* Magic Weapon: a stronger weapon from a high enough slot. */
         const tier = (weaponBonusAt ?? []).filter(([at]) => slot >= at).pop();
+        /* The form picked (Protection from Energy's damage type, Fire Shield's warm or chill). */
+        const form = sp.variants?.find((x) => x.id === plan.variant);
+        if (form) spec.mods = { ...spec.mods, ...form.mods };
         if (spec.mods?.weaponBonus && tier) spec.mods = { ...spec.mods, weaponBonus: tier[1] };
         /* Heroism: as many temporary hit points a turn as the caster's spellcasting modifier (at least 1). */
         if (spec.mods?.heroism) spec.mods = { ...spec.mods, heroism: Math.max(1, abilityMod(caster.abilities[sc.ability])) };
@@ -1794,7 +1823,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
         for (const id of unique) {
           const x = view(c, id);
           const hostile = isHostile(caster, x);
-          const fx = makeEffect(c, sp, caster, { mods: { resize: plan.variant ?? (hostile ? 'reduce' : 'enlarge') } }, null);
+          const fx = makeEffect(c, sp, caster, { mods: { resize: (plan.variant as 'enlarge' | 'reduce' | null) ?? (hostile ? 'reduce' : 'enlarge') } }, null);
           /* A willing creature takes it as it comes; an enemy may resist. */
           if (hostile) requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage: [], half: false, effect: fx });
           else gainEffect(c, id, fx);

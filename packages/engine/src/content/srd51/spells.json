@@ -1913,7 +1913,9 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 100,
-    "summary": "A willing creature gains a flying speed of 60 ft. One more creature per slot level.",
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "apply", "mods": { "flyFt": 60 } }],
+    "summary": "A willing creature flies at 60 ft for up to 10 minutes (concentration): heights and ledges do not stop it. One more creature per slot level.",
     "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
@@ -2090,7 +2092,16 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 600,
-    "summary": "A creature resists acid, cold, fire, lightning or thunder (you choose).",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply" }],
+    "variants": [
+      { "id": "acid", "label": "acid", "mods": { "resist": ["acid"] } },
+      { "id": "cold", "label": "cold", "mods": { "resist": ["cold"] } },
+      { "id": "fire", "label": "fire", "mods": { "resist": ["fire"] } },
+      { "id": "lightning", "label": "lightning", "mods": { "resist": ["lightning"] } },
+      { "id": "thunder", "label": "thunder", "mods": { "resist": ["thunder"] } }
+    ],
+    "summary": "A creature resists acid, cold, fire, lightning or thunder damage, as you choose (concentration, 1 hour).",
     "classes": ["cleric", "druid", "ranger", "sorcerer", "wizard"]
   },
   {
@@ -2422,7 +2433,9 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": 4800,
-    "summary": "The first time the creature would drop to 0 hit points it drops to 1 instead, or an instant-death effect fails.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "deathWard": true } }],
+    "summary": "The first time the creature would drop to 0 hit points it drops to 1 instead, and the ward ends. Instant-death effects are played with the GM.",
     "classes": ["cleric", "paladin"]
   },
   {
@@ -2496,7 +2509,13 @@
     "rangeFt": "self",
     "concentration": false,
     "durationRounds": 100,
-    "summary": "Warm or chill flames: resist cold or fire, and creatures hitting you in melee take 2d8 fire or cold.",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply" }],
+    "variants": [
+      { "id": "warm", "label": "warm", "mods": { "resist": ["cold"], "retaliate": { "dice": "2d8", "type": "fire" } } },
+      { "id": "chill", "label": "chill", "mods": { "resist": ["fire"], "retaliate": { "dice": "2d8", "type": "cold" } } }
+    ],
+    "summary": "Wispy flames wreathe you for 10 minutes. Warm: you resist cold, and a creature within 5 ft that hits you in melee takes 2d8 fire. Chill: you resist fire, and it takes 2d8 cold.",
     "classes": ["wizard"]
   },
   {
@@ -3205,7 +3224,9 @@
     "rangeFt": 150,
     "concentration": false,
     "durationRounds": null,
-    "summary": "A bolt hits a target and leaps to three more within 30 ft: Dexterity save each, 10d8 lightning or half. One more leap per slot level.",
+    "target": { "kind": "creatures", "count": 4, "perSlot": 1, "upTo": true, "nearFirstFt": 30 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "10d8", "type": "lightning" }] }],
+    "summary": "A bolt strikes a creature and leaps to up to three more within 30 ft of it: Dexterity save each, 10d8 lightning or half. One more leap per slot level.",
     "classes": ["sorcerer", "wizard"]
   },
   {

@@ -414,6 +414,12 @@ export interface EffectMods {
   hitDice?: { dice: string; type: DamageType };
   /** Added to its weapon attack and damage rolls (Magic Weapon: +1, more from higher slots). */
   weaponBonus?: number;
+  /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
+  flyFt?: number;
+  /** The first time it would drop to 0 hit points it drops to 1 instead, and the effect ends (Death Ward). */
+  deathWard?: boolean;
+  /** A creature within 5 ft that hits it with a melee attack takes this damage (Fire Shield). */
+  retaliate?: { dice: string; type: DamageType };
 }
 
 export interface Concentration {
@@ -847,6 +853,8 @@ export interface Creature extends CreatureStats, Vitals {
   blurred?: boolean;
   /** Magic Weapon: added to its weapon attack and damage rolls. */
   weaponBonus?: number;
+  /** Fire Shield: the element its flames burn attackers with (warm: fire; chill: cold). */
+  fireShield?: DamageType;
 }
 
 /** A map and the creatures on it: everything grid and rules functions need. */
@@ -1027,8 +1035,12 @@ export type SceneIntent =
       point?: Cell;
       /** Which way a cone points (Burning Hands): any point in that direction, in feet. */
       toward?: Cell;
-      /** Enlarge/Reduce: which. Left out: enlarge an ally, reduce an enemy. */
-      variant?: 'enlarge' | 'reduce';
+      /**
+       * Which form (a spell's `variants`, e.g. Protection from Energy's
+       * damage type). Enlarge/Reduce: enlarge or reduce; left out, enlarge
+       * an ally, reduce an enemy.
+       */
+      variant?: string;
     }
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }

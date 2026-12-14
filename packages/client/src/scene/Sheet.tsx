@@ -394,15 +394,43 @@ export function Sheet({
                             <ShareSpell spell={s} onShare={share(s)} />
                           </li>
                         );
+                      const slot = defaultSlot(c.spellcasting?.slots ?? [], l);
+                      /* A spell with forms to pick (Protection from Energy's damage type): a button for each. */
+                      if (s.variants?.length)
+                        return (
+                          <li key={s.id}>
+                            <div className={`row ${active ? 'on' : ''}`} title={s.summary}>
+                              <span className="row-name">
+                                {s.name} <ConcBadge spell={s} size={13} />
+                              </span>
+                              <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
+                              <span className="row-sub">{s.summary}</span>
+                              <span className="row-forms" role="group" aria-label={`${s.name}: which`}>
+                                {s.variants.map((v) => {
+                                  const on = active && action.variant === v.id;
+                                  return (
+                                    <button
+                                      key={v.id}
+                                      className={on ? 'on' : ''}
+                                      disabled={!canAct}
+                                      onClick={() => onAction(on ? null : { kind: 'cast', spellId: s.id, slot, targets: [], variant: v.id })}
+                                    >
+                                      {v.label}
+                                    </button>
+                                  );
+                                })}
+                              </span>
+                            </div>
+                            <ShareSpell spell={s} onShare={share(s)} />
+                          </li>
+                        );
                       return (
                         <li key={s.id}>
                           <button
                             className={`row ${active ? 'on' : ''}`}
                             disabled={!canAct}
                             title={s.summary}
-                            onClick={() =>
-                              onAction(active ? null : { kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], l), targets: [] })
-                            }
+                            onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot, targets: [] })}
                           >
                             <span className="row-name">
                               {s.name} <ConcBadge spell={s} size={13} />

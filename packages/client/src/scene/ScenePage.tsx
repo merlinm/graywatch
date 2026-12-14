@@ -735,7 +735,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
     if (a?.kind === 'cast' && (sp?.target.kind === 'self' || sp?.target.kind === 'foes') && actor) {
       setAction(null);
-      void submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot });
+      void submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) });
       return;
     }
     setAction(a);
@@ -773,7 +773,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const castIntent = (a: Extract<Action, { kind: 'cast' }>): SceneIntent | null => {
     const sp = spell(a.spellId);
     if (!actor || !sp) return null;
-    const base = { type: 'cast' as const, casterId: actor.id, spellId: sp.id, slot: a.slot };
+    const base = { type: 'cast' as const, casterId: actor.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) };
     if (sp.target.kind === 'creatures' || sp.target.kind === 'darts') return a.targets.length ? { ...base, targets: a.targets } : null;
     if (!a.aim) return null;
     if (summons(sp)) return { ...base, point: a.aim, ...(a.targets.length ? { targets: a.targets } : {}) };
@@ -909,7 +909,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const i = o.intent as Extract<SceneIntent, { type: 'cast' }> | undefined;
       const sp = i && spell(i.spellId);
       if (!i || !sp) return;
-      const a = { kind: 'cast' as const, spellId: sp.id, slot: i.slot ?? 0, targets: [] as string[] };
+      const a = { kind: 'cast' as const, spellId: sp.id, slot: i.slot ?? 0, targets: [] as string[], ...(i.variant ? { variant: i.variant } : {}) };
       chooseAction(a);
       if (sp.target.kind === 'self' || sp.target.kind === 'foes') return;
       if (t && who && (sp.target.kind === 'creatures' || sp.target.kind === 'darts') && targetOk(who, sp, a.slot, t.id)) void addTarget(a, sp, t.id);

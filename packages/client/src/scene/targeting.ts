@@ -165,12 +165,15 @@ export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
     known
       .filter((s) => (level === 0 ? s.level === 0 : s.level > 0 && s.level <= level))
       .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
-      .map((s): Option => ({
-        label: s.name,
-        note: [level > 0 && s.level < level ? `level ${s.level}, upcast` : '', rangeText(s), areaText(s)].filter(Boolean).join(' · '),
-        reason: castReady(world, actor, who, s, level),
-        intent: { type: 'cast', casterId: who.id, spellId: s.id, slot: level },
-      }))
+      /* A spell with forms to pick (Protection from Energy's damage type) is listed once per form. */
+      .flatMap((s): Option[] =>
+        (s.variants?.length ? s.variants : [null]).map((v) => ({
+          label: v ? `${s.name}: ${v.label}` : s.name,
+          note: [level > 0 && s.level < level ? `level ${s.level}, upcast` : '', rangeText(s), areaText(s)].filter(Boolean).join(' · '),
+          reason: castReady(world, actor, who, s, level),
+          intent: { type: 'cast', casterId: who.id, spellId: s.id, slot: level, ...(v ? { variant: v.id } : {}) },
+        })),
+      )
       /* Only what can be cast now: not a spell whose action is spent, nor one out of combat range of use. */
       .filter((o) => !o.reason);
   const cantrips = spellsAt(0);
