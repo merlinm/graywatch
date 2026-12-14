@@ -2367,15 +2367,19 @@ export function Board(props: BoardProps) {
     const lit = lighting && fog ? ((fog.tint ? [1, 1, 1, 0.85, 0.7] : [1, 1, 1, 0.72, 0.45])[f.tone] ?? 1) : 1;
     const [r, g, b] = rgbOf(SIDE_FILL[f.code] ?? SIDE_FILL['']!).map((v) => Math.round(v * shade * seen * lit));
     const across = f.side === 'n' || f.side === 's';
+    /* A ramp's side slopes with it: its top runs from zHigh at the start to zEnd at the end. */
+    const zEnd = f.zEnd ?? f.zHigh;
+    const top = Math.max(f.zHigh, zEnd);
     return (
       <i
         key={`side-${k}`}
         className="raised-side"
         style={{
           width: f.len * PX,
-          height: f.zHigh - f.zLow,
+          height: top - f.zLow,
+          clipPath: f.zEnd === undefined ? undefined : `polygon(0 ${top - f.zHigh}px, 100% ${top - zEnd}px, 100% 100%, 0 100%)`,
           background: `linear-gradient(rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.3)), rgb(${r}, ${g}, ${b})`,
-          transform: `translate3d(${f.x * PX}px, ${f.y * PX}px, ${f.zHigh}px)${across ? '' : ' rotateZ(90deg)'} rotateX(-90deg)`,
+          transform: `translate3d(${f.x * PX}px, ${f.y * PX}px, ${top}px)${across ? '' : ' rotateZ(90deg)'} rotateX(-90deg)`,
         }}
       />
     );
@@ -3019,11 +3023,94 @@ export function Board(props: BoardProps) {
     );
   /*
    * What is drawn on the ground that must show on raised ground as well:
-   * lights, doors, the path, the area, the ruler, pings. Each raised top
+   * shapes, spell zones, lights, the area, the path, doors, the ruler,
+   * pings and spell effects. Each raised top
    * draws them again over itself (clipped to it), as the board under it is hidden.
    */
+  /** Shapes drawn on the map, and spell zones (clouds, growth, light) lying on the ground. */
+  const groundArt = () => (
+    <>
+      {props.shapes.map((sh) => (
+        <ShapeMark
+          key={sh.id}
+          shape={shapeDrag?.id === sh.id ? { ...sh, x: sh.x + shapeDrag.dx, y: sh.y + shapeDrag.dy } : sh}
+          selected={sh.id === props.selectedShape}
+          label={shapeDrag?.id === sh.id}
+        />
+      ))}
+      {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
+      {(props.board.zones ?? []).map((z) => {
+        const at = z.at ?? props.board.creatures[z.casterId]?.pos;
+        if (!at) return null;
+        if (z.kind === 'cloud')
+          return (
+            <GroundClip key={z.id} map={props.board.map} at={at} radiusFt={z.radiusFt}>
+              <CloudMark zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />
+            </GroundClip>
+          );
+        if (z.kind === 'growth')
+          return (
+            <GrowthMark
+              key={z.id}
+              map={props.board.map}
+              zone={z}
+              at={at}
+              growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)}
+            />
+          );
+        return <ZoneMark key={z.id} zone={z} at={at} />;
+      })}
+    </>
+  );
+  /** Spell effects as they play. */
+  const fxMarks = () =>
+    props.fx.map((f) =>
+      /* A cloud's billowing is drawn by its zone (CloudMark). */
+      f.kind === 'billow' ? null : f.kind === 'shot' ? (
+        <Shot key={f.id} fx={f} />
+      ) : f.kind === 'lightning' ? (
+        <Lightning key={f.id} fx={f} w={w} h={h} />
+      ) : f.kind === 'jet' ? (
+        <Jet key={f.id} fx={f} />
+      ) : f.kind === 'cone' ? (
+        <ConeBlast key={f.id} fx={f} />
+      ) : f.kind === 'whirl' ? (
+        <Whirl key={f.id} fx={f} />
+      ) : f.kind === 'prism' ? (
+        <PrismBeam key={f.id} fx={f} />
+      ) : f.kind === 'mist' ? (
+        <MistFx key={f.id} fx={f} />
+      ) : f.kind === 'drain' ? (
+        <DrainFx key={f.id} fx={f} />
+      ) : f.kind === 'brand' ? (
+        <BrandFx key={f.id} fx={f} />
+      ) : f.kind === 'mark' ? (
+        <MarkFx key={f.id} fx={f} />
+      ) : f.kind === 'sprout' ? (
+        <GroundClip key={f.id} map={props.board.map} at={f.at} radiusFt={f.radiusFt}>
+          <Sprout fx={f} />
+        </GroundClip>
+      ) : f.kind === 'hail' ? (
+        <Hail key={f.id} fx={f} />
+      ) : f.kind === 'tide' ? (
+        <Tide key={f.id} fx={f} />
+      ) : f.kind === 'fireball' ? (
+        <Fireball key={f.id} fx={f} w={w} h={h} />
+      ) : f.kind === 'clash' ? (
+        <Clash key={f.id} fx={f} />
+      ) : f.kind === 'strike' ? (
+        <StrikeFx key={f.id} fx={f} />
+      ) : f.kind === 'burst' ? (
+        <BurstFx key={f.id} fx={f} />
+      ) : f.kind === 'shimmer' ? (
+        <ShimmerFx key={f.id} fx={f} />
+      ) : (
+        <Floater key={f.id} fx={f} />
+      ),
+    );
   const topMarks = () => (
     <>
+      {groundArt()}
       {lightMarks()}
       {areaRects.map((r) => (
         <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
@@ -3045,6 +3132,7 @@ export function Board(props: BoardProps) {
         .map((m) => (
           <circle key={`${m.at}-${m.accountId}`} cx={c(m.pos.x)} cy={c(m.pos.y)} r={6} fill={m.color} />
         ))}
+      {fxMarks()}
     </>
   );
   /** A token's rings and base, lying on the ground where it stands (in the 3D view, at its height). */
@@ -3221,36 +3309,7 @@ export function Board(props: BoardProps) {
               </filter>
             </defs>
             {lightMarks()}
-            {props.shapes.map((sh) => (
-              <ShapeMark
-                key={sh.id}
-                shape={shapeDrag?.id === sh.id ? { ...sh, x: sh.x + shapeDrag.dx, y: sh.y + shapeDrag.dy } : sh}
-                selected={sh.id === props.selectedShape}
-                label={shapeDrag?.id === sh.id}
-              />
-            ))}
-            {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
-            {(props.board.zones ?? []).map((z) => {
-              const at = z.at ?? props.board.creatures[z.casterId]?.pos;
-              if (!at) return null;
-              if (z.kind === 'cloud')
-                return (
-                  <GroundClip key={z.id} map={props.board.map} at={at} radiusFt={z.radiusFt}>
-                    <CloudMark zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />
-                  </GroundClip>
-                );
-              if (z.kind === 'growth')
-                return (
-                  <GrowthMark
-                    key={z.id}
-                    map={props.board.map}
-                    zone={z}
-                    at={at}
-                    growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)}
-                  />
-                );
-              return <ZoneMark key={z.id} zone={z} at={at} />;
-            })}
+            {groundArt()}
             {/* The editor's wall, door or room as it is drawn: along the grid lines, corner to corner. */}
             {editLine &&
               (editLine.kind === 'room' ? (
@@ -3401,50 +3460,7 @@ export function Board(props: BoardProps) {
               </g>
             )}
             {swords && <Swords x={swords.x} y={swords.y} />}
-            {props.fx.map((f) =>
-              /* A cloud's billowing is drawn by its zone (CloudMark). */
-              f.kind === 'billow' ? null : f.kind === 'shot' ? (
-                <Shot key={f.id} fx={f} />
-              ) : f.kind === 'lightning' ? (
-                <Lightning key={f.id} fx={f} w={w} h={h} />
-              ) : f.kind === 'jet' ? (
-                <Jet key={f.id} fx={f} />
-              ) : f.kind === 'cone' ? (
-                <ConeBlast key={f.id} fx={f} />
-              ) : f.kind === 'whirl' ? (
-                <Whirl key={f.id} fx={f} />
-              ) : f.kind === 'prism' ? (
-                <PrismBeam key={f.id} fx={f} />
-              ) : f.kind === 'mist' ? (
-                <MistFx key={f.id} fx={f} />
-              ) : f.kind === 'drain' ? (
-                <DrainFx key={f.id} fx={f} />
-              ) : f.kind === 'brand' ? (
-                <BrandFx key={f.id} fx={f} />
-              ) : f.kind === 'mark' ? (
-                <MarkFx key={f.id} fx={f} />
-              ) : f.kind === 'sprout' ? (
-                <GroundClip key={f.id} map={props.board.map} at={f.at} radiusFt={f.radiusFt}>
-                  <Sprout fx={f} />
-                </GroundClip>
-              ) : f.kind === 'hail' ? (
-                <Hail key={f.id} fx={f} />
-              ) : f.kind === 'tide' ? (
-                <Tide key={f.id} fx={f} />
-              ) : f.kind === 'fireball' ? (
-                <Fireball key={f.id} fx={f} w={w} h={h} />
-              ) : f.kind === 'clash' ? (
-                <Clash key={f.id} fx={f} />
-              ) : f.kind === 'strike' ? (
-                <StrikeFx key={f.id} fx={f} />
-              ) : f.kind === 'burst' ? (
-                <BurstFx key={f.id} fx={f} />
-              ) : f.kind === 'shimmer' ? (
-                <ShimmerFx key={f.id} fx={f} />
-              ) : (
-                <Floater key={f.id} fx={f} />
-              ),
-            )}
+            {fxMarks()}
             {ruler && (
               <g pointerEvents="none">
                 <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />

@@ -46,6 +46,8 @@ export interface Face {
   side: 'n' | 's' | 'e' | 'w';
   zLow: number;
   zHigh: number;
+  /** A ramp's side: its top at the far end of the run (zHigh is at the start); none for a level side. */
+  zEnd?: number;
   /** The terrain it is the side of ('#', '+', 'o'), or '' for the side of higher ground. */
   code: string;
   /** What the viewer makes of the raised cell (as the fog's cells: 1 remembered, and so on); 2 with no fog. */
@@ -232,6 +234,43 @@ export function buildRaised(
         }
       }
   }
+  /*
+   * The sides of ramps: along each side of a ramp (not its ends), where the
+   * ground beside it is lower, a side sloping with it. Runs join along the
+   * way up, where the ground beside stays at one height.
+   */
+  ramps.forEach((r, k) => {
+    const sides = r.northSouth ? (['w', 'e'] as const) : (['n', 's'] as const);
+    for (const side of sides) {
+      const cells = r.cells.map((i) => ({ x: i % W, y: Math.floor(i / W) })).sort((a, b) => (r.northSouth ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+      let run: Face | null = null;
+      for (const { x, y } of cells) {
+        const nx = x + (side === 'e' ? 1 : side === 'w' ? -1 : 0);
+        const ny = y + (side === 's' ? 1 : side === 'n' ? -1 : 0);
+        const j = ny * W + nx;
+        if (nx >= 0 && ny >= 0 && nx < W && ny < H && rampOf[j] === k) {
+          run = null;
+          continue;
+        }
+        const lowZ = below(nx, ny);
+        const z0 = rampZ(r, x, y);
+        const z1 = r.northSouth ? rampZ(r, x, y + 1) : rampZ(r, x + 1, y);
+        if (Math.max(z0, z1) - lowZ < 0.5) {
+          run = null;
+          continue;
+        }
+        const line = r.northSouth ? (side === 'w' ? x : x + 1) : side === 'n' ? y : y + 1;
+        const at = r.northSouth ? y : x;
+        if (run && run.zLow === lowZ && (r.northSouth ? run.x === line && run.y + run.len === at : run.y === line && run.x + run.len === at)) {
+          run.len++;
+          run.zEnd = z1;
+        } else {
+          run = { x: r.northSouth ? line : x, y: r.northSouth ? y : line, len: 1, side, zLow: lowZ, zHigh: z0, zEnd: z1, code: '', tone: tone(y * W + x) };
+          faces.push(run);
+        }
+      }
+    }
+  });
   return { ground, top, rampOf, tops: [...byZ.values()].sort((a, b) => b.z - a.z), ramps, faces, maxZ };
 }
 
