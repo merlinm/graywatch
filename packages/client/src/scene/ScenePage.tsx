@@ -790,7 +790,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (pickedShape === id) setPickedShape(null);
     void submit({ type: 'shape.remove', id });
   };
-  const shapePicked = tool === 'shape' && pickedShape && shapes.some((x) => x.id === pickedShape) ? pickedShape : null;
+  const shapePicked = (tool === 'shape' || tool === 'inspect') && pickedShape && shapes.some((x) => x.id === pickedShape) ? pickedShape : null;
+  /* A shape drawn: back to selecting, with the new one picked, to move or delete. */
+  const addShape = async (sh: { kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number }) => {
+    const id = `sh${(scene.shapeSeq ?? 0) + 1}`;
+    if (!(await submit({ type: 'shape.add', ...sh, color: shapeColor }))) return;
+    setTool('inspect');
+    setPickedShape(id);
+  };
   keys.current.remove = shapePicked && canRemoveShape(shapePicked) ? () => removeShape(shapePicked) : picked ? () => removeToken(picked.id) : null;
   keys.current.copy = picked?.kind === 'monster' ? () => copyToken(picked.id) : null;
   keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
@@ -1510,7 +1517,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             shapeKind={shapeKind}
             shapeColor={shapeColor}
             selectedShape={shapePicked}
-            onShape={(sh) => void submit({ type: 'shape.add', ...sh, color: shapeColor })}
+            onShape={(sh) => void addShape(sh)}
             onPickShape={setPickedShape}
             onMoveShape={(id, x, y) => void submit({ type: 'shape.move', id, x, y })}
             canEditShape={canRemoveShape}
@@ -1623,6 +1630,22 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 Flat map
               </button>
               <span className="muted">{paintFt === 5 ? 'Drag over squares to paint them.' : 'Drag to paint, a foot at a time.'}</span>
+            </div>
+          )}
+
+          {/* A shape picked while selecting: drag it to move it, or delete it. */}
+          {tool === 'inspect' && shapePicked && (
+            <div className="height-palette shape-palette" role="group" aria-label="Picked shape">
+              <span>Shape, {shapeSize(shapes.find((x) => x.id === shapePicked)!)}</span>
+              {canRemoveShape(shapePicked) && (
+                <button className="link" title="Delete (Del)" onClick={() => removeShape(shapePicked)}>
+                  Delete it
+                </button>
+              )}
+              <span className="muted">{canRemoveShape(shapePicked) ? 'Drag it to move it.' : 'Only whoever drew it, or the GM, can move it.'}</span>
+              <button className="link" onClick={() => setPickedShape(null)}>
+                Done
+              </button>
             </div>
           )}
 

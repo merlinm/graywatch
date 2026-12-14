@@ -884,6 +884,13 @@ Settled with the project owner (2026-12-11); colours come later.
   They follow the terrain colours' opacity (Overlay's slider; a map's
   picture often draws them already), but show in full while the GM paints
   heights. The built-in maps put most of their ground at middle.
+- **Shapes** (`shape.add`, `shape.move`, `shape.remove`): boxes and
+  circles anyone at the table draws on the map, for the eye only. The
+  shape tool draws one, then goes back to selecting with the new shape
+  picked. While selecting, a click on bare map picks the shape there
+  (shapes are the last thing a click finds: a token or an object comes
+  first); the picked one drags to move and Del deletes it, for whoever
+  drew it or the GM.
 - **Hidden means hidden.** Players get no sight of a hidden token, its
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).

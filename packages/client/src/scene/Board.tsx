@@ -163,7 +163,7 @@ export interface BoardProps {
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
   shapeColor: string;
-  /** The shape picked with the shape tool, outlined. */
+  /** The shape picked (with the shape tool, or by a click in inspect), outlined. */
   selectedShape: string | null;
   /** The shape tool drew one. */
   onShape?(s: { kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number }): void;
@@ -171,7 +171,7 @@ export interface BoardProps {
   onMoveShape?(id: string, x: number, y: number): void;
   /** May the viewer move (and remove) this shape? */
   canEditShape?(id: string): boolean;
-  /** The shape tool clicked without drawing: the shape there, or none. */
+  /** A click picked a shape (the shape tool clicking without drawing, or inspect clicking where no token or object is), or none. */
   onPickShape?(id: string | null): void;
   /** The map editor's tool, its grid (whole 5 ft squares or single feet), and what it did. */
   editKind?: EditKind;
@@ -986,6 +986,15 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'object', id: obj.id, x: e.clientX, y: e.clientY, dragging: false };
       return;
     }
+    /* Pressing on the picked shape, where no token or object is, drags it (shapes are the last thing a click finds). */
+    if (!id && !props.aiming && props.tool === 'inspect' && props.selectedShape && props.onMoveShape) {
+      const p = at(e);
+      const picked = props.shapes.find((x) => x.id === props.selectedShape);
+      if (picked && shapeAt([picked], p) && (props.canEditShape?.(picked.id) ?? true)) {
+        gesture.current = { kind: 'shapeMove', id: picked.id, x: p.x, y: p.y, dragging: false };
+        return;
+      }
+    }
     gesture.current = { kind: 'press', id, x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null, from: feet(e), shift: e.shiftKey };
   };
   /* The nearest placed object within 2 ft of a point. */
@@ -1148,9 +1157,12 @@ export function Board(props: BoardProps) {
       else if (props.groupable?.(g.id) ?? true) props.onGroup([...group, g.id]);
     } else if (g.id) {
       if (group.length) props.onGroup?.([]);
+      if (props.tool === 'inspect' && props.selectedShape) props.onPickShape?.(null);
       props.onToken(g.id);
     } else {
       if (group.length) props.onGroup?.([]);
+      /* A click on bare map picks the shape there, if any (the newest on top); elsewhere, none. */
+      if (props.tool === 'inspect' && !props.aiming) props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
       props.onPoint(feet(e));
     }
   };
