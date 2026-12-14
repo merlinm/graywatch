@@ -62,9 +62,14 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
   if (charmedBy(a).includes(t.id)) throw new RuleError('charmed', `${a.name} is charmed by ${t.name} and cannot attack them`);
   /* A spell attack is built by the caller; weapon and natural attacks come from the creature. */
-  const attack = typeof attackId === 'string' ? a.attacks.find((x) => x.id === attackId) : attackId;
-  if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${String(attackId)}"`);
+  const own = typeof attackId === 'string' ? a.attacks.find((x) => x.id === attackId) : attackId;
+  if (!own) throw new RuleError('unknown_attack', `${a.name} has no attack "${String(attackId)}"`);
 
+  /* Magic Weapon: its weapon attacks (not spells) hit more surely and harder. */
+  const attack =
+    typeof attackId === 'string' && a.weaponBonus
+      ? { ...own, toHit: own.toHit + a.weaponBonus, damage: own.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + a.weaponBonus! } : d)) }
+      : own;
   const dist = distanceFt(a, t);
   const near = withinFt(a, t, 5);
   const adv: string[] = [];
@@ -94,6 +99,8 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(a, 'invisible') && !a.outlined && !a.glowing) adv.push('attacker unseen');
 
   if (has(t, 'blinded')) adv.push('target blinded');
+  /* Blur (blindsight and truesight, which see through it, are not kept). */
+  if (t.blurred) dis.push('target blurred');
   if (has(t, 'restrained')) adv.push('target restrained');
   if (has(t, 'stunned')) adv.push('target stunned');
   if (has(t, 'paralyzed')) adv.push('target paralyzed');

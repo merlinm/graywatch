@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(84);
+    expect(SPELLS).toHaveLength(96);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1268,6 +1268,122 @@ describe('Shield of Faith, Heroism, Guiding Bolt', () => {
     t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
     t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortbow' }, [2, 3], player('ana'));
     expect(t.c('g').guided).toBe(false);
+    replays(t);
+  });
+});
+
+describe('Longstrider, Barkskin, Darkvision, Invisibility, Stoneskin', () => {
+  const CASTER: Spellcasting = {
+    ...WIZARD,
+    spells: ['longstrider', 'barkskin', 'darkvision', 'invisibility', 'stoneskin'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 3, 0, 0, 0, 0, 0],
+  };
+
+  it('speed, an AC floor, darkvision and resistance while they last', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    const { speedFt, ac } = t.c('ana');
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'longstrider', targets: ['ana'] }, [], wiz);
+    expect(t.c('ana').speedFt).toBe(speedFt + 10);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'barkskin', targets: ['ana'] }, [], wiz);
+    expect(t.c('ana').ac).toBe(Math.max(ac, 16));
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'darkvision', targets: ['ana'] }, [], wiz);
+    expect(t.c('ana').darkvisionFt).toBe(60);
+    /* Stoneskin needs concentration too: Barkskin ends. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'stoneskin', targets: ['ana'] }, [], wiz);
+    expect(t.c('ana').resist).toEqual(expect.arrayContaining(['bludgeoning', 'piercing', 'slashing']));
+    expect(t.c('ana').ac).toBe(ac);
+    replays(t);
+  });
+
+  it('Invisibility: two creatures with a 3rd-level slot; it ends when the holder attacks', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'invisibility', slot: 3, targets: ['ana', 'wiz'] }, [], wiz);
+    expect(t.c('ana').conditions).toContain('invisible');
+    expect(t.c('wiz').conditions).toContain('invisible');
+    expect(attackContext(t.board, 'ana', 'g', 'shortbow').advantage).toContain('attacker unseen');
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortbow' }, [2, 3], player('ana'));
+    expect(t.c('ana').conditions).not.toContain('invisible');
+    expect(t.c('wiz').conditions).toContain('invisible');
+    replays(t);
+  });
+
+  it('Invisibility ends when its holder casts a spell, and a fresh casting stays', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'invisibility', targets: ['wiz'] }, [], wiz);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'invisibility', targets: ['wiz'] }, [], wiz);
+    expect(t.c('wiz').conditions).toContain('invisible');
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'darkvision', targets: ['ana'] }, [], wiz);
+    expect(t.c('wiz').conditions).not.toContain('invisible');
+    replays(t);
+  });
+});
+
+describe('Divine Favor, Magic Weapon, Blur, False Life, Heal and more', () => {
+  const CASTER: Spellcasting = {
+    ...CLERIC,
+    spells: ['divine-favor', 'magic-weapon', 'blur', 'false-life', 'heal', 'greater-invisibility', 'protection-from-poison'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 3, 2, 1, 0, 0, 0],
+  };
+
+  it('Divine Favor adds 1d4 radiant to weapon hits; Magic Weapon adds to the attack and damage rolls', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 60), 2, 2);
+    const toHit = attackContext(t.board, 'ana', 'g', 'shortbow').attack.toHit;
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'magic-weapon', slot: 4, targets: ['ana'] }, [], cleric);
+    expect(attackContext(t.board, 'ana', 'g', 'shortbow').attack.toHit).toBe(toHit + 2);
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'divine-favor' }, [], cleric);
+    expect(t.c('cleric').effects.some((fx) => fx.mods.hitDice?.type === 'radiant')).toBe(true);
+    const r = t.do({ type: 'attack', attackerId: 'cleric', targetId: 'g', attackId: t.c('cleric').attacks[0]!.id }, [19, 3, 2], cleric);
+    expect(ev(r, 'damage.dealt').parts.some((p: { type: string; dice: string }) => p.type === 'radiant' && p.dice === '1d4')).toBe(true);
+    replays(t);
+  });
+
+  it('Blur: attacks against the caster have disadvantage', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'blur' }, [], cleric);
+    expect(attackContext(t.board, 'g', 'cleric', t.c('g').attacks[0]!.id).disadvantage).toContain('target blurred');
+    replays(t);
+  });
+
+  it('False Life: 1d4 + 4 temporary hit points, 5 more per slot above 1st', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'false-life', slot: 2 }, [3], cleric);
+    expect(t.c('cleric').tempHp).toBe(12);
+    replays(t);
+  });
+
+  it('Heal: 70 hit points and the end of blindness; Greater Invisibility outlasts an attack; Protection from Poison', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 100), 5, 1);
+    t.do({ type: 'gm.set', targetId: 'g', set: { hp: 10 } }, [], GM);
+    t.do({ type: 'effect.add', creatureId: 'g', conditions: ['blinded'] }, [], GM);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'heal', targets: ['g'] }, [], cleric);
+    expect(t.c('g').hp).toBe(80);
+    expect(t.c('g').conditions).not.toContain('blinded');
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'greater-invisibility', targets: ['ana'] }, [], cleric);
+    t.start([5, 15, 1]);
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortbow' }, [2, 3], player('ana'));
+    expect(t.c('ana').conditions).toContain('invisible');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'protection-from-poison', targets: ['ana'] }, [], cleric);
+    expect(t.c('ana').resist).toContain('poison');
     replays(t);
   });
 });

@@ -80,6 +80,14 @@ function modsText(m: EffectMods): string[] {
   if (m.slowed) out.push('−2 to attacks and Dexterity saves; no reactions');
   if (m.weakened) out.push('Strength weapon attacks deal half damage');
   if (m.lethargic) out.push("can't move or act until after its next turn");
+  if (m.speedBonus) out.push(`speed +${m.speedBonus} ft`);
+  if (m.acMin) out.push(`AC at least ${m.acMin}`);
+  if (m.darkvisionFt) out.push(`darkvision ${m.darkvisionFt} ft`);
+  if (m.resist?.length) out.push(`resists ${m.resist.join(', ')} damage`);
+  if (m.untilActs) out.push('ends if it attacks or casts a spell');
+  if (m.blurred) out.push('attacks against it have disadvantage');
+  if (m.hitDice) out.push(`weapon hits +${m.hitDice.dice} ${m.hitDice.type}`);
+  if (m.weaponBonus) out.push(`+${m.weaponBonus} to weapon attack and damage rolls`);
   return out;
 }
 
@@ -104,7 +112,7 @@ function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   if (m.outlined || m.glowing) return 'outlined';
   if (m.weakened) return 'weakened';
   if (m.slowed) return 'bane';
-  if (m.acBase || m.acBonus) return 'ward';
+  if (m.acBase || m.acBonus || m.acMin || m.resist?.length) return 'ward';
   return bad ? 'bane' : 'boon';
 }
 

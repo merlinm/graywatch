@@ -398,6 +398,22 @@ export interface EffectMods {
   hasted?: boolean;
   /** Cannot move or take actions (Haste wearing off). */
   lethargic?: boolean;
+  /** Feet added to its walking speed (Longstrider: 10). */
+  speedBonus?: number;
+  /** Its AC is never below this, whatever it wears (Barkskin: 16). */
+  acMin?: number;
+  /** Sees in the dark this far (the Darkvision spell: 60). */
+  darkvisionFt?: number;
+  /** Damage types it takes half of (Stoneskin: bludgeoning, piercing, slashing). */
+  resist?: DamageType[];
+  /** The effect ends once its holder attacks or casts a spell (Invisibility). */
+  untilActs?: boolean;
+  /** Blurred (Blur): attacks against it have disadvantage. */
+  blurred?: boolean;
+  /** Its weapon hits deal these dice more, of this type (Divine Favor: 1d4 radiant). */
+  hitDice?: { dice: string; type: DamageType };
+  /** Added to its weapon attack and damage rolls (Magic Weapon: +1, more from higher slots). */
+  weaponBonus?: number;
 }
 
 export interface Concentration {
@@ -827,6 +843,10 @@ export interface Creature extends CreatureStats, Vitals {
   weakened: boolean;
   hasted: boolean;
   lethargic: boolean;
+  /** Blur: attacks against it have disadvantage. */
+  blurred?: boolean;
+  /** Magic Weapon: added to its weapon attack and damage rolls. */
+  weaponBonus?: number;
 }
 
 /** A map and the creatures on it: everything grid and rules functions need. */

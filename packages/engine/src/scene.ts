@@ -573,7 +573,13 @@ export function creatureOf(w: World, id: string): Creature | null {
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
   if (base && !body.armored) ac = Math.max(ac, base + Math.floor((body.abilities.dex - 10) / 2) + (body.shielded ? 2 : 0));
   ac += mods.reduce((n, m) => n + (m.acBonus ?? 0), 0);
-  let speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), body.speedFt);
+  /* Barkskin: a floor, whatever else it wears. */
+  ac = Math.max(ac, ...mods.map((m) => m.acMin ?? 0));
+  /* Longstrider adds first, so Haste doubles it too. */
+  const walk = body.speedFt + mods.reduce((n, m) => n + (m.speedBonus ?? 0), 0);
+  let speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), walk);
+  const darkvisionFt = Math.max(body.darkvisionFt ?? 0, ...mods.map((m) => m.darkvisionFt ?? 0));
+  const resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
   if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt))) speedFt = Math.floor(speedFt / 2);
   const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
@@ -584,6 +590,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...body,
     ac,
     speedFt,
+    resist,
+    ...(darkvisionFt ? { darkvisionFt } : {}),
     ...(traits ? { traits } : {}),
     outlined: has('outlined'),
     glowing: has('glowing'),
@@ -604,6 +612,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     weakened: has('weakened'),
     hasted: has('hasted'),
     lethargic: has('lethargic'),
+    ...(mods.some((m) => m.blurred) ? { blurred: true } : {}),
+    ...(mods.some((m) => m.weaponBonus) ? { weaponBonus: Math.max(...mods.map((m) => m.weaponBonus ?? 0)) } : {}),
     id,
     kind: t.kind,
     side: t.side,

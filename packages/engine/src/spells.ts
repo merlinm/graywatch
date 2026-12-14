@@ -29,6 +29,8 @@ export interface EffectSpec {
   maxHpPerSlot?: number;
   /** Added to mods.smite for each slot level above the spell's (Branding Smite: 1d6). */
   smitePerSlot?: string;
+  /** mods.weaponBonus from a slot of at least this level: [slot, bonus] pairs (Magic Weapon: 4th → +2, 6th → +3). */
+  weaponBonusAt?: [number, number][];
   /** The target repeats the spell's save at the end of each of its turns. */
   repeatSave?: boolean;
   endsOnDamage?: boolean;
@@ -57,7 +59,23 @@ export type SpellStep =
   | { op: 'save'; ability: Ability; half: boolean; damage?: DamageSpec[]; effect?: EffectSpec; pushFt?: number }
   /** Damage that always hits (one roll per target entry: Magic Missile's darts). */
   | { op: 'damage'; damage: DamageSpec[] }
-  | { op: 'heal'; dice: string; addMod: boolean; perSlot?: string; notTypes?: string[] }
+  /**
+   * Hit points back: rolled `dice` (plus the spellcasting modifier with
+   * `addMod`), or a flat `amount` with `amountPerSlot` more per slot level
+   * above the spell's (Heal). `cures` ends those conditions too.
+   */
+  | {
+      op: 'heal';
+      dice?: string;
+      addMod: boolean;
+      perSlot?: string;
+      notTypes?: string[];
+      amount?: number;
+      amountPerSlot?: number;
+      cures?: Condition[];
+    }
+  /** Temporary hit points for the caster: `dice` + `bonus`, `bonusPerSlot` more per slot level above (False Life). */
+  | { op: 'tempHp'; dice: string; bonus: number; bonusPerSlot?: number }
   /** A lasting effect on every target, no save (Bless). */
   | ({ op: 'apply' } & EffectSpec)
   /**
@@ -244,7 +262,7 @@ export const spellEntry = (id: string): SpellEntry | undefined => SPELL_LIST.fin
 export const actionUseKey = (id: string) => `action:${id}`;
 
 /** A spell does harm (attack, damage, save, sleep): only cast in combat, at creatures, like an attack. */
-export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply');
+export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply' && st.op !== 'tempHp');
 
 /**
  * The slot a spell is cast with unless the caster says otherwise: its own

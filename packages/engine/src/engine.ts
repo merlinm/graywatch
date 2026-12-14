@@ -701,6 +701,8 @@ function resolveAttack(
   });
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
+  /* Invisibility ends with the attack (a spell's attacks end it once the spell is cast). */
+  if (!spellId) for (const fx of attacker.effects) if (fx.mods.untilActs) loseEffect(c, attackerId, fx.id, `${attacker.name} attacked`);
   if (outcome === 'miss') return outcome;
   const crit = outcome === 'crit';
   const own = ctx.attack.damage[0]?.type;
@@ -716,6 +718,12 @@ function resolveAttack(
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
     /* Enlarged: 1d4 more on a weapon hit. */
     ...(!spellId && attacker.resize === 'enlarge' ? [{ dice: '1d4', bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
+    /* Divine Favor: more on each weapon hit. */
+    ...(spellId ? [] : attacker.effects.filter((fx) => fx.mods.hitDice && (fx.endsAt === null || fx.endsAt > c.w.scene.clock))).map((fx) => ({
+      dice: fx.mods.hitDice!.dice,
+      bonus: 0,
+      type: fx.mods.hitDice!.type,
+    })),
   ];
   /* Reduced: 1d4 less on a weapon hit, taken off the weapon's own damage (it still deals at least 1). */
   if (!spellId && attacker.resize === 'reduce' && parts[0]) {
@@ -1611,6 +1619,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
   /* One concentration spell at a time: casting another ends the first. */
   if (sp.concentration && caster.concentratingOn) endConcentration(c, caster.id, `${caster.name} cast ${sp.name}`);
 
+  /* Invisibility ends once the spell is cast: the ones it had as it began (a fresh one it casts stays). */
+  const vanishing = (vitalsOf(c, caster.id)?.effects ?? []).filter((fx) => fx.mods.untilActs).map((fx) => fx.id);
   const unique = [...new Set(plan.targets)];
   for (const st of sp.steps) {
     switch (st.op) {
@@ -1689,20 +1699,35 @@ function castSpell(c: Ctx, plan: CastPlan) {
         for (const id of unique) {
           const x = view(c, id);
           if (st.notTypes?.includes(x.creatureType)) continue;
-          const dice = scaleDice(st.dice, 1, st.perSlot, slot - sp.level);
-          const r = rollDice(dice, c.rng);
           /* Disciple of Life: healing spells of 1st level or higher add a flat amount plus the slot's level. */
           const bonus =
             (st.addMod ? abilityMod(caster.abilities[sc.ability]) : 0) + (slot > 0 && caster.traits?.healBonus ? caster.traits.healBonus + slot : 0);
-          heal(c, x, Math.max(0, r.total + bonus), { dice, rolls: keptRolls(r), bonus });
+          if (st.amount !== undefined) heal(c, x, st.amount + (st.amountPerSlot ?? 0) * Math.max(0, slot - sp.level) + bonus);
+          else {
+            const dice = scaleDice(st.dice ?? '1d1', 1, st.perSlot, slot - sp.level);
+            const r = rollDice(dice, c.rng);
+            heal(c, x, Math.max(0, r.total + bonus), { dice, rolls: keptRolls(r), bonus });
+          }
+          for (const k of st.cures ?? []) if (view(c, id).conditions.includes(k)) live(c, id, { type: 'condition.removed', targetId: id, condition: k });
         }
         break;
+      case 'tempHp': {
+        /* Temporary hit points do not add up: the caster keeps the larger. */
+        const r = rollDice(st.dice, c.rng);
+        const n = r.total + st.bonus + (st.bonusPerSlot ?? 0) * Math.max(0, slot - sp.level);
+        const x = view(c, caster.id);
+        if (n > x.tempHp) live(c, caster.id, { type: 'tempHp.gained', targetId: caster.id, before: x.tempHp, after: n, source: sp.name });
+        break;
+      }
       case 'apply': {
-        const { op: _op, maxHpPerSlot, smitePerSlot, ...spec } = st;
+        const { op: _op, maxHpPerSlot, smitePerSlot, weaponBonusAt, ...spec } = st;
         const up = Math.max(0, slot - sp.level);
         /* Aid: more hit points at a higher slot; Branding Smite: more dice. */
         if (spec.mods?.maxHp) spec.mods = { ...spec.mods, maxHp: spec.mods.maxHp + (maxHpPerSlot ?? 0) * up };
         if (spec.mods?.smite) spec.mods = { ...spec.mods, smite: scaleDice(spec.mods.smite, 1, smitePerSlot, up) };
+        /* Magic Weapon: a stronger weapon from a high enough slot. */
+        const tier = (weaponBonusAt ?? []).filter(([at]) => slot >= at).pop();
+        if (spec.mods?.weaponBonus && tier) spec.mods = { ...spec.mods, weaponBonus: tier[1] };
         /* Heroism: as many temporary hit points a turn as the caster's spellcasting modifier (at least 1). */
         if (spec.mods?.heroism) spec.mods = { ...spec.mods, heroism: Math.max(1, abilityMod(caster.abilities[sc.ability])) };
         const fx = makeEffect(c, sp, caster, spec, null);
@@ -1878,6 +1903,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
       }
     }
   }
+  for (const id of vanishing) loseEffect(c, caster.id, id, `${caster.name} cast ${sp.name}`);
 }
 
 /* ---------------- movement and reactions ---------------- */

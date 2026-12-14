@@ -523,7 +523,9 @@
     "rangeFt": "self",
     "concentration": true,
     "durationRounds": 10,
-    "summary": "Your weapon attacks deal an extra 1d4 radiant on a hit while the spell lasts. Bonus action; the GM applies it.",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply", "mods": { "hitDice": { "dice": "1d4", "type": "radiant" } } }],
+    "summary": "Your weapon attacks deal an extra 1d4 radiant on a hit while the spell lasts (concentration, 1 minute). Bonus action.",
     "classes": ["paladin"]
   },
   {
@@ -573,7 +575,9 @@
     "rangeFt": "self",
     "concentration": false,
     "durationRounds": 600,
-    "summary": "You gain 1d4 + 4 temporary hit points (5 more per slot level). Set them with the hit point window.",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "tempHp", "dice": "1d4", "bonus": 4, "bonusPerSlot": 5 }],
+    "summary": "You gain 1d4 + 4 temporary hit points for an hour, 5 more per slot level above 1st.",
     "classes": ["sorcerer", "wizard"]
   },
   {
@@ -801,6 +805,8 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": 600,
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "apply", "mods": { "speedBonus": 10 } }],
     "summary": "A creature's speed rises by 10 ft. One more creature per slot level.",
     "classes": ["bard", "druid", "ranger", "wizard"]
   },
@@ -1064,6 +1070,8 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 600,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "acMin": 16 } }],
     "summary": "A willing creature's skin turns bark-hard: its AC is at least 16, whatever armor it wears.",
     "classes": ["druid", "ranger"]
   },
@@ -1090,7 +1098,9 @@
     "rangeFt": "self",
     "concentration": true,
     "durationRounds": 10,
-    "summary": "Attackers have disadvantage against you unless they don't rely on sight.",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply", "mods": { "blurred": true } }],
+    "summary": "Your body blurs: attackers have disadvantage against you (concentration, 1 minute). Creatures that see by other means than sight are not fooled; the GM rules on those.",
     "classes": ["sorcerer", "wizard"]
   },
   {
@@ -1153,6 +1163,8 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": 4800,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "darkvisionFt": 60 } }],
     "summary": "A willing creature gains darkvision out to 60 ft.",
     "classes": ["druid", "ranger", "sorcerer", "wizard"]
   },
@@ -1329,6 +1341,8 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 600,
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "apply", "conditions": ["invisible"], "mods": { "untilActs": true } }],
     "summary": "A creature becomes invisible until it attacks or casts a spell. One more creature per slot level.",
     "classes": ["bard", "sorcerer", "warlock", "wizard"]
   },
@@ -1417,7 +1431,18 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 600,
-    "summary": "A nonmagical weapon becomes +1 to attack and damage (+2 with a 4th-level slot, +3 with 6th).",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [
+      {
+        "op": "apply",
+        "mods": { "weaponBonus": 1 },
+        "weaponBonusAt": [
+          [4, 2],
+          [6, 3]
+        ]
+      }
+    ],
+    "summary": "The weapon a creature holds becomes magical: +1 to its weapon attack and damage rolls (+2 with a 4th-level slot, +3 with 6th). Bonus action, concentration.",
     "classes": ["paladin", "wizard"]
   },
   {
@@ -1507,7 +1532,9 @@
     "rangeFt": "touch",
     "concentration": false,
     "durationRounds": 600,
-    "summary": "Neutralize one poison on a creature; it has advantage on saves against poison and resistance to poison damage.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "resist": ["poison"] } }],
+    "summary": "A creature resists poison damage for an hour. Neutralizing a poison and its advantage on saves against poison are played with the GM.",
     "classes": ["cleric", "druid", "paladin", "ranger"]
   },
   {
@@ -2505,6 +2532,8 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "conditions": ["invisible"] }],
     "summary": "A creature is invisible even while it attacks and casts spells.",
     "classes": ["bard", "sorcerer", "wizard"]
   },
@@ -2651,7 +2680,9 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 600,
-    "summary": "A willing creature resists nonmagical bludgeoning, piercing and slashing damage.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "resist": ["bludgeoning", "piercing", "slashing"] } }],
+    "summary": "A willing creature resists bludgeoning, piercing and slashing damage (magic weapons are not told apart). Costs diamond dust worth 100 gp.",
     "classes": ["druid", "ranger", "sorcerer", "wizard"]
   },
   {
@@ -3361,7 +3392,9 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": null,
-    "summary": "A creature regains 70 hit points and is cured of blindness, deafness and disease. 10 more per slot level. Use the hit point window.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "heal", "addMod": false, "amount": 70, "amountPerSlot": 10, "cures": ["blinded", "deafened"] }],
+    "summary": "A creature regains 70 hit points and is cured of blindness and deafness (and disease, which the GM tracks). 10 more per slot level.",
     "classes": ["cleric", "druid"]
   },
   {
