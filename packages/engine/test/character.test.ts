@@ -253,6 +253,29 @@ describe('deriveSheet', () => {
     );
   });
 
+  it('turns a proficiency granted outright twice into a pick of another', () => {
+    /* A druid hedge healer: the class and the background both give the herbalism kit. */
+    const b = dwarfFighter();
+    b.classId = 'srd51:class:druid';
+    b.background = 'graywatch:background:hedge-healer';
+    for (const k of Object.keys(b.choices)) if (k.startsWith('class/') || k.startsWith('background/')) delete b.choices[k];
+    const path = 'background/same-tool-herbalism-kit';
+    let r = deriveSheet(b);
+    expect(r.errors.map((e) => e.message).join('; ')).not.toMatch(/Herbalism kit/);
+    expect(r.pending.find((p) => p.id === path)).toMatchObject({
+      kind: 'tool',
+      count: 1,
+      label: expect.stringMatching(/in place of Herbalism kit .*your class/),
+    });
+    b.choices[path] = ['herbalism-kit'];
+    expect(deriveSheet(b).errors).toEqual(expect.arrayContaining([expect.objectContaining({ path, option: 'herbalism-kit' })]));
+    b.choices[path] = ['cartographers-tools'];
+    r = deriveSheet(b);
+    expect(r.pending.some((p) => p.id === path)).toBe(false);
+    expect(r.errors.filter((e) => e.path === path)).toEqual([]);
+    expect(r.sheet.tools).toEqual(expect.arrayContaining(['herbalism-kit', 'cartographers-tools']));
+  });
+
   it('enforces point buy budget, standard array and rolled assignment', () => {
     const b = dwarfFighter();
     b.abilities = { method: 'point-buy', base: { str: 15, dex: 15, con: 15, int: 10, wis: 8, cha: 8 } };

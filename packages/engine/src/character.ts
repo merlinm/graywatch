@@ -1153,6 +1153,35 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   for (const d of deferred) resolveChoice(d.def, d.path);
 
+  /*
+   * The same proficiency granted outright twice (a druid's herbalism kit and a
+   * hedge healer's): the later grant becomes a pick of any other of that kind.
+   * The pick sits with the later grant, so changing it clears the pick.
+   */
+  for (const [kind, map] of [
+    ['skill', acc.skills],
+    ['language', acc.languages],
+    ['tool', acc.tools],
+  ] as const)
+    for (const [id, sources] of [...map]) {
+      if (sources.length < 2 || sources.some((x) => x.includes('/'))) continue;
+      map.set(id, sources.slice(0, 1));
+      const later = sources[sources.length - 1]!;
+      const level = /^class level (\d+)$/.exec(later)?.[1];
+      const prefix = level ? levelChoicePrefix(Number(level)) : ['race', 'subrace', 'class', 'background'].includes(later) ? `${later}/` : 'swap/';
+      const others = sources.slice(0, -1).map(sourceWords);
+      resolveChoice(
+        {
+          id: `same-${kind}`,
+          label: `A ${kind} in place of ${label(id)} (you have it already from ${others.join(' and ')})`,
+          kind,
+          count: sources.length - 1,
+          from: 'any',
+        },
+        `${prefix}same-${kind}-${id}`,
+      );
+    }
+
   /* Duplicate proficiencies from two sources: the player should pick something else. */
   for (const [kind, map] of [
     ['skill', acc.skills],
