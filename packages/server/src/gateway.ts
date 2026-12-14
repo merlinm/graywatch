@@ -46,6 +46,7 @@ import {
   deleteScene,
   removeMember,
   renameAccount,
+  setDiceRolls,
   loadMap,
   loadScene,
   openSession,
@@ -508,6 +509,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const name = accountName((await readJson(req)).displayName);
       if (!(await renameAccount(pool, accountId, name))) throw new HttpError(409, 'taken', `“${name}” is taken: try another`);
       return send(res, 200, { displayName: name });
+    }
+    /* Which dice the account sees roll on the map. */
+    if (route === 'PUT /account/dice') {
+      const v = (await readJson(req)).diceRolls;
+      if (v !== 'none' && v !== 'mine' && v !== 'all') throw new HttpError(400, 'invalid', 'diceRolls is none, mine or all');
+      await setDiceRolls(pool, accountId, v);
+      return send(res, 200, { diceRolls: v });
     }
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
     /* The built-in campaigns a GM can add to a campaign: what each is, without its lore. */

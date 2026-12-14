@@ -8722,6 +8722,28 @@ a.who:hover {
   max-width: 20rem;
   font-weight: normal;
 }
+.account-page .card + .card {
+  margin-top: 1rem;
+}
+.dice-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.dice-choice {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.dice-choice.on {
+  border-color: var(--gilt);
+  background: var(--parch-hi);
+}
 
 /* ================================================================== */
 /* The campaign page: fitted to the screen in two columns. On the left */
@@ -10261,4 +10283,189 @@ button.lore-leaf.picture:hover:not(:disabled) {
   margin-top: 4px;
   background: #a3271f;
   transition: width 0.25s linear;
+}
+
+/* Dice rolling over the map (DiceTray): the server's dice, landing on what they rolled. */
+.dice-tray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 30;
+}
+.dice-throw {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 14px 10px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(60, 90, 67, 0.95), rgba(29, 44, 33, 0.95));
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 2px #3b2a1a,
+    inset 0 0 0 3px #6a4f33;
+  color: #f4e7cf;
+  font-family: var(--serif);
+  animation:
+    dt-in 180ms ease-out both,
+    dt-out 450ms ease-in var(--life) forwards;
+}
+@keyframes dt-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes dt-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.dt-label {
+  font-size: 13px;
+  color: #d9c7a5;
+  text-shadow: 0 1px 2px #000;
+}
+.dt-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.dt-dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 420px;
+}
+.dt-more {
+  align-self: center;
+  font:
+    600 13px ui-monospace,
+    Menlo,
+    monospace;
+  color: #d9c7a5;
+}
+.dt-result {
+  margin-left: auto;
+  font:
+    700 18px ui-monospace,
+    Menlo,
+    monospace;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+  animation: dt-result 250ms ease-out var(--land) both;
+}
+.dice-throw.good .dt-result {
+  color: #a6e38f;
+}
+.dice-throw.bad .dt-result {
+  color: #ff9d8a;
+}
+@keyframes dt-result {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+.die {
+  --size: 34px;
+  --half: 17px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  perspective: 300px;
+  transition: opacity 0.3s;
+}
+.die.dropped {
+  opacity: 0.38;
+}
+.die-fly {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.d6-cube {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.d6-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 5px;
+  border-radius: 7px;
+  backface-visibility: hidden;
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #eadbc0 70%, #d2bd98);
+  box-shadow:
+    inset 0 0 0 1px #b79f78,
+    inset 0 -2px 5px rgba(0, 0, 0, 0.15);
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+}
+.d6-face i {
+  width: 6px;
+  height: 6px;
+  margin: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #5a1a12, #2a0806);
+  visibility: hidden;
+}
+.d6-face i.on {
+  visibility: visible;
+}
+.d6-face.one i.on {
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle at 40% 35%, #c2362a, #6e120c);
+}
+.poly {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+}
+.poly-body {
+  fill: #efe2c8;
+  stroke: #9c845e;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.poly-facet {
+  fill: none;
+  stroke: #b9a27c;
+  stroke-width: 0.8;
+}
+.poly text {
+  font:
+    700 13px ui-monospace,
+    Menlo,
+    monospace;
+  fill: #4a1410;
+  text-anchor: middle;
+}
+.poly text.two {
+  font-size: 11px;
+}
+.die.d4 .poly text {
+  font-size: 11px;
+}
+.die.nat20 .poly-body {
+  fill: #ffe3a0;
+  stroke: #e8b66a;
+}
+.die.nat20 .poly {
+  filter: drop-shadow(0 0 6px #ffcf6a);
+}
+.die.nat1 .poly-body {
+  fill: #f0b8ad;
+  stroke: #a33a2c;
 }

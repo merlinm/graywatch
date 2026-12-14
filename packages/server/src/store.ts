@@ -167,6 +167,12 @@ export async function renameAccount(db: Db, accountId: number, name: string): Pr
   return (await db.query<{ ok: boolean }>('SELECT gw.account_rename($1, $2) AS ok', [accountId, name])).rows[0]!.ok;
 }
 
+/* Which dice the account sees roll on the map: none, its own, or everyone's. */
+export type DiceRolls = 'none' | 'mine' | 'all';
+export async function setDiceRolls(db: Db, accountId: number, diceRolls: DiceRolls): Promise<void> {
+  await db.query('SELECT gw.account_set_dice_rolls($1, $2)', [accountId, diceRolls]);
+}
+
 export async function openSession(db: Db, accountId: number, tokenHash: Buffer | null = null): Promise<number> {
   return (await db.query<{ s: number }>('SELECT gw.session_open($1, $2) AS s', [accountId, tokenHash])).rows[0]!.s;
 }

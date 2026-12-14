@@ -63,6 +63,8 @@ import type { Action } from './actions';
 import { Board, hpBand, isDead, shapeAt, shapeSize, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
+import { throwsFor } from './dice';
+import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
 import { Brand, LibraryMenu } from '../nav';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
@@ -254,22 +256,50 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   const [fx, setFx] = useState<Fx[]>([]);
   const boardRef = useRef<RulesBoard | null>(null);
-  /* live: the events just happened (not history), so they get effects on the map. */
-  const addLog = useCallback((events: StoredEvent[], live = false) => {
-    const fresh = events.filter((e) => !seen.current.has(e.gpos));
-    for (const e of fresh) seen.current.add(e.gpos);
-    if (fresh.length) setLog((l) => [...l, ...fresh].sort((a, b) => a.gpos - b.gpos).slice(-400));
-    if (live && fresh.length && boardRef.current) {
-      const made = effectsFor(
-        [...fresh].sort((a, b) => a.gpos - b.gpos),
-        boardRef.current,
-      );
-      if (made.length) {
-        setFx((f) => [...f, ...made]);
-        for (const m of made) setTimeout(() => setFx((f) => f.filter((x) => x.id !== m.id)), lifetime(m));
-      }
-    }
+  /*
+   * Dice rolling on the map, as the account chose (none, its own, everyone's).
+   * Live events of one action can come in more than one batch (the scene's
+   * stream and the characters'), so they are gathered for a moment first.
+   */
+  const [rolling, setRolling] = useState<Shown[]>([]);
+  const showsDice = useRef<((creatureId: string | null, by: string | null) => boolean) | null>(null);
+  const diceHeld = useRef<StoredEvent[]>([]);
+  const diceTimer = useRef<number | null>(null);
+  const rollDice = useCallback((events: StoredEvent[]) => {
+    if (!showsDice.current) return;
+    diceHeld.current.push(...events);
+    if (diceTimer.current !== null) return;
+    diceTimer.current = window.setTimeout(() => {
+      diceTimer.current = null;
+      const held = diceHeld.current.sort((a, b) => a.gpos - b.gpos);
+      diceHeld.current = [];
+      if (!boardRef.current || !showsDice.current) return;
+      const made: Shown[] = throwsFor(held, boardRef.current, showsDice.current).map((t, i) => ({ ...t, delay: i * STAGGER_MS }));
+      if (!made.length) return;
+      setRolling((r) => [...r, ...made].slice(-5));
+      for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + 500);
+    }, 90);
   }, []);
+  /* live: the events just happened (not history), so they get effects on the map. */
+  const addLog = useCallback(
+    (events: StoredEvent[], live = false) => {
+      const fresh = events.filter((e) => !seen.current.has(e.gpos));
+      for (const e of fresh) seen.current.add(e.gpos);
+      if (fresh.length) setLog((l) => [...l, ...fresh].sort((a, b) => a.gpos - b.gpos).slice(-400));
+      if (live && fresh.length && boardRef.current) {
+        rollDice(fresh);
+        const made = effectsFor(
+          [...fresh].sort((a, b) => a.gpos - b.gpos),
+          boardRef.current,
+        );
+        if (made.length) {
+          setFx((f) => [...f, ...made]);
+          for (const m of made) setTimeout(() => setFx((f) => f.filter((x) => x.id !== m.id)), lifetime(m));
+        }
+      }
+    },
+    [rollDice],
+  );
 
   /* Events of our own intents that a reload already covers: the live feed brings them too (stream, id, seq). */
   const covered = useRef(new Set<string>());
@@ -401,6 +431,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const scene = view?.scene;
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
+  /* Whose dice roll on the map: a creature's are its player's (a GM's for the monsters); a plain roll is whoever rolled it. */
+  const diceMode = me.diceRolls ?? 'mine';
+  showsDice.current = diceMode === 'none' ? null : diceMode === 'all' ? () => true : (cid, by) => (cid ? answersFor(cid) : by === String(me.accountId));
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
 
   /* When an encounter's fight starts, the encounter panel shows it. */
@@ -1626,6 +1659,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         )}
 
         <main className="map-area">
+          <DiceTray shown={rolling} dismiss={(id) => setRolling((r) => r.filter((x) => x.id !== id))} />
           <Board
             map={board.map}
             board={board}

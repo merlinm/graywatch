@@ -31,6 +31,8 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 export interface Me {
   accountId: number;
   displayName: string;
+  /** Which dice this account sees roll on the map: none, its own, or everyone's. */
+  diceRolls: 'none' | 'mine' | 'all';
   campaigns: {
     campaignId: number;
     name: string;

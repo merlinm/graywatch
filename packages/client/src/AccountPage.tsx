@@ -1,7 +1,7 @@
 /*
- * The account page. One setting for now: the name every other player sees,
- * the account's own choice (not the sign-in provider's), unique on the
- * server.
+ * The account page: the name every other player sees, the account's own
+ * choice (not the sign-in provider's), unique on the server; and which
+ * dice roll on the map.
  */
 
 import { useState } from 'react';
@@ -26,6 +26,20 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
       setNote({ error: true, text: err instanceof ApiError ? err.message : 'Could not save; try again.' });
     } finally {
       setBusy(false);
+    }
+  };
+  const [dice, setDice] = useState(me.diceRolls);
+  const [diceNote, setDiceNote] = useState<string | null>(null);
+  const chooseDice = async (v: Me['diceRolls']) => {
+    const was = dice;
+    setDice(v);
+    setDiceNote(null);
+    try {
+      await api('PUT', '/account/dice', { diceRolls: v });
+      reloadMe();
+    } catch {
+      setDice(was);
+      setDiceNote('Could not save; try again.');
     }
   };
   const tidy = name.trim().replace(/\s+/g, ' ');
@@ -54,6 +68,29 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
             {note && <span className={note.error ? 'error' : 'muted'}>{note.text}</span>}
           </div>
         </form>
+      </section>
+      <section className="card">
+        <h2>Dice on the map</h2>
+        <p className="muted small">
+          When the server rolls in play (attacks, damage, saves, healing, the dice roller), the dice can tumble onto the map and land on what was rolled. Click
+          a throw to put it away.
+        </p>
+        <div className="dice-choices" role="radiogroup" aria-label="Dice on the map">
+          {(
+            [
+              ['none', 'None', 'No dice: the log and the numbers on the map only.'],
+              ['mine', 'Mine', 'Your own characters’ rolls (and, when you run the game, the monsters’).'],
+              ['all', 'Everyone’s', 'Every roll you can see, whoever made it.'],
+            ] as const
+          ).map(([v, label, text]) => (
+            <label key={v} className={`dice-choice${dice === v ? ' on' : ''}`}>
+              <input type="radio" name="dice" checked={dice === v} onChange={() => void chooseDice(v)} />
+              <b>{label}</b>
+              <span className="muted small">{text}</span>
+            </label>
+          ))}
+        </div>
+        {diceNote && <p className="error">{diceNote}</p>}
       </section>
     </div>
   );

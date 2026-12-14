@@ -13,6 +13,8 @@ type Db = pg.Pool | pg.PoolClient;
 export interface Home {
   accountId: number;
   displayName: string;
+  /** Which dice this account sees roll on the map: none, its own, or everyone's. */
+  diceRolls: 'none' | 'mine' | 'all';
   campaigns: {
     campaignId: number;
     name: string;
@@ -40,7 +42,11 @@ export interface Home {
 }
 
 export async function home(db: Db, accountId: number): Promise<Home | null> {
-  const a = (await db.query<{ display_name: string }>('SELECT display_name FROM gw.account WHERE account_id = $1', [accountId])).rows[0];
+  const a = (
+    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all' }>('SELECT display_name, dice_rolls FROM gw.account WHERE account_id = $1', [
+      accountId,
+    ])
+  ).rows[0];
   if (!a) return null;
   const campaigns = (
     await db.query<{ campaign_id: number; name: string; role: 'gm' | 'player'; clock: number; current: number | null; is_open: boolean }>(
@@ -88,6 +94,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
   return {
     accountId,
     displayName: a.display_name,
+    diceRolls: a.dice_rolls,
     campaigns: campaigns.map((c) => ({
       campaignId: c.campaign_id,
       name: c.name,

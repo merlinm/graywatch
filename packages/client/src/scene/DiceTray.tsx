@@ -1,0 +1,173 @@
+/*
+ * Dice rolling over the map: each throw the server just made, its dice
+ * tumbling in and landing on the faces it rolled, then what they came to.
+ * A d6 is a cube; the others are their shapes, spinning, their numbers
+ * flickering until they land. A click on a throw puts it away.
+ */
+
+import { useEffect, useRef } from 'react';
+import type { ShownDie, Throw } from './dice';
+
+/** How long dice tumble, and how long a throw stays once landed. */
+export const ROLL_MS = 900;
+export const LINGER_MS = 2600;
+/** Between one throw's start and the next's, in one batch. */
+export const STAGGER_MS = 380;
+
+export interface Shown extends Throw {
+  /** Ms after it appears that its dice start to roll. */
+  delay: number;
+}
+
+/* Where each face of a d6 sits, and the turn that brings it face up (to the viewer). */
+const FACES: { v: number; place: string; turn: [number, number] }[] = [
+  { v: 1, place: '', turn: [0, 0] },
+  { v: 6, place: 'rotateY(180deg)', turn: [0, 180] },
+  { v: 3, place: 'rotateY(90deg)', turn: [0, -90] },
+  { v: 4, place: 'rotateY(-90deg)', turn: [0, 90] },
+  { v: 5, place: 'rotateX(90deg)', turn: [-90, 0] },
+  { v: 2, place: 'rotateX(-90deg)', turn: [90, 0] },
+];
+const PIPS: Record<number, number[]> = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+/* Outlines on a 40x40 box, with a facet or two drawn inside. */
+const SHAPES: Record<number, { outline: string; facets?: string; ty: number }> = {
+  4: { outline: '20,3 37,34 3,34', ty: 27 },
+  8: { outline: '20,2 37,20 20,38 3,20', facets: 'M3,20 L37,20', ty: 25 },
+  10: { outline: '20,2 37,16 34,27 20,38 6,27 3,16', facets: 'M3,16 L20,23 L37,16 M20,23 L20,38', ty: 19 },
+  12: { outline: '20,2 37,14 31,36 9,36 3,14', facets: 'M20,9 L31,17 L27,29 L13,29 L9,17 Z', ty: 25 },
+  20: { outline: '20,2 36,11 36,29 20,38 4,29 4,11', facets: 'M20,9 L32,30 L8,30 Z M20,2 L20,9 M4,11 L8,30 M36,11 L32,30', ty: 25 },
+};
+const shapeFor = (sides: number) => SHAPES[sides] ?? SHAPES[sides === 100 ? 10 : 20]!;
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const spin = () => 360 * Math.round(rnd(1, 3)) * (Math.random() < 0.5 ? -1 : 1);
+
+/* The die's flight: in from the left, two bounces, a short slide (the same for every kind). */
+function throwIn(el: HTMLElement, delay: number) {
+  const dx = rnd(-70, -50);
+  return el.animate(
+    [
+      { offset: 0, transform: `translate(${dx}px, -14px) scale(1.35)`, opacity: 0 },
+      { offset: 0.12, opacity: 1 },
+      { offset: 0.45, transform: `translate(${dx * 0.25}px, 0) scale(1)` },
+      { offset: 0.62, transform: `translate(${dx * 0.12}px, -6px) scale(1.12)` },
+      { offset: 0.8, transform: `translate(${dx * 0.04}px, 0) scale(1)` },
+      { offset: 1, transform: 'translate(0, 0) scale(1)', opacity: 1 },
+    ],
+    { duration: ROLL_MS, delay, fill: 'both', easing: 'linear' },
+  );
+}
+
+function Cube({ value, delay }: { value: number; delay: number }) {
+  const fly = useRef<HTMLDivElement>(null);
+  const cube = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const f = FACES.find((x) => x.v === value) ?? FACES[0]!;
+    const z = rnd(-20, 20);
+    const end = `rotateZ(${z}deg) rotateX(${f.turn[0]}deg) rotateY(${f.turn[1]}deg)`;
+    const start = `rotateZ(${z + rnd(-180, 180)}deg) rotateX(${f.turn[0] + spin()}deg) rotateY(${f.turn[1] + spin()}deg)`;
+    const a = throwIn(fly.current!, delay);
+    const b = cube.current!.animate([{ transform: start }, { transform: end }], {
+      duration: ROLL_MS,
+      delay,
+      fill: 'both',
+      easing: 'cubic-bezier(0.15, 0.6, 0.25, 1)',
+    });
+    return () => {
+      a.cancel();
+      b.cancel();
+    };
+  }, [value, delay]);
+  return (
+    <div className="die-fly" ref={fly}>
+      <div className="d6-cube" ref={cube}>
+        {FACES.map((f) => (
+          <div key={f.v} className={`d6-face${f.v === 1 ? ' one' : ''}`} style={{ transform: `${f.place} translateZ(var(--half))` }}>
+            {Array.from({ length: 9 }, (_, i) => (
+              <i key={i} className={PIPS[f.v]!.includes(i) ? 'on' : undefined} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Poly({ sides, value, delay }: { sides: number; value: number; delay: number }) {
+  const fly = useRef<HTMLDivElement>(null);
+  const body = useRef<SVGSVGElement>(null);
+  const num = useRef<SVGTextElement>(null);
+  useEffect(() => {
+    const a = throwIn(fly.current!, delay);
+    const b = body.current!.animate([{ transform: `rotate(${spin() + rnd(-40, 40)}deg)` }, { transform: `rotate(${rnd(-12, 12)}deg)` }], {
+      duration: ROLL_MS,
+      delay,
+      fill: 'both',
+      easing: 'cubic-bezier(0.15, 0.6, 0.25, 1)',
+    });
+    /* The number flickers while it tumbles, slower as it slows, then shows the roll. */
+    const show = (v: number) => num.current && (num.current.textContent = String(v));
+    const timers: number[] = [];
+    const land = delay + ROLL_MS * 0.8;
+    for (let gap = 45, t = delay + gap; t < land; gap *= 1.18, t += gap) timers.push(window.setTimeout(() => show(1 + Math.floor(Math.random() * sides)), t));
+    timers.push(window.setTimeout(() => show(value), land));
+    return () => {
+      a.cancel();
+      b.cancel();
+      timers.forEach(clearTimeout);
+    };
+  }, [sides, value, delay]);
+  const s = shapeFor(sides);
+  return (
+    <div className="die-fly" ref={fly}>
+      <svg className="poly" viewBox="0 0 40 40" ref={body}>
+        <polygon points={s.outline} className="poly-body" />
+        {s.facets && <path d={s.facets} className="poly-facet" />}
+        <text x="20" y={s.ty} ref={num} className={value >= 10 || sides >= 10 ? 'two' : undefined}>
+          {value}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+function Die({ die, delay }: { die: ShownDie; delay: number }) {
+  const mark = die.sides === 20 && !die.dropped ? (die.value === 20 ? ' nat20' : die.value === 1 ? ' nat1' : '') : '';
+  return (
+    <span className={`die d${die.sides}${die.dropped ? ' dropped' : ''}${mark}`} title={`d${die.sides}: ${die.value}`}>
+      {die.sides === 6 ? <Cube value={die.value} delay={delay} /> : <Poly sides={die.sides} value={die.value} delay={delay} />}
+    </span>
+  );
+}
+
+/** At most this many dice in one throw are drawn; the rest are summed in the result. */
+const MAX_DICE = 12;
+
+export function DiceTray({ shown, dismiss }: { shown: Shown[]; dismiss: (id: number) => void }) {
+  if (!shown.length) return null;
+  return (
+    <div className="dice-tray" aria-live="polite">
+      {shown.map((t) => (
+        <div
+          key={t.id}
+          className={`dice-throw ${t.tone}`}
+          style={{ ['--land' as string]: `${t.delay + ROLL_MS}ms`, ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms` }}
+          onClick={() => dismiss(t.id)}
+          title="Click to put away"
+        >
+          <div className="dt-label">{t.label}</div>
+          <div className="dt-row">
+            <div className="dt-dice">
+              {t.dice.slice(0, MAX_DICE).map((d, i) => (
+                <Die key={i} die={d} delay={t.delay + Math.min(i, 8) * 45} />
+              ))}
+              {t.dice.length > MAX_DICE && <span className="dt-more">+{t.dice.length - MAX_DICE}</span>}
+            </div>
+            <div className="dt-result">{t.result}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
