@@ -2,6 +2,7 @@ import { DiceError, keptRolls, rollD20, rollDice, type D20Roll, type RollMode } 
 import { SRD_CONTENT } from './character';
 import {
   checkPath,
+  feetInside,
   coveredCells,
   doorOpen,
   doorsOf,
@@ -1029,7 +1030,7 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
  * it. Once a turn each; an aura spares the caster's friends.
  */
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
-  if (z.kind === 'storm' || id === z.casterId) return;
+  if (z.kind === 'storm' || z.kind === 'growth' || id === z.casterId) return;
   const x = creatureOf(c.w, id);
   if (!x || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
@@ -1049,9 +1050,16 @@ function zoneStrike(c: Ctx, z: SpellZone, point: Cell) {
   }
 }
 
-/** A creature moved from `from` along `path`: any beam or aura it came into catches it. */
+/**
+ * A creature moved from `from` along `path`: any beam or aura it came into
+ * catches it, and thorny ground it crossed (Spike Growth) cuts it.
+ */
 function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
   for (const z of [...(c.w.scene.zones ?? [])]) {
+    if (z.kind === 'growth') {
+      thorns(c, z, id, from, path);
+      continue;
+    }
     if (z.kind === 'storm' || id === z.casterId) continue;
     const x = creatureOf(c.w, id);
     if (!x) return;
@@ -1060,11 +1068,26 @@ function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
   }
 }
 
+/**
+ * Thorny ground: its damage, with no save, for every `everyFt` feet the
+ * creature's centre travelled inside it on this move (its caster's too: the
+ * thorns spare no one).
+ */
+function thorns(c: Ctx, z: SpellZone, id: string, from: Cell, path: Cell[]) {
+  if (!z.everyFt || !z.damage.length || !z.at) return;
+  const feet = feetInside(from, path, z.at, z.radiusFt);
+  const times = Math.floor(feet / z.everyFt + 1e-9);
+  const x = creatureOf(c.w, id);
+  if (!times || !x || !isAlive(x) || x.death.dead) return;
+  const parts: DamagePart[] = z.damage.map((d) => ({ dice: scaleDice(d.dice, times), bonus: d.bonus * times, type: d.type }));
+  dealDamage(c, z.casterId, id, rollDamage(c, x, parts, false), false);
+}
+
 /** A creature's turn starts: the beams and auras it stands in catch it. */
 function zonesAtTurnStart(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
   if (!x) return;
-  for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && inZone(c, z, x)) zoneTouch(c, z, id);
+  for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && z.kind !== 'growth' && inZone(c, z, x)) zoneTouch(c, z, id);
 }
 
 /* ---------------- ki (Kengo Disciple) ---------------- */
@@ -1468,6 +1491,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
           enemiesOnly: !!st.enemiesOnly,
           slows: !!st.slows,
           struck: {},
+          ...(st.costFt ? { costFt: st.costFt } : {}),
+          ...(st.everyFt ? { everyFt: st.everyFt } : {}),
         };
         scene(c, { type: 'zone.added', zone });
         /* Call Lightning: the first strike falls as it is cast. */
@@ -1915,9 +1940,16 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'object.added', object: { id, kind: 'light', pos, name, brightFt, dimFt, lit: true } });
   },
 
+  'zone.clear'(c, i) {
+    gmOnly(c);
+    const z = (c.w.scene.zones ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such spell on the map');
+    scene(c, { type: 'zone.removed', id: z.id, reason: 'the GM cleared it' });
+  },
+
   'zone.act'(c, i) {
     const z = (c.w.scene.zones ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such spell on the map');
     if (z.kind === 'aura') fail('invalid', `${z.name} moves with its caster`);
+    if (z.kind === 'growth') fail('invalid', `${z.name} stays where it grew`);
     const who = view(c, z.casterId);
     const inFight = c.w.scene.mode === 'combat' && who.inCombat;
     if (inFight) acting(c, who.id);

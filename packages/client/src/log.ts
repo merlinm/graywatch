@@ -91,7 +91,15 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'uses.spent':
       return `${name(p.targetId)} spends ki on ${p.reason}`;
     case 'zone.added':
-      return p.zone.kind === 'storm' ? `A storm cloud gathers (${p.zone.name})` : null;
+      return p.zone.kind === 'storm'
+        ? `A storm cloud gathers (${p.zone.name})`
+        : p.zone.kind === 'growth'
+          ? p.zone.everyFt
+            ? `Thorns spring up hidden in the ground (${p.zone.name}): each 5 ft costs 10, and cuts`
+            : `Plants grow thick and tangled (${p.zone.name}): each 5 ft costs 20`
+          : null;
+    case 'zone.removed':
+      return p.reason === 'the GM cleared it' ? 'GM: the overgrown ground is cleared' : null;
     case 'zone.moved':
       return 'The moonbeam moves';
     case 'attack.rolled': {

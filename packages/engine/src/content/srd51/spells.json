@@ -1581,6 +1581,20 @@
     "rangeFt": 150,
     "concentration": true,
     "durationRounds": 100,
+    "target": { "kind": "point" },
+    "steps": [
+      {
+        "op": "zone",
+        "zone": "growth",
+        "radiusFt": 20,
+        "reachFt": 0,
+        "ability": "dex",
+        "half": false,
+        "damage": [{ "dice": "2d4", "type": "piercing" }],
+        "costFt": 1,
+        "everyFt": 5
+      }
+    ],
     "summary": "A 20-ft-radius area grows hidden thorns: difficult terrain, and 2d4 piercing for every 5 ft a creature moves through it.",
     "classes": ["druid", "ranger"]
   },
@@ -1991,6 +2005,8 @@
     "rangeFt": 150,
     "concentration": false,
     "durationRounds": null,
+    "target": { "kind": "point" },
+    "steps": [{ "op": "zone", "zone": "growth", "radiusFt": 100, "reachFt": 0, "ability": "dex", "half": false, "damage": [], "costFt": 3 }],
     "summary": "Plants within 100 ft of a point become thick and overgrown (movement costs 4 ft per foot), or, over 8 hours, a half-mile circle of land becomes richly fertile for a year.",
     "classes": ["bard", "druid", "ranger"]
   },

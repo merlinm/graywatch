@@ -337,6 +337,140 @@ const pathOf = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 
  * crackles, jumping between three shapes with forks spitting off, while the
  * map flashes white and the struck creatures spark.
  */
+/**
+ * Ground overgrowing (Plant Growth, Spike Growth): a green flush runs out
+ * to the edge as the ground spreads (GrowthMark), and shoots, or thorny
+ * canes, spring up across it, the nearer first.
+ */
+function Sprout({ fx }: { fx: Extract<Fx, { kind: 'sprout' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const R = fx.radiusFt * PX;
+  const shoots = useMemo(() => {
+    const rand = seeded(fx.seed);
+    const n = Math.min(90, Math.round(24 + R / 12));
+    return Array.from({ length: n }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = R * Math.sqrt(rand()) * 0.95;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, rot: Math.round(rand() * 360), s: 0.9 + rand() * 0.9, lag: Math.round((900 * d) / R + rand() * 120) };
+    });
+  }, [fx.seed, R]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  return (
+    <g pointerEvents="none" className={`fx-sprout ${fx.thorny ? 'sprout-spike' : 'sprout-plant'}`} transform={`translate(${x} ${y})`}>
+      <circle r={R} className="sprout-flush" style={at(0, 1000)} />
+      {shoots.map((s, i) => (
+        <g key={i} transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot}) scale(${s.s.toFixed(2)})`}>
+          <path
+            d={fx.thorny ? 'M0 6 Q-2 -2 1 -9 M0 0 L-4 -3 M1 -5 L4 -8 M-1 3 L3 1' : 'M0 6 Q-1 -1 0 -8 M0 -2 Q5 -7 9 -4 Q4 -2 0 -2Z M0 1 Q-5 -4 -8 0 Q-4 1 0 1Z'}
+            className="sprout-shoot"
+            style={at(s.lag, 700)}
+          />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** A seed from a zone's id, so its ragged edge and tufts are the same on every screen and every load. */
+const seedOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+
+/**
+ * The ground of the growth spells, as tiles: Plant Growth's leaves and
+ * curling vines, and Spike Growth's brambles with their thorns (drawn dull:
+ * the thorns are hard to see).
+ */
+function GrowthPatterns() {
+  const leaf = (x: number, y: number, a: number, l: number, fill: string) => (
+    <path d={`M0 0 Q${l / 2} ${-l / 3} ${l} 0 Q${l / 2} ${l / 3} 0 0Z`} transform={`translate(${x} ${y}) rotate(${a})`} fill={fill} />
+  );
+  const thorn = (x: number, y: number, a: number) => (
+    <path d="M-2 0 L0 -5 L2 0Z" transform={`translate(${x} ${y}) rotate(${a})`} fill="#b9a27a" stroke="#4a3320" strokeWidth={0.5} />
+  );
+  return (
+    <>
+      <pattern id="growth-plant" width={64} height={64} patternUnits="userSpaceOnUse" patternTransform="rotate(17)">
+        <path d="M2 50 Q14 30 30 40 T58 22" fill="none" stroke="#3f6a26" strokeWidth={2} strokeLinecap="round" />
+        <path d="M8 8 Q20 18 16 30" fill="none" stroke="#4d7a2c" strokeWidth={1.6} strokeLinecap="round" />
+        <circle cx={44} cy={52} r={4} fill="none" stroke="#4d7a2c" strokeWidth={1.4} />
+        {leaf(12, 46, -60, 13, '#5c8c33')}
+        {leaf(14, 44, 20, 11, '#3d6a22')}
+        {leaf(28, 38, -110, 12, '#6f9e3c')}
+        {leaf(31, 40, 40, 14, '#4b7a2a')}
+        {leaf(46, 28, -40, 12, '#5c8c33')}
+        {leaf(48, 26, 150, 11, '#35601e')}
+        {leaf(16, 28, 80, 12, '#6f9e3c')}
+        {leaf(14, 26, -150, 10, '#3d6a22')}
+        {leaf(52, 6, 100, 13, '#4b7a2a')}
+        {leaf(40, 58, -20, 11, '#6f9e3c')}
+        {leaf(4, 14, 30, 10, '#5c8c33')}
+      </pattern>
+      <pattern id="growth-spike" width={56} height={56} patternUnits="userSpaceOnUse" patternTransform="rotate(-23)">
+        <path d="M0 40 Q14 22 28 34 T56 18" fill="none" stroke="#4e3621" strokeWidth={2} strokeLinecap="round" />
+        <path d="M10 2 Q4 16 18 22 Q30 26 26 44" fill="none" stroke="#5d4229" strokeWidth={1.6} strokeLinecap="round" />
+        <path d="M40 50 Q46 40 54 46" fill="none" stroke="#5d4229" strokeWidth={1.4} strokeLinecap="round" />
+        {thorn(7, 33, -40)}
+        {thorn(16, 26, 20)}
+        {thorn(24, 31, 160)}
+        {thorn(36, 30, -20)}
+        {thorn(47, 21, 30)}
+        {thorn(8, 9, -100)}
+        {thorn(14, 21, 110)}
+        {thorn(27, 36, 80)}
+        {thorn(45, 44, -60)}
+        {leaf(30, 8, 30, 7, '#5f6b34')}
+        {leaf(50, 32, -130, 6, '#525e2c')}
+      </pattern>
+    </>
+  );
+}
+
+/**
+ * Ground a growth spell has overgrown, for as long as it lasts: a ragged
+ * patch of leaves and vines (Plant Growth) or of thorny brambles (Spike
+ * Growth), with tufts along its edge. `growing`: just cast, it spreads out
+ * from the point.
+ */
+function GrowthMark({ zone, at, growing }: { zone: SpellZone; at: Cell; growing: boolean }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const r = zone.radiusFt * PX;
+  const thorny = !!zone.everyFt;
+  const { edge, tufts } = useMemo(() => {
+    const rand = seeded(seedOf(zone.id));
+    const n = 56;
+    const radii = Array.from({ length: n }, () => r * (0.96 + rand() * 0.07));
+    const pts = radii.map((d, k) => {
+      const a = (k / n) * Math.PI * 2;
+      return [Math.cos(a) * d, Math.sin(a) * d] as [number, number];
+    });
+    const edge = `M${pts.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join(' L')}Z`;
+    const count = Math.min(140, Math.round((2 * Math.PI * r) / (2.2 * PX)));
+    const tufts = Array.from({ length: count }, (_, k) => {
+      const a = (k / count) * Math.PI * 2 + rand() * 0.05;
+      const d = r * (0.93 + rand() * 0.08);
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, rot: Math.round(rand() * 360), s: 0.7 + rand() * 0.6 };
+    });
+    return { edge, tufts };
+  }, [zone.id, r]);
+  return (
+    <g className={`zone zone-growth ${thorny ? 'zone-spike' : 'zone-plant'}`} pointerEvents="none" transform={`translate(${x} ${y})`}>
+      <title>{zone.name}</title>
+      <g className={growing ? 'growth-spread' : undefined}>
+        <path d={edge} className="growth-ground" />
+        <path d={edge} fill={`url(#${thorny ? 'growth-spike' : 'growth-plant'})`} className="growth-cover" />
+        {tufts.map((t, i) => (
+          <g key={i} transform={`translate(${t.x.toFixed(1)} ${t.y.toFixed(1)}) rotate(${t.rot}) scale(${t.s.toFixed(2)})`}>
+            {thorny ? (
+              <path d="M-6 2 Q0 -4 6 1 M-3 -1 L-2 -5 M2 -1 L3 -5 M0 0 L-1 4" className="growth-tuft-spike" />
+            ) : (
+              <path d="M0 0 Q4 -7 9 -3 Q4 -1 0 0Z M0 0 Q-6 -6 -9 0 Q-4 0 0 0Z M0 0 Q2 6 -2 9 Q-1 4 0 0Z" className="growth-tuft-plant" />
+            )}
+          </g>
+        ))}
+      </g>
+    </g>
+  );
+}
+
 /*
  * A spell left on the map. Moonbeam: a pale column of light. Spirit
  * Guardians: a slow golden ring of motes around the caster. Call
@@ -1960,6 +2094,7 @@ export function Board(props: BoardProps) {
               <stop offset="70%" stopColor="rgba(200, 215, 255, 0.3)" />
               <stop offset="100%" stopColor="rgba(180, 200, 255, 0.08)" />
             </radialGradient>
+            <GrowthPatterns />
             <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="3" />
             </filter>
@@ -1990,7 +2125,9 @@ export function Board(props: BoardProps) {
           {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
           {(props.board.zones ?? []).map((z) => {
             const at = z.at ?? props.board.creatures[z.casterId]?.pos;
-            return at ? <ZoneMark key={z.id} zone={z} at={at} /> : null;
+            if (!at) return null;
+            if (z.kind === 'growth') return <GrowthMark key={z.id} zone={z} at={at} growing={props.fx.some((f) => f.kind === 'sprout' && f.zoneId === z.id)} />;
+            return <ZoneMark key={z.id} zone={z} at={at} />;
           })}
           {/* The editor's wall, door or room as it is drawn: along the grid lines, corner to corner. */}
           {editLine &&
@@ -2176,6 +2313,8 @@ export function Board(props: BoardProps) {
               <ConeBlast key={f.id} fx={f} />
             ) : f.kind === 'whirl' ? (
               <Whirl key={f.id} fx={f} />
+            ) : f.kind === 'sprout' ? (
+              <Sprout key={f.id} fx={f} />
             ) : f.kind === 'hail' ? (
               <Hail key={f.id} fx={f} />
             ) : f.kind === 'tide' ? (

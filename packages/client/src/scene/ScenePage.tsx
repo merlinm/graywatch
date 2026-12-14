@@ -1039,6 +1039,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       });
       items.push({ label: 'Place a light', sub: lights, pick: (o) => o.intent && submit(o.intent) });
     }
+    /* Overgrown ground here: the GM clears it (one held by concentration ends with it, too). */
+    if (gm)
+      for (const z of board.zones ?? [])
+        if (z.kind === 'growth' && z.at && Math.hypot(menu.p.x - z.at.x, menu.p.y - z.at.y) <= z.radiusFt)
+          items.push({ label: `Clear the ${z.name}`, run: run({ type: 'zone.clear', id: z.id }) });
     const sh = shapeAt(shapes, { x: menu.p.x + 0.5, y: menu.p.y + 0.5 });
     if (sh)
       items.push({
@@ -1131,7 +1136,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       action={action}
       gm={gm}
       onAction={chooseAction}
-      zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura')}
+      zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura' && z.kind !== 'growth')}
       submit={submit}
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
         ? {

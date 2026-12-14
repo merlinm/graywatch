@@ -788,8 +788,14 @@ export interface SpellZone {
   name: string;
   /** The caster's token on this scene. */
   casterId: string;
-  /** 'beam': a column of light the caster can move; 'aura': around the caster, moving with it; 'storm': a cloud that strikes where the caster calls. */
-  kind: 'beam' | 'aura' | 'storm';
+  /**
+   * 'beam': a column of light the caster can move; 'aura': around the caster,
+   * moving with it; 'storm': a cloud that strikes where the caster calls;
+   * 'growth': ground overgrown where it was cast (Plant Growth, Spike
+   * Growth), slow to cross and perhaps thorny. A growth that needs no
+   * concentration stays until the GM clears it.
+   */
+  kind: 'beam' | 'aura' | 'storm' | 'growth';
   /** The centre (feet); an aura's follows its caster, so this is null. */
   at: Cell | null;
   /** The area that hurts (beam, aura), or each strike's (storm). */
@@ -805,6 +811,10 @@ export interface SpellZone {
   slows: boolean;
   /** Who it has struck, with the turn mark it happened on: once a turn each. */
   struck: Record<string, number>;
+  /** Growth: what each foot of movement inside costs on top of the foot itself (1: difficult terrain; 3: Plant Growth's 4 ft per foot). */
+  costFt?: number;
+  /** Growth: `damage` is dealt, with no save, for every this many feet a creature moves inside (Spike Growth: 5). */
+  everyFt?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -860,6 +870,8 @@ export type SceneIntent =
   | { type: 'object.remove'; id: string }
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
   | { type: 'zone.act'; id: string; point: Cell }
+  /** The GM clears a spell's area from the map (an overgrowth that needs no concentration). */
+  | { type: 'zone.clear'; id: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
   | { type: 'object.set'; id: string; pos?: Cell; lit?: boolean }
   /** The GM: fog of war on or off (what was revealed is kept either way). */

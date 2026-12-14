@@ -63,7 +63,7 @@ export type SpellStep =
    */
   | {
       op: 'zone';
-      zone: 'beam' | 'aura' | 'storm';
+      zone: 'beam' | 'aura' | 'storm' | 'growth';
       radiusFt: number;
       reachFt: number;
       ability: Ability;
@@ -71,6 +71,10 @@ export type SpellStep =
       damage: DamageSpec[];
       enemiesOnly?: boolean;
       slows?: boolean;
+      /** Growth: extra cost per foot of movement inside (SpellZone.costFt). */
+      costFt?: number;
+      /** Growth: `damage` for every this many feet moved inside (SpellZone.everyFt). */
+      everyFt?: number;
     };
 
 export type TargetSpec =

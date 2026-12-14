@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findPath,
   applyCharacter,
   boardOf,
   linkedCharacterIds,
@@ -42,7 +43,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(68);
+    expect(SPELLS).toHaveLength(70);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -919,6 +920,60 @@ describe('zone spells', () => {
     expect(ev(bolt, 'zone.acted')).toMatchObject({ cost: 'action' });
     expect(t.c('g3').hp).toBe(0);
     expect(t.w.scene.zones).toHaveLength(1);
+    replays(t);
+  });
+});
+
+describe('growth spells', () => {
+  const GROWER: Spellcasting = {
+    ...WIZARD,
+    spells: ['plant-growth', 'spike-growth'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0],
+  };
+  const HALL = ['######################', '#....................#', '#....................#', '#....................#', '######################'];
+
+  it('Spike Growth: thorny ground costs double to cross and cuts 2d4 for every 5 ft moved in it', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: GROWER });
+    t.monster(mob('goblin', 'g'), 12, 1);
+    t.start([15, 5]);
+    /* 20 ft round sq(8, 1): the goblin stands on its edge. Casting it hurts no one. */
+    const cast = t.do({ type: 'cast', casterId: 'wiz', spellId: 'spike-growth', point: sq(8, 1) }, [], wiz);
+    expect(ev(cast, 'damage.dealt')).toBeUndefined();
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'growth', at: sq(8, 1), radiusFt: 20, costFt: 1, everyFt: 5 }]);
+    expect(t.c('wiz').concentration?.name).toBe('Spike Growth');
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* 10 ft in: 20 ft of movement, and the thorns twice (4d4 = 4). */
+    const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(10, 1)] }, [1, 1, 1, 1]);
+    expect(ev(walk, 'moved')).toMatchObject({ costFt: 20 });
+    expect(ev(walk, 'damage.dealt')).toMatchObject({ sourceId: 'wiz', targetId: 'g' });
+    expect(t.c('g').hp).toBe(3);
+    /* 10 ft of speed left: another 10 ft through the thorns is too dear. */
+    expect(t.refuse({ type: 'move', creatureId: 'g', path: [sq(8, 1)] })).toBe('not_enough_movement');
+    /* The pathfinder prices the thorns too. */
+    expect(findPath(t.board, 'g', sq(11, 1))?.costFt).toBe(10);
+    /* Dropping concentration clears the ground. */
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'effect.end', effectId: t.c('wiz').concentration!.effectId }, [], wiz);
+    expect(t.w.scene.zones).toEqual([]);
+    replays(t);
+  });
+
+  it('Plant Growth: 4 ft a foot, harmless, needing no concentration; it stays until the GM clears it', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: GROWER });
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'plant-growth', point: sq(10, 1) }, [], wiz);
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'growth', radiusFt: 100, costFt: 3 }]);
+    expect(t.c('wiz').concentration).toBeFalsy();
+    expect(findPath(t.board, 'wiz', sq(3, 1))?.costFt).toBe(40);
+    const walk = t.do({ type: 'move', creatureId: 'wiz', path: [sq(3, 1)] }, [], wiz);
+    expect(ev(walk, 'moved')).toMatchObject({ costFt: 40 });
+    expect(ev(walk, 'damage.dealt')).toBeUndefined();
+    const id = t.w.scene.zones![0]!.id;
+    expect(t.refuse({ type: 'zone.act', id, point: sq(5, 1) }, wiz)).toBe('invalid');
+    expect(t.refuse({ type: 'zone.clear', id }, wiz)).toBe('forbidden');
+    t.do({ type: 'zone.clear', id });
+    expect(t.w.scene.zones).toEqual([]);
     replays(t);
   });
 });

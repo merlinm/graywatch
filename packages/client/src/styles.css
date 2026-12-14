@@ -2994,6 +2994,108 @@ table.pointbuy td.bonus-choice button {
   }
 }
 
+/* Overgrown ground (Plant Growth, Spike Growth): lasting, and spreading as it is cast. */
+.growth-ground {
+  fill: rgba(64, 104, 36, 0.28);
+  stroke: rgba(60, 96, 34, 0.55);
+  stroke-width: 1.5;
+}
+.zone-spike .growth-ground {
+  fill: rgba(84, 66, 40, 0.16);
+  stroke: rgba(90, 68, 40, 0.4);
+  stroke-dasharray: 5 4;
+}
+.growth-cover {
+  opacity: 0.8;
+}
+.zone-spike .growth-cover {
+  opacity: 0.6;
+}
+.growth-tuft-plant {
+  fill: #4f8030;
+  stroke: #2f5220;
+  stroke-width: 0.6;
+}
+.growth-tuft-spike {
+  fill: none;
+  stroke: #4e3621;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.growth-spread {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: growth-spread 1000ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes growth-spread {
+  from {
+    opacity: 0.2;
+    transform: scale(0.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.sprout-flush {
+  fill: none;
+  stroke: #9ed36a;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: sprout-flush cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.sprout-spike .sprout-flush {
+  stroke: #b08a58;
+}
+@keyframes sprout-flush {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.sprout-shoot {
+  fill: #74b043;
+  stroke: #3d6a22;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sprout-shoot ease-out forwards;
+}
+.sprout-spike .sprout-shoot {
+  fill: none;
+  stroke: #6b4a2a;
+  stroke-width: 1.8;
+}
+@keyframes sprout-shoot {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  55% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-fly {
     display: none;
@@ -3019,7 +3121,9 @@ table.pointbuy td.bonus-choice button {
   .tide-glint,
   .hail-streak,
   .hail-stone,
-  .hail-shard {
+  .hail-shard,
+  .sprout-shoot,
+  .growth-spread {
     animation: none;
   }
   .fb-flash,

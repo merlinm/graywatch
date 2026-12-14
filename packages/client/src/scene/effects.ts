@@ -2,7 +2,8 @@
  * Combat effects drawn over the map: projectiles for ranged attacks and
  * darts, a clash of swords on whoever a melee attack is aimed at, bolts of
  * lightning, fireballs, geysers of acid, icy blasts, a whirlpool (Maelstrom),
- * a wave of pearl-light (Pearl Tide), a storm of hail (Ice Storm), and numbers that float up from a creature when it
+ * a wave of pearl-light (Pearl Tide), a storm of hail (Ice Storm), ground
+ * overgrowing (Plant Growth, Spike Growth), and numbers that float up from a creature when it
  * is hurt or healed. Made only from events that arrive live (never from history), and
  * only from what the viewer's events already say: a player sees damage
  * numbers because the log shows them too.
@@ -53,6 +54,11 @@ export type Fx =
   | { id: number; kind: 'tide'; from: Cell; reachFt: number; hits: { at: Cell; lag: number }[]; seed: number; delay: number; duration: number }
   /** Heavy hail hammering down over a sphere (Ice Storm): `hits` are the creatures caught, each struck by stones of its own. */
   | { id: number; kind: 'hail'; at: Cell; radiusFt: number; hits: Cell[]; seed: number; delay: number; duration: number }
+  /**
+   * Ground overgrowing as a growth spell is cast (Plant Growth, Spike
+   * Growth): the zone `zoneId` spreads out from `at` while shoots spring up.
+   */
+  | { id: number; kind: 'sprout'; zoneId: string; at: Cell; radiusFt: number; thorny: boolean; seed: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
@@ -77,6 +83,9 @@ export const TIDE_MS_PER_FT = 9;
 export const HAIL_MS = 2600;
 export const HAIL_FALL_MS = 240;
 export const HAIL_FIRST_MS = 320;
+
+/** How long ground takes to overgrow, shoots and all. */
+export const SPROUT_MS = 1800;
 
 /** How long a lightning bolt crackles; it strikes in its first STRIKE_MS. */
 export const LIGHTNING_MS = 1100;
@@ -315,6 +324,18 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       }
       case 'zone.added':
         if (p.zone.kind === 'storm' && p.zone.at) skyBolt(p.zone.at, p.zone.radiusFt);
+        if (p.zone.kind === 'growth' && p.zone.at)
+          out.push({
+            id: next++,
+            kind: 'sprout',
+            zoneId: p.zone.id,
+            at: p.zone.at,
+            radiusFt: p.zone.radiusFt,
+            thorny: !!p.zone.everyFt,
+            seed: Math.floor(Math.random() * 1e9),
+            delay: 0,
+            duration: SPROUT_MS,
+          });
         break;
       case 'zone.acted': {
         const z = board.zones?.find((x) => x.id === p.id);

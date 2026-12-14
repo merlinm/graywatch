@@ -481,8 +481,29 @@ export function samples(a: Cell, b: Cell): Cell[] {
   return out;
 }
 
-/** Extra cost per foot at a point: difficult terrain. */
-const extraAt = (board: Board, p: Cell): number => (difficultAt(board.map, p) ? 1 : 0);
+/** Extra cost per foot at a point: difficult terrain, or overgrowth (the dearer: they do not add up). */
+const extraAt = (board: Board, p: Cell): number => Math.max(difficultAt(board.map, p) ? 1 : 0, growthAt(board, p));
+
+/** Overgrown ground (Plant Growth, Spike Growth) with its centre within the radius: what a foot there costs on top of itself. */
+export function growthAt(board: Board, p: Cell): number {
+  let n = 0;
+  for (const z of board.zones ?? [])
+    if (z.kind === 'growth' && z.at && z.costFt && (p.x - z.at.x) ** 2 + (p.y - z.at.y) ** 2 <= z.radiusFt ** 2) n = Math.max(n, z.costFt);
+  return n;
+}
+
+/** How far, in feet, a move from `from` along `path` went with its centre within `radiusFt` of `at`. */
+export function feetInside(from: Cell, path: Cell[], at: Cell, radiusFt: number): number {
+  let feet = 0;
+  let a = from;
+  for (const b of path) {
+    const pts = samples(a, b);
+    const step = pts.length ? Math.hypot(b.x - a.x, b.y - a.y) / pts.length : 0;
+    for (const p of pts) if ((p.x - at.x) ** 2 + (p.y - at.y) ** 2 <= radiusFt ** 2) feet += step;
+    a = b;
+  }
+  return feet;
+}
 
 /** The flat cost, in feet, of getting onto a ladder: paid each time a step goes from off it to on it. */
 export const LADDER_PENALTY_FT = 10;
@@ -895,6 +916,16 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   const open_ = (i: number) => g.stand[i] === 1 && foe[i] === 0;
 
   const crawl = c.conditions.includes('prone') ? 1 : 0;
+  /* Overgrowth on the map's own difficult ground: laid over a copy, as it comes and goes with spells. */
+  let slow = g.slow;
+  for (const z of board.zones ?? []) {
+    if (z.kind !== 'growth' || !z.at || !z.costFt) continue;
+    if (slow === g.slow) slow = Uint8Array.from(g.slow);
+    const r = z.radiusFt;
+    for (let y = Math.max(0, z.at.y - r); y <= Math.min(height - 1, z.at.y + r); y++)
+      for (let x = Math.max(0, z.at.x - r); x <= Math.min(width - 1, z.at.x + r); x++)
+        if ((x - z.at.x) ** 2 + (y - z.at.y) ** 2 <= r * r) slow[y * width + x] = Math.max(slow[y * width + x]!, z.costFt);
+  }
   const dist = new Float64Array(width * height).fill(Infinity);
   const prev = new Int32Array(width * height).fill(-1);
   const h = (x: number, y: number) => Math.sqrt((x - to.x) * (x - to.x) + (y - to.y) * (y - to.y));
@@ -923,7 +954,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
       if (stuck ? nx < 0 || ny < 0 || nx >= width || ny >= height : !(bits & (1 << s))) continue;
       const nk = ny * width + nx;
       if (!stuck && !open_(nk)) continue;
-      const step = (dx && dy ? Math.SQRT2 : 1) * (1 + g.slow[nk]! + crawl) + (g.ladder[nk] && !g.ladder[k] ? LADDER_PENALTY_FT : 0);
+      const step = (dx && dy ? Math.SQRT2 : 1) * (1 + slow[nk]! + crawl) + (g.ladder[nk] && !g.ladder[k] ? LADDER_PENALTY_FT : 0);
       const nd = d + step;
       if (nd < dist[nk]!) {
         dist[nk] = nd;
