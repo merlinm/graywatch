@@ -1,7 +1,7 @@
 /*
  * The map page: a map in the library, full screen. Its owner edits what a
  * new scene on it starts from (terrain, doors, heights, light and lights),
- * names it and shares it; anyone else it is shared with only looks. Saving
+ * and names it; everyone else only looks. Saving
  * reaches the scenes opened on it afterwards; scenes already open keep their
  * own copy.
  */
@@ -33,7 +33,6 @@ interface StoredMap {
   accountId: number;
   mapId: number;
   name: string;
-  shared: boolean;
   owner: string;
   mine: boolean;
   picture: string | null;
@@ -45,7 +44,6 @@ interface StoredMap {
 /** What the page edits; saved as a map file's fields. */
 interface Draft {
   name: string;
-  shared: boolean;
   terrain: string;
   /** A code per foot (HEIGHT_CODE); null: flat. */
   heights: string | null;
@@ -86,7 +84,6 @@ function draftOf(m: StoredMap): Draft {
   const letters = m.file.heights ? rleDecode(m.file.heights, n) : null;
   return {
     name: m.name,
-    shared: m.shared,
     terrain: rleDecode(m.file.terrain, n) ?? '.'.repeat(n),
     heights: letters ? heightCodes(letters, m.file.version === 1 ? 1 : 2) : null,
     light: m.file.light,
@@ -95,8 +92,8 @@ function draftOf(m: StoredMap): Draft {
 }
 
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
-/* The map itself, leaving out its name and sharing (which undo leaves alone). */
-const sameMap = (a: Draft, b: Draft) => same({ ...a, name: b.name, shared: b.shared }, b);
+/* The map itself, leaving out its name (which undo leaves alone). */
+const sameMap = (a: Draft, b: Draft) => same({ ...a, name: b.name }, b);
 /** How many steps back undo reaches. */
 const UNDO_STEPS = 100;
 
@@ -139,7 +136,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     while (back && sameMap(back, d)) back = from.current.pop();
     if (!back) return setSteps((n) => n + 1);
     to.current.push(d);
-    setDraft({ ...back, name: d.name, shared: d.shared });
+    setDraft({ ...back, name: d.name });
     setSteps((n) => n + 1);
   };
   const undo = () => travel(past, future);
@@ -249,7 +246,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         light: draft.light,
         lights: draft.lights,
       };
-      const m = await api<StoredMap>('PUT', `/maps/${owner}/${mapId}`, { name: draft.name, shared: draft.shared, file });
+      const m = await api<StoredMap>('PUT', `/maps/${owner}/${mapId}`, { name: draft.name, file });
       setStored(m);
       setSaved(draftOf(m));
       setDraft(draftOf(m));
@@ -301,13 +298,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
           <h1>{stored.name}</h1>
         )}
         <span className="muted">
-          {width} × {height} ft{editable ? '' : ` · shared by ${stored.owner}`}
+          {width} × {height} ft{editable ? '' : ` · by ${stored.owner}`}
         </span>
-        {editable && (
-          <label className="map-page-shared" title="Shared: any GM can open scenes on it. Private: only you.">
-            <input type="checkbox" checked={draft.shared} onChange={(e) => set({ shared: e.target.checked })} /> Shared with other GMs
-          </label>
-        )}
         <span className="spacer" />
         {error && <span className="error">{error}</span>}
         <a className="link" href={`/api/maps/${owner}/${mapId}/file`} download>

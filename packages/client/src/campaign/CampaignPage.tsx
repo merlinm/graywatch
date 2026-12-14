@@ -265,7 +265,7 @@ function Play({ view }: { view: CampaignView }) {
 /**
  * Adding a map, beside the list of maps: start from a picture of the
  * GM's own (through intake), a map file, a library map, one of the GM's
- * maps or one shared with them, or blank floor. The name, the details and
+ * maps or anyone's, or blank floor. The name, the details and
  * the Add button sit at the foot, out of the scrolling.
  */
 function AddMap({
@@ -302,8 +302,8 @@ function AddMap({
       (r) => setLibrary(r.maps),
       () => setLibrary([]),
     );
-    api<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] }>('GET', '/maps').then(
-      (r) => setStored([...r.mine, ...r.shared]),
+    api<{ mine: StoredMapEntry[]; others: StoredMapEntry[] }>('GET', '/maps').then(
+      (r) => setStored([...r.mine, ...r.others]),
       () => setStored([]),
     );
   }, []);
@@ -477,7 +477,7 @@ function AddMap({
               </span>
               <b>{m.name}</b>
               <span className="muted small">
-                {sizeOf(m)} squares · {m.mine ? 'yours' : `shared by ${m.owner}`}
+                {sizeOf(m)} squares · {m.mine ? 'yours' : `by ${m.owner}`}
               </span>
             </button>
           ))}

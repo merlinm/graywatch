@@ -8567,12 +8567,6 @@ button.lore-card-head {
   font-weight: 600;
   width: 260px;
 }
-.map-page-shared {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-}
 .map-page-bar button.primary:not(:disabled) {
   background: #1b4fa8;
   border-color: #1b4fa8;
@@ -10478,4 +10472,15 @@ button.lore-leaf.picture:hover:not(:disabled) {
 .die.nat1 .poly-body {
   fill: #f0b8ad;
   stroke: #a33a2c;
+}
+.campaign-lib {
+  margin-bottom: 14px;
+}
+.campaign-lib h2 small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.campaign-lib-scenes {
+  margin: 6px 0;
+  padding-left: 22px;
 }

@@ -1,9 +1,10 @@
 /*
- * The token library page (#/campaign/N/tokens): the GM browses every monster
- * the library has, with search and filters, reads its stat block, and picks
- * the picture it is placed with in this campaign: the built-in one, or one of
- * the campaign's own. The Pictures tab holds those: upload them here (several
- * at once, or dropped onto the page) and see what uses each.
+ * The token library page (#/campaign/N/tokens): everyone in the campaign
+ * browses every monster the library has, with search and filters, reads its
+ * stat block and sees the picture it is placed with in this campaign: the
+ * built-in one, or one of the campaign's own. The GM picks that picture; the
+ * Pictures tab holds them, and the GM uploads them here (several at once, or
+ * dropped onto the page).
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -75,12 +76,7 @@ export function TokenLibraryPage({ campaignId }: { campaignId: number }) {
   };
 
   if (!view) return <p className={`page ${error ? 'error' : ''}`}>{error ?? 'Loading…'}</p>;
-  if (view.role !== 'gm')
-    return (
-      <div className="page">
-        <p className="muted">The token library is the GM’s.</p>
-      </div>
-    );
+  const gm = view.role === 'gm';
 
   const tokens = pictures.filter((p) => p.kind === 'token');
   const maps = pictures.filter((p) => p.kind === 'map');
@@ -91,10 +87,10 @@ export function TokenLibraryPage({ campaignId }: { campaignId: number }) {
     <div
       className="page wide token-library"
       onDragOver={(ev) => {
-        if (ev.dataTransfer.types.includes('Files')) ev.preventDefault();
+        if (gm && ev.dataTransfer.types.includes('Files')) ev.preventDefault();
       }}
       onDrop={(ev) => {
-        if (!ev.dataTransfer.files.length) return;
+        if (!gm || !ev.dataTransfer.files.length) return;
         ev.preventDefault();
         setTab('pictures');
         void uploadAll([...ev.dataTransfer.files]);
@@ -162,6 +158,7 @@ export function TokenLibraryPage({ campaignId }: { campaignId: number }) {
                 tokens={tokens}
                 src={src}
                 busy={busy}
+                gm={gm}
                 onArt={(art) => void setArt(entry, art)}
                 onUpload={async (files) => {
                   const [first] = await uploadAll(files);
@@ -174,22 +171,24 @@ export function TokenLibraryPage({ campaignId }: { campaignId: number }) {
         </div>
       ) : (
         <section className="library-pictures">
-          <label className={`dropzone${busy ? ' busy' : ''}`}>
-            <input
-              type="file"
-              accept={ACCEPT}
-              multiple
-              onChange={(ev) => {
-                const files = [...(ev.currentTarget.files ?? [])];
-                ev.currentTarget.value = '';
-                if (files.length) void uploadAll(files);
-              }}
-            />
-            <b>{busy ? 'Uploading…' : 'Add token pictures'}</b>
-            <span className="small muted">
-              Choose files or drop them anywhere on this page. PNG, JPEG, WebP, GIF or SVG; each becomes a 256 px round-ready token.
-            </span>
-          </label>
+          {gm && (
+            <label className={`dropzone${busy ? ' busy' : ''}`}>
+              <input
+                type="file"
+                accept={ACCEPT}
+                multiple
+                onChange={(ev) => {
+                  const files = [...(ev.currentTarget.files ?? [])];
+                  ev.currentTarget.value = '';
+                  if (files.length) void uploadAll(files);
+                }}
+              />
+              <b>{busy ? 'Uploading…' : 'Add token pictures'}</b>
+              <span className="small muted">
+                Choose files or drop them anywhere on this page. PNG, JPEG, WebP, GIF or SVG; each becomes a 256 px round-ready token.
+              </span>
+            </label>
+          )}
           {!tokens.length && <p className="muted">No token pictures yet.</p>}
           <ul className="picture-grid">
             {tokens.map((p) => {
@@ -228,6 +227,7 @@ function MonsterDetail({
   tokens,
   src,
   busy,
+  gm,
   onArt,
   onUpload,
   onClose,
@@ -238,6 +238,8 @@ function MonsterDetail({
   tokens: Picture[];
   src(art: string): string;
   busy: boolean;
+  /** The GM picks the picture; everyone else sees it. */
+  gm: boolean;
   onArt(art: string | null): void;
   onUpload(files: File[]): Promise<void>;
   onClose(): void;
@@ -250,44 +252,48 @@ function MonsterDetail({
       </button>
       <StatBlock entry={entry} art={art} src={src} />
 
-      <h4>Picture in this campaign</h4>
-      <p className="small muted">Placing a {entry.name} from the library uses this picture. Tokens already on a map keep theirs.</p>
-      <ul className="picture-pick">
-        {entry.art && (
-          <li>
-            <button className={!own ? 'on' : ''} title="The built-in picture" onClick={() => onArt(null)}>
-              <img src={src(entry.art)} alt="" />
+      {gm && (
+        <>
+          <h4>Picture in this campaign</h4>
+          <p className="small muted">Placing a {entry.name} from the library uses this picture. Tokens already on a map keep theirs.</p>
+          <ul className="picture-pick">
+            {entry.art && (
+              <li>
+                <button className={!own ? 'on' : ''} title="The built-in picture" onClick={() => onArt(null)}>
+                  <img src={src(entry.art)} alt="" />
+                </button>
+                <span className="small">Built-in</span>
+              </li>
+            )}
+            {tokens.map((p) => (
+              <li key={p.art}>
+                <button className={own === p.art ? 'on' : ''} title="One of the campaign’s pictures" onClick={() => onArt(p.art)}>
+                  <img src={src(p.art)} alt="" loading="lazy" />
+                </button>
+              </li>
+            ))}
+            <li>
+              <label className={`picture-upload${busy ? ' busy' : ''}`} title="Upload a picture and use it">
+                <input
+                  type="file"
+                  accept={ACCEPT}
+                  onChange={(ev) => {
+                    const files = [...(ev.currentTarget.files ?? [])];
+                    ev.currentTarget.value = '';
+                    if (files.length) void onUpload(files);
+                  }}
+                />
+                <span>{busy ? '…' : '+'}</span>
+              </label>
+              <span className="small">Upload</span>
+            </li>
+          </ul>
+          {own && !entry.art && (
+            <button className="linklike small" onClick={() => onArt(null)}>
+              Use no picture
             </button>
-            <span className="small">Built-in</span>
-          </li>
-        )}
-        {tokens.map((p) => (
-          <li key={p.art}>
-            <button className={own === p.art ? 'on' : ''} title="One of the campaign’s pictures" onClick={() => onArt(p.art)}>
-              <img src={src(p.art)} alt="" loading="lazy" />
-            </button>
-          </li>
-        ))}
-        <li>
-          <label className={`picture-upload${busy ? ' busy' : ''}`} title="Upload a picture and use it">
-            <input
-              type="file"
-              accept={ACCEPT}
-              onChange={(ev) => {
-                const files = [...(ev.currentTarget.files ?? [])];
-                ev.currentTarget.value = '';
-                if (files.length) void onUpload(files);
-              }}
-            />
-            <span>{busy ? '…' : '+'}</span>
-          </label>
-          <span className="small">Upload</span>
-        </li>
-      </ul>
-      {own && !entry.art && (
-        <button className="linklike small" onClick={() => onArt(null)}>
-          Use no picture
-        </button>
+          )}
+        </>
       )}
     </div>
   );

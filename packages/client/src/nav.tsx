@@ -30,6 +30,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/feats') return [{ label: 'Feats' }];
   if (hash === '#/items') return [{ label: 'Items' }];
   if (hash === '#/maps') return [{ label: 'Maps' }];
+  if (hash === '#/campaigns') return [{ label: 'Campaigns' }];
   if (hash === '#/account') return [{ label: 'Your account' }];
   if (hash === '#/monsters') return [{ label: 'Monsters' }];
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
@@ -55,10 +56,10 @@ export function Brand() {
 }
 
 /**
- * The Library menu: spells, classes, races, feats and items for everyone, monsters for GMs, and the token library
- * of each campaign the account runs (GMs only: its stat blocks would spoil
- * the monsters for players). `newTab`: open them beside the page (from the
- * map, so the table stays where it is).
+ * The Library menu, the same for everyone: spells, classes, races, feats,
+ * items, monsters, maps, campaigns, and the token library of each campaign
+ * the account is in. `newTab`: open them beside the page (from the map, so
+ * the table stays where it is).
  */
 export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }) {
   const box = useRef<HTMLDetailsElement>(null);
@@ -70,7 +71,7 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
     addEventListener('pointerdown', onDown, true);
     return () => removeEventListener('pointerdown', onDown, true);
   }, []);
-  const runs = me.campaigns.filter((c) => c.role === 'gm');
+  const ins = me.campaigns;
   const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
   const close = () => box.current && (box.current.open = false);
   return (
@@ -92,17 +93,18 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
         <a role="menuitem" href="#/items" onClick={close} {...target}>
           Items
         </a>
-        {runs.length > 0 && (
-          <a role="menuitem" href="#/monsters" onClick={close} {...target}>
-            Monsters
-          </a>
-        )}
+        <a role="menuitem" href="#/monsters" onClick={close} {...target}>
+          Monsters
+        </a>
         <a role="menuitem" href="#/maps" onClick={close} {...target}>
           Maps
         </a>
-        {runs.map((c) => (
+        <a role="menuitem" href="#/campaigns" onClick={close} {...target}>
+          Campaigns
+        </a>
+        {ins.map((c) => (
           <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
-            Tokens{runs.length > 1 ? <small> · {c.name}</small> : null}
+            Tokens{ins.length > 1 ? <small> · {c.name}</small> : null}
           </a>
         ))}
       </div>

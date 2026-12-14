@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters (GMs). */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns. */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -15,6 +15,7 @@ import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
 import { MapEditorPage } from './maps/MapEditorPage';
 import { MapsPage } from './maps/MapsPage';
+import { CampaignLibraryPage } from './CampaignLibraryPage';
 import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
 
@@ -89,8 +90,10 @@ export function App() {
           ) : (
             <RaceLibraryPage key={hash} raceSlug={lore[2]} />
           )
-        ) : hash === '#/monsters' && me.campaigns.some((c) => c.role === 'gm') ? (
+        ) : hash === '#/monsters' ? (
           <MonsterLibraryPage />
+        ) : hash === '#/campaigns' ? (
+          <CampaignLibraryPage me={me} />
         ) : hash === '#/maps' ? (
           <MapsPage />
         ) : hash === '#/items' ? (

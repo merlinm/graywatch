@@ -1,7 +1,7 @@
 /*
  * Maps in the library (gw.map): what a new scene starts from. Each belongs
- * to the GM who added it; its owner edits it on the map page, and it is
- * shared (any GM may open scenes on it) or private. A scene opened on one
+ * to the GM who added it; its owner edits it on the map page, and everyone
+ * sees it and may open scenes on it. A scene opened on one
  * takes a copy of its picture, heights, light and lights, and the map's
  * terrain as it stands; what the scene does with them stays in the scene.
  */
@@ -31,7 +31,6 @@ export interface LibraryEntry {
   name: string;
   widthFt: number;
   heightFt: number;
-  shared: boolean;
   owner: string;
   mine: boolean;
   /** builtin/<file>, or 'own' (served at /api/maps/<account>/<map>/picture); null: none. */
@@ -63,14 +62,13 @@ interface MapRow {
   height: number;
   terrain: string;
   background_asset: string | null;
-  shared: boolean;
   details: MapDetails;
   updated: Date;
   owner: string;
   campaigns: number;
 }
 
-const SELECT = `SELECT m.account_id, m.map_id, m.name, m.width, m.height, m.terrain, m.background_asset, m.shared, m.details, m.updated, a.display_name AS owner,
+const SELECT = `SELECT m.account_id, m.map_id, m.name, m.width, m.height, m.terrain, m.background_asset, m.details, m.updated, a.display_name AS owner,
     (SELECT count(DISTINCT s.campaign_id)::INT FROM gw.scene s WHERE s.map_account_id = m.account_id AND s.map_id = m.map_id) AS campaigns
   FROM gw.map m JOIN gw.account a USING (account_id)`;
 
@@ -80,7 +78,6 @@ const entryOf = (r: MapRow, viewer: number): LibraryEntry => ({
   name: r.name,
   widthFt: r.width,
   heightFt: r.height,
-  shared: r.shared,
   owner: r.owner,
   mine: r.account_id === viewer,
   picture: r.background_asset,
@@ -88,25 +85,20 @@ const entryOf = (r: MapRow, viewer: number): LibraryEntry => ({
   campaigns: r.campaigns,
 });
 
-/** The viewer's own maps and those others share, each newest first. */
-export async function storedMaps(db: Db, accountId: number): Promise<{ mine: LibraryEntry[]; shared: LibraryEntry[] }> {
-  const rows = (
-    await db.query<MapRow>(
-      `${SELECT} WHERE m.library_id IS NULL AND m.removed IS NULL AND (m.account_id = $1 OR m.shared) ORDER BY m.updated DESC, m.map_id DESC`,
-      [accountId],
-    )
-  ).rows;
+/** Every map in the library: the viewer's own, and everyone else's, each newest first. */
+export async function storedMaps(db: Db, accountId: number): Promise<{ mine: LibraryEntry[]; others: LibraryEntry[] }> {
+  const rows = (await db.query<MapRow>(`${SELECT} WHERE m.library_id IS NULL AND m.removed IS NULL ORDER BY m.updated DESC, m.map_id DESC`)).rows;
   return {
     mine: rows.filter((r) => r.account_id === accountId).map((r) => entryOf(r, accountId)),
-    shared: rows.filter((r) => r.account_id !== accountId).map((r) => entryOf(r, accountId)),
+    others: rows.filter((r) => r.account_id !== accountId).map((r) => entryOf(r, accountId)),
   };
 }
 
-/** A map the viewer may see (their own, or shared), or null. */
+/** A map in the library (anyone may see it), or null. */
 async function mapRow(db: Db, accountId: number, owner: number, mapId: number): Promise<MapRow | null> {
   const r = (await db.query<MapRow>(`${SELECT} WHERE m.account_id = $1 AND m.map_id = $2 AND m.library_id IS NULL AND m.removed IS NULL`, [owner, mapId]))
     .rows[0];
-  return r && (r.shared || r.account_id === accountId) ? r : null;
+  return r ?? null;
 }
 
 /** A map as a map file (without its picture): what the map page edits and a download carries. */
@@ -181,7 +173,7 @@ export interface PictureRead {
 /**
  * A map's picture and its door in one query: with a campaign, for a member
  * of it (checked by the caller) when a scene there is on the map; without,
- * for its owner or one it is shared with. Null when there is none to see.
+ * for anyone, while it is in the library. Null when there is none to see.
  */
 export async function mapPictureRead(
   db: Db,
@@ -235,17 +227,15 @@ function readStored(f: unknown): { name: string; width: number; height: number; 
 }
 
 /**
- * The owner saves their map from the map page: its name, whether it is
- * shared, and its terrain, heights, light and lights as a map file holds
+ * The owner saves their map from the map page: its name, and its terrain, heights, light and lights as a map file holds
  * them (the same size as before). False: no such map of theirs.
  */
 export async function saveStoredMap(db: Db, accountId: number, mapId: number, body: unknown): Promise<boolean> {
-  const b = (body ?? {}) as { name?: unknown; shared?: unknown; file?: unknown };
+  const b = (body ?? {}) as { name?: unknown; file?: unknown };
   const r = await ownRow(db, accountId, mapId);
   if (!r) return false;
   const name = typeof b.name === 'string' ? b.name.trim().slice(0, 80) : '';
   if (!name) throw new MapSaveError('a map needs a name');
-  if (typeof b.shared !== 'boolean') throw new MapSaveError('shared is true or false');
   const f = (b.file ?? {}) as Partial<MapFile>;
   if (f.widthFt !== r.width || f.heightFt !== r.height) throw new MapSaveError(`the map stays ${r.width} × ${r.height} ft`);
   /* The map page sends the version its letters are in; one from before versions said so meant 1. */
@@ -257,7 +247,7 @@ export async function saveStoredMap(db: Db, accountId: number, mapId: number, bo
     read.terrain,
     JSON.stringify(read.details),
     r.background_asset,
-    b.shared,
+    true,
   ]);
   return true;
 }

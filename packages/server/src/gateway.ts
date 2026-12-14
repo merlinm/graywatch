@@ -679,7 +679,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
           }
         }
         const campaignId = posInt(target.campaignId, 'campaignId');
-        /* A map in the library (the GM's own, or shared): its terrain as it stands, and the picture, heights, light and lights it starts with. */
+        /* A map in the library (anyone's): its terrain as it stands, and the picture, heights, light and lights it starts with. */
         if (i.map !== undefined && (await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM opens scenes');
         const stored = i.map === undefined ? undefined : await openingOf(pool, accountId, posInt(i.map?.accountId, 'map owner'), posInt(i.map?.mapId, 'map'));
         if (stored === null) throw new HttpError(400, 'invalid', 'no such map in the library');

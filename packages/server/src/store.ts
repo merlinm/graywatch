@@ -743,7 +743,7 @@ export async function createScene(
     background?: string | null;
     /** More to do as the scene opens, in order, under the same intent number (a library map's heights, a map file's doors and lights). */
     steps?: SceneIntent[];
-    /** A map in the library, the GM's own or one shared with them: the scene opens on its terrain as it stands. */
+    /** A map in the library, anyone's: the scene opens on its terrain as it stands. */
     fromMap?: { accountId: number; mapId: number };
     /** Start with fog of war (default: on). */
     fog?: boolean;

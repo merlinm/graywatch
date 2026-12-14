@@ -111,14 +111,13 @@ export type NewMapIntent =
   /** The GM removes a player (target removeMember): their characters leave the maps and the campaign, and are kept. */
   | { type: 'campaign.removeMember'; accountId: number };
 
-/** A map in the library (GET /maps): the viewer's own, edited on the map page, or one another GM shares. */
+/** A map in the library (GET /maps): everyone's, open to all; only its owner edits it, on the map page. */
 export interface StoredMapEntry {
   accountId: number;
   mapId: number;
   name: string;
   widthFt: number;
   heightFt: number;
-  shared: boolean;
   owner: string;
   mine: boolean;
   /** builtin/<file>, 'own' (its own picture), or null. */

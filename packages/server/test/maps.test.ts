@@ -179,7 +179,7 @@ describe('map intake and map files', () => {
     expect([bad.status, bad.body.message]).toEqual([400, 'rows row 2 has 2 squares, expected 3 like row 1']);
   });
 
-  it('keeps maps in the library: the owner edits them, shared ones open in any campaign, open scenes keep their copy', async () => {
+  it('keeps maps in the library: the owner edits them, everyone sees them and opens them in any campaign, open scenes keep their copy', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
     const pic = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#753' } })
@@ -195,7 +195,7 @@ describe('map intake and map files', () => {
     expect(list.mine.map((m: any) => m.name)).toContain('Cellar');
     expect(list.mine.map((m: any) => m.name)).not.toContain('Built-in hall');
     const cellar = list.mine.find((m: any) => m.name === 'Cellar');
-    expect(cellar).toMatchObject({ widthFt: 40, heightFt: 20, shared: false, mine: true });
+    expect(cellar).toMatchObject({ widthFt: 40, heightFt: 20, mine: true });
     expect(cellar.picture).toBe('own');
     const base = `/api/maps/${cellar.accountId}/${cellar.mapId}`;
     const full = await gm.raw('GET', `${base}/picture`);
@@ -208,7 +208,7 @@ describe('map intake and map files', () => {
     expect((await gm.raw('GET', `${base}/picture?thumb`, undefined, undefined, { 'if-none-match': thumb.headers.get('etag')! })).status).toBe(304);
     expect((await gm.raw('GET', `${base}/picture`, undefined, undefined, { 'if-none-match': full.headers.get('etag')! })).status).toBe(304);
 
-    /* The owner draws a wall across, paints low ground, places a light, and shares it. */
+    /* The owner draws a wall across, paints low ground and places a light. */
     const got = (await gm.call('GET', base)).body;
     const t = rleDecode(got.file.terrain, 800)!.split('');
     for (let x = 0; x < 40; x++) t[10 * 40 + x] = '#';
@@ -223,20 +223,21 @@ describe('map intake and map files', () => {
 
     const alice = new Browser();
     await alice.signIn('Alice');
-    expect((await alice.call('GET', base)).status).toBe(404);
-    expect((await alice.raw('GET', `${base}/picture?thumb`)).status).toBe(404);
-    expect((await alice.call('PUT', base, { name: 'Mine now', shared: true, file })).status).toBe(403);
-    expect((await gm.call('PUT', base, { name: 'Cellar', shared: true, file: { ...file, widthFt: 45 } })).status).toBe(400);
-    const saved = await gm.call('PUT', base, { name: 'Wine cellar', shared: true, file });
+    /* Everyone sees it from the start, and only its owner changes it. */
+    expect((await alice.call('GET', base)).status).toBe(200);
+    expect((await alice.raw('GET', `${base}/picture?thumb`)).status).toBe(200);
+    expect((await alice.call('PUT', base, { name: 'Mine now', file })).status).toBe(403);
+    expect((await gm.call('PUT', base, { name: 'Cellar', file: { ...file, widthFt: 45 } })).status).toBe(400);
+    const saved = await gm.call('PUT', base, { name: 'Wine cellar', file });
     expect(saved.status).toBe(200);
-    expect(saved.body).toMatchObject({ name: 'Wine cellar', shared: true });
+    expect(saved.body).toMatchObject({ name: 'Wine cellar' });
 
     /* The scene already open keeps the map it opened with. */
     const old = (await gm.call('GET', `/api/scenes/1/${first}`)).body;
     expect(old.map.terrain).toBe('.'.repeat(800));
 
-    /* Another GM sees it shared, can't change it, and opens a scene on it in their own campaign. */
-    expect((await alice.call('GET', '/api/maps')).body.shared.map((m: any) => m.name)).toContain('Wine cellar');
+    /* Another GM sees it, can't change it, and opens a scene on it in their own campaign. */
+    expect((await alice.call('GET', '/api/maps')).body.others.map((m: any) => m.name)).toContain('Wine cellar');
     expect((await alice.call('GET', base)).body).toMatchObject({ mine: false, owner: 'Morgan' });
     const campaignId = (await alice.call('POST', '/api/campaigns', { name: 'Alice runs one' })).body.campaignId as number;
     const opened = await alice.intent({ campaignId, newScene: true }, { type: 'scene.open', map: { accountId: cellar.accountId, mapId: cellar.mapId } });
@@ -280,11 +281,6 @@ describe('map intake and map files', () => {
     expect(after.headers.get('etag')).not.toBe(etag);
     expect(second.ok).toBe(true);
 
-    /* Made private again, it is the owner's alone. */
-    await gm.call('PUT', base, { name: 'Wine cellar', shared: false, file });
-    expect((await alice.intent({ campaignId, newScene: true }, { type: 'scene.open', map: { accountId: cellar.accountId, mapId: cellar.mapId } })).code).toBe(
-      'invalid',
-    );
     const dl = await gm.raw('GET', `${base}/file`);
     expect(dl.headers.get('content-disposition')).toContain('Wine-cellar.graywatch-map.json');
     expect(((await dl.json()) as any).picture.mime).toBe('image/webp');
@@ -295,7 +291,7 @@ describe('map intake and map files', () => {
     await gm.signIn('Morgan');
     expect((await gm.call('POST', '/api/maps', { name: 'Odd', widthFt: 33, heightFt: 20 })).status).toBe(400);
     const blank = (await gm.call('POST', '/api/maps', { name: 'Courtyard', widthFt: 30, heightFt: 20 })).body;
-    expect(blank).toMatchObject({ name: 'Courtyard', widthFt: 30, heightFt: 20, shared: false, mine: true, picture: null });
+    expect(blank).toMatchObject({ name: 'Courtyard', widthFt: 30, heightFt: 20, mine: true, picture: null });
     const base = `/api/maps/${blank.accountId}/${blank.mapId}`;
 
     const pic = await sharp({ create: { width: 600, height: 400, channels: 3, background: '#575' } })

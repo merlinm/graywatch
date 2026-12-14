@@ -1,12 +1,13 @@
 /*
- * Maps in the library: the viewer's own (made by adding a picture, a map
- * file or a blank floor to a campaign), edited on the map page, and the
- * maps other GMs share. A map is opened in a campaign from its "Add a map".
+ * Maps in the library, everyone's, open to every player: the viewer's own
+ * (made here or by adding a map to a campaign), edited on the map page;
+ * everyone else's, to look at; and the built-in maps. A map is opened in a
+ * campaign from its "Add a map".
  */
 
 import { useEffect, useState } from 'react';
-import { api, storedMapPicture, type StoredMapEntry } from '../api';
-import { pickImage, thumbUrl, upload } from '../art';
+import { api, storedMapPicture, type LibraryMap, type StoredMapEntry } from '../api';
+import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { MapIntake } from '../campaign/MapIntake';
 import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from './mapFiles';
 
@@ -155,18 +156,36 @@ function MapCard({ m }: { m: StoredMapEntry }) {
       <span className="map-thumb">{pic ? <img src={thumbUrl(pic)} alt="" /> : <span>no picture</span>}</span>
       <b>{m.name}</b>
       <span className="muted small">
-        {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? (m.shared ? 'shared' : 'private') : `shared by ${m.owner}`}
+        {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `by ${m.owner}`}
         {m.campaigns > 0 && ` · in ${m.campaigns === 1 ? 'a campaign' : `${m.campaigns} campaigns`}`}
       </span>
     </a>
   );
 }
 
+/* A built-in map: ready to play, added to a campaign from its "Add a map". */
+function BuiltinCard({ m }: { m: LibraryMap }) {
+  return (
+    <div className="map-card" title={m.about}>
+      <span className="map-thumb">
+        <img src={thumbUrl(artUrl(m.picture, null))} alt="" loading="lazy" decoding="async" />
+      </span>
+      <b>{m.name}</b>
+      <span className="muted small">
+        {m.widthFt / 5} × {m.heightFt / 5} squares · built in
+      </span>
+    </div>
+  );
+}
+
 export function MapsPage() {
-  const [maps, setMaps] = useState<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] } | null>(null);
+  const [maps, setMaps] = useState<{ mine: StoredMapEntry[]; others: StoredMapEntry[] } | null>(null);
+  const [builtin, setBuiltin] = useState<LibraryMap[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api<{ mine: StoredMapEntry[]; shared: StoredMapEntry[] }>('GET', '/maps').then(setMaps, (err) => setError((err as Error).message));
+    const fail = (err: unknown) => setError((err as Error).message);
+    api<{ mine: StoredMapEntry[]; others: StoredMapEntry[] }>('GET', '/maps').then(setMaps, fail);
+    api<{ maps: LibraryMap[] }>('GET', '/maps/library').then((r) => setBuiltin(r.maps), fail);
   }, []);
   if (!maps) return error ? <p className="error">{error}</p> : <p className="loading">Loading…</p>;
   return (
@@ -177,8 +196,8 @@ export function MapsPage() {
         <h2>Your maps</h2>
         <NewMap onError={setError} />
         <p className="muted small">
-          Make maps here, or add them to a campaign with “Add a map…”: both are kept here. Open one to edit its walls, doors, heights and lights, or to share it
-          with other GMs. A new scene on a map starts from it as it stands; scenes already open keep their own copy.
+          Make maps here, or add them to a campaign with “Add a map…”: both are kept here, and everyone can see them and open scenes on them. Open one to edit
+          its walls, doors, heights and lights. A new scene on a map starts from it as it stands; scenes already open keep their own copy.
         </p>
         {maps.mine.length ? (
           <div className="map-grid">
@@ -191,15 +210,27 @@ export function MapsPage() {
         )}
       </section>
       <section className="card">
-        <h2>Shared by other GMs</h2>
-        {maps.shared.length ? (
+        <h2>Everyone else’s maps</h2>
+        {maps.others.length ? (
           <div className="map-grid">
-            {maps.shared.map((m) => (
+            {maps.others.map((m) => (
               <MapCard key={`${m.accountId}.${m.mapId}`} m={m} />
             ))}
           </div>
         ) : (
           <p className="muted">None yet.</p>
+        )}
+      </section>
+      <section className="card">
+        <h2>Built-in maps</h2>
+        {builtin === null ? (
+          <p className="muted">Loading…</p>
+        ) : (
+          <div className="map-grid">
+            {builtin.map((m) => (
+              <BuiltinCard key={m.id} m={m} />
+            ))}
+          </div>
         )}
       </section>
     </div>
