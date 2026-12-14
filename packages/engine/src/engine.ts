@@ -1305,7 +1305,7 @@ function slips(c: Ctx, id: string, from: Cell, path: Cell[]) {
   ];
   for (const z of c.w.scene.zones ?? [])
     if (z.kind === 'growth' && z.slipFt && z.at)
-      ice.push({ feet: feetInside(from, path, z.at, z.radiusFt), every: z.slipFt, dc: z.save.dc, label: z.name, source: z.casterId });
+      ice.push({ feet: feetInside(board(c).map, from, path, z.at, z.radiusFt), every: z.slipFt, dc: z.save.dc, label: z.name, source: z.casterId });
   for (const s of ice)
     for (let k = Math.floor(s.feet / s.every + 1e-9); k > 0; k--) {
       const x = creatureOf(c.w, id);
@@ -1321,7 +1321,7 @@ function slips(c: Ctx, id: string, from: Cell, path: Cell[]) {
  */
 function thorns(c: Ctx, z: SpellZone, id: string, from: Cell, path: Cell[]) {
   if (!z.everyFt || !z.damage.length || !z.at) return;
-  const feet = feetInside(from, path, z.at, z.radiusFt);
+  const feet = feetInside(board(c).map, from, path, z.at, z.radiusFt);
   const times = Math.floor(feet / z.everyFt + 1e-9);
   const x = creatureOf(c.w, id);
   if (!times || !x || !isAlive(x) || x.death.dead) return;

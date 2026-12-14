@@ -970,6 +970,23 @@ describe('growth spells', () => {
     replays(t);
   });
 
+  it('overgrowth stops at walls: the corridor beyond a wall stays clear', () => {
+    const t = new Table({
+      rows: ['######################', '#....................#', '######################', '#....................#', '######################'],
+    });
+    t.hero('wiz', 1, 1, { spellcasting: GROWER });
+    t.monster(mob('goblin', 'g'), 12, 3);
+    t.start([15, 5]);
+    /* 20 ft round sq(8, 1) reaches 10 ft past the wall, but not through it. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'spike-growth', point: sq(8, 1) }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    expect(findPath(t.board, 'g', sq(6, 3))?.costFt).toBe(30);
+    const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(6, 3)] });
+    expect(ev(walk, 'moved')).toMatchObject({ costFt: 30 });
+    expect(ev(walk, 'damage.dealt')).toBeUndefined();
+    replays(t);
+  });
+
   it('Plant Growth: 4 ft a foot, harmless, needing no concentration; it stays until the GM clears it', () => {
     const t = new Table({ rows: HALL });
     t.hero('wiz', 1, 1, { spellcasting: GROWER });

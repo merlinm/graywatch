@@ -23,11 +23,12 @@ import {
   type SpellZone,
   type Creature,
   type GridMap,
+  groundCells,
   type Height,
   type MapShape,
   type MapObject,
 } from '@graywatch/engine';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { DoorGlyph } from './DoorIcon';
 import {
@@ -595,6 +596,41 @@ function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
 }
 
 /**
+ * Draws its children only on the ground a zone spread over (`groundCells`):
+ * ice and overgrowth stop at walls and closed doors, as they do in play.
+ */
+function GroundClip({ map, at, radiusFt, children }: { map: GridMap; at: Cell; radiusFt: number; children: React.ReactNode }) {
+  const id = useId().replace(/:/g, '');
+  const d = useMemo(() => {
+    /* The cells, merged into runs along each row. */
+    const rows = new Map<number, number[]>();
+    for (const i of groundCells(map, at, radiusFt)) {
+      const y = Math.floor(i / map.width);
+      (rows.get(y) ?? rows.set(y, []).get(y)!).push(i % map.width);
+    }
+    let out = '';
+    for (const [y, xs] of rows) {
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k < xs.length;) {
+        let e = k;
+        while (e + 1 < xs.length && xs[e + 1] === xs[e]! + 1) e++;
+        out += `M${xs[k]! * PX} ${y * PX}h${(e - k + 1) * PX}v${PX}h${-(e - k + 1) * PX}Z`;
+        k = e + 1;
+      }
+    }
+    return out;
+  }, [map, at.x, at.y, radiusFt]);
+  return (
+    <g clipPath={`url(#${id})`}>
+      <clipPath id={id}>
+        <path d={d} />
+      </clipPath>
+      {children}
+    </g>
+  );
+}
+
+/**
  * Ground overgrowing (Plant Growth, Spike Growth): a green flush runs out
  * to the edge as the ground spreads (GrowthMark), and shoots, or thorny
  * canes, spring up across it, the nearer first.
@@ -687,9 +723,12 @@ function GrowthPatterns() {
  * Growth), with tufts along its edge. `growing`: just cast, it spreads out
  * from the point.
  */
-function GrowthMark({ zone, at, growing }: { zone: SpellZone; at: Cell; growing: boolean }) {
-  if (zone.slipFt) return <IceMark zone={zone} at={at} spreading={growing} />;
-  return <GrownMark zone={zone} at={at} growing={growing} />;
+function GrowthMark({ map, zone, at, growing }: { map: GridMap; zone: SpellZone; at: Cell; growing: boolean }) {
+  return (
+    <GroundClip map={map} at={at} radiusFt={zone.radiusFt}>
+      {zone.slipFt ? <IceMark zone={zone} at={at} spreading={growing} /> : <GrownMark zone={zone} at={at} growing={growing} />}
+    </GroundClip>
+  );
 }
 
 /**
@@ -2595,7 +2634,13 @@ export function Board(props: BoardProps) {
             if (z.kind === 'cloud') return <CloudMark key={z.id} zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />;
             if (z.kind === 'growth')
               return (
-                <GrowthMark key={z.id} zone={z} at={at} growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)} />
+                <GrowthMark
+                  key={z.id}
+                  map={props.board.map}
+                  zone={z}
+                  at={at}
+                  growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)}
+                />
               );
             return <ZoneMark key={z.id} zone={z} at={at} />;
           })}
@@ -2795,7 +2840,9 @@ export function Board(props: BoardProps) {
             ) : f.kind === 'mark' ? (
               <MarkFx key={f.id} fx={f} />
             ) : f.kind === 'sprout' ? (
-              <Sprout key={f.id} fx={f} />
+              <GroundClip key={f.id} map={props.board.map} at={f.at} radiusFt={f.radiusFt}>
+                <Sprout fx={f} />
+              </GroundClip>
             ) : f.kind === 'hail' ? (
               <Hail key={f.id} fx={f} />
             ) : f.kind === 'tide' ? (

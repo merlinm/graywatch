@@ -487,25 +487,114 @@ export function samples(a: Cell, b: Cell): Cell[] {
   return out;
 }
 
+/** Terrain that stops spells: walls and closed doors. Low obstacles (crates, rubble) don't. */
+export const stopsSpells = (map: GridMap, x: number, y: number) => {
+  const t = terrainAt(map, x, y);
+  return !t || (!t.walkable && t.blocksSight);
+};
+
+/**
+ * Is there a clear line from the middle of cell `from` (a position) to the
+ * middle of cell `to`? Walked in half-foot steps; a step is stopped only if every cell
+ * touching it stops spells, so a line grazing a wall face or slipping past a
+ * corner gets through.
+ */
+export function lineOfEffect(map: GridMap, from: Cell, to: Cell): boolean {
+  const ax = 2 * from.x + 1;
+  const ay = 2 * from.y + 1;
+  const bx = 2 * to.x + 1;
+  const by = 2 * to.y + 1;
+  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+  for (let k = 1; k < n; k++) {
+    const sx = ax + Math.round((k * (bx - ax)) / n);
+    const sy = ay + Math.round((k * (by - ay)) / n);
+    const xs = sx % 2 === 0 ? [sx / 2 - 1, sx / 2] : [(sx - 1) / 2];
+    const ys = sy % 2 === 0 ? [sy / 2 - 1, sy / 2] : [(sy - 1) / 2];
+    if (xs.every((x) => ys.every((y) => stopsSpells(map, x, y)))) return false;
+  }
+  return true;
+}
+
 /** Extra cost per foot at a point: difficult terrain, or overgrowth (the dearer: they do not add up). */
 const extraAt = (board: Board, p: Cell): number => Math.max(difficultAt(board.map, p) ? 1 : 0, growthAt(board, p));
 
-/** Overgrown ground (Plant Growth, Spike Growth) with its centre within the radius: what a foot there costs on top of itself. */
+/**
+ * The ground a zone spread over: the open cells within `radiusFt` of its
+ * point that it can reach across open ground, so ice and overgrowth stop at
+ * walls and closed doors but flow round pillars, and through a doorway only
+ * as far as the way round leaves room. A cell counts if its straight
+ * distance plus the detour to reach it is within the radius. Kept, per map
+ * and terrain, as moves ask often.
+ */
+export function groundCells(map: GridMap, at: Cell, radiusFt: number): Set<number> {
+  const key = `${map.id}|${at.x},${at.y}|${radiusFt}`;
+  const hit = GROUND.get(key);
+  if (hit && hit.terrain === map.terrain && hit.width === map.width) return hit.cells;
+  const cells = new Set<number>();
+  const { width, height } = map;
+  const x0 = Math.max(0, at.x - radiusFt);
+  const x1 = Math.min(width - 1, at.x + radiusFt);
+  const y0 = Math.max(0, at.y - radiusFt);
+  const y1 = Math.min(height - 1, at.y + radiusFt);
+  const open = (x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && !stopsSpells(map, x, y);
+  /* The shortest way over open ground, in steps of 1 and √2, against the same measure straight. */
+  const octile = (x: number, y: number) => {
+    const dx = Math.abs(x - at.x);
+    const dy = Math.abs(y - at.y);
+    return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+  };
+  const dist = new Map<number, number>();
+  const heap = new Heap();
+  if (open(at.x, at.y)) {
+    dist.set(at.y * width + at.x, 0);
+    heap.push([0, at.y * width + at.x]);
+  }
+  while (heap.size) {
+    const [d, k] = heap.pop();
+    if (d > dist.get(k)!) continue;
+    const x = k % width;
+    const y = (k - x) / width;
+    const euclid = Math.hypot(x - at.x, y - at.y);
+    if (euclid + d - octile(x, y) > radiusFt + 1e-9) continue;
+    cells.add(k);
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || !open(x + dx, y + dy)) continue;
+        /* Not squeezing diagonally between two walls. */
+        if (dx && dy && !open(x + dx, y) && !open(x, y + dy)) continue;
+        const nk = (y + dy) * width + x + dx;
+        const nd = d + (dx && dy ? Math.SQRT2 : 1);
+        if (nd < (dist.get(nk) ?? Infinity)) {
+          dist.set(nk, nd);
+          heap.push([nd, nk]);
+        }
+      }
+  }
+  if (GROUND.size >= 64) GROUND.clear();
+  GROUND.set(key, { terrain: map.terrain, width, cells });
+  return cells;
+}
+const GROUND = new Map<string, { terrain: string; width: number; cells: Set<number> }>();
+
+/** Is a point on a zone's ground? */
+export const onGround = (map: GridMap, at: Cell, radiusFt: number, p: Cell): boolean =>
+  (p.x - at.x) ** 2 + (p.y - at.y) ** 2 <= radiusFt ** 2 && groundCells(map, at, radiusFt).has(p.y * map.width + p.x);
+
+/** Overgrown ground (Plant Growth, Spike Growth) the point is on: what a foot there costs on top of itself. */
 export function growthAt(board: Board, p: Cell): number {
   let n = 0;
-  for (const z of board.zones ?? [])
-    if (z.kind === 'growth' && z.at && z.costFt && (p.x - z.at.x) ** 2 + (p.y - z.at.y) ** 2 <= z.radiusFt ** 2) n = Math.max(n, z.costFt);
+  for (const z of board.zones ?? []) if (z.kind === 'growth' && z.at && z.costFt && onGround(board.map, z.at, z.radiusFt, p)) n = Math.max(n, z.costFt);
   return n;
 }
 
-/** How far, in feet, a move from `from` along `path` went with its centre within `radiusFt` of `at`. */
-export function feetInside(from: Cell, path: Cell[], at: Cell, radiusFt: number): number {
+/** How far, in feet, a move from `from` along `path` went with its centre on a zone's ground. */
+export function feetInside(map: GridMap, from: Cell, path: Cell[], at: Cell, radiusFt: number): number {
   let feet = 0;
   let a = from;
   for (const b of path) {
     const pts = samples(a, b);
     const step = pts.length ? Math.hypot(b.x - a.x, b.y - a.y) / pts.length : 0;
-    for (const p of pts) if ((p.x - at.x) ** 2 + (p.y - at.y) ** 2 <= radiusFt ** 2) feet += step;
+    for (const p of pts) if (onGround(map, at, radiusFt, p)) feet += step;
     a = b;
   }
   return feet;
@@ -946,10 +1035,7 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   for (const z of board.zones ?? []) {
     if (z.kind !== 'growth' || !z.at || !z.costFt) continue;
     if (slow === g.slow) slow = Uint8Array.from(g.slow);
-    const r = z.radiusFt;
-    for (let y = Math.max(0, z.at.y - r); y <= Math.min(height - 1, z.at.y + r); y++)
-      for (let x = Math.max(0, z.at.x - r); x <= Math.min(width - 1, z.at.x + r); x++)
-        if ((x - z.at.x) ** 2 + (y - z.at.y) ** 2 <= r * r) slow[y * width + x] = Math.max(slow[y * width + x]!, z.costFt);
+    for (const i of groundCells(board.map, z.at, z.radiusFt)) slow[i] = Math.max(slow[i]!, z.costFt);
   }
   const dist = new Float64Array(width * height).fill(Infinity);
   const prev = new Int32Array(width * height).fill(-1);

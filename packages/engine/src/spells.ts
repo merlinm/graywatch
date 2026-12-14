@@ -2,7 +2,7 @@ import originalSpellsJson from './content/original/spells.json';
 import spellsJson from './content/srd51/spells.json';
 import monsterActionsJson from './content/srd51/monster-actions.json';
 import originalMonsterActionsJson from './content/original/monster-actions.json';
-import { coveredCells, terrainAt, withinFt } from './grid';
+import { coveredCells, lineOfEffect, stopsSpells, withinFt } from './grid';
 import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type EffectMods, type GridMap } from './types';
 
 /*
@@ -322,34 +322,6 @@ export const rangeOf = (s: SpellDef) => (s.rangeFt === 'touch' ? 5 : s.rangeFt =
 /* Areas. Everything is decided on the 1 ft cells with integer maths.  */
 /* A creature is in an area if any cell under its base is.             */
 /* ------------------------------------------------------------------ */
-
-/** Terrain that stops spells: walls and closed doors. Low obstacles (crates, rubble) don't. */
-const stopsSpells = (map: GridMap, x: number, y: number) => {
-  const t = terrainAt(map, x, y);
-  return !t || (!t.walkable && t.blocksSight);
-};
-
-/**
- * Is there a clear line from the middle of cell `from` (a position) to the
- * middle of cell `to`? Walked in half-foot steps; a step is stopped only if every cell
- * touching it stops spells, so a line grazing a wall face or slipping past a
- * corner gets through.
- */
-export function lineOfEffect(map: GridMap, from: Cell, to: Cell): boolean {
-  const ax = 2 * from.x + 1;
-  const ay = 2 * from.y + 1;
-  const bx = 2 * to.x + 1;
-  const by = 2 * to.y + 1;
-  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-  for (let k = 1; k < n; k++) {
-    const sx = ax + Math.round((k * (bx - ax)) / n);
-    const sy = ay + Math.round((k * (by - ay)) / n);
-    const xs = sx % 2 === 0 ? [sx / 2 - 1, sx / 2] : [(sx - 1) / 2];
-    const ys = sy % 2 === 0 ? [sy / 2 - 1, sy / 2] : [(sy - 1) / 2];
-    if (xs.every((x) => ys.every((y) => stopsSpells(map, x, y)))) return false;
-  }
-  return true;
-}
 
 /** Cells within `radiusFt` of point `p` (the middle of its cell) with a clear line from it. */
 function sphereCells(map: GridMap, p: Cell, radiusFt: number): Set<number> {

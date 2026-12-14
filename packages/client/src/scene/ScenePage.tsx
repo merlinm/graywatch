@@ -35,6 +35,8 @@ import {
   spellArea,
   targetCount as spellTargets,
   zoneCells,
+  groundCells,
+  onGround,
   type Actor,
   type Board as RulesBoard,
   type Cell,
@@ -638,7 +640,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (castSpell && castSpell.target.kind === 'point') {
       const z = castSpell.steps.find((st) => st.op === 'zone');
-      return { path: null, area: z?.op === 'zone' ? zoneCells(board.map, at, z.radiusFt) : null, warn: null };
+      return { path: null, area: z?.op === 'zone' ? (z.zone === 'growth' ? groundCells : zoneCells)(board.map, at, z.radiusFt) : null, warn: null };
     }
     if (castSpell && isArea(castSpell.target)) {
       try {
@@ -1153,7 +1155,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* Overgrown ground here: the GM clears it (one held by concentration ends with it, too). */
     if (gm)
       for (const z of board.zones ?? [])
-        if (z.kind === 'growth' && z.at && Math.hypot(menu.p.x - z.at.x, menu.p.y - z.at.y) <= z.radiusFt)
+        if (z.kind === 'growth' && z.at && onGround(board.map, z.at, z.radiusFt, menu.p))
           items.push({ label: `Clear the ${z.name}`, run: run({ type: 'zone.clear', id: z.id }) });
     const sh = shapeAt(shapes, { x: menu.p.x + 0.5, y: menu.p.y + 0.5 });
     if (sh)
