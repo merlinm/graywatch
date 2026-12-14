@@ -157,6 +157,7 @@ export interface CampaignView {
     level: number;
     race: string | null;
     classId: string | null;
+    classes: { classId: string; level: number }[] | null;
     hp: number | null;
     maxHp: number | null;
     warnings: string[];

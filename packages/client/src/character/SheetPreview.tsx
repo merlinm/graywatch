@@ -5,7 +5,7 @@
  */
 
 import { ABILITIES, SRD_CONTENT, spellEntry, type CharacterSheet } from '@graywatch/engine';
-import { nameOf } from '../home/Home';
+import { classText, nameOf } from '../home/Home';
 import { NoProf } from './NoProf';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -24,7 +24,7 @@ export function SheetPreview({ sheet, caption }: { sheet: CharacterSheet; captio
       {caption && <div className="preview-caption">{caption}</div>}
       <h2>{sheet.name || 'Unnamed character'}</h2>
       <div className="muted">
-        Level {sheet.level} {[sheet.subrace ?? nameOf(sheet.race), nameOf(sheet.classId)].filter(Boolean).join(' ') || '—'}
+        Level {sheet.level} {[sheet.subrace ?? nameOf(sheet.race), classText(sheet)].filter(Boolean).join(' ') || '—'}
         {sheet.subclass && ` (${sheet.subclass})`}
         {sheet.backgroundName && ` · ${sheet.backgroundName}`}
       </div>

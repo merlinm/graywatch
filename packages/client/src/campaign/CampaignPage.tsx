@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, thumbUrl, upload } from '../art';
-import { nameOf } from '../home/Home';
+import { classText, nameOf } from '../home/Home';
 import { MapIntake } from './MapIntake';
 import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
 
@@ -730,10 +730,10 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
             <ul className="plain char-list">
               {view.characters.map((c) => (
                 <li key={c.characterId}>
-                  <div className="char-line" title={`${c.name}: level ${c.level} ${nameOf(c.race)} ${nameOf(c.classId)} · ${c.ownerName}`}>
+                  <div className="char-line" title={`${c.name}: level ${c.level} ${nameOf(c.race)} ${classText(c)} · ${c.ownerName}`}>
                     <b>{c.name}</b>{' '}
                     <span className="muted">
-                      level {c.level} {nameOf(c.race)} {nameOf(c.classId)} · {c.ownerName}
+                      level {c.level} {nameOf(c.race)} {classText(c)} · {c.ownerName}
                     </span>
                     {c.status === 'pending' && <span className="tag warn">waiting for approval</span>}
                     {c.levelsGranted > 0 && <span className="tag">level {c.level + c.levelsGranted} granted</span>}

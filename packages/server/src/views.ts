@@ -331,6 +331,8 @@ export interface CampaignView {
     level: number;
     race: string | null;
     classId: string | null;
+    /** Each class and its level, when the character has more than one. */
+    classes: { classId: string; level: number }[] | null;
     hp: number | null;
     maxHp: number | null;
     /** Campaign rules the character did not fit when it asked to join. */
@@ -430,6 +432,7 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
       level: x.level,
       race: x.state?.sheet?.race ?? null,
       classId: x.state?.sheet?.classId ?? null,
+      classes: x.state?.sheet?.classes?.map((k: { classId: string; level: number }) => ({ classId: k.classId, level: k.level })) ?? null,
       hp: x.hp,
       maxHp: x.max_hp,
       warnings: x.warnings,

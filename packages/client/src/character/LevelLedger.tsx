@@ -4,7 +4,7 @@
  * Shown on the editor's Levels tab whenever no level is being taken.
  */
 
-import { progression, spellEntry, SRD_CONTENT, type CharacterState, type ChoicePoint, type ClassDef, type ProgressionRow } from '@graywatch/engine';
+import { levelAt, progression, spellEntry, SRD_CONTENT, type CharacterState, type ChoicePoint, type ClassDef, type ProgressionRow } from '@graywatch/engine';
 import { picksAt, raises } from './FeatModal';
 
 /* Equipment and skill picks are setup, not milestones: the timeline names the rest. */
@@ -65,34 +65,66 @@ export function slotGains(cls: ClassDef, level: number): string[] {
   return out;
 }
 
+/** The subclass picked for a class, from the build's choices (each class's levels have their own prefixes). */
+export function subclassFor(state: Pick<CharacterState, 'levels'>, choices: ChoicePoint[], classId: string): string | null {
+  const prefixes = state.levels
+    .map((_, i) => levelAt(state.levels, i + 1))
+    .filter((a) => a.classId === classId)
+    .map((a) => a.prefix);
+  return choices.find((c) => c.subclass && prefixes.some((p) => c.id.startsWith(p)))?.picked[0] ?? null;
+}
+
 export function LevelLedger({
   state,
-  cls,
   choices,
-  subclassId,
   next,
 }: {
   state: CharacterState;
-  cls: ClassDef;
   /** Every choice of the build as it stands (deriveSheet's). */
   choices: ChoicePoint[];
-  subclassId: string | null;
   /** The next level, when it can be taken. */
   next: number | null;
 }) {
-  const rows = progression(cls);
-  const subRows = subclassId ? progression(cls, subclassId) : [];
-  const atLevel = (n: number) => choices.filter((c) => c.id.startsWith(n === 1 ? 'class/' : `class@${n}/`) && worthNaming(c));
-  /* Every level still ahead, up to the cap the table runs to. */
-  const ahead = next ? Array.from({ length: Math.max(0, LOOK_AHEAD_TO - next + 1) }, (_, i) => ({ n: next + i, row: rowAt(rows, subRows, next + i) })) : [];
+  const classOf = (id: string) => SRD_CONTENT.classes.find((c) => c.id === id);
+  const classIds = [...new Set(state.levels.map((l) => l.classId))];
+  const multi = classIds.length > 1;
+  /* Each class's table, and its subclass's, once. */
+  const tables = new Map(
+    classIds.map((id) => {
+      const cls = classOf(id)!;
+      const sub = subclassFor(state, choices, id);
+      return [id, { cls, rows: progression(cls), subRows: sub ? progression(cls, sub) : [] }];
+    }),
+  );
+  const classLevels = (id: string) => state.levels.filter((l) => l.classId === id).length;
+  /*
+   * Still ahead: one class, every level up to the cap the timeline looks to;
+   * several (multiclassing), the next level of each, any of which may be taken.
+   */
+  const ahead = !next
+    ? []
+    : multi
+      ? classIds.map((id, i) => ({ n: next, classId: id, k: classLevels(id) + 1, alt: i > 0 })).filter((x) => tables.get(x.classId)!.cls.levels[String(x.k)])
+      : Array.from({ length: Math.max(0, LOOK_AHEAD_TO - next + 1) }, (_, i) => ({ n: next + i, classId: classIds[0]!, k: next + i, alt: false }));
   return (
     <ol className="level-ledger">
       {state.levels.map((l, i) => {
         const n = i + 1;
-        const row = rowAt(rows, subRows, n);
-        const picks = atLevel(n)
+        const at = levelAt(state.levels, n);
+        const t = tables.get(at.classId)!;
+        const row = rowAt(t.rows, t.subRows, at.classLevel);
+        const picks = choices
+          .filter((c) => c.id.startsWith(at.prefix) && worthNaming(c))
           .map((c) => ({ label: c.label, text: pickedText(c, state) }))
           .filter((p) => p.text);
+        const head =
+          n === 1
+            ? `${t.cls.name}, first level`
+            : !multi
+              ? `Level ${n}`
+              : at.classLevel === 1
+                ? `Level ${n} · ${t.cls.name}, first level (multiclass)`
+                : `Level ${n} · ${t.cls.name} ${at.classLevel}`;
         return (
           <li key={n} className="ll-level">
             <span className="ll-medal" aria-hidden>
@@ -100,11 +132,11 @@ export function LevelLedger({
             </span>
             <div className="ll-body">
               <div className="ll-head">
-                <b>{n === 1 ? `${cls.name}, first level` : `Level ${n}`}</b>
+                <b>{head}</b>
                 <span className="ll-hp">
                   {n === 1
                     ? `${l.hp} HP to start`
-                    : `+${l.hp} on the hit die (${l.hpMethod === 'rolled' ? 'rolled' : l.hpMethod === 'entered' ? 'your roll' : 'average'})`}
+                    : `+${l.hp} on the d${t.cls.hitDie} (${l.hpMethod === 'rolled' ? 'rolled' : l.hpMethod === 'entered' ? 'your roll' : 'average'})`}
                 </span>
               </div>
               {picks.length > 0 && (
@@ -129,17 +161,19 @@ export function LevelLedger({
           </li>
         );
       })}
-      {ahead.map(({ n, row }) => {
-        const gains = slotGains(cls, n);
-        const asi = (cls.levels[String(n)]?.choices ?? []).some((c) => c.kind === 'asi');
+      {ahead.map(({ n, classId, k, alt }) => {
+        const t = tables.get(classId)!;
+        const row = rowAt(t.rows, t.subRows, k);
+        const gains = slotGains(t.cls, k);
+        const asi = (t.cls.levels[String(k)]?.choices ?? []).some((c) => c.kind === 'asi');
         return (
-          <li key={n} className="ll-level ll-next">
+          <li key={`${n}-${classId}`} className={`ll-level ll-next ${alt ? 'll-alt' : ''}`}>
             <span className="ll-medal" aria-hidden>
-              {n}
+              {alt ? 'or' : n}
             </span>
             <div className="ll-body">
               <div className="ll-head">
-                <b>Level {n}</b>
+                <b>{multi ? `${alt ? '' : `Level ${n} · `}${t.cls.name} ${k}` : `Level ${n}`}</b>
                 <span className="ll-hp">{n === next ? 'next' : 'still to come'}</span>
               </div>
               <ul className="ll-features">

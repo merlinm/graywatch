@@ -6698,6 +6698,87 @@ table.pointbuy .stepper button {
   color: var(--ink-soft);
 }
 
+/* Taking a level: which class it goes to (multiclassing) */
+.lb-emblems {
+  display: flex;
+  gap: 4px;
+}
+.class-step {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+.class-card,
+.class-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  background: var(--tile-bg, linear-gradient(#3d2614, #2a190c));
+  color: var(--on-leather);
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.class-card {
+  padding: 10px 12px;
+}
+.class-card > span,
+.class-tile > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.class-card b {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--gilt-light);
+}
+.class-card small,
+.class-tile small {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.class-card:hover:not(:disabled),
+.class-tile:hover {
+  background: var(--tile-bg, linear-gradient(#3d2614, #2a190c));
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(224, 180, 90, 0.35);
+}
+.class-card.on,
+.class-tile.on {
+  border-color: var(--gilt-light);
+  box-shadow:
+    0 0 0 2px var(--gilt),
+    0 0 14px rgba(224, 180, 90, 0.55);
+}
+.class-card:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.class-step-sub {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.class-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.class-tile {
+  padding: 6px 8px;
+}
+.class-tile.short small {
+  color: var(--warn, #e0a050);
+}
+
 /* Taking a level: hit points as three cards */
 .level-banner.taking {
   margin-bottom: 10px;

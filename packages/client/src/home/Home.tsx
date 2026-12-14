@@ -14,6 +14,10 @@ import { readBackup, restoreCharacter } from './restore';
 export const nameOf = (id: string | null | undefined) =>
   id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? id) : '';
 
+/** "Wizard", or "Fighter 3 / Wizard 1" for a character with more than one class. */
+export const classText = (x: { classId?: string | null; classes?: { classId: string; level: number }[] | null | undefined }) =>
+  x.classes && x.classes.length > 1 ? x.classes.map((k) => `${nameOf(k.classId)} ${k.level}`).join(' / ') : nameOf(x.classId);
+
 export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

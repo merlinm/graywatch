@@ -6,7 +6,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { nameOf } from '../home/Home';
+import { classText, nameOf } from '../home/Home';
 import { ANY, artFor, LIBRARY, searchLibrary, type LibraryEntry, type LibraryQuery } from '../library';
 import { LibraryFilters } from '../tokens/LibraryFilters';
 import { artUrl } from '../art';
@@ -120,7 +120,7 @@ function PlayerList({
                 <span className="token-text">
                   <span className="row-name">{p.name}</span>
                   <span className="row-sub">
-                    Level {p.level} {nameOf(p.race)} {nameOf(p.classId)} · {p.ownerName}
+                    Level {p.level} {nameOf(p.race)} {classText(p)} · {p.ownerName}
                   </span>
                 </span>
                 {where && <span className={`token-where${here ? ' here' : ''}`}>{where}</span>}

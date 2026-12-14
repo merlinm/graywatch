@@ -26,7 +26,7 @@ import {
 } from '@graywatch/engine';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
 import { Portrait } from './Portrait';
-import { nameOf } from '../home/Home';
+import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
 import { Pips } from './Pips';
@@ -123,7 +123,9 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
 
 function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
   const [hpOpen, setHpOpen] = useState(false);
-  const [prepOpen, setPrepOpen] = useState(false);
+  /* Which casting's spells are being prepared (one per class that prepares). */
+  const [prepOpen, setPrepOpen] = useState<number | null>(null);
+  const castingsAll = sheet.castings ?? (sheet.casting ? [sheet.casting] : []);
   const [spellsOpen, setSpellsOpen] = useState(false);
   /* The improvement being changed: its choice path. */
   const [featPath, setFeatPath] = useState<string | null>(null);
@@ -312,12 +314,15 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           }}
         />
       )}
-      {prepOpen && sheet.casting && (
+      {prepOpen !== null && castingsAll[prepOpen] && (
         <PrepareModal
           name={sheet.name}
-          casting={sheet.casting}
-          onClose={() => setPrepOpen(false)}
-          onSave={async (spells) => {
+          casting={castingsAll[prepOpen]}
+          onClose={() => setPrepOpen(null)}
+          onSave={async (picked) => {
+            /* The other classes keep what they have prepared. */
+            const others = castingsAll.filter((k, i) => i !== prepOpen && k.prepares !== 'known').flatMap((k) => k.prepared);
+            const spells = [...new Set([...picked, ...others])];
             try {
               const r = await session.submit(me.accountId, { characterId }, { type: 'character.prepare', spells });
               reload();
@@ -347,7 +352,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           <div>
             <h1>{sheet.name}</h1>
             <div className="cs-lineage">
-              Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {nameOf(sheet.classId)}
+              Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {classText(sheet)}
               {sheet.subclass && <> ({sheet.subclass})</>}
               {sheet.backgroundName && <> · {sheet.backgroundName}</>}
               {details.alignment && <> · {details.alignment}</>}
@@ -627,35 +632,39 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   })}
                 </div>
               )}
-              {sheet.casting?.prepares === 'known' && (
-                <div className="cs-prepared">
-                  <span>
-                    <b>{sheet.casting.prepared.length}</b> spells known{sheet.casting.always.length ? ` · ${sheet.casting.always.length} always (✦)` : ''}
-                    {sheet.casting.pact ? ' · slots come back on a short rest' : ''}
-                  </span>
-                  {live && (
-                    <button type="button" onClick={() => setSpellsOpen(true)}>
-                      Change spells…
-                    </button>
-                  )}
-                </div>
-              )}
-              {sheet.casting && sheet.casting.prepares !== 'known' && (
-                <div className="cs-prepared">
-                  <span>
-                    <b>
-                      {sheet.casting.prepared.length} of {sheet.casting.preparedMax}
-                    </b>{' '}
-                    prepared{sheet.casting.always.length ? ` · ${sheet.casting.always.length} always (✦)` : ''}
-                    {sheet.casting.prepares === 'spellbook' ? ` · ${sheet.casting.spellbook.length} in spellbook` : ''}
-                  </span>
-                  {live && (
-                    <button type="button" onClick={() => setPrepOpen(true)}>
-                      Prepare spells…
-                    </button>
-                  )}
-                </div>
-              )}
+              {(sheet.castings ?? (sheet.casting ? [sheet.casting] : [])).map((k, i, all) => {
+                const who = all.length > 1 && k.classId ? `${nameOf(k.classId)}: ` : '';
+                return k.prepares === 'known' ? (
+                  <div className="cs-prepared" key={i}>
+                    <span>
+                      {who}
+                      <b>{k.prepared.length}</b> spells known{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
+                      {k.pact ? ' · slots come back on a short rest' : ''}
+                    </span>
+                    {live && (
+                      <button type="button" onClick={() => setSpellsOpen(true)}>
+                        Change spells…
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="cs-prepared" key={i}>
+                    <span>
+                      {who}
+                      <b>
+                        {k.prepared.length} of {k.preparedMax}
+                      </b>{' '}
+                      prepared{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
+                      {k.prepares === 'spellbook' ? ` · ${k.spellbook.length} in spellbook` : ''}
+                    </span>
+                    {live && (
+                      <button type="button" onClick={() => setPrepOpen(i)}>
+                        Prepare {all.length > 1 && k.classId ? `${nameOf(k.classId)} ` : ''}spells…
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
               {byLevel.map(([lvl, list]) => (
                 <div key={lvl}>
                   <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
@@ -665,7 +674,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                         <div className="cs-row">
                           <b>
                             {s.name}
-                            {sheet.casting?.always.includes(s.id) ? ' ✦' : ''}
+                            {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
                           </b>
                           <ConcBadge spell={s} />
                           <span className="cs-school">{s.school}</span>

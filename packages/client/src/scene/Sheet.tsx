@@ -137,7 +137,9 @@ export function Sheet({
     .filter((a) => a.kind === 'melee' && a.monk)
     .sort((a, b) => (a.id === 'unarmed' ? 1 : 0) - (b.id === 'unarmed' ? 1 : 0) || b.toHit - a.toHit)[0];
   const subtitle = sheet
-    ? `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
+    ? sheet.classes && sheet.classes.length > 1
+      ? `${tail(sheet.subrace ?? sheet.race)} ${sheet.classes.map((k) => `${tail(k.classId)} ${k.level}`).join(' / ')}`
+      : `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
     : `${titleCase(c.creatureType)}${c.kind === 'monster' ? ' · monster' : ''}`;
 
   return (
