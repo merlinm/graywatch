@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(82);
+    expect(SPELLS).toHaveLength(83);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1287,6 +1287,35 @@ describe('Falling Stars', () => {
     expect(t.c('g').hp).toBe(17);
     expect(t.c('g2').hp).toBe(14);
     expect(t.c('ana').hp).toBe(t.c('ana').maxHp);
+    replays(t);
+  });
+});
+
+describe('Enlarge/Reduce', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:enlarge-reduce'], slots: [0, 4, 3, 0, 0, 0, 0, 0, 0, 0] };
+
+  it('enlarges an ally at once; reduces an enemy that fails a Con save', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 3, 2);
+    t.monster(mob('goblin', 'g', 20), 4, 2);
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'enlarge-reduce', targets: ['ana'] }, [], wiz);
+    expect(t.c('ana').resize).toBe('enlarge');
+    expect(t.c('ana').sizeFt).toBe(10);
+    expect(saveContext(t.c('ana'), 'str').mode).toBe('advantage');
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* Enlarged: the longsword's 1d8 = 2, +3, and 1d4 = 3 more. */
+    const hit = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 2, 3], player('ana'));
+    expect(ev(hit, 'damage.dealt')).toMatchObject({ total: 8 });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* On the goblin: a Con save (d20 2) fails; Ana's enlargement ends with the old concentration. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'enlarge-reduce', targets: ['g'] }, [2], wiz);
+    expect(t.c('ana').resize).toBeNull();
+    expect(t.c('ana').sizeFt).toBe(5);
+    expect(t.c('g').resize).toBe('reduce');
+    expect(saveContext(t.c('g'), 'str').mode).toBe('disadvantage');
     replays(t);
   });
 });

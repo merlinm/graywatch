@@ -373,6 +373,13 @@ export interface EffectMods {
    * They go when the effect does.
    */
   heroism?: number;
+  /**
+   * Enlarge/Reduce. Enlarged: twice the size, advantage on Strength checks
+   * and saves, weapon hits 1d4 more. Reduced: half the size (Medium and
+   * smaller stay in a 5 ft square), disadvantage on Strength checks and
+   * saves, weapon hits 1d4 less (at least 1).
+   */
+  resize?: 'enlarge' | 'reduce';
   /** The next attack roll against it has advantage, and uses this up (Guiding Bolt). */
   guided?: boolean;
   /** Climbs as it walks (Spider Climb): ledges, ramps' sides and heights do not stop or slow its moves, and ladders cost nothing more. */
@@ -797,6 +804,7 @@ export interface Creature extends CreatureStats, Vitals {
   slowed: boolean;
   climbing: boolean;
   guided: boolean;
+  resize: 'enlarge' | 'reduce' | null;
   weakened: boolean;
   hasted: boolean;
   lethargic: boolean;
@@ -978,6 +986,8 @@ export type SceneIntent =
       point?: Cell;
       /** Which way a cone points (Burning Hands): any point in that direction, in feet. */
       toward?: Cell;
+      /** Enlarge/Reduce: which. Left out: enlarge an ally, reduce an enemy. */
+      variant?: 'enlarge' | 'reduce';
     }
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }

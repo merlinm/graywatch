@@ -72,6 +72,8 @@ function modsText(m: EffectMods): string[] {
   if (m.outlined) out.push('attacks against it have advantage; it cannot hide');
   if (m.smite) out.push(`next weapon hit: +${m.smite} radiant`);
   if (m.glowing) out.push('sheds light; invisibility does not hide it');
+  if (m.resize === 'enlarge') out.push('twice the size; advantage on Strength checks and saves; weapon hits +1d4');
+  if (m.resize === 'reduce') out.push('half the size; disadvantage on Strength checks and saves; weapon hits −1d4');
   if (m.heroism) out.push(`can't be frightened; ${m.heroism} temporary HP each turn`);
   if (m.guided) out.push('the next attack against it has advantage');
   if (m.climbing) out.push('climbs walls and ledges at its walking speed');
@@ -88,6 +90,7 @@ const harmful = (fx: CreatureEffect) =>
   !!fx.mods.outlined ||
   !!fx.mods.glowing ||
   !!fx.mods.slowed ||
+  fx.mods.resize === 'reduce' ||
   (fx.mods.acBonus ?? 0) < 0 ||
   !!fx.mods.weakened ||
   !!fx.mods.lethargic ||

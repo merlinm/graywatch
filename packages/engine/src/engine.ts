@@ -702,7 +702,14 @@ function resolveAttack(
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
+    /* Enlarged: 1d4 more on a weapon hit. */
+    ...(!spellId && attacker.resize === 'enlarge' ? [{ dice: '1d4', bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
   ];
+  /* Reduced: 1d4 less on a weapon hit, taken off the weapon's own damage (it still deals at least 1). */
+  if (!spellId && attacker.resize === 'reduce' && parts[0]) {
+    const less = rollDice('1d4', c.rng).total;
+    parts[0] = { ...parts[0], bonus: parts[0].bonus - less };
+  }
   /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
   const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
   const halve = !spellId && attacker.weakened && strength;
@@ -1401,6 +1408,7 @@ interface CastPlan {
   area: string[] | null;
   point: Cell | null;
   toward: Cell | null;
+  variant: 'enlarge' | 'reduce' | null;
 }
 
 /** Checks everything about a cast before anything happens. */
@@ -1501,6 +1509,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     area,
     point: aimsAtPoint(t) && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
     toward: aimsToward(t) && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
+    variant: i.variant === undefined ? null : i.variant === 'enlarge' || i.variant === 'reduce' ? i.variant : fail('invalid', 'variant is enlarge or reduce'),
   };
 }
 
@@ -1689,6 +1698,18 @@ function castSpell(c: Ctx, plan: CastPlan) {
         scene(c, { type: 'zone.added', zone });
         /* Call Lightning: the first strike falls as it is cast. */
         if (zone.kind === 'storm' && plan.point) zoneStrike(c, zone, plan.point);
+        break;
+      }
+      case 'resize': {
+        for (const id of unique) {
+          const x = view(c, id);
+          const hostile = isHostile(caster, x);
+          const fx = makeEffect(c, sp, caster, { mods: { resize: plan.variant ?? (hostile ? 'reduce' : 'enlarge') } }, null);
+          /* A willing creature takes it as it comes; an enemy may resist. */
+          if (hostile) requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage: [], half: false, effect: fx });
+          else gainEffect(c, id, fx);
+        }
+        settleConcentration(c, caster.id);
         break;
       }
       case 'teleport': {

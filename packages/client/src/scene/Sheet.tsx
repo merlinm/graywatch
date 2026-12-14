@@ -99,13 +99,17 @@ export function Sheet({
     c.conditions.includes('poisoned') && 'Poisoned: disadvantage on ability checks (skills and tools too), not on saves.',
     c.conditions.includes('frightened') && 'Frightened: disadvantage on ability checks while the source of its fear is in sight.',
     c.conditions.includes('restrained') && 'Restrained: disadvantage on Dexterity saves.',
+    c.resize === 'reduce' && 'Reduced: disadvantage on Strength checks and saves.',
   ].filter((x): x is string => !!x);
   /* Help waiting for its next check: the advantage button is outlined; a check uses it, a save does not. */
-  const advWhy = (c.helps ?? [])
-    .filter((h) => h.kind === 'check')
-    .map(
-      (h) => `Helped by ${nameOf({ id: h.helperId, sceneId: null })}: advantage on your next ability check (skills and tools too). Rolling a check uses it.`,
-    );
+  const advWhy = [
+    ...(c.resize === 'enlarge' ? ['Enlarged: advantage on Strength checks and saves.'] : []),
+    ...(c.helps ?? [])
+      .filter((h) => h.kind === 'check')
+      .map(
+        (h) => `Helped by ${nameOf({ id: h.helperId, sceneId: null })}: advantage on your next ability check (skills and tools too). Rolling a check uses it.`,
+      ),
+  ];
   const roll = (kind: 'ability' | 'save' | 'skill' | 'tool', key: string) => {
     if (!canAct) return;
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });

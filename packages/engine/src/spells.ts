@@ -66,6 +66,8 @@ export type SpellStep =
    * Spray blinds them.
    */
   | { op: 'hpPool'; pool: string; perSlot: string; condition: 'unconscious' | 'blinded' }
+  /** Enlarge or reduce each target (Enlarge/Reduce): willing, at once; hostile, on a failed save (`ability`). */
+  | { op: 'resize'; ability: Ability }
   /** The caster steps through the air to the point: no path, no opportunity attacks, heights no matter (Misty Step). */
   | { op: 'teleport' }
   /**

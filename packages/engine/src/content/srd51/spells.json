@@ -1189,7 +1189,9 @@
     "rangeFt": 30,
     "concentration": true,
     "durationRounds": 10,
-    "summary": "A creature or object doubles in size (+1d4 weapon damage, advantage on Strength) or halves (-1d4, disadvantage). Unwilling targets make a Constitution save.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "resize", "ability": "con" }],
+    "summary": "A creature or object doubles in size (+1d4 weapon damage, advantage on Strength) or halves (-1d4, disadvantage). Unwilling targets make a Constitution save. On the map: an ally is enlarged and an enemy reduced, unless the cast says otherwise.",
     "classes": ["sorcerer", "wizard"]
   },
   {

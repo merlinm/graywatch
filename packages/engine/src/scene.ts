@@ -524,6 +524,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     | 'slowed'
     | 'climbing'
     | 'guided'
+    | 'resize'
     | 'weakened'
     | 'hasted'
     | 'lethargic'
@@ -581,6 +582,13 @@ export function creatureOf(w: World, id: string): Creature | null {
     slowed: has('slowed'),
     climbing: has('climbing'),
     guided: has('guided'),
+    resize: mods.find((m) => m.resize)?.resize ?? null,
+    /* Enlarged: twice the size; reduced: half, though nothing goes under a 5 ft square. */
+    sizeFt: mods.some((m) => m.resize === 'enlarge')
+      ? body.sizeFt * 2
+      : mods.some((m) => m.resize === 'reduce') && body.sizeFt > 5
+        ? body.sizeFt / 2
+        : body.sizeFt,
     /* Heroism: no fear. */
     ...(mods.some((m) => m.heroism) && !body.conditionImmune.includes('frightened')
       ? { conditionImmune: [...body.conditionImmune, 'frightened' as const] }
