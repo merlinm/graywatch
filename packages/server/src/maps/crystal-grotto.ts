@@ -71,8 +71,7 @@ export const CRYSTAL_GROTTO: PlannedMap = {
     p.water(blob(26, 68, 5, 30, 0.2));
     p.rough(blob(168, 150, 6, 31), 'rubble');
     p.rough(blob(60, 70, 7, 32), 'rubble');
-    /* Heights: the cavern lies low; the shrine and its landing are high. */
-    p.level(rect(0, 0, 200, 200), 'low');
+    /* Heights: the cavern floor is middle ground; the shrine and its landing are high. */
     p.level(rect(0, 0, 200, 40), 'high');
     p.stairs(rect(94, 40, 12, 10));
     /* Crystals: the only light. */

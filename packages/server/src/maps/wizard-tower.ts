@@ -50,7 +50,6 @@ export const WIZARD_TOWER: PlannedMap = {
     /* The stair up to the landing, along the north wall. */
     const landing = both(rect(36, 10, 28, 8), inside);
     p.paint(landing, 'planks');
-    p.level(rect(0, 0, 100, 100), 'low');
     p.level(landing, 'high');
     p.stairs(rect(44, 18, 12, 6));
     p.light(50, 14, { name: 'Floating light', bright: 5, dim: 10 });

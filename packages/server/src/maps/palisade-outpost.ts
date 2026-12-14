@@ -37,10 +37,7 @@ export const PALISADE_OUTPOST: PlannedMap = {
     p.floor(rect(94, 155, 12, 14), 'planks');
     p.block(rect(94, 155, 1, 14), 'timber').block(rect(105, 155, 1, 14), 'timber');
     p.prop('torch', 91, 158).prop('torch', 109, 158);
-    /* Heights: the ground around, a low ditch bottom, raised tower platforms. */
-    p.level(rect(0, 0, 200, 200), 'medium');
-    p.level(minus(rect(36, 36, 128, 128), rect(40, 40, 120, 120)), 'low');
-    p.level(rect(94, 155, 12, 14), 'medium');
+    /* Heights: the ground and the shallow ditch (its mud and water slow you down; no ledge) are middle; the tower platforms high. */
     /* Four watchtowers in the corners: railed platforms up a ladder. */
     const towers = [
       [47, 47, 's'],

@@ -34,10 +34,23 @@ export const TERRAIN: Record<string, TerrainInfo> = {
 
 /* ------------------------------------------------------------ heights */
 
-export const HEIGHT_CODE: Record<Height, string> = { low: '0', medium: '1', high: '2' };
-const HEIGHT_OF: Record<string, Height> = { '0': 'low', '1': 'medium', '2': 'high' };
-/** How big a token is drawn on each height, against its full size: lower ground is further from the eye. */
-export const HEIGHT_SCALE: Record<Height, number> = { high: 1, medium: 0.9, low: 0.8 };
+/*
+ * Codes per foot. Before there were three levels, '2' was called high and
+ * '1' medium: stored heights keep their codes, so an old map reads as
+ * middle ground with low ground and ramps, exactly as it played.
+ */
+export const HEIGHT_CODE: Record<Height, string> = { low: '0', ramp: '1', middle: '2', high: '3' };
+const HEIGHT_OF: Record<string, Height> = { '0': 'low', '1': 'ramp', '2': 'middle', '3': 'high' };
+/** The code for a height as an event or a file names it: `legacy` (from before three levels) reads high as middle and medium as a ramp. */
+export function heightCode(level: string, legacy: boolean): string | undefined {
+  if (legacy) return level === 'high' ? HEIGHT_CODE.middle : level === 'medium' ? HEIGHT_CODE.ramp : level === 'low' ? HEIGHT_CODE.low : undefined;
+  return HEIGHT_CODE[level as Height];
+}
+/** Each level's rank: low 0, middle 1, high 2. A ramp has none: it is between. */
+export const LEVEL_RANK: Record<Exclude<Height, 'ramp'>, number> = { low: 0, middle: 1, high: 2 };
+const RANK_OF_CODE: Record<string, number> = { '0': 0, '2': 1, '3': 2 };
+/** How much smaller a token is drawn for each level below the map's highest: lower ground is further from the eye. */
+export const LEVEL_SHRINK = 0.1;
 /** Heights were once kept by 5 ft square; older scenes and events still say so. */
 export const LEGACY_HEIGHT_SQUARE = 5;
 /** A ramp this short or shorter (in feet, from top to bottom: along the way up) is a ladder, however wide. */
@@ -64,10 +77,60 @@ export function upgradeHeights(map: { width: number; height: number }, heights: 
   return out.join('');
 }
 
-/** The height of the foot a point (in feet) is in; null on a flat map. Unpainted ground of a map with heights is high. */
+/** The height of the foot a point (in feet) is in; null on a flat map. Unpainted ground of a map with heights is middle. */
 export function heightAt(scene: { map: { width: number; height: number }; heights?: string | null }, p: Cell): Height | null {
   if (!scene.heights) return null;
-  return HEIGHT_OF[scene.heights[heightSquare(scene.map, p)]!] ?? 'high';
+  return HEIGHT_OF[scene.heights[heightSquare(scene.map, p)]!] ?? 'middle';
+}
+
+/**
+ * Where a creature standing at `p` is, for the rules: its level's rank
+ * (low 0, middle 1, high 2) and whether it is on a ramp or a ladder. On a
+ * ramp it counts as the lower level the ramp joins. A flat map is all middle.
+ */
+export function standing(board: Pick<Board, 'map' | 'heights'>, p: Cell): { rank: number; ramp: boolean } {
+  if (!board.heights) return { rank: 1, ramp: false };
+  const i = heightSquare(board.map, p);
+  const code = board.heights[i]!;
+  if (code !== HEIGHT_CODE.ramp) return { rank: RANK_OF_CODE[code] ?? 1, ramp: false };
+  laddersList(board.map, board.heights);
+  const low = ladderMemo!.low[i]!;
+  return { rank: low ? low - 1 : 1, ramp: true };
+}
+
+let topMemo: { key: string; top: number } | null = null;
+
+/**
+ * How big a token at `p` is drawn, against its full size: full on the
+ * map's highest level, a tenth smaller for each level below (on a ramp,
+ * half a level above the lowest it joins). A flat map draws every token full size.
+ */
+export function tokenScale(board: Pick<Board, 'map' | 'heights'>, p: Cell): number {
+  const hs = board.heights;
+  if (!hs) return 1;
+  if (topMemo?.key !== hs) {
+    let top = 1;
+    if (hs.includes(HEIGHT_CODE.high)) top = 2;
+    else if (!hs.includes(HEIGHT_CODE.middle) && !hs.includes(HEIGHT_CODE.ramp)) top = hs.includes(HEIGHT_CODE.low) ? 0 : 1;
+    topMemo = { key: hs, top };
+  }
+  const s = standing(board, p);
+  return 1 - LEVEL_SHRINK * Math.max(0, topMemo.top - s.rank - (s.ramp ? 0.5 : 0));
+}
+
+/** Can a melee attack go between creatures standing at `a` and `b`? Not across levels, unless one of them is on a ramp or a ladder. */
+export function meleeAcross(board: Pick<Board, 'map' | 'heights'>, a: Cell, b: Cell): boolean {
+  if (!board.heights) return true;
+  const x = standing(board, a);
+  const y = standing(board, b);
+  return x.ramp || y.ramp || x.rank === y.rank;
+}
+
+/** A ranged weapon attack's bonus to hit from higher ground: +2 for each level the attacker stands above the target. */
+export const HIGH_GROUND_PER_LEVEL = 2;
+export function highGround(board: Pick<Board, 'map' | 'heights'>, from: Cell, to: Cell): number {
+  if (!board.heights) return 0;
+  return HIGH_GROUND_PER_LEVEL * Math.max(0, standing(board, from).rank - standing(board, to).rank);
 }
 
 /** The index of the height cell a point (in feet) is in; past the edge counts as the edge. */
@@ -83,7 +146,7 @@ export interface Ladder {
   y: number;
   w: number;
   h: number;
-  /** True: it climbs east–west (high ground on one side, low on the other); false: north–south. */
+  /** True: it climbs east–west (higher ground on one side, lower on the other); false: north–south. */
   eastWest: boolean;
 }
 
@@ -92,14 +155,15 @@ export const RAMP_NONE = 0;
 export const RAMP_NS = 1;
 export const RAMP_EW = 2;
 
-let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: ReadonlySet<number>; axis: Uint8Array } | null = null;
+let ladderMemo: { key: string; w: number; h: number; list: Ladder[]; set: ReadonlySet<number>; axis: Uint8Array; low: Uint8Array } | null = null;
 
 /**
- * Ramps and ladders: medium ground, joined side to side, that touches both
- * high and low ground. One at most LADDER_FT from top to bottom (along the
- * way from high to low), however wide, is a ladder (no sides: on and off from any edge); a wider one is a
- * directed ramp, entered only at its ends (see rampAxis). Medium ground
- * that does not join high to low is ordinary ground.
+ * Ramps and ladders: ramp ground, joined side to side, that touches two
+ * levels; it joins the lowest and the highest it touches (low to high
+ * at once, if those are what its ends meet). One at most LADDER_FT from top to bottom (along the
+ * way from one to the other), however wide, is a ladder (no sides: on and off from any edge); a wider one is a
+ * directed ramp, entered only at its ends (see rampAxis). Ramp ground
+ * that touches only one level is ordinary ground.
  */
 export function laddersList(map: { width: number; height: number }, heights: string | null | undefined): Ladder[] {
   if (!heights) return [];
@@ -112,20 +176,21 @@ export function laddersList(map: { width: number; height: number }, heights: str
     return ladderMemo.list;
   }
   const { cols, rows } = heightGrid(map);
-  const med = HEIGHT_CODE.medium;
+  const med = HEIGHT_CODE.ramp;
   const seen = new Uint8Array(cols * rows);
   const list: Ladder[] = [];
   const axis = new Uint8Array(cols * rows);
+  /* For each ramp cell, 1 + the rank of the lowest level its ramp touches (0: not a ramp). */
+  const lowest = new Uint8Array(cols * rows);
   for (let start = 0; start < cols * rows; start++) {
     if (seen[start] || heights[start] !== med) continue;
-    /* One ramp: its cells, and the high and low cells beside it. */
+    /* One ramp: its cells, and the level cells beside it, summed by rank (x, y, count). */
     const ramp: number[] = [];
-    let hx = 0,
-      hy = 0,
-      hn = 0,
-      lx = 0,
-      ly = 0,
-      ln = 0;
+    const sums = [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ];
     let x0 = cols,
       y0 = rows,
       x1 = -1,
@@ -149,18 +214,24 @@ export function laddersList(map: { width: number; height: number }, heights: str
         const code = heights[n];
         if (code === med) {
           if (!seen[n]) ((seen[n] = 1), todo.push(n));
-        } else if (code === HEIGHT_CODE.high) ((hx += nx), (hy += ny), hn++);
-        else ((lx += nx), (ly += ny), ln++);
+        } else {
+          const s = sums[RANK_OF_CODE[code!] ?? 1]!;
+          ((s[0]! += nx), (s[1]! += ny), s[2]!++);
+        }
       }
     }
-    if (!hn || !ln) continue;
-    /* The way from high to low: across rows (north–south) or across columns (east–west). */
-    const northSouth = Math.abs(hy / hn - ly / ln) >= Math.abs(hx / hn - lx / ln);
+    const ranks = [0, 1, 2].filter((r) => sums[r]![2]);
+    if (ranks.length) for (const i of ramp) lowest[i] = ranks[0]! + 1;
+    if (ranks.length < 2) continue;
+    const [hx, hy, hn] = sums[ranks[ranks.length - 1]!]!;
+    const [lx, ly, ln] = sums[ranks[0]!]!;
+    /* The way from the higher end to the lower: across rows (north–south) or across columns (east–west). */
+    const northSouth = Math.abs(hy! / hn! - ly! / ln!) >= Math.abs(hx! / hn! - lx! / ln!);
     const along = northSouth ? y1 - y0 + 1 : x1 - x0 + 1;
     if (along <= LADDER_FT) list.push({ cells: ramp, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, eastWest: !northSouth });
     else for (const i of ramp) axis[i] = northSouth ? RAMP_NS : RAMP_EW;
   }
-  ladderMemo = { key: heights, w: map.width, h: map.height, list, set: new Set(list.flatMap((l) => l.cells)), axis };
+  ladderMemo = { key: heights, w: map.width, h: map.height, list, set: new Set(list.flatMap((l) => l.cells)), axis, low: lowest };
   return list;
 }
 
@@ -418,7 +489,7 @@ function difficultAt(map: GridMap, p: Cell): boolean {
 
 /**
  * Can a step go from one point to its neighbour, as far as heights go? Not
- * over a ledge (high beside low: the way between is a ramp or a ladder),
+ * over a ledge (two levels side by side: the way between is a ramp or a ladder),
  * and not onto or off a ramp across its sides: a ramp is entered and left
  * only at its ends, along its way up. Ladders have no sides. A diagonal
  * step must be possible as two straight ones, one way round or the other.
@@ -438,7 +509,8 @@ function heightStepOk(board: Board, a: Cell, b: Cell): boolean {
 function straightStepOk(board: Board, a: Cell, b: Cell, axis = rampAxis(board.map, board.heights!)): boolean {
   const ha = heightAt(board, a);
   const hb = heightAt(board, b);
-  if ((ha === 'high' && hb === 'low') || (ha === 'low' && hb === 'high')) return false;
+  /* A ledge: two different levels side by side. */
+  if (ha !== hb && ha !== 'ramp' && hb !== 'ramp') return false;
   const ra = axis[heightSquare(board.map, a)]!;
   const rb = axis[heightSquare(board.map, b)]!;
   if (ra === rb) return true;
@@ -552,7 +624,8 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
         .filter((o) => o.id !== c.id && !ignore.has(o.id) && canReact(o) && isHostile(c, o) && meleeReach(o) !== null)
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     : [];
-  const inReach = (p: Cell, o: Creature) => withinFt({ pos: p, sizeFt: c.sizeFt }, o, meleeReach(o)!);
+  /* In reach, and not across a ledge (no melee between levels but from a ramp). */
+  const inReach = (p: Cell, o: Creature) => withinFt({ pos: p, sizeFt: c.sizeFt }, o, meleeReach(o)!) && meleeAcross(board, p, o.pos);
   const crawl = c.conditions.includes('prone') ? 1 : 0;
   const provoked = new Set<string>();
   let firstLeave: LeavePoint | null = null;

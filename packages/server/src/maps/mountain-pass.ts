@@ -41,7 +41,6 @@ export const MOUNTAIN_PASS: PlannedMap = {
     );
     const yard = ellipse(204, 44, 34, 26);
     p.floor(ledge, 'snow').floor(yard, 'snow');
-    p.level(rect(0, 0, 400, 200), 'low');
     p.level(ledge, 'high').level(yard, 'high');
     /* Ramps cut up the cliff from the pass to the ledge. */
     p.stairs(

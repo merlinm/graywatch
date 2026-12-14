@@ -16,7 +16,7 @@ import {
   type Token,
 } from './types';
 import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
-import { HEIGHT_CODE, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
+import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
 
 /**
  * Everything an intent on a scene can read and change: the scene, and the
@@ -126,11 +126,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'scene.heightPainted': {
       const { cols, rows } = heightGrid(s.map);
-      const cells = (upgradeHeights(s.map, s.heights) ?? HEIGHT_CODE.high.repeat(cols * rows)).split('');
+      const cells = (upgradeHeights(s.map, s.heights) ?? HEIGHT_CODE.middle.repeat(cols * rows)).split('');
+      /* Events from before three levels name heights the old way (see heightCode). */
+      const code = heightCode(e.level, e.levels !== 3) ?? HEIGHT_CODE.middle;
       /* Events from before heights went to 1 ft count in 5 ft squares. */
       const k = e.ft ?? LEGACY_HEIGHT_SQUARE;
       for (let y = e.y * k; y < Math.min(rows, (e.y + e.h) * k); y++)
-        for (let x = e.x * k; x < Math.min(cols, (e.x + e.w) * k); x++) cells[y * cols + x] = HEIGHT_CODE[e.level];
+        for (let x = e.x * k; x < Math.min(cols, (e.x + e.w) * k); x++) cells[y * cols + x] = code;
       s.heights = cells.join('');
       break;
     }

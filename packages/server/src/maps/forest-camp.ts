@@ -70,7 +70,6 @@ export const FOREST_CAMP: PlannedMap = {
     p.scatter('reeds', blob(36, 120, 16, 49), 5, { gap: 6, onlyOn: '~,' });
     p.scatter('rock', rect(30, 60, 30, 24), 4, { gap: 6, onlyOn: '~' });
     /* The rise: higher ground with a path up, a lookout's seat on top. */
-    p.level(rect(0, 0, 200, 200), 'low');
     p.level(rise, 'high');
     p.stairs(rect(134, 140, 12, 12));
     p.prop('boulder', 162, 156, { r: 4 }).prop('boulder', 172, 170).prop('bench', 154, 170);

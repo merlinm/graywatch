@@ -34,8 +34,7 @@ export const ARENA: PlannedMap = {
     p.floor(union(rect(119, 8, 12, 12), rect(119, 230, 12, 12)), 'flagstone');
     /* The royal box over the north pens. */
     p.prop('rug', c, 26, { w: 20, h: 6, tint: '#8a2a2a' }).prop('throne', c, 26);
-    /* Heights: the stands and outside are high; the pit and the pens low. */
-    p.level(rect(0, 0, 250, 250), 'high');
+    /* Heights: the stands and outside are middle ground; the pit and the pens low. */
     p.level(pit, 'low');
     /* Gate tunnels east and west: walled ramps down to the sand, a gate at each foot. */
     for (const [x0, ramp, gate, open] of [

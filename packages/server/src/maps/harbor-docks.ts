@@ -104,7 +104,6 @@ export const HARBOR_DOCKS: PlannedMap = {
     p.prop('cart', 120, 84, { rot: 90 }).prop('campfire', 190, 104, { r: 2 }).prop('bench', 196, 98).prop('crate', 56, 140).prop('barrel', 230, 220);
     p.prop('crate', 232, 160).prop('barrel', 258, 154).prop('crate', 250, 153);
     /* The slipway: the quay drops to the beach in the west. */
-    p.level(rect(0, 0, 300, 250), 'high');
     p.level(rect(0, 112, 34, 138), 'low');
     p.stairs(rect(6, 104, 16, 8));
     p.block(rect(22, 104, 12, 8), 'flagstone');

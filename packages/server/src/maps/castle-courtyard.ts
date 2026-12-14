@@ -60,10 +60,9 @@ export const CASTLE_COURTYARD: PlannedMap = {
     p.door(rect(156, 256, 3, 4));
     p.prop('table', 135, 262, { w: 6, h: 4 }).prop('chest', 165, 250).prop('barrel', 167, 266);
     p.prop('torch', 140, 278).prop('torch', 160, 278);
-    /* Heights: the bailey and outside are low; the wall-walk and towers high. */
-    p.level(rect(0, 0, 300, 300), 'low');
+    /* Heights: the bailey and outside are middle ground; the wall-walk and towers high. */
     p.level(union(band, ...corners.map(([x, y]) => disc(x, y, 14))), 'high');
-    p.level(rect(126, 240, 48, 36), 'low');
+    p.level(rect(126, 240, 48, 36), 'middle');
     /* Stairs up to the wall-walk on the west, east and north. */
     p.stairs(rect(48, 150, 10, 6));
     p.stairs(rect(242, 150, 10, 6));

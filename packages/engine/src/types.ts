@@ -552,7 +552,10 @@ export interface SceneSettings {
 }
 
 /** Ground height. Lower ground is drawn smaller, as seen from above. */
-export type Height = 'low' | 'medium' | 'high';
+/** Ground: three levels (middle by default) and ramps between them. */
+export type Height = 'low' | 'middle' | 'high' | 'ramp';
+/** The names scenes used before there were three levels: their high is today's middle, their medium a ramp. */
+export type LegacyHeight = 'low' | 'medium' | 'high';
 
 /** A map's light: bright (day), dim (dusk, moonlight) or dark (a dungeon, a moonless night). */
 /** Lights a creature can carry: candle, torch, hooded lantern, the Light cantrip. */
@@ -653,10 +656,11 @@ export interface SceneState {
   background?: string | null;
   /**
    * Ground height by 1 ft cell, row-major like the terrain (see heightAt);
-   * scenes from before kept it by 5 ft square (see upgradeHeights): '0' low, '1' medium, '2' high. Missing or null: the map is
-   * flat and has no heights; squares the GM has not painted are high.
-   * Lower ground draws tokens smaller (as seen from above). Medium is a
-   * ramp between high and low: ordinary movement, except a ladder (see
+   * scenes from before kept it by 5 ft square (see upgradeHeights): '0' low, '1' ramp, '2' middle, '3' high (before
+   * there were three levels, '2' was called high and '1' medium). Missing or null: the map is
+   * flat and has no heights; squares the GM has not painted are middle.
+   * Lower ground draws tokens smaller (as seen from above). A ramp joins
+   * the levels at its ends: ordinary movement, except a ladder (see
    * laddersOf), which costs double and is no place to end a turn.
    */
   heights?: string | null;
@@ -1032,7 +1036,8 @@ export type SceneEvent =
    * A rectangle of cells painted one height, in cells of `ft` feet: 1 now;
    * missing in events from before, which counted in 5 ft squares.
    */
-  | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height; ft?: 1 }
+  /** levels 3: `level` is one of today's names; missing: from before three levels (see LegacyHeight). */
+  | { type: 'scene.heightPainted'; x: number; y: number; w: number; h: number; level: Height | LegacyHeight; ft?: 1; levels?: 3 }
   | { type: 'scene.flattened' }
   | { type: 'scene.doorSet'; door: string; open: boolean }
   | { type: 'shape.added'; shape: MapShape }
@@ -1089,6 +1094,8 @@ export type SceneEvent =
       followThrough?: boolean;
       whirlwind?: boolean;
       braced?: boolean;
+      /** A ranged weapon attack from higher ground: the bonus it added (in toHit). */
+      highGround?: number;
       bonusDice?: BonusDie[];
       roll: D20Roll;
       toHit: number;

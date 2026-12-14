@@ -124,10 +124,9 @@ export const GRAY_WATCH: PlannedMap = {
       ),
       'cobble',
     );
-    /* Heights: the yard and gatehouse low; the walls, walks and towers high, climbed by four stairs. */
-    p.level(rect(0, 0, 320, 360), 'low');
+    /* Heights: the yard and gatehouse middle ground; the walls, walks and towers high, climbed by four stairs. */
     p.level(union(north, south, ...towers.map(([x, y, r]) => disc(x, y, r))), 'high');
-    p.level(rect(134, 78, 52, 38), 'low').level(rect(153, 262, 14, 16), 'low');
+    p.level(rect(134, 78, 52, 38), 'middle').level(rect(153, 262, 14, 16), 'middle');
     p.stairs(rect(122, 103, 6, 14)).stairs(rect(192, 103, 6, 14));
     p.stairs(rect(122, 253, 6, 14)).stairs(rect(192, 253, 6, 14));
     /* The barracks: bunks along both walls, a stove, a table. */

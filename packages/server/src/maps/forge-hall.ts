@@ -35,7 +35,6 @@ export const FORGE_HALL: PlannedMap = {
     p.rough(blob(140, 30, 5, 3, 0.3), 'rubble');
     /* The overseer's gallery along the south wall, up a stair. */
     const gallery = rect(10, 112, 180, 18);
-    p.level(rect(0, 0, 200, 150), 'low');
     p.level(gallery, 'high');
     p.paint(gallery, 'marble');
     p.stairs(rect(90, 102, 20, 10));

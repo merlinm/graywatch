@@ -86,9 +86,9 @@ describe('demo seed', () => {
     const state = (await loadScene(pool, Number(row.campaign_id), Number(row.scene_id)))!;
     expect(state.map).toMatchObject({ width: 200, height: 200 });
     const b = { map: state.map, heights: state.heights };
-    expect(heightAt(b, { x: 100, y: 120 })).toBe('high');
+    expect(heightAt(b, { x: 100, y: 120 })).toBe('middle');
     expect(heightAt(b, { x: 20, y: 160 })).toBe('low');
-    expect(heightAt(b, { x: 100, y: 152 })).toBe('medium');
+    expect(heightAt(b, { x: 100, y: 152 })).toBe('ramp');
     expect(laddersList({ width: 200, height: 200 }, state.heights)).toHaveLength(1);
     expect(state.tokenOrder.filter((id) => state.tokens[id]!.kind === 'monster')).toHaveLength(6);
   });

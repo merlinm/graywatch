@@ -137,7 +137,6 @@ export const CROSSROADS_VILLAGE: PlannedMap = {
     ]);
     p.floor(rect(94, 232, 58, 6), 'dirt');
     /* The lookout knoll: a hill to the north-east, steps up its south side. */
-    p.level(rect(0, 0, 300, 300), 'low');
     p.level(ellipse(252, 52, 30, 22), 'high');
     p.stairs(rect(248, 70, 8, 10));
     p.paint(ellipse(252, 52, 28, 20), 'meadow');

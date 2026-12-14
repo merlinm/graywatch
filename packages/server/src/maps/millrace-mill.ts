@@ -172,7 +172,6 @@ export const MILLRACE_MILL: PlannedMap = {
     p.scatter('bush', union(rect(0, 40, 300, 30), rect(0, 160, 110, 22), rect(186, 106, 18, 76)), 14, { gap: 10 });
 
     /* ---------------- The cellar below: rock all round, low ground, no light. */
-    p.level(rect(0, 0, 300, 300), 'high');
     p.level(rect(0, 186, 300, 114), 'low');
     p.stairs(rect(114, 168, 8, 34));
     /* The mill's own stores, west. */

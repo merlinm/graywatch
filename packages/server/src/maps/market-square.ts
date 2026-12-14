@@ -54,7 +54,6 @@ export const MARKET_SQUARE: PlannedMap = {
     p.prop('rug', 125, 26, { w: 8, h: 22, tint: '#6a2a3a' }).prop('table', 125, 18, { w: 16, h: 4 });
     p.prop('chair', 119, 14).prop('chair', 125, 14).prop('chair', 131, 14).prop('column', 108, 40).prop('column', 142, 40);
     p.floor(rect(98, 46, 54, 14), 'flagstone');
-    p.level(rect(0, 0, 250, 250), 'low');
     p.level(rect(102, 8, 46, 40), 'high').level(rect(98, 46, 54, 14), 'high');
     p.stairs(rect(108, 60, 34, 6));
     p.prop('statue', 102, 54).prop('statue', 148, 54);

@@ -651,6 +651,7 @@ function resolveAttack(
     ...(spellId ? { spellId } : {}),
     ...(how ? { [how]: true } : {}),
     ...(braced ? { braced } : {}),
+    ...(ctx.highGround ? { highGround: ctx.highGround } : {}),
     ...(bonusDice.length ? { bonusDice } : {}),
     roll,
     toHit: ctx.attack.toHit,
@@ -1820,12 +1821,12 @@ const HANDLERS: Handlers = {
   'scene.height'(c, i) {
     gmOnly(c);
     if (!isCell(i.from) || !isCell(i.to)) fail('invalid', 'from and to need integer x and y');
-    if (!['low', 'medium', 'high'].includes(i.level)) fail('invalid', 'level is low, medium or high');
+    if (!['low', 'middle', 'high', 'ramp'].includes(i.level)) fail('invalid', 'level is low, middle, high or ramp');
     const { cols, rows } = heightGrid(c.w.scene.map);
     const at = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v)));
     const [x0, x1] = [at(i.from.x, cols), at(i.to.x, cols)].sort((a, b) => a - b) as [number, number];
     const [y0, y1] = [at(i.from.y, rows), at(i.to.y, rows)].sort((a, b) => a - b) as [number, number];
-    scene(c, { type: 'scene.heightPainted', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, level: i.level, ft: 1 });
+    scene(c, { type: 'scene.heightPainted', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, level: i.level, ft: 1, levels: 3 });
   },
 
   'scene.flatten'(c) {

@@ -71,9 +71,8 @@ export const LANTERN_SHRINE: PlannedMap = {
     p.hazard(rect(141, 55, 2, 4), 'lava');
     p.light(150, 60, { name: 'Keeper’s lamp', bright: 5, dim: 10 }).light(142, 57, { name: 'Banked fire', bright: 0, dim: 10 });
     p.prop('crate', 168, 60).prop('crate', 168, 64).prop('barrel', 136, 50);
-    /* Heights: the low ground, the slope, the crown. */
-    p.level(rect(0, 0, 200, 200), 'low');
-    p.level(hill, 'medium');
+    /* Heights: the ground around (middle), the slope (a ramp), the crown (high). */
+    p.level(hill, 'ramp');
     p.level(crown, 'high');
     /* Gorse (yellow-flowered) on the slope; a few wind-bent trees, the wood below. */
     p.scatter('bush', slope, 34, { gap: 8, onlyOn: ',' });

@@ -160,13 +160,14 @@ export function MapView({
               <li>
                 <i className="legend-ledge" />
                 <span>
-                  <b>Ledge</b> high ground above, low ground on the hachured side: full-size tokens up top, smaller below
+                  <b>Ledge</b> between two of the three levels (high, middle, low), the lower on the hachured side; tokens are smaller a level down. No melee
+                  across it but from a ramp; a ranged weapon gains +2 to hit for each level it shoots down
                 </span>
               </li>
               <li>
                 <i className="legend-ramp" />
                 <span>
-                  <b>Ramp</b> on and off only at its dashed ends; its sides are ledges. Mid-size tokens
+                  <b>Ramp</b> joins the levels at its dashed ends, where it is entered; its sides are ledges
                 </span>
               </li>
               {laddersOf(map, heights).size > 0 && (

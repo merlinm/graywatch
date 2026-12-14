@@ -89,9 +89,10 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: bo
   { tool: 'height', label: 'Paint heights', key: 'e', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
 ];
 const LEVELS: { level: Height; label: string; note: string }[] = [
-  { level: 'high', label: 'High', note: 'full-size tokens' },
-  { level: 'medium', label: 'Ramp', note: 'between high and low; 5 ft wide: a ladder' },
-  { level: 'low', label: 'Low', note: 'smaller tokens' },
+  { level: 'high', label: 'High', note: 'above the middle ground; ranged weapons gain +2 to hit a level down' },
+  { level: 'middle', label: 'Middle', note: 'the ground: unpainted ground is middle' },
+  { level: 'low', label: 'Low', note: 'below the middle ground' },
+  { level: 'ramp', label: 'Ramp', note: 'the way between levels, entered at its ends; 5 ft or less from top to bottom: a ladder' },
 ];
 
 const usePanel = (key: string) => {

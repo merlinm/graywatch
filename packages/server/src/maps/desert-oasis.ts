@@ -11,7 +11,6 @@ export const DESERT_OASIS: PlannedMap = {
   plan: () => {
     const p = new Plan({ w: 300, h: 300, ground: 'sand', light: 'bright', seed: 309 });
     /* The dunes: hills with gentle flanks you can walk up anywhere. */
-    p.level(rect(0, 0, 300, 300), 'low');
     for (const [x, y, r, s] of [
       [46, 46, 36, 91],
       [252, 252, 40, 92],
@@ -19,7 +18,7 @@ export const DESERT_OASIS: PlannedMap = {
       [278, 170, 20, 94],
       [146, 30, 22, 95],
     ] as const) {
-      p.level(blob(x, y, r, s, 0.3), 'medium');
+      p.level(blob(x, y, r, s, 0.3), 'ramp');
       p.level(blob(x, y, r * 0.55, s, 0.3), 'high');
     }
     /* Soft drifted sand along the dune crests. */

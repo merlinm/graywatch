@@ -133,7 +133,7 @@ export const TREES: Tree[] = (() => {
 
 export interface Village {
   map: Omit<GridMap, 'id'>;
-  /** Heights to paint once the scene is open, in order (everything else is high ground). */
+  /** Heights to paint once the scene is open, in order (everything else is middle ground). */
   heights: { from: { x: number; y: number }; to: { x: number; y: number }; level: Height }[];
 }
 
@@ -208,8 +208,8 @@ export function buildVillage(): Village {
     map: { width: N, height: N, terrain: t.join('') },
     heights: [
       { from: { x: 0, y: g.y }, to: { x: N - 1, y: g.y + g.h - 1 }, level: 'low' },
-      ...RAMPS.map((r) => ({ from: { x: r.x, y: r.y }, to: last(r), level: 'medium' as Height })),
-      { from: { x: LADDER.x, y: LADDER.y }, to: last(LADDER), level: 'medium' },
+      ...RAMPS.map((r) => ({ from: { x: r.x, y: r.y }, to: last(r), level: 'ramp' as Height })),
+      { from: { x: LADDER.x, y: LADDER.y }, to: last(LADDER), level: 'ramp' },
     ],
   };
 }

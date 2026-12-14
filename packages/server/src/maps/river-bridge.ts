@@ -37,7 +37,6 @@ export const RIVER_BRIDGE: PlannedMap = {
     p.floor(bed, 'mud');
     p.rough(both(bed, blob(150, 30, 40, 54, 0.4)), 'mud');
     p.water(river, true);
-    p.level(rect(0, 0, 300, 200), 'high');
     p.level(bed, 'low');
     /* The road and the bridge: a deck over the bed, parapets either side. */
     p.floor(
@@ -53,7 +52,7 @@ export const RIVER_BRIDGE: PlannedMap = {
       'road',
     );
     p.floor(rect(104, 65, 80, 10), 'flagstone');
-    p.level(rect(104, 63, 80, 14), 'high');
+    p.level(rect(104, 63, 80, 14), 'middle');
     p.block(rect(104, 63, 80, 2), 'stonewall').block(rect(104, 75, 80, 2), 'stonewall');
     p.prop('pillar', 104, 64).prop('pillar', 183, 64).prop('pillar', 104, 76).prop('pillar', 183, 76);
     /* The toll hut and its bar across half the road. */

@@ -16,14 +16,20 @@ describe('map files', () => {
     const w = 12,
       h = 8;
     const grid = Array.from({ length: h }, (_, y) =>
-      Array.from({ length: w }, (_, x) => (x >= 2 && x < 7 && y >= 1 && y < 6 ? 'L' : x === 9 ? 'M' : 'H')).join(''),
+      Array.from({ length: w }, (_, x) => (x >= 2 && x < 7 && y >= 1 && y < 6 ? 'L' : x === 9 ? 'R' : x === 11 ? 'H' : 'M')).join(''),
     ).join('');
     const rects = heightRects(grid, w, h);
-    expect(rects).toHaveLength(2);
-    const back = new Array(w * h).fill('H');
-    for (const r of rects) for (let y = r.from.y; y <= r.to.y; y++) for (let x = r.from.x; x <= r.to.x; x++) back[y * w + x] = r.level[0]!.toUpperCase();
+    expect(rects).toHaveLength(3);
+    const letter = { low: 'L', ramp: 'R', middle: 'M', high: 'H' } as const;
+    const back = new Array(w * h).fill('M');
+    for (const r of rects) for (let y = r.from.y; y <= r.to.y; y++) for (let x = r.from.x; x <= r.to.x; x++) back[y * w + x] = letter[r.level];
     expect(back.join('')).toBe(grid);
-    expect(heightRects('HHHH', 2, 2)).toEqual([{ from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, level: 'high' }]);
+    expect(heightRects('MMMM', 2, 2)).toEqual([{ from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, level: 'middle' }]);
+    /* A file from before three levels: H was the ground (today's middle), M a ramp. */
+    expect(heightRects('HMLH', 4, 1, 1)).toEqual([
+      { from: { x: 1, y: 0 }, to: { x: 1, y: 0 }, level: 'ramp' },
+      { from: { x: 2, y: 0 }, to: { x: 2, y: 0 }, level: 'low' },
+    ]);
   });
 
   it('reads a file into a map and the steps that restore it', () => {
@@ -45,7 +51,7 @@ describe('map files', () => {
     expect(r.steps.map((s) => s.type)).toEqual(['scene.height', 'scene.light', 'object.add', 'object.set']);
     expect(() => readMapFile({ format: 'graywatch-map', version: 1, widthFt: 5, heightFt: 5, terrain: '25Z' })).toThrow(MapFileError);
     expect(() => readMapFile({ format: 'graywatch-map', version: 1, widthFt: 5, heightFt: 5, terrain: '24.' })).toThrow(/terrain/);
-    expect(() => readMapFile({ format: 'graywatch-map', version: 2 })).toThrow(/newer/);
+    expect(() => readMapFile({ format: 'graywatch-map', version: 3 })).toThrow(/newer/);
     expect(() => readMapFile({ format: 'other' })).toThrow(/not a Graywatch map/);
   });
 

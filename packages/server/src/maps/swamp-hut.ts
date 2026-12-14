@@ -46,7 +46,6 @@ export const SWAMP_HUT: PlannedMap = {
     const hump = blob(168, 82, 28, 75, 0.15);
     p.water(blob(168, 82, 34, 75, 0.15));
     p.floor(hump, 'grass');
-    p.level(rect(0, 0, 250, 250), 'low');
     p.level(hump, 'high');
     /* The plank walk from the south-west to the hummock's steps, and a rougher path from the north-east. */
     p.floor(

@@ -1,5 +1,5 @@
 import { d20Chance, resolveMode, type RollMode } from './dice';
-import { distanceFt, isAlive, isHostile, isIncapacitated, withinFt } from './grid';
+import { distanceFt, highGround, isAlive, isHostile, isIncapacitated, meleeAcross, withinFt } from './grid';
 import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord, type SaveThreat } from './types';
 
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
@@ -37,6 +37,8 @@ export interface AttackContext {
   /** A hit from within 5 ft against a paralyzed or unconscious target is a critical hit. */
   autoCrit: boolean;
   hitChance: number;
+  /** A ranged weapon attack from higher ground: its bonus to hit (+2 a level), already in attack.toHit. */
+  highGround: number;
 }
 
 /**
@@ -64,6 +66,8 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (attack.kind === 'melee') {
     const reach = attack.reachFt ?? 5;
     if (!withinFt(a, t, reach)) throw new RuleError('out_of_reach', `${t.name} is ${dist} ft away; reach is ${reach} ft`);
+    if (!meleeAcross(board, a.pos, t.pos))
+      throw new RuleError('out_of_reach', `${t.name} is on another level: melee goes across a ledge only from a ramp or a ladder`);
   } else {
     const [normal, long] = attack.rangeFt ?? [5, 5];
     if (!withinFt(a, t, long)) throw new RuleError('out_of_range', `${t.name} is ${dist} ft away; long range is ${long} ft`);
@@ -103,7 +107,19 @@ export function attackContext(board: Board, attackerId: string, targetId: string
 
   const mode = resolveMode(adv.length, dis.length);
   const autoCrit = near && (has(t, 'paralyzed') || has(t, 'unconscious'));
-  return { attack, distanceFt: dist, mode, advantage: adv, disadvantage: dis, autoCrit, hitChance: d20Chance(attack.toHit, t.ac, mode) };
+  /* Shooting or throwing down from higher ground: +2 to hit a level. Weapons only (a spell attack comes built, not by id). */
+  const highUp = attack.kind === 'ranged' && typeof attackId === 'string' ? highGround(board, a.pos, t.pos) : 0;
+  const made = highUp ? { ...attack, toHit: attack.toHit + highUp } : attack;
+  return {
+    attack: made,
+    distanceFt: dist,
+    mode,
+    advantage: adv,
+    disadvantage: dis,
+    autoCrit,
+    hitChance: d20Chance(made.toHit, t.ac, mode),
+    highGround: highUp,
+  };
 }
 
 /** Applies resistance, immunity and vulnerability to already-rolled damage. */

@@ -54,8 +54,7 @@ export const HILL_WATCHTOWER: PlannedMap = {
     /* The watch fire and the lookouts' stores on the crown. */
     p.prop('campfire', 88, 80).prop('crate', 62, 72).prop('crate', 62, 76).prop('barrel', 65, 80);
     /* Heights: low ground below, the slope between, the crown on top. */
-    p.level(rect(0, 0, 150, 150), 'low');
-    p.level(hill, 'medium');
+    p.level(hill, 'ramp');
     p.level(crown, 'high');
     /* Boulders on the slope. */
     p.prop('boulder', 114, 104, { r: 6 }).prop('boulder', 106, 110, { r: 3 }).prop('boulder', 34, 84, { r: 5 });

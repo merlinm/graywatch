@@ -120,7 +120,6 @@ export const ICE_WYRM_NEST: PlannedMap = {
     p.paint(face, 'ice');
     p.rough(blob(140, 150, 10, 72, 0.3), 'ice');
     /* Heights: the ledge and the lower cave low, the gallery, the hollow and the top of the step high, the ramp between. */
-    p.level(rect(0, 0, 300, 300), 'low');
     p.level(union(upper, hollow, both(step, rect(0, 0, 300, 136))), 'high');
     p.floor(rect(186, 124, 16, 26), 'snow');
     p.stairs(rect(186, 124, 16, 26));

@@ -4583,10 +4583,17 @@ button.portrait:focus-visible .portrait-edit {
   width: 16px;
   height: 16px;
 }
-.height-swatch.medium {
+.height-swatch.middle {
   width: 14px;
   height: 14px;
   margin: 0 1px;
+}
+.height-swatch.ramp {
+  width: 14px;
+  height: 10px;
+  margin: 2px 1px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #6a6a6a, #b0b0b0);
 }
 .height-swatch.low {
   width: 12px;

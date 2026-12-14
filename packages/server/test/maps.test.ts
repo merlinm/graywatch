@@ -117,7 +117,7 @@ describe('map intake and map files', () => {
     const file = (await res.json()) as any;
     expect(file).toMatchObject({
       format: 'graywatch-map',
-      version: 1,
+      version: 2,
       name: 'Hall',
       widthFt: 80,
       heightFt: 50,
@@ -212,7 +212,7 @@ describe('map intake and map files', () => {
     const got = (await gm.call('GET', base)).body;
     const t = rleDecode(got.file.terrain, 800)!.split('');
     for (let x = 0; x < 40; x++) t[10 * 40 + x] = '#';
-    const heights = 'H'.repeat(400) + 'L'.repeat(400);
+    const heights = 'M'.repeat(400) + 'L'.repeat(400);
     const file = {
       ...got.file,
       terrain: rleEncode(t.join('')),

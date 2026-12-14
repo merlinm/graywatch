@@ -51,7 +51,6 @@ export const TEMPLE_RUINS: PlannedMap = {
     p.rough(union(blob(103, 32, 6, 77), blob(50, 78, 6, 78), blob(149, 62, 5, 79), blob(52, 128, 5, 80), blob(149, 140, 5, 81), blob(78, 79, 4, 82)), 'rubble');
     p.rough(union(blob(70, 112, 6, 83), blob(132, 98, 6, 84), blob(126, 154, 7, 85), blob(66, 46, 5, 86)), 'undergrowth');
     /* The stepped dais and the altar. */
-    p.level(rect(0, 0, 200, 200), 'low');
     p.level(rect(84, 42, 32, 18), 'high');
     p.stairs(minus(rect(80, 38, 40, 26), rect(84, 42, 32, 18)));
     p.prop('altar', 100, 49).prop('brazier', 89, 47).prop('brazier', 111, 47);

@@ -81,8 +81,7 @@ export const DRAGON_LAIR: PlannedMap = {
     p.rough(blob(240, 170, 10, 12, 0.3), 'rubble');
     p.water(blob(270, 240, 9, 13, 0.25));
     const plateau = blob(306, 96, 54, 17, 0.25);
-    /* Heights: the floor lies low; the hoard plateau stands high, up a ramp. */
-    p.level(rect(0, 0, 400, 400), 'low');
+    /* Heights: the floor is middle ground; the hoard plateau stands high, up a ramp. */
     p.level(both(plateau, cave), 'high');
     p.stairs(rect(290, 140, 20, 46));
     /* The hoard and the beast's leavings. */

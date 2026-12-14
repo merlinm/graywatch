@@ -10,7 +10,9 @@ import {
   ENGINE_VERSION,
   doorsOf,
   HEIGHT_CODE,
+  heightLetters,
   MAP_FILE_FORMAT,
+  MAP_FILE_VERSION,
   MAP_LIMITS,
   MapFileError,
   readMapFile,
@@ -107,29 +109,19 @@ async function mapRow(db: Db, accountId: number, owner: number, mapId: number): 
   return r && (r.shared || r.account_id === accountId) ? r : null;
 }
 
-const TO_LETTER: Record<string, string> = { [HEIGHT_CODE.low]: 'L', [HEIGHT_CODE.medium]: 'M', [HEIGHT_CODE.high]: 'H' };
-
 /** A map as a map file (without its picture): what the map page edits and a download carries. */
 function fileOf(r: MapRow): MapFile {
   const h = r.details.heights;
   return {
     format: MAP_FILE_FORMAT,
-    version: 1,
+    version: MAP_FILE_VERSION,
     exported: new Date().toISOString(),
     engineVersion: ENGINE_VERSION,
     name: r.name,
     widthFt: r.width,
     heightFt: r.height,
     terrain: rleEncode(r.terrain),
-    heights:
-      h && h.length === r.width * r.height
-        ? rleEncode(
-            h
-              .split('')
-              .map((c) => TO_LETTER[c] ?? 'H')
-              .join(''),
-          )
-        : null,
+    heights: h && h.length === r.width * r.height ? rleEncode(heightLetters(h)) : null,
     doors: {},
     light: r.details.light ?? 'bright',
     lights: r.details.lights ?? [],
@@ -232,7 +224,7 @@ function readStored(f: unknown): { name: string; width: number; height: number; 
       const l = lights[Number(step.id.slice(2)) - 1];
       if (l) l.lit = false;
     } else if (step.type === 'scene.height') {
-      const cells: string[] = ((heights as string | null) ?? HEIGHT_CODE.high.repeat(width * height)).split('');
+      const cells: string[] = ((heights as string | null) ?? HEIGHT_CODE.middle.repeat(width * height)).split('');
       const [x0, x1] = [Math.min(step.from.x, step.to.x), Math.max(step.from.x, step.to.x)];
       const [y0, y1] = [Math.min(step.from.y, step.to.y), Math.max(step.from.y, step.to.y)];
       for (let y = y0; y <= Math.min(height - 1, y1); y++) for (let x = x0; x <= Math.min(width - 1, x1); x++) cells[y * width + x] = HEIGHT_CODE[step.level];
@@ -256,7 +248,8 @@ export async function saveStoredMap(db: Db, accountId: number, mapId: number, bo
   if (typeof b.shared !== 'boolean') throw new MapSaveError('shared is true or false');
   const f = (b.file ?? {}) as Partial<MapFile>;
   if (f.widthFt !== r.width || f.heightFt !== r.height) throw new MapSaveError(`the map stays ${r.width} × ${r.height} ft`);
-  const read = readStored({ ...f, format: MAP_FILE_FORMAT, version: 1, doors: {} });
+  /* The map page sends the version its letters are in; one from before versions said so meant 1. */
+  const read = readStored({ ...f, format: MAP_FILE_FORMAT, version: f.version === MAP_FILE_VERSION ? MAP_FILE_VERSION : 1, doors: {} });
   await db.query('SELECT gw.map_save($1, $2, $3, $4, $5, $6, $7)', [
     accountId,
     mapId,

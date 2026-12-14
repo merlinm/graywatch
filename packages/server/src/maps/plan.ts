@@ -13,7 +13,7 @@
  */
 
 import type { Height, LightLevel, MapLight, SceneIntent } from '@graywatch/engine';
-import { heightRects } from '@graywatch/engine';
+import { HEIGHT_CODE, heightLetters, heightRects } from '@graywatch/engine';
 
 /* ------------------------------------------------------------ shapes */
 
@@ -522,17 +522,17 @@ export class Plan {
     return this.floor(s, m);
   }
 
-  /** Heights: once any are set, everything not set is high ground. */
+  /** Heights: once any are set, everything not set is middle ground. */
   level(s: Shape, level: Height) {
-    if (!this.heights) this.heights = new Array(this.w * this.h).fill('2');
-    const code = level === 'low' ? '0' : level === 'medium' ? '1' : '2';
+    if (!this.heights) this.heights = new Array(this.w * this.h).fill(HEIGHT_CODE.middle);
+    const code = HEIGHT_CODE[level];
     this.each(s, (i) => (this.heights![i] = code));
     return this;
   }
 
-  /** Stairs or a ramp between high and low ground: medium height, painted as steps. */
+  /** Stairs or a ramp between two levels, painted as steps. */
   stairs(s: Shape) {
-    this.level(s, 'medium');
+    this.level(s, 'ramp');
     this.each(s, (i) => {
       if (this.terrain[i] === '#') this.terrain[i] = '.';
       this.material[i] = MAT.stairs!;
@@ -631,7 +631,7 @@ export class Plan {
   build(): { map: { width: number; height: number; terrain: string }; steps: SceneIntent[] } {
     const steps: SceneIntent[] = [];
     if (this.heights) {
-      const letters = this.heights.map((c) => (c === '0' ? 'L' : c === '1' ? 'M' : 'H')).join('');
+      const letters = heightLetters(this.heights.join(''));
       for (const r of heightRects(letters, this.w, this.h)) steps.push({ type: 'scene.height', ...r });
     }
     if (this.lightLevel !== 'bright') steps.push({ type: 'scene.light', level: this.lightLevel });

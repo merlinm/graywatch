@@ -74,6 +74,6 @@ export async function readMapFileData(f: File): Promise<MapFileData> {
     throw new Error('That file is not a Graywatch map file.');
   }
   if (data?.format !== 'graywatch-map') throw new Error('That file is not a Graywatch map file.');
-  if (data.version !== 1) throw new Error('That map file was made by a newer Graywatch: it cannot be read here yet.');
+  if (data.version !== 1 && data.version !== 2) throw new Error('That map file was made by a newer Graywatch: it cannot be read here yet.');
   return data;
 }

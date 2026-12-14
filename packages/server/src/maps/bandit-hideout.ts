@@ -70,7 +70,6 @@ export const BANDIT_HIDEOUT: PlannedMap = {
     /* The lookout ledge above the mouth. */
     const ledge = blob(60, 84, 9, 9, 0.2);
     p.floor(ledge, 'cave');
-    p.level(rect(0, 0, 100, 100), 'low');
     p.level(ledge, 'high');
     p.stairs(rect(59, 67, 7, 10));
     /* Wet and broken ground. */

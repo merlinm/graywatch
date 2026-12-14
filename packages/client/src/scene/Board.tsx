@@ -10,7 +10,8 @@ import {
   doorOpen,
   doorsOf,
   HEIGHT_CODE,
-  HEIGHT_SCALE,
+  standing,
+  tokenScale,
   heightAt,
   heightGrid,
   laddersList,
@@ -67,7 +68,12 @@ const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 
 const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#c39a2a' };
 
 /** The GM's height brush: how a painted square previews. The map itself shows heights by their edges. */
-export const HEIGHT_COLORS: Record<Height, string> = { high: 'rgba(0, 0, 0, 0)', medium: 'rgba(20, 30, 70, 0.16)', low: 'rgba(20, 30, 70, 0.36)' };
+export const HEIGHT_COLORS: Record<Height, string> = {
+  high: 'rgba(255, 248, 225, 0.3)',
+  middle: 'rgba(0, 0, 0, 0)',
+  ramp: 'rgba(20, 30, 70, 0.16)',
+  low: 'rgba(20, 30, 70, 0.36)',
+};
 
 /** Players see a monster's health as a band, not a number. */
 export function hpBand(c: Creature): { label: string; frac: number } {
@@ -673,8 +679,8 @@ export function Board(props: BoardProps) {
   const [overObj, setOverObj] = useState(false);
   const [sketch, setSketch] = useState<{ kind: 'rect' | 'circle'; x: number; y: number; w: number; h: number } | null>(null);
   const heightCanvas = useRef<HTMLCanvasElement>(null);
-  /* Lower ground, smaller token: high is full size. A flat map draws every token full size. */
-  const scaleAt = (p: Cell) => HEIGHT_SCALE[heightAt({ map, heights: props.heights }, p) ?? 'high'];
+  /* Lower ground, smaller token: the map's highest level is full size. A flat map draws every token full size. */
+  const scaleAt = (p: Cell) => tokenScale({ map, heights: props.heights }, p);
   const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
   /* A box being dragged over the map (feet), and a group being dragged: by how far. */
@@ -721,8 +727,9 @@ export function Board(props: BoardProps) {
   }, [map]);
 
   /*
-   * Heights by contour, not colour: a ledge (high beside low) is a hard line
-   * with hachures falling to the low side; a ramp's edge is a dashed line.
+   * Heights by contour, not colour: a ledge (two levels side by side) is a
+   * hard line with hachures falling to the lower side; a ramp's end is a
+   * dashed line, and its sides, which can't be crossed, draw as ledges.
    */
   useEffect(() => {
     const g = heightCanvas.current?.getContext('2d');
@@ -732,7 +739,12 @@ export function Board(props: BoardProps) {
     if (!hs || !props.showHeights) return;
     const { cols, rows } = heightGrid(map);
     const S = PX;
-    const rank = (code: string | undefined) => (code === HEIGHT_CODE.high ? 2 : code === HEIGHT_CODE.low ? 0 : 1);
+    /* A level's rank; a ramp is half a level above the lowest it joins. */
+    const rank = (i: number) => {
+      const code = hs[i];
+      if (code !== HEIGHT_CODE.ramp) return code === HEIGHT_CODE.high ? 2 : code === HEIGHT_CODE.low ? 0 : 1;
+      return standing({ map, heights: hs }, { x: (i % cols) + 0.5, y: Math.floor(i / cols) + 0.5 }).rank + 0.5;
+    };
     const ledges = new Path2D();
     const ticks = new Path2D();
     const slopes = new Path2D();
@@ -755,9 +767,16 @@ export function Board(props: BoardProps) {
      * its ends as dashed ramp edges.
      */
     const axis = rampAxis(map, hs);
+    /* 0: no edge; ±1: a ramp's end (dashed); ±2: a ledge. The sign: which side is higher. */
     const step = (i: number, j: number, across: number) => {
-      const d = rank(hs[i]) - rank(hs[j]);
-      return d && axis[i] !== axis[j] && (axis[i] || axis[j]) !== across ? 2 * Math.sign(d) : d;
+      const s = Math.sign(rank(i) - rank(j));
+      if (!s) return 0;
+      const ri = hs[i] === HEIGHT_CODE.ramp;
+      const rj = hs[j] === HEIGHT_CODE.ramp;
+      if (ri && rj) return 0;
+      if (!ri && !rj) return 2 * s;
+      const ax = axis[i] || axis[j];
+      return ax && ax !== across ? 2 * s : s;
     };
     for (let x = 0; x + 1 < cols; x++) {
       let run = 0;
@@ -1401,7 +1420,7 @@ export function Board(props: BoardProps) {
               y={paintRect.y}
               width={paintRect.w}
               height={paintRect.h}
-              fill={props.paintLevel === 'high' ? 'rgba(255, 248, 225, 0.3)' : HEIGHT_COLORS[props.paintLevel]}
+              fill={props.paintLevel === 'middle' ? 'rgba(255, 248, 225, 0.18)' : HEIGHT_COLORS[props.paintLevel]}
               stroke="#c9a24a"
               strokeWidth={2}
               strokeDasharray="6 4"

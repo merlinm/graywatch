@@ -1,7 +1,7 @@
 /*
  * Checks for a plan while it is laid out: how much of its open ground one
  * can walk to from the rest (doors opened), by the engine's rules for
- * heights: never straight from high to low ground, and onto or off a ramp
+ * heights: never straight from one level to another, and onto or off a ramp
  * only at its ends, along its way up (a ladder, at most LADDER_FT from top
  * to bottom, has no sides). A map with sealed-off pockets usually has a wall,
  * a rock or a ramp in the wrong place.
@@ -18,14 +18,13 @@ function regions(p: Plan): { id: Int32Array; sizes: number[]; first: number[] } 
   const n = w * h;
   const heights = p.heights ? p.heights.join('') : null;
   const axis = heights ? rampAxis({ width: w, height: h }, heights) : null;
-  const high = HEIGHT_CODE.high;
-  const low = HEIGHT_CODE.low;
+  const ramp = HEIGHT_CODE.ramp;
   /* Can a straight step join neighbouring feet i and j (as the engine's straightStepOk)? */
   const step = (i: number, j: number) => {
     if (!heights || !axis) return true;
     const a = heights[i];
     const b = heights[j];
-    if ((a === high && b === low) || (a === low && b === high)) return false;
+    if (a !== b && a !== ramp && b !== ramp) return false;
     const ra = axis[i]!;
     const rb = axis[j]!;
     if (ra === rb) return true;

@@ -34,8 +34,7 @@ export const GREAT_HALL: PlannedMap = {
     /* The dais at the east end, carpeted. */
     p.paint(rect(114, 28, 22, 42), 'carpet');
     p.paint(rect(40, 45, 70, 8), 'carpet');
-    /* Heights: the hall floor low; the dais and gallery high; steps between. */
-    p.level(rect(0, 0, 150, 100), 'low');
+    /* Heights: the hall floor middle ground; the dais and gallery high; steps between. */
     p.level(rect(114, 28, 22, 42), 'high');
     p.level(rect(30, 80, 70, 10), 'high');
     p.stairs(rect(108, 38, 6, 22));

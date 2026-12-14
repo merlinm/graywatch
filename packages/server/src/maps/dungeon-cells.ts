@@ -43,13 +43,12 @@ export const DUNGEON_CELLS: PlannedMap = {
     p.water(blob(26, 80, 4, 1, 0.3));
     p.water(blob(144, 70, 3, 2, 0.3));
     p.rough(blob(98, 18, 6, 3), 'rubble');
-    /* Heights: the gaol lies low; the stairs climb to the keep. */
-    p.level(rect(0, 0, 150, 150), 'low');
+    /* Heights: the gaol is middle ground; the stairs climb to the keep, high. */
     p.level(rect(9, 0, 13, 6), 'high');
     p.stairs(rect(9, 6, 13, 13));
     p.floor(rect(9, 0, 13, 6), 'flagstone');
     /* The interrogator's dais. */
-    p.level(rect(86, 88, 20, 12), 'medium');
+    p.level(rect(86, 88, 20, 12), 'ramp');
     p.paint(rect(86, 88, 20, 12), 'tile');
     /* Guardroom: a table, a rack of arms, stores. */
     p.prop('table', 28, 36, { w: 10, h: 5 });

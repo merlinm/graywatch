@@ -9,10 +9,12 @@ import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from
 import type { GridMap, Height, LightLevel, MapLight, SceneIntent, SceneState } from './types';
 
 export const MAP_FILE_FORMAT = 'graywatch-map';
+/** 2: heights in three levels (L low, M middle, H high, R ramp). 1: from before, when H was the ground (today's middle) and M a ramp. */
+export const MAP_FILE_VERSION = 2;
 
 export interface MapFile {
   format: typeof MAP_FILE_FORMAT;
-  version: 1;
+  version: 1 | 2;
   exported: string;
   engineVersion: string;
   name: string;
@@ -20,7 +22,7 @@ export interface MapFile {
   heightFt: number;
   /** One terrain code per foot, row by row, run-length encoded (rleEncode). */
   terrain: string;
-  /** One height per foot (L low, M medium, H high), run-length encoded; null: flat. */
+  /** One height per foot (L low, M middle, H high, R ramp; in version 1 files, H middle and M ramp), run-length encoded; null: flat. */
   heights: string | null;
   /** Doors by key: true open, false shut; only those the map does not draw that way. */
   doors: Record<string, boolean>;
@@ -60,20 +62,49 @@ export function rleDecode(s: unknown, max: number): string | null {
   return used === s.length ? parts.join('') : null;
 }
 
-const TO_LETTER: Record<string, string> = { [HEIGHT_CODE.low]: 'L', [HEIGHT_CODE.medium]: 'M', [HEIGHT_CODE.high]: 'H' };
-const FROM_LETTER: Record<string, Height> = { L: 'low', M: 'medium', H: 'high' };
+const TO_LETTER: Record<string, string> = { [HEIGHT_CODE.low]: 'L', [HEIGHT_CODE.ramp]: 'R', [HEIGHT_CODE.middle]: 'M', [HEIGHT_CODE.high]: 'H' };
+const FROM_LETTER: Record<1 | 2, Record<string, Height>> = {
+  1: { L: 'low', M: 'ramp', H: 'middle' },
+  2: { L: 'low', R: 'ramp', M: 'middle', H: 'high' },
+};
+const CODE_OF: Record<1 | 2, Record<string, string>> = {
+  1: { L: HEIGHT_CODE.low, M: HEIGHT_CODE.ramp, H: HEIGHT_CODE.middle },
+  2: { L: HEIGHT_CODE.low, R: HEIGHT_CODE.ramp, M: HEIGHT_CODE.middle, H: HEIGHT_CODE.high },
+};
+
+/** Heights as a scene keeps them (a code per foot) to a map file's letters (this version's). */
+export function heightLetters(codes: string): string {
+  return codes.replace(/./g, (c) => TO_LETTER[c] ?? 'M');
+}
+
+/** A map file's height letters, as a file of that version writes them, to the codes a scene keeps. */
+export function heightCodes(letters: string, version: 1 | 2 = MAP_FILE_VERSION): string {
+  const to = CODE_OF[version];
+  return letters.replace(/./g, (c) => to[c] ?? HEIGHT_CODE.middle);
+}
+
+/** The letters a file's heights may use, by its version. */
+const HEIGHT_LETTERS = { 1: /^[LMH]*$/, 2: /^[LMHR]*$/ } as const;
 
 /**
- * Rectangles that paint `heights` (one letter per foot) over a map that is
- * all high: runs along each row, merged down while the rows below repeat them.
+ * Rectangles that paint `heights` (one letter per foot, as a file of that
+ * version writes them) over a map that is all middle: runs along each row,
+ * merged down while the rows below repeat them.
  */
-export function heightRects(heights: string, width: number, height: number): { from: { x: number; y: number }; to: { x: number; y: number }; level: Height }[] {
+export function heightRects(
+  heights: string,
+  width: number,
+  height: number,
+  version: 1 | 2 = MAP_FILE_VERSION,
+): { from: { x: number; y: number }; to: { x: number; y: number }; level: Height }[] {
+  const letters = FROM_LETTER[version];
+  const ground = version === 1 ? 'H' : 'M';
   const done = new Uint8Array(heights.length);
   const out: { from: { x: number; y: number }; to: { x: number; y: number }; level: Height }[] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const c = heights[y * width + x]!;
-      if (c === 'H' || done[y * width + x]) continue;
+      if (c === ground || done[y * width + x]) continue;
       let x1 = x;
       while (x1 + 1 < width && heights[y * width + x1 + 1] === c && !done[y * width + x1 + 1]) x1++;
       let y1 = y;
@@ -83,10 +114,10 @@ export function heightRects(heights: string, width: number, height: number): { f
       };
       while (y1 + 1 < height && rowMatches(y1 + 1)) y1++;
       for (let r = y; r <= y1; r++) for (let k = x; k <= x1; k++) done[r * width + k] = 1;
-      out.push({ from: { x, y }, to: { x: x1, y: y1 }, level: FROM_LETTER[c]! });
+      out.push({ from: { x, y }, to: { x: x1, y: y1 }, level: letters[c]! });
     }
-  /* A map with heights that are all high still has heights. */
-  if (!out.length) out.push({ from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, level: 'high' });
+  /* A map with heights that are all middle still has heights. */
+  if (!out.length) out.push({ from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, level: 'middle' });
   return out;
 }
 
@@ -100,21 +131,14 @@ export function mapFileOf(scene: SceneState, map: GridMap, engineVersion: string
   }
   return {
     format: MAP_FILE_FORMAT,
-    version: 1,
+    version: MAP_FILE_VERSION,
     exported: new Date().toISOString(),
     engineVersion,
     name: scene.name,
     widthFt: map.width,
     heightFt: map.height,
     terrain: rleEncode(map.terrain),
-    heights: scene.heights
-      ? rleEncode(
-          scene.heights
-            .split('')
-            .map((c) => TO_LETTER[c] ?? 'H')
-            .join(''),
-        )
-      : null,
+    heights: scene.heights ? rleEncode(heightLetters(scene.heights)) : null,
     doors,
     light: scene.light ?? 'bright',
     lights: (scene.objects ?? []).filter((o) => o.kind === 'light').map(({ pos, name, brightFt, dimFt, lit }) => ({ pos, name, brightFt, dimFt, lit })),
@@ -135,8 +159,9 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
   if (!f || typeof f !== 'object') bad('that is not a Graywatch map file');
   const x = f as Record<string, unknown>;
   if (x.format !== MAP_FILE_FORMAT) bad('that is not a Graywatch map file');
-  if (x.version !== 1) bad('that map file was made by a newer Graywatch');
-  if (x.rows !== undefined) return readRows(x, bad);
+  if (x.version !== 1 && x.version !== 2) bad('that map file was made by a newer Graywatch');
+  const version = x.version as 1 | 2;
+  if (x.rows !== undefined) return readRows(x, bad, version);
   const ft = (v: unknown, what: string) =>
     Number.isInteger(v) && (v as number) >= 5 && (v as number) <= MAP_LIMITS.maxFt ? (v as number) : bad(`its ${what} is not 5 to ${MAP_LIMITS.maxFt} ft`);
   const width = ft(x.widthFt, 'width');
@@ -148,8 +173,8 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
   const steps: SceneIntent[] = [];
   if (x.heights !== null && x.heights !== undefined) {
     const h = rleDecode(x.heights, width * height);
-    if (h === null || h.length !== width * height || /[^LMH]/.test(h)) bad('its heights are not readable');
-    for (const r of heightRects(h!, width, height)) steps.push({ type: 'scene.height', ...r });
+    if (h === null || h.length !== width * height || !HEIGHT_LETTERS[version].test(h)) bad('its heights are not readable');
+    for (const r of heightRects(h!, width, height, version)) steps.push({ type: 'scene.height', ...r });
   }
   const drawn = doorsOf({ id: '', ...map });
   if (x.doors && typeof x.doors === 'object')
@@ -186,7 +211,7 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
  * `heightRows`. Easy to write by hand or have an AI write; checked here
  * line by line so a mistake says where it is.
  */
-function readRows(x: Record<string, unknown>, bad: (m: string) => never): { name: string; map: Omit<GridMap, 'id'>; steps: SceneIntent[] } {
+function readRows(x: Record<string, unknown>, bad: (m: string) => never, version: 1 | 2): { name: string; map: Omit<GridMap, 'id'>; steps: SceneIntent[] } {
   const max = MAP_LIMITS.maxFt / 5;
   const grid = (v: unknown, what: string, ok: (c: string) => boolean, list: string): string[] => {
     if (!Array.isArray(v) || v.length === 0) bad(`${what} must be a list of text rows`);
@@ -206,10 +231,10 @@ function readRows(x: Record<string, unknown>, bad: (m: string) => never): { name
   const map = mapFromRows(rows, { scale: 5 });
   const steps: SceneIntent[] = [];
   if (x.heightRows !== undefined && x.heightRows !== null) {
-    const h = grid(x.heightRows, 'heightRows', (c) => c === 'L' || c === 'M' || c === 'H', 'L M H');
+    const h = grid(x.heightRows, 'heightRows', (c) => HEIGHT_LETTERS[version].test(c), version === 1 ? 'L M H' : 'L M H R');
     if (h.length !== rows.length || h[0]!.length !== rows[0]!.length) bad(`heightRows must be ${rows[0]!.length} × ${rows.length} like rows`);
     const feet = mapFromRows(h, { scale: 5 }).terrain;
-    for (const r of heightRects(feet, map.width, map.height)) steps.push({ type: 'scene.height', ...r });
+    for (const r of heightRects(feet, map.width, map.height, version)) steps.push({ type: 'scene.height', ...r });
   }
   if (x.light === 'dim' || x.light === 'dark') steps.push({ type: 'scene.light', level: x.light });
   const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';

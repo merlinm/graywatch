@@ -17,6 +17,10 @@ import sharp from 'sharp';
 import { LIBRARY_PLANS } from '../src/maps';
 import { pockets, reachable } from '../src/maps/check';
 import { MATERIALS, type Plan, type Prop } from '../src/maps/plan';
+import { HEIGHT_CODE } from '@graywatch/engine';
+
+/** Height codes by rank: low 0, middle 1, high 2; a ramp -1. */
+const RANK: Record<string, number> = { [HEIGHT_CODE.low]: 0, [HEIGHT_CODE.ramp]: -1, [HEIGHT_CODE.middle]: 1, [HEIGHT_CODE.high]: 2 };
 
 const OUT = fileURLToPath(new URL('../../client/public/art/', import.meta.url));
 
@@ -288,10 +292,12 @@ function ground(p: Plan, S: number): Buffer {
   const isWall = (i: number) => WALLS.has(mat[i]!) || p.terrain[i] === '#';
   const toWall = distanceTo(w, h, isWall, 4);
   const hc = p.heights;
-  const lev = (i: number) => (hc ? Number(hc[i]) : 2);
-  /* Shade low ground beside higher: a cliff's shadow. */
-  const toHigher = hc ? distanceTo(w, h, (i) => lev(i) === 2, 3) : null;
-  const toMid = hc ? distanceTo(w, h, (i) => lev(i) >= 1, 3) : null;
+  /* Heights by rank: low 0, middle 1, high 2; a ramp is -1. Ground below the plan's top level is shaded, more for each level down. */
+  const lev = (i: number) => (hc ? (RANK[hc[i]!] ?? 1) : 1);
+  const top = hc ? Math.max(...[...new Set(hc)].map((c) => RANK[c] ?? 1)) : 1;
+  /* Shade ground beside higher: a cliff's shadow (by the rank below), and beside a ramp or anything higher, lightly. */
+  const toHigher = hc ? [0, 1].map((r) => distanceTo(w, h, (i) => lev(i) > r, 3)) : null;
+  const toMid = hc ? [0, 1].map((r) => distanceTo(w, h, (i) => lev(i) > r || lev(i) < 0, 3)) : null;
   /* Stairs: which way the steps run (across x or y). */
   const stepsAcrossX = new Uint8Array(w * h);
   const stairs = M('stairs');
@@ -371,13 +377,13 @@ function ground(p: Plan, S: number): Buffer {
         c = mul(c, 1 - 0.38 * Math.max(0, 1 - d / 3.2) ** 1.6);
         if (hc) {
           const l = lev(i);
-          if (l === 0) {
-            c = mul(c, 0.78);
-            const dh = sample(toHigher!, w, h, x, y);
+          if (l >= 0 && l < top) {
+            c = mul(c, 0.78 ** (top - l));
+            const dh = sample(toHigher![l]!, w, h, x, y);
             c = mul(c, 1 - 0.45 * Math.max(0, 1 - dh / 2.5));
-            const dm = sample(toMid!, w, h, x, y);
+            const dm = sample(toMid![l]!, w, h, x, y);
             c = mul(c, 1 - 0.2 * Math.max(0, 1 - dm / 1.5));
-          } else if (l === 1 && m !== stairs) c = mul(c, 0.9);
+          } else if (l < 0 && m !== stairs) c = mul(c, 0.9);
         }
       }
       const o = (py * W + px) * 3;
@@ -853,8 +859,8 @@ async function terrainPicture(p: Plan) {
   for (let y = 0; y < p.h * S; y++)
     for (let x = 0; x < p.w * S; x++) {
       const i = Math.floor(y / S) * p.w + Math.floor(x / S);
-      const lev = p.heights ? Number(p.heights[i]) : 2;
-      const c = mul(TERRAIN_RGB[p.terrain[i]!] ?? [255, 0, 255], lev === 0 ? 0.55 : lev === 1 ? 0.78 : 1);
+      const lev = p.heights ? (RANK[p.heights[i]!] ?? 1) : 1;
+      const c = mul(TERRAIN_RGB[p.terrain[i]!] ?? [255, 0, 255], lev < 0 ? 0.78 : lev === 2 ? 1 : lev === 1 ? 0.78 : 0.55);
       const o = (y * p.w * S + x) * 3;
       ((buf[o] = c[0]), (buf[o + 1] = c[1]), (buf[o + 2] = c[2]));
     }

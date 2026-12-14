@@ -92,7 +92,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       const what = p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
       const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.hasted ? 'hasted: ' : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;

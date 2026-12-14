@@ -8,6 +8,9 @@
 
 import {
   HEIGHT_CODE,
+  heightCodes,
+  heightLetters,
+  MAP_FILE_VERSION,
   mapEdit,
   PLACED_LIGHTS,
   rleDecode,
@@ -72,11 +75,10 @@ const CODES: { code: string; label: string }[] = [
 ];
 const LEVELS: { level: Height; label: string }[] = [
   { level: 'high', label: 'High' },
-  { level: 'medium', label: 'Ramp' },
+  { level: 'middle', label: 'Middle' },
   { level: 'low', label: 'Low' },
+  { level: 'ramp', label: 'Ramp' },
 ];
-const LETTER_TO_CODE: Record<string, string> = { L: HEIGHT_CODE.low, M: HEIGHT_CODE.medium, H: HEIGHT_CODE.high };
-const CODE_TO_LETTER: Record<string, string> = { [HEIGHT_CODE.low]: 'L', [HEIGHT_CODE.medium]: 'M', [HEIGHT_CODE.high]: 'H' };
 
 function draftOf(m: StoredMap): Draft {
   const n = m.file.widthFt * m.file.heightFt;
@@ -85,7 +87,7 @@ function draftOf(m: StoredMap): Draft {
     name: m.name,
     shared: m.shared,
     terrain: rleDecode(m.file.terrain, n) ?? '.'.repeat(n),
-    heights: letters ? letters.replace(/[LMH]/g, (c) => LETTER_TO_CODE[c]!) : null,
+    heights: letters ? heightCodes(letters, m.file.version === 1 ? 1 : 2) : null,
     light: m.file.light,
     lights: m.file.lights,
   };
@@ -224,10 +226,11 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     step();
     setDraft((d) => {
       if (!d) return d;
-      const cells = (d.heights ?? HEIGHT_CODE.high.repeat(width * height)).split('');
+      const cells = (d.heights ?? HEIGHT_CODE.middle.repeat(width * height)).split('');
       for (let y = from.y; y <= to.y; y++) for (let x = from.x; x <= to.x; x++) cells[y * width + x] = HEIGHT_CODE[level];
       const heights = cells.join('');
-      return { ...d, heights: heights.includes(HEIGHT_CODE.low) || heights.includes(HEIGHT_CODE.medium) ? heights : null };
+      /* All middle ground is a flat map. */
+      return { ...d, heights: cells.some((c) => c !== HEIGHT_CODE.middle) ? heights : null };
     });
   };
 
@@ -240,7 +243,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         heightFt: height,
         name: draft.name,
         terrain: rleEncode(draft.terrain),
-        heights: draft.heights ? rleEncode(draft.heights.replace(/./g, (c) => CODE_TO_LETTER[c] ?? 'H')) : null,
+        version: MAP_FILE_VERSION,
+        heights: draft.heights ? rleEncode(heightLetters(draft.heights)) : null,
         light: draft.light,
         lights: draft.lights,
       };

@@ -31,10 +31,9 @@ export const ANCIENT_TOMB: PlannedMap = {
     p.water(blob(34, 104, 6, 3, 0.25));
     p.prop('web', 30, 42, { r: 5 }).prop('web', 104, 108, { r: 4 }).prop('web', 152, 73, { r: 4 });
     /* Heights: all of it lies below the landing; the lord rests on a dais. */
-    p.level(rect(0, 0, 200, 150), 'low');
     p.level(rect(0, 64, 10, 22), 'high');
     p.stairs(rect(10, 64, 16, 22));
-    p.level(rect(176, 52, 18, 46), 'medium');
+    p.level(rect(176, 52, 18, 46), 'ramp');
     p.paint(rect(176, 52, 18, 46), 'tile');
     /* The hall: two rows of columns, a statue at its head, braziers. */
     for (const x of [42, 60, 78, 96]) for (const y of [56, 94]) p.prop('column', x, y, { r: 2.5 });

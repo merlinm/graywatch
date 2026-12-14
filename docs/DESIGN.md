@@ -830,38 +830,60 @@ Settled with the project owner (2026-12-11); colours come later.
 - **Names are numbered by the engine.** A second Goblin on a scene is
   "Goblin #2"; numbers go on from the highest ever used on that scene
   (`nameCounts`), so a number never means two creatures in the log.
-- **Heights.** The GM paints ground height foot by foot, like the
-  terrain, with the height tool (`scene.height`, a rectangle of 1 ft
-  cells; `scene.flatten` makes it flat again): high, ramp (medium) or
-  low. The tool's brush paints whole 5 ft squares or, switched to 1 ft,
-  single feet, for edges off the grid. A scene never painted is flat. On a
-  painted one, unpainted ground is high. Scenes and events from before
-  heights went to 1 ft counted in 5 ft squares: events without `ft` are
-  read that way, and migration 008 spread stored snapshots to feet
-  (`upgradeHeights` does the same in the engine). Seen from above, lower ground
-  draws tokens smaller: full size on high, 90% on a ramp, 80% on low.
-  A **ledge** (high ground beside low) can't be crossed: no step goes
-  straight from high to low or back, so moves and paths go by a ramp
-  (the ground under a creature's centre decides which side it is on).
-  A **ramp** has a way up: a creature gets on and off only at its ends
-  (its high end from high ground, its low end from low ground), never
-  across its sides, which draw as ledges (`rampAxis`); a diagonal step
-  must work as two straight ones. Ladders have no sides. The whole base
-  keeps to this, not just its centre: ledges and a ramp's sides are walls
-  for a base, with the same 1 ft of slack (its footing may hold no two
-  neighbouring cells a step couldn't join), so nobody slides down a ramp's
-  outer edge half over the side, or stands half over a drop.
-  Ramps are ordinary movement, except a **ladder**: a ramp that joins high
-  and low ground and is no more than 5 ft from top to bottom, along the
-  way from one to the other, however wide (`laddersOf`). Getting onto a ladder costs a flat 10 ft
+- **Heights.** Ground stands at one of three levels, **middle** (the
+  default), **high** or **low**, with **ramps** between; one map can have
+  all three. The GM paints them foot by foot, like the terrain, with the
+  height tool (`scene.height`, a rectangle of 1 ft cells, level `high`,
+  `middle`, `low` or `ramp`; `scene.flatten` makes it flat again). The
+  tool's brush paints whole 5 ft squares or, switched to 1 ft, single
+  feet, for edges off the grid. A scene never painted is flat, all middle;
+  on a painted one, unpainted ground is middle. Codes per foot: `0` low,
+  `1` ramp, `2` middle, `3` high. Before there were three levels, `2` was
+  called high and `1` medium: stored heights keep their codes, so an old
+  map plays as middle ground with low ground and ramps, exactly as before.
+  Events from then (`scene.heightPainted` without `levels: 3`) name
+  heights the old way and are read that way (`heightCode`); map files
+  went to version 2 (letters L, M, H, R) and version 1 files (H the
+  ground, M a ramp) are still read. Scenes and events from before heights
+  went to 1 ft counted in 5 ft squares: events without `ft` are read that
+  way, and migration 008 spread stored snapshots to feet
+  (`upgradeHeights` does the same in the engine). Seen from above, lower
+  ground draws tokens smaller (`tokenScale`): full size on the map's
+  highest level, a tenth smaller each level down (100, 90, 80% with all
+  three), a ramp half a level above its lower end.
+  A **ledge** (two different levels side by side, low beside high
+  included) can't be crossed, so moves and paths go by a ramp (the
+  ground under a creature's centre decides which side it is on).
+  A **ramp** joins the lowest and the highest level it touches (so one
+  can go straight from low to high); ramp ground that touches only one
+  level is ordinary ground. It has a way up: a creature gets on and off
+  only at its ends, never across its sides, which draw as ledges
+  (`rampAxis`); a diagonal step must work as two straight ones. Ladders
+  have no sides. The whole base keeps to this, not just its centre:
+  ledges and a ramp's sides are walls for a base, with the same 1 ft of
+  slack (its footing may hold no two neighbouring cells a step couldn't
+  join), so nobody slides down a ramp's outer edge half over the side, or
+  stands half over a drop.
+  Ramps are ordinary movement, except a **ladder**: a ramp no more than
+  5 ft from top to bottom, along the way from one end to the other,
+  however wide (`laddersOf`). Getting onto a ladder costs a flat 10 ft
   extra (`LADDER_PENALTY_FT`), paid each time a step goes from off it to
   on it; moving along it and getting off cost nothing more. On a ladder a
-  creature is at either height, high or low, so it may end its turn there. Heights show by contour, not colour:
-  a ledge (high beside low) is a hard line with hachures falling to the
-  low side, a ramp's end is dashed, a ladder is drawn as rungs; in the
-  terrain and overlay views and while painting. They follow the terrain
-  colours' opacity (Overlay's slider; a map's picture often draws them
-  already), but show in full while the GM paints heights.
+  creature is at either height, so it may end its turn there.
+  **Height in a fight** (house rules, `standing`): a creature counts as
+  standing on its level; on a ramp or a ladder, on the lower level it
+  joins. A ranged weapon attack (thrown weapons too, not spell attacks)
+  gains +2 to hit for each level the attacker stands above its target
+  (`highGround`, shown in the log as "from above"); shooting up costs
+  nothing. No melee attack goes between levels unless the attacker or
+  the target is on a ramp or a ladder (`meleeAcross`), so nobody is
+  provoked across a ledge either.
+  Heights show by contour, not colour: a ledge is a hard line with
+  hachures falling to the lower side, a ramp's end is dashed, a ladder is
+  drawn as rungs; in the terrain and overlay views and while painting.
+  They follow the terrain colours' opacity (Overlay's slider; a map's
+  picture often draws them already), but show in full while the GM paints
+  heights. The built-in maps put most of their ground at middle.
 - **Hidden means hidden.** Players get no sight of a hidden token, its
   stats, its place in initiative or any event naming it, whatever stands
   in line of sight (there is no line of sight yet).
@@ -1126,7 +1148,7 @@ Settled with the project owner (2026-12-11):
 | Spell resources | spell slots only; components are left to the GM |
 | Durations | a game clock in seconds per scene, from the campaign's; a round is 6 s; effects end at a clock time, in combat as the caster's turn starts; the GM advances time outside combat |
 | Where effects live | on the creature they affect (its own stream); concentration on the caster, ending every holder's copy at once |
-| Maps | convert an image to a grid of enterable and non-enterable cells; up to 3 stacked layers on one map (bridge over a passage, balcony over a hall) joined by ramps, stairs and ladders; separate floors and elevations are separate maps or map areas, joined by transitions |
+| Maps | convert an image to a grid of enterable and non-enterable cells; three ground levels on one map (low, middle, high) joined by ramps and ladders; stacked layers (a bridge over a passage, a balcony over a hall) later; separate floors and elevations are separate maps or map areas, joined by transitions |
 | Database keys | composite, no GUIDs: account, campaign and character are roots; everything else is numbered under its owner; client intents numbered per session |
 | Write path | every write is a PL/pgSQL or SQL function in schema `gw`; the engine stays in TypeScript |
 | Code style | follow pg_lens: SQL formatted by `pglens format`; block comments everywhere; TypeScript with 2 spaces, formatted by Prettier |
