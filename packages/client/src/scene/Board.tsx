@@ -30,7 +30,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { DoorGlyph } from './DoorIcon';
-import { CLASH_HIT_MS, FLOAT_MS, STRIKE_MS, type Fx } from './effects';
+import { CLASH_HIT_MS, CONE_REACH_MS, FLOAT_MS, JET_REACH_MS, STRIKE_MS, TIDE_MS_PER_FT, WHIRL_REACH_MS, type Fx } from './effects';
 import { statusIconUrl, statusLine } from '../status';
 
 /** Screen pixels per foot at zoom 1. */
@@ -414,6 +414,487 @@ function Lightning({ fx, w, h }: { fx: Extract<Fx, { kind: 'lightning' }>; w: nu
       {fx.hits.map((p, i) => (
         <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
           <circle r={2.2 * PX} className="zap-spark" style={{ animationDelay: `${fx.delay + STRIKE_MS}ms` }} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/**
+ * True once a time has passed. A filtered group that has faded out is taken
+ * away with it: Chromium can leave a dark mark where one faded.
+ */
+function useLapsed(ms: number) {
+  const [lapsed, setLapsed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLapsed(true), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  return lapsed;
+}
+
+/**
+ * A jet down a line: a geyser of acid (or a gout of flame) shot from the
+ * mouth. Gobbets of it appear one after another from the mouth outward, so
+ * the stream races to its far end, thickening as it goes and wobbling under
+ * a turbulence filter; drops spray off its sides and splash where it lands.
+ * It leaves pools that bubble (acid) or scorch (fire), with fumes or smoke
+ * rising, and a splash on everyone it drenched.
+ */
+function Jet({ fx }: { fx: Extract<Fx, { kind: 'jet' }> }) {
+  const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
+  const L = Math.max(PX, Math.hypot(x1 - x0, y1 - y0));
+  const [ux, uy] = [(x1 - x0) / L, (y1 - y0) / L];
+  const deg = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+  const parts = useMemo(() => {
+    const rand = seeded(fx.seed);
+    /* Half-width of the stream at a distance along it: narrow at the mouth, spreading out. */
+    const half = (d: number) => (0.7 + 1.6 * (d / L)) * PX;
+    const step = 0.55 * PX;
+    const blobs = Array.from({ length: Math.ceil(L / step) + 1 }, (_, k) => {
+      const d = Math.min(L, k * step);
+      const hw = half(d);
+      return { d, off: (rand() - 0.5) * hw * 0.5, r: hw * (0.75 + rand() * 0.4), lag: Math.round((JET_REACH_MS * d) / L), drift: 4 + rand() * 10 };
+    });
+    const drops = Array.from({ length: Math.round(10 + L / (2 * PX)) }, () => {
+      const d = rand() * L;
+      const side = rand() < 0.5 ? -1 : 1;
+      return {
+        d,
+        off: side * half(d) * 0.8,
+        ex: (4 + rand() * 18) * 1,
+        ey: side * (6 + rand() * 22),
+        size: 0.9 + rand() * 1.8,
+        lag: Math.round((JET_REACH_MS * d) / L) + Math.round(rand() * 120),
+        ms: 450 + Math.round(rand() * 450),
+      };
+    });
+    /* Splash where it lands: thrown forward and wide. */
+    const splash = Array.from({ length: 18 }, () => {
+      const a = (rand() - 0.5) * Math.PI * 1.3;
+      const dist = (1.5 + rand() * 3.5) * PX;
+      return { ex: Math.cos(a) * dist, ey: Math.sin(a) * dist, size: 1 + rand() * 2.2, ms: 500 + Math.round(rand() * 500), lag: Math.round(rand() * 80) };
+    });
+    /* Pools along the far half and at the end, in map coordinates. */
+    const poolCount = 3 + Math.floor(L / (8 * PX));
+    const pools = Array.from({ length: poolCount }, (_, k) => {
+      const d = L * (0.35 + (0.65 * (k + 1)) / poolCount) - rand() * PX;
+      const hw = half(d);
+      return {
+        x: x0 + ux * d - uy * (rand() - 0.5) * hw,
+        y: y0 + uy * d + ux * (rand() - 0.5) * hw,
+        rx: hw * (0.9 + rand() * 0.6),
+        ry: hw * (0.6 + rand() * 0.4),
+        lag: Math.round((JET_REACH_MS * d) / L),
+      };
+    });
+    const bubbles = pools.flatMap((p) =>
+      Array.from({ length: 3 }, () => ({
+        x: p.x + (rand() - 0.5) * p.rx,
+        y: p.y + (rand() - 0.5) * p.ry,
+        r: 0.5 * PX + rand() * 0.5 * PX,
+        lag: p.lag + 200 + Math.round(rand() * 900),
+      })),
+    );
+    const fumes = Array.from({ length: 5 + Math.floor(L / (6 * PX)) }, () => {
+      const d = L * (0.2 + rand() * 0.8);
+      return {
+        x: x0 + ux * d,
+        y: y0 + uy * d,
+        r: (1.4 + rand() * 1.6) * PX,
+        rise: (2 + rand() * 3) * PX,
+        lag: Math.round((JET_REACH_MS * d) / L) + 150 + Math.round(rand() * 300),
+      };
+    });
+    return { blobs, drops, splash, pools, bubbles, fumes };
+  }, [fx.seed, L, x0, y0, ux, uy]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const wobble = `jet-wobble-${fx.id}`;
+  const poured = useLapsed(fx.delay + JET_REACH_MS + 1000);
+  return (
+    <g pointerEvents="none" className={`fx-jet jet-${fx.element}`}>
+      <defs>
+        <filter id={wobble} x="-20%" y="-60%" width="140%" height="220%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={fx.seed % 1000} />
+          <feDisplacementMap in="SourceGraphic" scale={PX * 1.4} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      {/* What it leaves: pools and their bubbles, under the stream. */}
+      {parts.pools.map((p, i) => (
+        <ellipse
+          key={i}
+          cx={p.x}
+          cy={p.y}
+          rx={p.rx}
+          ry={p.ry}
+          transform={`rotate(${deg} ${p.x} ${p.y})`}
+          className="jet-pool"
+          style={at(p.lag, fx.duration - p.lag)}
+        />
+      ))}
+      {parts.bubbles.map((b, i) => (
+        <circle key={i} cx={b.x} cy={b.y} r={b.r} className="jet-bubble" style={at(b.lag)} />
+      ))}
+      <g transform={`translate(${x0} ${y0}) rotate(${deg})`}>
+        {!poured && (
+          <g filter={`url(#${wobble})`}>
+            {parts.blobs.map((b, i) => (
+              <circle
+                key={`o${i}`}
+                cx={b.d}
+                cy={b.off}
+                r={b.r}
+                className="jet-blob jet-outer"
+                style={{ '--drift': `${b.drift}px`, ...at(b.lag) } as React.CSSProperties}
+              />
+            ))}
+            {parts.blobs.map((b, i) => (
+              <circle
+                key={`m${i}`}
+                cx={b.d}
+                cy={b.off * 0.6}
+                r={b.r * 0.62}
+                className="jet-blob jet-mid"
+                style={{ '--drift': `${b.drift}px`, ...at(b.lag + 20) } as React.CSSProperties}
+              />
+            ))}
+            {parts.blobs.map((b, i) => (
+              <circle
+                key={`c${i}`}
+                cx={b.d}
+                cy={b.off * 0.3}
+                r={b.r * 0.28}
+                className="jet-blob jet-core"
+                style={{ '--drift': `${b.drift}px`, ...at(b.lag + 40) } as React.CSSProperties}
+              />
+            ))}
+          </g>
+        )}
+        {parts.drops.map((d, i) => (
+          <circle
+            key={i}
+            cx={d.d}
+            cy={d.off}
+            r={d.size}
+            className="jet-drop"
+            style={{ '--ex': `${d.ex}px`, '--ey': `${d.ey}px`, ...at(d.lag, d.ms) } as React.CSSProperties}
+          />
+        ))}
+        <g transform={`translate(${L} 0)`}>
+          <circle r={2.2 * PX} className="jet-burst" style={at(JET_REACH_MS - 30)} />
+          {parts.splash.map((s, i) => (
+            <circle
+              key={i}
+              r={s.size}
+              className="jet-drop"
+              style={{ '--ex': `${s.ex}px`, '--ey': `${s.ey}px`, ...at(JET_REACH_MS + s.lag, s.ms) } as React.CSSProperties}
+            />
+          ))}
+        </g>
+      </g>
+      {parts.fumes.map((f, i) => (
+        <circle key={i} cx={f.x} cy={f.y} r={f.r} className="jet-fume" style={{ '--rise': `${-f.rise}px`, ...at(f.lag) } as React.CSSProperties} />
+      ))}
+      {fx.hits.map((p, i) => {
+        const d = (cpx(p.x) - x0) * ux + (cpx(p.y) - y0) * uy;
+        return (
+          <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
+            <circle r={2.6 * PX} className="jet-drench" style={at(Math.round((JET_REACH_MS * Math.max(0, d)) / L))} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * A blast filling a cone: a wedge of cold (or flame, or poison) sweeps out
+ * from the caster to the cone's far edge, wobbling, with streaks racing
+ * along it and shards of ice (embers, puffs of gas) flung out to the edge.
+ * Behind it, frost (a scorch, a haze) lies over the cone and fades; each
+ * creature caught in it bursts with ice (flame, gas).
+ */
+function ConeBlast({ fx }: { fx: Extract<Fx, { kind: 'cone' }> }) {
+  const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
+  const L = Math.max(PX, Math.hypot(x1 - x0, y1 - y0));
+  const deg = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+  /* The 5e cone: as wide as it is long, so half as wide either side. */
+  const wedge = `M0 0 L${L} ${-L / 2} Q${L * 1.08} 0 ${L} ${L / 2} Z`;
+  const parts = useMemo(() => {
+    const rand = seeded(fx.seed);
+    const start = fx.startFt * PX;
+    const inCone = () => {
+      const d = start + rand() * (L - start);
+      return { d, off: (rand() - 0.5) * d * 0.95 };
+    };
+    const streaks = Array.from({ length: 14 }, () => {
+      const a = (rand() - 0.5) * 0.9;
+      const l = L * (0.55 + rand() * 0.45);
+      return { x2: Math.cos(a) * l, y2: Math.sin(a) * l, lag: Math.round(rand() * 120), w: 0.8 + rand() * 1.6 };
+    });
+    const bits = Array.from({ length: Math.round(24 + L / (1.5 * PX)) }, () => {
+      const p = inCone();
+      const s0 = start * (0.6 + rand() * 0.4);
+      return {
+        x: s0,
+        y: (rand() - 0.5) * s0 * 0.6,
+        ex: p.d - s0,
+        ey: p.off,
+        size: (fx.element === 'poison' ? 1.2 + rand() * 1.4 : 0.25 + rand() * 0.45) * PX,
+        spin: Math.round((rand() - 0.5) * 540),
+        lag: Math.round(rand() * 160),
+        ms: Math.round((fx.element === 'poison' ? 900 : 380) + rand() * 400),
+      };
+    });
+    const crystals = Array.from({ length: Math.round(8 + L / (3 * PX)) }, () => {
+      const p = inCone();
+      return { x: p.d, y: p.off, r: (0.6 + rand() * 1.1) * PX, rot: Math.round(rand() * 60), lag: Math.round((CONE_REACH_MS * p.d) / L) };
+    });
+    return { streaks, bits, crystals };
+  }, [fx.seed, fx.element, fx.startFt, L]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const grad = `cone-grad-${fx.id}`;
+  const wobble = `cone-wobble-${fx.id}`;
+  const swept = useLapsed(fx.delay + 1700);
+  /* A six-pointed ice star (frost burst), or a plain round burst. */
+  const star = (r: number) =>
+    Array.from({ length: 6 }, (_, k) => {
+      const a = (k * Math.PI) / 3;
+      return `M0 0 L${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+    }).join(' ');
+  return (
+    <g pointerEvents="none" className={`fx-cone cone-${fx.element}`}>
+      <defs>
+        <linearGradient id={grad} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" className="cone-stop-core" />
+          <stop offset="0.45" className="cone-stop-mid" />
+          <stop offset="1" className="cone-stop-edge" />
+        </linearGradient>
+        <filter id={wobble} x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={2} seed={fx.seed % 1000} />
+          <feDisplacementMap in="SourceGraphic" scale={PX * 1.6} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      <g transform={`translate(${x0} ${y0}) rotate(${deg})`}>
+        {/* What lingers: frost, a scorch, or a haze. */}
+        <path d={wedge} className="cone-residue" style={at(CONE_REACH_MS - 60, fx.duration - CONE_REACH_MS)} />
+        {fx.element === 'cold' &&
+          parts.crystals.map((c, i) => (
+            <path key={i} d={star(c.r)} transform={`translate(${c.x} ${c.y}) rotate(${c.rot})`} className="cone-crystal" style={at(c.lag + 80)} />
+          ))}
+        {/* The blast. */}
+        {!swept && (
+          <g filter={`url(#${wobble})`}>
+            <path d={wedge} fill={`url(#${grad})`} className="cone-sweep" style={at(0)} />
+          </g>
+        )}
+        {fx.element !== 'poison' &&
+          parts.streaks.map((s, i) => (
+            <line key={i} x1={0} y1={0} x2={s.x2} y2={s.y2} pathLength={1} strokeWidth={s.w} className="cone-streak" style={at(s.lag)} />
+          ))}
+        {parts.bits.map((b, i) =>
+          fx.element === 'cold' ? (
+            <g key={i} transform={`translate(${b.x} ${b.y})`}>
+              <path
+                d={`M0 ${-b.size} L${b.size * 0.45} 0 L0 ${b.size} L${-b.size * 0.45} 0 Z`}
+                className="cone-bit"
+                style={{ '--ex': `${b.ex}px`, '--ey': `${b.ey}px`, '--spin': `${b.spin}deg`, ...at(b.lag, b.ms) } as React.CSSProperties}
+              />
+            </g>
+          ) : (
+            <circle
+              key={i}
+              cx={b.x}
+              cy={b.y}
+              r={b.size}
+              className="cone-bit"
+              style={{ '--ex': `${b.ex}px`, '--ey': `${b.ey}px`, '--spin': '0deg', ...at(b.lag, b.ms) } as React.CSSProperties}
+            />
+          ),
+        )}
+      </g>
+      {fx.hits.map((p, i) => {
+        const d = Math.hypot(cpx(p.x) - x0, cpx(p.y) - y0);
+        const lag = Math.round(CONE_REACH_MS * Math.min(1, d / L));
+        return (
+          <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
+            <circle r={2.4 * PX} className="cone-hit" style={at(lag)} />
+            {fx.element === 'cold' && <path d={star(2.8 * PX)} className="cone-hit-star" style={at(lag)} />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * A whirlpool (Maelstrom): dark sea water opens over the sphere, foam arms
+ * wind in to the eye and spin faster, flecks of foam are dragged round and
+ * down, spray flies off the rim, and each creature caught is pulled in.
+ */
+function Whirl({ fx }: { fx: Extract<Fx, { kind: 'whirl' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const R = fx.radiusFt * PX;
+  const parts = useMemo(() => {
+    const rand = seeded(fx.seed);
+    /* Arms of foam, each winding in from the rim to the eye. */
+    const arms = Array.from({ length: 5 }, (_, k) => {
+      const a0 = (k * 2 * Math.PI) / 5 + rand() * 0.4;
+      const turns = 1 + rand() * 0.35;
+      const pts = Array.from({ length: 37 }, (_, i) => {
+        const t = i / 36;
+        const r = R * (0.97 - 0.88 * t);
+        const a = a0 + t * turns * 2 * Math.PI;
+        return `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+      });
+      return { d: `M${pts.join(' L')}`, w: 2 + rand() * 3 };
+    });
+    const foam = Array.from({ length: Math.round(24 + R / 6) }, () => {
+      const r = R * (0.3 + rand() * 0.68);
+      return { a: Math.round(rand() * 360), r, size: 1 + rand() * 2.4, lag: Math.round(rand() * 700), ms: 1100 + Math.round(rand() * 800) };
+    });
+    const spray = Array.from({ length: 18 }, () => {
+      const a = rand() * 2 * Math.PI;
+      const d = (0.6 + rand() * 1.6) * PX;
+      return {
+        x: Math.cos(a) * R,
+        y: Math.sin(a) * R,
+        ex: Math.cos(a) * d,
+        ey: Math.sin(a) * d - PX,
+        size: 1 + rand() * 1.8,
+        lag: 150 + Math.round(rand() * 900),
+      };
+    });
+    return { arms, foam, spray };
+  }, [fx.seed, R]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const water = `whirl-water-${fx.id}`;
+  const churn = `whirl-churn-${fx.id}`;
+  const stilled = useLapsed(fx.delay + fx.duration - 40);
+  return (
+    <g pointerEvents="none" className="fx-whirl">
+      <defs>
+        <radialGradient id={water}>
+          <stop offset="0" stopColor="#020f1c" />
+          <stop offset="0.3" stopColor="#0a3654" />
+          <stop offset="0.72" stopColor="#1c7193" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#62c6da" stopOpacity="0.1" />
+        </radialGradient>
+        <filter id={churn} x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves={2} seed={fx.seed % 1000} />
+          <feDisplacementMap in="SourceGraphic" scale={Math.max(6, R * 0.1)} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      <g transform={`translate(${x} ${y})`}>
+        {!stilled && (
+          <g className="whirl-pool" style={at(0, fx.duration)}>
+            <g filter={`url(#${churn})`}>
+              <circle r={R} fill={`url(#${water})`} />
+              <g className="whirl-spin" style={at(0, fx.duration)}>
+                <circle r={R * 0.93} className="whirl-rim" />
+                {parts.arms.map((a, i) => (
+                  <path key={i} d={a.d} strokeWidth={a.w} className="whirl-arm" />
+                ))}
+              </g>
+            </g>
+            <circle r={R * 0.12} className="whirl-eye" />
+          </g>
+        )}
+        {parts.foam.map((f, i) => (
+          <g key={i} className="whirl-orbit" style={{ '--a': `${f.a}deg`, ...at(f.lag, f.ms) } as React.CSSProperties}>
+            <circle cx={f.r} r={f.size} className="whirl-foam" style={{ '--r': `${-f.r * 0.85}px`, ...at(f.lag, f.ms) } as React.CSSProperties} />
+          </g>
+        ))}
+        {parts.spray.map((s, i) => (
+          <circle
+            key={i}
+            cx={s.x}
+            cy={s.y}
+            r={s.size}
+            className="whirl-spray"
+            style={{ '--ex': `${s.ex}px`, '--ey': `${s.ey}px`, ...at(s.lag) } as React.CSSProperties}
+          />
+        ))}
+      </g>
+      {fx.hits.map((p, i) => (
+        <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
+          <circle r={2.6 * PX} className="whirl-hit" style={at(WHIRL_REACH_MS)} />
+          <circle r={2.6 * PX} className="whirl-hit" style={at(WHIRL_REACH_MS + 260)} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/**
+ * A wave of pearl-light (Pearl Tide): a shimmering ring rolls out from the
+ * caster, and as it reaches each creature it heals, pearl-light blooms
+ * there, pearls rise and glints twinkle.
+ */
+function Tide({ fx }: { fx: Extract<Fx, { kind: 'tide' }> }) {
+  const [x0, y0] = [cpx(fx.from.x), cpx(fx.from.y)];
+  const R = fx.reachFt * PX;
+  const rolls = Math.round(fx.reachFt * TIDE_MS_PER_FT);
+  const parts = useMemo(() => {
+    const rand = seeded(fx.seed);
+    return fx.hits.map(() => ({
+      pearls: Array.from({ length: 7 }, () => ({
+        x: (rand() - 0.5) * 3 * PX,
+        y: (rand() - 0.2) * 1.5 * PX,
+        rise: (1.5 + rand() * 2.5) * PX,
+        size: 1.6 + rand() * 1.8,
+        lag: Math.round(rand() * 450),
+      })),
+      glints: Array.from({ length: 5 }, () => ({
+        x: (rand() - 0.5) * 4 * PX,
+        y: (rand() - 0.5) * 4 * PX,
+        size: 3 + rand() * 4,
+        lag: Math.round(rand() * 700),
+      })),
+    }));
+  }, [fx.seed, fx.hits]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const wave = `tide-wave-${fx.id}`;
+  const glow = `tide-glow-${fx.id}`;
+  const glint = (r: number) => `M0 ${-r} Q0 0 ${r} 0 Q0 0 0 ${r} Q0 0 ${-r} 0 Q0 0 0 ${-r} Z`;
+  return (
+    <g pointerEvents="none" className="fx-tide">
+      <defs>
+        <radialGradient id={wave}>
+          {/* A crest about 3 ft deep, whatever the reach. */}
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset={Math.max(0, 1 - (3 * PX) / R)} stopColor="#cfeef4" stopOpacity="0" />
+          <stop offset={Math.max(0, 1 - (1.6 * PX) / R)} stopColor="#f1d9ee" stopOpacity="0.45" />
+          <stop offset={Math.max(0, 1 - (0.6 * PX) / R)} stopColor="#fffaf2" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#bfeaf2" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={glow}>
+          <stop offset="0" stopColor="#fffdf8" stopOpacity="0.95" />
+          <stop offset="0.45" stopColor="#f5e6f3" stopOpacity="0.6" />
+          <stop offset="0.75" stopColor="#d9f1f5" stopOpacity="0.3" />
+          <stop offset="1" stopColor="#d9f1f5" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g transform={`translate(${x0} ${y0})`}>
+        <circle r={R} fill={`url(#${wave})`} className="tide-wave" style={at(0, rolls)} />
+        <circle r={R * 0.94} fill={`url(#${wave})`} className="tide-wave tide-wave-after" style={at(140, rolls)} />
+        <circle r={R} className="tide-crest" style={at(0, rolls)} />
+      </g>
+      {fx.hits.map((h, i) => (
+        <g key={i} transform={`translate(${cpx(h.at.x)} ${cpx(h.at.y)})`}>
+          <circle r={3 * PX} fill={`url(#${glow})`} className="tide-bloom" style={at(h.lag)} />
+          <circle r={2.4 * PX} className="tide-ripple" style={at(h.lag + 60)} />
+          {parts[i]?.pearls.map((p, k) => (
+            <g key={k} transform={`translate(${p.x} ${p.y})`}>
+              <g className="tide-pearl" style={{ '--rise': `${-p.rise}px`, ...at(h.lag + 120 + p.lag) } as React.CSSProperties}>
+                <circle r={p.size} className="tide-pearl-body" />
+                <circle cx={-p.size * 0.35} cy={-p.size * 0.35} r={p.size * 0.35} className="tide-pearl-shine" />
+              </g>
+            </g>
+          ))}
+          {parts[i]?.glints.map((g, k) => (
+            <path key={k} d={glint(g.size)} transform={`translate(${g.x} ${g.y})`} className="tide-glint" style={at(h.lag + 200 + g.lag)} />
+          ))}
         </g>
       ))}
     </g>
@@ -1578,6 +2059,14 @@ export function Board(props: BoardProps) {
               <Shot key={f.id} fx={f} />
             ) : f.kind === 'lightning' ? (
               <Lightning key={f.id} fx={f} w={w} h={h} />
+            ) : f.kind === 'jet' ? (
+              <Jet key={f.id} fx={f} />
+            ) : f.kind === 'cone' ? (
+              <ConeBlast key={f.id} fx={f} />
+            ) : f.kind === 'whirl' ? (
+              <Whirl key={f.id} fx={f} />
+            ) : f.kind === 'tide' ? (
+              <Tide key={f.id} fx={f} />
             ) : f.kind === 'fireball' ? (
               <Fireball key={f.id} fx={f} w={w} h={h} />
             ) : f.kind === 'clash' ? (

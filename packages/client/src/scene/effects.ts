@@ -1,7 +1,8 @@
 /*
  * Combat effects drawn over the map: projectiles for ranged attacks and
  * darts, a clash of swords on whoever a melee attack is aimed at, bolts of
- * lightning, fireballs, and numbers that float up from a creature when it
+ * lightning, fireballs, geysers of acid, icy blasts, a whirlpool (Maelstrom),
+ * a wave of pearl-light (Pearl Tide), and numbers that float up from a creature when it
  * is hurt or healed. Made only from events that arrive live (never from history), and
  * only from what the viewer's events already say: a player sees damage
  * numbers because the log shows them too.
@@ -13,6 +14,28 @@ import type { StoredEvent } from '../api';
 export type Fx =
   | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart'; delay: number; duration: number }
   | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
+  /**
+   * A jet down a line, for a line that is not lightning: a geyser of acid
+   * (a black dragon's breath, an ankheg's spray) or a gout of flame. `hits`
+   * are the creatures it drenched.
+   */
+  | { id: number; kind: 'jet'; element: 'acid' | 'fire'; from: Cell; to: Cell; hits: Cell[]; seed: number; delay: number; duration: number }
+  /**
+   * A blast filling a cone from the caster toward `to` (its far end on the axis), starting `startFt` out:
+   * an icy blast (Cone of Cold, cold breath), flame (Burning Hands, fire breath) or a cloud of poison.
+   */
+  | {
+      id: number;
+      kind: 'cone';
+      element: 'cold' | 'fire' | 'poison';
+      from: Cell;
+      to: Cell;
+      startFt: number;
+      hits: Cell[];
+      seed: number;
+      delay: number;
+      duration: number;
+    }
   /** A bolt of lightning down a line (Lightning Bolt): `hits` are where it struck someone. */
   | { id: number; kind: 'lightning'; from: Cell; to: Cell; hits: Cell[]; seed: number; delay: number; duration: number }
   /**
@@ -21,8 +44,32 @@ export type Fx =
    * the creatures caught in it.
    */
   | { id: number; kind: 'fireball'; from: Cell; at: Cell; radiusFt: number; hits: Cell[]; seed: number; delay: number; fly: number; duration: number }
+  /** A whirlpool of sea water spinning in a sphere (Maelstrom): `hits` are the creatures it caught. */
+  | { id: number; kind: 'whirl'; at: Cell; radiusFt: number; hits: Cell[]; seed: number; delay: number; duration: number }
+  /**
+   * A wave of pearl-light rolling out from the caster (Pearl Tide) as far as
+   * `reachFt`, washing over each creature it heals `lag` ms after it starts.
+   */
+  | { id: number; kind: 'tide'; from: Cell; reachFt: number; hits: { at: Cell; lag: number }[]; seed: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
+
+/** How long a jet lasts in all (pools and fumes linger); it reaches its far end in JET_REACH_MS. */
+export const JET_MS = 2400;
+export const JET_REACH_MS = 320;
+
+/** How long a cone blast lasts in all (frost, smoke or haze linger); it reaches its far edge in CONE_REACH_MS. */
+export const CONE_MS = 2200;
+export const CONE_REACH_MS = 300;
+
+/** The first damage type a spell or monster action deals, if any. */
+const damageTypeOf = (sp: NonNullable<ReturnType<typeof spell>>): string | null => JSON.stringify(sp.steps).match(/"type":"(\w+)"/)?.[1] ?? null;
+
+/** How long a whirlpool spins (it is whole by WHIRL_REACH_MS), and how long a tide shines; it rolls TIDE_MS_PER_FT a foot. */
+export const WHIRL_MS = 2600;
+export const WHIRL_REACH_MS = 350;
+export const TIDE_MS = 1600;
+export const TIDE_MS_PER_FT = 9;
 
 /** How long a lightning bolt crackles; it strikes in its first STRIKE_MS. */
 export const LIGHTNING_MS = 1100;
@@ -36,11 +83,21 @@ export const CLASH_HIT_MS = 190;
 export const FLOAT_MS = 1400;
 let next = 1;
 
+/**
+ * When (epoch ms) something lands on each creature, carried from one batch to
+ * the next: a character's damage or healing arrives on its own stream, after
+ * the scene's batch that drew the spell, and must still wait for it to land.
+ */
+const landsAt = new Map<string, number>();
+
 /** The effects for a batch of fresh events, timed so a number appears when its projectile lands. */
 export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
   const out: Fx[] = [];
-  /* When something last lands on each creature in this batch, and how many numbers it already has. */
+  const now = Date.now();
+  /* When something last lands on each creature in this batch (or one just before), and how many numbers it already has. */
   const lands = new Map<string, number>();
+  for (const [id, at] of landsAt) if (at > now) lands.set(id, at - now);
+  landsAt.clear();
   const floats = new Map<string, number>();
   let shots = 0;
   let clashes = 0;
@@ -72,7 +129,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     out.push({ id: next++, kind: 'float', at: t.pos, text, tone, delay: (lands.get(targetId) ?? 0) + n * 220, rise: n * 12 });
   };
 
-  /* A line spell: the bolt runs from the caster's edge to the far end of its cells (a wall cuts it short). */
+  /* A line spell (or breath): the bolt, or the jet, runs from the caster's edge to the far end of its cells (a wall cuts it short). */
   const bolt = (casterId: string, sp: NonNullable<ReturnType<typeof spell>>, toward: Cell, struck: string[]) => {
     const caster = board.creatures[casterId];
     if (!caster || sp.target.kind !== 'line') return;
@@ -90,6 +147,20 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     }
     const at = (d: number) => ({ x: caster.pos.x + ux * d, y: caster.pos.y + uy * d });
     const hits = struck.map((id) => board.creatures[id]?.pos).filter((x): x is Cell => !!x);
+    /* Acid and fire pour down the line as a jet; anything else (lightning) strikes as a bolt. */
+    const type = damageTypeOf(sp);
+    if (type === 'acid' || type === 'fire') {
+      const from = at(caster.sizeFt / 2);
+      const to = at(far);
+      const span = Math.max(1, far - caster.sizeFt / 2);
+      out.push({ id: next++, kind: 'jet', element: type, from, to, hits, seed: Math.floor(Math.random() * 1e9), delay: 0, duration: JET_MS });
+      for (const id of struck) {
+        const c = board.creatures[id]!;
+        const d = (c.pos.x - from.x) * ux + (c.pos.y - from.y) * uy;
+        lands.set(id, Math.max(lands.get(id) ?? 0, Math.round((JET_REACH_MS * Math.max(0, d)) / span) + 80));
+      }
+      return;
+    }
     out.push({
       id: next++,
       kind: 'lightning',
@@ -101,6 +172,37 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       duration: LIGHTNING_MS,
     });
     for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, STRIKE_MS + 60));
+  };
+
+  /* A cone: the blast spreads from the caster's edge out to its length along the aim. */
+  const cone = (casterId: string, sp: NonNullable<ReturnType<typeof spell>>, toward: Cell, struck: string[]) => {
+    const caster = board.creatures[casterId];
+    if (!caster || sp.target.kind !== 'cone') return;
+    const type = damageTypeOf(sp);
+    if (type !== 'cold' && type !== 'fire' && type !== 'poison') return;
+    const dx = toward.x - caster.pos.x;
+    const dy = toward.y - caster.pos.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const far = caster.sizeFt / 2 + sp.target.lengthFt;
+    const to = { x: caster.pos.x + (dx / len) * far, y: caster.pos.y + (dy / len) * far };
+    const hits = struck.map((id) => board.creatures[id]?.pos).filter((x): x is Cell => !!x);
+    out.push({
+      id: next++,
+      kind: 'cone',
+      element: type,
+      from: caster.pos,
+      to,
+      startFt: caster.sizeFt / 2,
+      hits,
+      seed: Math.floor(Math.random() * 1e9),
+      delay: 0,
+      duration: CONE_MS,
+    });
+    for (const id of struck) {
+      const c = board.creatures[id]!;
+      const d = Math.hypot(c.pos.x - caster.pos.x, c.pos.y - caster.pos.y);
+      lands.set(id, Math.max(lands.get(id) ?? 0, Math.round(CONE_REACH_MS * Math.min(1, d / far)) + 80));
+    }
   };
 
   /* Call Lightning: a bolt straight down out of the cloud onto the point; anyone within its radius is struck as it lands. */
@@ -141,6 +243,27 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, fly + 140));
   };
 
+  /* Maelstrom: the whirlpool opens at the point and drags in whoever it caught. */
+  const whirl = (sp: NonNullable<ReturnType<typeof spell>>, at: Cell, struck: string[]) => {
+    if (sp.target.kind !== 'sphere') return;
+    const hits = struck.map((id) => board.creatures[id]?.pos).filter((x): x is Cell => !!x);
+    out.push({ id: next++, kind: 'whirl', at, radiusFt: sp.target.radiusFt, hits, seed: Math.floor(Math.random() * 1e9), delay: 0, duration: WHIRL_MS });
+    for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, WHIRL_REACH_MS + 150));
+  };
+
+  /* Pearl Tide: the wave rolls out from the caster and reaches each creature in turn; its healing shows as the wave arrives. */
+  const tide = (casterId: string, targets: string[]) => {
+    const caster = board.creatures[casterId];
+    if (!caster) return;
+    const reach = (c: { pos: Cell }) => Math.hypot(c.pos.x - caster.pos.x, c.pos.y - caster.pos.y);
+    const found = targets.flatMap((id) => (board.creatures[id] ? [{ id, pos: board.creatures[id]!.pos }] : []));
+    const reachFt = Math.max(15, ...found.map(reach)) + 5;
+    const hits = found.map((c) => ({ at: c.pos, lag: Math.round(reach(c) * TIDE_MS_PER_FT) }));
+    const rolls = Math.round(reachFt * TIDE_MS_PER_FT);
+    out.push({ id: next++, kind: 'tide', from: caster.pos, reachFt, hits, seed: Math.floor(Math.random() * 1e9), delay: 0, duration: rolls + TIDE_MS });
+    for (const c of found) lands.set(c.id, Math.max(lands.get(c.id) ?? 0, Math.round(reach(c) * TIDE_MS_PER_FT) + 250));
+  };
+
   /* A melee attack: the blades meet over the target, one clash after another for several attacks. */
   const clash = (targetId: string, outcome: 'hit' | 'crit' | 'miss') => {
     const t = board.creatures[targetId];
@@ -168,7 +291,10 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         /* Darts (Magic Missile) need no attack roll: one per target named, repeats included. */
         if (sp?.target.kind === 'darts') for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
         if (sp?.target.kind === 'line' && p.toward) bolt(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
+        if (sp?.target.kind === 'cone' && p.toward) cone(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         if (sp?.target.kind === 'sphere' && p.point && FIERY.has(sp.id)) fireball(p.casterId, sp, p.point, (p.area as string[] | null) ?? []);
+        if (sp?.id === 'original:spell:maelstrom' && p.point) whirl(sp, p.point, (p.area as string[] | null) ?? []);
+        if (sp?.id === 'original:spell:pearl-tide') tide(p.casterId, (p.targets as string[] | null) ?? []);
         break;
       }
       case 'zone.added':
@@ -187,6 +313,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         break;
     }
   }
+  for (const [id, ms] of lands) landsAt.set(id, now + ms);
   return out;
 }
 

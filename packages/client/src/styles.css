@@ -2216,6 +2216,622 @@ table.pointbuy td.bonus-choice button {
   }
 }
 
+/* A jet down a line (acid, or flame): colours by element. */
+.jet-acid {
+  --jet-dark: #2f6a0c;
+  --jet-mid: #7fd323;
+  --jet-core: #e8ff9a;
+  --jet-pool: rgba(110, 190, 30, 0.55);
+  --jet-pool-edge: #3f8a10;
+  --jet-fume: rgba(170, 220, 120, 0.4);
+}
+.jet-fire {
+  --jet-dark: #9a2a06;
+  --jet-mid: #ff8a1f;
+  --jet-core: #fff1b0;
+  --jet-pool: rgba(30, 18, 10, 0.5);
+  --jet-pool-edge: #5a2a10;
+  --jet-fume: rgba(70, 64, 60, 0.45);
+}
+.jet-blob {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jet-blob 900ms ease-out both;
+}
+.jet-outer {
+  fill: var(--jet-dark);
+  opacity: 0;
+}
+.jet-mid {
+  fill: var(--jet-mid);
+}
+.jet-core {
+  fill: var(--jet-core);
+}
+@keyframes jet-blob {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  10% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+  60% {
+    opacity: 0.9;
+    transform: translate(var(--drift), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--drift) * 2.5), 0) scale(0.5);
+  }
+}
+.jet-drop {
+  fill: var(--jet-mid);
+  opacity: 0;
+  animation: jet-drop ease-out both;
+}
+@keyframes jet-drop {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+    fill: var(--jet-core);
+  }
+  100% {
+    transform: translate(var(--ex), var(--ey));
+    opacity: 0;
+    fill: var(--jet-dark);
+  }
+}
+.jet-burst {
+  fill: var(--jet-mid);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: blur(2px);
+  animation: jet-burst 520ms ease-out both;
+}
+@keyframes jet-burst {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.jet-pool {
+  fill: var(--jet-pool);
+  stroke: var(--jet-pool-edge);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jet-pool ease-out both;
+}
+@keyframes jet-pool {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+.jet-bubble {
+  fill: none;
+  stroke: var(--jet-core);
+  stroke-width: 1.2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jet-bubble 520ms ease-out both;
+}
+.jet-fire .jet-bubble {
+  stroke: #ffb347;
+}
+@keyframes jet-bubble {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+.jet-fume {
+  fill: var(--jet-fume);
+  opacity: 0;
+  filter: blur(5px);
+  animation: jet-fume 1500ms ease-out both;
+}
+@keyframes jet-fume {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, var(--rise)) scale(1.4);
+  }
+}
+.jet-drench {
+  fill: none;
+  stroke: var(--jet-mid);
+  stroke-width: 5;
+  opacity: 0;
+  filter: blur(1px);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jet-drench 700ms ease-out both;
+}
+@keyframes jet-drench {
+  0% {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+/* A blast filling a cone: colours by element. */
+.cone-cold {
+  --cone-core: #ffffff;
+  --cone-mid: #9fdcff;
+  --cone-edge: rgba(90, 170, 230, 0);
+  --cone-bit: #e8f8ff;
+  --cone-residue: rgba(200, 235, 255, 0.32);
+  --cone-hit: #bfeaff;
+}
+.cone-fire {
+  --cone-core: #fff6c8;
+  --cone-mid: #ff9a1f;
+  --cone-edge: rgba(200, 40, 10, 0);
+  --cone-bit: #ffd27a;
+  --cone-residue: rgba(30, 16, 8, 0.32);
+  --cone-hit: #ff8a1f;
+}
+.cone-poison {
+  --cone-core: #d8ff9a;
+  --cone-mid: #7fbf3a;
+  --cone-edge: rgba(70, 120, 30, 0);
+  --cone-bit: rgba(140, 200, 80, 0.55);
+  --cone-residue: rgba(120, 180, 60, 0.28);
+  --cone-hit: #9fd85a;
+}
+.cone-stop-core {
+  stop-color: var(--cone-core);
+  stop-opacity: 0.95;
+}
+.cone-stop-mid {
+  stop-color: var(--cone-mid);
+  stop-opacity: 0.75;
+}
+.cone-stop-edge {
+  stop-color: var(--cone-edge);
+}
+.cone-sweep {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: cone-sweep 1000ms ease-out both;
+}
+.cone-poison .cone-sweep {
+  animation-duration: 1600ms;
+}
+@keyframes cone-sweep {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.05);
+  }
+  30% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+.cone-residue {
+  fill: var(--cone-residue);
+  opacity: 0;
+  animation: cone-residue ease-out both;
+}
+@keyframes cone-residue {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.cone-crystal {
+  fill: none;
+  stroke: #f2fbff;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: cone-crystal 1700ms ease-out both;
+}
+@keyframes cone-crystal {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.cone-streak {
+  fill: none;
+  stroke: var(--cone-core);
+  stroke-linecap: round;
+  stroke-dasharray: 0.25 1;
+  opacity: 0;
+  animation: cone-streak 420ms ease-out both;
+}
+@keyframes cone-streak {
+  0% {
+    stroke-dashoffset: 0.25;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -0.95;
+    opacity: 0;
+  }
+}
+.cone-bit {
+  fill: var(--cone-bit);
+  opacity: 0;
+  transform-box: fill-box;
+  animation: cone-bit ease-out both;
+}
+.cone-poison .cone-bit {
+  filter: blur(3px);
+}
+@keyframes cone-bit {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate(var(--ex), var(--ey)) rotate(var(--spin));
+    opacity: 0;
+  }
+}
+.cone-hit {
+  fill: none;
+  stroke: var(--cone-hit);
+  stroke-width: 5;
+  opacity: 0;
+  filter: blur(1px);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jet-drench 700ms ease-out both;
+}
+.cone-hit-star {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cone-hit-star 900ms ease-out both;
+}
+@keyframes cone-hit-star {
+  0% {
+    opacity: 1;
+    transform: scale(0.3) rotate(0deg);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1) rotate(15deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1) rotate(20deg);
+  }
+}
+
+/* A whirlpool (Maelstrom). The spin turns against the way its arms wind, so they seem to pour inward. */
+.whirl-pool {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: whirl-pool ease-out both;
+}
+@keyframes whirl-pool {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  14% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+  20% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+.whirl-spin {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: whirl-spin cubic-bezier(0.3, 0, 0.8, 1) both;
+}
+@keyframes whirl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-600deg);
+  }
+}
+.whirl-arm {
+  fill: none;
+  stroke: rgba(225, 248, 255, 0.75);
+  stroke-linecap: round;
+}
+.whirl-rim {
+  fill: none;
+  stroke: rgba(235, 252, 255, 0.7);
+  stroke-width: 3;
+  stroke-dasharray: 14 9 4 9;
+}
+.whirl-eye {
+  fill: #01080f;
+  stroke: rgba(120, 210, 230, 0.6);
+  stroke-width: 2;
+}
+.whirl-orbit {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  opacity: 0;
+  animation: whirl-orbit ease-in both;
+}
+@keyframes whirl-orbit {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a));
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--a) - 420deg));
+  }
+}
+.whirl-foam {
+  fill: #f2fdff;
+  animation: whirl-sink ease-in both;
+}
+@keyframes whirl-sink {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(var(--r), 0);
+  }
+}
+.whirl-spray {
+  fill: #e6fbff;
+  opacity: 0;
+  animation: whirl-spray 650ms ease-out both;
+}
+@keyframes whirl-spray {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey));
+  }
+}
+.whirl-hit {
+  fill: none;
+  stroke: #9fe6f2;
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: whirl-hit 700ms ease-in both;
+}
+@keyframes whirl-hit {
+  0% {
+    opacity: 0.9;
+    transform: scale(1.4) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-120deg);
+  }
+}
+
+/* A wave of pearl-light (Pearl Tide). */
+.tide-wave {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  opacity: 0;
+  animation: tide-wave linear both;
+}
+.tide-wave-after {
+  opacity: 0;
+  filter: blur(2px);
+}
+@keyframes tide-wave {
+  0% {
+    opacity: 1;
+    transform: scale(0.04);
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.tide-crest {
+  fill: none;
+  stroke: #fff6ee;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transform-box: view-box;
+  transform-origin: 0 0;
+  opacity: 0;
+  animation: tide-crest linear both;
+}
+@keyframes tide-crest {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.04);
+    stroke: #fff6ee;
+  }
+  40% {
+    stroke: #f2d9ef;
+  }
+  70% {
+    stroke: #c9eef4;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+    stroke: #fff6ee;
+  }
+}
+.tide-bloom {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tide-bloom 1300ms ease-out both;
+}
+@keyframes tide-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+.tide-ripple {
+  fill: none;
+  stroke: #fbeef7;
+  stroke-width: 2.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tide-ripple 900ms ease-out both;
+}
+@keyframes tide-ripple {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.tide-pearl {
+  opacity: 0;
+  animation: tide-pearl 1100ms ease-out both;
+}
+@keyframes tide-pearl {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(0, calc(var(--rise) * 0.2)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, var(--rise)) scale(0.8);
+  }
+}
+.tide-pearl-body {
+  fill: #fbf6ee;
+  stroke: #e3cfe3;
+  stroke-width: 0.8;
+}
+.tide-pearl-shine {
+  fill: #fff;
+}
+.tide-glint {
+  fill: #fffdf6;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tide-glint 600ms ease-in-out both;
+}
+@keyframes tide-glint {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-fly {
     display: none;
@@ -2229,7 +2845,16 @@ table.pointbuy td.bonus-choice button {
   .fb-ember,
   .fb-ring,
   .fb-smoke,
-  .clash-spark {
+  .clash-spark,
+  .jet-drop,
+  .jet-bubble,
+  .jet-fume,
+  .cone-bit,
+  .cone-streak,
+  .whirl-orbit,
+  .whirl-spray,
+  .tide-pearl,
+  .tide-glint {
     animation: none;
   }
   .fb-flash,
