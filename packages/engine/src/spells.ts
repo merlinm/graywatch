@@ -77,7 +77,7 @@ export type SpellStep =
    */
   | {
       op: 'zone';
-      zone: 'beam' | 'aura' | 'storm' | 'growth' | 'cloud';
+      zone: 'beam' | 'aura' | 'storm' | 'growth' | 'cloud' | 'orb';
       radiusFt: number;
       reachFt: number;
       ability: Ability;

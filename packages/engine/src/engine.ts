@@ -21,6 +21,7 @@ import {
   validateMap,
   withinFt,
   canReact,
+  terrainAt,
 } from './grid';
 import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
@@ -1087,7 +1088,7 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
  * it. Once a turn each; an aura spares the caster's friends.
  */
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
-  if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud')) return;
+  if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
   const x = creatureOf(c.w, id);
   if (!x || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
@@ -1119,7 +1120,7 @@ function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
       continue;
     }
     /* A cloud catches those who start their turn in it, not those passing through. */
-    if (z.kind === 'storm' || z.kind === 'cloud' || id === z.casterId) continue;
+    if (z.kind === 'storm' || z.kind === 'cloud' || z.kind === 'orb' || id === z.casterId) continue;
     const x = creatureOf(c.w, id);
     if (!x) return;
     if (inZone(c, z, x, from)) continue;
@@ -1166,7 +1167,42 @@ function thorns(c: Ctx, z: SpellZone, id: string, from: Cell, path: Cell[]) {
 function zonesAtTurnStart(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
   if (!x) return;
-  for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && z.kind !== 'growth' && inZone(c, z, x)) zoneTouch(c, z, id);
+  for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && z.kind !== 'growth' && z.kind !== 'orb' && inZone(c, z, x)) zoneTouch(c, z, id);
+}
+
+/** A creature's turn ends: a burning ball beside it (Flaming Sphere) scorches it. */
+function zonesAtTurnEnd(c: Ctx, id: string) {
+  const x = creatureOf(c.w, id);
+  if (!x) return;
+  for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind === 'orb' && inZone(c, z, x)) zoneTouch(c, z, id);
+}
+
+/** The ball's own radius, in feet (Flaming Sphere: 5 ft across). */
+const ORB_FT = 2.5;
+
+/**
+ * Rolls a burning ball from its place toward `to`, foot by foot: it stops
+ * short of a wall, and against the first creature it would run into, which
+ * it rams. Where it comes to rest, and whom it rammed.
+ */
+function rollOrb(c: Ctx, z: SpellZone, to: Cell): { at: Cell; rammed: string | null } {
+  const from = z.at!;
+  const b = board(c);
+  const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+  let at = from;
+  for (let k = 1; k <= n; k++) {
+    const p = { x: Math.round(from.x + ((to.x - from.x) * k) / n), y: Math.round(from.y + ((to.y - from.y) * k) / n) };
+    if (!terrainAt(b.map, p.x, p.y)?.walkable) return { at, rammed: null };
+    const hit = Object.values(b.creatures).find(
+      (o) =>
+        isAlive(o) &&
+        Math.hypot(o.pos.x - p.x, o.pos.y - p.y) < ORB_FT + o.sizeFt / 2 &&
+        Math.hypot(o.pos.x - from.x, o.pos.y - from.y) >= ORB_FT + o.sizeFt / 2,
+    );
+    if (hit) return { at, rammed: hit.id };
+    at = p;
+  }
+  return { at, rammed: null };
 }
 
 /* ---------------- ki (Kengo Disciple) ---------------- */
@@ -2158,15 +2194,25 @@ const HANDLERS: Handlers = {
       control(c, who);
     }
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
-    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const bonus = z.kind === 'orb';
+    if (inFight && !bonus && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (inFight && bonus && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
     if (!isCell(i.point) || !onMap(c, i.point)) fail('invalid', 'that point is off the map');
     const from = z.at!;
     if (Math.hypot(i.point.x - from.x, i.point.y - from.y) > z.reachFt)
-      fail('out_of_range', z.kind === 'beam' ? `${z.name} moves at most ${z.reachFt} ft` : `${z.name} strikes within ${z.reachFt} ft of its cloud`);
-    if (z.kind === 'beam' && i.point.x === from.x && i.point.y === from.y) fail('invalid', `${z.name} is already there`);
+      fail(
+        'out_of_range',
+        z.kind === 'beam' || z.kind === 'orb' ? `${z.name} moves at most ${z.reachFt} ft` : `${z.name} strikes within ${z.reachFt} ft of its cloud`,
+      );
+    if ((z.kind === 'beam' || bonus) && i.point.x === from.x && i.point.y === from.y) fail('invalid', `${z.name} is already there`);
     const point = { x: i.point.x, y: i.point.y };
-    scene(c, { type: 'zone.acted', id: z.id, casterId: who.id, cost: inFight ? 'action' : 'none', point });
-    if (z.kind === 'beam') scene(c, { type: 'zone.moved', id: z.id, at: point });
+    scene(c, { type: 'zone.acted', id: z.id, casterId: who.id, cost: inFight ? (bonus ? 'bonus' : 'action') : 'none', point });
+    if (bonus) {
+      const roll = rollOrb(c, z, point);
+      if (roll.at.x !== from.x || roll.at.y !== from.y) scene(c, { type: 'zone.moved', id: z.id, at: roll.at });
+      const rammed = roll.rammed ? creatureOf(c.w, roll.rammed) : null;
+      if (rammed && !rammed.death.dead) zoneHurts(c, z, rammed);
+    } else if (z.kind === 'beam') scene(c, { type: 'zone.moved', id: z.id, at: point });
     else zoneStrike(c, z, point);
   },
 
@@ -2635,6 +2681,7 @@ const HANDLERS: Handlers = {
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...who.effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });
+    zonesAtTurnEnd(c, who.id);
     const cb = c.w.scene.combat!;
     startTurnFrom(c, cb.turnIndex + 1, cb.round);
   },

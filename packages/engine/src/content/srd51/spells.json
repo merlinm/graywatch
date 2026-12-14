@@ -1244,7 +1244,19 @@
     "rangeFt": 60,
     "concentration": true,
     "durationRounds": 10,
-    "summary": "A 5-ft ball of fire; creatures ending a turn next to it or rammed by it make a Dexterity save: 2d6 fire, half on a success. 1d6 more per slot level.",
+    "target": { "kind": "point" },
+    "steps": [
+      {
+        "op": "zone",
+        "zone": "orb",
+        "radiusFt": 8,
+        "reachFt": 30,
+        "ability": "dex",
+        "half": true,
+        "damage": [{ "dice": "2d6", "type": "fire", "perSlot": "1d6" }]
+      }
+    ],
+    "summary": "A 5-ft ball of fire; creatures ending a turn within 5 ft of it make a Dexterity save: 2d6 fire, half on a success. As a bonus action, roll it up to 30 ft; it stops against a creature it rams, which saves too. 1d6 more per slot level.",
     "classes": ["druid", "wizard"]
   },
   {

@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(79);
+    expect(SPELLS).toHaveLength(80);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1183,6 +1183,37 @@ describe('Sleet Storm and ice', () => {
     const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(4, 1)] }, [10, 7]);
     expect(t.types(walk).filter((x) => x === 'save.rolled')).toHaveLength(2);
     expect(t.c('g').conditions).toContain('prone');
+    replays(t);
+  });
+});
+
+describe('Flaming Sphere', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:flaming-sphere'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
+  const HALL = ['######################', '#....................#', '#....................#', '#....................#', '######################'];
+
+  it('scorches whoever ends a turn beside it; a bonus action rolls it, and it stops against the creature it rams', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g', 20), 5, 3);
+    t.monster(mob('goblin', 'g2', 20), 9, 2);
+    t.start([15, 10, 5]);
+    const cast = t.do({ type: 'cast', casterId: 'wiz', spellId: 'flaming-sphere', point: sq(4, 2) }, [], wiz);
+    expect(t.types(cast)).not.toContain('save.rolled');
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* The goblin ends its turn 7 ft from the ball's centre: 2d6 = 6, Dex save d20 2 fails. */
+    const end = t.do({ type: 'turn.end', creatureId: 'g' }, [3, 3, 2]);
+    expect(ev(end, 'save.rolled')).toMatchObject({ targetId: 'g', ability: 'dex', success: false });
+    expect(t.c('g').hp).toBe(14);
+    /* The other goblin, far off, is untouched. */
+    expect(ev(t.do({ type: 'turn.end', creatureId: 'g2' }), 'save.rolled')).toBeUndefined();
+    /* Rolled toward g2: it stops against it, and g2 saves (2d6 = 6, d20 2). */
+    const ram = t.do({ type: 'zone.act', id: t.w.scene.zones![0]!.id, point: sq(10, 2) }, [3, 3, 2], wiz);
+    expect(ev(ram, 'zone.acted')).toMatchObject({ cost: 'bonus' });
+    expect(ev(ram, 'save.rolled')).toMatchObject({ targetId: 'g2' });
+    expect(t.c('g2').hp).toBe(14);
+    expect(t.w.scene.zones![0]!.at!.x).toBe(sq(9, 2).x - 5);
+    expect(t.c('wiz').turn.bonusUsed).toBe(true);
+    expect(t.c('wiz').turn.actionUsed).toBe(false);
     replays(t);
   });
 });

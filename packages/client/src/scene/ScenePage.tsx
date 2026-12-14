@@ -1104,6 +1104,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (action.kind === 'zone') {
       const z = board.zones?.find((x) => x.id === action.zoneId);
       if (!z) return null;
+      if (z.kind === 'orb') return `${z.name}: click where it rolls (up to ${z.reachFt} ft; it stops at a creature in the way).`;
       return z.kind === 'beam'
         ? `${z.name}: click where it moves (up to ${z.reachFt} ft).`
         : `${z.name}: click where the bolt falls (within ${z.reachFt} ft of the cloud).`;

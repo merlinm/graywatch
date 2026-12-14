@@ -93,6 +93,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'uses.spent':
       return `${name(p.targetId)} spends ki on ${p.reason}`;
     case 'zone.added':
+      if (p.zone.kind === 'orb') return `A ball of fire blazes up (${p.zone.name})`;
       if (p.zone.kind === 'cloud') return `A foul yellow cloud billows out (${p.zone.name}): start a turn inside and save, or retch`;
       return p.zone.kind === 'storm'
         ? `A storm cloud gathers (${p.zone.name})`
@@ -108,7 +109,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'action.lost':
       return `${name(p.creatureId)} loses its action, ${p.reason}`;
     case 'zone.moved':
-      return 'The moonbeam moves';
+      return 'The spell on the map moves';
     case 'attack.rolled': {
       const what = p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';

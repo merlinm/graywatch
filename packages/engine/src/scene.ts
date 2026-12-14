@@ -193,6 +193,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'zone.acted': {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
     case 'zone.moved':

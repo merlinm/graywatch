@@ -254,10 +254,16 @@ export function Sheet({
               <button
                 key={z.id}
                 className={on({ kind: 'zone', zoneId: z.id }) ? 'on' : ''}
-                title={z.kind === 'beam' ? `Move it up to ${z.reachFt} ft (an action in combat)` : `Within ${z.reachFt} ft of the cloud (an action in combat)`}
+                title={
+                  z.kind === 'orb'
+                    ? `Roll it up to ${z.reachFt} ft; it stops against a creature it rams, which saves (a bonus action in combat)`
+                    : z.kind === 'beam'
+                      ? `Move it up to ${z.reachFt} ft (an action in combat)`
+                      : `Within ${z.reachFt} ft of the cloud (an action in combat)`
+                }
                 onClick={() => pick({ kind: 'zone', zoneId: z.id })}
               >
-                {z.kind === 'beam' ? `Move ${z.name}` : 'Call a bolt'}
+                {z.kind === 'orb' ? `Roll ${z.name}` : z.kind === 'beam' ? `Move ${z.name}` : 'Call a bolt'}
               </button>
             ))}
           </div>

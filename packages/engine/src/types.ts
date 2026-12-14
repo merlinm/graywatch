@@ -825,8 +825,11 @@ export interface SpellZone {
    * concentration stays until the GM clears it. 'cloud': a foul cloud where
    * it was cast (Stinking Cloud): every creature that starts its turn in it,
    * the caster too, saves or loses its action; those immune to poison are not troubled.
+   * 'orb': a burning ball (Flaming Sphere): every creature that ends its turn
+   * within its radius saves; the caster rolls it along as a bonus action, and
+   * it stops against the first creature it rams, which saves too.
    */
-  kind: 'beam' | 'aura' | 'storm' | 'growth' | 'cloud';
+  kind: 'beam' | 'aura' | 'storm' | 'growth' | 'cloud' | 'orb';
   /** The centre (feet); an aura's follows its caster, so this is null. */
   at: Cell | null;
   /** The area that hurts (beam, aura), or each strike's (storm). */
@@ -1131,7 +1134,7 @@ export type SceneEvent =
   | { type: 'zone.added'; zone: SpellZone }
   | { type: 'zone.moved'; id: string; at: Cell }
   /** The caster used its zone (moved the beam, called a strike); in combat that took its action. */
-  | { type: 'zone.acted'; id: string; casterId: string; cost: 'action' | 'none'; point: Cell }
+  | { type: 'zone.acted'; id: string; casterId: string; cost: 'action' | 'bonus' | 'none'; point: Cell }
   | { type: 'zone.struck'; id: string; creatureId: string; mark: number }
   | { type: 'zone.removed'; id: string; reason: string }
   /** A mark (Hunter's Mark) moved to `targetId`; in combat it took the caster's bonus action. */

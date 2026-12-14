@@ -778,6 +778,45 @@ function CloudMark({ zone, at, billowing }: { zone: SpellZone; at: Cell; billowi
   );
 }
 
+/**
+ * A burning ball (Flaming Sphere): a heat haze to the edge of where it
+ * scorches, then a glowing ball with flames licking round it. It glides to
+ * where it is rolled.
+ */
+function OrbMark({ zone, at }: { zone: SpellZone; at: Cell }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const R = zone.radiusFt * PX;
+  const r = 2.5 * PX;
+  const grad = `orb-grad-${seedOf(zone.id)}`;
+  return (
+    <g className="zone zone-orb" pointerEvents="none" style={{ transform: `translate(${x}px, ${y}px)` }}>
+      <title>{zone.name}</title>
+      <defs>
+        <radialGradient id={grad}>
+          <stop offset="0" stopColor="#fffbe0" />
+          <stop offset="0.35" stopColor="#ffd34a" />
+          <stop offset="0.75" stopColor="#ff7a1a" />
+          <stop offset="1" stopColor="#c8300c" />
+        </radialGradient>
+      </defs>
+      <circle r={R} className="orb-heat" />
+      <circle r={r * 1.9} className="orb-glow" />
+      <g className="orb-flames">
+        {Array.from({ length: 9 }, (_, k) => (
+          <path
+            key={k}
+            d={`M${-r * 0.35} 0 Q 0 ${-r * 1.75} ${r * 0.35} 0 Z`}
+            transform={`rotate(${k * 40}) translate(0 ${-r * 0.7})`}
+            className="orb-flame"
+            style={{ animationDelay: `${-k * 137}ms` }}
+          />
+        ))}
+      </g>
+      <circle r={r} fill={`url(#${grad})`} className="orb-ball" />
+    </g>
+  );
+}
+
 /*
  * A spell left on the map. Moonbeam: a pale column of light. Spirit
  * Guardians: a slow golden ring of motes around the caster. Call
@@ -786,6 +825,7 @@ function CloudMark({ zone, at, billowing }: { zone: SpellZone; at: Cell; billowi
 function ZoneMark({ zone, at }: { zone: SpellZone; at: Cell }) {
   const [x, y] = [cpx(at.x), cpx(at.y)];
   const r = zone.radiusFt * PX;
+  if (zone.kind === 'orb') return <OrbMark zone={zone} at={at} />;
   if (zone.kind === 'beam')
     return (
       <g className="zone zone-beam" pointerEvents="none">
