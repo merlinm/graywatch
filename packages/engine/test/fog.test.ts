@@ -130,10 +130,9 @@ describe('the fog of war', () => {
     t.do({ type: 'scene.light', level: 'dark' });
     t.do({ type: 'fog.set', on: true });
     const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
-    /* No darkvision and no light: 10 ft around her all the same. */
+    /* No darkvision and no light: nothing but where she stands. */
     expect(isRevealed(sq(1, 2))).toBe(true);
-    expect(isRevealed(sq(3, 2))).toBe(true);
-    expect(isRevealed(sq(4, 2))).toBe(false);
+    expect(isRevealed(sq(2, 2))).toBe(false);
 
     /* Only her player (or the GM) lights her torch. */
     expect(t.refuse({ type: 'token.light', tokenId: 'ana', light: 'torch' }, player('bob'))).toBe('forbidden');

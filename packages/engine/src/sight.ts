@@ -92,9 +92,9 @@ export function lightCells(board: Board, extra: { light: LightKind; at: Cell }[]
   return out;
 }
 
-/** How far one sees without a light shining there: in dim light, and in the dark (darkvision reaches farther where it is longer). */
+/** How far one sees without a light shining there: in dim light, and in the dark: nothing, but by darkvision (which reaches farther where it is longer). */
 export const DIM_SIGHT_FT = 60;
-export const DARK_SIGHT_FT = 10;
+export const DARK_SIGHT_FT = 0;
 
 /**
  * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if
