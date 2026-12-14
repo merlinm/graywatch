@@ -139,6 +139,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'effect.end',
   'effect.add',
   'condition.remove',
+  'mark.move',
 ]);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
@@ -674,7 +675,14 @@ function resolveAttack(
   if (outcome === 'miss') return outcome;
   const crit = outcome === 'crit';
   const own = ctx.attack.damage[0]?.type;
-  const parts = [...ctx.attack.damage, ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' }))];
+  /* Hunter's Mark: the attacker's weapon hits on a creature it marked deal more, of the weapon's own type. */
+  const me = refOf(c, attackerId);
+  const marks = spellId ? [] : t.effects.filter((fx) => fx.mods.mark && fx.caster.id === me.id && fx.caster.sceneId === me.sceneId);
+  const parts = [
+    ...ctx.attack.damage,
+    ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
+    ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
+  ];
   /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
   const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
   const halve = !spellId && attacker.weakened && strength;
@@ -1165,6 +1173,8 @@ function settleConcentration(c: Ctx, casterId: string) {
   if (!conc || conc.targets.length || c.w.scene.prompts.some((p) => promptFor(p, conc.effectId))) return;
   /* A zone on the map is what it holds (Moonbeam). */
   if ((c.w.scene.zones ?? []).some((z) => z.id === conc.effectId)) return;
+  /* A mark whose creature has gone waits to be moved (Hunter's Mark). */
+  if (marking(conc.spellId)) return;
   endConcentration(c, casterId, 'no one is affected');
 }
 
@@ -1178,6 +1188,13 @@ function endConcentration(c: Ctx, casterId: string, reason: string) {
     const id = local(c, t);
     if (id) loseEffect(c, id, conc.effectId, reason, true);
   }
+}
+
+/** The dice a marking spell (Hunter's Mark) adds, if the spell is one. */
+function marking(spellId: string): string | null {
+  const sp = spell(spellId);
+  const st = sp?.steps.find((x) => x.op === 'apply');
+  return st && st.op === 'apply' ? (st.mods?.mark ?? null) : null;
 }
 
 /** Ends an effect everywhere it can be reached: the caster's concentration, and every holder loaded. */
@@ -1938,6 +1955,48 @@ const HANDLERS: Handlers = {
     if (objects.length >= MAX_OBJECTS) fail('invalid', `at most ${MAX_OBJECTS} objects on a map: take some away first`);
     const id = `ob${(c.w.scene.objectSeq ?? 0) + 1}`;
     scene(c, { type: 'object.added', object: { id, kind: 'light', pos, name, brightFt, dimFt, lit: true } });
+  },
+
+  'mark.move'(c, i) {
+    const who = view(c, i.casterId);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    if (inFight) acting(c, who.id);
+    else {
+      noPending(c);
+      control(c, who);
+    }
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    const conc = who.concentration ?? fail('invalid', `${who.name} has no mark to move`);
+    const dice = marking(conc.spellId) ?? fail('invalid', `${who.name} has no mark to move`);
+    const held = conc.targets.map((r) => local(c, r)).filter((id): id is string => !!id);
+    const up = held.filter((id) => {
+      const x = creatureOf(c.w, id);
+      return x && x.hp > 0 && !x.death.dead;
+    });
+    if (up.length) fail('invalid', `the mark moves only once ${creatureOf(c.w, up[0]!)?.name ?? 'its creature'} drops to 0 HP`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const t = view(c, i.targetId);
+    if (held.includes(t.id)) fail('invalid', `${t.name} is already marked`);
+    const sp = spell(conc.spellId)!;
+    const range = rangeOf(sp);
+    if (Math.hypot(t.pos.x - who.pos.x, t.pos.y - who.pos.y) > range + (who.sizeFt + t.sizeFt) / 2)
+      fail('out_of_range', `${t.name} is more than ${range} ft away`);
+    scene(c, { type: 'mark.moved', casterId: who.id, effectId: conc.effectId, targetId: t.id, cost: inFight ? 'bonus' : 'none' });
+    for (const id of held) loseEffect(c, id, conc.effectId, 'the mark moved', true);
+    if (held.length) live(c, who.id, { type: 'concentration.changed', targetId: who.id, targets: [] });
+    gainEffect(c, t.id, {
+      id: conc.effectId,
+      spellId: sp.id,
+      name: sp.name,
+      caster: refOf(c, who.id),
+      concentration: true,
+      conditions: [],
+      mods: { mark: dice },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: conc.endsAt,
+      tickOn: conc.endsAt === null ? null : who.id,
+    });
   },
 
   'zone.clear'(c, i) {

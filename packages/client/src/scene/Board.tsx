@@ -337,6 +337,24 @@ const pathOf = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 
  * crackles, jumping between three shapes with forks spitting off, while the
  * map flashes white and the struck creatures spark.
  */
+/** A hunter's mark settling on a creature: four sights close in from wide, turn, lock on, then fade to the mark. */
+function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const r = (fx.sizeFt / 2) * PX + 6;
+  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
+  return (
+    <g pointerEvents="none" className="fx-mark" transform={`translate(${x} ${y})`}>
+      <g className="mark-sights" style={style}>
+        <circle r={r} className="mark-ring" />
+        {[0, 90, 180, 270].map((a) => (
+          <path key={a} d={`M${r - 5} 0 L${r + 9} 0`} transform={`rotate(${a})`} className="mark-tick" />
+        ))}
+        <path d="M-4 0 L4 0 M0 -4 L0 4" className="mark-tick" />
+      </g>
+    </g>
+  );
+}
+
 /**
  * Ground overgrowing (Plant Growth, Spike Growth): a green flush runs out
  * to the edge as the ground spreads (GrowthMark), and shoots, or thorny
@@ -2313,6 +2331,8 @@ export function Board(props: BoardProps) {
               <ConeBlast key={f.id} fx={f} />
             ) : f.kind === 'whirl' ? (
               <Whirl key={f.id} fx={f} />
+            ) : f.kind === 'mark' ? (
+              <MarkFx key={f.id} fx={f} />
             ) : f.kind === 'sprout' ? (
               <Sprout key={f.id} fx={f} />
             ) : f.kind === 'hail' ? (

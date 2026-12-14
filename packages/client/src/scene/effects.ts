@@ -3,7 +3,8 @@
  * darts, a clash of swords on whoever a melee attack is aimed at, bolts of
  * lightning, fireballs, geysers of acid, icy blasts, a whirlpool (Maelstrom),
  * a wave of pearl-light (Pearl Tide), a storm of hail (Ice Storm), ground
- * overgrowing (Plant Growth, Spike Growth), and numbers that float up from a creature when it
+ * overgrowing (Plant Growth, Spike Growth), a hunter's mark closing on its
+ * quarry, and numbers that float up from a creature when it
  * is hurt or healed. Made only from events that arrive live (never from history), and
  * only from what the viewer's events already say: a player sees damage
  * numbers because the log shows them too.
@@ -59,6 +60,8 @@ export type Fx =
    * Growth): the zone `zoneId` spreads out from `at` while shoots spring up.
    */
   | { id: number; kind: 'sprout'; zoneId: string; at: Cell; radiusFt: number; thorny: boolean; seed: number; delay: number; duration: number }
+  /** A hunter's mark settling on a creature: sights close in and lock. `sizeFt` is the creature's. */
+  | { id: number; kind: 'mark'; at: Cell; sizeFt: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
@@ -83,6 +86,9 @@ export const TIDE_MS_PER_FT = 9;
 export const HAIL_MS = 2600;
 export const HAIL_FALL_MS = 240;
 export const HAIL_FIRST_MS = 320;
+
+/** How long a mark takes to close in and fade. */
+export const MARK_MS = 1300;
 
 /** How long ground takes to overgrow, shoots and all. */
 export const SPROUT_MS = 1800;
@@ -345,6 +351,11 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       case 'damage.dealt':
         float(p.targetId, p.crit ? `−${p.total}!` : `−${p.total}`, p.crit ? 'crit' : 'damage');
         break;
+      case 'effect.gained': {
+        const t = board.creatures[p.targetId];
+        if (p.effect.mods?.mark && t) out.push({ id: next++, kind: 'mark', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: MARK_MS });
+        break;
+      }
       case 'hp.healed':
         if (p.amount > 0) float(p.targetId, `+${p.amount}`, 'heal');
         break;

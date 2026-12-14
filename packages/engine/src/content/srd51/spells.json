@@ -728,6 +728,8 @@
     "rangeFt": 90,
     "concentration": true,
     "durationRounds": 600,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "mark": "1d6" } }],
     "summary": "Mark a creature: your weapon hits on it deal an extra 1d6, and you have advantage on Perception and Survival checks to find it. Move the mark as a bonus action when it drops to 0. Longer at higher slots.",
     "classes": ["ranger"]
   },

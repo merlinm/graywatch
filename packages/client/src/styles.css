@@ -3096,6 +3096,50 @@ table.pointbuy td.bonus-choice button {
   }
 }
 
+/* A hunter's mark settling on its quarry. */
+.mark-sights {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  opacity: 0;
+  animation: mark-sights ease-out both;
+}
+@keyframes mark-sights {
+  0% {
+    opacity: 0;
+    transform: scale(2.6) rotate(-60deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  55% {
+    transform: scale(0.9);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.mark-ring {
+  fill: none;
+  stroke: #e8c45a;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.mark-tick {
+  fill: none;
+  stroke: #ffe28a;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-fly {
     display: none;

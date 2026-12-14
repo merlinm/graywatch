@@ -43,7 +43,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(70);
+    expect(SPELLS).toHaveLength(71);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -974,6 +974,39 @@ describe('growth spells', () => {
     expect(t.refuse({ type: 'zone.clear', id }, wiz)).toBe('forbidden');
     t.do({ type: 'zone.clear', id });
     expect(t.w.scene.zones).toEqual([]);
+    replays(t);
+  });
+});
+
+describe("Hunter's Mark", () => {
+  const RANGER: Spellcasting = { ...WIZARD, ability: 'wis', spells: ['srd51:spell:hunters-mark'], slots: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0] };
+
+  it('a bonus action marks a creature: weapon hits on it deal 1d6 more; once it drops, a bonus action moves the mark', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, { spellcasting: RANGER });
+    t.monster(mob('goblin', 'g', 7), 2, 1);
+    t.monster(mob('goblin', 'g2'), 4, 1);
+    t.start([15, 5, 1]);
+    t.do({ type: 'cast', casterId: 'ana', spellId: 'hunters-mark', targets: ['g'] }, [], ana);
+    expect(t.board.creatures['g']!.effects).toMatchObject([{ name: "Hunter's Mark", mods: { mark: '1d6' } }]);
+    expect(t.c('ana').turn.bonusUsed).toBe(true);
+    expect(t.c('ana').turn.actionUsed).toBe(false);
+    /* The mark cannot move while its creature stands. */
+    expect(t.refuse({ type: 'mark.move', casterId: 'ana', targetId: 'g2' }, ana)).toBe('invalid');
+    /* Longsword: 15 hits; 1d8 = 2, +3, and the mark's 1d6 = 2: 7 drops the goblin. */
+    const hit = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 2, 2], ana);
+    expect(ev(hit, 'damage.dealt')).toMatchObject({ total: 7, parts: [{ dice: '1d8' }, { dice: '1d6', type: 'slashing' }] });
+    expect(t.c('g').hp).toBe(0);
+    /* Concentration holds with the creature down; the bonus action is spent this turn. */
+    expect(t.c('ana').concentration?.name).toBe("Hunter's Mark");
+    expect(t.refuse({ type: 'mark.move', casterId: 'ana', targetId: 'g2' }, ana)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    const moved = t.do({ type: 'mark.move', casterId: 'ana', targetId: 'g2' }, [], ana);
+    expect(ev(moved, 'mark.moved')).toMatchObject({ targetId: 'g2', cost: 'bonus' });
+    expect(t.board.creatures['g']!.effects).toEqual([]);
+    expect(t.board.creatures['g2']!.effects).toMatchObject([{ name: "Hunter's Mark" }]);
+    expect(t.c('ana').concentration?.targets).toMatchObject([{ id: 'g2' }]);
     replays(t);
   });
 });

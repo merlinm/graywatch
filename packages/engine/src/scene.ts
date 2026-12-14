@@ -297,6 +297,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.pending = null;
       s.undo = [];
       break;
+    case 'mark.moved': {
+      const turn = s.combat?.turns[e.casterId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'spell.cast': {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'action') turn.actionUsed = true;

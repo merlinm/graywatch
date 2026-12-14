@@ -347,6 +347,12 @@ export interface EffectMods {
   saveAdvantage?: Ability[];
   /** Outlined in light: attacks against it have advantage, and being unseen does not help it (Faerie Fire). */
   outlined?: boolean;
+  /**
+   * Marked (Hunter's Mark): the caster's weapon hits on the holder deal these
+   * dice more, of the weapon's own damage type. When the holder drops, the
+   * caster may move the mark (`mark.move`).
+   */
+  mark?: string;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
   weakened?: boolean;
   /** One more action each turn: Dash, Disengage, or a single weapon attack (Haste). */
@@ -872,6 +878,8 @@ export type SceneIntent =
   | { type: 'zone.act'; id: string; point: Cell }
   /** The GM clears a spell's area from the map (an overgrowth that needs no concentration). */
   | { type: 'zone.clear'; id: string }
+  /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
+  | { type: 'mark.move'; casterId: string; targetId: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
   | { type: 'object.set'; id: string; pos?: Cell; lit?: boolean }
   /** The GM: fog of war on or off (what was revealed is kept either way). */
@@ -1097,6 +1105,8 @@ export type SceneEvent =
   | { type: 'zone.acted'; id: string; casterId: string; cost: 'action' | 'none'; point: Cell }
   | { type: 'zone.struck'; id: string; creatureId: string; mark: number }
   | { type: 'zone.removed'; id: string; reason: string }
+  /** A mark (Hunter's Mark) moved to `targetId`; in combat it took the caster's bonus action. */
+  | { type: 'mark.moved'; casterId: string; effectId: string; targetId: string; cost: 'bonus' | 'none' }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }
   | { type: 'fog.paused'; paused: boolean }

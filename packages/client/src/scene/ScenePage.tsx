@@ -950,6 +950,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           reason: noActor ?? dryRun(world, me_, helpIntent!),
           run: helpIntent ? run(helpIntent) : undefined,
         });
+        /* A mark held in concentration (Hunter's Mark): once its creature drops, it moves here. */
+        const conc = who?.concentration;
+        if (who && conc && spell(conc.spellId)?.steps.some((st) => st.op === 'apply' && st.mods?.mark) && !conc.targets.some((r) => r.id === t.id)) {
+          const markIntent: SceneIntent = { type: 'mark.move', casterId: who.id, targetId: t.id };
+          items.push({ label: `Move ${conc.name} here`, note: 'a bonus action', reason: dryRun(world, me_, markIntent), run: run(markIntent) });
+        }
         const adj = who && moveNextTo(who, t);
         items.push({
           label: 'Move next to it',
