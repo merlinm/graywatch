@@ -2,7 +2,7 @@
  * Combat effects drawn over the map: projectiles for ranged attacks and
  * darts, a clash of swords on whoever a melee attack is aimed at, bolts of
  * lightning, fireballs, geysers of acid, icy blasts, a whirlpool (Maelstrom),
- * a wave of pearl-light (Pearl Tide), and numbers that float up from a creature when it
+ * a wave of pearl-light (Pearl Tide), a storm of hail (Ice Storm), and numbers that float up from a creature when it
  * is hurt or healed. Made only from events that arrive live (never from history), and
  * only from what the viewer's events already say: a player sees damage
  * numbers because the log shows them too.
@@ -51,6 +51,8 @@ export type Fx =
    * `reachFt`, washing over each creature it heals `lag` ms after it starts.
    */
   | { id: number; kind: 'tide'; from: Cell; reachFt: number; hits: { at: Cell; lag: number }[]; seed: number; delay: number; duration: number }
+  /** Heavy hail hammering down over a sphere (Ice Storm): `hits` are the creatures caught, each struck by stones of its own. */
+  | { id: number; kind: 'hail'; at: Cell; radiusFt: number; hits: Cell[]; seed: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
@@ -70,6 +72,11 @@ export const WHIRL_MS = 2600;
 export const WHIRL_REACH_MS = 350;
 export const TIDE_MS = 1600;
 export const TIDE_MS_PER_FT = 9;
+
+/** How long a hailstorm lasts (ice lies a while after); stones fall HAIL_FALL_MS each, the first on a creature by HAIL_FIRST_MS. */
+export const HAIL_MS = 2600;
+export const HAIL_FALL_MS = 240;
+export const HAIL_FIRST_MS = 320;
 
 /** How long a lightning bolt crackles; it strikes in its first STRIKE_MS. */
 export const LIGHTNING_MS = 1100;
@@ -251,6 +258,14 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, WHIRL_REACH_MS + 150));
   };
 
+  /* Ice Storm: hail hammers the whole area; whoever it caught is struck by stones of its own, the first early on. */
+  const hail = (sp: NonNullable<ReturnType<typeof spell>>, at: Cell, struck: string[]) => {
+    if (sp.target.kind !== 'sphere') return;
+    const hits = struck.map((id) => board.creatures[id]?.pos).filter((x): x is Cell => !!x);
+    out.push({ id: next++, kind: 'hail', at, radiusFt: sp.target.radiusFt, hits, seed: Math.floor(Math.random() * 1e9), delay: 0, duration: HAIL_MS });
+    for (const id of struck) lands.set(id, Math.max(lands.get(id) ?? 0, HAIL_FIRST_MS + HAIL_FALL_MS));
+  };
+
   /* Pearl Tide: the wave rolls out from the caster and reaches each creature in turn; its healing shows as the wave arrives. */
   const tide = (casterId: string, targets: string[]) => {
     const caster = board.creatures[casterId];
@@ -294,6 +309,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         if (sp?.target.kind === 'cone' && p.toward) cone(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         if (sp?.target.kind === 'sphere' && p.point && FIERY.has(sp.id)) fireball(p.casterId, sp, p.point, (p.area as string[] | null) ?? []);
         if (sp?.id === 'original:spell:maelstrom' && p.point) whirl(sp, p.point, (p.area as string[] | null) ?? []);
+        if (sp?.id === 'srd51:spell:ice-storm' && p.point) hail(sp, p.point, (p.area as string[] | null) ?? []);
         if (sp?.id === 'original:spell:pearl-tide') tide(p.casterId, (p.targets as string[] | null) ?? []);
         break;
       }

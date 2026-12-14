@@ -30,7 +30,18 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
 import { DoorGlyph } from './DoorIcon';
-import { CLASH_HIT_MS, CONE_REACH_MS, FLOAT_MS, JET_REACH_MS, STRIKE_MS, TIDE_MS_PER_FT, WHIRL_REACH_MS, type Fx } from './effects';
+import {
+  CLASH_HIT_MS,
+  CONE_REACH_MS,
+  FLOAT_MS,
+  JET_REACH_MS,
+  HAIL_FALL_MS,
+  HAIL_FIRST_MS,
+  STRIKE_MS,
+  TIDE_MS_PER_FT,
+  WHIRL_REACH_MS,
+  type Fx,
+} from './effects';
 import { statusIconUrl, statusLine } from '../status';
 
 /** Screen pixels per foot at zoom 1. */
@@ -895,6 +906,98 @@ function Tide({ fx }: { fx: Extract<Fx, { kind: 'tide' }> }) {
           {parts[i]?.glints.map((g, k) => (
             <path key={k} d={glint(g.size)} transform={`translate(${g.x} ${g.y})`} className="tide-glint" style={at(h.lag + 200 + g.lag)} />
           ))}
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/**
+ * A hailstorm (Ice Storm): the storm's shadow darkens the area and heavy
+ * stones hammer down over it, each streaking in, slamming into the ground
+ * and shattering, and lying as ice that melts away. Each creature caught is
+ * struck by stones of its own, with a heavy thud.
+ */
+function Hail({ fx }: { fx: Extract<Fx, { kind: 'hail' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const R = fx.radiusFt * PX;
+  const stones = useMemo(() => {
+    const rand = seeded(fx.seed);
+    /* The wind drives every stone the same way, give or take. */
+    const wind = -0.35 + rand() * 0.2;
+    const stone = (px: number, py: number, lag: number, big: number) => {
+      const h = (5 + rand() * 4) * PX;
+      return {
+        x: px,
+        y: py,
+        sx: Math.round(wind * h + (rand() - 0.5) * PX),
+        sy: Math.round(-h),
+        r: big * (3 + rand() * 2.2),
+        lag,
+        rest: rand() < 0.55,
+        shards: Array.from({ length: 4 }, () => {
+          const a = rand() * Math.PI * 2;
+          const d = (0.8 + rand() * 1.4) * PX;
+          return { ex: Math.round(Math.cos(a) * d), ey: Math.round(Math.sin(a) * d) };
+        }),
+      };
+    };
+    const n = Math.round(20 + (R * R) / 900);
+    const all = Array.from({ length: n }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = R * Math.sqrt(rand()) * 0.95;
+      return stone(Math.cos(a) * d, Math.sin(a) * d, Math.round(80 + rand() * 1150), 1);
+    });
+    /* Stones meant for the creatures caught, bigger, the first soon after the storm breaks. */
+    for (const p of fx.hits)
+      for (let k = 0; k < 3; k++)
+        all.push(
+          stone(
+            cpx(p.x) - x + (rand() - 0.5) * 2 * PX,
+            cpx(p.y) - y + (rand() - 0.5) * 2 * PX,
+            k === 0 ? HAIL_FIRST_MS : HAIL_FIRST_MS + 250 + Math.round(rand() * 700),
+            1.4,
+          ),
+        );
+    return all;
+  }, [fx.seed, fx.hits, R, x, y]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const shade = `hail-shade-${fx.id}`;
+  return (
+    <g pointerEvents="none" className="fx-hail">
+      <defs>
+        <radialGradient id={shade}>
+          <stop offset="0" stopColor="#1d2a3a" stopOpacity="0.5" />
+          <stop offset="0.75" stopColor="#24364a" stopOpacity="0.38" />
+          <stop offset="1" stopColor="#2c4258" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g transform={`translate(${x} ${y})`}>
+        <circle r={R * 1.08} fill={`url(#${shade})`} className="hail-shade" style={at(0, fx.duration - 300)} />
+        <circle r={R} className="hail-frost" style={at(400, fx.duration - 400)} />
+        {stones.map((s, i) => (
+          <g key={i} transform={`translate(${s.x} ${s.y})`}>
+            {s.rest && <ellipse rx={s.r * 1.1} ry={s.r * 0.8} className="hail-rest" style={at(s.lag + HAIL_FALL_MS, fx.duration - s.lag - HAIL_FALL_MS)} />}
+            <line x1={s.sx} y1={s.sy} x2={0} y2={0} pathLength={1} className="hail-streak" style={at(s.lag, HAIL_FALL_MS + 60)} />
+            <g className="hail-stone" style={{ '--sx': `${s.sx}px`, '--sy': `${s.sy}px`, ...at(s.lag, HAIL_FALL_MS + 80) } as React.CSSProperties}>
+              <circle r={s.r} className="hail-stone-body" />
+              <circle cx={-s.r * 0.3} cy={-s.r * 0.3} r={s.r * 0.4} className="hail-stone-shine" />
+            </g>
+            <circle r={s.r * 2.4} className="hail-pop" style={at(s.lag + HAIL_FALL_MS)} />
+            {s.shards.map((d, k) => (
+              <circle
+                key={k}
+                r={s.r * 0.35}
+                className="hail-shard"
+                style={{ '--ex': `${d.ex}px`, '--ey': `${d.ey}px`, ...at(s.lag + HAIL_FALL_MS) } as React.CSSProperties}
+              />
+            ))}
+          </g>
+        ))}
+      </g>
+      {fx.hits.map((p, i) => (
+        <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
+          <circle r={2.8 * PX} className="hail-thud" style={at(HAIL_FIRST_MS + HAIL_FALL_MS)} />
         </g>
       ))}
     </g>
@@ -1790,7 +1893,9 @@ export function Board(props: BoardProps) {
   const now = Date.now();
 
   /* The map shakes under a lightning bolt as it strikes, and harder under a fireball as it bursts. */
-  const quake = props.fx.find((f): f is Extract<Fx, { kind: 'lightning' | 'fireball' }> => f.kind === 'lightning' || f.kind === 'fireball');
+  const quake = props.fx.find(
+    (f): f is Extract<Fx, { kind: 'lightning' | 'fireball' | 'hail' }> => f.kind === 'lightning' || f.kind === 'fireball' || f.kind === 'hail',
+  );
   return (
     <div
       ref={viewport}
@@ -1841,7 +1946,13 @@ export function Board(props: BoardProps) {
           height={h}
           data-testid="board"
           className={quake ? (quake.kind === 'fireball' ? 'fx-shake fx-shake-big' : 'fx-shake') : undefined}
-          style={quake?.kind === 'fireball' ? { animationDelay: `${quake.delay + quake.fly}ms` } : undefined}
+          style={
+            quake?.kind === 'fireball'
+              ? { animationDelay: `${quake.delay + quake.fly}ms` }
+              : quake?.kind === 'hail'
+                ? { animationDelay: `${quake.delay + HAIL_FIRST_MS + HAIL_FALL_MS}ms` }
+                : undefined
+          }
         >
           <defs>
             <radialGradient id="zone-moon">
@@ -2065,6 +2176,8 @@ export function Board(props: BoardProps) {
               <ConeBlast key={f.id} fx={f} />
             ) : f.kind === 'whirl' ? (
               <Whirl key={f.id} fx={f} />
+            ) : f.kind === 'hail' ? (
+              <Hail key={f.id} fx={f} />
             ) : f.kind === 'tide' ? (
               <Tide key={f.id} fx={f} />
             ) : f.kind === 'fireball' ? (

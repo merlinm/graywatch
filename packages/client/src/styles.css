@@ -2832,6 +2832,168 @@ table.pointbuy td.bonus-choice button {
   }
 }
 
+/* A hailstorm (Ice Storm). Each stone and what it leaves stays hidden (forwards, not both) until its moment. */
+.hail-shade {
+  opacity: 0;
+  animation: hail-shade ease-in-out both;
+}
+@keyframes hail-shade {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.hail-frost {
+  fill: rgba(225, 242, 255, 0.16);
+  stroke: rgba(235, 248, 255, 0.55);
+  stroke-width: 2;
+  stroke-dasharray: 3 6;
+  opacity: 0;
+  animation: hail-frost ease-out both;
+}
+@keyframes hail-frost {
+  0% {
+    opacity: 0;
+  }
+  30%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.hail-streak {
+  stroke: rgba(235, 247, 255, 0.85);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.35 1;
+  opacity: 0;
+  animation: hail-streak linear forwards;
+}
+@keyframes hail-streak {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.35;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -0.65;
+  }
+}
+.hail-stone {
+  opacity: 0;
+  animation: hail-stone ease-in forwards;
+}
+@keyframes hail-stone {
+  0% {
+    opacity: 0;
+    transform: translate(var(--sx), var(--sy)) scale(1.9);
+  }
+  8% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1.3, 0.6);
+  }
+}
+.hail-stone-body {
+  fill: #eef8ff;
+  stroke: #8fb4cf;
+  stroke-width: 1;
+}
+.hail-stone-shine {
+  fill: #fff;
+}
+.hail-pop {
+  fill: none;
+  stroke: #f4fbff;
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hail-pop 380ms ease-out forwards;
+}
+@keyframes hail-pop {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hail-shard {
+  fill: #e3f3ff;
+  opacity: 0;
+  animation: hail-shard 420ms ease-out forwards;
+}
+@keyframes hail-shard {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey));
+  }
+}
+.hail-rest {
+  fill: rgba(232, 246, 255, 0.85);
+  stroke: rgba(140, 180, 210, 0.7);
+  stroke-width: 0.8;
+  opacity: 0;
+  animation: hail-rest ease-in forwards;
+}
+@keyframes hail-rest {
+  0% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.hail-thud {
+  fill: none;
+  stroke: #d9eeff;
+  stroke-width: 4;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hail-thud 520ms ease-out forwards;
+}
+@keyframes hail-thud {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-fly {
     display: none;
@@ -2854,7 +3016,10 @@ table.pointbuy td.bonus-choice button {
   .whirl-orbit,
   .whirl-spray,
   .tide-pearl,
-  .tide-glint {
+  .tide-glint,
+  .hail-streak,
+  .hail-stone,
+  .hail-shard {
     animation: none;
   }
   .fb-flash,
