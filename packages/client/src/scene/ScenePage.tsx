@@ -1917,11 +1917,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </div>
           )}
 
-          {/* A player's spells held by concentration, to drop from the map. */}
+          {/* The selected character's spell held by concentration, to drop from the map: only that character's, so a player with several drops the right one. */}
           {!gm && (
             <ConcentrationBar
               items={Object.values(board.creatures)
-                .filter((c) => c.controller === String(me.accountId) && c.concentration)
+                .filter((c) => c.id === actor?.id && c.controller === String(me.accountId) && c.concentration)
                 .map((c) => ({ who: c.name, entry: statusOf(c, scene.clock, c.inCombat).find((e) => e.kind === 'concentration')! }))}
               onDrop={(effectId) => void submit({ type: 'effect.end', effectId })}
             />

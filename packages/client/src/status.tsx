@@ -131,7 +131,7 @@ export function ConcentrationBar({ items, onDrop }: { items: { who: string; entr
         <div key={e.key} className="map-conc-row" title={`${e.label}. ${e.detail}`}>
           <img src={statusIconUrl('concentration')} width={26} height={26} alt="" />
           <span>
-            {items.length > 1 && <b>{who}: </b>}
+            <b>{who}: </b>
             {e.label.replace(/^Concentrating on /, '')}
             {e.left && <small> · {e.left}</small>}
           </span>
