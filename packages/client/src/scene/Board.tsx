@@ -2573,7 +2573,8 @@ export function Board(props: BoardProps) {
    * The figure under the pointer. In the 3D view the browser sometimes
    * reports the floor over a figure (it sorts the board's planes its own
    * way), so then the figures' pictures as drawn are looked at too: the
-   * nearest to the viewer (lowest on the screen) whose face is under it.
+   * nearest to the viewer (lowest on the screen) whose face is under it;
+   * failing that, the token whose base on the board is under it.
    */
   const tokenAt = (target: EventTarget | null, e?: { clientX: number; clientY: number }) => {
     const hit = tokenUnder(target);
@@ -2586,7 +2587,14 @@ export function Board(props: BoardProps) {
       const id = f.closest('[data-token]')?.getAttribute('data-token');
       if (id && dx * dx + dy * dy <= 1 && (!best || r.bottom > best.y)) best = { id, y: r.bottom };
     }
-    return best?.id ?? null;
+    if (best) return best.id;
+    /* Then the bases on the board under the cards: the point of the board under the pointer, within a token's round. */
+    const q = at(e);
+    const base = shown
+      .map((cr) => ({ id: cr.id, d: Math.hypot(q.x * PX - c(cr.pos.x), q.y * PX - c(cr.pos.y)) - radius(cr) }))
+      .filter((x) => x.d <= 0)
+      .sort((a, b) => a.d - b.d)[0];
+    return base?.id ?? null;
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
