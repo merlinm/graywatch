@@ -223,6 +223,8 @@ export interface BoardProps {
  * up off it on cards that face the viewer.
  */
 const rad = (deg: number) => (deg * Math.PI) / 180;
+/** How fast holding Q or E turns the map. */
+const TURN_DEG_PER_S = 90;
 /** The camera: the board turned by `yaw` about its middle (clockwise), tilted back by `tilt`, then zoomed and moved; the board is w × h px. */
 interface View {
   tilt: number;
@@ -2015,6 +2017,65 @@ export function Board(props: BoardProps) {
   }, [on3d, goalTilt, goalYaw, map.width, map.height]);
   const tilted = cam.on;
   /*
+   * Holding Q or E turns the map smoothly (in the 3D view), left or right,
+   * about the middle of the screen; letting go keeps it where it stopped.
+   */
+  const turnRef = useRef(props.onTurn);
+  turnRef.current = props.onTurn;
+  useEffect(() => {
+    if (!tilted || !props.onTurn) return;
+    const held = { q: false, e: false };
+    let frame = 0;
+    let last = 0;
+    const spin = (now: number) => {
+      const dir = (held.e ? 1 : 0) - (held.q ? 1 : 0);
+      if (!dir) {
+        frame = 0;
+        turnRef.current?.(live.current.cam.yaw);
+        return;
+      }
+      const dt = Math.min(50, now - (last || now));
+      last = now;
+      const v = viewport.current;
+      const c = live.current.cam;
+      const next = { ...c, yaw: c.yaw + dir * TURN_DEG_PER_S * (dt / 1000) };
+      if (v) {
+        const mid = { x: v.clientWidth / 2, y: v.clientHeight / 2 };
+        const anchor = onFloor(mid, 0, viewOf(c));
+        const p = onScreen(anchor, 0, viewOf(next));
+        const o = live.current.offset;
+        live.current.offset = { x: o.x + mid.x - p.x, y: o.y + mid.y - p.y };
+        setOffset(live.current.offset);
+      }
+      live.current.cam = next;
+      setCam(next);
+      frame = requestAnimationFrame(spin);
+    };
+    const key = (down: boolean) => (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if ((k !== 'q' && k !== 'e') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      held[k] = down;
+      if (down && !frame) {
+        last = 0;
+        frame = requestAnimationFrame(spin);
+      }
+    };
+    const onDown = key(true);
+    const onUp = key(false);
+    /* A key let go elsewhere (the window losing focus) stops the turn too. */
+    const onBlur = () => ((held.q = false), (held.e = false));
+    addEventListener('keydown', onDown);
+    addEventListener('keyup', onUp);
+    addEventListener('blur', onBlur);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener('keydown', onDown);
+      removeEventListener('keyup', onUp);
+      removeEventListener('blur', onBlur);
+    };
+  }, [tilted, !!props.onTurn]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  /*
    * Walls and levels standing up, in the 3D view. Never-seen ground stays
    * flat under the fog. They rise and settle with the figures.
    */
@@ -3482,7 +3543,11 @@ export function Board(props: BoardProps) {
         </button>
         {tilted && props.onTurn && (
           <>
-            <button aria-label="Turn the map left" title="Turn the map left" onClick={() => props.onTurn!(goalYaw - 45)}>
+            <button
+              aria-label="Turn the map left"
+              title="Turn the map left (hold Q to turn smoothly)"
+              onClick={() => props.onTurn!(Math.ceil(goalYaw / 45) * 45 - 45)}
+            >
               ⟲
             </button>
             {/* Where north is: click to turn north up again. */}
@@ -3494,7 +3559,11 @@ export function Board(props: BoardProps) {
                 </text>
               </svg>
             </button>
-            <button aria-label="Turn the map right" title="Turn the map right" onClick={() => props.onTurn!(goalYaw + 45)}>
+            <button
+              aria-label="Turn the map right"
+              title="Turn the map right (hold E to turn smoothly)"
+              onClick={() => props.onTurn!(Math.floor(goalYaw / 45) * 45 + 45)}
+            >
               ⟳
             </button>
           </>

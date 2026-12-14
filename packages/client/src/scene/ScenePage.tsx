@@ -193,6 +193,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [placeHidden, setPlaceHidden] = useState(false);
   /* How this viewer shows the map: picture, terrain or both. */
   const [mapView, setMapView] = useState<MapViewPrefs>(() => loadMapView());
+  const on3dRef = useRef(mapView.on3d);
+  on3dRef.current = mapView.on3d;
   const changeMapView = (p: MapViewPrefs) => {
     setMapView(p);
     saveMapView(p);
@@ -476,6 +478,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         keys.current.remove?.();
         return;
       }
+      /* In the 3D view, Q and E turn the map (the board does it), so E picks no tool there. */
+      if (on3dRef.current && (e.key === 'q' || e.key === 'e' || e.key === 'Q' || e.key === 'E')) return;
       const t = TOOLS.find((x) => x.key === e.key.toLowerCase() && (!x.gmOnly || gmRef.current));
       if (t && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(t.tool);
     };
