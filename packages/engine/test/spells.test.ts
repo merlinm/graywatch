@@ -1176,6 +1176,23 @@ describe('Stinking Cloud', () => {
     expect(ev(walk, 'save.rolled')).toBeUndefined();
     replays(t);
   });
+
+  it('the gas stops at walls: those beyond one breathe clean air', () => {
+    const t = new Table({
+      rows: ['######################', '#....................#', '######################', '#....................#', '######################'],
+    });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 11, 1);
+    t.monster(mob('goblin', 'g2'), 9, 3); /* 10 ft from the point, but through the wall */
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'stinking-cloud', point: sq(9, 1) }, [], wiz);
+    const next = t.do({ type: 'turn.end', creatureId: 'wiz' }, [2], wiz);
+    expect(ev(next, 'save.rolled')).toMatchObject({ targetId: 'g', success: false });
+    const beyond = t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(ev(beyond, 'save.rolled')).toBeUndefined();
+    expect(t.c('g2').turn.actionUsed).toBe(false);
+    replays(t);
+  });
 });
 
 describe('Sleet Storm and ice', () => {

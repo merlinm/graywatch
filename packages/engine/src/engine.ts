@@ -3,6 +3,8 @@ import { SRD_CONTENT } from './character';
 import {
   checkPath,
   feetInside,
+  footCells,
+  groundCells,
   feetOnIce,
   SLIP_DC,
   coveredCells,
@@ -1228,7 +1230,12 @@ function inZone(c: Ctx, z: SpellZone, who: Creature, pos: Cell = who.pos): boole
   const o = zoneCentre(c, z);
   /* A cloud holds only those wholly inside it; the rest catch those they touch. */
   const edge = z.kind === 'cloud' ? -who.sizeFt / 2 : who.sizeFt / 2;
-  return !!o && Math.hypot(pos.x - o.x, pos.y - o.y) <= z.radiusFt + edge;
+  if (!o || Math.hypot(pos.x - o.x, pos.y - o.y) > z.radiusFt + edge) return false;
+  if (z.kind !== 'cloud') return true;
+  /* Gas spreads round corners but not through walls: it holds only those standing on ground it reached. */
+  const map = board(c).map;
+  const ground = groundCells(map, o, z.radiusFt);
+  return footCells(pos, who.sizeFt).every((p) => ground.has(p.y * map.width + p.x));
 }
 
 /** The mark a zone's once-a-turn rule counts by: the turn in combat; outside it, the clock (time has to pass). */

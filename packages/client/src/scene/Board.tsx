@@ -597,7 +597,7 @@ function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
 
 /**
  * Draws its children only on the ground a zone spread over (`groundCells`):
- * ice and overgrowth stop at walls and closed doors, as they do in play.
+ * ice, overgrowth and gas stop at walls and closed doors, as they do in play.
  */
 function GroundClip({ map, at, radiusFt, children }: { map: GridMap; at: Cell; radiusFt: number; children: React.ReactNode }) {
   const id = useId().replace(/:/g, '');
@@ -2631,7 +2631,12 @@ export function Board(props: BoardProps) {
           {(props.board.zones ?? []).map((z) => {
             const at = z.at ?? props.board.creatures[z.casterId]?.pos;
             if (!at) return null;
-            if (z.kind === 'cloud') return <CloudMark key={z.id} zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />;
+            if (z.kind === 'cloud')
+              return (
+                <GroundClip key={z.id} map={props.board.map} at={at} radiusFt={z.radiusFt}>
+                  <CloudMark zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />
+                </GroundClip>
+              );
             if (z.kind === 'growth')
               return (
                 <GrowthMark

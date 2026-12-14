@@ -640,7 +640,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (castSpell && castSpell.target.kind === 'point') {
       const z = castSpell.steps.find((st) => st.op === 'zone');
-      return { path: null, area: z?.op === 'zone' ? (z.zone === 'growth' ? groundCells : zoneCells)(board.map, at, z.radiusFt) : null, warn: null };
+      return {
+        path: null,
+        area: z?.op === 'zone' ? (z.zone === 'growth' || z.zone === 'cloud' ? groundCells : zoneCells)(board.map, at, z.radiusFt) : null,
+        warn: null,
+      };
     }
     if (castSpell && isArea(castSpell.target)) {
       try {
