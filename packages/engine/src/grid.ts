@@ -422,6 +422,12 @@ export function distanceFt(a: Body, b: Body): number {
 
 export const isAlive = (c: Creature) => !c.death.dead && !(c.kind === 'monster' && c.hp === 0);
 export const isIncapacitated = (c: Creature) => c.conditions.some((k) => INCAPACITATING.includes(k));
+
+/** Who has charmed this creature: the caster of a charming spell, or the source the GM named. It cannot attack them. */
+export function charmedBy(c: Creature): string[] {
+  if (!c.conditions.includes('charmed')) return [];
+  return c.effects.flatMap((fx) => (!fx.conditions.includes('charmed') ? [] : fx.gm ? (fx.gm.by ? [fx.gm.by.id] : []) : [fx.caster.id]));
+}
 export const isHostile = (a: Creature, b: Creature) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
 
 /** Walking speed after conditions. */
@@ -621,7 +627,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
   const ignore = new Set(opts.ignore ?? []);
   const threats = opts.provoke
     ? Object.values(board.creatures)
-        .filter((o) => o.id !== c.id && !ignore.has(o.id) && canReact(o) && isHostile(c, o) && meleeReach(o) !== null)
+        .filter((o) => o.id !== c.id && !ignore.has(o.id) && canReact(o) && isHostile(c, o) && meleeReach(o) !== null && !charmedBy(o).includes(c.id))
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     : [];
   /* In reach, and not across a ledge (no melee between levels but from a ramp). */

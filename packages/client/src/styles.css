@@ -8465,3 +8465,9 @@ button.lore-leaf.picture:hover:not(:disabled) {
     min-height: 50vh;
   }
 }
+
+/* A roll mode the creature's conditions call for: outlined, the choice left to the player. */
+.seg button.hint {
+  box-shadow: inset 0 0 0 2px #d08a00;
+  border-radius: 4px;
+}

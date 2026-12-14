@@ -325,8 +325,11 @@ export interface CreatureEffect {
   endsAt: number | null;
   /** In combat it runs out as this creature's turn starts (the caster's: "until the start of your next turn"). */
   tickOn: string | null;
-  /** Put on by the GM (`effect.add`), not cast: its caster is the holder, and it says what it does in `note`. */
-  gm?: { note: string; bad: boolean };
+  /**
+   * Put on by the GM (`effect.add`), not cast: its caster is the holder, and it says what it does in `note`.
+   * `by`: the creature it comes from, if the GM named one (a charmed creature cannot attack its charmer).
+   */
+  gm?: { note: string; bad: boolean; by?: CreatureRef };
 }
 
 /** What lasting effects do to a creature, beyond conditions. */
@@ -904,7 +907,17 @@ export type SceneIntent =
    * conditions and may run out after `seconds` (null: until ended), with a
    * note on what it does. `bad` colours it as a hindrance.
    */
-  | { type: 'effect.add'; creatureId: string; name?: string; conditions: Condition[]; seconds?: number | null; note?: string; bad?: boolean }
+  | {
+      type: 'effect.add';
+      creatureId: string;
+      name?: string;
+      conditions: Condition[];
+      seconds?: number | null;
+      note?: string;
+      bad?: boolean;
+      /** The creature in this scene it comes from (who charmed it). */
+      by?: string;
+    }
   /** A condition taken off by hand (standing up from prone without the cost, a ruling): the GM, or whoever controls the creature. */
   | { type: 'condition.remove'; creatureId: string; condition: Condition }
   | { type: 'time.advance'; seconds: number }
@@ -1184,7 +1197,8 @@ export type RuleErrorCode =
   | 'unknown_spell'
   | 'no_slot'
   | 'no_ki'
-  | 'save_pending';
+  | 'save_pending'
+  | 'charmed';
 
 export class RuleError extends Error {
   constructor(

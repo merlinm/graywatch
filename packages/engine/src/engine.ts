@@ -10,6 +10,7 @@ import {
   heightGrid,
   isAlive,
   isHostile,
+  charmedBy,
   isIncapacitated,
   movementBudget,
   occupantsAt,
@@ -1278,6 +1279,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
       if (t.kind === 'creatures' && t.types && !t.types.includes(x.creatureType)) fail('invalid', `${sp.name} only affects ${t.types.join(' or ')}s`);
       if (t.kind === 'creatures' && t.unarmored && x.armored) fail('invalid', `${x.name} is wearing armor`);
       if (isHostileSpell(sp) && x.id === who.id) fail('invalid', `${who.name} cannot target themselves with ${sp.name}`);
+      if (isHostileSpell(sp) && charmedBy(who).includes(x.id)) fail('charmed', `${who.name} is charmed by ${x.name} and cannot target them with ${sp.name}`);
       checkSpellTarget(b, sp, who, x);
     }
     if (t.kind === 'creatures' && t.withinFtOfEachOther) {
@@ -2429,8 +2431,9 @@ const HANDLERS: Handlers = {
     if (seconds !== null && (!Number.isInteger(seconds) || seconds < 1 || seconds > 365 * 86400)) fail('invalid', 'seconds is a whole number from 1, or none');
     if (!name && !conditions.length) fail('invalid', 'give it a name or a condition');
     if (conditions.includes('prone') && !fighting(c, who.id)) fail('invalid', 'prone is for combat only');
+    const by = i.by == null ? null : typeof i.by === 'string' && i.by !== who.id ? view(c, i.by) : fail('invalid', 'by is another creature in this scene');
     /* A condition alone, with nothing else said about it: the plain condition. */
-    if (!name && !note && seconds === null && conditions.length === 1) {
+    if (!name && !note && seconds === null && !by && conditions.length === 1) {
       if (who.conditions.includes(conditions[0]!)) fail('invalid', `${who.name} is already ${conditions[0]}`);
       if (who.conditionImmune.includes(conditions[0]!)) fail('invalid', `${who.name} cannot be ${conditions[0]}`);
       addCondition(c, who, conditions[0]!, null);
@@ -2448,7 +2451,7 @@ const HANDLERS: Handlers = {
       endsOnDamage: false,
       endsAt: seconds === null ? null : c.w.scene.clock + seconds,
       tickOn: seconds === null ? null : who.id,
-      gm: { note, bad: typeof i.bad === 'boolean' ? i.bad : conditions.length > 0 },
+      gm: { note, bad: typeof i.bad === 'boolean' ? i.bad : conditions.length > 0, ...(by ? { by: refOf(c, by.id) } : {}) },
     };
     gainEffect(c, who.id, fx);
   },

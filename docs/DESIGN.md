@@ -374,6 +374,8 @@ and a list of steps built from a few primitives:
 | Spells | Fire Bolt, Sacred Flame, Magic Missile, Cure Wounds, Bless, Burning Hands, Sleep, Hold Person, Fireball; slots, upcasting, cantrip scaling; concentration; durations; repeat saves; areas with walls |
 | Checks | ability checks, saves and skills; tool checks (`kind: 'tool'`, key `<tool>/<ability>`): the GM names the ability, proficiency adds the bonus (doubled with expertise). `toolUse` gives each tool its usual ability and a line on what it is for, shown on the sheet and in the builder |
 | Opportunity attacks | provoked when leaving a hostile's reach (not when disengaged, not by surprised or incapacitated creatures, not with the reaction already used); resolved through the reaction window |
+| Charmed | a charmed creature cannot attack its charmer, aim a harmful spell at it, or take an opportunity attack against it. The charmer is a charming spell's caster, or the creature the GM names in `effect.add` (`by`, kept as the effect's `gm.by`); a charm with no charmer named stops nothing |
+| Hinted, not forced | the player picks the roll mode for checks and saves; the sheet outlines **dis** and says why when a condition calls for it (poisoned or frightened: ability checks; restrained: Dex saves) |
 
 ## Character creation
 

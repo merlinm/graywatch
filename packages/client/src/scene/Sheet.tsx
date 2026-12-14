@@ -94,6 +94,12 @@ export function Sheet({
   /* Post a spell's description to the log: for whoever controls the creature, or the GM. */
   const share = (s: { id: string }) => (canAct || gm ? () => void submit({ type: 'spell.share', creatureId: c.id, spellId: s.id }) : undefined);
   const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
+  /* Conditions that call for disadvantage on some rolls here: the player still picks, the button is outlined and says why. */
+  const disWhy = [
+    c.conditions.includes('poisoned') && 'Poisoned: disadvantage on ability checks (skills and tools too), not on saves.',
+    c.conditions.includes('frightened') && 'Frightened: disadvantage on ability checks while the source of its fear is in sight.',
+    c.conditions.includes('restrained') && 'Restrained: disadvantage on Dexterity saves.',
+  ].filter((x): x is string => !!x);
   const roll = (kind: 'ability' | 'save' | 'skill' | 'tool', key: string) => {
     if (!canAct) return;
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
@@ -367,7 +373,12 @@ export function Sheet({
           {canAct && (
             <span className="seg" role="group" aria-label="Roll with">
               {(['disadvantage', 'normal', 'advantage'] as const).map((m) => (
-                <button key={m} className={rollMode === m ? 'on' : ''} onClick={() => setRollMode(m)}>
+                <button
+                  key={m}
+                  className={`${rollMode === m ? 'on' : ''} ${m === 'disadvantage' && disWhy.length ? 'hint' : ''}`}
+                  title={m === 'disadvantage' && disWhy.length ? `Choose this for:\n${disWhy.join('\n')}` : undefined}
+                  onClick={() => setRollMode(m)}
+                >
                   {m === 'normal' ? 'normal' : m === 'advantage' ? 'adv' : 'dis'}
                 </button>
               ))}

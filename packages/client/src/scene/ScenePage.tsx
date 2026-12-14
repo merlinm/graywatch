@@ -1840,6 +1840,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               creatureId={effectFor}
               has={board.creatures[effectFor]!.conditions}
               fighting={!!combat && board.creatures[effectFor]!.inCombat}
+              others={Object.values(board.creatures)
+                .filter((x) => x.id !== effectFor)
+                .map((x) => ({ id: x.id, name: x.name }))
+                .sort((a, b) => a.name.localeCompare(b.name))}
               submit={submit}
               onClose={() => setEffectFor(null)}
             />

@@ -25,6 +25,7 @@ export function EffectModal({
   creatureId,
   has,
   fighting,
+  others,
   submit,
   onClose,
 }: {
@@ -35,6 +36,8 @@ export function EffectModal({
   has: Condition[];
   /** In the running fight: prone is for combat only. */
   fighting: boolean;
+  /** The other creatures on the map: one may be named as the charmer. */
+  others: { id: string; name: string }[];
   /** Sends it; false if refused (the page shows why). */
   submit(intent: SceneIntent): Promise<boolean>;
   onClose(): void;
@@ -43,6 +46,7 @@ export function EffectModal({
   const [title, setTitle] = useState('');
   const [seconds, setSeconds] = useState<number | null>(null);
   const [note, setNote] = useState('');
+  const [by, setBy] = useState('');
   const [bad, setBad] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +56,8 @@ export function EffectModal({
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const plain = !title.trim() && !note.trim() && seconds === null && picked.length === 1;
+  const charmer = picked.includes('charmed') ? by : '';
+  const plain = !title.trim() && !note.trim() && seconds === null && !charmer && picked.length === 1;
   const valid = picked.length > 0 || title.trim().length > 0;
   const apply = async () => {
     if (!valid || busy) return;
@@ -67,6 +72,7 @@ export function EffectModal({
         ...(seconds !== null ? { seconds } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(bad !== null ? { bad } : {}),
+        ...(charmer ? { by: charmer } : {}),
       });
       if (ok) onClose();
       else setError('Not added: the reason shows at the top of the map.');
@@ -110,6 +116,19 @@ export function EffectModal({
             </label>
           ))}
         </fieldset>
+        {picked.includes('charmed') && (
+          <label className="effect-field" title="A charmed creature cannot attack its charmer or aim harmful magic at it">
+            <span>Charmed by</span>
+            <select value={by} onChange={(e) => setBy(e.target.value)}>
+              <option value="">No one on this map</option>
+              {others.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="effect-field">
           <span>Name</span>
           <input

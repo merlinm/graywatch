@@ -1,5 +1,5 @@
 import { d20Chance, resolveMode, type RollMode } from './dice';
-import { distanceFt, highGround, isAlive, isHostile, isIncapacitated, meleeAcross, withinFt } from './grid';
+import { charmedBy, distanceFt, highGround, isAlive, isHostile, isIncapacitated, meleeAcross, withinFt } from './grid';
 import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord, type SaveThreat } from './types';
 
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
@@ -54,6 +54,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (a.id === t.id) throw new RuleError('invalid', 'cannot attack yourself');
   if (!isAlive(t)) throw new RuleError('target_dead', `${t.name} is dead`);
   if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
+  if (charmedBy(a).includes(t.id)) throw new RuleError('charmed', `${a.name} is charmed by ${t.name} and cannot attack them`);
   /* A spell attack is built by the caller; weapon and natural attacks come from the creature. */
   const attack = typeof attackId === 'string' ? a.attacks.find((x) => x.id === attackId) : attackId;
   if (!attack) throw new RuleError('unknown_attack', `${a.name} has no attack "${String(attackId)}"`);
