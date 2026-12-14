@@ -90,7 +90,7 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: bo
   { tool: 'ping', label: 'Ping', key: 'p', icon: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z' },
   { tool: 'ruler', label: 'Ruler', key: 'r', icon: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2' },
   { tool: 'pan', label: 'Drag the map', key: 'h', icon: 'M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3' },
-  { tool: 'shape', label: 'Draw shapes', key: 's', icon: 'M3 3h10v10H3zM13 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z' },
+  { tool: 'shape', label: 'Draw shapes', key: 'b', icon: 'M3 3h10v10H3zM13 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z' },
   { tool: 'height', label: 'Paint heights', key: 'e', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
 ];
 const LEVELS: { level: Height; label: string; note: string }[] = [
@@ -455,7 +455,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!selected || !board.creatures[selected]) setSelected(gm ? (activeId ?? null) : (own[0]?.id ?? null));
   }, [board]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Keys: Escape cancels; letters pick tools (not while typing). */
+  /* Keys: Escape cancels; letters pick tools (not while typing); W A S D pan the map (the board does it). */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;

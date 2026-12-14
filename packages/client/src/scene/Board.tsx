@@ -223,8 +223,10 @@ export interface BoardProps {
  * up off it on cards that face the viewer.
  */
 const rad = (deg: number) => (deg * Math.PI) / 180;
-/** How fast holding Q or E turns the map. */
+/** How fast holding Q or E turns the map, and W A S D pans it (Shift for the fast pan). */
 const TURN_DEG_PER_S = 90;
+const PAN_PX_PER_S = 600;
+const PAN_FAST_PX_PER_S = 1500;
 /** The camera: the board turned by `yaw` about its middle (clockwise), tilted back by `tilt`, then zoomed and moved; the board is w × h px. */
 interface View {
   tilt: number;
@@ -2027,64 +2029,96 @@ export function Board(props: BoardProps) {
   }, [on3d, goalTilt, goalYaw, map.width, map.height]);
   const tilted = cam.on;
   /*
-   * Holding Q or E turns the map smoothly (in the 3D view), left or right,
-   * about the middle of the screen; letting go keeps it where it stopped.
+   * Held keys move the camera smoothly: W A S D (or the arrow keys) pan the
+   * map, Shift pans faster; in the 3D view Q and E turn it about the middle
+   * of the screen, and letting go keeps it where it stopped.
    */
   const turnRef = useRef(props.onTurn);
   turnRef.current = props.onTurn;
+  const canTurn = tilted && !!props.onTurn;
   useEffect(() => {
-    if (!tilted || !props.onTurn) return;
-    const held = { q: false, e: false };
+    const held = { q: false, e: false, up: false, down: false, left: false, right: false, fast: false };
+    const PAN: Record<string, 'up' | 'down' | 'left' | 'right'> = {
+      w: 'up',
+      arrowup: 'up',
+      s: 'down',
+      arrowdown: 'down',
+      a: 'left',
+      arrowleft: 'left',
+      d: 'right',
+      arrowright: 'right',
+    };
     let frame = 0;
     let last = 0;
-    const spin = (now: number) => {
-      const dir = (held.e ? 1 : 0) - (held.q ? 1 : 0);
-      if (!dir) {
+    let turned = false;
+    const step = (now: number) => {
+      const dir = canTurn ? (held.e ? 1 : 0) - (held.q ? 1 : 0) : 0;
+      const px = (held.left ? 1 : 0) - (held.right ? 1 : 0);
+      const py = (held.up ? 1 : 0) - (held.down ? 1 : 0);
+      if (!dir && !px && !py) {
         frame = 0;
-        turnRef.current?.(live.current.cam.yaw);
+        if (turned) turnRef.current?.(live.current.cam.yaw);
+        turned = false;
         return;
       }
-      const dt = Math.min(50, now - (last || now));
+      const dt = Math.min(50, Math.max(0, now - (last || now)));
       last = now;
-      const v = viewport.current;
-      const c = live.current.cam;
-      const next = { ...c, yaw: c.yaw + dir * TURN_DEG_PER_S * (dt / 1000) };
-      if (v) {
-        const mid = { x: v.clientWidth / 2, y: v.clientHeight / 2 };
-        const anchor = onFloor(mid, 0, viewOf(c));
-        const p = onScreen(anchor, 0, viewOf(next));
+      if (px || py) {
+        const speed = (held.fast ? PAN_FAST_PX_PER_S : PAN_PX_PER_S) * (dt / 1000);
         const o = live.current.offset;
-        live.current.offset = { x: o.x + mid.x - p.x, y: o.y + mid.y - p.y };
+        live.current.offset = { x: o.x + px * speed, y: o.y + py * speed };
         setOffset(live.current.offset);
       }
-      live.current.cam = next;
-      setCam(next);
-      frame = requestAnimationFrame(spin);
+      if (dir) {
+        const v = viewport.current;
+        const c = live.current.cam;
+        const next = { ...c, yaw: c.yaw + dir * TURN_DEG_PER_S * (dt / 1000) };
+        if (v) {
+          const mid = { x: v.clientWidth / 2, y: v.clientHeight / 2 };
+          const anchor = onFloor(mid, 0, viewOf(c));
+          const p = onScreen(anchor, 0, viewOf(next));
+          const o = live.current.offset;
+          live.current.offset = { x: o.x + mid.x - p.x, y: o.y + mid.y - p.y };
+          setOffset(live.current.offset);
+        }
+        live.current.cam = next;
+        setCam(next);
+        turned = true;
+      }
+      frame = requestAnimationFrame(step);
     };
     const key = (down: boolean) => (e: KeyboardEvent) => {
+      if (e.key === 'Shift') held.fast = down;
       const k = e.key.toLowerCase();
-      if ((k !== 'q' && k !== 'e') || e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
-      held[k] = down;
+      const pan = PAN[k];
+      const turn = canTurn && (k === 'q' || k === 'e');
+      if ((!pan && !turn) || ((e.ctrlKey || e.metaKey || e.altKey) && down)) return;
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (pan) held[pan] = down;
+      else held[k as 'q' | 'e'] = down;
+      held.fast = e.shiftKey;
       if (down && !frame) {
         last = 0;
-        frame = requestAnimationFrame(spin);
+        frame = requestAnimationFrame(step);
       }
     };
     const onDown = key(true);
     const onUp = key(false);
-    /* A key let go elsewhere (the window losing focus) stops the turn too. */
-    const onBlur = () => ((held.q = false), (held.e = false));
+    /* A key let go elsewhere (the window losing focus) stops the camera too. */
+    const onBlur = () => {
+      for (const k of Object.keys(held) as (keyof typeof held)[]) held[k] = false;
+    };
     addEventListener('keydown', onDown);
     addEventListener('keyup', onUp);
     addEventListener('blur', onBlur);
     return () => {
       cancelAnimationFrame(frame);
+      if (turned) turnRef.current?.(live.current.cam.yaw);
       removeEventListener('keydown', onDown);
       removeEventListener('keyup', onUp);
       removeEventListener('blur', onBlur);
     };
-  }, [tilted, !!props.onTurn]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  }, [canTurn]); /* eslint-disable-line react-hooks/exhaustive-deps */
   /*
    * Walls and levels standing up, in the 3D view. Never-seen ground stays
    * flat under the fog. They rise and settle with the figures.
