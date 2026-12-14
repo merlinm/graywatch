@@ -2079,7 +2079,9 @@
     "rangeFt": 150,
     "concentration": true,
     "durationRounds": 10,
-    "summary": "A 40-ft cylinder of sleet: heavily obscured, difficult terrain; Dexterity save or fall prone; concentration checks to keep spells.",
+    "target": { "kind": "point" },
+    "steps": [{ "op": "zone", "zone": "growth", "radiusFt": 40, "reachFt": 0, "ability": "dex", "half": false, "damage": [], "costFt": 1, "slipFt": 5 }],
+    "summary": "Sleet glazes the ground 40 ft around a point with ice: difficult terrain, and a Dexterity save for every 5 ft moved across it, or fall prone. Lasts while you concentrate.",
     "classes": ["druid", "sorcerer", "wizard"]
   },
   {

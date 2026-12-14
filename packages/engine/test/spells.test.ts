@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(78);
+    expect(SPELLS).toHaveLength(79);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1151,6 +1151,38 @@ describe('Stinking Cloud', () => {
     /* Walking through costs no save. */
     const walk = t.do({ type: 'move', creatureId: 'g2', path: [sq(12, 2)] });
     expect(ev(walk, 'save.rolled')).toBeUndefined();
+    replays(t);
+  });
+});
+
+describe('Sleet Storm and ice', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:sleet-storm'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
+  const HALL = ['######################', '#....................#', '#....................#', '#....................#', '######################'];
+
+  it('ice where it falls: difficult, and a Dexterity save for every 5 ft crossed, or prone', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 20, 1);
+    t.start([15, 5]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'sleet-storm', point: sq(12, 2) }, [], wiz);
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'growth', radiusFt: 40, costFt: 1, slipFt: 5, save: { ability: 'dex' } }]);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* 15 ft in (2 ft of it on its very edge): 30 ft of movement; three saves, the second failing (d20 2 + 2). */
+    const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(17, 1)] }, [15, 2]);
+    expect(ev(walk, 'moved')).toMatchObject({ costFt: 30 });
+    expect(t.types(walk).filter((x) => x === 'save.rolled')).toHaveLength(2);
+    expect(t.c('g').conditions).toContain('prone');
+    replays(t);
+  });
+
+  it('ice painted on the map: difficult, and a DC 10 save every 5 ft', () => {
+    const t = new Table({ rows: ['########', '#.====.#', '#......#', '########'] });
+    t.monster(mob('goblin', 'g'), 1, 1);
+    t.start([5]);
+    /* 13 ft of it crossed: two saves, the second failing (d20 7 + 2). */
+    const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(4, 1)] }, [10, 7]);
+    expect(t.types(walk).filter((x) => x === 'save.rolled')).toHaveLength(2);
+    expect(t.c('g').conditions).toContain('prone');
     replays(t);
   });
 });

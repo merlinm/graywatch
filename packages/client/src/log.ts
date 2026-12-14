@@ -97,9 +97,11 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return p.zone.kind === 'storm'
         ? `A storm cloud gathers (${p.zone.name})`
         : p.zone.kind === 'growth'
-          ? p.zone.everyFt
-            ? `Thorns spring up hidden in the ground (${p.zone.name}): each 5 ft costs 10, and cuts`
-            : `Plants grow thick and tangled (${p.zone.name}): each 5 ft costs 20`
+          ? p.zone.slipFt
+            ? `Sleet glazes the ground with ice (${p.zone.name}): each 5 ft costs 10, and may bring a fall`
+            : p.zone.everyFt
+              ? `Thorns spring up hidden in the ground (${p.zone.name}): each 5 ft costs 10, and cuts`
+              : `Plants grow thick and tangled (${p.zone.name}): each 5 ft costs 20`
           : null;
     case 'zone.removed':
       return p.reason === 'the GM cleared it' ? 'GM: the overgrown ground is cleared' : null;

@@ -390,7 +390,8 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       }
       case 'zone.added':
         if (p.zone.kind === 'storm' && p.zone.at) skyBolt(p.zone.at, p.zone.radiusFt);
-        if (p.zone.kind === 'growth' && p.zone.at)
+        if (p.zone.kind === 'growth' && p.zone.slipFt) out.push({ id: next++, kind: 'billow', zoneId: p.zone.id, delay: 0, duration: BILLOW_MS });
+        else if (p.zone.kind === 'growth' && p.zone.at)
           out.push({
             id: next++,
             kind: 'sprout',

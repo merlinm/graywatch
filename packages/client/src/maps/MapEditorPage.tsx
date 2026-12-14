@@ -72,6 +72,7 @@ const CODES: { code: string; label: string }[] = [
   { code: '~', label: 'Water' },
   { code: 'o', label: 'Obstacle' },
   { code: '^', label: 'Hazard' },
+  { code: '=', label: 'Ice' },
 ];
 const LEVELS: { level: Height; label: string }[] = [
   { level: 'high', label: 'High' },

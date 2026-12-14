@@ -3,6 +3,8 @@ import { SRD_CONTENT } from './character';
 import {
   checkPath,
   feetInside,
+  feetOnIce,
+  SLIP_DC,
   coveredCells,
   doorOpen,
   doorsOf,
@@ -1110,6 +1112,7 @@ function zoneStrike(c: Ctx, z: SpellZone, point: Cell) {
  * catches it, and thorny ground it crossed (Spike Growth) cuts it.
  */
 function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
+  slips(c, id, from, path);
   for (const z of [...(c.w.scene.zones ?? [])]) {
     if (z.kind === 'growth') {
       thorns(c, z, id, from, path);
@@ -1122,6 +1125,26 @@ function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
     if (inZone(c, z, x, from)) continue;
     if (path.some((p) => inZone(c, z, x, p))) zoneTouch(c, z, id);
   }
+}
+
+/**
+ * Icy ground, painted on the map or laid by a spell (Sleet Storm): a
+ * Dexterity save for every 5 ft (or the spell's `slipFt`) the creature's
+ * centre crossed on it this move; a failure leaves it prone where it stopped.
+ */
+function slips(c: Ctx, id: string, from: Cell, path: Cell[]) {
+  const ice: { feet: number; every: number; dc: number; label: string; source: string | null }[] = [
+    { feet: feetOnIce(board(c).map, from, path), every: 5, dc: SLIP_DC, label: 'Ice', source: null },
+  ];
+  for (const z of c.w.scene.zones ?? [])
+    if (z.kind === 'growth' && z.slipFt && z.at)
+      ice.push({ feet: feetInside(from, path, z.at, z.radiusFt), every: z.slipFt, dc: z.save.dc, label: z.name, source: z.casterId });
+  for (const s of ice)
+    for (let k = Math.floor(s.feet / s.every + 1e-9); k > 0; k--) {
+      const x = creatureOf(c.w, id);
+      if (!x || !isAlive(x) || x.death.dead || x.hp === 0 || x.conditions.includes('prone')) return;
+      requestSave(c, x, 'dex', s.dc, s.label, s.source, { op: 'condition', condition: 'prone' });
+    }
 }
 
 /**
@@ -1585,6 +1608,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           struck: {},
           ...(st.costFt ? { costFt: st.costFt } : {}),
           ...(st.everyFt ? { everyFt: st.everyFt } : {}),
+          ...(st.slipFt ? { slipFt: st.slipFt } : {}),
         };
         scene(c, { type: 'zone.added', zone });
         /* Call Lightning: the first strike falls as it is cast. */

@@ -76,6 +76,7 @@ export const TERRAIN_COLORS: Record<string, string> = {
   '/': '#8a5a2b',
   o: '#5f8a74',
   '^': '#c4584a',
+  '=': '#cfe6f2',
 };
 /** A colour '#rrggbb' as its red, green and blue. */
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
@@ -606,6 +607,85 @@ function GrowthPatterns() {
  * from the point.
  */
 function GrowthMark({ zone, at, growing }: { zone: SpellZone; at: Cell; growing: boolean }) {
+  if (zone.slipFt) return <IceMark zone={zone} at={at} spreading={growing} />;
+  return <GrownMark zone={zone} at={at} growing={growing} />;
+}
+
+/**
+ * Ground glazed with ice (Sleet Storm): a pale sheet with a ragged rim,
+ * cracks across it, glints that come and go, and sleet slanting down over
+ * it. `spreading`: just cast, the glaze runs out from the point.
+ */
+function IceMark({ zone, at, spreading }: { zone: SpellZone; at: Cell; spreading: boolean }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const r = zone.radiusFt * PX;
+  const { edge, cracks, glints, sleet } = useMemo(() => {
+    const rand = seeded(seedOf(zone.id));
+    const n = 64;
+    const pts = Array.from({ length: n }, (_, k) => {
+      const a = (k / n) * Math.PI * 2;
+      const d = r * (0.95 + rand() * 0.06);
+      return [Math.cos(a) * d, Math.sin(a) * d] as [number, number];
+    });
+    const edge = `M${pts.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join(' L')}Z`;
+    /* Cracks: short jagged runs, each forking once. */
+    const cracks = Array.from({ length: Math.min(40, Math.round(r / 9)) }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * Math.sqrt(rand()) * 0.85;
+      let [cx, cy] = [Math.cos(a) * d, Math.sin(a) * d];
+      let dir = rand() * Math.PI * 2;
+      let path = `M${cx.toFixed(1)} ${cy.toFixed(1)}`;
+      let fork = '';
+      for (let k = 0; k < 4; k++) {
+        dir += (rand() - 0.5) * 1.2;
+        const len = 6 + rand() * 12;
+        cx += Math.cos(dir) * len;
+        cy += Math.sin(dir) * len;
+        path += ` L${cx.toFixed(1)} ${cy.toFixed(1)}`;
+        if (k === 1) fork = ` M${cx.toFixed(1)} ${cy.toFixed(1)} l${(Math.cos(dir + 1.1) * 9).toFixed(1)} ${(Math.sin(dir + 1.1) * 9).toFixed(1)}`;
+      }
+      return path + fork;
+    });
+    const glints = Array.from({ length: Math.min(36, Math.round(r / 10)) }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * Math.sqrt(rand()) * 0.9;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, lag: -Math.round(rand() * 4000), dur: Math.round(2600 + rand() * 2400) };
+    });
+    const sleet = Array.from({ length: Math.min(90, Math.round(r / 4)) }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * Math.sqrt(rand());
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, lag: -Math.round(rand() * 1400), dur: Math.round(900 + rand() * 600) };
+    });
+    return { edge, cracks, glints, sleet };
+  }, [zone.id, r]);
+  return (
+    <g className="zone zone-ice" pointerEvents="none" transform={`translate(${x} ${y})`}>
+      <title>{zone.name}</title>
+      <g className={spreading ? 'ice-spread' : undefined}>
+        <path d={edge} className="ice-sheet" />
+        <path d={cracks.join(' ')} className="ice-cracks" />
+        {glints.map((g, i) => (
+          <path
+            key={i}
+            d={`M${(g.x - 4).toFixed(1)} ${g.y.toFixed(1)} L${(g.x + 4).toFixed(1)} ${g.y.toFixed(1)} M${g.x.toFixed(1)} ${(g.y - 4).toFixed(1)} L${g.x.toFixed(1)} ${(g.y + 4).toFixed(1)}`}
+            className="ice-glint"
+            style={{ animationDelay: `${g.lag}ms`, animationDuration: `${g.dur}ms` }}
+          />
+        ))}
+        {sleet.map((s, i) => (
+          <path
+            key={i}
+            d={`M${s.x.toFixed(1)} ${s.y.toFixed(1)} l-4 9`}
+            className="ice-sleet"
+            style={{ animationDelay: `${s.lag}ms`, animationDuration: `${s.dur}ms` }}
+          />
+        ))}
+      </g>
+    </g>
+  );
+}
+
+function GrownMark({ zone, at, growing }: { zone: SpellZone; at: Cell; growing: boolean }) {
   const [x, y] = [cpx(at.x), cpx(at.y)];
   const r = zone.radiusFt * PX;
   const thorny = !!zone.everyFt;
@@ -2368,7 +2448,10 @@ export function Board(props: BoardProps) {
             const at = z.at ?? props.board.creatures[z.casterId]?.pos;
             if (!at) return null;
             if (z.kind === 'cloud') return <CloudMark key={z.id} zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />;
-            if (z.kind === 'growth') return <GrowthMark key={z.id} zone={z} at={at} growing={props.fx.some((f) => f.kind === 'sprout' && f.zoneId === z.id)} />;
+            if (z.kind === 'growth')
+              return (
+                <GrowthMark key={z.id} zone={z} at={at} growing={props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === z.id)} />
+              );
             return <ZoneMark key={z.id} zone={z} at={at} />;
           })}
           {/* The editor's wall, door or room as it is drawn: along the grid lines, corner to corner. */}

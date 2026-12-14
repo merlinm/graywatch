@@ -54,6 +54,7 @@ function rule(code: string): string {
   if (code === '/') return 'passable until the GM shuts it';
   const t = TERRAIN[code]!;
   if (!t.walkable) return t.blocksSight ? 'impassable, blocks sight' : 'impassable';
+  if (t.slippery) return 'passable, icy (double cost; a Dexterity save every 5 ft, or fall prone)';
   if (t.difficult) return 'passable, difficult (double cost)';
   if (t.name === 'hazard') return 'passable, hazard';
   return 'passable';

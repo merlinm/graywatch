@@ -846,6 +846,8 @@ export interface SpellZone {
   costFt?: number;
   /** Growth: `damage` is dealt, with no save, for every this many feet a creature moves inside (Spike Growth: 5). */
   everyFt?: number;
+  /** Growth that is ice (Sleet Storm): a save (`save`) for every this many feet a creature moves inside, or it falls prone. */
+  slipFt?: number;
 }
 
 /* ------------------------------------------------------------------ */

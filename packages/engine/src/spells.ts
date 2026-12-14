@@ -89,6 +89,8 @@ export type SpellStep =
       costFt?: number;
       /** Growth: `damage` for every this many feet moved inside (SpellZone.everyFt). */
       everyFt?: number;
+      /** Growth: a save for every this many feet moved inside, or fall prone (SpellZone.slipFt). */
+      slipFt?: number;
     };
 
 export type TargetSpec =

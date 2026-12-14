@@ -15,6 +15,8 @@ export interface TerrainInfo {
   walkable: boolean;
   difficult: boolean;
   blocksSight: boolean;
+  /** Ice: a Dexterity save for every 5 ft crossed on it, or fall prone (see SLIP_DC). */
+  slippery?: boolean;
 }
 
 /**
@@ -30,7 +32,11 @@ export const TERRAIN: Record<string, TerrainInfo> = {
   '/': { name: 'open door', walkable: true, difficult: false, blocksSight: false },
   o: { name: 'obstacle', walkable: false, difficult: false, blocksSight: false },
   '^': { name: 'hazard', walkable: true, difficult: false, blocksSight: false },
+  '=': { name: 'ice', walkable: true, difficult: true, blocksSight: false, slippery: true },
 };
+
+/** The Dexterity save a creature makes for each 5 ft it crosses on ice painted on the map. */
+export const SLIP_DC = 10;
 
 /* ------------------------------------------------------------ heights */
 
@@ -500,6 +506,19 @@ export function feetInside(from: Cell, path: Cell[], at: Cell, radiusFt: number)
     const pts = samples(a, b);
     const step = pts.length ? Math.hypot(b.x - a.x, b.y - a.y) / pts.length : 0;
     for (const p of pts) if ((p.x - at.x) ** 2 + (p.y - at.y) ** 2 <= radiusFt ** 2) feet += step;
+    a = b;
+  }
+  return feet;
+}
+
+/** How far, in feet, a move from `from` along `path` went with its centre on ice painted on the map. */
+export function feetOnIce(map: GridMap, from: Cell, path: Cell[]): number {
+  let feet = 0;
+  let a = from;
+  for (const b of path) {
+    const pts = samples(a, b);
+    const step = pts.length ? Math.hypot(b.x - a.x, b.y - a.y) / pts.length : 0;
+    for (const p of pts) if (terrainAt(map, p.x, p.y)?.slippery) feet += step;
     a = b;
   }
   return feet;
