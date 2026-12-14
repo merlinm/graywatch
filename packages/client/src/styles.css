@@ -973,7 +973,7 @@ div.row {
 }
 .dicetab {
   padding: 10px 12px;
-  overflow: auto;
+  overflow: hidden;
 }
 .dice {
   display: grid;
@@ -990,6 +990,7 @@ div.row {
   margin-top: 10px;
 }
 .dice-label {
+  flex: none;
   margin-top: 6px;
 }
 .check {
@@ -1001,6 +1002,14 @@ div.row {
 .dicetab .log {
   flex: none;
   padding: 0;
+}
+/* Recent rolls fill what the buttons leave, newest on top; no scrolling: the oldest fade off the foot. */
+.dicetab .recent-rolls {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
 .loading {
   padding: 20px;

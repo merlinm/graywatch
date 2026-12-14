@@ -181,7 +181,11 @@ function DiceTab({
     if (!dice.trim()) return;
     if (await submit({ type: 'roll', dice, ...(label.trim() ? { label: label.trim() } : {}), ...(gm && secret ? { secret: true } : {}) })) setExpr('');
   };
-  const rolls = log.filter((e) => e.type === 'dice.rolled' || e.type === 'roll.revealed').slice(-12);
+  /* Newest first: the list keeps to the room below the buttons, and older rolls slip off its foot. */
+  const rolls = log
+    .filter((e) => e.type === 'dice.rolled' || e.type === 'roll.revealed')
+    .slice(-30)
+    .reverse();
   return (
     <div className="dicetab">
       <div className="dice">
@@ -220,7 +224,7 @@ function DiceTab({
         </label>
       )}
       <h3>Recent rolls</h3>
-      <ul className="log">
+      <ul className="log recent-rolls">
         {rolls.map((e) => (
           <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
         ))}
