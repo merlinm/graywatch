@@ -2567,7 +2567,27 @@ export function Board(props: BoardProps) {
     }
     return { kind: 'rect' as const, x: Math.min(x0, x0 + dx), y: Math.min(y0, y0 + dy), w: Math.abs(dx), h: Math.abs(dy) };
   };
-  const tokenAt = (target: EventTarget | null) => ((target as Element | null)?.closest?.('[data-token]') as Element | null)?.getAttribute('data-token') ?? null;
+  const tokenUnder = (target: EventTarget | null) =>
+    ((target as Element | null)?.closest?.('[data-token]') as Element | null)?.getAttribute('data-token') ?? null;
+  /*
+   * The figure under the pointer. In the 3D view the browser sometimes
+   * reports the floor over a figure (it sorts the board's planes its own
+   * way), so then the figures' pictures as drawn are looked at too: the
+   * nearest to the viewer (lowest on the screen) whose face is under it.
+   */
+  const tokenAt = (target: EventTarget | null, e?: { clientX: number; clientY: number }) => {
+    const hit = tokenUnder(target);
+    if (hit || !tilted || !e) return hit;
+    let best: { id: string; y: number } | null = null;
+    for (const f of viewport.current?.querySelectorAll('.standees .standee-face') ?? []) {
+      const r = f.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+      const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+      const id = f.closest('[data-token]')?.getAttribute('data-token');
+      if (id && dx * dx + dy * dy <= 1 && (!best || r.bottom > best.y)) best = { id, y: r.bottom };
+    }
+    return best?.id ?? null;
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
@@ -2583,7 +2603,7 @@ export function Board(props: BoardProps) {
         t: performance.now(),
         panning: false,
         cell: feet(e),
-        id: tokenAt(e.target),
+        id: tokenAt(e.target, e),
         at: { x: e.clientX - r.left, y: e.clientY - r.top },
       };
       return;
@@ -2623,7 +2643,7 @@ export function Board(props: BoardProps) {
       gesture.current = { kind: 'paint' };
       return;
     }
-    const id = tokenAt(e.target);
+    const id = tokenAt(e.target, e);
     /* The GM grabs a placed object under the pointer (a token there wins). */
     const obj = !id && !props.aiming && props.tool === 'inspect' && props.onMoveObject ? objectNear(feet(e)) : undefined;
     if (obj) {
@@ -3455,7 +3475,7 @@ export function Board(props: BoardProps) {
         gesture.current = null;
         setDrag(null);
         const r = viewport.current!.getBoundingClientRect();
-        props.onMenu(feet(e), tokenAt(e.target), { x: e.clientX - r.left, y: e.clientY - r.top });
+        props.onMenu(feet(e), tokenAt(e.target, e), { x: e.clientX - r.left, y: e.clientY - r.top });
       }}
     >
       <div
