@@ -65,7 +65,7 @@ export const TERRAIN_COLORS: Record<string, string> = {
 };
 /** A colour '#rrggbb' as its red, green and blue. */
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#c39a2a' };
+const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#7fb3e0' };
 
 /** The GM's height brush: how a painted square previews. The map itself shows heights by their edges. */
 export const HEIGHT_COLORS: Record<Height, string> = {

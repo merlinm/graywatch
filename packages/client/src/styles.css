@@ -555,6 +555,25 @@ button.icon[aria-pressed='true'] {
 .dot.foe {
   background: #c23b3b;
 }
+.dot.neutral {
+  background: #7fb3e0;
+}
+/* A monster's attitude in the Encounter list. */
+select.attitude {
+  align-self: center;
+  font-size: 12px;
+  padding: 1px 2px;
+  margin-left: 4px;
+}
+select.attitude.foe {
+  color: #a3271f;
+}
+select.attitude.neutral {
+  color: #3d7ab8;
+}
+select.attitude.party {
+  color: #1b4fa8;
+}
 .inspect {
   position: absolute;
   top: 52px;

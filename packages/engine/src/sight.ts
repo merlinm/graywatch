@@ -62,9 +62,15 @@ export function viewshed(map: GridMap, o: Cell, rangeFt: number, out: Uint8Array
 /** How far a creature sees unaided in this light: no limit unless it is dark, then its darkvision (0: nothing past its own square). */
 export const sightRangeFt = (c: Pick<Creature, 'darkvisionFt'>, light: LightLevel): number => (light === 'dark' ? (c.darkvisionFt ?? 0) : Infinity);
 
+/**
+ * The party proper: characters, and creatures a player runs (a summons, a hireling).
+ * A friendly creature the GM runs is on their side but neither sees for them nor is always seen.
+ */
+export const partyMember = (c: Creature): boolean => c.side === 'party' && (c.kind === 'character' || !!c.controller);
+
 /** The creatures whose eyes clear the fog: the party's, unless hidden by the GM, unconscious or dead. */
 export const partyEyes = (board: Board): Creature[] =>
-  Object.values(board.creatures).filter((c) => c.side === 'party' && !c.hidden && !c.death.dead && !c.conditions.includes('unconscious'));
+  Object.values(board.creatures).filter((c) => partyMember(c) && !c.hidden && !c.death.dead && !c.conditions.includes('unconscious'));
 
 /** Where a light shines: 2 bright, 1 dim, 0 not at all (keeps the brighter of what `out` has). */
 export function shine(map: GridMap, o: Cell, reachOf: { brightFt: number; dimFt: number }, out: Uint8Array): void {
@@ -185,6 +191,6 @@ export function viewCells(sight: Uint8Array | null, revealed: string | null | un
 /** The board as the party sees it under fog: other creatures only where some part of them is in sight. */
 export function seenBoard(board: Board, sight: Uint8Array): Board {
   const creatures: Board['creatures'] = {};
-  for (const [id, c] of Object.entries(board.creatures)) if (c.side === 'party' || inSight(sight, board.map, c)) creatures[id] = c;
+  for (const [id, c] of Object.entries(board.creatures)) if (partyMember(c) || inSight(sight, board.map, c)) creatures[id] = c;
   return { ...board, creatures };
 }

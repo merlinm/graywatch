@@ -90,6 +90,19 @@ export function Encounter({
             {!shown && combat?.order.includes(id) ? ' · fighting' : ''}
           </span>
         </button>
+        {c.kind === 'monster' && (
+          <select
+            className={`attitude ${c.side}`}
+            aria-label={`${c.name}'s attitude`}
+            title="Enemy: hostile to the party. Neutral: hostile to no one (no opportunity attacks either way, doesn't block). Friendly: on the party's side."
+            value={c.side}
+            onChange={(ev) => void submit({ type: 'gm.set', targetId: id, set: { side: ev.currentTarget.value } })}
+          >
+            <option value="foe">Enemy</option>
+            <option value="neutral">Neutral</option>
+            <option value="party">Friendly</option>
+          </select>
+        )}
         {combat && fighting && (
           <input
             key={`${id}:${combat.initiative[id]}`}
