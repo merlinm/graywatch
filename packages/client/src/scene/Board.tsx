@@ -1952,6 +1952,8 @@ export function Board(props: BoardProps) {
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
   /* A box being dragged over the map (feet), and a group being dragged: by how far. */
   const [box, setBox] = useState<{ from: Cell; to: Cell } | null>(null);
+  /* On a tilted or turned board the box is drawn on the screen, corner to corner where the pointer went (viewport px). */
+  const [screenBox, setScreenBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [groupDrag, setGroupDrag] = useState<{ dx: number; dy: number } | null>(null);
   const group = props.group ?? [];
   /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
@@ -2693,7 +2695,10 @@ export function Board(props: BoardProps) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
       g.box = true;
-      setBox({ from: g.from, to: p });
+      if (tilted || cam.yaw) {
+        const r = viewport.current!.getBoundingClientRect();
+        setScreenBox({ x0: g.x - r.left, y0: g.y - r.top, x1: e.clientX - r.left, y1: e.clientY - r.top });
+      } else setBox({ from: g.from, to: p });
     } else if (g.id && group.length > 1 && group.includes(g.id) && !props.aiming && props.tool === 'inspect' && props.onGroupDrop) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -2767,11 +2772,28 @@ export function Board(props: BoardProps) {
     if (!g || g.kind !== 'press') return;
     if (g.box) {
       setBox(null);
+      setScreenBox(null);
       const to = feet(e);
       const [x0, x1] = [Math.min(g.from.x, to.x), Math.max(g.from.x, to.x)];
       const [y0, y1] = [Math.min(g.from.y, to.y), Math.max(g.from.y, to.y)];
+      /* Tilted or turned: those whose square, as seen, is inside the box drawn on the screen. */
+      const r = viewport.current!.getBoundingClientRect();
+      const v = viewOf(cam, zoom, offset);
+      const [sx0, sx1] = [Math.min(g.x, e.clientX) - r.left, Math.max(g.x, e.clientX) - r.left];
+      const [sy0, sy1] = [Math.min(g.y, e.clientY) - r.top, Math.max(g.y, e.clientY) - r.top];
+      const seen = (cr: Creature) => {
+        const q = onScreen({ x: c(cr.pos.x), y: c(cr.pos.y) }, zAt(cr.pos), v);
+        const inside = (y: number) => q.x >= sx0 && q.x <= sx1 && y >= sy0 && y <= sy1;
+        /* A standing card's face is over its square: either counts. */
+        const r = radius(cr);
+        const d = 2 * r;
+        const face = tilted && !props.view3d?.chips && !isDead(cr) ? (d + Math.max(6, d * 0.45) - r) * cam.rise * zoom : 0;
+        return inside(q.y) || (face > 0 && inside(q.y - face));
+      };
       const inBox = Object.values(board.creatures)
-        .filter((cr) => cr.pos.x >= x0 && cr.pos.x <= x1 && cr.pos.y >= y0 && cr.pos.y <= y1 && (props.groupable?.(cr.id) ?? true))
+        .filter(
+          (cr) => (tilted || cam.yaw ? seen(cr) : cr.pos.x >= x0 && cr.pos.x <= x1 && cr.pos.y >= y0 && cr.pos.y <= y1) && (props.groupable?.(cr.id) ?? true),
+        )
         .map((cr) => cr.id);
       props.onGroup?.(g.shift ? [...new Set([...group, ...inBox])] : inBox);
       return;
@@ -2965,7 +2987,7 @@ export function Board(props: BoardProps) {
       <div
         key={`stand-${cr.id}`}
         data-token={cr.id}
-        className={chosen(cr) ? 'standee chosen' : props.activeId === cr.id ? 'standee active' : 'standee'}
+        className={`standee${chosen(cr) ? ' chosen' : props.activeId === cr.id ? ' active' : ''}${group.includes(cr.id) ? ' grouped' : ''}`}
         title={`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${dead ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}
         style={{
           width: d,
@@ -3039,7 +3061,7 @@ export function Board(props: BoardProps) {
       <div
         key={`chip-${cr.id}`}
         data-token={cr.id}
-        className={`standee chip${chosen(cr) ? ' chosen' : props.activeId === cr.id ? ' active' : ''}`}
+        className={`standee chip${chosen(cr) ? ' chosen' : props.activeId === cr.id ? ' active' : ''}${group.includes(cr.id) ? ' grouped' : ''}`}
         title={`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${dead ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}
         style={{
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
@@ -3750,6 +3772,17 @@ export function Board(props: BoardProps) {
             )
             .map(chipLabel)}
         </div>
+      )}
+      {screenBox && (
+        <div
+          className="screen-box"
+          style={{
+            left: Math.min(screenBox.x0, screenBox.x1),
+            top: Math.min(screenBox.y0, screenBox.y1),
+            width: Math.abs(screenBox.x1 - screenBox.x0),
+            height: Math.abs(screenBox.y1 - screenBox.y0),
+          }}
+        />
       )}
       <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>

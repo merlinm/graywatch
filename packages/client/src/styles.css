@@ -10696,6 +10696,18 @@ button.lore-leaf.picture:hover:not(:disabled) {
 .standee.chip > .standee-face {
   pointer-events: auto;
 }
+/* Picked out with others (box selection) in the 3D view: a dashed ring round the face. */
+.standee.grouped .standee-face {
+  outline: 2.5px dashed #7fd3ff;
+  outline-offset: 3px;
+}
+/* The selection box on a tilted or turned board, drawn on the screen. */
+.screen-box {
+  position: absolute;
+  background: rgba(127, 211, 255, 0.12);
+  border: 1.5px dashed #7fd3ff;
+  pointer-events: none;
+}
 .chip-labels {
   position: absolute;
   inset: 0;
