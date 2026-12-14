@@ -43,7 +43,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(71);
+    expect(SPELLS).toHaveLength(72);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1007,6 +1007,32 @@ describe("Hunter's Mark", () => {
     expect(t.board.creatures['g']!.effects).toEqual([]);
     expect(t.board.creatures['g2']!.effects).toMatchObject([{ name: "Hunter's Mark" }]);
     expect(t.c('ana').concentration?.targets).toMatchObject([{ id: 'g2' }]);
+    replays(t);
+  });
+});
+
+describe('Aid', () => {
+  const CASTER: Spellcasting = { ...CLERIC, spells: ['srd51:spell:aid'], slots: [0, 4, 3, 2, 0, 0, 0, 0, 0, 0] };
+
+  it('raises up to three creatures’ maximum and current hit points, 5 more a slot level; not twice; gone when it ends', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1, { hp: 12 });
+    t.monster(mob('goblin', 'g', 3), 3, 1);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'aid', targets: ['cleric', 'ana', 'g'], slot: 3 }, [], cleric);
+    /* A 3rd-level slot: +10. */
+    expect(t.c('ana').maxHp).toBe(30);
+    expect(t.c('ana').hp).toBe(22);
+    expect(t.c('g').maxHp).toBe(13);
+    expect(t.c('g').hp).toBe(13);
+    /* Cast again at 2nd: the larger still counts, and no more hit points. */
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'aid', targets: ['ana'], slot: 2 }, [], cleric);
+    expect(t.c('ana').maxHp).toBe(30);
+    expect(t.c('ana').hp).toBe(22);
+    /* Ended: the maximum falls back, and hit points above it with it. */
+    for (const fx of [...t.board.creatures['ana']!.effects]) t.do({ type: 'effect.end', effectId: fx.id });
+    expect(t.c('ana').maxHp).toBe(20);
+    expect(t.c('ana').hp).toBe(20);
     replays(t);
   });
 });

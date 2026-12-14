@@ -25,6 +25,8 @@ export interface EffectSpec {
   mods?: EffectMods;
   /** What the holder gains as the effect ends (Haste: lethargy until after its next turn). */
   aftermath?: { name: string; mods: EffectMods };
+  /** Added to mods.maxHp for each slot level above the spell's (Aid: 5). */
+  maxHpPerSlot?: number;
   /** The target repeats the spell's save at the end of each of its turns. */
   repeatSave?: boolean;
   endsOnDamage?: boolean;

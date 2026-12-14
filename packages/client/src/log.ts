@@ -150,6 +150,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return p.outcome === 'stable' ? `${name(p.creatureId)} is stable` : `${name(p.creatureId)} dies`;
     case 'vitals.set':
       if (p.cause === 'owner') return `${name(p.targetId)}: ${p.reason}`;
+      if (p.cause === 'effect') return `${name(p.targetId)} falls back to ${p.after.hp} HP (${p.reason})`;
     /* falls through */
     case 'token.set':
       if (Object.keys(p.after).length === 1 && 'light' in p.after && p.cause !== 'undo')

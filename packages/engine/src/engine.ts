@@ -1152,7 +1152,14 @@ function sufferAftermath(c: Ctx, holderId: string, fx: CreatureEffect) {
 function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, fromCaster = false) {
   const fx = vitalsOf(c, holderId)?.effects.find((x) => x.id === effectId);
   if (!fx) return;
+  const maxBefore = fx.mods.maxHp ? (creatureOf(c.w, holderId)?.maxHp ?? 0) : 0;
   live(c, holderId, { type: 'effect.lost', targetId: holderId, effectId, reason });
+  /* A maximum that falls back (Aid ending) takes current hit points over it with it. */
+  if (fx.mods.maxHp) {
+    const x = creatureOf(c.w, holderId);
+    if (x && x.maxHp < maxBefore && x.hp > x.maxHp)
+      live(c, holderId, { type: 'vitals.set', targetId: holderId, before: { hp: x.hp }, after: { hp: x.maxHp }, cause: 'effect', reason: `${fx.name} ended` });
+  }
   for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
   if (fx.aftermath) sufferAftermath(c, holderId, fx);
   if (!fx.concentration || fromCaster) return;
@@ -1464,9 +1471,18 @@ function castSpell(c: Ctx, plan: CastPlan) {
         }
         break;
       case 'apply': {
-        const { op: _op, ...spec } = st;
+        const { op: _op, maxHpPerSlot, ...spec } = st;
+        /* Aid: more hit points at a higher slot. */
+        if (spec.mods?.maxHp) spec.mods = { ...spec.mods, maxHp: spec.mods.maxHp + (maxHpPerSlot ?? 0) * Math.max(0, slot - sp.level) };
         const fx = makeEffect(c, sp, caster, spec, null);
-        for (const id of unique) if (creatureOf(c.w, id)) gainEffect(c, id, fx);
+        for (const id of unique) {
+          const before = creatureOf(c.w, id);
+          if (!before) continue;
+          gainEffect(c, id, fx);
+          /* A raised maximum lifts current hit points by as much as it rose (Aid), waking one at 0. */
+          const after = view(c, id);
+          if (after.maxHp > before.maxHp && isAlive(after) && !after.death.dead) heal(c, after, after.maxHp - before.maxHp);
+        }
         if (fx.concentration) settleConcentration(c, caster.id);
         break;
       }

@@ -30,7 +30,7 @@ import {
   type StandingOrder,
   type Vitals,
 } from './types';
-import { applyLive, freshDeath, freshSlots } from './vitals';
+import { applyLive, effectMaxHp, freshDeath, freshSlots } from './vitals';
 
 /** One class level taken: which class, and the HP it gave. Multiclassing adds levels of other classes. */
 export interface CharacterLevel {
@@ -185,7 +185,8 @@ export type HpOp = 'damage' | 'heal' | 'temp' | 'maxBonus' | 'set';
 export const HP_OPS: readonly HpOp[] = ['damage', 'heal', 'temp', 'maxBonus', 'set'];
 
 /** A character's hit point maximum now: the sheet's plus any bonus. */
-export const liveMaxHp = (s: Pick<CharacterState, 'sheet' | 'live'>): number => (s.sheet?.maxHp ?? 0) + (s.live?.maxHpBonus ?? 0);
+export const liveMaxHp = (s: Pick<CharacterState, 'sheet' | 'live'>): number =>
+  (s.sheet?.maxHp ?? 0) + (s.live?.maxHpBonus ?? 0) + effectMaxHp(s.live?.effects);
 
 /** Hit points for a level after 1st: the fixed average, a server roll of the hit die, or a number the player rolled at the table. */
 export type LevelHp = 'average' | 'roll' | { entered: number };
@@ -337,7 +338,7 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.levels = n.levels.slice(0, e.level);
       n.sheet = structuredClone(e.sheet);
       if (n.live) {
-        n.live.hp = Math.min(n.live.hp, e.sheet.maxHp + (n.live.maxHpBonus ?? 0));
+        n.live.hp = Math.min(n.live.hp, e.sheet.maxHp + (n.live.maxHpBonus ?? 0) + effectMaxHp(n.live.effects));
         n.live.hitDice = Math.min(n.live.hitDice, e.level);
       }
       break;

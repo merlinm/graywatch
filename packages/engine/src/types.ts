@@ -353,6 +353,11 @@ export interface EffectMods {
    * caster may move the mark (`mark.move`).
    */
   mark?: string;
+  /**
+   * Raises the hit point maximum, and current hit points as it takes hold
+   * (Aid). Two such effects do not add up: the larger counts.
+   */
+  maxHp?: number;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
   weakened?: boolean;
   /** One more action each turn: Dash, Disengage, or a single weapon attack (Haste). */
@@ -1037,7 +1042,7 @@ export type LiveEvent =
       failures: number;
     }
   | { type: 'death.outcome'; creatureId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
-  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo' | 'owner'; reason: string | null }
+  | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo' | 'owner' | 'effect'; reason: string | null }
   | { type: 'slot.used'; targetId: string; level: number }
   | { type: 'effect.gained'; targetId: string; effect: CreatureEffect }
   | { type: 'effect.lost'; targetId: string; effectId: string; reason: string }

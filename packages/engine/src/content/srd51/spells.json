@@ -980,7 +980,9 @@
     "rangeFt": 30,
     "concentration": false,
     "durationRounds": 4800,
-    "summary": "Up to three creatures' hit point maximum and current hit points rise by 5 (5 more per slot level). Set it with the Max HP tab of the hit point window.",
+    "target": { "kind": "creatures", "count": 3, "upTo": true },
+    "steps": [{ "op": "apply", "mods": { "maxHp": 5 }, "maxHpPerSlot": 5 }],
+    "summary": "Up to three creatures' hit point maximum and current hit points rise by 5 (5 more per slot level) for 8 hours.",
     "classes": ["cleric", "paladin"]
   },
   {

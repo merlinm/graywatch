@@ -15,7 +15,7 @@ import {
   type SpellZone,
   type Token,
 } from './types';
-import { applyLive, freshSlots, freshTurn, liveTarget } from './vitals';
+import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
 
 /**
@@ -516,7 +516,13 @@ export function creatureOf(w: World, id: string): Creature | null {
     const m = w.scene.monsters[id];
     if (!m) throw new Error(`token ${id} has no monster`);
     const { id: _id, sourceRef: _ref, ...rest } = m;
-    body = { ...rest, slotsUsed: rest.slotsUsed ?? freshSlots(), effects: rest.effects ?? [], concentration: rest.concentration ?? null };
+    body = {
+      ...rest,
+      maxHp: rest.maxHp + effectMaxHp(rest.effects),
+      slotsUsed: rest.slotsUsed ?? freshSlots(),
+      effects: rest.effects ?? [],
+      concentration: rest.concentration ?? null,
+    };
   } else {
     const ch = w.characters[id];
     if (!ch?.sheet || !ch.live) throw new Error(`character ${id} is on the scene but not loaded`);
@@ -527,7 +533,7 @@ export function creatureOf(w: World, id: string): Creature | null {
       slotsUsed: vitals.slotsUsed ?? freshSlots(),
       effects: vitals.effects ?? [],
       concentration: vitals.concentration ?? null,
-      maxHp: ch.sheet.maxHp + (vitals.maxHpBonus ?? 0),
+      maxHp: ch.sheet.maxHp + (vitals.maxHpBonus ?? 0) + effectMaxHp(vitals.effects),
       controller: ch.ownerId,
     };
   }

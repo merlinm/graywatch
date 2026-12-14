@@ -13,6 +13,10 @@ export const freshTurn = (): TurnBudget => ({
 
 export const freshDeath = (): DeathState => ({ successes: 0, failures: 0, stable: false, dead: false });
 
+/** What effects add to the hit point maximum (Aid): the largest, as they do not add up. */
+export const effectMaxHp = (effects: readonly { mods: { maxHp?: number } }[] | undefined): number =>
+  Math.max(0, ...(effects ?? []).map((fx) => fx.mods.maxHp ?? 0));
+
 export const VITALS_KEYS = ['hp', 'tempHp', 'conditions', 'death', 'slotsUsed', 'effects', 'concentration', 'maxHpBonus'] as const;
 
 /** No slots spent: one entry per spell level 0-9. */
