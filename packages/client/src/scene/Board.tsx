@@ -37,6 +37,7 @@ import {
   JET_REACH_MS,
   HAIL_FALL_MS,
   HAIL_FIRST_MS,
+  PRISM_REACH_MS,
   STRIKE_MS,
   TIDE_MS_PER_FT,
   WHIRL_REACH_MS,
@@ -337,6 +338,64 @@ const pathOf = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 
  * crackles, jumping between three shapes with forks spitting off, while the
  * map flashes white and the struck creatures spark.
  */
+/**
+ * A rainbow beam (Prism Ray): it snaps from the caster to the target, a
+ * white-hot core inside bands of colour that shimmer along it, then thins
+ * and fades; on a hit the target bursts with sparks of every colour.
+ */
+function PrismBeam({ fx }: { fx: Extract<Fx, { kind: 'prism' }> }) {
+  const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
+  const L = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+  const deg = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+  const sparks = useMemo(() => {
+    const rand = seeded(fx.seed);
+    return Array.from({ length: 16 }, (_, k) => {
+      const a = rand() * Math.PI * 2;
+      const d = (1.5 + rand() * 2.5) * PX;
+      return { ex: Math.cos(a) * d, ey: Math.sin(a) * d, hue: Math.round((k * 360) / 16), r: 1.2 + rand() * 1.6 };
+    });
+  }, [fx.seed]);
+  const grad = `prism-grad-${fx.id}`;
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  return (
+    <g pointerEvents="none" className="fx-prism">
+      <defs>
+        <linearGradient id={grad} gradientUnits="userSpaceOnUse" x1={0} y1={-7} x2={0} y2={7}>
+          <stop offset="0" stopColor="#ff3b3b" />
+          <stop offset="0.17" stopColor="#ff9a1f" />
+          <stop offset="0.33" stopColor="#ffe83a" />
+          <stop offset="0.5" stopColor="#4fe36a" />
+          <stop offset="0.67" stopColor="#3aa8ff" />
+          <stop offset="0.83" stopColor="#5b5bff" />
+          <stop offset="1" stopColor="#c04bff" />
+        </linearGradient>
+      </defs>
+      <g transform={`translate(${x0} ${y0}) rotate(${deg})`}>
+        <g className="prism-beam" style={at(0, fx.duration)}>
+          <rect x={0} y={-11} width={L} height={22} rx={11} fill={`url(#${grad})`} className="prism-glow" />
+          <rect x={0} y={-7} width={L} height={14} rx={7} fill={`url(#${grad})`} className="prism-band" />
+          <rect x={0} y={-2} width={L} height={4} rx={2} className="prism-core" />
+        </g>
+        <circle r={8} className="prism-muzzle" style={at(0, 500)} />
+      </g>
+      {fx.hit && (
+        <g transform={`translate(${x1} ${y1})`}>
+          <circle r={2.4 * PX} className="prism-flash" style={at(PRISM_REACH_MS)} />
+          {sparks.map((s, i) => (
+            <circle
+              key={i}
+              r={s.r}
+              fill={`hsl(${s.hue} 100% 65%)`}
+              className="prism-spark"
+              style={{ '--ex': `${s.ex}px`, '--ey': `${s.ey}px`, ...at(PRISM_REACH_MS) } as React.CSSProperties}
+            />
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
 /** A hunter's mark settling on a creature: four sights close in from wide, turn, lock on, then fade to the mark. */
 function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
@@ -2331,6 +2390,8 @@ export function Board(props: BoardProps) {
               <ConeBlast key={f.id} fx={f} />
             ) : f.kind === 'whirl' ? (
               <Whirl key={f.id} fx={f} />
+            ) : f.kind === 'prism' ? (
+              <PrismBeam key={f.id} fx={f} />
             ) : f.kind === 'mark' ? (
               <MarkFx key={f.id} fx={f} />
             ) : f.kind === 'sprout' ? (

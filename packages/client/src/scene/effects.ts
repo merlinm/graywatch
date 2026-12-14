@@ -4,7 +4,7 @@
  * lightning, fireballs, geysers of acid, icy blasts, a whirlpool (Maelstrom),
  * a wave of pearl-light (Pearl Tide), a storm of hail (Ice Storm), ground
  * overgrowing (Plant Growth, Spike Growth), a hunter's mark closing on its
- * quarry, and numbers that float up from a creature when it
+ * quarry, a rainbow beam (Prism Ray), and numbers that float up from a creature when it
  * is hurt or healed. Made only from events that arrive live (never from history), and
  * only from what the viewer's events already say: a player sees damage
  * numbers because the log shows them too.
@@ -60,6 +60,8 @@ export type Fx =
    * Growth): the zone `zoneId` spreads out from `at` while shoots spring up.
    */
   | { id: number; kind: 'sprout'; zoneId: string; at: Cell; radiusFt: number; thorny: boolean; seed: number; delay: number; duration: number }
+  /** A rainbow beam from `from` to `to` (Prism Ray); a miss runs on past the target. */
+  | { id: number; kind: 'prism'; from: Cell; to: Cell; hit: boolean; seed: number; delay: number; duration: number }
   /** A hunter's mark settling on a creature: sights close in and lock. `sizeFt` is the creature's. */
   | { id: number; kind: 'mark'; at: Cell; sizeFt: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
@@ -86,6 +88,10 @@ export const TIDE_MS_PER_FT = 9;
 export const HAIL_MS = 2600;
 export const HAIL_FALL_MS = 240;
 export const HAIL_FIRST_MS = 320;
+
+/** How long a prism beam shines; it reaches its target in PRISM_REACH_MS. */
+export const PRISM_MS = 1000;
+export const PRISM_REACH_MS = 110;
 
 /** How long a mark takes to close in and fade. */
 export const MARK_MS = 1300;
@@ -294,6 +300,23 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     for (const c of found) lands.set(c.id, Math.max(lands.get(c.id) ?? 0, Math.round(reach(c) * TIDE_MS_PER_FT) + 250));
   };
 
+  /* Prism Ray: the beam is there almost at once; a miss runs on past the target. */
+  const prism = (fromId: string, toId: string, miss: boolean) => {
+    const a = board.creatures[fromId];
+    const t = board.creatures[toId];
+    if (!a || !t) return;
+    let to = t.pos;
+    if (miss) {
+      const d = Math.hypot(t.pos.x - a.pos.x, t.pos.y - a.pos.y) || 1;
+      const [ux, uy] = [(t.pos.x - a.pos.x) / d, (t.pos.y - a.pos.y) / d];
+      const side = t.sizeFt / 2 + 3;
+      to = { x: Math.round(t.pos.x + ux * 15 - uy * side), y: Math.round(t.pos.y + uy * 15 + ux * side) };
+    }
+    const delay = shots++ * 180;
+    out.push({ id: next++, kind: 'prism', from: a.pos, to, hit: !miss, seed: Math.floor(Math.random() * 1e9), delay, duration: PRISM_MS });
+    lands.set(toId, Math.max(lands.get(toId) ?? 0, delay + PRISM_REACH_MS + 40));
+  };
+
   /* A melee attack: the blades meet over the target, one clash after another for several attacks. */
   const clash = (targetId: string, outcome: 'hit' | 'crit' | 'miss') => {
     const t = board.creatures[targetId];
@@ -310,7 +333,8 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         const attacker = board.creatures[p.attackerId];
         const attack = attacker?.attacks.find((x) => x.id === p.attackId);
         const miss = p.outcome === 'miss';
-        if (p.spellId) shoot(p.attackerId, p.targetId, 'bolt', miss);
+        if (p.spellId && PRISMATIC.has(p.spellId)) prism(p.attackerId, p.targetId, miss);
+        else if (p.spellId) shoot(p.attackerId, p.targetId, 'bolt', miss);
         else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
         else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
         if (miss) float(p.targetId, 'miss', 'miss');
@@ -364,6 +388,9 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
   for (const [id, ms] of lands) landsAt.set(id, now + ms);
   return out;
 }
+
+/** The spell attacks that shine as a rainbow beam: Graywatch's Prism Ray. */
+const PRISMATIC = new Set(['original:spell:prism-ray']);
 
 /** The spheres that burst as fire: Fireball, Flame Strike, and Graywatch's Cinder Bloom. */
 const FIERY = new Set(['srd51:spell:fireball', 'srd51:spell:flame-strike', 'original:spell:cinder-bloom']);

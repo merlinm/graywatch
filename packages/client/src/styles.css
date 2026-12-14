@@ -3140,6 +3140,86 @@ table.pointbuy td.bonus-choice button {
   stroke-linecap: round;
 }
 
+/* A rainbow beam (Prism Ray). */
+.prism-beam {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  opacity: 0;
+  animation: prism-beam ease-out both;
+}
+@keyframes prism-beam {
+  0% {
+    opacity: 1;
+    transform: scale(0, 0.6);
+  }
+  11% {
+    opacity: 1;
+    transform: scale(1, 1.15);
+  }
+  30% {
+    transform: scale(1, 1);
+    filter: hue-rotate(0deg);
+  }
+  70% {
+    opacity: 0.9;
+    transform: scale(1, 0.7);
+    filter: hue-rotate(180deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1, 0.1);
+    filter: hue-rotate(300deg);
+  }
+}
+.prism-glow {
+  opacity: 0.45;
+  filter: blur(5px);
+}
+.prism-band {
+  opacity: 0.9;
+}
+.prism-core {
+  fill: #fff;
+}
+.prism-muzzle {
+  fill: #fff;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: prism-flash ease-out both;
+}
+.prism-flash {
+  fill: rgba(255, 255, 255, 0.85);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: prism-flash 450ms ease-out both;
+}
+@keyframes prism-flash {
+  0% {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.prism-spark {
+  opacity: 0;
+  animation: prism-spark 600ms ease-out both;
+}
+@keyframes prism-spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-fly {
     display: none;
@@ -3167,7 +3247,8 @@ table.pointbuy td.bonus-choice button {
   .hail-stone,
   .hail-shard,
   .sprout-shoot,
-  .growth-spread {
+  .growth-spread,
+  .prism-spark {
     animation: none;
   }
   .fb-flash,
