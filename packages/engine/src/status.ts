@@ -65,13 +65,14 @@ function modsText(m: EffectMods): string[] {
     if (m.saveDice) out.push(`${dice(m.saveDice)} to saves`);
   }
   if (m.acBase) out.push(`AC ${m.acBase} + Dex without armor`);
-  if (m.acBonus) out.push(`+${m.acBonus} AC`);
+  if (m.acBonus) out.push(`${m.acBonus > 0 ? '+' : '−'}${Math.abs(m.acBonus)} AC`);
   if (m.speedTimes && m.speedTimes !== 1) out.push(m.speedTimes > 1 ? `speed ×${m.speedTimes}` : 'speed halved');
   if (m.saveAdvantage?.length) out.push(`advantage on ${m.saveAdvantage.map((a) => a.toUpperCase()).join(', ')} saves`);
   if (m.hasted) out.push('an extra action: Dash, Disengage or one weapon attack');
   if (m.outlined) out.push('attacks against it have advantage; it cannot hide');
   if (m.smite) out.push(`next weapon hit: +${m.smite} radiant`);
   if (m.glowing) out.push('sheds light; invisibility does not hide it');
+  if (m.slowed) out.push('−2 to attacks and Dexterity saves; no reactions');
   if (m.weakened) out.push('Strength weapon attacks deal half damage');
   if (m.lethargic) out.push("can't move or act until after its next turn");
   return out;
@@ -83,6 +84,8 @@ const harmful = (fx: CreatureEffect) =>
   !!fx.mods.saveDice?.startsWith('-') ||
   !!fx.mods.outlined ||
   !!fx.mods.glowing ||
+  !!fx.mods.slowed ||
+  (fx.mods.acBonus ?? 0) < 0 ||
   !!fx.mods.weakened ||
   !!fx.mods.lethargic ||
   (fx.mods.speedTimes ?? 1) < 1;
@@ -94,6 +97,7 @@ function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   if (fx.conditions[0]) return fx.conditions[0];
   if (m.outlined || m.glowing) return 'outlined';
   if (m.weakened) return 'weakened';
+  if (m.slowed) return 'bane';
   if (m.acBase || m.acBonus) return 'ward';
   return bad ? 'bane' : 'boon';
 }

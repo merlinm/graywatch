@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   findPath,
+  canReact,
+  saveContext,
   applyCharacter,
   boardOf,
   linkedCharacterIds,
@@ -43,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(73);
+    expect(SPELLS).toHaveLength(74);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1039,6 +1041,32 @@ describe('Branding Smite', () => {
     t.do({ type: 'turn.end', creatureId: 'g' });
     const again = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 2], ana);
     expect(ev(again, 'damage.dealt')).toMatchObject({ total: 5 });
+    replays(t);
+  });
+});
+
+describe('Slow', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:slow'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
+
+  it('up to six creatures that fail a Wisdom save: -2 AC, -2 to hit and on Dexterity saves, no reactions', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.monster(mob('goblin', 'g2'), 2, 2);
+    t.start([15, 10, 5]);
+    const ac = t.c('g').ac;
+    const hit = attackContext(t.board, 'g', 'ana', 'scimitar').attack.toHit;
+    const dex = saveContext(t.c('g'), 'dex').bonus;
+    /* Goblin Wis saves: 2 fails; 19 passes. */
+    t.do({ type: 'cast', casterId: 'ana', spellId: 'slow', targets: ['g', 'g2'] }, [2, 19], ana);
+    expect(t.c('g').effects).toMatchObject([{ name: 'Slow', mods: { slowed: true, acBonus: -2 } }]);
+    expect(t.c('g2').effects).toEqual([]);
+    expect(t.c('g').ac).toBe(ac - 2);
+    expect(attackContext(t.board, 'g', 'ana', 'scimitar').attack.toHit).toBe(hit - 2);
+    expect(saveContext(t.c('g'), 'dex').bonus).toBe(dex - 2);
+    expect(saveContext(t.c('g'), 'wis').bonus).toBe(saveContext(t.c('g2'), 'wis').bonus);
+    expect(canReact(t.c('g'))).toBe(false);
+    expect(canReact(t.c('g2'))).toBe(true);
     replays(t);
   });
 });

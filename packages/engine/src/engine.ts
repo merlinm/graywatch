@@ -18,6 +18,7 @@ import {
   pushTo,
   validateMap,
   withinFt,
+  canReact,
 } from './grid';
 import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
@@ -1695,7 +1696,7 @@ function maybeResolve(c: Ctx) {
     const reactor = creatureOf(c.w, r);
     const mover = creatureOf(c.w, pending.moverId);
     if (!reactor || !mover || mover.death.dead || !isAlive(mover)) continue;
-    if (reactor.turn.reactionUsed || isIncapacitated(reactor) || reactor.hp === 0) continue;
+    if (!canReact(reactor)) continue;
     try {
       resolveAttack(c, r, pending.moverId, a.attackId, true);
     } catch (err) {

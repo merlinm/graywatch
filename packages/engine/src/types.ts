@@ -365,6 +365,8 @@ export interface EffectMods {
   smite?: string;
   /** Sheds light: being invisible does not hide it (branded by Branding Smite). */
   glowing?: boolean;
+  /** Slowed (Slow): -2 to its attack rolls and Dexterity saves, and it cannot take reactions. AC comes by acBonus. */
+  slowed?: boolean;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
   weakened?: boolean;
   /** One more action each turn: Dash, Disengage, or a single weapon attack (Haste). */
@@ -775,9 +777,10 @@ export interface Creature extends CreatureStats, Vitals {
   /** Dice that effects add to its attack rolls and saves, with the effect giving each. */
   attackDice: { effectId: string; dice: string }[];
   saveDice: { effectId: string; dice: string }[];
-  /** From effects (EffectMods): outlined, glowing, weakened, hasted, lethargic. */
+  /** From effects (EffectMods): outlined, glowing, slowed, weakened, hasted, lethargic. */
   outlined: boolean;
   glowing: boolean;
+  slowed: boolean;
   weakened: boolean;
   hasted: boolean;
   lethargic: boolean;

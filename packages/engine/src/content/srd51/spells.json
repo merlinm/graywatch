@@ -2086,7 +2086,9 @@
     "rangeFt": 120,
     "concentration": true,
     "durationRounds": 10,
-    "summary": "Up to six creatures in a 40-ft cube make a Wisdom save or are slowed: half speed, -2 AC and Dexterity saves, fewer actions.",
+    "target": { "kind": "creatures", "count": 6, "upTo": true, "withinFtOfEachOther": 40 },
+    "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "mods": { "slowed": true, "acBonus": -2 }, "repeatSave": true } }],
+    "summary": "Up to six creatures within 40 ft of each other make a Wisdom save or are slowed: -2 AC, -2 on Dexterity saves, -2 to hit, and no reactions. Each repeats the save at the end of its turns.",
     "classes": ["sorcerer", "wizard"]
   },
   {

@@ -509,6 +509,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     | 'saveDice'
     | 'outlined'
     | 'glowing'
+    | 'slowed'
     | 'weakened'
     | 'hasted'
     | 'lethargic'
@@ -543,7 +544,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Effects that have run out but not yet been taken away (the creature was elsewhere when time passed) no longer count. */
   const active = body.effects.filter((fx) => fx.endsAt === null || fx.endsAt > w.scene.clock);
   const mods = active.map((fx) => fx.mods);
-  const has = (k: 'outlined' | 'glowing' | 'weakened' | 'hasted' | 'lethargic') => mods.some((m) => m[k]);
+  const has = (k: 'outlined' | 'glowing' | 'slowed' | 'weakened' | 'hasted' | 'lethargic') => mods.some((m) => m[k]);
   /* Mage Armor: a better unarmored base, never over armor. Then flat bonuses (Haste). */
   let ac = body.ac;
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
@@ -563,6 +564,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(traits ? { traits } : {}),
     outlined: has('outlined'),
     glowing: has('glowing'),
+    slowed: has('slowed'),
     weakened: has('weakened'),
     hasted: has('hasted'),
     lethargic: has('lethargic'),

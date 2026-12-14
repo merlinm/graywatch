@@ -25,7 +25,9 @@ export function saveContext(c: Creature, ability: Ability, threats: readonly Sav
   const adv = (c.traits?.saveAdvantage ?? []).some(
     (x) => (!x.abilities || x.abilities.includes(ability)) && (!x.vs || threats.includes(x.vs)) && (!x.unlessBlinded || senses),
   );
-  return { bonus: saveBonus(c, ability), mode: resolveMode(adv, dis), autoFail };
+  /* Slowed: -2 to Dexterity saves. */
+  const slow = c.slowed && ability === 'dex' ? -2 : 0;
+  return { bonus: saveBonus(c, ability) + slow, mode: resolveMode(adv, dis), autoFail };
 }
 
 export interface AttackContext {
@@ -116,7 +118,9 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   const autoCrit = near && (has(t, 'paralyzed') || has(t, 'unconscious'));
   /* Shooting or throwing down from higher ground: +2 to hit a level. Weapons only (a spell attack comes built, not by id). */
   const highUp = attack.kind === 'ranged' && typeof attackId === 'string' ? highGround(board, a.pos, t.pos) : 0;
-  const made = highUp ? { ...attack, toHit: attack.toHit + highUp } : attack;
+  /* Slowed: -2 to attack rolls. */
+  const slow = a.slowed ? -2 : 0;
+  const made = highUp || slow ? { ...attack, toHit: attack.toHit + highUp + slow } : attack;
   return {
     attack: made,
     distanceFt: dist,
