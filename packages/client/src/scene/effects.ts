@@ -59,6 +59,7 @@ export type Fx =
    * Ground overgrowing as a growth spell is cast (Plant Growth, Spike
    * Growth): the zone `zoneId` spreads out from `at` while shoots spring up.
    */
+  | { id: number; kind: 'billow'; zoneId: string; delay: number; duration: number }
   | { id: number; kind: 'sprout'; zoneId: string; at: Cell; radiusFt: number; thorny: boolean; seed: number; delay: number; duration: number }
   /** A rainbow beam from `from` to `to` (Prism Ray); a miss runs on past the target. */
   | { id: number; kind: 'prism'; from: Cell; to: Cell; hit: boolean; seed: number; delay: number; duration: number }
@@ -100,6 +101,8 @@ export const PRISM_REACH_MS = 110;
 export const DRAIN_MS = 1700;
 export const DRAIN_GRASP_MS = 160;
 export const DRAIN_BACK_MS = 850;
+/** Stinking Cloud: how long the gas takes to billow out from its point (the cloud itself is drawn as a zone). */
+export const BILLOW_MS = 1600;
 /** Misty Step: silver mist where the caster vanishes, and again where it appears. */
 export const MIST_MS = 1400;
 export const MIST_ARRIVE_MS = 220;
@@ -399,6 +402,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
             delay: 0,
             duration: SPROUT_MS,
           });
+        if (p.zone.kind === 'cloud') out.push({ id: next++, kind: 'billow', zoneId: p.zone.id, delay: 0, duration: BILLOW_MS });
         break;
       case 'zone.acted': {
         const z = board.zones?.find((x) => x.id === p.id);

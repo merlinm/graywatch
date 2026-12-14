@@ -531,6 +531,10 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
     out.add('magic');
     conditions.push(...(creatureOf(c.w, targetId)?.effects.find((f) => f.id === then.effectId)?.conditions ?? []));
   } else if (then.op === 'condition') conditions.push(then.condition);
+  else if (then.op === 'reel') {
+    out.add('magic');
+    out.add('poison');
+  }
   if (conditions.includes('poisoned')) out.add('poison');
   if (conditions.includes('charmed')) out.add('charmed');
   if (conditions.includes('frightened')) out.add('frightened');
@@ -604,6 +608,12 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
     case 'condition':
       if (!success && isAlive(t) && !t.death.dead) addCondition(c, t, then.condition, sourceId);
       return;
+    case 'reel': {
+      const turn = c.w.scene.combat?.turns[targetId];
+      if (!success && turn && !turn.actionUsed && isAlive(t) && !t.death.dead)
+        scene(c, { type: 'action.lost', creatureId: targetId, reason: 'retching and reeling' });
+      return;
+    }
   }
 }
 
@@ -1047,7 +1057,9 @@ function zoneCentre(c: Ctx, z: SpellZone): Cell | null {
 /** Does a creature's base at `pos` touch the zone's area? */
 function inZone(c: Ctx, z: SpellZone, who: Creature, pos: Cell = who.pos): boolean {
   const o = zoneCentre(c, z);
-  return !!o && Math.hypot(pos.x - o.x, pos.y - o.y) <= z.radiusFt + who.sizeFt / 2;
+  /* A cloud holds only those wholly inside it; the rest catch those they touch. */
+  const edge = z.kind === 'cloud' ? -who.sizeFt / 2 : who.sizeFt / 2;
+  return !!o && Math.hypot(pos.x - o.x, pos.y - o.y) <= z.radiusFt + edge;
 }
 
 /** The mark a zone's once-a-turn rule counts by: the turn in combat; outside it, the clock (time has to pass). */
@@ -1055,6 +1067,12 @@ const zoneMark = (c: Ctx) => (c.w.scene.combat ? turnMark(c) : -(c.w.scene.clock
 
 /** The zone's save and damage, against one creature: rolled afresh each time. */
 function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
+  /* A foul cloud: only the action is at stake, and nothing that shrugs off poison minds it. */
+  if (z.kind === 'cloud') {
+    if (x.immune.includes('poison') || x.conditionImmune.includes('poisoned')) return;
+    requestSave(c, x, z.save.ability, z.save.dc, z.name, z.casterId, { op: 'reel' });
+    return;
+  }
   const damage: RolledDamage[] = z.damage.map((d) => {
     const r = rollDice(d.dice, c.rng);
     return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
@@ -1067,7 +1085,7 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
  * it. Once a turn each; an aura spares the caster's friends.
  */
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
-  if (z.kind === 'storm' || z.kind === 'growth' || id === z.casterId) return;
+  if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud')) return;
   const x = creatureOf(c.w, id);
   if (!x || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
@@ -1097,7 +1115,8 @@ function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
       thorns(c, z, id, from, path);
       continue;
     }
-    if (z.kind === 'storm' || id === z.casterId) continue;
+    /* A cloud catches those who start their turn in it, not those passing through. */
+    if (z.kind === 'storm' || z.kind === 'cloud' || id === z.casterId) continue;
     const x = creatureOf(c.w, id);
     if (!x) return;
     if (inZone(c, z, x, from)) continue;
@@ -2106,6 +2125,7 @@ const HANDLERS: Handlers = {
     const z = (c.w.scene.zones ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such spell on the map');
     if (z.kind === 'aura') fail('invalid', `${z.name} moves with its caster`);
     if (z.kind === 'growth') fail('invalid', `${z.name} stays where it grew`);
+    if (z.kind === 'cloud') fail('invalid', `${z.name} hangs where it was cast`);
     const who = view(c, z.casterId);
     const inFight = c.w.scene.mode === 'combat' && who.inCombat;
     if (inFight) acting(c, who.id);

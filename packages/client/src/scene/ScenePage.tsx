@@ -1152,7 +1152,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       action={action}
       gm={gm}
       onAction={chooseAction}
-      zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura' && z.kind !== 'growth')}
+      zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura' && z.kind !== 'growth' && z.kind !== 'cloud')}
       submit={submit}
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
         ? {

@@ -198,6 +198,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'zone.moved':
       s.zones = (s.zones ?? []).map((z) => (z.id === e.id ? { ...z, at: { ...e.at } } : z));
       break;
+    case 'action.lost': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.actionUsed = true;
+      break;
+    }
     case 'zone.struck':
       s.zones = (s.zones ?? []).map((z) => (z.id === e.id ? { ...z, struck: { ...z.struck, [e.creatureId]: e.mark } } : z));
       break;

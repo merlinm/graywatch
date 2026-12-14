@@ -2156,7 +2156,9 @@
     "rangeFt": 90,
     "concentration": true,
     "durationRounds": 10,
-    "summary": "A 20-ft sphere of gas; creatures starting their turn there make a Constitution save or spend the turn retching.",
+    "target": { "kind": "point" },
+    "steps": [{ "op": "zone", "zone": "cloud", "radiusFt": 20, "reachFt": 0, "ability": "con", "half": false, "damage": [] }],
+    "summary": "A 20-ft sphere of foul yellow gas. Each creature that starts its turn wholly inside it, the caster too, makes a Constitution save or spends its action retching. Creatures immune to poison are untroubled.",
     "classes": ["bard", "sorcerer", "wizard"]
   },
   {

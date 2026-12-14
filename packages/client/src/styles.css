@@ -7998,6 +7998,35 @@ button.lore-card-head {
     transform: rotate(360deg);
   }
 }
+.cloud-haze {
+  fill: rgba(130, 128, 40, 0.12);
+}
+.cloud-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cloud-puff ease-in-out infinite alternate;
+}
+@keyframes cloud-puff {
+  from {
+    transform: translate(0, 0) scale(0.92);
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(1.1);
+  }
+}
+.cloud-billow {
+  animation: cloud-billow 1600ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes cloud-billow {
+  0% {
+    transform: scale(0.15);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
 .zone-storm-drift {
   animation: zone-drift 6s ease-in-out infinite alternate;
 }
@@ -8009,6 +8038,8 @@ button.lore-card-head {
 @media (prefers-reduced-motion: reduce) {
   .zone-beam-rim,
   .zone-aura-spin,
+  .cloud-puff,
+  .cloud-billow,
   .zone-storm-drift {
     animation: none;
   }

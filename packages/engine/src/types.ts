@@ -486,7 +486,9 @@ export type SaveOutcome =
   /** End-of-turn save to shake off an effect. */
   | { op: 'repeat'; effectId: string }
   /** An attack's on-hit rider (a wolf's bite knocking prone). */
-  | { op: 'condition'; condition: Condition };
+  | { op: 'condition'; condition: Condition }
+  /** Reeling in a foul cloud (Stinking Cloud): a failure spends the creature's action this turn. */
+  | { op: 'reel' };
 
 /** Damage dice already rolled, before the target's resistances. */
 export interface RolledDamage {
@@ -820,9 +822,11 @@ export interface SpellZone {
    * moving with it; 'storm': a cloud that strikes where the caster calls;
    * 'growth': ground overgrown where it was cast (Plant Growth, Spike
    * Growth), slow to cross and perhaps thorny. A growth that needs no
-   * concentration stays until the GM clears it.
+   * concentration stays until the GM clears it. 'cloud': a foul cloud where
+   * it was cast (Stinking Cloud): every creature that starts its turn in it,
+   * the caster too, saves or loses its action; those immune to poison are not troubled.
    */
-  kind: 'beam' | 'aura' | 'storm' | 'growth';
+  kind: 'beam' | 'aura' | 'storm' | 'growth' | 'cloud';
   /** The centre (feet); an aura's follows its caster, so this is null. */
   at: Cell | null;
   /** The area that hurts (beam, aura), or each strike's (storm). */
@@ -1154,6 +1158,8 @@ export type SceneEvent =
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null }
   | { type: 'teleported'; creatureId: string; from: Cell; to: Cell }
+  /** Its action this turn is spent (reeling in Stinking Cloud). */
+  | { type: 'action.lost'; creatureId: string; reason: string }
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */

@@ -646,6 +646,58 @@ function GrowthMark({ zone, at, growing }: { zone: SpellZone; at: Cell; growing:
   );
 }
 
+/**
+ * A foul cloud where it was cast (Stinking Cloud): a heap of yellow-green
+ * puffs, blurred together, each slowly swelling and drifting, over a sickly
+ * haze. `billowing`: just cast, it swells out from the point.
+ */
+function CloudMark({ zone, at, billowing }: { zone: SpellZone; at: Cell; billowing: boolean }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const r = zone.radiusFt * PX;
+  const puffs = useMemo(() => {
+    const rand = seeded(seedOf(zone.id));
+    const n = Math.min(60, Math.round(14 + r / 8));
+    return Array.from({ length: n }, (_, k) => {
+      /* The first ring hugs the edge, so the cloud keeps its round shape; the rest fill it. */
+      const rim = k < n * 0.45;
+      const a = rand() * Math.PI * 2;
+      const d = rim ? r * (0.78 + rand() * 0.12) : r * Math.sqrt(rand()) * 0.75;
+      return {
+        x: Math.cos(a) * d,
+        y: Math.sin(a) * d,
+        s: r * (rim ? 0.16 + rand() * 0.1 : 0.2 + rand() * 0.16),
+        hue: Math.round(48 + rand() * 26),
+        light: Math.round(38 + rand() * 22),
+        dur: Math.round(5000 + rand() * 5000),
+        lag: -Math.round(rand() * 9000),
+        dx: Math.round((rand() - 0.5) * r * 0.16),
+        dy: Math.round((rand() - 0.5) * r * 0.16),
+      };
+    });
+  }, [zone.id, r]);
+  return (
+    <g className="zone zone-cloud" pointerEvents="none" transform={`translate(${x} ${y})`}>
+      <title>{zone.name}</title>
+      <g className={billowing ? 'cloud-billow' : undefined}>
+        <circle r={r} className="cloud-haze" />
+        <g className="cloud-puffs" style={{ filter: `blur(${Math.max(2.5, r * 0.03).toFixed(1)}px)` }}>
+          {puffs.map((p, i) => (
+            <circle
+              key={i}
+              cx={p.x.toFixed(1)}
+              cy={p.y.toFixed(1)}
+              r={p.s.toFixed(1)}
+              fill={`hsla(${p.hue}, 55%, ${p.light}%, 0.26)`}
+              className="cloud-puff"
+              style={{ '--dx': `${p.dx}px`, '--dy': `${p.dy}px`, animationDuration: `${p.dur}ms`, animationDelay: `${p.lag}ms` } as React.CSSProperties}
+            />
+          ))}
+        </g>
+      </g>
+    </g>
+  );
+}
+
 /*
  * A spell left on the map. Moonbeam: a pale column of light. Spirit
  * Guardians: a slow golden ring of motes around the caster. Call
@@ -2315,6 +2367,7 @@ export function Board(props: BoardProps) {
           {(props.board.zones ?? []).map((z) => {
             const at = z.at ?? props.board.creatures[z.casterId]?.pos;
             if (!at) return null;
+            if (z.kind === 'cloud') return <CloudMark key={z.id} zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />;
             if (z.kind === 'growth') return <GrowthMark key={z.id} zone={z} at={at} growing={props.fx.some((f) => f.kind === 'sprout' && f.zoneId === z.id)} />;
             return <ZoneMark key={z.id} zone={z} at={at} />;
           })}
@@ -2492,7 +2545,8 @@ export function Board(props: BoardProps) {
           )}
           {swords && <Swords x={swords.x} y={swords.y} />}
           {props.fx.map((f) =>
-            f.kind === 'shot' ? (
+            /* A cloud's billowing is drawn by its zone (CloudMark). */
+            f.kind === 'billow' ? null : f.kind === 'shot' ? (
               <Shot key={f.id} fx={f} />
             ) : f.kind === 'lightning' ? (
               <Lightning key={f.id} fx={f} w={w} h={h} />

@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(77);
+    expect(SPELLS).toHaveLength(78);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1120,6 +1120,37 @@ describe('Misty Step', () => {
     expect(t.c('ana').pos).toEqual(sq(6, 1));
     expect(t.c('ana').turn.bonusUsed).toBe(true);
     expect(t.c('ana').turn.movementUsedFt).toBe(0);
+    replays(t);
+  });
+});
+
+describe('Stinking Cloud', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:stinking-cloud'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
+  const HALL = ['######################', '#....................#', '#....................#', '#....................#', '######################'];
+
+  it('those starting a turn wholly inside save (Con) or lose the action; poison-proof creatures do not; passing through is harmless', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 9, 1);
+    t.monster(mob('skeleton', 's'), 10, 1);
+    t.monster(mob('goblin', 'g2'), 15, 1);
+    t.start([15, 10, 5, 1]);
+    const cast = t.do({ type: 'cast', casterId: 'wiz', spellId: 'stinking-cloud', point: sq(9, 1) }, [], wiz);
+    expect(t.types(cast)).not.toContain('save.rolled');
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'cloud', radiusFt: 20, save: { ability: 'con' } }]);
+    /* The goblin's turn starts in the cloud: Con save d20 2 fails; its action is gone. */
+    const next = t.do({ type: 'turn.end', creatureId: 'wiz' }, [2], wiz);
+    expect(ev(next, 'save.rolled')).toMatchObject({ targetId: 'g', ability: 'con', success: false });
+    expect(ev(next, 'action.lost')).toMatchObject({ creatureId: 'g' });
+    expect(t.c('g').turn.actionUsed).toBe(true);
+    expect(t.refuse({ type: 'attack', attackerId: 'g', targetId: 'wiz', attackId: 'shortbow' })).toBe('no_action');
+    /* The skeleton does not breathe the gas. */
+    const sk = t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(ev(sk, 'save.rolled')).toBeUndefined();
+    t.do({ type: 'turn.end', creatureId: 's' });
+    /* Walking through costs no save. */
+    const walk = t.do({ type: 'move', creatureId: 'g2', path: [sq(12, 2)] });
+    expect(ev(walk, 'save.rolled')).toBeUndefined();
     replays(t);
   });
 });

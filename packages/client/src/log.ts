@@ -93,6 +93,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'uses.spent':
       return `${name(p.targetId)} spends ki on ${p.reason}`;
     case 'zone.added':
+      if (p.zone.kind === 'cloud') return `A foul yellow cloud billows out (${p.zone.name}): start a turn inside and save, or retch`;
       return p.zone.kind === 'storm'
         ? `A storm cloud gathers (${p.zone.name})`
         : p.zone.kind === 'growth'
@@ -102,6 +103,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
           : null;
     case 'zone.removed':
       return p.reason === 'the GM cleared it' ? 'GM: the overgrown ground is cleared' : null;
+    case 'action.lost':
+      return `${name(p.creatureId)} loses its action, ${p.reason}`;
     case 'zone.moved':
       return 'The moonbeam moves';
     case 'attack.rolled': {
