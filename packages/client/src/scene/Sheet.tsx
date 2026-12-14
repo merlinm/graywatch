@@ -17,6 +17,7 @@ import {
   toolUse,
   SRD_CONTENT,
   type CharacterState,
+  type Condition,
   type Creature,
   type CreatureRef,
   type ResourceKey,
@@ -160,10 +161,14 @@ export function Sheet({
       <StatusStrip
         entries={statusOf(c, clock, inCombat)}
         nameOf={nameOf}
-        canEnd={(e) => gm || (e.kind === 'concentration' && canAct)}
+        canEnd={() => gm || canAct}
         onEnd={(e) =>
           void submit(
-            e.kind === 'concentration' || !gm ? { type: 'effect.end', effectId: e.effectId } : { type: 'effect.end', effectId: e.effectId, targetId: c.id },
+            e.kind === 'condition'
+              ? { type: 'condition.remove', creatureId: c.id, condition: e.icon as Condition }
+              : e.kind === 'concentration'
+                ? { type: 'effect.end', effectId: e.effectId! }
+                : { type: 'effect.end', effectId: e.effectId!, targetId: c.id },
           )
         }
       />

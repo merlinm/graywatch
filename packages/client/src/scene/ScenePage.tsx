@@ -14,6 +14,7 @@ import {
   isArea,
   lightCells,
   viewCells,
+  CONDITIONS,
   LIGHTS,
   PLACED_LIGHTS,
   type LightKind,
@@ -70,6 +71,7 @@ import { artFor, libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
 import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
+import { EffectModal } from './EffectModal';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -169,6 +171,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
+  /* The creature the GM is putting an effect on (Add effect…). */
+  const [effectFor, setEffectFor] = useState<string | null>(null);
   const [hover, setHover] = useState<Cell | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
@@ -916,8 +920,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           pick: (o) => o.intent && submit(o.intent),
         });
       }
-      if (gm) items.push(...encounterItems(t), ...tokenItems(t));
-      else if (t.kind === 'character' && mine(t.id))
+      if (mine(t.id) && t.conditions.includes('prone')) {
+        const intent: SceneIntent = { type: 'stand', creatureId: t.id };
+        items.push({ label: 'Stand up', note: combat && t.inCombat ? 'half its speed' : undefined, reason: dryRun(world, me_, intent), run: run(intent) });
+      }
+      if (gm) {
+        /* Conditions on and off with a click; anything more (a name, a time, a note) through Add effect…. */
+        const conds: Option[] = CONDITIONS.map((k) => {
+          const on = t.conditions.includes(k);
+          const intent: SceneIntent = on
+            ? { type: 'condition.remove', creatureId: t.id, condition: k }
+            : { type: 'effect.add', creatureId: t.id, conditions: [k] };
+          return { label: `${on ? '✓ ' : ''}${k[0]!.toUpperCase()}${k.slice(1)}`, note: on ? 'remove' : '', reason: dryRun(world, me_, intent), intent };
+        });
+        items.push({ label: 'Conditions', sub: conds, pick: (o) => o.intent && submit(o.intent) });
+        items.push({ label: 'Add effect…', run: () => setEffectFor(t.id) });
+        items.push(...encounterItems(t), ...tokenItems(t));
+      } else if (t.kind === 'character' && mine(t.id))
         items.push({ label: t.art ? 'Change picture…' : 'Add picture…', run: () => void setPortrait(t.id, false) });
       items.push({ label: 'Ping it', run: () => feed.current?.mark(t.pos) });
       const dist = who && !self ? `${distanceFt(who, t)} ft from ${who.name}` : undefined;
@@ -1795,6 +1814,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             })()}
 
           <PromptModal scene={scene} board={board} mine={mine} gm={gm} submit={submit} />
+          {gm && effectFor && board?.creatures[effectFor] && (
+            <EffectModal
+              name={board.creatures[effectFor]!.name}
+              creatureId={effectFor}
+              has={board.creatures[effectFor]!.conditions}
+              submit={submit}
+              onClose={() => setEffectFor(null)}
+            />
+          )}
         </main>
 
         {rightOpen && (

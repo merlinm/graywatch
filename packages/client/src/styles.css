@@ -4049,6 +4049,77 @@ button.cs-medal:disabled {
   padding: 5px 16px;
 }
 
+/* ---------- effects set by hand, and the player's notes ---------- */
+.effect-modal {
+  width: min(520px, calc(100vw - 32px));
+}
+.effect-conds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 10px;
+  margin: 8px 0 10px;
+  padding: 6px 8px;
+  border: 1px solid rgba(138, 106, 42, 0.45);
+  border-radius: 3px;
+}
+.effect-conds label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.effect-conds label.has {
+  opacity: 0.55;
+}
+.effect-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+  font-size: 13px;
+  flex: 1;
+}
+.effect-field input,
+.effect-field select,
+.effect-field textarea,
+.notes-modal textarea {
+  font: inherit;
+  font-size: 14px;
+}
+.effect-field textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+.effect-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.effect-kind {
+  margin: 6px 0;
+}
+.notes-modal {
+  width: min(600px, calc(100vw - 32px));
+}
+.notes-modal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 300px;
+  resize: vertical;
+}
+.cs-effects {
+  margin: 4px 0;
+}
+.cs-notes {
+  white-space: pre-line;
+}
+.cs-body h4 {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
 /* ---------- resources ticked by hand ---------- */
 .pip-row {
   display: inline-flex;
@@ -7614,16 +7685,6 @@ button.link.danger-link {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
-}
-.cs-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 8px;
-}
-.cs-status .status-strip {
-  margin: 0;
 }
 .map-conc {
   position: absolute;

@@ -1,8 +1,8 @@
 /*
  * A creature's status, drawn: painted badges (on tokens, in the encounter
  * list) and the Status strip of a sheet, a chip per entry that opens to say
- * what it does, who caused it and how long it lasts, with End for whoever
- * may end it. Everything comes from the engine's statusOf.
+ * what it does, who caused it and how long it lasts, with End (or Remove,
+ * for a plain condition) for whoever may end it. Everything comes from the engine's statusOf.
  */
 
 import { useState } from 'react';
@@ -77,14 +77,16 @@ export function StatusStrip({
             )}
             {at.holds?.length ? <div className="status-meta">Holding {at.holds.map(nameOf).join(', ')}</div> : null}
             <p>{at.detail}</p>
-            {at.effectId && canEnd(at) && (
+            {(at.effectId || at.kind === 'condition') && canEnd(at) && (
               <div className="status-end">
                 {confirm === at.key ? (
                   <>
                     <span>
                       {at.kind === 'concentration'
                         ? `Stop concentrating? ${at.label.replace(/^Concentrating on /, '')} ends for everyone it holds.`
-                        : `End ${at.label}?`}
+                        : at.kind === 'condition'
+                          ? `No longer ${at.label.toLowerCase()}?`
+                          : `End ${at.label}?`}
                     </span>
                     <button type="button" onClick={() => setConfirm(null)}>
                       Keep
@@ -98,12 +100,12 @@ export function StatusStrip({
                         setConfirm(null);
                       }}
                     >
-                      {at.kind === 'concentration' ? 'Drop it' : 'End it'}
+                      {at.kind === 'concentration' ? 'Drop it' : at.kind === 'condition' ? 'Remove it' : 'End it'}
                     </button>
                   </>
                 ) : (
                   <button type="button" onClick={() => setConfirm(at.key)}>
-                    {at.kind === 'concentration' ? 'Drop concentration…' : 'End…'}
+                    {at.kind === 'concentration' ? 'Drop concentration…' : at.kind === 'condition' ? 'Remove…' : 'End…'}
                   </button>
                 )}
               </div>

@@ -777,6 +777,40 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('takes conditions and effects off by hand, and keeps the player’s notes', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    /* As a map would leave him: prone, and held by a net that restrains. */
+    const net = {
+      id: 'sc-1/9',
+      spellId: 'gm',
+      name: 'Net',
+      caster: { id: 'ch-1', sceneId: null },
+      concentration: false,
+      conditions: ['restrained' as const],
+      mods: {},
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+    };
+    c.s = { ...c.s, live: { ...c.s.live!, conditions: ['prone', 'restrained'], effects: [net] } };
+    expect(c.do({ type: 'character.condition.remove', condition: 'restrained' })).toMatch(/end the effect/);
+    expect(c.do({ type: 'character.condition.remove', condition: 'prone' }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+    c.do({ type: 'character.condition.remove', condition: 'prone' });
+    expect(c.s.live!.conditions).toEqual(['restrained']);
+    c.do({ type: 'character.effect.end', effectId: 'sc-1/9' }, { campaign: undefined });
+    expect(c.s.live!.effects).toEqual([]);
+    expect(c.s.live!.conditions).toEqual([]);
+    expect(c.do({ type: 'character.effect.end', effectId: 'sc-1/9' })).toMatch(/no such effect/);
+
+    c.do({ type: 'character.notes', notes: 'Owes Pip three silver.\n' });
+    expect(c.s.notes).toBe('Owes Pip three silver.');
+    expect(c.do({ type: 'character.notes', notes: 'x' }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+  });
+
   it('gives and spends inspiration', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });

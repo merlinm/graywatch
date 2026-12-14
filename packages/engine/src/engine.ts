@@ -134,6 +134,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'save.roll',
   'save.expire',
   'effect.end',
+  'effect.add',
+  'condition.remove',
 ]);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
@@ -2380,10 +2382,11 @@ const HANDLERS: Handlers = {
     const caster = loadedIds(c).find((x) => vitalsOf(c, x)?.concentration?.effectId === id);
     if (!holders.length && !caster) fail('invalid', 'no such effect');
     if (i.targetId !== undefined) {
-      /* Freeing one creature (shaking a sleeper awake, a ruling): the GM, for now. */
+      /* Freeing one creature (shaking a sleeper awake, a ruling): the GM, or whoever controls it. */
       if (!holders.includes(i.targetId)) fail('invalid', 'that creature is not affected');
-      gmOnly(c);
-      loseEffect(c, i.targetId, id, 'ended by the GM');
+      const who = view(c, i.targetId);
+      control(c, who);
+      loseEffect(c, who.id, id, c.actor.role === 'gm' ? 'ended by the GM' : `ended by hand on ${who.name}`);
       return;
     }
     if (c.actor.role === 'gm') {
@@ -2394,6 +2397,50 @@ const HANDLERS: Handlers = {
     const who = caster ? creatureOf(c.w, caster) : null;
     if (!who || !controls(c, who)) fail('forbidden', 'only the GM, or the caster ending their own concentration');
     endConcentration(c, who!.id, 'concentration dropped');
+  },
+
+  'effect.add'(c, i) {
+    gmOnly(c);
+    const who = view(c, i.creatureId);
+    const conditions = Array.isArray(i.conditions) ? [...new Set(i.conditions)] : fail('invalid', 'conditions is a list');
+    for (const k of conditions) if (!CONDITIONS.includes(k)) fail('invalid', `no condition ${String(k)}`);
+    const name = typeof i.name === 'string' ? i.name.trim().slice(0, 60) : '';
+    const note = typeof i.note === 'string' ? i.note.trim().slice(0, 300) : '';
+    const seconds = i.seconds ?? null;
+    if (seconds !== null && (!Number.isInteger(seconds) || seconds < 1 || seconds > 365 * 86400)) fail('invalid', 'seconds is a whole number from 1, or none');
+    if (!name && !conditions.length) fail('invalid', 'give it a name or a condition');
+    /* A condition alone, with nothing else said about it: the plain condition. */
+    if (!name && !note && seconds === null && conditions.length === 1) {
+      if (who.conditions.includes(conditions[0]!)) fail('invalid', `${who.name} is already ${conditions[0]}`);
+      if (who.conditionImmune.includes(conditions[0]!)) fail('invalid', `${who.name} cannot be ${conditions[0]}`);
+      addCondition(c, who, conditions[0]!, null);
+      return;
+    }
+    const fx: CreatureEffect = {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}`,
+      spellId: 'gm',
+      name: name || conditions.map((k) => k[0]!.toUpperCase() + k.slice(1)).join(', '),
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions,
+      mods: {},
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: seconds === null ? null : c.w.scene.clock + seconds,
+      tickOn: seconds === null ? null : who.id,
+      gm: { note, bad: typeof i.bad === 'boolean' ? i.bad : conditions.length > 0 },
+    };
+    gainEffect(c, who.id, fx);
+  },
+
+  'condition.remove'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    if (!CONDITIONS.includes(i.condition)) fail('invalid', `no condition ${String(i.condition)}`);
+    if (!who.conditions.includes(i.condition)) fail('invalid', `${who.name} is not ${i.condition}`);
+    if (imposedByEffect(c, who.id, i.condition, null)) fail('invalid', `an effect holds ${who.name} ${i.condition}: end the effect`);
+    if (i.condition === 'unconscious' && who.hp === 0) fail('invalid', `${who.name} is at 0 hit points: heal them first`);
+    removeCondition(c, who, i.condition);
   },
 
   'time.advance'(c, i) {

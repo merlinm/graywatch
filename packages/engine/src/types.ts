@@ -325,6 +325,8 @@ export interface CreatureEffect {
   endsAt: number | null;
   /** In combat it runs out as this creature's turn starts (the caster's: "until the start of your next turn"). */
   tickOn: string | null;
+  /** Put on by the GM (`effect.add`), not cast: its caster is the holder, and it says what it does in `note`. */
+  gm?: { note: string; bad: boolean };
 }
 
 /** What lasting effects do to a creature, beyond conditions. */
@@ -890,7 +892,17 @@ export type SceneIntent =
     }
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }
-  | { type: 'effect.end'; effectId: string; /** Free one creature only (shaking a sleeper awake). */ targetId?: string }
+  /** Free one creature only (shaking a sleeper awake, shrugging a spell off by hand): the GM, or whoever controls it. */
+  | { type: 'effect.end'; effectId: string; targetId?: string }
+  /**
+   * The GM puts something on a creature, at any time, for any reason: a
+   * condition alone (no name, no time), or a named effect that may impose
+   * conditions and may run out after `seconds` (null: until ended), with a
+   * note on what it does. `bad` colours it as a hindrance.
+   */
+  | { type: 'effect.add'; creatureId: string; name?: string; conditions: Condition[]; seconds?: number | null; note?: string; bad?: boolean }
+  /** A condition taken off by hand (standing up from prone without the cost, a ruling): the GM, or whoever controls the creature. */
+  | { type: 'condition.remove'; creatureId: string; condition: Condition }
   | { type: 'time.advance'; seconds: number }
   | { type: 'gm.set'; targetId: string; set: GmSetFields; reason?: string }
   | { type: 'gm.turn'; creatureId: string }

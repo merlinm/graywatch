@@ -1,7 +1,9 @@
 /*
  * The character sheet as a page of its own, fitted to the screen: a banner
  * with the vitals, then panels for abilities and skills, actions, spells,
- * features and feats, inventory, and the character's story. Each panel
+ * features and feats, inventory, and Miscellaneous: what is on the
+ * character now (conditions and effects, each removable by hand), its
+ * story, and the player's own notes. Each panel
  * scrolls inside itself, so the page never does (on a large enough screen).
  * It reads the sheet frozen at finalize or level-up, and the live hit
  * points, hit dice and spell slots.
@@ -17,6 +19,7 @@ import {
   statusOf,
   type Ability,
   type CharacterIntent,
+  type Condition,
   type CharacterSheet,
   type ResourceKey,
   type SpellEntry,
@@ -127,6 +130,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const [restOpen, setRestOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   /* Resources and rests by hand: the server checks them, then the sheet reloads. */
   const act = async (intent: CharacterIntent) => {
     setNote(null);
@@ -158,6 +162,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
     ) : null;
   const st = view.state;
   const live = st.live;
+  /* The owner writes the notes; a GM looking sees them. */
+  const mine = st.ownerId === String(me.accountId);
   const maxHp = sheet.maxHp + (live?.maxHpBonus ?? 0);
   const details = st.build.details;
   /* Every spell the character has: those the engine plays on the map, and those settled with the GM. */
@@ -422,17 +428,6 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             <figcaption>Inspiration</figcaption>
           </figure>
         </div>
-        {live && statusOf(live, null).length > 0 && (
-          <div className="cs-status">
-            <StatusStrip
-              entries={statusOf(live, null)}
-              nameOf={(ref) => (ref.id === String(characterId) && !ref.sceneId ? sheet.name : ref.sceneId ? 'a creature on the map' : 'another character')}
-              canEnd={() => false}
-              onEnd={() => undefined}
-            />
-            <small className="muted">Spells and effects are ended on the map.</small>
-          </div>
-        )}
       </header>
 
       <main className="cs-grid">
@@ -859,16 +854,47 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           </ul>
         </Panel>
 
-        <Panel title="Story" className="cs-story">
+        <Panel
+          title="Miscellaneous"
+          className="cs-story"
+          tools={
+            mine ? (
+              <button type="button" className="cs-tool" onClick={() => setNotesOpen(true)}>
+                {st.notes ? 'Edit notes…' : 'Add notes…'}
+              </button>
+            ) : undefined
+          }
+        >
+          <h3>Effects</h3>
+          {live && statusOf(live, null).length > 0 ? (
+            <div className="cs-effects">
+              <StatusStrip
+                entries={statusOf(live, null)}
+                nameOf={(ref) => (ref.id === String(characterId) && !ref.sceneId ? sheet.name : ref.sceneId ? 'a creature on the map' : 'another character')}
+                canEnd={(e) => e.kind !== 'concentration'}
+                onEnd={(e) =>
+                  void act(
+                    e.kind === 'condition'
+                      ? { type: 'character.condition.remove', condition: e.icon as Condition }
+                      : { type: 'character.effect.end', effectId: e.effectId! },
+                  )
+                }
+              />
+              <small className="muted">Click one to see what it does, or to remove it by hand. Spells held by concentration are dropped on the map.</small>
+            </div>
+          ) : (
+            <p className="cs-none">Nothing on {sheet.name} now.</p>
+          )}
+          <h3>Story</h3>
           {details.appearance && (
             <>
-              <h3>Appearance</h3>
+              <h4>Appearance</h4>
               <p>{details.appearance}</p>
             </>
           )}
           {details.backstory && (
             <>
-              <h3>Backstory</h3>
+              <h4>Backstory</h4>
               <p className="cs-backstory">{details.backstory}</p>
             </>
           )}
@@ -877,8 +903,79 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               No story written yet. <a href={`#/character/${characterId}`}>Add appearance and backstory</a>.
             </p>
           )}
+          <h3>Notes</h3>
+          {st.notes ? (
+            <p className="cs-notes">{st.notes}</p>
+          ) : (
+            <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
+          )}
         </Panel>
+        {notesOpen && (
+          <NotesModal
+            name={sheet.name}
+            notes={st.notes ?? ''}
+            onSave={async (notes) => {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.notes', notes });
+              reload();
+              return r.ok ? null : r.message;
+            }}
+            onClose={() => setNotesOpen(false)}
+          />
+        )}
       </main>
+    </div>
+  );
+}
+
+/** The player's notes on their character: free text, saved whole. */
+function NotesModal({ name, notes, onSave, onClose }: { name: string; notes: string; onSave(notes: string): Promise<string | null>; onClose(): void }) {
+  const [text, setText] = useState(notes);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        className="hp-modal notes-modal"
+        role="dialog"
+        aria-label={`Notes: ${name}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy) return;
+          if (text.trim() === notes.trim()) return onClose();
+          setBusy(true);
+          void onSave(text).then((err) => {
+            setBusy(false);
+            if (err) setError(err);
+            else onClose();
+          });
+        }}
+      >
+        <h2>
+          Notes <span>· {name}</span>
+        </h2>
+        <textarea
+          autoFocus
+          rows={14}
+          maxLength={20000}
+          value={text}
+          placeholder="Names, debts, clues, promises, what the old woman said…"
+          onChange={(e) => setText(e.target.value)}
+        />
+        {error && <p className="error">{error}</p>}
+        <div className="hp-buttons">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

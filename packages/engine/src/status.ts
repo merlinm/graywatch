@@ -133,7 +133,7 @@ export function statusOf(v: Pick<Vitals, 'conditions' | 'effects' | 'concentrati
   /* A condition an effect imposes is told with the effect (Hold Person: paralyzed). */
   const fromEffects = new Set(v.effects.flatMap((fx) => fx.conditions));
   for (const fx of v.effects) {
-    const bad = harmful(fx);
+    const bad = fx.gm ? fx.gm.bad : harmful(fx);
     const parts = [...fx.conditions.map((c) => cap(c)), ...modsText(fx.mods)];
     if (fx.repeatSave) parts.push(`a ${fx.repeatSave.ability.toUpperCase()} save (DC ${fx.repeatSave.dc}) at the end of each of its turns ends it`);
     if (fx.endsOnDamage) parts.push('taking damage ends it');
@@ -143,9 +143,9 @@ export function statusOf(v: Pick<Vitals, 'conditions' | 'effects' | 'concentrati
       kind: 'effect',
       icon: iconOf(fx, bad),
       label: fx.name,
-      detail: parts.length ? `${cap(parts.join('; '))}.` : '',
+      detail: [parts.length ? `${cap(parts.join('; '))}.` : '', fx.gm?.note ?? ''].filter(Boolean).join(' '),
       bad,
-      source: fx.caster,
+      source: fx.gm ? null : fx.caster,
       left: fx.untilTurnEnd != null ? 'until the end of its next turn' : timeLeft(fx.endsAt, clock, inCombat),
       effectId: fx.id,
     });

@@ -17,10 +17,12 @@ import type { Rng } from './rng';
 import { abilityMod } from './rules';
 import {
   ABILITIES,
+  CONDITIONS,
   DAMAGE_TYPES,
   LIVE_EVENT_TYPES,
   REACTION_KINDS,
   RuleError,
+  type Condition,
   type DamageRecord,
   type DamageType,
   type LiveEvent,
@@ -71,6 +73,8 @@ export interface CharacterState {
    * Missing or null: none.
    */
   portrait?: string | null;
+  /** The player's own notes, free text, kept with the character. */
+  notes?: string;
   version: number;
 }
 
@@ -152,6 +156,12 @@ export type CharacterIntent =
   | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number }
   /** Inspiration given (by the GM, usually) or spent, by the owner or the GM. */
   | { type: 'character.inspiration'; on: boolean }
+  /** A condition taken off by hand, away from the map (or anywhere): the owner or the GM. One an effect imposes goes with the effect. */
+  | { type: 'character.condition.remove'; condition: Condition }
+  /** An effect on the character ended by hand: the owner or the GM. */
+  | { type: 'character.effect.end'; effectId: string }
+  /** The player's notes, replaced whole: the owner only. */
+  | { type: 'character.notes'; notes: string }
   /** The character's picture (`p<n>` or `builtin/<file>`), or null for none; by the owner or the campaign's GM. */
   | { type: 'character.portrait'; art: string | null }
   /** Fill a character just created from a backup file (see backupOf): its owner only, before anything else happens to it. */
@@ -202,6 +212,7 @@ export type CharacterEvent =
   | { type: 'inspiration.set'; on: boolean }
   | { type: 'hitDice.set'; left: number }
   | { type: 'portrait.set'; art: string | null }
+  | { type: 'notes.set'; notes: string }
   | { type: 'character.restored'; character: CharacterBackup }
   /** What the rest gave back, as the values afterwards. */
   | {
@@ -354,6 +365,9 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       break;
     case 'portrait.set':
       n.portrait = e.art;
+      break;
+    case 'notes.set':
+      n.notes = e.notes;
       break;
     case 'character.restored': {
       const c = structuredClone(e.character);
@@ -844,6 +858,39 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (!!s.live!.inspiration === intent.on) fail('invalid', intent.on ? 'already inspired' : 'has no inspiration to spend');
         emit({ type: 'inspiration.set', on: intent.on });
         break;
+      case 'character.condition.remove': {
+        hand();
+        const live = s.live!;
+        if (!CONDITIONS.includes(intent.condition)) fail('invalid', `no condition ${String(intent.condition)}`);
+        if (!live.conditions.includes(intent.condition)) fail('invalid', `not ${intent.condition}`);
+        if ((live.effects ?? []).some((fx) => fx.conditions.includes(intent.condition)))
+          fail('invalid', `an effect imposes ${intent.condition}: end the effect`);
+        if (intent.condition === 'unconscious' && live.hp === 0) fail('invalid', 'at 0 hit points: heal first');
+        emit({ type: 'condition.removed', targetId: s.id, condition: intent.condition });
+        break;
+      }
+      case 'character.effect.end': {
+        hand();
+        const live = s.live!;
+        const fx = (live.effects ?? []).find((x) => x.id === intent.effectId);
+        if (!fx) fail('invalid', 'no such effect on this character');
+        emit({ type: 'effect.lost', targetId: s.id, effectId: fx!.id, reason: 'ended by hand' });
+        /* Its conditions go too, unless another effect still imposes them (or the character lies at 0 hit points). */
+        const rest = (live.effects ?? []).filter((x) => x.id !== fx!.id);
+        for (const k of fx!.conditions)
+          if (live.conditions.includes(k) && !rest.some((x) => x.conditions.includes(k)) && !(k === 'unconscious' && live.hp === 0))
+            emit({ type: 'condition.removed', targetId: s.id, condition: k });
+        break;
+      }
+      case 'character.notes': {
+        if (s.status === 'new') fail('wrong_status', 'character does not exist');
+        if (s.ownerId !== ctx.actor.userId) fail('forbidden', 'only the owner writes its notes');
+        if (typeof intent.notes !== 'string') fail('invalid', 'notes are text');
+        const notes = intent.notes.replace(/\s+$/, '').slice(0, 20000);
+        if (notes === (s.notes ?? '')) fail('invalid', 'the notes are unchanged');
+        emit({ type: 'notes.set', notes });
+        break;
+      }
       case 'character.resource':
         hand();
         spend(s, intent.resource, intent.used, emit);

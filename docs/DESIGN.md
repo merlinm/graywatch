@@ -259,6 +259,16 @@ and a list of steps built from a few primitives:
   comes) lasts between scenes. A condition an effect imposes is removed when
   the effect goes, unless another effect still imposes it or the creature is
   at 0 HP. Events: `effect.gained`, `effect.lost`.
+- **Effects by hand.** The GM can put a condition or an effect on any
+  creature at any time (`effect.add`: conditions, and optionally a name, a
+  time and a note on what it does; a plain condition with nothing else is
+  simply added). It is told as a boon or a hindrance as its conditions
+  suggest, unless the GM says. The GM or the creature's player can take a
+  condition off by hand (`condition.remove`; not one an effect imposes, and
+  not unconscious at 0 HP) or end an effect on it (`effect.end` with a
+  target); on the character page, `character.condition.remove` and
+  `character.effect.end` do the same between scenes. Standing from prone
+  this way costs no movement; the Stand up action does.
 - **Concentration belongs to the caster** (`Concentration` in its vitals):
   the effect, and references (`{id, sceneId}`; `sceneId` set for monsters)
   to everyone holding it. One at a time; casting another concentration spell
@@ -274,8 +284,10 @@ and a list of steps built from a few primitives:
   (`client/public/art/status`), what it does, its caster and the time left
   (rounds in combat, minutes outside). Tokens wear up to three badges on the
   rim and a turning gold ring while concentrating; the sheet has a chip per
-  entry that opens to the details, with End for the GM and Drop
-  concentration for the caster's player; the encounter list shows the
+  entry that opens to the details, with Remove… for the GM and the
+  creature's player and Drop concentration for the caster's player; the
+  GM's token menu has Conditions (on and off with a click) and Add effect…,
+  and Stand up is in the menu of a prone creature; the encounter list shows the
   badges; the character sheet shows what a character carries between
   scenes. A player's concentration also sits on the map, bottom left, to
   drop at once. Everyone sees every status of the creatures they can see.
@@ -887,7 +899,9 @@ Settled with the project owner (2026-12-11); colours come later.
   abilities, skills and proficiencies; actions (attacks, the standard
   actions, bonus actions, reactions, features with uses); spells (ability,
   save DC, attack bonus, slots, spells by level); features and feats;
-  inventory (worn armour marked, weapon and armour details); story.
+  inventory (worn armour marked, weapon and armour details); miscellaneous:
+  effects first (removable by hand), then the story, then the player's own
+  notes, written in a dialog (`character.notes`, the owner only).
 - **The left panel has three subpanels**: ability scores, skills,
   proficiencies. Scores and proficiencies take the height they need and
   only Skills scrolls. Ability badges are one fixed size and wrap to fit
@@ -1204,8 +1218,9 @@ code. Where it comes from matters:
   harm, but the client may want to hide it.
 - Death saves are still rolled by the server; they could follow `saveRolls`
   too.
-- Shaking a sleeper awake is a GM action (`effect.end` with a target) for
-  now, not a creature's action.
+- Shaking a sleeper awake is ending the effect by hand (`effect.end` with a
+  target, by the GM or the sleeper's player) for now, not a creature's
+  action.
 
 - Redaction: hidden tokens are left out for players, but monster HP is
   still sent exact (in the scene and in `damage.dealt` events). Descriptive
