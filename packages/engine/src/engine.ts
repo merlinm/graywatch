@@ -678,15 +678,19 @@ function resolveAttack(
   /* Hunter's Mark: the attacker's weapon hits on a creature it marked deal more, of the weapon's own type. */
   const me = refOf(c, attackerId);
   const marks = spellId ? [] : t.effects.filter((fx) => fx.mods.mark && fx.caster.id === me.id && fx.caster.sceneId === me.sceneId);
+  /* Branding Smite: the attacker's next weapon hit deals more, radiant. */
+  const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
   const parts = [
     ...ctx.attack.damage,
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
+    ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
   ];
   /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
   const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
   const halve = !spellId && attacker.weakened && strength;
   if (parts.length) dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack, halve), crit);
+  if (smite) brand(c, attackerId, targetId, smite);
   const rider = ctx.attack.onHit;
   const after = view(c, targetId);
   /* More damage on a failed save (venom), rolled now, halved on a success when the rider says so. */
@@ -710,6 +714,21 @@ function resolveAttack(
       condition: cond,
     });
   return outcome;
+}
+
+/** Branding Smite lands: the smite leaves the attacker and the creature hit glows, for as long as the caster concentrates. */
+function brand(c: Ctx, attackerId: string, targetId: string, smite: CreatureEffect) {
+  loseEffect(c, attackerId, smite.id, 'the smite struck', true);
+  const conc = vitalsOf(c, attackerId)?.concentration;
+  if (conc?.effectId !== smite.id) return;
+  live(c, attackerId, { type: 'concentration.changed', targetId: attackerId, targets: [] });
+  const t = view(c, targetId);
+  if (!isAlive(t) || t.death.dead) {
+    settleConcentration(c, attackerId);
+    return;
+  }
+  const { smite: _s, ...mods } = smite.mods;
+  gainEffect(c, targetId, { ...smite, mods: { ...mods, glowing: true } });
 }
 
 /**
@@ -1471,11 +1490,14 @@ function castSpell(c: Ctx, plan: CastPlan) {
         }
         break;
       case 'apply': {
-        const { op: _op, maxHpPerSlot, ...spec } = st;
-        /* Aid: more hit points at a higher slot. */
-        if (spec.mods?.maxHp) spec.mods = { ...spec.mods, maxHp: spec.mods.maxHp + (maxHpPerSlot ?? 0) * Math.max(0, slot - sp.level) };
+        const { op: _op, maxHpPerSlot, smitePerSlot, ...spec } = st;
+        const up = Math.max(0, slot - sp.level);
+        /* Aid: more hit points at a higher slot; Branding Smite: more dice. */
+        if (spec.mods?.maxHp) spec.mods = { ...spec.mods, maxHp: spec.mods.maxHp + (maxHpPerSlot ?? 0) * up };
+        if (spec.mods?.smite) spec.mods = { ...spec.mods, smite: scaleDice(spec.mods.smite, 1, smitePerSlot, up) };
         const fx = makeEffect(c, sp, caster, spec, null);
-        for (const id of unique) {
+        /* A spell on oneself (Branding Smite) holds its caster. */
+        for (const id of sp.target.kind === 'self' ? [caster.id] : unique) {
           const before = creatureOf(c.w, id);
           if (!before) continue;
           gainEffect(c, id, fx);

@@ -180,10 +180,14 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${name(e.streamId)} takes a ${p.kind} rest${spent ? `, spends ${spent.rolls.length}d${spent.die} (${spent.rolls.join(', ')}) and regains ${spent.healed} hit points` : ''}`;
     }
     case 'effect.gained':
-      return p.effect.mods?.mark ? `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})` : `${name(p.targetId)} is under ${p.effect.name}`;
+      if (p.effect.mods?.mark) return `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})`;
+      if (p.effect.mods?.smite) return `${name(p.targetId)}'s weapon gleams with radiance (${p.effect.name})`;
+      if (p.effect.mods?.glowing) return `${name(p.targetId)} is branded and sheds light (${p.effect.name})`;
+      return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'mark.moved':
       return null;
     case 'effect.lost':
+      if (p.reason === 'the smite struck') return null;
       return `${name(p.targetId)} is free of an effect (${p.reason})`;
     case 'concentration.ended':
       return `${name(p.targetId)} stops concentrating (${p.reason})`;

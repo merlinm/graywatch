@@ -1096,6 +1096,8 @@
     "rangeFt": "self",
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply", "mods": { "smite": "2d6" }, "smitePerSlot": "1d6" }],
     "summary": "Your next weapon hit deals an extra 2d6 radiant and makes the target shed light; it cannot be invisible. 1d6 more per slot level. Bonus action.",
     "classes": ["paladin"]
   },

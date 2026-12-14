@@ -358,6 +358,13 @@ export interface EffectMods {
    * (Aid). Two such effects do not add up: the larger counts.
    */
   maxHp?: number;
+  /**
+   * Its next weapon hit deals these dice more, radiant, and brands the
+   * creature hit (Branding Smite): the effect then moves onto that creature.
+   */
+  smite?: string;
+  /** Sheds light: being invisible does not hide it (branded by Branding Smite). */
+  glowing?: boolean;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
   weakened?: boolean;
   /** One more action each turn: Dash, Disengage, or a single weapon attack (Haste). */
@@ -768,8 +775,9 @@ export interface Creature extends CreatureStats, Vitals {
   /** Dice that effects add to its attack rolls and saves, with the effect giving each. */
   attackDice: { effectId: string; dice: string }[];
   saveDice: { effectId: string; dice: string }[];
-  /** From effects (EffectMods): outlined, weakened, hasted, lethargic. */
+  /** From effects (EffectMods): outlined, glowing, weakened, hasted, lethargic. */
   outlined: boolean;
+  glowing: boolean;
   weakened: boolean;
   hasted: boolean;
   lethargic: boolean;

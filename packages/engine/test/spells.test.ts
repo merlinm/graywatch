@@ -43,7 +43,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(72);
+    expect(SPELLS).toHaveLength(73);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1007,6 +1007,38 @@ describe("Hunter's Mark", () => {
     expect(t.board.creatures['g']!.effects).toEqual([]);
     expect(t.board.creatures['g2']!.effects).toMatchObject([{ name: "Hunter's Mark" }]);
     expect(t.c('ana').concentration?.targets).toMatchObject([{ id: 'g2' }]);
+    replays(t);
+  });
+});
+
+describe('Branding Smite', () => {
+  const PALADIN: Spellcasting = { ...CLERIC, ability: 'cha', spells: ['srd51:spell:branding-smite'], slots: [0, 4, 3, 2, 0, 0, 0, 0, 0, 0] };
+
+  it('a bonus action readies it; the next weapon hit deals more radiant and brands the creature hit', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, { spellcasting: PALADIN });
+    t.monster(mob('goblin', 'g', 30), 2, 1);
+    t.start([15, 5]);
+    t.do({ type: 'cast', casterId: 'ana', spellId: 'branding-smite', slot: 3 }, [], ana);
+    expect(t.board.creatures['ana']!.effects).toMatchObject([{ name: 'Branding Smite', mods: { smite: '3d6' } }]);
+    expect(t.c('ana').turn.bonusUsed).toBe(true);
+    /* A miss keeps it ready. */
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [2], ana);
+    expect(t.board.creatures['ana']!.effects).toHaveLength(1);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Longsword: 1d8 = 2, +3; the smite's 3d6 = 3, radiant. */
+    const hit = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 2, 1, 1, 1], ana);
+    expect(ev(hit, 'damage.dealt')).toMatchObject({ total: 8, parts: [{ dice: '1d8' }, { dice: '3d6', type: 'radiant' }] });
+    expect(t.board.creatures['ana']!.effects).toEqual([]);
+    expect(t.board.creatures['g']!.effects).toMatchObject([{ name: 'Branding Smite', mods: { glowing: true } }]);
+    expect(t.c('g').glowing).toBe(true);
+    expect(t.c('ana').concentration?.targets).toMatchObject([{ id: 'g' }]);
+    /* The next hit is plain. */
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    const again = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 2], ana);
+    expect(ev(again, 'damage.dealt')).toMatchObject({ total: 5 });
     replays(t);
   });
 });

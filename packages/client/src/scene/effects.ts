@@ -64,6 +64,7 @@ export type Fx =
   | { id: number; kind: 'prism'; from: Cell; to: Cell; hit: boolean; seed: number; delay: number; duration: number }
   /** A hunter's mark settling on a creature: sights close in and lock. `sizeFt` is the creature's. */
   | { id: number; kind: 'mark'; at: Cell; sizeFt: number; delay: number; duration: number }
+  | { id: number; kind: 'brand'; at: Cell; sizeFt: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
@@ -93,6 +94,8 @@ export const HAIL_FIRST_MS = 320;
 export const PRISM_MS = 1000;
 export const PRISM_REACH_MS = 110;
 
+/** Branding Smite landing: a flare of radiance on the creature hit. */
+export const BRAND_MS = 1500;
 /** How long a mark takes to close in and fade. */
 export const MARK_MS = 1300;
 
@@ -378,6 +381,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       case 'effect.gained': {
         const t = board.creatures[p.targetId];
         if (p.effect.mods?.mark && t) out.push({ id: next++, kind: 'mark', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: MARK_MS });
+        if (p.effect.mods?.glowing && t) out.push({ id: next++, kind: 'brand', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: BRAND_MS });
         break;
       }
       case 'hp.healed':

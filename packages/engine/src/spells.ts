@@ -27,6 +27,8 @@ export interface EffectSpec {
   aftermath?: { name: string; mods: EffectMods };
   /** Added to mods.maxHp for each slot level above the spell's (Aid: 5). */
   maxHpPerSlot?: number;
+  /** Added to mods.smite for each slot level above the spell's (Branding Smite: 1d6). */
+  smitePerSlot?: string;
   /** The target repeats the spell's save at the end of each of its turns. */
   repeatSave?: boolean;
   endsOnDamage?: boolean;

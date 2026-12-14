@@ -397,6 +397,24 @@ function PrismBeam({ fx }: { fx: Extract<Fx, { kind: 'prism' }> }) {
 }
 
 /** A hunter's mark settling on a creature: four sights close in from wide, turn, lock on, then fade to the mark. */
+/** Branding Smite lands: a flash, rays of radiance and a ring spreading from the creature hit. */
+function BrandFx({ fx }: { fx: Extract<Fx, { kind: 'brand' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const r = (fx.sizeFt / 2) * PX;
+  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
+  return (
+    <g pointerEvents="none" className="fx-brand" transform={`translate(${x} ${y})`}>
+      <circle r={r + 4} className="brand-flash" style={style} />
+      <g className="brand-rays" style={style}>
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d={`M${r * 0.6} 0 L${r * 2.4 + (i % 2 ? 0 : 10)} 0`} transform={`rotate(${i * 30 + 15})`} className="brand-ray" />
+        ))}
+      </g>
+      <circle r={r + 2} className="brand-ring" style={style} />
+    </g>
+  );
+}
+
 function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX + 6;
@@ -2017,6 +2035,20 @@ export function Board(props: BoardProps) {
             pointerEvents="none"
           />
         )}
+        {/* Branded (Branding Smite): it sheds a soft golden light. */}
+        {cr.glowing && !isDead(cr) && (
+          <circle
+            className="token-branded"
+            cx={cx}
+            cy={cy}
+            r={r + 5}
+            fill="none"
+            stroke="#fff1a8"
+            strokeWidth={8}
+            filter="url(#token-glow)"
+            pointerEvents="none"
+          />
+        )}
         {/* Holding a spell: a slow gold pulse round the token, there for all to see. */}
         {cr.concentration && !isDead(cr) && (
           <circle className="token-conc" cx={cx} cy={cy} r={r + 3} fill="none" stroke="#f3cd5a" strokeWidth={2.5} strokeDasharray="5 4" pointerEvents="none" />
@@ -2392,6 +2424,8 @@ export function Board(props: BoardProps) {
               <Whirl key={f.id} fx={f} />
             ) : f.kind === 'prism' ? (
               <PrismBeam key={f.id} fx={f} />
+            ) : f.kind === 'brand' ? (
+              <BrandFx key={f.id} fx={f} />
             ) : f.kind === 'mark' ? (
               <MarkFx key={f.id} fx={f} />
             ) : f.kind === 'sprout' ? (
