@@ -1967,11 +1967,14 @@ export function Board(props: BoardProps) {
   /* Turned back to north when the 3D view goes off; turned the short way round. */
   const goalOf = (on: boolean, tilt: number, yaw: number, from: number) => {
     const y = on ? yaw : 0;
-    return { tilt: on ? tilt : 0, rise: on ? Math.min(1, tilt / 15) : 0, yaw: y + 360 * Math.round((from - y) / 360) };
+    /* Never tipped past upright, whatever it is asked (the panel allows 55). */
+    const t = Math.min(60, Math.max(0, tilt));
+    return { tilt: on ? t : 0, rise: on ? Math.min(1, t / 15) : 0, yaw: y + 360 * Math.round((from - y) / 360) };
   };
   const [cam, setCam] = useState(() => ({ on: on3d, ...goalOf(on3d, goalTilt, goalYaw, 0) }));
   const live = useRef({ zoom, offset, cam });
   live.current = { zoom, offset, cam };
+  const lastFrame = useRef(0);
   const viewOf = (c: { tilt: number; yaw: number }, zoom_ = live.current.zoom, offset_ = live.current.offset): View => ({
     tilt: c.tilt,
     yaw: c.yaw,
@@ -1990,12 +1993,19 @@ export function Board(props: BoardProps) {
     const v = viewport.current;
     const mid = v ? { x: v.clientWidth / 2, y: v.clientHeight / 2 } : null;
     const anchor = mid && onFloor(mid, 0, viewOf(start));
-    let last = performance.now();
     let frame = 0;
     const step = (now: number) => {
       /* By the time gone, not by frames, so a slow machine turns as quickly as a fast one. */
-      const k = 1 - Math.exp(-Math.min(100, now - last) / 110);
-      last = now;
+      /*
+       * A frame's time is when the frame began, which can be before the
+       * change that started this easing: never less than nothing. A slider
+       * dragged restarts the easing at each step; the time runs on from the
+       * last frame, so the board keeps up with it.
+       */
+      const gap = now - lastFrame.current;
+      const dt = gap > 0 && gap < 100 ? gap : 16;
+      lastFrame.current = now;
+      const k = 1 - Math.exp(-dt / 110);
       const c = live.current.cam;
       const ease = (a: number, b: number, near: number) => (Math.abs(b - a) < near ? b : a + (b - a) * k);
       const next: typeof c = { on: true, tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004), yaw: ease(c.yaw, goal.yaw, 0.05) };
