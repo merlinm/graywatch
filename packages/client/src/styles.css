@@ -10674,6 +10674,49 @@ button.lore-leaf.picture:hover:not(:disabled) {
   width: 3em;
   text-align: right;
 }
+/* A figure as a chip: a disc lying on the board, its edge a stack of discs, its labels facing the viewer over it. */
+.standee.chip {
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.standee.chip > .chip-edge,
+.standee.chip > .standee-face,
+.standee.chip > .standee-flame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.standee.chip > .chip-edge {
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.standee.chip > .standee-face {
+  pointer-events: auto;
+}
+.chip-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.standee-label.chip-label {
+  bottom: auto;
+  transform-origin: 50% 100%;
+}
+.mapview-figures {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mapview-figures label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
 /* Light in the 3D view: a figure's shadow on the board, a flame's standing glow, the glow round a figure carrying a light. */
 .standee-shadow,
 .standee-glow {

@@ -204,7 +204,7 @@ export interface BoardProps {
    * The 3D view: how far the board tilts back and how far it is turned
    * (degrees, clockwise), and whether walls and levels stand up; none: the flat map.
    */
-  view3d?: { tilt: number; yaw: number; raised: boolean } | null;
+  view3d?: { tilt: number; yaw: number; raised: boolean; chips?: boolean } | null;
   /** The viewer turns the board: to this many degrees from north, clockwise (in the flat view, in quarter turns). */
   onTurn?(yaw: number): void;
   /** The flat map turned (no 3D view): a quarter turn, in degrees from north, clockwise. */
@@ -3016,20 +3016,130 @@ export function Board(props: BoardProps) {
       </div>
     );
   };
+  /*
+   * A figure as a chip: a thick disc lying on its square, like a game piece,
+   * its picture on the top face; its name and hit point bar float over it,
+   * facing the viewer. The edge is a stack of discs a pixel apart.
+   */
+  const chip = (cr: Creature) => {
+    const r = radius(cr);
+    const d = 2 * r;
+    const h = Math.max(3, Math.round(d * 0.12));
+    const dead = isDead(cr);
+    const k = dead ? 0 : cam.rise;
+    const status = dead ? [] : statusOf(cr, props.clock ?? 0, cr.inCombat).filter((e) => e.kind !== 'concentration');
+    const exact = props.exactHp(cr);
+    const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    const b = Math.min(16, Math.max(10, r * 0.6));
+    const lv = 1 - (1 - lightAt(cr.pos)) * cam.rise;
+    const color = cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side];
+    /* The chosen one lifts a little off the board. */
+    const z = zAt(cr.pos) + (dead ? 0.5 : 1) + (chosen(cr) ? Math.max(4, d * 0.15) * k : 0);
+    return (
+      <div
+        key={`chip-${cr.id}`}
+        data-token={cr.id}
+        className={`standee chip${chosen(cr) ? ' chosen' : props.activeId === cr.id ? ' active' : ''}`}
+        title={`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${dead ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}
+        style={{
+          opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
+          cursor: props.aiming ? 'crosshair' : 'pointer',
+          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${z}px)`,
+        }}
+      >
+        {Array.from({ length: h }, (_, j) => (
+          <i
+            key={j}
+            className="chip-edge"
+            style={{
+              width: d,
+              height: d,
+              background: `linear-gradient(rgba(0, 0, 0, ${0.5 - 0.15 * lv}), rgba(0, 0, 0, ${0.5 - 0.15 * lv})), ${color}`,
+              transform: `translate3d(${-r}px, ${-r}px, ${j}px)`,
+            }}
+          />
+        ))}
+        {lighting && cr.light && !dead && (
+          <i
+            className="standee-flame"
+            style={{ width: d * 2.4, height: d * 2.4, transform: `translate3d(${-1.2 * d}px, ${-1.2 * d}px, ${h}px)`, opacity: k }}
+          />
+        )}
+        <div
+          className="standee-face"
+          style={{
+            position: 'absolute',
+            width: d,
+            height: d,
+            background: color,
+            borderColor: SIDE_COLORS[cr.side],
+            filter: lv < 0.99 ? `brightness(${lv.toFixed(2)})` : undefined,
+            transform: `translate3d(${-r}px, ${-r}px, ${h}px)`,
+          }}
+        >
+          {cr.art && <img src={props.artUrl(cr.art, cr.id)} alt="" draggable={false} className={cr.hp <= 0 ? 'down' : undefined} />}
+          {dead && <i className="standee-dead" style={{ borderWidth: Math.max(3, r * 0.22) / 2 }} />}
+          {status.slice(0, 3).map((e, i) => {
+            const a = ((-75 + i * 38) * Math.PI) / 180;
+            return (
+              <img
+                key={e.key}
+                className="standee-badge"
+                src={statusIconUrl(e.icon)}
+                alt=""
+                style={{ width: b, height: b, left: r + Math.cos(a) * (r + 1) - b / 2, top: r + Math.sin(a) * (r + 1) - b / 2 }}
+              />
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+  /*
+   * A chip's name and hit point bar, drawn flat on the screen just over it:
+   * an upright label in the 3D scene would be sorted behind the see-through
+   * tops of raised walls, so the labels sit on a layer of their own, as the
+   * names do on the flat map.
+   */
+  const chipLabel = (cr: Creature) => {
+    const r = radius(cr);
+    const h = Math.max(3, Math.round(2 * r * 0.12));
+    const v = viewOf(cam, zoom, offset);
+    const p = onScreen({ x: c(cr.pos.x), y: c(cr.pos.y) }, zAt(cr.pos) + h, v);
+    const up = zoom * r * Math.cos(rad(cam.tilt)) + 2;
+    const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    return (
+      <div
+        key={`chip-label-${cr.id}`}
+        className="standee-label chip-label"
+        style={{ left: p.x, top: p.y - up, opacity: cr.hidden ? 0.6 : 1, transform: `translate(-50%, -100%) scale(${zoom})` }}
+      >
+        <span>{cr.name}</span>
+        <i>
+          <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
+        </i>
+      </div>
+    );
+  };
   /** A figure's shadow on the board under it, thrown away from a light near it. */
   const shadow = (cr: Creature) => {
     if (isDead(cr)) return null;
     const d = 2 * radius(cr);
-    const off = shadowOf(cr, d);
+    /* A chip is low: its shadow is round, a little wider than it, and thrown only a short way. */
+    const chips = !!props.view3d?.chips;
+    const far = shadowOf(cr, d);
+    const off = chips ? { x: far.x * 0.3, y: far.y * 0.3 } : far;
+    const w = chips ? d * 1.15 : d * 0.9;
+    const h = chips ? d * 1.15 : d * 0.55;
     return (
       <i
         key={`shadow-${cr.id}`}
         className="standee-shadow"
         style={{
-          width: d * 0.9,
-          height: d * 0.55,
+          width: w,
+          height: h,
           opacity: cam.rise * (cr.hidden ? 0.3 : 0.6),
-          transform: `translate3d(${c(cr.pos.x) + off.x - d * 0.45}px, ${c(cr.pos.y) + off.y - d * 0.275}px, ${zAt(cr.pos) + 0.3}px)`,
+          transform: `translate3d(${c(cr.pos.x) + off.x - w / 2}px, ${c(cr.pos.y) + off.y - h / 2}px, ${zAt(cr.pos) + 0.3}px)`,
         }}
       />
     );
@@ -3624,10 +3734,22 @@ export function Board(props: BoardProps) {
             {shown.filter((cr) => !isDead(cr)).map(flatToken)}
             {shown.map(shadow)}
             {lighting && (props.objects ?? []).filter((o) => o.lit && objDrag?.id !== o.id).map(flame)}
-            {shown.map(standee)}
+            {shown.map(props.view3d?.chips ? chip : standee)}
           </div>
         )}
       </div>
+      {tilted && props.view3d?.chips && (
+        <div className="chip-labels">
+          {shown
+            .filter((cr) => !isDead(cr))
+            .sort(
+              (x, y) =>
+                onScreen({ x: c(x.pos.x), y: c(x.pos.y) }, 0, viewOf(cam, zoom, offset)).y -
+                onScreen({ x: c(y.pos.x), y: c(y.pos.y) }, 0, viewOf(cam, zoom, offset)).y,
+            )
+            .map(chipLabel)}
+        </div>
+      )}
       <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>
           +

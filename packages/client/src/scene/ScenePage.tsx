@@ -1777,7 +1777,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               setMenu({ ...at, p, tokenId });
             }}
             follower={follower}
-            view3d={mapView.on3d ? { tilt: mapView.tilt, yaw: mapView.yaw, raised: mapView.raised } : null}
+            view3d={mapView.on3d ? { tilt: mapView.tilt, yaw: mapView.yaw, raised: mapView.raised, chips: mapView.figures === 'chips' } : null}
             onTurn={(yaw) => changeMapView({ ...mapView, yaw: normYaw(yaw) })}
             turn2d={normYaw(Math.round(mapView.yaw / 90) * 90)}
             sceneLight={light}

@@ -30,6 +30,8 @@ export interface MapViewPrefs {
   yaw: number;
   /** Walls and the map's levels standing up in the 3D view. */
   raised: boolean;
+  /** How figures stand in the 3D view: picture cards on posts, or chips lying on the board with the picture on top. */
+  figures: 'cards' | 'chips';
 }
 
 /** Degrees from north, 0 to 359. */
@@ -53,9 +55,10 @@ export function loadMapView(): MapViewPrefs {
       tilt: tiltOf(v?.tilt),
       yaw: normYaw(v?.yaw),
       raised: v?.raised !== false,
+      figures: v?.figures === 'chips' ? 'chips' : 'cards',
     };
   } catch {
-    return { mode: null, opacity: 0.25, collapsed: true, doors: true, on3d: false, tilt: 40, yaw: 0, raised: true };
+    return { mode: null, opacity: 0.25, collapsed: true, doors: true, on3d: false, tilt: 40, yaw: 0, raised: true, figures: 'cards' };
   }
 }
 
@@ -242,6 +245,22 @@ function View3d({ prefs, onPrefs }: { prefs: MapViewPrefs; onPrefs(p: MapViewPre
           <input type="checkbox" checked={prefs.raised} onChange={(e) => onPrefs({ ...prefs, raised: e.currentTarget.checked })} />
           Walls and levels stand up
         </label>
+      )}
+      {prefs.on3d && (
+        <div className="mapview-figures" role="radiogroup" aria-label="Figures">
+          Figures
+          {(
+            [
+              ['cards', 'Cards'],
+              ['chips', 'Chips'],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v}>
+              <input type="radio" name="mapview-figures" checked={prefs.figures === v} onChange={() => onPrefs({ ...prefs, figures: v })} />
+              {label}
+            </label>
+          ))}
+        </div>
       )}
     </div>
   );
