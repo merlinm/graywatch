@@ -676,6 +676,57 @@
           }
         }
       }
+    },
+    {
+      "id": "fate",
+      "label": "Fate Domain",
+      "summary": "Keepers of the last hour, who weigh each life on the scales and see that every soul keeps its appointed hour with the grave.",
+      "levels": {
+        "1": {
+          "grants": {
+            "weaponProf": ["martial"],
+            "features": [
+              {
+                "id": "control-time",
+                "name": "Control Time",
+                "summary": "Time slides off you: you cannot be slowed or held (Slow, Hold Person, Hold Monster and the like take no hold), you can Dash as a bonus action, and you can use martial weapons.",
+                "automated": true,
+                "data": { "timeless": true, "bonusDash": true, "conditionImmune": ["paralyzed"] }
+              }
+            ]
+          }
+        },
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "cd-time-flux",
+                "name": "Channel Divinity: Time Flux",
+                "summary": "As an action, you twist the hour: every enemy within 60 ft makes a DC 15 Wisdom save or is slowed for a round, and every ally within 60 ft (you too) is hasted for a round.",
+                "automated": true,
+                "data": { "timeFlux": { "dc": 15, "rangeFt": 60 } }
+              }
+            ]
+          }
+        },
+        "3": { "grants": { "spells": ["srd51:spell:hold-person"] } },
+        "5": { "grants": { "spells": ["srd51:spell:slow", "srd51:spell:haste"] } },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "distortion",
+                "name": "Distortion",
+                "summary": "Your blows land a heartbeat out of time: melee attacks deal 1d8 extra force damage.",
+                "automated": true,
+                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial", "unarmed"], "extra": { "dice": "1d8", "type": "force" } } }
+              }
+            ]
+          }
+        },
+        "9": { "grants": { "spells": ["srd51:spell:hold-monster"] } },
+        "11": { "grants": { "spells": ["srd51:spell:disintegrate"] } }
+      }
     }
   ],
   "srd51:class:druid": [

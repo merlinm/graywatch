@@ -171,6 +171,12 @@ export interface CreatureTraits {
   packTactics?: boolean;
   /** Kengo Disciple: ki for one more attack at a new target; giving up movement to steady ranged shots; a whirling attack on every foe in reach. */
   kengo?: KengoTraits;
+  /** Untouched by time's hand (Fate Domain): Slow and other slowing effects do not take hold on it. */
+  timeless?: boolean;
+  /** Can Dash as a bonus action. */
+  bonusDash?: boolean;
+  /** Channel Divinity: Time Flux. As an action, enemies within `rangeFt` make a Wisdom save (DC `dc`) or are slowed for a round; allies are hasted for a round. */
+  timeFlux?: { dc: number; rangeFt: number };
 }
 
 export interface KengoTraits {
@@ -206,6 +212,8 @@ export interface TurnBudget {
   /** Haste's extra action is spent; `hasteDashed`: it was spent on a Dash. */
   hasteUsed?: boolean;
   hasteDashed?: boolean;
+  /** It took a Dash as a bonus action (CreatureTraits.bonusDash). */
+  bonusDashed?: boolean;
 }
 
 export interface DeathState {
@@ -271,6 +279,8 @@ export interface CreatureStats {
   darkvisionFt?: number;
   /** Ki points it has at most (a monk); spent ones are in Vitals.usesSpent.ki. */
   kiMax?: number;
+  /** Channel Divinity uses it has between rests (a cleric or paladin); spent ones are in Vitals.usesSpent['channel-divinity']. */
+  divinityMax?: number;
 }
 
 /** What changes as a creature is hurt, healed, afflicted and spends its resources. */
@@ -1026,7 +1036,8 @@ export type SceneIntent =
    */
   | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
   | { type: 'stand'; creatureId: string }
-  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
+  /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash). */
+  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; bonus?: boolean }
   /** The Help action: an enemy within 5 ft (help the next attack on it) or an ally (help its next check). */
   | { type: 'help'; creatureId: string; targetId: string }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
@@ -1039,6 +1050,8 @@ export type SceneIntent =
   | { type: 'brace'; creatureId: string }
   /** The action and 1 ki: two attacks against every enemy within reach (Whirlwind). */
   | { type: 'whirlwind'; creatureId: string; attackId: string }
+  /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
+  | { type: 'timeflux'; creatureId: string }
   | { type: 'reaction.respond'; reactionId: string; creatureId: string; take: boolean; attackId?: string }
   | { type: 'reaction.expire'; reactionId: string }
   | { type: 'turn.end'; creatureId: string }
@@ -1264,12 +1277,14 @@ export type SceneEvent =
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */
-  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; hasted?: boolean }
+  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; hasted?: boolean; bonus?: boolean }
   /** `action`: it spent the helper's action (in combat). */
   | { type: 'help.given'; help: Help; action: boolean }
   | { type: 'help.ended'; helpId: string; reason: 'used' | 'lapsed' | 'replaced' }
   | { type: 'braced'; creatureId: string }
   | { type: 'whirlwind.started'; creatureId: string; attackId: string; targets: string[] }
+  /** Time Flux: its action spent; `foes` save or are slowed, `allies` are hasted, for a round. */
+  | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
   | {
       type: 'attack.rolled';
       attackerId: string;

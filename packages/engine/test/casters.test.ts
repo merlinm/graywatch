@@ -289,15 +289,17 @@ describe('warlock', () => {
 });
 
 describe("Graywatch's own subclasses", () => {
-  const all = Object.entries(originalSubclasses as Record<string, OriginalSubclass[]>);
+  const all = Object.entries(originalSubclasses as unknown as Record<string, OriginalSubclass[]>);
 
-  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks: four)', () => {
+  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks and clerics: four)', () => {
     expect(all.map(([c]) => c).sort()).toEqual(SRD_CONTENT.classes.map((c) => c.id).sort());
     for (const [classId, subs] of all) {
       if (classId === C('wizard')) {
         expect(subs.map((s) => s.id)).toEqual(['glass', 'abjuration', 'conjuration', 'divination', 'enchantment', 'illusion', 'necromancy', 'transmutation']);
       } else if (classId === C('monk')) {
         expect(subs.map((s) => s.id)).toEqual(['iron-bell', 'lantern-moth', 'serpent', 'kengo']);
+      } else if (classId === C('cleric')) {
+        expect(subs.map((s) => s.id)).toEqual(['tide', 'hearth', 'crossroads', 'fate']);
       } else {
         expect(subs.length).toBeGreaterThanOrEqual(2);
         expect(subs.length).toBeLessThanOrEqual(3);
@@ -389,6 +391,16 @@ describe("Graywatch's own subclasses", () => {
     expect(autoBuild(C('wizard'), 2, 'divination').sheet.features.find((f) => f.id === 'foreknowledge')!.uses!.max).toBeGreaterThanOrEqual(1);
     /* Granted spells: a Tide cleric always has Undertow prepared. */
     expect(autoBuild(C('cleric'), 1, 'tide').sheet.casting!.always).toContain('original:spell:undertow');
+    /* Fate Domain: untouched by time, a bonus-action Dash, martial weapons; Time Flux; its spells as it reaches their levels; Distortion at 6th. */
+    const fate1 = autoBuild(C('cleric'), 1, 'fate').sheet;
+    expect(fate1.traits).toMatchObject({ timeless: true, bonusDash: true });
+    expect(fate1.conditionImmune).toContain('paralyzed');
+    expect(fate1.weaponProf).toContain('martial');
+    const fate6 = autoBuild(C('cleric'), 6, 'fate').sheet;
+    expect(fate6.traits?.timeFlux).toEqual({ dc: 15, rangeFt: 60 });
+    expect(fate6.casting!.always).toEqual(expect.arrayContaining(['srd51:spell:hold-person', 'srd51:spell:slow', 'srd51:spell:haste']));
+    expect(fate6.features.find((f) => f.id === 'distortion')!.data).toMatchObject({ weapon: { kind: 'melee', extra: { dice: '1d8', type: 'force' } } });
+    expect(autoBuild(C('cleric'), 11, 'fate').sheet.casting!.always).toEqual(expect.arrayContaining(['srd51:spell:hold-monster', 'srd51:spell:disintegrate']));
     /* A Pearl Queen warlock may learn Maelstrom, which no other warlock can. */
     const pearl = autoBuild(C('warlock'), 5, 'pearl-queen');
     expect(pearl.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('original:spell:maelstrom');

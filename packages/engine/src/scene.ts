@@ -195,6 +195,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       turn.braced = true;
       break;
     }
+    case 'timeflux.started': {
+      combat().turns[e.creatureId]!.actionUsed = true;
+      break;
+    }
     case 'whirlwind.started': {
       const turn = combat().turns[e.creatureId]!;
       /* The action is spent on it, with no attacks made by the Attack action: no Attack after it. */
@@ -392,6 +396,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'action.taken': {
       const turn = combat().turns[e.creatureId]!;
+      if (e.bonus) {
+        turn.bonusUsed = true;
+        turn.bonusDashed = true;
+        break;
+      }
       if (e.hasted) {
         turn.hasteUsed = true;
         if (e.action === 'dash') turn.hasteDashed = true;
@@ -503,6 +512,9 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
     ...(sheet.darkvisionFt ? { darkvisionFt: sheet.darkvisionFt } : {}),
     ...(sheet.features.some((f) => f.id === 'ki' && f.uses) ? { kiMax: sheet.features.find((f) => f.id === 'ki')!.uses!.max } : {}),
+    ...(sheet.features.some((f) => f.id === 'channel-divinity' && f.uses)
+      ? { divinityMax: sheet.features.find((f) => f.id === 'channel-divinity')!.uses!.max }
+      : {}),
   };
 }
 

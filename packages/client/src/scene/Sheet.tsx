@@ -151,6 +151,7 @@ export function Sheet({
   /* Kengo Disciple: what it can do on its turn, and the ki it has for it. */
   const kengo = c.traits?.kengo;
   const kiLeft = (c.kiMax ?? 0) - (c.usesSpent?.ki ?? 0);
+  const divinityLeft = (c.divinityMax ?? 0) - (c.usesSpent?.['channel-divinity'] ?? 0);
   /* Whirlwind's weapon: the best melee monk weapon at hand, else the fists. */
   const whirlWith = c.attacks
     .filter((a) => a.kind === 'melee' && a.monk)
@@ -283,6 +284,24 @@ export function Sheet({
                 onClick={() => submit({ type: 'brace', creatureId: c.id })}
               >
                 {t.braced ? 'Braced' : 'Bracing Shot'}
+              </button>
+            )}
+            {c.traits?.bonusDash && inCombat && !engineOff && (
+              <button
+                disabled={t.bonusUsed}
+                title="Control Time: Dash as a bonus action"
+                onClick={() => submit({ type: 'action', creatureId: c.id, action: 'dash', bonus: true })}
+              >
+                Dash (bonus)
+              </button>
+            )}
+            {c.traits?.timeFlux && inCombat && !engineOff && (
+              <button
+                disabled={t.actionUsed || divinityLeft < 1}
+                title={`Channel Divinity (${divinityLeft} left), your action: enemies within ${c.traits.timeFlux.rangeFt} ft make a DC ${c.traits.timeFlux.dc} Wisdom save or are slowed for a round; allies within it, you too, are hasted for a round`}
+                onClick={() => submit({ type: 'timeflux', creatureId: c.id })}
+              >
+                Time Flux
               </button>
             )}
             {kengo?.whirlwind && inCombat && whirlWith && !engineOff && (

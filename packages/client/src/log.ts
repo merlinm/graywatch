@@ -99,7 +99,10 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'whirlwind.started':
       return `${name(p.creatureId)} spins into a Whirlwind against ${p.targets.map(name).join(', ')}`;
     case 'uses.spent':
+      if (p.featureId === 'channel-divinity') return `${name(p.targetId)} channels divinity: ${p.reason}`;
       return `${name(p.targetId)} spends ki on ${p.reason}`;
+    case 'timeflux.started':
+      return `${name(p.creatureId)} bends time: ${p.allies.length ? `${p.allies.map(name).join(', ')} hasted` : 'no ally near'}${p.foes.length ? `; ${p.foes.map(name).join(', ')} save or slow` : ''}, for a round`;
     case 'zone.added':
       if (p.zone.kind === 'orb') return `A ball of fire blazes up (${p.zone.name})`;
       if (p.zone.kind === 'cloud') return `A foul yellow cloud billows out (${p.zone.name}): start a turn inside and save, or retch`;

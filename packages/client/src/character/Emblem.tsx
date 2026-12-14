@@ -49,6 +49,7 @@ const SUB: Record<string, { motif: string; palette?: Palette }> = {
   tide: { motif: 'wave', palette: P('#2f8a9a', '#04191e', '#e4fbff') },
   hearth: { motif: 'hearth', palette: P('#d0742c', '#2a1004', '#ffe9c8') },
   crossroads: { motif: 'signpost', palette: P('#8f8a4a', '#1c1a08') },
+  fate: { motif: 'scale', palette: P('#6a5a8a', '#0e0a18', '#efe6d8') },
   ash: { motif: 'feather', palette: P('#b85a2a', '#1e0d08', '#ffd9b0') },
   stone: { motif: 'mountain', palette: P('#7d7468', '#17140f') },
   hive: { motif: 'hexes', palette: P('#d6a22a', '#2a1a02', '#fff3c6') },
@@ -520,6 +521,14 @@ const MOTIFS: Record<string, ReactNode> = {
     <>
       <path d="M22 62 C24 40 40 28 50 28 C60 28 76 40 78 62 Z M36 62 L42 34 M50 62 L50 28 M64 62 L58 34" />
       <circle className="f" cx="50" cy="70" r="8" />
+    </>
+  ),
+  scale: (
+    <>
+      <path d="M50 26 L50 74 M36 76 L64 76 M22 36 L78 36" />
+      <path strokeWidth="2.5" d="M22 36 L13 56 M22 36 L31 56 M78 36 L69 56 M78 36 L87 56" />
+      <path className="f" d="M11 56 Q22 68 33 56 Z M67 56 Q78 68 89 56 Z" />
+      <circle className="f" cx="50" cy="22" r="4" />
     </>
   ),
   hourglass: (

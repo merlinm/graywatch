@@ -303,3 +303,83 @@ describe('Kengo Disciple', () => {
     expect(t.refuse({ type: 'whirlwind', creatureId: 'kai', attackId: 'shortsword' }, kai)).toBe('no_ki');
   });
 });
+
+describe('Fate Domain', () => {
+  const fate = player('fate');
+  const HALL = ['#########################', '#.......................#', '#.......................#', '#########################'];
+  const CD = { id: 'channel-divinity', name: 'Channel Divinity', summary: 'cd', automated: false, uses: { max: 1, per: 'short' as const }, source: 'test' };
+  const keeper = {
+    sheet: {
+      traits: { timeless: true, bonusDash: true, timeFlux: { dc: 15, rangeFt: 60 } },
+      conditionImmune: ['paralyzed' as const],
+      features: [CD],
+    },
+  };
+
+  it('Control Time: a Dash as a bonus action, on top of the action', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('fate', 1, 1, keeper);
+    t.monster(mob('goblin', 'g'), 20, 1);
+    t.start([20, 1]);
+    t.do({ type: 'action', creatureId: 'fate', action: 'dash', bonus: true }, [], fate);
+    expect(t.c('fate').turn).toMatchObject({ bonusUsed: true, actionUsed: false });
+    expect(movementBudget(t.c('fate'))).toBe(60);
+    expect(t.refuse({ type: 'action', creatureId: 'fate', action: 'dash', bonus: true }, fate)).toBe('no_action');
+    t.do({ type: 'action', creatureId: 'fate', action: 'dash' }, [], fate);
+    expect(movementBudget(t.c('fate'))).toBe(90);
+    /* Not for those without it, nor for Dodge. */
+    expect(t.refuse({ type: 'action', creatureId: 'fate', action: 'dodge', bonus: true }, fate)).toBe('invalid');
+    replays(t);
+  });
+
+  it('Control Time: Slow takes no hold', () => {
+    const caster = { ...WIZARD, spells: ['srd51:spell:slow', 'srd51:spell:hold-person'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
+    const t = new Table({ rows: HALL });
+    t.hero('fate', 1, 1, keeper);
+    t.hero('ana', 2, 1);
+    t.hero('wiz', 6, 1, { spellcasting: caster }, { side: 'foe' });
+    t.start([1, 2, 20]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'slow', targets: ['fate', 'ana'] }, [1, 1], wiz);
+    expect(t.c('ana').slowed).toBe(true);
+    expect(t.c('fate').slowed).toBe(false);
+    expect(t.c('fate').effects).toEqual([]);
+  });
+
+  it('Time Flux: foes within 60 ft save or are slowed, allies are hasted, for a round; once a rest', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('fate', 1, 1, keeper);
+    t.hero('ana', 3, 1);
+    t.monster(mob('goblin', 'g1', 40), 8, 1);
+    t.monster(mob('goblin', 'g2', 40), 9, 2);
+    t.monster(mob('goblin', 'g3', 40), 20, 1); /* 95 ft off */
+    t.start([20, 15, 10, 5, 1]);
+    /* g1 fails (2), g2 saves (19). */
+    const r = t.do({ type: 'timeflux', creatureId: 'fate' }, [2, 19], fate);
+    expect(ev(r, 'timeflux.started')).toMatchObject({ foes: ['g1', 'g2'], allies: ['fate', 'ana'] });
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'channel-divinity', used: 1 });
+    expect(t.c('fate').turn.actionUsed).toBe(true);
+    expect(t.c('fate').hasted).toBe(true);
+    expect(t.c('ana').hasted).toBe(true);
+    expect(t.c('g1').slowed).toBe(true);
+    expect(t.c('g2').slowed).toBe(false);
+    expect(t.c('g3').slowed).toBe(false);
+    /* It wears off as each ends its next turn, with no lethargy after. */
+    t.do({ type: 'turn.end', creatureId: 'fate' }, [], fate);
+    expect(t.c('fate').hasted).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
+    expect(t.c('ana').hasted).toBe(false);
+    expect(t.c('ana').lethargic).toBe(false);
+    t.do({ type: 'turn.end', creatureId: 'g1' });
+    expect(t.c('g1').slowed).toBe(false);
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    t.do({ type: 'turn.end', creatureId: 'g3' });
+    expect(t.c('fate').hasted).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'fate' }, [], fate);
+    expect(t.c('fate').hasted).toBe(false);
+    /* Its one use is spent. */
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
+    for (const g of ['g1', 'g2', 'g3']) t.do({ type: 'turn.end', creatureId: g });
+    expect(t.refuse({ type: 'timeflux', creatureId: 'fate' }, fate)).toBe('invalid');
+    replays(t);
+  });
+});

@@ -68,6 +68,7 @@ import {
   type ConditionalDamage,
   type Creature,
   type CreatureEffect,
+  type EffectMods,
   type CreatureRef,
   type DamagePart,
   type DamageRecord,
@@ -134,6 +135,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'help',
   'brace',
   'whirlwind',
+  'timeflux',
   'mark.move',
   'spell.repeat',
   'summon.act',
@@ -1149,6 +1151,8 @@ function makeEffect(c: Ctx, sp: SpellDef, caster: Creature, spec: EffectSpec, re
 
 function gainEffect(c: Ctx, targetId: string, fx: CreatureEffect) {
   if (vitalsOf(c, targetId)?.effects.some((x) => x.id === fx.id)) return;
+  /* Time has no hold on it (Fate Domain): slowing takes no hold. */
+  if (fx.mods.slowed && creatureOf(c.w, targetId)?.traits?.timeless) return;
   live(c, targetId, { type: 'effect.gained', targetId, effect: structuredClone(fx) });
   if (fx.concentration) {
     const caster = local(c, fx.caster);
@@ -3013,6 +3017,13 @@ const HANDLERS: Handlers = {
     const who = acting(c, i.creatureId);
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
     if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
+    if (i.bonus) {
+      if (i.action !== 'dash' || !who.traits?.bonusDash) fail('invalid', `${who.name} cannot ${i.action} as a bonus action`);
+      if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+      if (who.turn.bonusDashed) fail('invalid', `${who.name} has already dashed as a bonus action`);
+      scene(c, { type: 'action.taken', creatureId: who.id, action: 'dash', bonus: true });
+      return;
+    }
     if (who.turn.actionUsed) {
       /* Haste's extra action: Dash or Disengage (Dodge is not one it allows). */
       if (!who.hasted || who.turn.hasteUsed) fail('no_action', `${who.name} has already used their action`);
@@ -3130,6 +3141,49 @@ const HANDLERS: Handlers = {
         if (!t || !isAlive(t) || t.death.dead) break;
         resolveAttack(c, a.id, id, attack.id, false, undefined, 'whirlwind');
       }
+  },
+
+  timeflux(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'Time Flux is for a turn in combat');
+    const a = acting(c, i.creatureId);
+    const flux = a.traits?.timeFlux ?? fail('invalid', `${a.name} cannot channel Time Flux`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
+    const spent = a.usesSpent?.['channel-divinity'] ?? 0;
+    if (spent >= (a.divinityMax ?? 0)) fail('invalid', `${a.name} has no Channel Divinity left until a rest`);
+    const near = c.w.scene.tokenOrder
+      .map((id) => creatureOf(c.w, id))
+      .filter((x): x is Creature => !!x && isAlive(x) && !x.death.dead && (x.id === a.id || withinFt(a, x, flux.rangeFt)));
+    const foes = near.filter((x) => isHostile(a, x)).map((x) => x.id);
+    const allies = near.filter((x) => !isHostile(a, x) && x.side === a.side).map((x) => x.id);
+    live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Time Flux' });
+    scene(c, { type: 'timeflux.started', creatureId: a.id, foes, allies });
+    /* For a round: until each ends its next turn (two rounds on the clock, as a backstop). */
+    const effect = (n: number, name: string, mods: EffectMods): CreatureEffect => ({
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-${n}`,
+      spellId: 'time-flux',
+      name,
+      caster: refOf(c, a.id),
+      concentration: false,
+      conditions: [],
+      mods,
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 12,
+      tickOn: null,
+      untilTurnEnd: turnMark(c),
+    });
+    allies.forEach((id, n) => gainEffect(c, id, effect(n, 'Time Flux (hasted)', { hasted: true, speedTimes: 2, acBonus: 2, saveAdvantage: ['dex'] })));
+    foes.forEach((id, n) => {
+      const t = creatureOf(c.w, id);
+      if (!t || t.traits?.timeless) return;
+      requestSave(c, view(c, id), 'wis', flux.dc, 'Time Flux', a.id, {
+        op: 'spell',
+        damage: [],
+        half: false,
+        effect: effect(allies.length + n, 'Time Flux (slowed)', { slowed: true, acBonus: -2 }),
+      });
+    });
   },
 
   'reaction.respond'(c, i) {

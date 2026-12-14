@@ -446,7 +446,7 @@ export function effectiveSpeed(c: Creature): number {
 export function movementBudget(c: Creature): number {
   /* Bracing Shot: the movement was given up for the turn. */
   if (c.turn.braced) return 0;
-  return Math.max(0, effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0)) - c.turn.movementUsedFt);
+  return Math.max(0, effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0)) - c.turn.movementUsedFt);
 }
 
 export function meleeReach(c: Creature): number | null {

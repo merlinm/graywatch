@@ -2116,8 +2116,8 @@ function TurnPips({ c }: { c: Creature }) {
   if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
   const left = movementBudget(c);
-  const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0));
-  const stride = `Movement: ${left} of ${whole} ft left${c.turn.dashed || c.turn.hasteDashed ? ' (dashed)' : ''}`;
+  const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
+  const stride = `Movement: ${left} of ${whole} ft left${c.turn.dashed || c.turn.hasteDashed || c.turn.bonusDashed ? ' (dashed)' : ''}`;
   return (
     <span className="turn-pips" aria-label={`${c.name}: what is left this turn`}>
       <span className={`turn-stride ${left ? '' : 'spent'}`} title={stride} aria-label={stride}>
