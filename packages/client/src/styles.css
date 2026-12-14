@@ -1603,6 +1603,18 @@ table.pointbuy td.bonus-choice button {
     transform: translateY(-26px);
   }
 }
+/* An effect that waits its turn (a delayed leap): unseen until its delay is up. */
+.fx-wait {
+  animation: fx-wait 1ms step-end both;
+}
+@keyframes fx-wait {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
 /* Lightning: a strike, a crackle between three shapes, a white flash, sparks where it hit, and the map shaking. */
 .fx-lightning path {
   fill: none;

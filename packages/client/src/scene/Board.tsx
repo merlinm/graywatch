@@ -971,15 +971,21 @@ function Lightning({ fx, w, h }: { fx: Extract<Fx, { kind: 'lightning' }>; w: nu
   }, [fx.seed, fx.from.x, fx.from.y, fx.to.x, fx.to.y]);
   const t = { animationDuration: `${fx.duration}ms`, animationDelay: `${fx.delay}ms` };
   return (
-    <g pointerEvents="none" className="fx-lightning">
-      <rect x={0} y={0} width={w} height={h} className="fx-flash" style={t} />
+    /* Hidden until its moment: a later leap (Chain Lightning) must not show while it waits. */
+    <g pointerEvents="none" className="fx-lightning fx-wait" style={{ animationDelay: `${fx.delay}ms` }}>
+      {!fx.dim && <rect x={0} y={0} width={w} height={h} className="fx-flash" style={t} />}
       {shapes.map((s, i) => (
         <g key={i} className={`fx-zap fx-zap-${i}`} style={t}>
           <path d={s.main} className="zap-glow" />
           {s.forks.map((f, k) => (
             <path key={k} d={f} className="zap-fork" />
           ))}
-          <path d={s.main} className="zap-body" pathLength={1} style={i === 0 ? { animationDuration: `${STRIKE_MS}ms` } : undefined} />
+          <path
+            d={s.main}
+            className="zap-body"
+            pathLength={1}
+            style={i === 0 ? { animationDuration: `${STRIKE_MS}ms`, animationDelay: `${fx.delay}ms` } : undefined}
+          />
           <path d={s.main} className="zap-core" />
         </g>
       ))}

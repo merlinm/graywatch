@@ -39,7 +39,17 @@ export type Fx =
       duration: number;
     }
   /** A bolt of lightning down a line (Lightning Bolt): `hits` are where it struck someone. */
-  | { id: number; kind: 'lightning'; from: Cell; to: Cell; hits: Cell[]; seed: number; delay: number; duration: number }
+  | {
+      id: number;
+      kind: 'lightning';
+      from: Cell;
+      to: Cell;
+      hits: Cell[];
+      seed: number;
+      delay: number;
+      duration: number;
+      /** Without the flash over the whole map (Chain Lightning's later leaps). */ dim?: boolean;
+    }
   /**
    * A ball of fire (Fireball and the other fiery spheres): a bead flies
    * `fly` ms from `from` to `at`, then bursts to `radiusFt`; `hits` are
@@ -313,7 +323,18 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     for (const [k, id] of order.entries()) {
       const c = board.creatures[id]!;
       const delay = k === 0 ? 0 : STRIKE_MS + 120 + (k - 1) * LEAP_MS;
-      out.push({ id: next++, kind: 'lightning', from: src, to: c.pos, hits: [c.pos], seed: Math.floor(Math.random() * 1e9), delay, duration: LIGHTNING_MS });
+      /* Only the first bolt lights the whole map: a flash at every leap would wash it out. */
+      out.push({
+        id: next++,
+        kind: 'lightning',
+        from: src,
+        to: c.pos,
+        hits: [c.pos],
+        seed: Math.floor(Math.random() * 1e9),
+        delay,
+        duration: LIGHTNING_MS,
+        ...(k > 0 ? { dim: true } : {}),
+      });
       const land = delay + STRIKE_MS;
       out.push({
         id: next++,
