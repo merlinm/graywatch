@@ -66,6 +66,8 @@ export type SpellStep =
    * Spray blinds them.
    */
   | { op: 'hpPool'; pool: string; perSlot: string; condition: 'unconscious' | 'blinded' }
+  /** The caster steps through the air to the point: no path, no opportunity attacks, heights no matter (Misty Step). */
+  | { op: 'teleport' }
   /**
    * A lingering area held by concentration (SpellZone): a beam at the point
    * (Moonbeam), an aura around the caster (Spirit Guardians), or a storm

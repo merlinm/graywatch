@@ -1150,6 +1150,7 @@ export type SceneEvent =
   | { type: 'moved'; creatureId: string; from: Cell; path: Cell[]; costFt: number }
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null }
+  | { type: 'teleported'; creatureId: string; from: Cell; to: Cell }
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */

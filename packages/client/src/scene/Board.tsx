@@ -399,6 +399,35 @@ function PrismBeam({ fx }: { fx: Extract<Fx, { kind: 'prism' }> }) {
 }
 
 /** A hunter's mark settling on a creature: four sights close in from wide, turn, lock on, then fade to the mark. */
+/** Misty Step: a swirl of silver mist; leaving, it bursts out and thins; arriving, it gathers in and parts. */
+function MistFx({ fx }: { fx: Extract<Fx, { kind: 'mist' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const r = (fx.sizeFt / 2) * PX;
+  const puffs = useMemo(() => {
+    const rand = seeded(fx.seed);
+    return Array.from({ length: 11 }, (_, k) => {
+      const a = (k / 11) * Math.PI * 2 + rand() * 0.5;
+      const d = r * (0.9 + rand() * 0.9);
+      return { ex: Math.cos(a) * d, ey: Math.sin(a) * d, s: r * (0.35 + rand() * 0.3), lag: Math.round(rand() * 160) };
+    });
+  }, [fx.seed, r]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  return (
+    <g pointerEvents="none" className={`fx-mist ${fx.arrive ? 'mist-in' : 'mist-out'}`} transform={`translate(${x} ${y})`}>
+      <circle r={r * 1.1} className="mist-core" style={at(0, fx.duration * 0.7)} />
+      {puffs.map((p, i) => (
+        <circle
+          key={i}
+          r={p.s}
+          className="mist-puff"
+          style={{ '--ex': `${p.ex.toFixed(1)}px`, '--ey': `${p.ey.toFixed(1)}px`, ...at(p.lag, fx.duration - p.lag) } as React.CSSProperties}
+        />
+      ))}
+      <circle r={r * 1.4} className="mist-ring" style={at(0, fx.duration * 0.6)} />
+    </g>
+  );
+}
+
 /** Vampiric Touch: a dark hand closes on the creature touched; on a hit, red motes of its life drift back to the caster. */
 function DrainFx({ fx }: { fx: Extract<Fx, { kind: 'drain' }> }) {
   const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
@@ -2475,6 +2504,8 @@ export function Board(props: BoardProps) {
               <Whirl key={f.id} fx={f} />
             ) : f.kind === 'prism' ? (
               <PrismBeam key={f.id} fx={f} />
+            ) : f.kind === 'mist' ? (
+              <MistFx key={f.id} fx={f} />
             ) : f.kind === 'drain' ? (
               <DrainFx key={f.id} fx={f} />
             ) : f.kind === 'brand' ? (

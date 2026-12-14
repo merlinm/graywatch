@@ -3097,6 +3097,87 @@ table.pointbuy td.bonus-choice button {
 }
 
 /* A hunter's mark settling on its quarry. */
+/* Misty Step: silver mist bursting out where the caster leaves, gathering where it arrives. */
+.mist-core,
+.mist-puff,
+.mist-ring {
+  opacity: 0;
+  animation-fill-mode: forwards;
+  animation-timing-function: ease-out;
+}
+.mist-core {
+  fill: #e8eef8;
+  filter: blur(3px);
+  animation-name: mist-core;
+}
+@keyframes mist-core {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  25% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+.mist-puff {
+  fill: #d4dcec;
+  filter: blur(2.5px);
+}
+.mist-out .mist-puff {
+  animation-name: mist-out;
+}
+@keyframes mist-out {
+  0% {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey)) scale(1.4);
+  }
+}
+.mist-in .mist-puff {
+  animation-name: mist-in;
+}
+@keyframes mist-in {
+  0% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey)) scale(1.4);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.8;
+    transform: translate(0, 0) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1.2);
+  }
+}
+.mist-ring {
+  fill: none;
+  stroke: #f4f8ff;
+  stroke-width: 2.5;
+  animation-name: mist-ring;
+}
+@keyframes mist-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
 /* Vampiric Touch: a dark grasp, then red motes drifting back to the caster. */
 .drain-grasp {
   fill: rgba(40, 0, 30, 0.55);
@@ -3403,6 +3484,7 @@ table.pointbuy td.bonus-choice button {
   .whirl-spray,
   .brand-rays,
   .drain-mote,
+  .mist-puff,
   .token-branded,
   .tide-pearl,
   .tide-glint,

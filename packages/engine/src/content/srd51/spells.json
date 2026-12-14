@@ -1418,10 +1418,13 @@
     "level": 2,
     "school": "conjuration",
     "castingTime": "bonus",
-    "rangeFt": "self",
+    "rangeFt": 30,
+    "rangeText": "self",
     "concentration": false,
     "durationRounds": null,
-    "summary": "Teleport up to 30 ft to a space you can see. Move your token there.",
+    "target": { "kind": "point" },
+    "steps": [{ "op": "teleport" }],
+    "summary": "Teleport up to 30 ft to a space you can see, wrapped in silver mist. No path is walked: no opportunity attacks, and heights do not matter.",
     "classes": ["sorcerer", "warlock", "wizard"]
   },
   {

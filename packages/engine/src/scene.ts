@@ -351,9 +351,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn) turn.movementUsedFt += e.costFt;
       break;
     }
+    case 'teleported':
     case 'pushed': {
       const t = s.tokens[e.creatureId];
-      if (!t) throw new Error(`pushed: unknown token ${e.creatureId}`);
+      if (!t) throw new Error(`${e.type}: unknown token ${e.creatureId}`);
       t.pos = { ...e.to };
       break;
     }

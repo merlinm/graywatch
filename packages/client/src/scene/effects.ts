@@ -65,6 +65,7 @@ export type Fx =
   /** A hunter's mark settling on a creature: sights close in and lock. `sizeFt` is the creature's. */
   | { id: number; kind: 'mark'; at: Cell; sizeFt: number; delay: number; duration: number }
   | { id: number; kind: 'drain'; from: Cell; to: Cell; sizeFt: number; hit: boolean; seed: number; delay: number; duration: number }
+  | { id: number; kind: 'mist'; at: Cell; sizeFt: number; arrive: boolean; seed: number; delay: number; duration: number }
   | { id: number; kind: 'brand'; at: Cell; sizeFt: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
@@ -99,6 +100,9 @@ export const PRISM_REACH_MS = 110;
 export const DRAIN_MS = 1700;
 export const DRAIN_GRASP_MS = 160;
 export const DRAIN_BACK_MS = 850;
+/** Misty Step: silver mist where the caster vanishes, and again where it appears. */
+export const MIST_MS = 1400;
+export const MIST_ARRIVE_MS = 220;
 /** Branding Smite landing: a flare of radiance on the creature hit. */
 export const BRAND_MS = 1500;
 /** How long a mark takes to close in and fade. */
@@ -408,6 +412,14 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         const t = board.creatures[p.targetId];
         if (p.effect.mods?.mark && t) out.push({ id: next++, kind: 'mark', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: MARK_MS });
         if (p.effect.mods?.glowing && t) out.push({ id: next++, kind: 'brand', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: BRAND_MS });
+        break;
+      }
+      case 'teleported': {
+        const t = board.creatures[p.creatureId];
+        const sizeFt = t?.sizeFt ?? 5;
+        const seed = Math.floor(Math.random() * 1e9);
+        out.push({ id: next++, kind: 'mist', at: p.from, sizeFt, arrive: false, seed, delay: 0, duration: MIST_MS });
+        out.push({ id: next++, kind: 'mist', at: p.to, sizeFt, arrive: true, seed: seed + 1, delay: MIST_ARRIVE_MS, duration: MIST_MS });
         break;
       }
       case 'hp.healed':

@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(75);
+    expect(SPELLS).toHaveLength(76);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -78,7 +78,10 @@ describe('spell content', () => {
         const base = { type: 'cast' as const, casterId: 'wiz', spellId: s.id, ...(slot ? { slot } : {}) };
         const tries: SceneIntent[] =
           isArea(s.target) || s.target.kind === 'point' || s.target.kind === 'self'
-            ? [{ ...base, point: sq(2, 1), toward: sq(2, 1) }]
+            ? [
+                { ...base, point: sq(2, 1), toward: sq(2, 1) },
+                { ...base, point: sq(3, 1), toward: sq(3, 1) },
+              ]
             : [
                 { ...base, targets: s.target.kind === 'darts' ? Array(s.target.count + (slot - s.level) * s.target.perSlot).fill('g') : ['g'] },
                 { ...base, targets: ['bo'] },
@@ -1097,6 +1100,26 @@ describe('Vampiric Touch', () => {
     t.do({ type: 'spell.repeat', casterId: 'ana', targetId: 'g' }, [15, 3, 3, 3, 3], ana);
     expect(t.c('g').hp).toBe(10);
     expect(t.c('ana').hp).toBe(14);
+    replays(t);
+  });
+});
+
+describe('Misty Step', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:misty-step'], slots: [0, 4, 3, 0, 0, 0, 0, 0, 0, 0] };
+
+  it('a bonus action steps up to 30 ft to an open space, with no path walked and no opportunity attack', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.start([15, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'ana', spellId: 'misty-step', point: sq(8, 4) }, ana)).toBe('out_of_range');
+    expect(t.refuse({ type: 'cast', casterId: 'ana', spellId: 'misty-step', point: sq(3, 3) }, ana)).toBe('blocked');
+    expect(t.refuse({ type: 'cast', casterId: 'ana', spellId: 'misty-step', point: sq(2, 1) }, ana)).toBe('occupied');
+    const r = t.do({ type: 'cast', casterId: 'ana', spellId: 'misty-step', point: sq(6, 1) }, [], ana);
+    expect(t.types(r)).toEqual(['spell.cast', 'slot.used', 'teleported']);
+    expect(t.c('ana').pos).toEqual(sq(6, 1));
+    expect(t.c('ana').turn.bonusUsed).toBe(true);
+    expect(t.c('ana').turn.movementUsedFt).toBe(0);
     replays(t);
   });
 });

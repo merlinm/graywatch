@@ -1572,6 +1572,14 @@ function castSpell(c: Ctx, plan: CastPlan) {
         if (zone.kind === 'storm' && plan.point) zoneStrike(c, zone, plan.point);
         break;
       }
+      case 'teleport': {
+        const to = plan.point ?? fail('invalid', `${sp.name} needs a point`);
+        const me = view(c, caster.id);
+        if (!fits(board(c).map, to, me.sizeFt)) fail('blocked', `${me.name} cannot stand there`);
+        if (occupantsAt(board(c), to, me.sizeFt, me.id).length) fail('occupied', 'that space is taken');
+        scene(c, { type: 'teleported', creatureId: me.id, from: me.pos, to });
+        break;
+      }
       case 'hpPool': {
         const sleeping = st.condition === 'unconscious';
         const fx = makeEffect(c, sp, caster, { conditions: [st.condition], endsOnDamage: sleeping }, null);
