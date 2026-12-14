@@ -38,6 +38,8 @@ import {
   HAIL_FALL_MS,
   HAIL_FIRST_MS,
   PRISM_REACH_MS,
+  DRAIN_GRASP_MS,
+  DRAIN_BACK_MS,
   STRIKE_MS,
   TIDE_MS_PER_FT,
   WHIRL_REACH_MS,
@@ -397,6 +399,55 @@ function PrismBeam({ fx }: { fx: Extract<Fx, { kind: 'prism' }> }) {
 }
 
 /** A hunter's mark settling on a creature: four sights close in from wide, turn, lock on, then fade to the mark. */
+/** Vampiric Touch: a dark hand closes on the creature touched; on a hit, red motes of its life drift back to the caster. */
+function DrainFx({ fx }: { fx: Extract<Fx, { kind: 'drain' }> }) {
+  const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
+  const r = (fx.sizeFt / 2) * PX;
+  const motes = useMemo(() => {
+    const rand = seeded(fx.seed);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const L = Math.max(1, Math.hypot(dx, dy));
+    return Array.from({ length: 14 }, () => {
+      /* Each mote bows out to one side on the way, so the stream twists. */
+      const bow = (rand() - 0.5) * Math.min(60, L * 0.6);
+      return {
+        sx: (rand() - 0.5) * r,
+        sy: (rand() - 0.5) * r,
+        mx: dx / 2 + (-dy / L) * bow,
+        my: dy / 2 + (dx / L) * bow,
+        ex: dx,
+        ey: dy,
+        lag: Math.round(DRAIN_GRASP_MS + rand() * 380),
+        s: 1.6 + rand() * 2,
+      };
+    });
+  }, [fx.seed, x0, y0, x1, y1, r]);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  return (
+    <g pointerEvents="none" className="fx-drain">
+      <g transform={`translate(${x0} ${y0})`}>
+        <circle r={r + 6} className={fx.hit ? 'drain-grasp' : 'drain-grasp drain-miss'} style={at(0, 900)} />
+        {[0, 72, 144, 216, 288].map((a) => (
+          <path key={a} d={`M0 ${-(r + 10)} Q ${r * 0.35} ${-r * 0.5} 0 ${-r * 0.15}`} transform={`rotate(${a})`} className="drain-finger" style={at(0, 900)} />
+        ))}
+        {fx.hit &&
+          motes.map((m, i) => (
+            <circle
+              key={i}
+              cx={m.sx}
+              cy={m.sy}
+              r={m.s}
+              className="drain-mote"
+              style={{ '--mx': `${m.mx}px`, '--my': `${m.my}px`, '--ex': `${m.ex}px`, '--ey': `${m.ey}px`, ...at(m.lag, 700) } as React.CSSProperties}
+            />
+          ))}
+      </g>
+      {fx.hit && <circle cx={x1} cy={y1} r={(fx.sizeFt / 2) * PX} className="drain-bloom" style={at(DRAIN_BACK_MS - 120, 700)} />}
+    </g>
+  );
+}
+
 /** Branding Smite lands: a flash, rays of radiance and a ring spreading from the creature hit. */
 function BrandFx({ fx }: { fx: Extract<Fx, { kind: 'brand' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
@@ -2424,6 +2475,8 @@ export function Board(props: BoardProps) {
               <Whirl key={f.id} fx={f} />
             ) : f.kind === 'prism' ? (
               <PrismBeam key={f.id} fx={f} />
+            ) : f.kind === 'drain' ? (
+              <DrainFx key={f.id} fx={f} />
             ) : f.kind === 'brand' ? (
               <BrandFx key={f.id} fx={f} />
             ) : f.kind === 'mark' ? (

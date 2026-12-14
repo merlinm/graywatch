@@ -141,6 +141,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'effect.add',
   'condition.remove',
   'mark.move',
+  'spell.repeat',
 ]);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
@@ -715,6 +716,14 @@ function resolveAttack(
       condition: cond,
     });
   return outcome;
+}
+
+/** A drawing touch (Vampiric Touch): the caster regains half the hit points the target lost, temporary ones included. */
+function drain(c: Ctx, casterId: string, before: Creature) {
+  const after = creatureOf(c.w, before.id);
+  const lost = before.hp + before.tempHp - (after ? after.hp + after.tempHp : 0);
+  const me = view(c, casterId);
+  if (lost >= 2 && isAlive(me) && !me.death.dead) heal(c, me, Math.floor(lost / 2));
 }
 
 /** Branding Smite lands: the smite leaves the attacker and the creature hit glows, for as long as the caster concentrates. */
@@ -1446,7 +1455,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
                   st.damage.map((d) => d.type),
                 ),
             };
+          const before = creatureOf(c.w, id)!;
           const outcome = resolveAttack(c, caster.id, id, attack, false, sp.id);
+          if (st.drain) drain(c, caster.id, before);
           /* A hit holds the target in the spell's effect (Ray of Enfeeblement). */
           const after = creatureOf(c.w, id);
           if (st.effect && outcome !== 'miss' && after && isAlive(after) && !after.death.dead) {
@@ -1454,6 +1465,12 @@ function castSpell(c: Ctx, plan: CastPlan) {
             gainEffect(c, id, fx);
             if (fx.concentration) settleConcentration(c, caster.id);
           }
+        }
+        /* Vampiric Touch: the caster holds the touch, to make again on later turns. */
+        if (st.drain && st.damage[0]) {
+          const fx = makeEffect(c, sp, caster, { mods: { touch: scaleDice(st.damage[0].dice, 1, st.damage[0].perSlot, slot - sp.level) } }, null);
+          gainEffect(c, caster.id, fx);
+          if (fx.concentration) settleConcentration(c, caster.id);
         }
         break;
       }
@@ -2036,6 +2053,39 @@ const HANDLERS: Handlers = {
       endsAt: conc.endsAt,
       tickOn: conc.endsAt === null ? null : who.id,
     });
+  },
+
+  'spell.repeat'(c, i) {
+    const who = view(c, i.casterId);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    if (inFight) acting(c, who.id);
+    else {
+      noPending(c);
+      control(c, who);
+    }
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    const conc = who.concentration ?? fail('invalid', `${who.name} holds no spell to use again`);
+    const fx = who.effects.find((x) => x.id === conc.effectId && x.mods.touch) ?? fail('invalid', `${who.name} holds no spell to use again`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const sp = spell(conc.spellId) ?? fail('invalid', 'no such spell');
+    const st =
+      sp.steps.find((x): x is Extract<SpellStep, { op: 'attack' }> => x.op === 'attack' && !!x.drain) ?? fail('invalid', `${sp.name} cannot be used again`);
+    const t = view(c, i.targetId);
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+    const attack: Attack = {
+      id: sp.id,
+      name: sp.name,
+      kind: st.kind,
+      toHit: sp.toHit ?? who.spellcasting?.attackBonus ?? 0,
+      damage: [{ dice: fx.mods.touch!, bonus: 0, type: st.damage[0]!.type }],
+      reachFt: 5,
+    };
+    /* Out of reach, charmed: refused before anything happens. */
+    attackContext(board(c), who.id, t.id, attack);
+    scene(c, { type: 'spell.repeated', casterId: who.id, spellId: sp.id, targetId: t.id, cost: inFight ? 'action' : 'none' });
+    const before = creatureOf(c.w, t.id)!;
+    resolveAttack(c, who.id, t.id, attack, false, sp.id);
+    drain(c, who.id, before);
   },
 
   'zone.clear'(c, i) {

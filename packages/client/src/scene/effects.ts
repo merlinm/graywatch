@@ -64,6 +64,7 @@ export type Fx =
   | { id: number; kind: 'prism'; from: Cell; to: Cell; hit: boolean; seed: number; delay: number; duration: number }
   /** A hunter's mark settling on a creature: sights close in and lock. `sizeFt` is the creature's. */
   | { id: number; kind: 'mark'; at: Cell; sizeFt: number; delay: number; duration: number }
+  | { id: number; kind: 'drain'; from: Cell; to: Cell; sizeFt: number; hit: boolean; seed: number; delay: number; duration: number }
   | { id: number; kind: 'brand'; at: Cell; sizeFt: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
@@ -94,6 +95,10 @@ export const HAIL_FIRST_MS = 320;
 export const PRISM_MS = 1000;
 export const PRISM_REACH_MS = 110;
 
+/** Vampiric Touch: a dark grasp on the creature touched, then its life streaming back to the caster. */
+export const DRAIN_MS = 1700;
+export const DRAIN_GRASP_MS = 160;
+export const DRAIN_BACK_MS = 850;
 /** Branding Smite landing: a flare of radiance on the creature hit. */
 export const BRAND_MS = 1500;
 /** How long a mark takes to close in and fade. */
@@ -320,6 +325,26 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     lands.set(toId, Math.max(lands.get(toId) ?? 0, delay + PRISM_REACH_MS + 40));
   };
 
+  /* Vampiric Touch: the grasp lands on the target, and what it takes reaches the caster later. */
+  const drain = (fromId: string, toId: string, miss: boolean) => {
+    const a = board.creatures[fromId];
+    const t = board.creatures[toId];
+    if (!a || !t) return;
+    out.push({
+      id: next++,
+      kind: 'drain',
+      from: t.pos,
+      to: a.pos,
+      sizeFt: t.sizeFt,
+      hit: !miss,
+      seed: Math.floor(Math.random() * 1e9),
+      delay: 0,
+      duration: DRAIN_MS,
+    });
+    lands.set(toId, Math.max(lands.get(toId) ?? 0, DRAIN_GRASP_MS));
+    if (!miss) lands.set(fromId, Math.max(lands.get(fromId) ?? 0, DRAIN_BACK_MS));
+  };
+
   /* A melee attack: the blades meet over the target, one clash after another for several attacks. */
   const clash = (targetId: string, outcome: 'hit' | 'crit' | 'miss') => {
     const t = board.creatures[targetId];
@@ -337,6 +362,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         const attack = attacker?.attacks.find((x) => x.id === p.attackId);
         const miss = p.outcome === 'miss';
         if (p.spellId && PRISMATIC.has(p.spellId)) prism(p.attackerId, p.targetId, miss);
+        else if (p.spellId === 'srd51:spell:vampiric-touch') drain(p.attackerId, p.targetId, miss);
         else if (p.spellId) shoot(p.attackerId, p.targetId, 'bolt', miss);
         else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
         else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');

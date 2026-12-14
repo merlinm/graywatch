@@ -2187,9 +2187,11 @@
     "level": 3,
     "school": "necromancy",
     "castingTime": "action",
-    "rangeFt": "self",
+    "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "attack", "kind": "melee", "damage": [{ "dice": "3d6", "type": "necrotic", "perSlot": "1d6" }], "drain": true }],
     "summary": "Melee spell attack each turn: 3d6 necrotic, and you regain half the damage dealt. 1d6 more per slot level.",
     "classes": ["warlock", "wizard"]
   },

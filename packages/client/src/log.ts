@@ -181,11 +181,14 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     }
     case 'effect.gained':
       if (p.effect.mods?.mark) return `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})`;
+      if (p.effect.mods?.touch) return null;
       if (p.effect.mods?.smite) return `${name(p.targetId)}'s weapon gleams with radiance (${p.effect.name})`;
       if (p.effect.mods?.glowing) return `${name(p.targetId)} is branded and sheds light (${p.effect.name})`;
       return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'mark.moved':
       return null;
+    case 'spell.repeated':
+      return `${name(p.casterId)} reaches for ${name(p.targetId)} again (${spell(p.spellId)?.name ?? 'a spell'})`;
     case 'effect.lost':
       if (p.reason === 'the smite struck') return null;
       return `${name(p.targetId)} is free of an effect (${p.reason})`;

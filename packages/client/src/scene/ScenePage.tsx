@@ -956,6 +956,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           const markIntent: SceneIntent = { type: 'mark.move', casterId: who.id, targetId: t.id };
           items.push({ label: `Move ${conc.name} here`, note: 'a bonus action', reason: dryRun(world, me_, markIntent), run: run(markIntent) });
         }
+        /* A touch held in concentration (Vampiric Touch): made again, an action each turn. */
+        if (who && conc && who.effects.some((fx) => fx.id === conc.effectId && fx.mods.touch)) {
+          const touchIntent: SceneIntent = { type: 'spell.repeat', casterId: who.id, targetId: t.id };
+          items.push({
+            label: `${conc.name}: touch it`,
+            note: 'an action: melee spell attack',
+            reason: dryRun(world, me_, touchIntent),
+            run: run(touchIntent),
+          });
+        }
         const adj = who && moveNextTo(who, t);
         items.push({
           label: 'Move next to it',

@@ -40,7 +40,15 @@ export type SpellStep =
    * with `repeatSave`, the target repeats that save at the end of each of its
    * turns (Ray of Enfeeblement).
    */
-  | { op: 'attack'; kind: 'melee' | 'ranged'; damage: DamageSpec[]; effect?: EffectSpec; repeatSave?: Ability }
+  | {
+      op: 'attack';
+      kind: 'melee' | 'ranged';
+      damage: DamageSpec[];
+      effect?: EffectSpec;
+      repeatSave?: Ability;
+      /** The caster regains half the damage a hit deals, and may make the attack again as an action while concentrating (Vampiric Touch). */
+      drain?: boolean;
+    }
   /**
    * Each target saves. Damage is rolled once for everyone; `effect` holds
    * those who fail; `pushFt` shoves those who fail straight away from the

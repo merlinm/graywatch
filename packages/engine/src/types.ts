@@ -365,6 +365,8 @@ export interface EffectMods {
   smite?: string;
   /** Sheds light: being invisible does not hide it (branded by Branding Smite). */
   glowing?: boolean;
+  /** Dice of a drawing touch its holder may repeat as an action (Vampiric Touch: `spell.repeat`). */
+  touch?: string;
   /** Slowed (Slow): -2 to its attack rolls and Dexterity saves, and it cannot take reactions. AC comes by acBonus. */
   slowed?: boolean;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
@@ -896,6 +898,8 @@ export type SceneIntent =
   | { type: 'zone.clear'; id: string }
   /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
   | { type: 'mark.move'; casterId: string; targetId: string }
+  /** The spell the caster concentrates on, made again at a creature (Vampiric Touch's touch). */
+  | { type: 'spell.repeat'; casterId: string; targetId: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
   | { type: 'object.set'; id: string; pos?: Cell; lit?: boolean }
   /** The GM: fog of war on or off (what was revealed is kept either way). */
@@ -1123,6 +1127,7 @@ export type SceneEvent =
   | { type: 'zone.removed'; id: string; reason: string }
   /** A mark (Hunter's Mark) moved to `targetId`; in combat it took the caster's bonus action. */
   | { type: 'mark.moved'; casterId: string; effectId: string; targetId: string; cost: 'bonus' | 'none' }
+  | { type: 'spell.repeated'; casterId: string; spellId: string; targetId: string; cost: 'action' | 'none' }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }
   | { type: 'fog.paused'; paused: boolean }

@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(74);
+    expect(SPELLS).toHaveLength(75);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1067,6 +1067,36 @@ describe('Slow', () => {
     expect(saveContext(t.c('g'), 'wis').bonus).toBe(saveContext(t.c('g2'), 'wis').bonus);
     expect(canReact(t.c('g'))).toBe(false);
     expect(canReact(t.c('g2'))).toBe(true);
+    replays(t);
+  });
+});
+
+describe('Vampiric Touch', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:vampiric-touch'], slots: [0, 4, 3, 3, 1, 0, 0, 0, 0, 0] };
+
+  it('a melee spell attack that heals the caster by half; the touch again as an action on later turns', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, { spellcasting: CASTER, hp: 4 });
+    t.monster(mob('goblin', 'g', 30), 2, 1);
+    t.start([15, 5]);
+    /* A 4th-level slot: 4d6 = 2+2+2+2 = 8 necrotic; ana regains 4. */
+    const r = t.do({ type: 'cast', casterId: 'ana', spellId: 'vampiric-touch', targets: ['g'], slot: 4 }, [15, 2, 2, 2, 2], ana);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ total: 8, parts: [{ type: 'necrotic' }] });
+    expect(t.c('ana').hp).toBe(8);
+    expect(t.c('ana').effects).toMatchObject([{ name: 'Vampiric Touch', mods: { touch: '4d6' } }]);
+    expect(t.refuse({ type: 'spell.repeat', casterId: 'ana', targetId: 'g' }, ana)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* A miss heals nothing. */
+    t.do({ type: 'spell.repeat', casterId: 'ana', targetId: 'g' }, [2], ana);
+    expect(t.c('ana').turn.actionUsed).toBe(true);
+    expect(t.c('ana').hp).toBe(8);
+    expect(t.c('ana').slotsUsed[4]).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'spell.repeat', casterId: 'ana', targetId: 'g' }, [15, 3, 3, 3, 3], ana);
+    expect(t.c('g').hp).toBe(10);
+    expect(t.c('ana').hp).toBe(14);
     replays(t);
   });
 });

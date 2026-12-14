@@ -3097,6 +3097,90 @@ table.pointbuy td.bonus-choice button {
 }
 
 /* A hunter's mark settling on its quarry. */
+/* Vampiric Touch: a dark grasp, then red motes drifting back to the caster. */
+.drain-grasp {
+  fill: rgba(40, 0, 30, 0.55);
+  stroke: #7a1030;
+  stroke-width: 3;
+  opacity: 0;
+  animation: drain-grasp ease-out forwards;
+}
+.drain-miss {
+  fill: rgba(40, 0, 30, 0.25);
+}
+@keyframes drain-grasp {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  60% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+.drain-finger {
+  fill: none;
+  stroke: #2a0718;
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: drain-grasp ease-out forwards;
+}
+.drain-mote {
+  fill: #e0203c;
+  filter: drop-shadow(0 0 3px #ff3355);
+  opacity: 0;
+  animation: drain-mote ease-in-out forwards;
+}
+@keyframes drain-mote {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(var(--mx), var(--my));
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey)) scale(0.5);
+  }
+}
+.drain-bloom {
+  fill: none;
+  stroke: #ff4060;
+  stroke-width: 5;
+  opacity: 0;
+  animation: drain-bloom ease-out forwards;
+}
+@keyframes drain-bloom {
+  0% {
+    opacity: 0.9;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(1.6);
+  }
+}
+
 /* Branding Smite: a flare on the creature hit, then a soft glow it keeps. */
 .brand-flash {
   fill: #fffbe0;
@@ -3318,6 +3402,7 @@ table.pointbuy td.bonus-choice button {
   .whirl-orbit,
   .whirl-spray,
   .brand-rays,
+  .drain-mote,
   .token-branded,
   .tide-pearl,
   .tide-glint,
