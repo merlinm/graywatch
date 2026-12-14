@@ -352,7 +352,7 @@
               {
                 "id": "star-chart",
                 "name": "Star Chart",
-                "summary": "You gain proficiency in Arcana and always know Falling Star and Guiding Bolt.",
+                "summary": "You gain proficiency in Arcana and always know Falling Stars and Guiding Bolt.",
                 "automated": true
               }
             ]
@@ -1394,7 +1394,7 @@
               {
                 "id": "keepers-watch",
                 "name": "Keeper's Watch",
-                "summary": "Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Star prepared.",
+                "summary": "Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Stars prepared.",
                 "automated": true,
                 "data": {
                   "initiative": "wis"
@@ -1816,7 +1816,7 @@
               {
                 "id": "starlit-skin",
                 "name": "Starlit Skin",
-                "summary": "Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Star and Guiding Bolt.",
+                "summary": "Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Stars and Guiding Bolt.",
                 "automated": true,
                 "data": {
                   "acFormula": {

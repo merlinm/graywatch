@@ -122,7 +122,9 @@ export type TargetSpec =
   /** A point in range, where the spell's zone goes (Moonbeam, Call Lightning). */
   | { kind: 'point' }
   /** The caster alone, aimed at nothing (Spirit Guardians). */
-  | { kind: 'self' };
+  | { kind: 'self' }
+  /** Every creature hostile to the caster within range and in sight, aimed at nothing (Falling Stars). */
+  | { kind: 'foes' };
 
 /** Aimed by a point in range: the area is centred there. */
 export const aimsAtPoint = (t: TargetSpec): t is Extract<TargetSpec, { kind: 'sphere' | 'square' | 'point' }> =>

@@ -1449,6 +1449,19 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     targets = area;
   } else if (t.kind === 'point') {
     checkSpellPoint(b, sp, who, i.point);
+  } else if (t.kind === 'foes') {
+    /* Every enemy still standing in range, with nothing solid between. */
+    targets = c.w.scene.tokenOrder.filter((id) => {
+      const x = b.creatures[id];
+      if (!x || x.id === who.id || !isAlive(x) || x.death.dead || x.hp === 0 || !isHostile(who, x)) return false;
+      try {
+        checkSpellTarget(b, sp, who, x);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (!targets.length) fail('invalid', `no enemy is in range and in sight of ${sp.name}`);
   } else if (t.kind === 'self') {
     /* Nothing to aim. */
   } else {

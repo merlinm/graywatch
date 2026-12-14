@@ -14,7 +14,7 @@ import { spell, spellArea, type Board, type Cell } from '@graywatch/engine';
 import type { StoredEvent } from '../api';
 
 export type Fx =
-  | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart' | 'holy'; delay: number; duration: number }
+  | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart' | 'holy' | 'star'; delay: number; duration: number }
   | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
   /**
    * A jet down a line, for a line that is not lightning: a geyser of acid
@@ -386,6 +386,16 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         if (sp?.target.kind === 'sphere' && p.point && FIERY.has(sp.id)) fireball(p.casterId, sp, p.point, (p.area as string[] | null) ?? []);
         if (sp?.id === 'original:spell:maelstrom' && p.point) whirl(sp, p.point, (p.area as string[] | null) ?? []);
         if (sp?.id === 'srd51:spell:ice-storm' && p.point) hail(sp, p.point, (p.area as string[] | null) ?? []);
+        /* Falling Stars: a star streaks down out of the sky onto each enemy, one after another. */
+        if (sp?.id === 'original:spell:falling-star')
+          for (const [k, id] of ((p.targets as string[] | null) ?? []).entries()) {
+            const t = board.creatures[id];
+            if (!t) continue;
+            const delay = k * 140 + Math.round(Math.random() * 80);
+            out.push({ id: next++, kind: 'shot', from: { x: t.pos.x - 14, y: t.pos.y - 42 }, to: t.pos, style: 'star', delay, duration: 380 });
+            out.push({ id: next++, kind: 'brand', at: t.pos, sizeFt: t.sizeFt, delay: delay + 360, duration: 900 });
+            lands.set(id, Math.max(lands.get(id) ?? 0, delay + 380));
+          }
         if (sp?.id === 'original:spell:pearl-tide') tide(p.casterId, (p.targets as string[] | null) ?? []);
         break;
       }

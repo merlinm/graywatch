@@ -1272,6 +1272,25 @@ describe('Shield of Faith, Heroism, Guiding Bolt', () => {
   });
 });
 
+describe('Falling Stars', () => {
+  it('starlight falls on every enemy in range and in sight: 2d4 radiant each, no roll to hit', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: { ...WIZARD, spells: ['original:spell:falling-star'], slots: [0, 4, 3, 0, 0, 0, 0, 0, 0, 0] } });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 20), 6, 1);
+    t.monster(mob('goblin', 'g2', 20), 7, 4);
+    t.start([15, 10, 5, 1]);
+    /* A 2nd-level slot: 3d4 each. */
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'original:spell:falling-star', slot: 2 }, [1, 1, 1, 2, 2, 2], wiz);
+    expect(ev(r, 'spell.cast')).toMatchObject({ targets: ['g', 'g2'] });
+    expect(t.types(r)).not.toContain('attack.rolled');
+    expect(t.c('g').hp).toBe(17);
+    expect(t.c('g2').hp).toBe(14);
+    expect(t.c('ana').hp).toBe(t.c('ana').maxHp);
+    replays(t);
+  });
+});
+
 describe('Aid', () => {
   const CASTER: Spellcasting = { ...CLERIC, spells: ['srd51:spell:aid'], slots: [0, 4, 3, 2, 0, 0, 0, 0, 0, 0] };
 

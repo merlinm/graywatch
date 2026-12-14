@@ -37,16 +37,16 @@
   },
   {
     "id": "original:spell:falling-star",
-    "name": "Falling Star",
+    "name": "Falling Stars",
     "level": 1,
     "school": "evocation",
     "castingTime": "action",
-    "rangeFt": 120,
+    "rangeFt": 100,
     "concentration": false,
     "durationRounds": null,
-    "target": { "kind": "creatures", "count": 1 },
-    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "2d10", "type": "radiant", "perSlot": "1d10" }] }],
-    "summary": "A mote of starlight streaks down on a creature you can see: ranged spell attack, 2d10 radiant. 1d10 more per slot level.",
+    "target": { "kind": "foes" },
+    "steps": [{ "op": "damage", "damage": [{ "dice": "2d4", "type": "radiant", "perSlot": "1d4" }] }],
+    "summary": "Starlight rains down from above on every enemy within 100 ft that you can see: 2d4 radiant each, no attack roll or save. 1d4 more per slot level.",
     "classes": []
   },
   {

@@ -305,6 +305,13 @@ function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
             <circle r={4} fill="#fff" />
           </>
         )}
+        {fx.style === 'star' && (
+          <>
+            <line x1={-40} y1={0} x2={0} y2={0} stroke="#cfe0ff" strokeWidth={6} strokeLinecap="round" opacity={0.3} />
+            <line x1={-28} y1={0} x2={0} y2={0} stroke="#ffffff" strokeWidth={2} strokeLinecap="round" opacity={0.9} />
+            <path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#fffbe6" />
+          </>
+        )}
         {fx.style === 'dart' && (
           <>
             <line x1={-16} y1={0} x2={2} y2={0} stroke="#b48cff" strokeWidth={5} strokeLinecap="round" opacity={0.4} />

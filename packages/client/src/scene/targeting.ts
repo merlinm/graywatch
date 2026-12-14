@@ -104,7 +104,7 @@ export function spellOptions(world: World, actor: Actor, who: Creature, at: { cr
     let intent: SceneIntent;
     if ('creature' in at) {
       const id = at.creature.id;
-      if (t.kind === 'self') {
+      if (t.kind === 'self' || t.kind === 'foes') {
         if (id !== who.id) continue;
         intent = { type: 'cast', casterId: who.id, spellId: s.id, slot };
       } else if (t.kind === 'darts') intent = { type: 'cast', casterId: who.id, spellId: s.id, slot, targets: Array(targetCount(s, slot)).fill(id) };

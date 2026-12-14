@@ -700,10 +700,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return !reason || /takes( up to)? \d+ target/.test(reason);
   };
 
-  /* A spell on oneself (Spirit Guardians) has nothing to aim: picking it casts it. */
+  /* A spell on oneself (Spirit Guardians), or on every enemy in sight (Falling Stars), has nothing to aim: picking it casts it. */
   const chooseAction = (a: Action | null) => {
     const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
-    if (a?.kind === 'cast' && sp?.target.kind === 'self' && actor) {
+    if (a?.kind === 'cast' && (sp?.target.kind === 'self' || sp?.target.kind === 'foes') && actor) {
       setAction(null);
       void submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot });
       return;
@@ -875,7 +875,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (!i || !sp) return;
       const a = { kind: 'cast' as const, spellId: sp.id, slot: i.slot ?? 0, targets: [] as string[] };
       chooseAction(a);
-      if (sp.target.kind === 'self') return;
+      if (sp.target.kind === 'self' || sp.target.kind === 'foes') return;
       if (t && who && (sp.target.kind === 'creatures' || sp.target.kind === 'darts') && targetOk(who, sp, a.slot, t.id)) void addTarget(a, sp, t.id);
     };
     /* The GM's roster controls: which encounter it is in, and in or out of the fight. */
