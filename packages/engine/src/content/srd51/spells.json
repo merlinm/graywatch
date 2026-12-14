@@ -662,8 +662,10 @@
     "concentration": false,
     "durationRounds": 1,
     "target": { "kind": "creatures", "count": 1 },
-    "steps": [{ "op": "attack", "kind": "ranged", "damage": [{ "dice": "4d6", "type": "radiant", "perSlot": "1d6" }] }],
-    "summary": "Ranged spell attack: 4d6 radiant, and the next attack against the target before your next turn has advantage (the GM applies it). 1d6 more per slot level.",
+    "steps": [
+      { "op": "attack", "kind": "ranged", "damage": [{ "dice": "4d6", "type": "radiant", "perSlot": "1d6" }], "effect": { "mods": { "guided": true } } }
+    ],
+    "summary": "Ranged spell attack: 4d6 radiant, and the target glimmers: the next attack against it before your next turn ends has advantage. 1d6 more per slot level.",
     "classes": ["cleric"]
   },
   {
@@ -702,6 +704,8 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 1, "perSlot": 1, "upTo": true },
+    "steps": [{ "op": "apply", "mods": { "heroism": 1 } }],
     "summary": "A willing creature is immune to being frightened and gains temporary hit points equal to your spellcasting modifier at the start of each of its turns. One more creature per slot level.",
     "classes": ["bard", "paladin"]
   },
@@ -887,7 +891,9 @@
     "rangeFt": 60,
     "concentration": true,
     "durationRounds": 100,
-    "summary": "A creature gains +2 AC.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "acBonus": 2 } }],
+    "summary": "A shimmering field surrounds a creature: +2 AC for up to 10 minutes (concentration). Bonus action.",
     "classes": ["cleric", "paladin"]
   },
   {

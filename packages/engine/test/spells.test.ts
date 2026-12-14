@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(80);
+    expect(SPELLS).toHaveLength(82);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1214,6 +1214,60 @@ describe('Flaming Sphere', () => {
     expect(t.w.scene.zones![0]!.at!.x).toBe(sq(9, 2).x - 5);
     expect(t.c('wiz').turn.bonusUsed).toBe(true);
     expect(t.c('wiz').turn.actionUsed).toBe(false);
+    replays(t);
+  });
+});
+
+describe('Shield of Faith, Heroism, Guiding Bolt', () => {
+  const CASTER: Spellcasting = {
+    ...CLERIC,
+    spells: ['shield-of-faith', 'heroism', 'guiding-bolt'].map((x) => `srd51:spell:${x}`),
+    slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0],
+  };
+
+  it('Shield of Faith: +2 AC, a bonus action', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.start([15, 10, 5]);
+    const ac = t.c('ana').ac;
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'shield-of-faith', targets: ['ana'] }, [], cleric);
+    expect(t.c('ana').ac).toBe(ac + 2);
+    expect(t.c('cleric').turn.bonusUsed).toBe(true);
+    replays(t);
+  });
+
+  it('Heroism: no fear, and temporary hit points each turn that go with the spell', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'heroism', targets: ['ana'] }, [], cleric);
+    const n = t.c('ana').effects[0]!.mods.heroism!;
+    expect(n).toBeGreaterThan(0);
+    expect(t.c('ana').conditionImmune).toContain('frightened');
+    t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
+    expect(t.c('ana').tempHp).toBe(n);
+    t.do({ type: 'effect.end', effectId: t.c('ana').effects[0]!.id }, [], cleric);
+    expect(t.c('ana').tempHp).toBe(0);
+    expect(t.c('ana').conditionImmune).not.toContain('frightened');
+    replays(t);
+  });
+
+  it('Guiding Bolt: a hit lights the target; the next attack on it has advantage and uses the light up', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('ana', 2, 2);
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'guiding-bolt', targets: ['g'] }, [15, 1, 1, 1, 1], cleric);
+    expect(t.c('g').guided).toBe(true);
+    expect(attackContext(t.board, 'ana', 'g', 'shortbow').advantage).toContain('target lit by Guiding Bolt');
+    t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortbow' }, [2, 3], player('ana'));
+    expect(t.c('g').guided).toBe(false);
     replays(t);
   });
 });

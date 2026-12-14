@@ -523,6 +523,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     | 'glowing'
     | 'slowed'
     | 'climbing'
+    | 'guided'
     | 'weakened'
     | 'hasted'
     | 'lethargic'
@@ -557,7 +558,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Effects that have run out but not yet been taken away (the creature was elsewhere when time passed) no longer count. */
   const active = body.effects.filter((fx) => fx.endsAt === null || fx.endsAt > w.scene.clock);
   const mods = active.map((fx) => fx.mods);
-  const has = (k: 'outlined' | 'glowing' | 'slowed' | 'climbing' | 'weakened' | 'hasted' | 'lethargic') => mods.some((m) => m[k]);
+  const has = (k: 'outlined' | 'glowing' | 'slowed' | 'climbing' | 'guided' | 'weakened' | 'hasted' | 'lethargic') => mods.some((m) => m[k]);
   /* Mage Armor: a better unarmored base, never over armor. Then flat bonuses (Haste). */
   let ac = body.ac;
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
@@ -579,6 +580,11 @@ export function creatureOf(w: World, id: string): Creature | null {
     glowing: has('glowing'),
     slowed: has('slowed'),
     climbing: has('climbing'),
+    guided: has('guided'),
+    /* Heroism: no fear. */
+    ...(mods.some((m) => m.heroism) && !body.conditionImmune.includes('frightened')
+      ? { conditionImmune: [...body.conditionImmune, 'frightened' as const] }
+      : {}),
     weakened: has('weakened'),
     hasted: has('hasted'),
     lethargic: has('lethargic'),

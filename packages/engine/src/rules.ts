@@ -100,6 +100,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'prone')) (near ? adv : dis).push(near ? 'target prone, within 5 ft' : 'target prone, at range');
   if (has(t, 'invisible') && !t.outlined && !t.glowing) dis.push('target unseen');
   if (t.outlined) adv.push('target outlined');
+  if (t.guided) adv.push('target lit by Guiding Bolt');
   /* The Help action: an ally of the attacker (not the attacker) helped against this target. */
   const help =
     (t.helps ?? []).find((h) => h.kind === 'attack' && h.helperId !== a.id && board.creatures[h.helperId]?.side === a.side && a.side !== 'neutral') ?? null;

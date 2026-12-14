@@ -297,6 +297,14 @@ function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
             <circle r={5} fill="#ffd25e" />
           </>
         )}
+        {fx.style === 'holy' && (
+          <>
+            <line x1={-46} y1={0} x2={0} y2={0} stroke="#fff3b0" strokeWidth={9} strokeLinecap="round" opacity={0.3} />
+            <line x1={-34} y1={0} x2={2} y2={0} stroke="#ffe680" strokeWidth={4} strokeLinecap="round" opacity={0.85} />
+            <path d="M8 0 L-6 -5 L-3 0 L-6 5 Z" fill="#fffbe6" />
+            <circle r={4} fill="#fff" />
+          </>
+        )}
         {fx.style === 'dart' && (
           <>
             <line x1={-16} y1={0} x2={2} y2={0} stroke="#b48cff" strokeWidth={5} strokeLinecap="round" opacity={0.4} />
@@ -2287,8 +2295,8 @@ export function Board(props: BoardProps) {
             pointerEvents="none"
           />
         )}
-        {/* Branded (Branding Smite): it sheds a soft golden light. */}
-        {cr.glowing && !isDead(cr) && (
+        {/* Branded (Branding Smite), or lit by Guiding Bolt: it sheds a soft golden light. */}
+        {(cr.glowing || cr.guided) && !isDead(cr) && (
           <circle
             className="token-branded"
             cx={cx}

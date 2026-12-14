@@ -14,7 +14,7 @@ import { spell, spellArea, type Board, type Cell } from '@graywatch/engine';
 import type { StoredEvent } from '../api';
 
 export type Fx =
-  | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart'; delay: number; duration: number }
+  | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart' | 'holy'; delay: number; duration: number }
   | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
   /**
    * A jet down a line, for a line that is not lightning: a geyser of acid
@@ -370,6 +370,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         const miss = p.outcome === 'miss';
         if (p.spellId && PRISMATIC.has(p.spellId)) prism(p.attackerId, p.targetId, miss);
         else if (p.spellId === 'srd51:spell:vampiric-touch') drain(p.attackerId, p.targetId, miss);
+        else if (p.spellId === 'srd51:spell:guiding-bolt') shoot(p.attackerId, p.targetId, 'holy', miss);
         else if (p.spellId) shoot(p.attackerId, p.targetId, 'bolt', miss);
         else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
         else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
@@ -416,6 +417,8 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       case 'effect.gained': {
         const t = board.creatures[p.targetId];
         if (p.effect.mods?.mark && t) out.push({ id: next++, kind: 'mark', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: MARK_MS });
+        if (p.effect.mods?.guided && t)
+          out.push({ id: next++, kind: 'brand', at: t.pos, sizeFt: t.sizeFt, delay: lands.get(p.targetId) ?? 0, duration: BRAND_MS });
         if (p.effect.mods?.glowing && t) out.push({ id: next++, kind: 'brand', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: BRAND_MS });
         break;
       }

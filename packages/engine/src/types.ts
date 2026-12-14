@@ -367,6 +367,14 @@ export interface EffectMods {
   glowing?: boolean;
   /** Dice of a drawing touch its holder may repeat as an action (Vampiric Touch: `spell.repeat`). */
   touch?: string;
+  /**
+   * Heroism: cannot be frightened, and at the start of each of its turns its
+   * temporary hit points rise to this (the caster's spellcasting modifier).
+   * They go when the effect does.
+   */
+  heroism?: number;
+  /** The next attack roll against it has advantage, and uses this up (Guiding Bolt). */
+  guided?: boolean;
   /** Climbs as it walks (Spider Climb): ledges, ramps' sides and heights do not stop or slow its moves, and ladders cost nothing more. */
   climbing?: boolean;
   /** Slowed (Slow): -2 to its attack rolls and Dexterity saves, and it cannot take reactions. AC comes by acBonus. */
@@ -788,6 +796,7 @@ export interface Creature extends CreatureStats, Vitals {
   glowing: boolean;
   slowed: boolean;
   climbing: boolean;
+  guided: boolean;
   weakened: boolean;
   hasted: boolean;
   lethargic: boolean;

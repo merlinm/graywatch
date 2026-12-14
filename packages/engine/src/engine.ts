@@ -687,6 +687,8 @@ function resolveAttack(
     disadvantage: ctx.disadvantage,
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
   });
+  /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
+  for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
   if (outcome === 'miss') return outcome;
   const crit = outcome === 'crit';
   const own = ctx.attack.damage[0]?.type;
@@ -789,6 +791,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     scene(c, { type: 'turn.started', creatureId: id, round: r, turnIndex: i });
     recharge(c, who);
     zonesAtTurnStart(c, id);
+    heroismAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       i += 1;
@@ -1170,6 +1173,15 @@ function zonesAtTurnStart(c: Ctx, id: string) {
   for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && z.kind !== 'growth' && z.kind !== 'orb' && inZone(c, z, x)) zoneTouch(c, z, id);
 }
 
+/** Heroism: temporary hit points topped up to the spell's amount as the holder's turn starts. */
+function heroismAtTurnStart(c: Ctx, id: string) {
+  const x = creatureOf(c.w, id);
+  if (!x || !isAlive(x) || x.death.dead) return;
+  const fx = x.effects.filter((f) => f.mods.heroism && (f.endsAt === null || f.endsAt > c.w.scene.clock));
+  const n = Math.max(0, ...fx.map((f) => f.mods.heroism!));
+  if (n > x.tempHp) live(c, id, { type: 'tempHp.gained', targetId: id, before: x.tempHp, after: n, source: fx[0]!.name });
+}
+
 /** A creature's turn ends: a burning ball beside it (Flaming Sphere) scorches it. */
 function zonesAtTurnEnd(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
@@ -1269,6 +1281,19 @@ function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, 
   }
   for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
   if (fx.aftermath) sufferAftermath(c, holderId, fx);
+  /* Heroism's temporary hit points go with it. */
+  if (fx.mods.heroism) {
+    const x = creatureOf(c.w, holderId);
+    if (x && x.tempHp > 0)
+      live(c, holderId, {
+        type: 'vitals.set',
+        targetId: holderId,
+        before: { tempHp: x.tempHp },
+        after: { tempHp: 0 },
+        cause: 'effect',
+        reason: `${fx.name} ended`,
+      });
+  }
   if (!fx.concentration || fromCaster) return;
   const caster = local(c, fx.caster);
   const conc = caster ? vitalsOf(c, caster)!.concentration : null;
@@ -1591,6 +1616,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
         /* Aid: more hit points at a higher slot; Branding Smite: more dice. */
         if (spec.mods?.maxHp) spec.mods = { ...spec.mods, maxHp: spec.mods.maxHp + (maxHpPerSlot ?? 0) * up };
         if (spec.mods?.smite) spec.mods = { ...spec.mods, smite: scaleDice(spec.mods.smite, 1, smitePerSlot, up) };
+        /* Heroism: as many temporary hit points a turn as the caster's spellcasting modifier (at least 1). */
+        if (spec.mods?.heroism) spec.mods = { ...spec.mods, heroism: Math.max(1, abilityMod(caster.abilities[sc.ability])) };
         const fx = makeEffect(c, sp, caster, spec, null);
         /* A spell on oneself (Branding Smite) holds its caster. */
         for (const id of sp.target.kind === 'self' ? [caster.id] : unique) {
