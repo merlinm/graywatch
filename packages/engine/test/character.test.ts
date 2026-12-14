@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   backupOf,
+  campaignProblems,
   decideCharacter,
   DEFAULT_RULES,
   deriveSheet,
@@ -1101,5 +1102,138 @@ describe('character backups', () => {
     expect(fresh().do({ type: 'character.restore', character: { ...good, live: null } })).toMatch(/hit points/);
     expect(fresh().do({ type: 'character.restore', character: { ...good, portrait: 'https://x' } })).toMatch(/picture/);
     expect(fresh().do({ type: 'character.restore', character: null as never })).toMatch(/no character/);
+  });
+});
+
+describe('multiclassing', () => {
+  const CLERIC = 'srd51:class:cleric';
+  const WIZARD = 'srd51:class:wizard';
+  const fighter = () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    return c;
+  };
+
+  it('a level of another class starts it at its own 1st level, with its multiclassing proficiencies only', () => {
+    const c = fighter();
+    const hp1 = c.s.sheet!.maxHp;
+    const con = c.s.sheet!.mods.con + 1; /* hill dwarf toughness */
+    expect(c.do({ type: 'character.levelUp', classId: CLERIC, choices: {}, hp: 'average' })).toMatch(/still to choose: .*cantrips.*Divine domain/i);
+    const r = c.do({
+      type: 'character.levelUp',
+      classId: CLERIC,
+      choices: {
+        'cleric@1/cantrips': ['srd51:spell:sacred-flame', 'srd51:spell:light', 'srd51:spell:guidance'],
+        'cleric@1/domain': ['life'],
+        'class@2/x': ['y'],
+      },
+      hp: 'average',
+    });
+    expect(Array.isArray(r)).toBe(true);
+    const sh = c.s.sheet!;
+    expect(sh).toMatchObject({ level: 2, classId: 'srd51:class:fighter', profBonus: 2, maxHp: hp1 + 5 + con, hitDice: [10, 8] });
+    expect(sh.classes).toEqual([
+      { classId: 'srd51:class:fighter', level: 1, subclass: null },
+      { classId: CLERIC, level: 1, subclass: 'Life Domain' },
+    ]);
+    /* No cleric saves, skills or gear; its features and spells, by Wisdom. */
+    expect(sh.saveProfs).toEqual(['str', 'con']);
+    expect(c.s.build.choices['class@2/x']).toBeUndefined();
+    expect(sh.features.map((f) => f.id)).toEqual(expect.arrayContaining(['second-wind', 'spellcasting-cleric']));
+    expect(sh.spellcasting).toMatchObject({ ability: 'wis', casterLevel: 2, slots: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0] });
+    expect(sh.spellcasting!.spells).toEqual(expect.arrayContaining(['srd51:spell:sacred-flame', 'srd51:spell:bless', 'srd51:spell:cure-wounds']));
+    expect(sh.casting).toMatchObject({ list: 'cleric', preparedMax: Math.max(1, sh.mods.wis + 1) });
+
+    /* The next level back in the first class: Fighter 2's Action Surge, keyed as before. */
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    expect(c.s.sheet!.classes!.map((x) => x.level)).toEqual([2, 1]);
+    expect(c.s.sheet!.features.map((f) => f.id)).toContain('action-surge');
+
+    /* A short rest spends the largest hit dice first. */
+    c.do({ type: 'character.hp', op: 'damage', amount: 10 });
+    const rest = c.do({ type: 'character.rest', kind: 'short', hitDice: 3 }, { rolls: [10, 10, 8] });
+    expect(Array.isArray(rest) && rest.find((e) => e.type === 'character.rested')).toMatchObject({ spent: { die: 10, rolls: [10, 10, 8] } });
+
+    /* Down again: the fighter level, then the cleric's with its choices. */
+    c.do({ type: 'character.levelDown' });
+    c.do({ type: 'character.levelDown' });
+    expect(c.s.sheet!.classes).toBeUndefined();
+    expect(Object.keys(c.s.build.choices).some((k) => k.startsWith('cleric@'))).toBe(false);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('the scores multiclassing asks for only warn; the campaign may turn it off', () => {
+    const c = fighter();
+    c.do({
+      type: 'character.levelUp',
+      classId: WIZARD,
+      choices: {
+        'wizard@1/cantrips': ['srd51:spell:fire-bolt', 'srd51:spell:light', 'srd51:spell:mage-hand'],
+        'wizard@1/spellbook': [
+          'srd51:spell:magic-missile',
+          'srd51:spell:shield',
+          'srd51:spell:sleep',
+          'srd51:spell:burning-hands',
+          'srd51:spell:mage-armor',
+          'srd51:spell:detect-magic',
+        ],
+      },
+      hp: 'average',
+    });
+    expect(c.s.sheet!.classes!.map((x) => x.classId)).toEqual(['srd51:class:fighter', WIZARD]);
+    expect(campaignProblems(c.s)).toContain('Wizard needs Intelligence 13 to multiclass (you have Intelligence 8)');
+    expect(campaignProblems(c.s, { ...DEFAULT_RULES, startingLevel: 2, multiclassing: false })).toContain('this campaign does not allow multiclassing');
+  });
+
+  it('two casting classes pool their slots; each casts by its own ability', () => {
+    const build: CharacterBuild = {
+      ...dwarfFighter(),
+      classId: CLERIC,
+      abilities: { method: 'standard-array', base: { str: 10, dex: 12, con: 14, int: 13, wis: 15, cha: 8 } },
+      choices: {
+        'race/tool': ['smiths-tools'],
+        'class/skills': ['history', 'medicine'],
+        'class/cantrips': ['srd51:spell:sacred-flame', 'srd51:spell:light', 'srd51:spell:guidance'],
+        'class/domain': ['life'],
+        'class/equip-1': ['mace'],
+        'class/equip-2': ['scale-mail'],
+        'class/equip-3': ['simple'],
+        'class/equip-3=simple/weapon': ['srd51:weapon:club'],
+        'class/equip-4': ['priests'],
+        'background/languages': ['elvish', 'giant'],
+        'wizard@1/cantrips': ['srd51:spell:fire-bolt', 'srd51:spell:mage-hand', 'srd51:spell:ray-of-frost'],
+        'wizard@1/spellbook': [
+          'srd51:spell:magic-missile',
+          'srd51:spell:shield',
+          'srd51:spell:sleep',
+          'srd51:spell:burning-hands',
+          'srd51:spell:mage-armor',
+          'srd51:spell:detect-magic',
+        ],
+      },
+      prepared: ['srd51:spell:magic-missile', 'srd51:spell:shield', 'srd51:spell:guiding-bolt'],
+    };
+    const levels = [
+      { classId: CLERIC, hp: 8 },
+      { classId: WIZARD, hp: 4 },
+      { classId: WIZARD, hp: 4 },
+    ];
+    const r = deriveSheet(build, { levels });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    const sc = r.sheet.spellcasting!;
+    /* Cleric 1 + wizard 2: a 3rd-level caster's slots. */
+    expect(sc.slots.slice(1, 3)).toEqual([4, 2]);
+    expect(sc.ability).toBe('wis');
+    const int = 8 + r.sheet.profBonus + r.sheet.mods.int;
+    expect(sc.bySpell?.['srd51:spell:fire-bolt']).toEqual({ ability: 'int', saveDc: int, attackBonus: r.sheet.profBonus + r.sheet.mods.int });
+    expect(sc.bySpell?.['srd51:spell:magic-missile']?.ability).toBe('int');
+    expect(sc.bySpell?.['srd51:spell:sacred-flame']).toBeUndefined();
+    expect(r.sheet.castings!.map((x) => [x.classId, x.prepared])).toEqual([
+      [CLERIC, ['srd51:spell:guiding-bolt']],
+      [WIZARD, ['srd51:spell:magic-missile', 'srd51:spell:shield']],
+    ]);
   });
 });

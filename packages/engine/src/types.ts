@@ -232,6 +232,10 @@ export interface Spellcasting {
   attackBonus: number;
   /** Character level, or a monster's spellcaster level: scales cantrips. */
   casterLevel: number;
+  /** Spells cast with another ability than `ability` (a second class's, a racial cantrip's): their own DC and attack bonus. */
+  bySpell?: Record<string, { ability: Ability; saveDc: number; attackBonus: number }>;
+  /** Pact Magic slots held among `slots` beside a multiclass character's other slots: a short rest gives back only these. */
+  pactSlots?: { level: number; count: number };
   /** Spell ids it can cast (known or prepared). */
   spells: string[];
   slots: number[];

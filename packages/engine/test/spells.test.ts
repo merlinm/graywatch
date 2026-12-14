@@ -1411,3 +1411,20 @@ describe('Spiritual Weapon', () => {
     replays(t);
   });
 });
+
+describe('a second class’s spells (multiclassing)', () => {
+  it('a spell listed apart goes by its own attack bonus and save DC', () => {
+    const t = new Table();
+    const sc: Spellcasting = {
+      ...CLERIC,
+      spells: ['srd51:spell:fire-bolt', 'srd51:spell:sacred-flame'],
+      bySpell: { 'srd51:spell:fire-bolt': { ability: 'int', saveDc: 16, attackBonus: 8 } },
+    };
+    t.hero('cleric', 1, 1, { spellcasting: sc });
+    t.monster(mob('goblin', 'g'), 3, 1);
+    const bolt = t.do({ type: 'cast', casterId: 'cleric', spellId: 'fire-bolt', targets: ['g'] }, [10, 1], cleric);
+    expect(ev(bolt, 'attack.rolled')).toMatchObject({ toHit: 8 });
+    const flame = t.do({ type: 'cast', casterId: 'cleric', spellId: 'sacred-flame', targets: ['g'] }, [1, 10], cleric);
+    expect(ev(flame, 'save.rolled')).toMatchObject({ dc: CLERIC.saveDc });
+  });
+});

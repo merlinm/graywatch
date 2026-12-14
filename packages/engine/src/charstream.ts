@@ -3,7 +3,7 @@ import {
   DEFAULT_RULES,
   deriveSheet,
   emptyBuild,
-  levelChoicePrefix,
+  levelAt,
   maxClassLevel,
   rollAbilityScores,
   SRD_CONTENT,
@@ -104,8 +104,8 @@ export type CharacterIntent =
   | { type: 'character.approve' }
   | { type: 'character.detach'; reason?: string }
   | { type: 'character.setReactionOrders'; orders: Partial<Record<ReactionKind, StandingOrder>> }
-  /** Take the next level: answers to that level's choices, and how to get its hit points. */
-  | { type: 'character.levelUp'; choices: Record<string, string[]>; hp: LevelHp }
+  /** Take the next level: answers to that level's choices, and how to get its hit points. `classId`: another class to take it in (multiclassing); left out, the first class. */
+  | { type: 'character.levelUp'; choices: Record<string, string[]>; hp: LevelHp; classId?: string }
   /** Change what can change after finalizing: description and what is worn. */
   | {
       type: 'character.edit';
@@ -333,7 +333,7 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.sheet = structuredClone(e.sheet);
       break;
     case 'character.levelledDown': {
-      const gone = levelChoicePrefix(e.level + 1);
+      const gone = levelAt(n.levels, e.level + 1).prefix;
       n.build = { ...n.build, choices: Object.fromEntries(Object.entries(n.build.choices).filter(([k]) => !k.startsWith(gone))) };
       n.levels = n.levels.slice(0, e.level);
       n.sheet = structuredClone(e.sheet);
@@ -680,11 +680,12 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         owner();
         if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
         const content = ctx.content ?? SRD_CONTENT;
-        const cls = content.classes.find((c) => c.id === s.levels[0]?.classId);
+        const cls = content.classes.find((c) => c.id === (intent.classId ?? s.levels[0]?.classId));
         if (!cls) fail('invalid', 'unknown class');
         const n = s.levels.length + 1;
-        if (n > maxClassLevel(cls!)) fail('invalid', `${cls!.name} level ${n} is not available yet`);
-        const prefix = levelChoicePrefix(n);
+        const at = levelAt([...s.levels, { classId: cls!.id }], n);
+        if (at.classLevel > maxClassLevel(cls!)) fail('invalid', `${cls!.name} level ${at.classLevel} is not available yet`);
+        const prefix = at.prefix;
         const given = intent.choices && typeof intent.choices === 'object' ? intent.choices : {};
         const choices = sanitizeBuild({ choices: Object.fromEntries(Object.entries(given).filter(([k]) => k.startsWith(prefix))) }).choices;
         const die = cls!.hitDie;
@@ -708,7 +709,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
         if (s.levels.length <= 1) fail('invalid', 'already at 1st level');
         const level = s.levels.length - 1;
-        const gone = levelChoicePrefix(level + 1);
+        const gone = levelAt(s.levels, level + 1).prefix;
         const build = { ...s.build, choices: Object.fromEntries(Object.entries(s.build.choices).filter(([k]) => !k.startsWith(gone))) };
         const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels.slice(0, level), ...(ctx.content ? { content: ctx.content } : {}) });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
@@ -754,29 +755,38 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.prepare': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
-        const casting = s.sheet?.casting;
-        if (!casting) fail('invalid', 'this character does not prepare spells');
-        const prepared = sanitizeBuild({ prepared: Array.isArray(intent.spells) ? intent.spells : [] }).prepared!.filter((id) => !casting!.always.includes(id));
+        /* Every preparing class's spells together (multiclassing); each class takes those it can, up to its own number. */
+        const all = (s.sheet?.castings ?? (s.sheet?.casting ? [s.sheet.casting] : [])).filter((x) => x.prepares !== 'known');
+        if (!all.length) fail('invalid', 'this character does not prepare spells');
+        const always = new Set(all.flatMap((x) => x.always));
+        const prepared = sanitizeBuild({ prepared: Array.isArray(intent.spells) ? intent.spells : [] }).prepared!.filter((id) => !always.has(id));
         const content = ctx.content ?? SRD_CONTENT;
-        const bad = prepared.find((id) => !casting!.preparable.includes(id));
+        const bad = prepared.find((id) => !all.some((x) => x.preparable.includes(id)));
         if (bad) {
           const name = content.spells.find((sp) => sp.id === bad)?.name ?? bad;
           fail(
             'invalid',
-            casting!.prepares === 'spellbook' ? `${name} is not in your spellbook, or is too high a level` : `${name} is not a spell you can prepare`,
+            all.every((x) => x.prepares === 'spellbook')
+              ? `${name} is not in your spellbook, or is too high a level`
+              : `${name} is not a spell you can prepare`,
           );
         }
-        if (prepared.length > casting!.preparedMax) fail('invalid', `you can prepare ${casting!.preparedMax} spells`);
+        const most = all.reduce((t, x) => t + x.preparedMax, 0);
+        if (prepared.length > most) fail('invalid', `you can prepare ${most} spells`);
         const build: CharacterBuild = { ...s.build, prepared };
         const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, content });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        const took = new Set((r.sheet.castings ?? (r.sheet.casting ? [r.sheet.casting] : [])).flatMap((x) => x.prepared));
+        const over = prepared.find((id) => !took.has(id));
+        if (over) fail('invalid', `no room left to prepare ${content.spells.find((sp) => sp.id === over)?.name ?? over}`);
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }
       case 'character.chooseSpells': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
-        if (s.sheet?.casting?.prepares !== 'known') fail('invalid', 'only a class that knows its spells changes them');
+        if (!(s.sheet?.castings ?? (s.sheet?.casting ? [s.sheet.casting] : [])).some((x) => x.prepares === 'known'))
+          fail('invalid', 'only a class that knows its spells changes them');
         const content = ctx.content ?? SRD_CONTENT;
         const opts = { rolled: s.rolled, levels: s.levels, content };
         const given = intent.choices;
@@ -973,12 +983,17 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
     if (!Number.isInteger(dice) || dice < 0 || dice > live.hitDice)
       fail('invalid', `hit dice to spend: a whole number from 0 to ${live.hitDice} (the dice ${sheet.name} has left)`);
     if (dice > 0 && live.hp === 0) fail('invalid', 'spending hit dice needs at least 1 hit point');
-    /* Pact Magic slots come back on a short rest. */
-    const slotsUsed = sheet.casting?.pact ? freshSlots() : [...(live.slotsUsed ?? freshSlots())];
+    /* Pact Magic slots come back on a short rest; held beside other slots (multiclassing), only as many as the pact gives. */
+    const pact = sheet.spellcasting?.pactSlots;
+    const slotsUsed = sheet.casting?.pact && !pact ? freshSlots() : [...(live.slotsUsed ?? freshSlots())];
+    if (pact) slotsUsed[pact.level] = Math.max(0, (slotsUsed[pact.level] ?? 0) - pact.count);
     if (!dice) return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed, usesSpent });
     /* Each die: its roll + the Constitution modifier, never less than 0. */
     const con = abilityMod(sheet.abilities.con);
-    const rolls = Array.from({ length: dice }, () => rng.int(sheet.hitDie));
+    /* Mixed hit dice (multiclassing): the largest are taken as spent first. */
+    const pool = sheet.hitDice ?? [];
+    const dieAt = (k: number) => pool[sheet.level - live.hitDice + k] ?? sheet.hitDie;
+    const rolls = Array.from({ length: dice }, (_, k) => rng.int(dieAt(k)));
     const healed = rolls.reduce((t, r) => t + Math.max(0, r + con), 0);
     const hp = Math.min(liveMaxHp(s), live.hp + healed);
     return emit({
@@ -988,7 +1003,7 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
       hitDice: live.hitDice - dice,
       slotsUsed,
       usesSpent,
-      spent: { die: sheet.hitDie, rolls, healed: hp - live.hp },
+      spent: { die: dieAt(0), rolls, healed: hp - live.hp },
     });
   }
   if (live.hp === 0) fail('invalid', 'a long rest needs at least 1 hit point');
@@ -1177,6 +1192,6 @@ export function campaignProblems(s: CharacterState, rules: CampaignRules = DEFAU
   if (s.sheet.level !== rules.startingLevel) out.push(`campaign starts at level ${rules.startingLevel}`);
   if (s.build.abilities) out.push(...checkAbilities(s.build.abilities, s.rolled, rules).map((p) => p.message));
   const r = deriveSheet(s.build, { rolled: s.rolled, rules, levels: s.levels });
-  out.push(...r.errors.map((p) => p.message));
+  out.push(...r.errors.map((p) => p.message), ...r.warnings.map((p) => p.message));
   return [...new Set(out)];
 }

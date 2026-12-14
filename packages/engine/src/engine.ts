@@ -1578,7 +1578,9 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
 
 function castSpell(c: Ctx, plan: CastPlan) {
   const { sp, caster, slot } = plan;
-  const sc = caster.spellcasting!;
+  /* A second class's spell (multiclassing) goes by that class's ability. */
+  const own = caster.spellcasting!.bySpell?.[sp.id];
+  const sc = own ? { ...caster.spellcasting!, ...own } : caster.spellcasting!;
   /* A monster's own action (a breath) has its own DC and attack bonus. */
   const saveDc = sp.dc ?? sc.saveDc;
   const attackBonus = sp.toHit ?? sc.attackBonus;
@@ -2353,7 +2355,7 @@ const HANDLERS: Handlers = {
       id: sp.id,
       name: sp.name,
       kind: st.kind,
-      toHit: sp.toHit ?? who.spellcasting?.attackBonus ?? 0,
+      toHit: sp.toHit ?? who.spellcasting?.bySpell?.[sp.id]?.attackBonus ?? who.spellcasting?.attackBonus ?? 0,
       damage: [{ dice: fx.mods.touch!, bonus: 0, type: st.damage[0]!.type }],
       reachFt: 5,
     };

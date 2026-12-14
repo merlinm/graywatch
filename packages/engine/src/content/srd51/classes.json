@@ -7,6 +7,7 @@
     "armorProf": ["light", "medium", "shield"],
     "weaponProf": ["simple", "martial"],
     "tools": [],
+    "multiclass": { "requires": { "str": 13 }, "grants": { "armorProf": ["shield"], "weaponProf": ["simple", "martial"] } },
     "levels": {
       "1": {
         "grants": {
@@ -93,6 +94,20 @@
         [4, 3, 3, 3, 2, 1]
       ],
       "prepares": "known"
+    },
+    "multiclass": {
+      "requires": { "cha": 13 },
+      "grants": { "armorProf": ["light"] },
+      "choices": [
+        { "id": "mc-skill", "label": "One skill", "kind": "skill", "count": 1 },
+        {
+          "id": "mc-instrument",
+          "label": "One musical instrument",
+          "kind": "tool",
+          "count": 1,
+          "from": ["bagpipes", "drum", "dulcimer", "flute", "lute", "lyre", "horn", "pan-flute", "shawm", "viol"]
+        }
+      ]
     },
     "levels": {
       "1": {
@@ -199,6 +214,7 @@
       ],
       "prepares": "list"
     },
+    "multiclass": { "requires": { "wis": 13 }, "grants": { "armorProf": ["light", "medium", "shield"] } },
     "levels": {
       "1": {
         "grants": {
@@ -332,6 +348,7 @@
       ],
       "prepares": "list"
     },
+    "multiclass": { "requires": { "wis": 13 }, "grants": { "armorProf": ["light", "medium", "shield"] } },
     "levels": {
       "1": {
         "grants": {
@@ -400,6 +417,11 @@
     "armorProf": ["light", "medium", "heavy", "shield"],
     "weaponProf": ["simple", "martial"],
     "tools": [],
+    "multiclass": {
+      "requires": { "str": 13, "dex": 13 },
+      "requiresAny": true,
+      "grants": { "armorProf": ["light", "medium", "shield"], "weaponProf": ["simple", "martial"] }
+    },
     "levels": {
       "1": {
         "grants": {
@@ -569,6 +591,7 @@
     "armorProf": [],
     "weaponProf": ["simple", "srd51:weapon:shortsword"],
     "tools": [],
+    "multiclass": { "requires": { "dex": 13, "wis": 13 }, "grants": { "weaponProf": ["simple", "srd51:weapon:shortsword"] } },
     "levels": {
       "1": {
         "grants": {
@@ -663,6 +686,7 @@
       "prepares": "list",
       "halfLevel": true
     },
+    "multiclass": { "requires": { "str": 13, "cha": 13 }, "grants": { "armorProf": ["light", "medium", "shield"], "weaponProf": ["simple", "martial"] } },
     "levels": {
       "1": {
         "grants": {
@@ -754,6 +778,19 @@
       "list": "ranger",
       "slots": [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3]],
       "prepares": "known"
+    },
+    "multiclass": {
+      "requires": { "dex": 13, "wis": 13 },
+      "grants": { "armorProf": ["light", "medium", "shield"], "weaponProf": ["simple", "martial"] },
+      "choices": [
+        {
+          "id": "mc-skill",
+          "label": "One skill from the class list",
+          "kind": "skill",
+          "count": 1,
+          "from": ["animal-handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"]
+        }
+      ]
     },
     "levels": {
       "1": {
@@ -1152,6 +1189,31 @@
     "armorProf": ["light"],
     "weaponProf": ["simple", "srd51:weapon:hand-crossbow", "srd51:weapon:longsword", "srd51:weapon:rapier", "srd51:weapon:shortsword"],
     "tools": ["thieves-tools"],
+    "multiclass": {
+      "requires": { "dex": 13 },
+      "grants": { "armorProf": ["light"], "tools": ["thieves-tools"] },
+      "choices": [
+        {
+          "id": "mc-skill",
+          "label": "One skill from the class list",
+          "kind": "skill",
+          "count": 1,
+          "from": [
+            "acrobatics",
+            "athletics",
+            "deception",
+            "insight",
+            "intimidation",
+            "investigation",
+            "perception",
+            "performance",
+            "persuasion",
+            "sleight-of-hand",
+            "stealth"
+          ]
+        }
+      ]
+    },
     "levels": {
       "1": {
         "grants": {
@@ -1264,6 +1326,7 @@
       ],
       "prepares": "known"
     },
+    "multiclass": { "requires": { "cha": 13 }, "grants": {} },
     "levels": {
       "1": {
         "grants": {
@@ -1529,6 +1592,7 @@
       "prepares": "known",
       "pact": true
     },
+    "multiclass": { "requires": { "cha": 13 }, "grants": { "armorProf": ["light"], "weaponProf": ["simple"] } },
     "levels": {
       "1": {
         "grants": {
@@ -1664,6 +1728,7 @@
       ],
       "prepares": "spellbook"
     },
+    "multiclass": { "requires": { "int": 13 }, "grants": {} },
     "levels": {
       "1": {
         "grants": {

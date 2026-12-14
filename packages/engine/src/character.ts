@@ -219,7 +219,19 @@ export interface ClassDef {
   weaponProf: string[];
   tools: string[];
   spellcasting?: ClassCasting;
+  /** Taking this class as a second (or later) class: the scores it needs, and the few proficiencies it brings in place of its full set. */
+  multiclass?: ClassMulticlass;
   levels: Record<string, ClassLevelDef>;
+}
+
+/** What multiclassing into a class asks and gives (SRD 5.1, Multiclassing). */
+export interface ClassMulticlass {
+  /** Each of these at least; with `requiresAny`, one of them (a fighter: Strength or Dexterity 13). */
+  requires: Partial<Record<Ability, number>>;
+  requiresAny?: boolean;
+  grants: Grants;
+  /** Picks it brings (a skill from the class's list, an instrument). */
+  choices?: ChoiceDef[];
 }
 
 /** How a class casts spells. */
@@ -227,7 +239,7 @@ export interface ClassCasting {
   ability: Ability;
   /** The class spell list it draws on ("cleric", "wizard"). */
   list: string;
-  /** Spell slots by class level (index 0 = 1st level), one number per spell level from 1st. */
+  /** Spell slots by class level (index 0 = 1st level), one number per spell level from 1st. A class with none at 1st level is a half caster when multiclassing. */
   slots: number[][];
   /**
    * Prepares each day from the whole class list (cleric, druid, paladin) or
@@ -509,7 +521,7 @@ export interface CharacterBuild {
     backgroundName?: string;
     backgroundFeature?: string;
   };
-  /** Spells prepared today (clerics, wizards); changed after finalizing with character.prepare. */
+  /** Spells prepared today (clerics, wizards; every preparing class's together); changed after finalizing with character.prepare. */
   prepared?: string[];
 }
 
@@ -625,6 +637,10 @@ export interface CharacterSheet {
   classId: string | null;
   /** The subclass picked (Champion, Path of the Berserker); missing on sheets frozen before subclasses were tracked. */
   subclass?: string | null;
+  /** Every class with its levels, in the order first taken; the first is `classId`. Missing on older sheets: one class at `level`. */
+  classes?: SheetClass[];
+  /** A multiclass character's hit dice, one per level, largest first (single-class sheets: `level` of `hitDie`). */
+  hitDice?: number[];
   background: string | null;
   backgroundName: string | null;
   size: 'small' | 'medium';
@@ -661,11 +677,20 @@ export interface CharacterSheet {
   cantrips: string[];
   /** What the character can cast; null for none: the class's spells, and racial cantrips (high elf). */
   spellcasting: Spellcasting | null;
-  /** A spellcasting class: what it prepares from and how many. Missing for other classes and older sheets. */
+  /** A spellcasting class: what it prepares from and how many. Missing for other classes and older sheets. With two or more, the first. */
   casting?: SheetCasting | null;
+  /** Every casting class's, when there are two or more (multiclassing). */
+  castings?: SheetCasting[];
   attacks: (Attack & { source: string })[];
   features: SheetFeature[];
   items: SheetItem[];
+}
+
+export interface SheetClass {
+  classId: string;
+  level: number;
+  /** The subclass's name, once picked. */
+  subclass: string | null;
 }
 
 export interface SheetItem {
@@ -678,6 +703,8 @@ export interface SheetItem {
 }
 
 export interface SheetCasting {
+  /** The class it belongs to; missing on older sheets (the character's one class). */
+  classId?: string;
   list: string;
   ability: Ability;
   prepares: 'list' | 'spellbook' | 'known';
@@ -771,6 +798,26 @@ export function progression(cls: ClassDef, subclassId?: string): ProgressionRow[
 /** Choices made for a class level after 1st are keyed "class@<level>/<choice>". */
 export const levelChoicePrefix = (level: number) => (level === 1 ? 'class/' : `class@${level}/`);
 
+/** The choices of one class level: the first class's as levelChoicePrefix; a class taken later "<class>@<its level>/" ("wizard@2/"). */
+export const classLevelPrefix = (classId: string, classLevel: number, first: boolean) =>
+  first ? levelChoicePrefix(classLevel) : `${classId.slice(classId.lastIndexOf(':') + 1)}@${classLevel}/`;
+
+/** The class level the n-th character level (from 1) is, and the prefix of its choices. */
+export function levelAt(levels: readonly { classId: string }[], n: number): { classId: string; classLevel: number; prefix: string } {
+  const classId = levels[n - 1]!.classId;
+  const classLevel = levels.slice(0, n).filter((l) => l.classId === classId).length;
+  return { classId, classLevel, prefix: classLevelPrefix(classId, classLevel, classId === levels[0]!.classId) };
+}
+
+/** Does a character meet a class's multiclassing scores? The unmet ones, in words, if not. */
+export function multiclassShortfall(cls: ClassDef, abilities: Record<Ability, number>): string | null {
+  const req = Object.entries(cls.multiclass?.requires ?? {}) as [Ability, number][];
+  const short = req.filter(([a, n]) => abilities[a] < n);
+  if (!short.length || (cls.multiclass?.requiresAny && short.length < req.length)) return null;
+  const words = req.map(([a, n]) => `${ABILITY_NAMES[a]} ${n}`).join(cls.multiclass?.requiresAny ? ' or ' : ' and ');
+  return `${cls.name} needs ${words} to multiclass (you have ${short.map(([a]) => `${ABILITY_NAMES[a]} ${abilities[a]}`).join(', ')})`;
+}
+
 export interface DeriveOptions {
   content?: Content;
   /** Levels taken (from the character's stream); none means a 1st-level draft. */
@@ -781,6 +828,8 @@ export interface DeriveOptions {
 
 export interface DeriveResult {
   sheet: CharacterSheet;
+  /** Not wrong, but outside the rules (multiclassing without the scores for it): the GM decides. */
+  warnings: Problem[];
   /** Every choice the build offers, made or not, in order (race, class levels, background). */
   choices: ChoicePoint[];
   pending: PendingChoice[];
@@ -791,7 +840,12 @@ export interface DeriveResult {
 
 /** "race", "subrace/language", "class level 3"... as a player would say it. */
 function sourceWords(source: string): string {
-  const what = source.startsWith('class@') ? `class level ${source.slice(6).split('/')[0]}` : source.split(/[/=]/)[0]!;
+  const other = /^([a-z][\w-]*)@(\d+)\//.exec(source);
+  const what = source.startsWith('class@')
+    ? `class level ${source.slice(6).split('/')[0]}`
+    : other && other[1] !== 'class'
+      ? `${other[1]} level ${other[2]}`
+      : source.split(/[/=]/)[0]!;
   return source.includes('/') ? `another ${what} choice` : `your ${what}`;
 }
 
@@ -835,9 +889,24 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   const cls = content.classes.find((c) => c.id === build.classId);
   const level = Math.max(1, opts.levels?.length ?? 1);
-  /* The highest spell level the class's slots reach now: a class that knows its spells can learn up to it whenever it changes one. */
-  const slotsNow = cls?.spellcasting?.slots[Math.min(level, cls.spellcasting.slots.length) - 1] ?? [];
-  const maxSlotLevel = slotsNow.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
+  /* The class of each character level, in the order taken: the first class, then any taken later (multiclassing). */
+  const taken = Array.from({ length: level }, (_, i) => opts.levels?.[i]?.classId ?? cls?.id ?? '');
+  /* How many levels of each class the character has in all. */
+  const finalLevels = new Map<string, number>();
+  for (const id of taken) finalLevels.set(id, (finalLevels.get(id) ?? 0) + 1);
+  /* The highest spell level a class's own table reaches at a class level. */
+  const slotTop = (c: ClassDef | undefined, k: number) =>
+    (c?.spellcasting?.slots[Math.min(k, c.spellcasting.slots.length) - 1] ?? []).reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
+  /*
+   * The class whose level is being worked through, for its spell list and
+   * table (none for race and background). Each spell, cantrip and feature
+   * picked is noted against it: its spellcasting ability, its class level.
+   */
+  let cur: ClassDef | undefined;
+  const spellClass = new Map<string, string>();
+  const featureClass = new Map<string, string>();
+  /* A class that knows its spells can learn up to the level its slots reach now, whenever it changes one. */
+  const maxSlotLevelOf = (c: ClassDef | undefined) => slotTop(c, finalLevels.get(c?.id ?? '') ?? 0);
   const addBonus = (a: Ability, n: number, source: string) => {
     acc.bonus[a] = (acc.bonus[a] ?? 0) + n;
     if (/^(race|subrace)\b/.test(source)) acc.raceBonus[a] = (acc.raceBonus[a] ?? 0) + n;
@@ -859,6 +928,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     for (const id of g.spells ?? []) if (!acc.always.includes(id)) acc.always.push(id);
     for (const id of g.spellList ?? []) if (!acc.spellList.includes(id)) acc.spellList.push(id);
     for (const id of g.cantrips ?? []) if (!acc.cantrips.includes(id)) acc.cantrips.push(id);
+    if (cur) for (const id of [...(g.spells ?? []), ...(g.spellList ?? []), ...(g.cantrips ?? [])]) if (!spellClass.has(id)) spellClass.set(id, cur.id);
+    if (cur) for (const f of g.features ?? []) featureClass.set(f.id, cur.id);
     if (g.castingAbility) acc.castingAbility = g.castingAbility;
     /* A later level's feature replaces an earlier one with the same id (Rage 3/day, Sneak Attack 2d6). */
     for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
@@ -895,9 +966,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     } else if (from.startsWith('spells:')) {
       const [, list, range] = from.split(':');
       const [lo, top] = (range ?? '0-9').split('-').map(Number) as [number, number];
-      const hi = def.kind === 'spell' && cls?.spellcasting?.prepares === 'known' && !def.beyondSlots ? Math.max(top, maxSlotLevel) : top;
+      const hi = def.kind === 'spell' && cur?.spellcasting?.prepares === 'known' && !def.beyondSlots ? Math.max(top, maxSlotLevelOf(cur)) : top;
       /* A class's own list, plus what its features add to it (a warlock patron's expanded spells). */
-      const onList = (sp: SpellEntry) => list === 'any' || sp.classes.includes(list!) || (list === cls?.spellcasting?.list && acc.spellList.includes(sp.id));
+      const onList = (sp: SpellEntry) =>
+        list === 'any' ||
+        sp.classes.includes(list!) ||
+        (list === cur?.spellcasting?.list && acc.spellList.includes(sp.id) && spellClass.get(sp.id) === cur!.id);
       ids = content.spells.filter((sp) => onList(sp) && sp.level >= lo && sp.level <= hi).map((sp) => sp.id);
     } else if (from === 'proficient') ids = [...acc.skills.keys()];
     else if (from === 'proficient+thieves-tools') ids = [...acc.skills.keys(), ...(acc.tools.has('thieves-tools') ? ['thieves-tools'] : [])];
@@ -1003,6 +1077,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         case 'cantrip':
           if (acc.cantrips.includes(id)) errors.push({ path, option: id, message: `you already know ${label(id)}: pick another cantrip` });
           acc.cantrips.push(id);
+          if (cur && !spellClass.has(id)) spellClass.set(id, cur.id);
           break;
         case 'spell':
           if (acc.spellbook.includes(id) || acc.beyondSlots.includes(id))
@@ -1010,11 +1085,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
               path,
               option: id,
               message:
-                cls?.spellcasting?.prepares === 'spellbook'
+                cur?.spellcasting?.prepares === 'spellbook'
                   ? `${label(id)} is already in your spellbook: pick another spell`
                   : `you already know ${label(id)}: pick another spell`,
             });
           (def.beyondSlots ? acc.beyondSlots : acc.spellbook).push(id);
+          if (cur && !spellClass.has(id)) spellClass.set(id, cur.id);
           break;
         case 'expertise':
           acc.expertise.push(id);
@@ -1103,38 +1179,62 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
-  /* Class: 1st level, then each level taken since. Multiclassing is not supported yet. */
+  /*
+   * Class: 1st level, then each level taken since, in order. A level of
+   * another class (multiclassing) starts that class at its own 1st level:
+   * its features, with only the few proficiencies multiclassing gives in
+   * place of the class's full set, and no starting equipment.
+   */
   let subclassName: string | null = null;
+  const classLevels = new Map<string, number>();
+  const subclassOf = new Map<string, { id: string; name: string }>();
+  /* Where the picks of each source go ("class level 3" → "class@3/"), for the swaps of duplicate proficiencies. */
+  const sourcePrefix = new Map<string, string>([['class', 'class/']]);
   if (!build.classId) top('class', 'Class', content.classes);
   else if (!cls) errors.push({ path: 'class', message: `unknown class "${build.classId}"` });
   if (cls) {
     grant({ saveProfs: cls.saveProfs, armorProf: cls.armorProf, weaponProf: cls.weaponProf, tools: cls.tools }, 'class');
-    let subclassId: string | null = null;
     for (let n = 1; n <= level; n++) {
-      const l = cls.levels[String(n)];
-      if (!l) {
-        errors.push({ path: 'class', message: `${cls.name} level ${n} is not available yet` });
+      const c = content.classes.find((x) => x.id === taken[n - 1]);
+      if (!c) {
+        errors.push({ path: 'class', message: `unknown class "${taken[n - 1]}"` });
         break;
       }
-      const taken = opts.levels?.[n - 1];
-      if (taken && taken.classId !== cls.id) errors.push({ path: 'class', message: 'multiclassing is not supported yet' });
-      const source = n === 1 ? 'class' : `class level ${n}`;
-      const extra = subclassId ? l.bySubclass?.[subclassId] : undefined;
+      const k = (classLevels.get(c.id) ?? 0) + 1;
+      const l = c.levels[String(k)];
+      if (!l) {
+        errors.push({ path: 'class', message: `${c.name} level ${k} is not available yet` });
+        break;
+      }
+      classLevels.set(c.id, k);
+      cur = c;
+      const first = c.id === cls.id;
+      const prefix = classLevelPrefix(c.id, k, first);
+      const source = first ? (k === 1 ? 'class' : `class level ${k}`) : `${c.name} level ${k}`;
+      sourcePrefix.set(source, prefix);
+      const sub = subclassOf.get(c.id);
+      const extra = sub ? l.bySubclass?.[sub.id] : undefined;
+      /* A new class: its multiclassing proficiencies, not its starting skills, tools and gear. */
+      const joining = !first && k === 1;
+      if (joining) grant(c.multiclass?.grants, source);
       grant(l.grants, source);
       grant(extra?.grants, source);
-      for (const c of l.choices) {
-        choose(c, `${levelChoicePrefix(n)}${c.id}`);
-        if (c.subclass) {
-          const id = build.choices[`${levelChoicePrefix(n)}${c.id}`]?.[0] ?? null;
-          const opt = c.options?.find((o) => o.id === id);
+      const own = joining ? l.choices.filter((ch) => !/^(skills|instruments|tool|weapon|equip-\d+)$/.test(ch.id)) : l.choices;
+      if (joining) for (const ch of c.multiclass?.choices ?? []) choose(ch, `${prefix}${ch.id}`);
+      for (const ch of own) {
+        choose(ch, `${prefix}${ch.id}`);
+        if (ch.subclass) {
+          const id = build.choices[`${prefix}${ch.id}`]?.[0] ?? null;
+          const opt = ch.options?.find((o) => o.id === id);
           if (opt) {
-            subclassId = opt.id;
-            subclassName = opt.label;
+            subclassOf.set(c.id, { id: opt.id, name: opt.label });
+            if (first) subclassName = opt.label;
           }
         }
       }
-      for (const c of extra?.choices ?? []) choose(c, `${levelChoicePrefix(n)}${subclassId}-${c.id}`);
+      for (const ch of extra?.choices ?? []) choose(ch, `${prefix}${sub!.id}-${ch.id}`);
     }
+    cur = undefined;
   }
 
   /* Background */
@@ -1167,8 +1267,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       if (sources.length < 2 || sources.some((x) => x.includes('/'))) continue;
       map.set(id, sources.slice(0, 1));
       const later = sources[sources.length - 1]!;
-      const level = /^class level (\d+)$/.exec(later)?.[1];
-      const prefix = level ? levelChoicePrefix(Number(level)) : ['race', 'subrace', 'class', 'background'].includes(later) ? `${later}/` : 'swap/';
+      const prefix = sourcePrefix.get(later) ?? (['race', 'subrace', 'background'].includes(later) ? `${later}/` : 'swap/');
       const others = sources.slice(0, -1).map(sourceWords);
       resolveChoice(
         {
@@ -1432,6 +1531,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
+  /* A feature that grows with its class counts that class's levels, not the character's (Dark One's Blessing, Lay on Hands). */
+  const levelFor = (featureId: string) => classLevels.get(featureClass.get(featureId) ?? '') ?? level;
+
   /* What features do in play: the map applies these (CreatureTraits). */
   const traits: CreatureTraits = {};
   const ancestor = acc.features.find((f) => typeof f.data?.damageType === 'string')?.data?.damageType as DamageType | undefined;
@@ -1447,7 +1549,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (d.packTactics) traits.packTactics = true;
     if (d.kengo) traits.kengo = { ...traits.kengo, ...structuredClone(d.kengo) };
     if (typeof d.healBonus === 'number') traits.healBonus = Math.max(traits.healBonus ?? 0, d.healBonus);
-    if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + level);
+    if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + levelFor(f.id));
     if (d.spellDamage) {
       const { add, types, ...rest } = d.spellDamage;
       const t = types === 'ancestor' ? (ancestor ? [ancestor] : null) : types;
@@ -1462,26 +1564,59 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
    * spells; otherwise only racial cantrips (a high elf's, by Intelligence).
    * Prepared spells that are no longer allowed, or too many, are dropped.
    */
-  let casting: SheetCasting | null = null;
+  const castings: SheetCasting[] = [];
   let spellcasting: Spellcasting | null = null;
-  const cc = cls?.spellcasting;
-  const row = cc ? (cc.slots[Math.min(level, cc.slots.length) - 1] ?? []) : [];
-  /* A half caster has no spells before 2nd level: no casting yet. */
-  if (cc && row.some((n) => n > 0)) {
-    const maxSpellLevel = row.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
+  const casters = [...classLevels]
+    .map(([id, k]) => ({ c: content.classes.find((x) => x.id === id)!, k }))
+    .filter((x) => x.c.spellcasting && slotTop(x.c, x.k) > 0);
+  const rowOf = (c: ClassDef, k: number) => c.spellcasting!.slots[Math.min(k, c.spellcasting!.slots.length) - 1] ?? [];
+  /*
+   * Slots: one class casts from its own table. Two or more (Pact Magic
+   * apart) pool their levels: full casters' whole, half casters' halved
+   * (rounded down), read off a full caster's table. Pact slots are added
+   * at their own level; a short rest gives back only those.
+   */
+  const slotted = casters.filter((x) => !x.c.spellcasting!.pact);
+  const fullTable = content.classes.find((c) => c.spellcasting && !c.spellcasting.pact && rowOf(c, 1).some((n) => n > 0));
+  let row: number[] = [];
+  if (slotted.length === 1) row = [...rowOf(slotted[0]!.c, slotted[0]!.k)];
+  else if (slotted.length > 1 && fullTable) {
+    const pooled = slotted.reduce((t, x) => t + (rowOf(x.c, 1).some((n) => n > 0) ? x.k : Math.floor(x.k / 2)), 0);
+    row = [...rowOf(fullTable, pooled)];
+  }
+  let pactSlots: { level: number; count: number } | undefined;
+  for (const x of casters.filter((y) => y.c.spellcasting!.pact)) {
+    const pr = rowOf(x.c, x.k);
+    pr.forEach((n, i) => (row[i] = (row[i] ?? 0) + n));
+    const at = pr.findIndex((n) => n > 0);
+    if (at >= 0) pactSlots = { level: at + 1, count: pr[at]! };
+  }
+  /* Each casting class prepares or knows its own spells, up to the spell level its own table reaches. A spell two classes could prepare goes to the first with room. */
+  const preparedTaken = new Set<string>();
+  for (const { c, k } of casters) {
+    const cc = c.spellcasting!;
+    const maxSpellLevel = slotTop(c, k);
+    const mine = (id: string) => (spellClass.get(id) ?? cls?.id) === c.id;
     const upTo = (ids: string[]) => ids.filter((id) => (content.spells.find((sp) => sp.id === id)?.level ?? 99) <= maxSpellLevel);
-    const always = upTo(acc.always);
+    const always = upTo(acc.always.filter(mine));
     const known = cc.prepares === 'known';
     const preparable =
       cc.prepares === 'spellbook'
-        ? upTo(acc.spellbook)
+        ? upTo(acc.spellbook.filter(mine))
         : known
           ? []
           : content.spells.filter((sp) => sp.classes.includes(cc.list) && sp.level >= 1 && sp.level <= maxSpellLevel).map((sp) => sp.id);
-    const learned = known ? [...upTo(acc.spellbook).filter((id) => !always.includes(id)), ...acc.beyondSlots] : [];
-    const preparedMax = known ? learned.length : Math.max(1, mods[cc.ability] + (cc.halfLevel ? Math.floor(level / 2) : level));
-    const prepared = known ? learned : [...new Set(build.prepared ?? [])].filter((id) => preparable.includes(id) && !always.includes(id)).slice(0, preparedMax);
-    casting = {
+    const learned = known ? [...upTo(acc.spellbook.filter(mine)).filter((id) => !always.includes(id)), ...acc.beyondSlots.filter(mine)] : [];
+    const preparedMax = known ? learned.length : Math.max(1, mods[cc.ability] + (cc.halfLevel ? Math.floor(k / 2) : k));
+    const prepared = known
+      ? learned
+      : [...new Set(build.prepared ?? [])].filter((id) => preparable.includes(id) && !always.includes(id) && !preparedTaken.has(id)).slice(0, preparedMax);
+    for (const id of prepared) {
+      preparedTaken.add(id);
+      if (!spellClass.has(id)) spellClass.set(id, c.id);
+    }
+    castings.push({
+      ...(casters.length > 1 ? { classId: c.id } : {}),
       list: cc.list,
       ability: cc.ability,
       prepares: cc.prepares,
@@ -1490,27 +1625,43 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       preparedMax,
       prepared,
       always,
-      spellbook: [...acc.spellbook],
+      spellbook: acc.spellbook.filter(mine),
       preparable,
-    };
+    });
+  }
+  const casting = castings[0] ?? null;
+  /* Racial cantrips (a high elf's) by their own ability; a class's spells by its. */
+  const abilityOf = (id: string): Ability =>
+    content.classes.find((c) => c.id === spellClass.get(id))?.spellcasting?.ability ??
+    (acc.cantrips.includes(id) ? acc.castingAbility : (casting?.ability ?? acc.castingAbility));
+  const castWith = (a: Ability) => ({ ability: a, saveDc: 8 + prof + mods[a], attackBonus: prof + mods[a] });
+  if (casting || acc.cantrips.length) {
+    const main = casting?.ability ?? acc.castingAbility;
+    const spells = [...new Set([...acc.cantrips, ...castings.flatMap((x) => [...x.always, ...x.prepared])])];
+    const bySpell: NonNullable<Spellcasting['bySpell']> = {};
+    for (const id of spells) {
+      const a = abilityOf(id);
+      if (a !== main) bySpell[id] = castWith(a);
+    }
     spellcasting = {
-      ability: cc.ability,
-      saveDc: 8 + prof + mods[cc.ability],
-      attackBonus: prof + mods[cc.ability],
+      ...castWith(main),
       casterLevel: level,
-      spells: [...new Set([...acc.cantrips, ...always, ...prepared])],
-      slots: [0, ...row, ...Array(9 - row.length).fill(0)],
+      spells,
+      slots: [0, ...row, ...Array(Math.max(0, 9 - row.length)).fill(0)],
+      ...(Object.keys(bySpell).length ? { bySpell } : {}),
+      ...(pactSlots && slotted.length ? { pactSlots } : {}),
     };
-  } else if (acc.cantrips.length) {
-    const a = acc.castingAbility;
-    spellcasting = {
-      ability: a,
-      saveDc: 8 + prof + mods[a],
-      attackBonus: prof + mods[a],
-      casterLevel: level,
-      spells: [...acc.cantrips],
-      slots: Array(10).fill(0),
-    };
+  }
+
+  /* Outside the rules, for the GM to judge: multiclassing where the campaign has it off, or without the scores for it. */
+  const warnings: Problem[] = [];
+  if (classLevels.size > 1) {
+    if (!rules.multiclassing) warnings.push({ path: 'class', message: 'this campaign does not allow multiclassing' });
+    for (const id of classLevels.keys()) {
+      const c = content.classes.find((x) => x.id === id);
+      const short = c && multiclassShortfall(c, abilities);
+      if (short) warnings.push({ path: 'class', message: short });
+    }
   }
 
   const items: SheetItem[] = [...inv].map(([id, qty]) => {
@@ -1527,6 +1678,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     subrace: subraceName,
     classId: cls?.id ?? null,
     subclass: subclassName,
+    ...(classLevels.size > 1
+      ? {
+          classes: [...classLevels].map(([classId, k]) => ({ classId, level: k, subclass: subclassOf.get(classId)?.name ?? null })),
+          hitDice: taken.map((id) => content.classes.find((c) => c.id === id)?.hitDie ?? 8).sort((a, b) => b - a),
+        }
+      : {}),
     background: bg?.id ?? null,
     backgroundName: bg?.id === 'graywatch:background:custom' ? build.details.backgroundName?.trim() || null : (bg?.name ?? null),
     size: race?.size ?? 'medium',
@@ -1559,15 +1716,19 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     cantrips: acc.cantrips,
     spellcasting,
     casting,
+    ...(castings.length > 1 ? { castings } : {}),
     attacks,
     features: acc.features.map((f) =>
       f.uses && (f.uses.plusMod || f.uses.perLevel)
-        ? { ...f, uses: { max: Math.max(1, f.uses.max + (f.uses.plusMod ? mods[f.uses.plusMod] : 0) + (f.uses.perLevel ?? 0) * level), per: f.uses.per } }
+        ? {
+            ...f,
+            uses: { max: Math.max(1, f.uses.max + (f.uses.plusMod ? mods[f.uses.plusMod] : 0) + (f.uses.perLevel ?? 0) * levelFor(f.id)), per: f.uses.per },
+          }
         : f,
     ),
     items,
   };
-  return { sheet, choices, pending, errors, complete: pending.length === 0 && errors.length === 0 };
+  return { sheet, choices, pending, errors, warnings, complete: pending.length === 0 && errors.length === 0 };
 }
 
 export function checkAbilities(a: NonNullable<CharacterBuild['abilities']>, rolled: AbilityRoll | null, rules: CampaignRules): Problem[] {
