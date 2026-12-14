@@ -200,12 +200,19 @@ A provoking move halts at the last foot still inside the threatening
 creature's reach (the part already travelled is a `moved` event) and opens a
 reaction window (`reaction.pending`). Each reactor answers in one of three ways:
 
-- **In person:** `reaction.respond`, by the player or the GM.
+- **In person:** `reaction.respond`. A window over the map asks the
+  creature's player, or the GM for creatures no player controls. It offers a
+  button for each melee attack that can reach the mover, and **No**, with a
+  countdown.
 - **By standing order:** set per character (`character.setReactionOrders`:
   `always` or `never` per reaction kind) or per scene for monsters
   (`monsterReactions`). Answered instantly, with no prompt.
-- **By timeout:** the campaign's `reactionTimeoutSec` sets a deadline. After
-  it anyone may close the window, and unanswered reactions count as declined.
+- **By timeout:** a reaction waits `REACTION_TIMEOUT_SEC` (30 s), whatever
+  the campaign's timeout (that one is for save prompts). After it anyone may
+  close the window (`reaction.expire`; `save.expire` for saves), and
+  unanswered reactions count as declined. The browsers it concerns send that
+  themselves: the GM's, the reactor's player's and the mover's player's. The
+  first to arrive wins, and the rest are refused without a word.
 
 While a window is open, turn actions wait (`reaction_pending`). Once everyone
 has answered, attacks taken are rolled (using the reaction, not the action),

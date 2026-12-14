@@ -389,6 +389,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
+  /* A reaction is answered by the creature's player; the GM answers for creatures no player controls. */
+  const answersFor = useCallback(
+    (id: string) => {
+      const c = board?.creatures[id];
+      return !!c && (c.controller === String(me.accountId) || (gm && !view?.members.some((m) => String(m.accountId) === c.controller && m.role !== 'gm')));
+    },
+    [board, gm, me.accountId, view],
+  );
   const scene = view?.scene;
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
@@ -440,13 +448,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, []);
 
   const submit = useCallback(
-    async (intent: object) => {
-      setError(null);
+    /* quiet: a refusal is not shown (a timeout someone else already closed). */
+    async (intent: object, quiet = false) => {
+      if (!quiet) setError(null);
       try {
         submitting.current++;
         const r = await session.submit(me.accountId, { campaignId, sceneId }, intent as SceneIntent).finally(() => submitting.current--);
-        if (!r.ok) setError(r.message);
-        else {
+        if (!r.ok) {
+          if (!quiet) setError(r.message);
+        } else {
           addLog(r.events, true);
           /* The view these events leave (or a reload) shows them: the live feed, bringing them too, needn't fetch the scene again. */
           for (const e of r.events) covered.current.add(eventKey(e));
@@ -456,12 +466,42 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         }
         return r.ok;
       } catch (err) {
-        setError((err as Error).message);
+        if (!quiet) setError((err as Error).message);
         return false;
       }
     },
     [me.accountId, campaignId, sceneId, addLog, reload],
   );
+
+  /*
+   * Timeouts: once a reaction or a save prompt is past its deadline, the
+   * people it concerns (the GM, whoever answers it, whoever is waiting on it)
+   * close it; the first to arrive wins and the rest are quietly refused.
+   */
+  const expiring = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!scene || !board) return;
+    const due: { key: string; at: number; intent: object }[] = [];
+    const p = scene.pending;
+    if (p?.deadline != null && (gm || p.reactors.some(answersFor) || mine(p.moverId)))
+      due.push({ key: p.id, at: p.deadline, intent: { type: 'reaction.expire', reactionId: p.id } });
+    for (const q of scene.prompts)
+      if (q.deadline != null && (gm || mine(q.creatureId) || (activeId !== null && mine(activeId))))
+        due.push({ key: q.id, at: q.deadline, intent: { type: 'save.expire', promptId: q.id } });
+    if (!due.length) return;
+    const tick = () => {
+      const now = Date.now();
+      for (const d of due) {
+        const last = expiring.current.get(d.key) ?? 0;
+        if (now < d.at + 500 || now - last < 3000) continue;
+        expiring.current.set(d.key, now);
+        void submit(d.intent, true);
+      }
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [scene, board, gm, answersFor, mine, activeId, submit]);
 
   const actor = selected && board ? (board.creatures[selected] ?? null) : null;
   const budget = (c: Creature) => (combat && c.inCombat ? movementBudget(c) : Infinity);
@@ -1833,7 +1873,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               ) : null;
             })()}
 
-          <PromptModal scene={scene} board={board} mine={mine} gm={gm} submit={submit} />
+          <PromptModal scene={scene} board={board} mine={mine} answers={answersFor} gm={gm} submit={submit} />
           {gm && effectFor && board?.creatures[effectFor] && (
             <EffectModal
               name={board.creatures[effectFor]!.name}

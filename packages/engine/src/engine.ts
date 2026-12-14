@@ -1568,8 +1568,10 @@ function reactionAttack(c: Ctx, reactorId: string, targetId: string): string | n
   return null;
 }
 
+/** How long a reaction prompt waits for an answer; unanswered, the reaction is let go. Saves keep the campaign's own timeout. */
+export const REACTION_TIMEOUT_SEC = 30;
+
 function openReaction(c: Ctx, moverId: string, remaining: Cell[], reactors: string[], asked: string[]) {
-  const timeout = c.w.scene.settings.reactionTimeoutSec;
   const reaction: PendingReaction = {
     id: `r${c.w.scene.version + 1}`,
     kind: 'opportunity-attack',
@@ -1578,7 +1580,7 @@ function openReaction(c: Ctx, moverId: string, remaining: Cell[], reactors: stri
     reactors: sortIds(reactors),
     asked: sortIds(new Set([...asked, ...reactors])),
     answers: {},
-    deadline: timeout === null ? null : c.now + timeout * 1000,
+    deadline: c.now + REACTION_TIMEOUT_SEC * 1000,
   };
   scene(c, { type: 'reaction.pending', reaction });
   for (const r of reaction.reactors) {
