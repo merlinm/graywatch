@@ -10674,3 +10674,47 @@ button.lore-leaf.picture:hover:not(:disabled) {
   width: 3em;
   text-align: right;
 }
+/* Light in the 3D view: a figure's shadow on the board, a flame's standing glow, the glow round a figure carrying a light. */
+.standee-shadow,
+.standee-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.standee-shadow {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
+}
+.standee-glow {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 224, 150, 0.9), rgba(255, 176, 70, 0.42) 40%, rgba(255, 140, 40, 0));
+  animation: flame-flicker 2.6s ease-in-out infinite alternate;
+}
+.standee-flame {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 210, 120, 0.6), rgba(255, 160, 60, 0.18) 55%, rgba(255, 140, 40, 0));
+  pointer-events: none;
+}
+/* The glow breathes a little; it changes only its own colour, never how it stands. */
+@keyframes flame-flicker {
+  0% {
+    filter: brightness(1);
+  }
+  40% {
+    filter: brightness(1.18);
+  }
+  70% {
+    filter: brightness(0.92);
+  }
+  100% {
+    filter: brightness(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .standee-glow {
+    animation: none;
+  }
+}

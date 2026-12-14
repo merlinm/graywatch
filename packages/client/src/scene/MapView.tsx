@@ -28,7 +28,7 @@ export interface MapViewPrefs {
   tilt: number;
 }
 
-export const TILT_MIN = 10;
+export const TILT_MIN = 0;
 export const TILT_MAX = 55;
 const tiltOf = (v: unknown) => (typeof v === 'number' ? Math.min(TILT_MAX, Math.max(TILT_MIN, v)) : 40);
 

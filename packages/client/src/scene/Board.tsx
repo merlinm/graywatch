@@ -27,6 +27,8 @@ import {
   type Height,
   type MapShape,
   type MapObject,
+  LIGHTS,
+  type LightLevel,
 } from '@graywatch/engine';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
@@ -195,8 +197,12 @@ export interface BoardProps {
   onEdit?(op: EditOp): void;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
-  /** The 3D view: how far the board tilts back, in degrees; 0 (or none): the flat map. */
-  tilt?: number;
+  /** The 3D view, and how far the board tilts back in it, in degrees; none: the flat map. */
+  view3d?: { tilt: number } | null;
+  /** The scene's light: lights cast shadows in the 3D view where it is not bright. */
+  sceneLight?: LightLevel;
+  /** No light drawn at all (the terrain view): no dim or dark shading, no glows, no shadows cast; fog of war stays. */
+  noLight?: boolean;
 }
 
 /*
@@ -1859,7 +1865,7 @@ export function Board(props: BoardProps) {
     const ctx = cv.getContext('2d')!;
     const img = ctx.createImageData(props.map.width, props.map.height);
     /* Alpha by what the viewer makes of each cell (never seen, remembered, bright, dim, dark); the GM's is a lighter blue-grey wash. */
-    const [alpha, rgb] = fog.tint
+    const [shade, rgb] = fog.tint
       ? [
           [110, 45, 0, 35, 70],
           [24, 30, 52],
@@ -1868,6 +1874,8 @@ export function Board(props: BoardProps) {
           [255, 150, 0, 80, 150],
           [6, 6, 12],
         ];
+    /* With no light drawn, what is in sight is clear, whatever the light there. */
+    const alpha = props.noLight ? [shade[0]!, shade[1]!, 0, 0, 0] : shade;
     for (let i = 0; i < fog.cells.length; i++) {
       img.data[i * 4] = rgb[0]!;
       img.data[i * 4 + 1] = rgb[1]!;
@@ -1875,7 +1883,7 @@ export function Board(props: BoardProps) {
       img.data[i * 4 + 3] = alpha[fog.cells[i]!] ?? 0;
     }
     ctx.putImageData(img, 0, 0);
-  }, [fog, props.map.width, props.map.height]);
+  }, [fog, props.map.width, props.map.height, props.noLight]);
   /* Players see no door where they have never looked. */
   const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);
   /* The pointer within the viewport, for the follower. */
@@ -1908,19 +1916,26 @@ export function Board(props: BoardProps) {
   const rightUp = useRef(0);
   const fitted = useRef(false);
   /*
-   * The 3D view as drawn: the tilt, and how far the figures have risen (0
-   * lying flat as tokens, 1 standing). Both ease to what the viewer chose;
-   * at rest at 0 the board is the flat map exactly. The spot in the middle
-   * of the screen stays where it is while the board tilts.
+   * The 3D view as drawn: on or not, the tilt, and how far the figures have
+   * risen (0 lying flat as tokens, 1 standing; they lie down as the board
+   * comes flat, under 15 degrees). Tilt and rise ease to what the viewer
+   * chose; switched off, the view stays on until both are back at 0, and
+   * the board is then the flat map exactly. The spot in the middle of the
+   * screen stays where it is while the board tilts.
    */
-  const goalTilt = props.tilt ?? 0;
-  const [cam, setCam] = useState(() => ({ tilt: goalTilt, rise: goalTilt ? 1 : 0 }));
+  const on3d = !!props.view3d;
+  const goalTilt = props.view3d?.tilt ?? 0;
+  const goalOf = (on: boolean, tilt: number) => ({ tilt: on ? tilt : 0, rise: on ? Math.min(1, tilt / 15) : 0 });
+  const [cam, setCam] = useState(() => ({ on: on3d, ...goalOf(on3d, goalTilt) }));
   const live = useRef({ zoom, offset, cam });
   live.current = { zoom, offset, cam };
   useEffect(() => {
-    const goal = { tilt: goalTilt, rise: goalTilt ? 1 : 0 };
+    const goal = goalOf(on3d, goalTilt);
     const start = live.current.cam;
-    if (start.tilt === goal.tilt && start.rise === goal.rise) return;
+    if (start.tilt === goal.tilt && start.rise === goal.rise) {
+      if (start.on !== on3d) setCam((live.current.cam = { ...start, on: on3d }));
+      return;
+    }
     const v = viewport.current;
     const mid = v ? { x: v.clientWidth / 2, y: v.clientHeight / 2 } : null;
     const anchor = mid && onFloor(mid, { ...live.current, tilt: start.tilt }, map.height * PX);
@@ -1932,7 +1947,9 @@ export function Board(props: BoardProps) {
       last = now;
       const c = live.current.cam;
       const ease = (a: number, b: number, near: number) => (Math.abs(b - a) < near ? b : a + (b - a) * k);
-      const next = { tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004) };
+      const next: typeof c = { on: true, tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004) };
+      const done = next.tilt === goal.tilt && next.rise === goal.rise;
+      Object.assign(next, { on: on3d || !done });
       live.current.cam = next;
       setCam(next);
       if (anchor && mid) {
@@ -1942,12 +1959,47 @@ export function Board(props: BoardProps) {
         live.current.offset = moved;
         setOffset(moved);
       }
-      if (next.tilt !== goal.tilt || next.rise !== goal.rise) frame = requestAnimationFrame(step);
+      if (!done) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [goalTilt, map.height]);
-  const tilted = cam.tilt !== 0 || cam.rise !== 0;
+  }, [on3d, goalTilt, map.height]);
+  const tilted = cam.on;
+  /*
+   * Light in the 3D view. A figure is as bright as the light where it
+   * stands (the floor's dim and dark wash cannot reach it standing up); a
+   * flame stands as a glow; and where the scene is not in bright light, a
+   * figure near a light casts its shadow away from it.
+   */
+  const lighting = tilted && !props.noLight;
+  const lightAt = (p: Cell) => {
+    if (!lighting || !fog) return 1;
+    const v = fog.cells[p.y * map.width + p.x] ?? 2;
+    return (fog.tint ? [1, 1, 1, 0.85, 0.7] : [1, 1, 1, 0.72, 0.45])[v] ?? 1;
+  };
+  const shining = useMemo(() => {
+    if (!lighting || (props.sceneLight ?? 'bright') === 'bright') return [];
+    return [
+      ...(props.objects ?? []).filter((o) => o.lit).map((o) => ({ id: o.id, at: o.pos, reach: o.brightFt + o.dimFt })),
+      ...Object.values(board.creatures)
+        .filter((cr) => cr.light && !cr.hidden)
+        .map((cr) => ({ id: cr.id, at: cr.pos, reach: LIGHTS[cr.light!].brightFt + LIGHTS[cr.light!].dimFt })),
+    ];
+  }, [lighting, props.sceneLight, props.objects, board.creatures]);
+  /** Which way a figure's shadow falls (px): away from the nearest light it is in, more the nearer. */
+  const shadowOf = (cr: Creature, size: number) => {
+    let best: { dx: number; dy: number; d: number; reach: number } | null = null;
+    for (const l of shining) {
+      if (l.id === cr.id) continue;
+      const dx = cr.pos.x - l.at.x;
+      const dy = cr.pos.y - l.at.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.1 && d < l.reach && (!best || d < best.d)) best = { dx, dy, d, reach: l.reach };
+    }
+    if (!best) return { x: 0, y: 0 };
+    const k = size * 0.45 * (1 - best.d / best.reach / 2);
+    return { x: (best.dx / best.d) * k, y: (best.dy / best.d) * k };
+  };
   /*
    * Text drawn on the board (the ruler's reading, a dragged token's name)
    * stretched back up by as much as the tilt squashes it, so it reads as on
@@ -2578,6 +2630,7 @@ export function Board(props: BoardProps) {
     const exact = props.exactHp(cr);
     const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
     const b = Math.min(16, Math.max(10, r * 0.6));
+    const lv = 1 - (1 - lightAt(cr.pos)) * cam.rise;
     return (
       <div
         key={`stand-${cr.id}`}
@@ -2592,9 +2645,19 @@ export function Board(props: BoardProps) {
           transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${dead ? 0.5 : chosen(cr) ? 2 : 1}px) rotateX(${-cam.tilt * k}deg) translate(${-r}px, ${-r - (tall - r) * k}px)`,
         }}
       >
+        {/* Carrying a light: it glows round the figure. */}
+        {lighting && cr.light && !dead && (
+          <i className="standee-flame" style={{ width: d * 2.4, height: d * 2.4, left: -d * 0.7, top: -d * 0.7, opacity: k }} />
+        )}
         <div
           className="standee-face"
-          style={{ width: d, height: d, background: cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side], borderColor: SIDE_COLORS[cr.side] }}
+          style={{
+            width: d,
+            height: d,
+            background: cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side],
+            borderColor: SIDE_COLORS[cr.side],
+            filter: lv < 0.99 ? `brightness(${lv.toFixed(2)})` : undefined,
+          }}
         >
           {cr.art && <img src={props.artUrl(cr.art, cr.id)} alt="" draggable={false} className={cr.hp <= 0 ? 'down' : undefined} />}
           {dead && <i className="standee-dead" style={{ borderWidth: Math.max(3, r * 0.22) / 2 }} />}
@@ -2613,7 +2676,7 @@ export function Board(props: BoardProps) {
         </div>
         <div className="standee-post" style={{ height: post, opacity: k }} />
         {!dead && (
-          <div className="standee-label" style={{ opacity: k }}>
+          <div className="standee-label">
             <span>{cr.name}</span>
             <i>
               <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
@@ -2621,6 +2684,40 @@ export function Board(props: BoardProps) {
           </div>
         )}
       </div>
+    );
+  };
+  /** A figure's shadow on the board under it, thrown away from a light near it. */
+  const shadow = (cr: Creature) => {
+    if (isDead(cr)) return null;
+    const d = 2 * radius(cr);
+    const off = shadowOf(cr, d);
+    return (
+      <i
+        key={`shadow-${cr.id}`}
+        className="standee-shadow"
+        style={{
+          width: d * 0.9,
+          height: d * 0.55,
+          opacity: cam.rise * (cr.hidden ? 0.3 : 0.6),
+          transform: `translate3d(${c(cr.pos.x) + off.x - d * 0.45}px, ${c(cr.pos.y) + off.y - d * 0.275}px, 0.3px)`,
+        }}
+      />
+    );
+  };
+  /** A lit flame on the board: a warm glow standing over it, facing the viewer. */
+  const flame = (o: MapObject) => {
+    const g = Math.min(8, 2.5 + o.brightFt / 6) * PX;
+    return (
+      <i
+        key={`flame-${o.id}`}
+        className="standee-glow"
+        style={{
+          width: 2 * g,
+          height: 2 * g,
+          opacity: Math.max(0.15, cam.rise),
+          transform: `translate3d(${c(o.pos.x)}px, ${c(o.pos.y)}px, 0.6px) rotateX(${-cam.tilt * cam.rise}deg) translate(${-g}px, ${-g - 2 * PX * cam.rise}px)`,
+        }}
+      />
     );
   };
   /** A name above its token, small and whole. */
@@ -2769,12 +2866,12 @@ export function Board(props: BoardProps) {
               objDrag?.id === o.id ? (
                 <g key={o.id}>
                   <g opacity={0.35}>
-                    <LightMark light={o} />
+                    <LightMark light={o} glow={!props.noLight} />
                   </g>
-                  <LightMark light={{ ...o, pos: objDrag.to }} />
+                  <LightMark light={{ ...o, pos: objDrag.to }} glow={!props.noLight} />
                 </g>
               ) : (
-                <LightMark key={o.id} light={o} />
+                <LightMark key={o.id} light={o} glow={!props.noLight} />
               ),
             )}
             {props.shapes.map((sh) => (
@@ -3045,7 +3142,13 @@ export function Board(props: BoardProps) {
               ))}
           </svg>
         </div>
-        {tilted && <div className="standees">{shown.map(standee)}</div>}
+        {tilted && (
+          <div className="standees">
+            {shown.map(shadow)}
+            {lighting && (props.objects ?? []).filter((o) => o.lit && objDrag?.id !== o.id).map(flame)}
+            {shown.map(standee)}
+          </div>
+        )}
       </div>
       <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>
@@ -3069,7 +3172,7 @@ export function Board(props: BoardProps) {
 }
 
 /** A placed light: a flame in a disc, glowing while lit. */
-function LightMark({ light }: { light: MapObject }) {
+function LightMark({ light, glow }: { light: MapObject; glow: boolean }) {
   const x = (light.pos.x + 0.5) * PX;
   const y = (light.pos.y + 0.5) * PX;
   const r = 1.6 * PX;
@@ -3079,7 +3182,7 @@ function LightMark({ light }: { light: MapObject }) {
         {light.name}
         {light.lit ? '' : ' (out)'}
       </title>
-      {light.lit && <circle cx={x} cy={y} r={r * 1.7} fill="rgba(255, 196, 90, 0.35)" filter="url(#token-glow)" />}
+      {light.lit && glow && <circle cx={x} cy={y} r={r * 1.7} fill="rgba(255, 196, 90, 0.35)" filter="url(#token-glow)" />}
       <circle cx={x} cy={y} r={r} fill={light.lit ? '#3a2410' : '#2a2620'} stroke={light.lit ? '#ffcf5a' : '#8a8270'} strokeWidth={1.5} />
       <path
         transform={`translate(${x - r * 0.62} ${y - r * 0.72}) scale(${(r * 1.24) / 24})`}

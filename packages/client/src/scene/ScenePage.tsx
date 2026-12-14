@@ -1775,7 +1775,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               setMenu({ ...at, p, tokenId });
             }}
             follower={follower}
-            tilt={mapView.on3d ? mapView.tilt : 0}
+            view3d={mapView.on3d ? { tilt: mapView.tilt } : null}
+            sceneLight={light}
+            noLight={viewMode === 'terrain'}
           />
 
           {
