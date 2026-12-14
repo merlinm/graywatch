@@ -11,7 +11,11 @@ import { ev, player, sq, Table, WIZARD } from './helpers';
 const ana = player('ana');
 const wiz = player('wiz');
 const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
-const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:fireball', 'srd51:spell:bless'], slots: [0, 4, 3, 1, 0, 0, 0, 0, 0, 0] };
+const CASTER: Spellcasting = {
+  ...WIZARD,
+  spells: ['srd51:spell:fireball', 'srd51:spell:bless', 'srd51:spell:moonbeam'],
+  slots: [0, 4, 3, 1, 0, 0, 0, 0, 0, 0],
+};
 
 function replays(t: Table) {
   const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
@@ -88,10 +92,30 @@ describe('the engine off', () => {
     expect(t.c('g').hp).toBe(hp);
     expect(t.c('wiz').slotsUsed[3]).toBe(1);
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:fireball', slot: 3, point: sq(6, 1) }, wiz)).toBe('no_slot');
-    /* Bless: no effect, no concentration. */
+    /* Bless: held by concentration, to see and end by hand; no one is blessed. */
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:bless', slot: 1, targets: ['ana', 'wiz'] }, [], wiz);
     expect(t.c('ana').effects).toEqual([]);
-    expect(t.c('wiz').concentratingOn).toBeFalsy();
+    expect(t.c('wiz').concentration).toMatchObject({ spellId: 'srd51:spell:bless', targets: [] });
+    t.do({ type: 'effect.end', effectId: t.c('wiz').concentration!.effectId }, [], wiz);
+    expect(t.c('wiz').concentration).toBeFalsy();
+    replays(t);
+  });
+
+  it('a concentration area stays on the map, harmless, until ended; a new concentration spell ends the last', () => {
+    const t = fight();
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:moonbeam', slot: 2, point: sq(6, 1) }, [], wiz);
+    const beam = t.w.scene.zones![0]!;
+    expect(beam).toMatchObject({ spellId: 'srd51:spell:moonbeam', at: sq(6, 1) });
+    expect(t.c('wiz').concentration?.effectId).toBe(beam.id);
+    /* The goblin's turn comes and goes in the beam: nothing. */
+    const hp = t.c('g').hp;
+    for (let k = 0; k < 3; k++) t.do({ type: 'turn.end', creatureId: t.current! });
+    expect(t.c('g').hp).toBe(hp);
+    expect(t.refuse({ type: 'zone.act', id: beam.id, point: sq(5, 1) }, wiz)).toBe('engine_off');
+    /* Bless takes over: the beam goes. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:bless', slot: 1, targets: ['ana'] }, [], wiz);
+    expect(t.w.scene.zones ?? []).toEqual([]);
+    expect(t.c('wiz').concentration?.spellId).toBe('srd51:spell:bless');
     replays(t);
   });
 

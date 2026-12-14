@@ -1159,6 +1159,65 @@ function gainEffect(c: Ctx, targetId: string, fx: CreatureEffect) {
 
 /* ---------------- spell zones ---------------- */
 
+/**
+ * A spell's lasting area, put on the map (Moonbeam, Spirit Guardians, a
+ * Flaming Sphere), and the caster's concentration on it when the spell
+ * needs that.
+ */
+function placeZone(
+  c: Ctx,
+  sp: SpellDef,
+  caster: Creature,
+  st: Extract<SpellStep, { op: 'zone' }>,
+  point: Cell | null,
+  slot: number,
+  saveDc: number,
+): SpellZone {
+  const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+  if (sp.concentration)
+    live(c, caster.id, {
+      type: 'concentration.started',
+      targetId: caster.id,
+      concentration: {
+        effectId: id,
+        spellId: sp.id,
+        name: sp.name,
+        targets: [],
+        endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
+      },
+    });
+  const extra = spellBonus(
+    caster,
+    sp,
+    st.damage.map((d) => d.type),
+  );
+  const zone: SpellZone = {
+    id,
+    spellId: sp.id,
+    name: sp.name,
+    casterId: caster.id,
+    kind: st.zone,
+    at: st.zone === 'aura' ? null : point,
+    radiusFt: st.radiusFt,
+    reachFt: st.reachFt,
+    save: { ability: st.ability, dc: saveDc },
+    damage: st.damage.map((d, k) => ({
+      dice: scaleDice(d.dice, 1, d.perSlot, slot - sp.level),
+      bonus: (d.bonus ?? 0) + (k === 0 ? extra : 0),
+      type: d.type,
+    })),
+    half: st.half,
+    enemiesOnly: !!st.enemiesOnly,
+    slows: !!st.slows,
+    struck: {},
+    ...(st.costFt ? { costFt: st.costFt } : {}),
+    ...(st.everyFt ? { everyFt: st.everyFt } : {}),
+    ...(st.slipFt ? { slipFt: st.slipFt } : {}),
+  };
+  scene(c, { type: 'zone.added', zone });
+  return zone;
+}
+
 /** Where a zone is centred now: its point, or its caster (an aura). */
 function zoneCentre(c: Ctx, z: SpellZone): Cell | null {
   return z.at ?? c.w.scene.tokens[z.casterId]?.pos ?? null;
@@ -1805,48 +1864,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
         break;
       }
       case 'zone': {
-        const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
-        if (sp.concentration)
-          live(c, caster.id, {
-            type: 'concentration.started',
-            targetId: caster.id,
-            concentration: {
-              effectId: id,
-              spellId: sp.id,
-              name: sp.name,
-              targets: [],
-              endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
-            },
-          });
-        const extra = spellBonus(
-          caster,
-          sp,
-          st.damage.map((d) => d.type),
-        );
-        const zone: SpellZone = {
-          id,
-          spellId: sp.id,
-          name: sp.name,
-          casterId: caster.id,
-          kind: st.zone,
-          at: st.zone === 'aura' ? null : plan.point,
-          radiusFt: st.radiusFt,
-          reachFt: st.reachFt,
-          save: { ability: st.ability, dc: saveDc },
-          damage: st.damage.map((d, k) => ({
-            dice: scaleDice(d.dice, 1, d.perSlot, slot - sp.level),
-            bonus: (d.bonus ?? 0) + (k === 0 ? extra : 0),
-            type: d.type,
-          })),
-          half: st.half,
-          enemiesOnly: !!st.enemiesOnly,
-          slows: !!st.slows,
-          struck: {},
-          ...(st.costFt ? { costFt: st.costFt } : {}),
-          ...(st.everyFt ? { everyFt: st.everyFt } : {}),
-          ...(st.slipFt ? { slipFt: st.slipFt } : {}),
-        };
-        scene(c, { type: 'zone.added', zone });
+        const zone = placeZone(c, sp, caster, st, plan.point, slot, saveDc);
         /* Call Lightning: the first strike falls as it is cast. */
         if (zone.kind === 'storm' && plan.point) zoneStrike(c, zone, plan.point);
         break;
@@ -2017,8 +2035,10 @@ function handRoll(c: Ctx, who: Creature, expr: string, label: string, opts: Para
 
 /**
  * A spell cast with the engine off: the slot (or use) is spent and the
- * cast is drawn where it was aimed, and that is all. The GM rules on the
- * rest; no save is asked, no damage rolled, no effect or concentration kept.
+ * cast is drawn where it was aimed. The GM rules on the rest: no save is
+ * asked, no damage rolled, no effect given. A concentration spell is held
+ * as with the engine on, to see and to end by hand (a new one ends the
+ * last), and its area stays on the map (Moonbeam); neither does anything.
  */
 function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   const gmSpell = typeof i.spellId === 'string' && !spell(i.spellId) ? spellEntry(i.spellId) : undefined;
@@ -2056,6 +2076,24 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   if (slot > 0) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
   if (sp.recharge || sp.perDay)
     live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: (who.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
+  if (!sp.concentration) return;
+  if (who.concentratingOn) endConcentration(c, who.id, `${who.name} cast ${sp.name}`);
+  const zone = sp.steps.find((st): st is Extract<SpellStep, { op: 'zone' }> => st.op === 'zone');
+  if (zone) {
+    placeZone(c, sp, who, zone, point, slot, sp.dc ?? sc!.bySpell?.[sp.id]?.saveDc ?? sc!.saveDc);
+    return;
+  }
+  live(c, who.id, {
+    type: 'concentration.started',
+    targetId: who.id,
+    concentration: {
+      effectId: `${c.w.scene.id}/${c.w.scene.version + 1}`,
+      spellId: sp.id,
+      name: sp.name,
+      targets: [],
+      endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
+    },
+  });
 }
 
 /** Is pathfinding on for this scene? (On unless the GM turned it off.) */
