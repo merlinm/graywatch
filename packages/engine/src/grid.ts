@@ -642,9 +642,14 @@ const isPoint = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x
  * (stacking), plus LADDER_PENALTY_FT each time it gets onto a ladder.
  * Throws RuleError. The total is rounded up to the foot.
  */
+/** The board as a creature's moves meet it: flat, for one that climbs (Spider Climb). */
+const climbs = (board: Board, c: Creature): Board => (c.climbing && board.heights ? { ...board, heights: null } : board);
+
 export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOptions = {}): PathCheck {
   if (!Array.isArray(path) || path.length === 0) throw new RuleError('invalid', 'path is empty');
   if (path.length > 100) throw new RuleError('invalid', 'too many waypoints');
+  /* A climber (Spider Climb) goes up and down as if the ground were flat. */
+  const ground = climbs(board, c);
   const ignore = new Set(opts.ignore ?? []);
   const threats = opts.provoke
     ? Object.values(board.creatures)
@@ -660,7 +665,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
   let total = 0;
   let length = 0;
   /* A creature standing where it can't (put there with pathfinding off, or walled in since) walks out freely until it first reaches open ground. */
-  let stuck = blockedAt(board, c, c.pos) !== null;
+  let stuck = blockedAt(ground, c, c.pos) !== null;
   for (let w = 0; w < path.length; w++) {
     const to = path[w]!;
     if (!isPoint(to)) throw new RuleError('invalid', 'waypoints need integer x and y (feet)');
@@ -674,15 +679,15 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
     let flat = 0;
     for (let k = 0; k < pts.length; k++) {
       const p = pts[k]!;
-      const blocked = blockedAt(board, c, p);
+      const blocked = blockedAt(ground, c, p);
       if (!stuck) {
         if (blocked) throw blocked;
-        if (!heightStepOk(board, prev, p))
+        if (!heightStepOk(ground, prev, p))
           throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: heights change only by a ramp, entered at its ends, or a ladder`);
       }
       stuck &&= blocked !== null;
       mults += 1 + extraAt(board, p) + crawl;
-      const climb = ladderStep(board, prev, p);
+      const climb = ladderStep(ground, prev, p);
       flat += climb;
       const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);
       for (const id of leaves) provoked.add(id);
@@ -896,10 +901,11 @@ function buildGround(board: Board, sizeFt: number): Ground {
 export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt = Infinity): { path: Cell[]; costFt: number } | null {
   const c = board.creatures[creatureId];
   if (!c || !isPoint(to)) return null;
+  const ground = climbs(board, c);
   if (to.x === c.pos.x && to.y === c.pos.y) return null;
-  if (blockedAt(board, c, to) || occupantsAt(board, to, c.sizeFt, c.id, c.side).length) return null;
+  if (blockedAt(ground, c, to) || occupantsAt(board, to, c.sizeFt, c.id, c.side).length) return null;
   const { width, height } = board.map;
-  const g = groundFor(board, c.sizeFt);
+  const g = groundFor(ground, c.sizeFt);
   const start = c.pos.y * width + c.pos.x;
   const goal = to.y * width + to.x;
   if (c.pos.x >= 0 && c.pos.y >= 0 && c.pos.x < width && c.pos.y < height && g.part[start] && g.part[start] !== g.part[goal]) return null;

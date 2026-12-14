@@ -367,6 +367,8 @@ export interface EffectMods {
   glowing?: boolean;
   /** Dice of a drawing touch its holder may repeat as an action (Vampiric Touch: `spell.repeat`). */
   touch?: string;
+  /** Climbs as it walks (Spider Climb): ledges, ramps' sides and heights do not stop or slow its moves, and ladders cost nothing more. */
+  climbing?: boolean;
   /** Slowed (Slow): -2 to its attack rolls and Dexterity saves, and it cannot take reactions. AC comes by acBonus. */
   slowed?: boolean;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
@@ -783,6 +785,7 @@ export interface Creature extends CreatureStats, Vitals {
   outlined: boolean;
   glowing: boolean;
   slowed: boolean;
+  climbing: boolean;
   weakened: boolean;
   hasted: boolean;
   lethargic: boolean;

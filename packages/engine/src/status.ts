@@ -72,6 +72,7 @@ function modsText(m: EffectMods): string[] {
   if (m.outlined) out.push('attacks against it have advantage; it cannot hide');
   if (m.smite) out.push(`next weapon hit: +${m.smite} radiant`);
   if (m.glowing) out.push('sheds light; invisibility does not hide it');
+  if (m.climbing) out.push('climbs walls and ledges at its walking speed');
   if (m.slowed) out.push('−2 to attacks and Dexterity saves; no reactions');
   if (m.weakened) out.push('Strength weapon attacks deal half damage');
   if (m.lethargic) out.push("can't move or act until after its next turn");

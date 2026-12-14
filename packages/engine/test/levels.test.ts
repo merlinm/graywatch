@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { attackContext, heightAt, laddersOf, monster, monsterInit, standing } from '../src';
-import { ev, player, sq, Table } from './helpers';
+import { ev, player, sq, Table, WIZARD } from './helpers';
 
 const OPEN = Array.from({ length: 6 }, () => '.'.repeat(10));
 const goblin = (id: string) => monsterInit(monster('goblin')!, { id });
@@ -76,5 +76,24 @@ describe('levels', () => {
     expect(e).toMatchObject({ highGround: 2 });
     const r = t.do({ type: 'move', creatureId: 'ana', path: [sq(2, 1)] }, [], ana);
     expect(t.types(r)).not.toContain('reaction.pending');
+  });
+});
+
+describe('Spider Climb', () => {
+  it('lets the creature it holds go over ledges as if the ground were flat; others still need the ladder', () => {
+    const t = terraced();
+    t.hero('wiz', 1, 2, { spellcasting: { ...WIZARD, spells: ['srd51:spell:spider-climb'] } });
+    t.hero('bo', 1, 3);
+    t.hero('cy', 3, 5);
+    const bo = player('bo');
+    const cy = player('cy');
+    expect(t.refuse({ type: 'move', creatureId: 'bo', path: [sq(2, 3)] }, bo)).toBe('blocked');
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'spider-climb', targets: ['bo'] }, [], player('wiz'));
+    expect(t.c('bo').climbing).toBe(true);
+    /* High ground down to the middle, then on down to the low ground: no ladder, no extra cost. */
+    const r = t.do({ type: 'move', creatureId: 'bo', path: [sq(2, 3), sq(5, 3)] }, [], bo);
+    expect(ev(r, 'moved')).toMatchObject({ costFt: 20 });
+    expect(heightAt(t.w.scene, t.c('bo').pos)).toBe('low');
+    expect(t.refuse({ type: 'move', creatureId: 'cy', path: [sq(6, 5)] }, cy)).toBe('blocked');
   });
 });

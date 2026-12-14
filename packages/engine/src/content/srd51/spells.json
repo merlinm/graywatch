@@ -1578,7 +1578,9 @@
     "rangeFt": "touch",
     "concentration": true,
     "durationRounds": 600,
-    "summary": "A creature climbs walls and ceilings with its hands free, at its walking speed.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "climbing": true } }],
+    "summary": "A creature climbs walls and ceilings with its hands free, at its walking speed. On the map, its moves go over ledges and ramps' sides as if the ground were flat, and ladders cost nothing more.",
     "classes": ["sorcerer", "warlock", "wizard"]
   },
   {
