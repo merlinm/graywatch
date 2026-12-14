@@ -11,6 +11,7 @@ import {
   rangeOf,
   aimsToward,
   isAlive,
+  isHostile,
   isArea,
   lightCells,
   viewCells,
@@ -643,6 +644,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
 
   const onToken = async (id: string) => {
+    if (action?.kind === 'help' && actor && id !== actor.id) {
+      if (await submit({ type: 'help', creatureId: actor.id, targetId: id })) setAction(null);
+      return;
+    }
     if (action?.kind === 'attack' && actor && id !== actor.id) {
       const follow = followThroughNow(actor);
       const ok = await submit({ type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId, ...(follow ? { followThrough: true } : {}) });
@@ -851,7 +856,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           (t) => isAlive(t) && !spellOptions(world, me_, actor, { creature: t }).find((o) => o.label === castSpell.name)?.reason,
         )
       : [];
-  const candidates = action?.kind === 'attack' ? attackList.map((x) => x.target.id) : spellList.map((t) => t.id);
+  const helpList =
+    action?.kind === 'help' && actor && world
+      ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, { type: 'help', creatureId: actor.id, targetId: t.id }))
+      : [];
+  const candidates =
+    action?.kind === 'attack' ? attackList.map((x) => x.target.id) : action?.kind === 'help' ? helpList.map((t) => t.id) : spellList.map((t) => t.id);
 
   const menuFor = (): { title: string; subtitle?: string; items: MenuItem[] } | null => {
     if (!menu || !world) return null;
@@ -932,6 +942,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           pick: (o) => o.intent && submit(o.intent),
         });
         if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
+        const helpIntent: SceneIntent | null = who ? { type: 'help', creatureId: who.id, targetId: t.id } : null;
+        const against = who ? isHostile(who, t) : false;
+        items.push({
+          label: against ? 'Help attack it' : 'Help with a check',
+          note: against ? `an ally's next attack on ${t.name} has advantage` : `advantage on ${t.name}'s next check`,
+          reason: noActor ?? dryRun(world, me_, helpIntent!),
+          run: helpIntent ? run(helpIntent) : undefined,
+        });
         const adj = who && moveNextTo(who, t);
         items.push({
           label: 'Move next to it',
@@ -1049,6 +1067,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (movingObj) return `Click where the ${(scene?.objects ?? []).find((o) => o.id === movingObj)?.name.toLowerCase() ?? 'light'} goes (Esc: leave it).`;
     if (!action) return null;
     if (action.kind === 'move') return `Click where ${actor?.name ?? 'it'} should go (or drag the token).`;
+    if (action.kind === 'help')
+      return helpList.length
+        ? `Help: click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check).`
+        : 'Help: no one to help now.';
     if (action.kind === 'attack') {
       const a = actor?.attacks.find((x) => x.id === action.attackId);
       const range = a?.kind === 'ranged' && a.rangeFt ? a.rangeFt[1] : (a?.reachFt ?? 5);

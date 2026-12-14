@@ -170,6 +170,15 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'zone.added':
       s.zones = [...(s.zones ?? []), structuredClone(e.zone)];
       break;
+    case 'help.given': {
+      s.helps = [...(s.helps ?? []), { ...e.help }];
+      const turn = e.action ? s.combat?.turns[e.help.helperId] : undefined;
+      if (turn) turn.actionUsed = true;
+      break;
+    }
+    case 'help.ended':
+      s.helps = (s.helps ?? []).filter((h) => h.id !== e.helpId);
+      break;
     case 'braced': {
       const turn = combat().turns[e.creatureId]!;
       turn.braced = true;
@@ -220,6 +229,8 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       delete s.tokens[e.tokenId];
       delete s.monsters[e.tokenId];
       s.tokenOrder = s.tokenOrder.filter((id) => id !== e.tokenId);
+      if (s.helps?.some((h) => h.helperId === e.tokenId || h.targetId === e.tokenId))
+        s.helps = s.helps.filter((h) => h.helperId !== e.tokenId && h.targetId !== e.tokenId);
       if (s.combat && e.combat) {
         s.combat.order = [...e.combat.order];
         s.combat.turnIndex = e.combat.turnIndex;
@@ -415,6 +426,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if ('combat' in r) s.combat = structuredClone(r.combat ?? null);
       if ('pending' in r) s.pending = structuredClone(r.pending ?? null);
       if (r.prompts) s.prompts = structuredClone(r.prompts);
+      if (r.helps) s.helps = structuredClone(r.helps);
       s.undo = s.undo.slice(0, -1);
       break;
     }
@@ -556,6 +568,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     concentratingOn: body.concentration?.effectId ?? null,
     attackDice: active.filter((fx) => fx.mods.attackDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })),
     saveDice: active.filter((fx) => fx.mods.saveDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })),
+    ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };
 }
 

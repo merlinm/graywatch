@@ -6,7 +6,7 @@
  * they agree.
  */
 
-import type { Condition, CreatureEffect, CreatureRef, EffectMods, Vitals } from './types';
+import type { Condition, CreatureEffect, CreatureRef, EffectMods, Help, Vitals } from './types';
 
 /** The badge an entry wears: a condition's own, or one for a kind of effect. */
 export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane';
@@ -113,8 +113,28 @@ export function timeLeft(endsAt: number | null, clock: number | null, inCombat: 
  * The status of a creature (a scene's creature, or a character's live state
  * off the map). `clock` is the game clock in seconds; null where it isn't known.
  */
-export function statusOf(v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'>, clock: number | null, inCombat = false): StatusEntry[] {
+export function statusOf(
+  v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'> & { helps?: Help[] },
+  clock: number | null,
+  inCombat = false,
+): StatusEntry[] {
   const out: StatusEntry[] = [];
+  /* The Help action, waiting: on an enemy it is bad news for it; on an ally a boon. */
+  for (const h of v.helps ?? [])
+    out.push({
+      key: `help:${h.id}`,
+      kind: 'effect',
+      icon: h.kind === 'attack' ? 'bane' : 'boon',
+      label: h.kind === 'attack' ? 'Helped against' : 'Helped',
+      detail:
+        h.kind === 'attack'
+          ? 'The next attack roll against it by an ally of the helper has advantage.'
+          : 'Advantage on its next ability check (a skill or a tool too); the roll uses it up.',
+      bad: h.kind === 'attack',
+      source: { id: h.helperId, sceneId: null },
+      left: inCombat ? "until the helper's next turn" : null,
+      effectId: null,
+    });
   if (v.concentration) {
     const k = v.concentration;
     out.push({

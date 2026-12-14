@@ -5,6 +5,8 @@ import type { Cell } from '@graywatch/engine';
 export type Action =
   | { kind: 'move' }
   | { kind: 'attack'; attackId: string }
+  /** The Help action: an enemy within 5 ft (an ally's next attack on it) or an ally (its next check). */
+  | { kind: 'help' }
   /** `aim`: where an area spell was clicked; it is cast only from the Cast button. */
   | { kind: 'cast'; spellId: string; slot: number; targets: string[]; aim?: Cell }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */

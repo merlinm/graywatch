@@ -518,6 +518,7 @@ export interface ScenePatch {
   combat?: CombatState | null;
   pending?: PendingReaction | null;
   prompts?: SavePrompt[];
+  helps?: Help[];
 }
 
 export interface UndoEntry {
@@ -634,6 +635,20 @@ export interface MapShape {
   by: string;
 }
 
+/**
+ * The Help action, waiting to be used. `attack`: the next attack roll against
+ * `targetId` (an enemy within 5 ft of the helper) by a creature on the
+ * helper's side, other than the helper, has advantage. `check`: the next
+ * ability check of `targetId` (an ally) has advantage. Either lapses as the
+ * helper's next turn starts; an attack help also as the fight ends.
+ */
+export interface Help {
+  id: string;
+  helperId: string;
+  kind: 'attack' | 'check';
+  targetId: string;
+}
+
 export interface SceneState {
   id: string;
   campaignId: string | null;
@@ -699,6 +714,8 @@ export interface SceneState {
   /** The last encounter number handed out (ids are e1, e2, …). */
   encounterSeq?: number;
   pending: PendingReaction | null;
+  /** Help given and not yet used (the Help action). Missing: none. */
+  helps?: Help[];
   /**
    * The game clock, in seconds. Copied from the campaign when the scene
    * opens; moves 6 s per combat round and when the GM lets time pass.
@@ -735,6 +752,8 @@ export interface Creature extends CreatureStats, Vitals {
   turn: TurnBudget;
   /** The effect this creature is concentrating on, if any. */
   concentratingOn: string | null;
+  /** Help aimed at this creature (the Help action): on an enemy, the next attack on it by the helper's side; on an ally, its next check. */
+  helps?: Help[];
   /** Dice that effects add to its attack rolls and saves, with the effect giving each. */
   attackDice: { effectId: string; dice: string }[];
   saveDice: { effectId: string; dice: string }[];
@@ -874,6 +893,8 @@ export type SceneIntent =
   | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
   | { type: 'stand'; creatureId: string }
   | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' }
+  /** The Help action: an enemy within 5 ft (help the next attack on it) or an ally (help its next check). */
+  | { type: 'help'; creatureId: string; targetId: string }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
   | { type: 'attack'; attackerId: string; targetId: string; attackId: string; followThrough?: boolean }
   /** Give up this turn's movement to steady ranged shots (Bracing Shot). */
@@ -1090,6 +1111,9 @@ export type SceneEvent =
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */
   | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; hasted?: boolean }
+  /** `action`: it spent the helper's action (in combat). */
+  | { type: 'help.given'; help: Help; action: boolean }
+  | { type: 'help.ended'; helpId: string; reason: 'used' | 'lapsed' | 'replaced' }
   | { type: 'braced'; creatureId: string }
   | { type: 'whirlwind.started'; creatureId: string; attackId: string; targets: string[] }
   | {

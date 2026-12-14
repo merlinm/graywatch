@@ -1,6 +1,6 @@
 import { d20Chance, resolveMode, type RollMode } from './dice';
 import { charmedBy, distanceFt, highGround, isAlive, isHostile, isIncapacitated, meleeAcross, withinFt } from './grid';
-import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord, type SaveThreat } from './types';
+import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord, type Help, type SaveThreat } from './types';
 
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
 export const proficiencyBonus = (level: number) => Math.ceil(level / 4) + 1;
@@ -39,6 +39,8 @@ export interface AttackContext {
   hitChance: number;
   /** A ranged weapon attack from higher ground: its bonus to hit (+2 a level), already in attack.toHit. */
   highGround: number;
+  /** The Help that gives this attack advantage (used up by it), if any. */
+  help: Help | null;
 }
 
 /**
@@ -96,6 +98,10 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'prone')) (near ? adv : dis).push(near ? 'target prone, within 5 ft' : 'target prone, at range');
   if (has(t, 'invisible') && !t.outlined) dis.push('target unseen');
   if (t.outlined) adv.push('target outlined');
+  /* The Help action: an ally of the attacker (not the attacker) helped against this target. */
+  const help =
+    (t.helps ?? []).find((h) => h.kind === 'attack' && h.helperId !== a.id && board.creatures[h.helperId]?.side === a.side && a.side !== 'neutral') ?? null;
+  if (help) adv.push(`helped by ${board.creatures[help.helperId]!.name}`);
   /* Pack Tactics: one of the attacker's allies, able to act, stands within 5 ft of the target. */
   if (
     a.traits?.packTactics &&
@@ -120,6 +126,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
     autoCrit,
     hitChance: d20Chance(made.toHit, t.ac, mode),
     highGround: highUp,
+    help,
   };
 }
 

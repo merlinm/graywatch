@@ -78,6 +78,12 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} stands up`;
     case 'action.taken':
       return `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
+    case 'help.given':
+      return p.help.kind === 'attack'
+        ? `${name(p.help.helperId)} helps against ${name(p.help.targetId)}: the next ally to attack it has advantage`
+        : `${name(p.help.helperId)} helps ${name(p.help.targetId)}: advantage on their next check`;
+    case 'help.ended':
+      return null;
     case 'braced':
       return `${name(p.creatureId)} plants their feet for a Bracing Shot (no more moving this turn)`;
     case 'whirlwind.started':

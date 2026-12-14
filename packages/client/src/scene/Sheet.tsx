@@ -100,6 +100,12 @@ export function Sheet({
     c.conditions.includes('frightened') && 'Frightened: disadvantage on ability checks while the source of its fear is in sight.',
     c.conditions.includes('restrained') && 'Restrained: disadvantage on Dexterity saves.',
   ].filter((x): x is string => !!x);
+  /* Help waiting for its next check: the advantage button is outlined; a check uses it, a save does not. */
+  const advWhy = (c.helps ?? [])
+    .filter((h) => h.kind === 'check')
+    .map(
+      (h) => `Helped by ${nameOf({ id: h.helperId, sceneId: null })}: advantage on your next ability check (skills and tools too). Rolling a check uses it.`,
+    );
   const roll = (kind: 'ability' | 'save' | 'skill' | 'tool', key: string) => {
     if (!canAct) return;
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
@@ -217,6 +223,13 @@ export function Sheet({
                 {titleCase(a)}
               </button>
             ))}
+            <button
+              className={on({ kind: 'help' }) ? 'on' : ''}
+              title="Help: then click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check)"
+              onClick={() => pick({ kind: 'help' })}
+            >
+              Help
+            </button>
             {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
             {kengo?.bracingShot && inCombat && (
               <button
@@ -375,8 +388,14 @@ export function Sheet({
               {(['disadvantage', 'normal', 'advantage'] as const).map((m) => (
                 <button
                   key={m}
-                  className={`${rollMode === m ? 'on' : ''} ${m === 'disadvantage' && disWhy.length ? 'hint' : ''}`}
-                  title={m === 'disadvantage' && disWhy.length ? `Choose this for:\n${disWhy.join('\n')}` : undefined}
+                  className={`${rollMode === m ? 'on' : ''} ${(m === 'disadvantage' ? disWhy : m === 'advantage' ? advWhy : []).length ? 'hint' : ''}`}
+                  title={
+                    m === 'disadvantage' && disWhy.length
+                      ? `Choose this for:\n${disWhy.join('\n')}`
+                      : m === 'advantage' && advWhy.length
+                        ? `Choose this for a check:\n${advWhy.join('\n')}`
+                        : undefined
+                  }
                   onClick={() => setRollMode(m)}
                 >
                   {m === 'normal' ? 'normal' : m === 'advantage' ? 'adv' : 'dis'}

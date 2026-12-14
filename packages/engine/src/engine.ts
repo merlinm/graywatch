@@ -127,6 +127,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'moves',
   'stand',
   'action',
+  'help',
   'attack',
   'reaction.respond',
   'reaction.expire',
@@ -316,6 +317,11 @@ function rollInitiative(c: Ctx, who: Creature): InitiativeRoll {
 
 function sortOrder(entries: { id: string; total: number; bonus: number; tiebreak: number }[]): string[] {
   return [...entries].sort((a, b) => b.total - a.total || b.bonus - a.bonus || b.tiebreak - a.tiebreak).map((e) => e.id);
+}
+
+/** The Help this creature gave lapses as its next turn starts. */
+function lapseHelps(c: Ctx, helperId: string) {
+  for (const h of c.w.scene.helps ?? []) if (h.helperId === helperId) scene(c, { type: 'help.ended', helpId: h.id, reason: 'lapsed' });
 }
 
 /** Prone matters only in a fight: out of combat nobody is knocked down for long, so it is not given. */
@@ -635,6 +641,7 @@ function resolveAttack(
       damage: ctx.attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + brace!.damage } : d)),
     };
   const roll = d20(c, attacker, ctx.mode);
+  if (ctx.help) scene(c, { type: 'help.ended', helpId: ctx.help.id, reason: 'used' });
   const bonusDice = rollBonusDice(c, attacker.attackDice);
   const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
   let outcome: 'hit' | 'crit' | 'miss' =
@@ -727,6 +734,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
       i += 1;
       continue;
     }
+    lapseHelps(c, id);
     scene(c, { type: 'turn.started', creatureId: id, round: r, turnIndex: i });
     recharge(c, who);
     zonesAtTurnStart(c, id);
@@ -1668,6 +1676,10 @@ function checkpoint(c: Ctx, before: World, label: string) {
     restore.prompts = structuredClone(b.prompts);
     changed = true;
   }
+  if (!deepEqual(b.helps ?? [], a.helps ?? [])) {
+    restore.helps = structuredClone(b.helps ?? []);
+    changed = true;
+  }
   const characters: Record<string, Vitals> = {};
   for (const id of sortIds(Object.keys(c.w.characters))) {
     const was = before.characters[id]?.live;
@@ -2161,6 +2173,7 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     inMode(c, 'combat');
     const order = c.w.scene.combat!.order;
+    for (const h of c.w.scene.helps ?? []) if (h.kind === 'attack') scene(c, { type: 'help.ended', helpId: h.id, reason: 'lapsed' });
     scene(c, { type: 'combat.ended' });
     standOutOfCombat(c, order);
   },
@@ -2280,6 +2293,25 @@ const HANDLERS: Handlers = {
       return;
     }
     scene(c, { type: 'action.taken', creatureId: who.id, action: i.action });
+  },
+
+  help(c, i) {
+    const fight = c.w.scene.mode === 'combat';
+    const who = fight ? acting(c, i.creatureId) : view(c, i.creatureId);
+    if (!fight) control(c, who);
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (fight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const t = view(c, i.targetId);
+    if (t.id === who.id) fail('invalid', `${who.name} cannot help themselves`);
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+    const kind = isHostile(who, t) ? 'attack' : 'check';
+    if (kind === 'attack') {
+      if (!fight) fail('wrong_mode', 'helping an attack is for a fight');
+      if (!withinFt(who, t, 5)) fail('out_of_reach', `${t.name} must be within 5 ft of ${who.name}`);
+    }
+    /* One help at a time: a new one replaces what this creature gave before. */
+    for (const h of c.w.scene.helps ?? []) if (h.helperId === who.id) scene(c, { type: 'help.ended', helpId: h.id, reason: 'replaced' });
+    scene(c, { type: 'help.given', help: { id: `h${c.w.scene.version + 1}`, helperId: who.id, kind, targetId: t.id }, action: fight });
   },
 
   attack(c, i) {
@@ -2514,6 +2546,7 @@ const HANDLERS: Handlers = {
     const cb = c.w.scene.combat!;
     const idx = cb.order.indexOf(i.creatureId);
     if (idx === -1) fail('unknown_creature', 'that creature is not in the fight');
+    lapseHelps(c, i.creatureId);
     scene(c, { type: 'turn.started', creatureId: i.creatureId, round: cb.round, turnIndex: idx });
   },
 
@@ -2555,6 +2588,10 @@ const HANDLERS: Handlers = {
       total: r!.total,
       secret,
     });
+    /* A helped ability check (not a save) uses the help, whatever mode it was rolled in. */
+    if (i.check && i.check.kind !== 'save')
+      for (const h of c.w.scene.helps ?? [])
+        if (h.kind === 'check' && h.targetId === creatureId) scene(c, { type: 'help.ended', helpId: h.id, reason: 'used' });
   },
 
   'roll.reveal'(c, i) {
