@@ -154,6 +154,7 @@ export function castReady(world: World, actor: Actor, who: Creature, s: SpellDef
  * The cast menu: one row per slot level `who` has (and Cantrips), each
  * opening the spells that level can cast, lower-level ones upcast with it.
  * Picking a spell starts aiming it; nothing is cast from the menu itself.
+ * Spells that cannot be cast now (their action spent, no slot left) are left out.
  */
 export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
   const sc = who.spellcasting;
@@ -169,7 +170,9 @@ export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
         note: [level > 0 && s.level < level ? `level ${s.level}, upcast` : '', rangeText(s), areaText(s)].filter(Boolean).join(' · '),
         reason: castReady(world, actor, who, s, level),
         intent: { type: 'cast', casterId: who.id, spellId: s.id, slot: level },
-      }));
+      }))
+      /* Only what can be cast now: not a spell whose action is spent, nor one out of combat range of use. */
+      .filter((o) => !o.reason);
   const cantrips = spellsAt(0);
   if (cantrips.length) rows.push({ label: 'Cantrips', note: 'no slot', reason: null, sub: cantrips });
   for (let l = 1; l < sc.slots.length; l++) {
@@ -178,7 +181,8 @@ export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
     const sub = spellsAt(l);
     if (!sub.length) continue;
     const left = max - (who.slotsUsed[l] ?? 0);
-    rows.push({ label: `Level ${l}`, note: `${left} of ${max} slots left`, reason: left > 0 ? null : `no level ${l} slots left`, sub });
+    if (left <= 0) continue;
+    rows.push({ label: `Level ${l}`, note: `${left} of ${max} slots left`, reason: null, sub });
   }
   return rows;
 }

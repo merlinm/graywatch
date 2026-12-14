@@ -115,6 +115,18 @@ export function Sheet({
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
     setRollMode('normal');
   };
+  /* In combat a spell needs its turn and the action it takes still unspent: no aiming one that cannot be cast. */
+  const cantCast = (s: { name: string; castingTime: string }): string | null => {
+    if (!inCombat || s.castingTime === 'reaction') return null;
+    if (s.castingTime === 'longer') return `${s.name} takes too long to cast in combat`;
+    if (!isTurn) return `Not ${c.name}'s turn`;
+    if (s.castingTime === 'action' && t.actionUsed) return `${c.name} has already used their action`;
+    if (s.castingTime === 'bonus' && t.bonusUsed) return `${c.name} has already used their bonus action`;
+    return null;
+  };
+  /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take. */
+  const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
+  const shown = (s: { name: string; level: number; castingTime: string }) => castableLevel(s.level) && !cantCast(s);
   const on = (a: Action) => action && JSON.stringify({ ...action, targets: undefined }) === JSON.stringify({ ...a, targets: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
   /* Kengo Disciple: what it can do on its turn, and the ki it has for it. */
@@ -254,6 +266,19 @@ export function Sheet({
                 Whirlwind
               </button>
             )}
+            {c.effects
+              .filter((fx) => fx.mods.summon)
+              .map((fx) => (
+                <button
+                  key={fx.id}
+                  className={on({ kind: 'summon', summonId: fx.mods.summon! }) ? 'on' : ''}
+                  disabled={inCombat && (!isTurn || t.bonusUsed)}
+                  title="Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it (a bonus action in combat)"
+                  onClick={() => pick({ kind: 'summon', summonId: fx.mods.summon! })}
+                >
+                  Use {fx.name}
+                </button>
+              ))}
             {zones.map((z) => (
               <button
                 key={z.id}
@@ -298,32 +323,34 @@ export function Sheet({
         </ul>
       </section>
 
-      {actions.length > 0 && (
+      {actions.some((s) => actionLeft(s) > 0 && !cantCast(s)) && (
         <section>
           <h3>Special actions</h3>
           <ul className="rows">
-            {actions.map((s) => {
-              const active = action?.kind === 'cast' && action.spellId === s.id;
-              const left = actionLeft(s);
-              const state = s.recharge ? (left > 0 ? 'ready' : `recharge ${s.recharge}–6`) : `${left}/${s.perDay ?? 1} a day`;
-              return (
-                <li key={s.id}>
-                  <button
-                    className={`row ${active ? 'on' : ''}`}
-                    disabled={!canAct || left <= 0 || !playable(s)}
-                    title={s.summary}
-                    onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: 0, targets: [] })}
-                  >
-                    <span className="row-name">
-                      {s.name} <ConcBadge spell={s} size={13} />
-                    </span>
-                    <span className="row-num">{state}</span>
-                    <span className="row-sub">{s.summary}</span>
-                  </button>
-                  <ShareSpell spell={s} onShare={share(s)} />
-                </li>
-              );
-            })}
+            {actions
+              .filter((s) => actionLeft(s) > 0 && !cantCast(s))
+              .map((s) => {
+                const active = action?.kind === 'cast' && action.spellId === s.id;
+                const left = actionLeft(s);
+                const state = s.recharge ? (left > 0 ? 'ready' : `recharge ${s.recharge}–6`) : `${left}/${s.perDay ?? 1} a day`;
+                return (
+                  <li key={s.id}>
+                    <button
+                      className={`row ${active ? 'on' : ''}`}
+                      disabled={!canAct || !playable(s)}
+                      title={s.summary}
+                      onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: 0, targets: [] })}
+                    >
+                      <span className="row-name">
+                        {s.name} <ConcBadge spell={s} size={13} />
+                      </span>
+                      <span className="row-num">{state}</span>
+                      <span className="row-sub">{s.summary}</span>
+                    </button>
+                    <ShareSpell spell={s} onShare={share(s)} />
+                  </li>
+                );
+              })}
           </ul>
         </section>
       )}
@@ -331,62 +358,63 @@ export function Sheet({
       {spells.length > 0 && (
         <section>
           <h3>Spells{c.spellcasting ? ` · save DC ${c.spellcasting.saveDc}, attack ${fmt(c.spellcasting.attackBonus)}` : ''}</h3>
-          {levels.map((l) => (
-            <div key={l}>
-              <div className="spell-level">
-                {l === 0 ? 'Cantrips' : `Level ${l}`}
-                {l > 0 && (
-                  <Pips
-                    className="pips"
-                    max={c.spellcasting?.slots[l] ?? 0}
-                    used={c.slotsUsed[l] ?? 0}
-                    label={`Level ${l} slots`}
-                    {...(onResource ? { onSet: (u: number) => onResource(`slot:${l}`, u) } : {})}
-                  />
-                )}
-              </div>
-              <ul className="rows">
-                {spells
-                  .filter((s) => s.level === l)
-                  .map((s) => {
-                    const active = action?.kind === 'cast' && action.spellId === s.id;
-                    const castable = l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
-                    if (!playable(s))
+          {levels
+            .filter((l) => (l > 0 && (c.spellcasting?.slots[l] ?? 0) > 0) || spells.some((s) => s.level === l && shown(s)))
+            .map((l) => (
+              <div key={l}>
+                <div className="spell-level">
+                  {l === 0 ? 'Cantrips' : `Level ${l}`}
+                  {l > 0 && (
+                    <Pips
+                      className="pips"
+                      max={c.spellcasting?.slots[l] ?? 0}
+                      used={c.slotsUsed[l] ?? 0}
+                      label={`Level ${l} slots`}
+                      {...(onResource ? { onSet: (u: number) => onResource(`slot:${l}`, u) } : {})}
+                    />
+                  )}
+                </div>
+                <ul className="rows">
+                  {spells
+                    .filter((s) => s.level === l && shown(s))
+                    .map((s) => {
+                      const active = action?.kind === 'cast' && action.spellId === s.id;
+                      if (!playable(s))
+                        return (
+                          <li key={s.id}>
+                            <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
+                              <span className="row-name">
+                                {s.name} <ConcBadge spell={s} size={13} />
+                              </span>
+                              <span className="row-num">with GM</span>
+                              <span className="row-sub">{s.summary}</span>
+                            </div>
+                            <ShareSpell spell={s} onShare={share(s)} />
+                          </li>
+                        );
                       return (
                         <li key={s.id}>
-                          <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
+                          <button
+                            className={`row ${active ? 'on' : ''}`}
+                            disabled={!canAct}
+                            title={s.summary}
+                            onClick={() =>
+                              onAction(active ? null : { kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], l), targets: [] })
+                            }
+                          >
                             <span className="row-name">
                               {s.name} <ConcBadge spell={s} size={13} />
                             </span>
-                            <span className="row-num">with GM</span>
+                            <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
                             <span className="row-sub">{s.summary}</span>
-                          </div>
+                          </button>
                           <ShareSpell spell={s} onShare={share(s)} />
                         </li>
                       );
-                    return (
-                      <li key={s.id}>
-                        <button
-                          className={`row ${active ? 'on' : ''}`}
-                          disabled={!canAct || !castable}
-                          title={s.summary}
-                          onClick={() =>
-                            onAction(active ? null : { kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], l), targets: [] })
-                          }
-                        >
-                          <span className="row-name">
-                            {s.name} <ConcBadge spell={s} size={13} />
-                          </span>
-                          <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
-                          <span className="row-sub">{s.summary}</span>
-                        </button>
-                        <ShareSpell spell={s} onShare={share(s)} />
-                      </li>
-                    );
-                  })}
-              </ul>
-            </div>
-          ))}
+                    })}
+                </ul>
+              </div>
+            ))}
         </section>
       )}
 

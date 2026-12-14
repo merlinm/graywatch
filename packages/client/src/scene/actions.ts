@@ -10,4 +10,6 @@ export type Action =
   /** `aim`: where an area spell was clicked; it is cast only from the Cast button. */
   | { kind: 'cast'; spellId: string; slot: number; targets: string[]; aim?: Cell }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
-  | { kind: 'zone'; zoneId: string };
+  | { kind: 'zone'; zoneId: string }
+  /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
+  | { kind: 'summon'; summonId: string };

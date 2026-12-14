@@ -196,6 +196,14 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'summon.acted': {
+      const turn = s.combat?.turns[e.casterId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      const t = s.tokens[e.summonId];
+      if (!t) throw new Error(`summon.acted: unknown token ${e.summonId}`);
+      t.pos = { ...e.to };
+      break;
+    }
     case 'zone.moved':
       s.zones = (s.zones ?? []).map((z) => (z.id === e.id ? { ...z, at: { ...e.at } } : z));
       break;

@@ -1638,7 +1638,20 @@
     "rangeFt": 60,
     "concentration": false,
     "durationRounds": 10,
-    "summary": "A floating weapon: melee spell attack for 1d8 + your spellcasting modifier force; move it 20 ft and attack again as a bonus action. 1d8 more per two slot levels.",
+    "target": { "kind": "point" },
+    "steps": [
+      {
+        "op": "summon",
+        "name": "Spiritual Weapon",
+        "art": "builtin/spiritual-weapon.svg",
+        "hp": 15,
+        "hpPerSlot": 3,
+        "moveFt": 20,
+        "damage": [{ "dice": "1d8", "type": "force" }],
+        "perTwoSlots": "1d8"
+      }
+    ],
+    "summary": "A floating spectral weapon appears in range and may strike a creature beside it: melee spell attack, 1d8 + your spellcasting modifier force. As a bonus action on later turns, move it up to 20 ft and strike again. House rule: it has 15 HP (3 more per slot level above 2nd), AC equal to your spell save DC, succeeds on every save and makes no opportunity attacks. 1d8 more damage per two slot levels above 2nd.",
     "classes": ["cleric"]
   },
   {

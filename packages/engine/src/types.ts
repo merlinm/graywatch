@@ -380,6 +380,8 @@ export interface EffectMods {
    * saves, weapon hits 1d4 less (at least 1).
    */
   resize?: 'enlarge' | 'reduce';
+  /** The token of a weapon or servant this effect keeps on the map (Spiritual Weapon); it goes when the effect ends. */
+  summon?: string;
   /** The next attack roll against it has advantage, and uses this up (Guiding Bolt). */
   guided?: boolean;
   /** Climbs as it walks (Spider Climb): ledges, ramps' sides and heights do not stop or slow its moves, and ladders cost nothing more. */
@@ -410,6 +412,17 @@ export interface Monster extends CreatureStats, Vitals {
   sourceRef: string | null;
   /** User who controls it; null means the GM. */
   controller: string | null;
+  /** Called up by a spell (Spiritual Weapon): it acts on its caster's turn and goes when the spell ends. */
+  summon?: SummonLink;
+}
+
+/** What ties a spell's summoned weapon to its caster. */
+export interface SummonLink {
+  casterId: string;
+  /** The caster's effect that keeps it here. */
+  effectId: string;
+  /** How far it moves each time it is used. */
+  moveFt: number;
 }
 
 export type MonsterInit = CreatureStats & {
@@ -788,6 +801,8 @@ export interface Creature extends CreatureStats, Vitals {
   /** The light it carries, if any. */
   light: LightKind | null;
   inCombat: boolean;
+  /** Called up by a spell: never makes saves (it always succeeds) or reactions, and acts only through its caster. */
+  summon?: SummonLink;
   initiative: number | null;
   surprised: boolean;
   turn: TurnBudget;
@@ -923,6 +938,8 @@ export type SceneIntent =
   | { type: 'object.remove'; id: string }
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
   | { type: 'zone.act'; id: string; point: Cell }
+  /** Spiritual Weapon: as its caster's bonus action, move the weapon (optional) and strike a creature next to it (optional). */
+  | { type: 'summon.act'; summonId: string; point?: Cell; targetId?: string }
   /** The GM clears a spell's area from the map (an overgrowth that needs no concentration). */
   | { type: 'zone.clear'; id: string }
   /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
@@ -1182,6 +1199,7 @@ export type SceneEvent =
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null }
   | { type: 'teleported'; creatureId: string; from: Cell; to: Cell }
+  | { type: 'summon.acted'; summonId: string; casterId: string; cost: 'bonus' | 'none'; from: Cell; to: Cell }
   /** Its action this turn is spent (reeling in Stinking Cloud). */
   | { type: 'action.lost'; creatureId: string; reason: string }
   | { type: 'move.stopped'; creatureId: string; reason: string }
@@ -1231,6 +1249,8 @@ export type SceneEvent =
       total: number;
       success: boolean;
       autoFail: boolean;
+      /** It succeeds without a roll (a summoned spell weapon). */
+      autoSuccess?: boolean;
       /** What the save was for, and who rolled the d20. */
       label?: string;
       bonusDice?: BonusDie[];

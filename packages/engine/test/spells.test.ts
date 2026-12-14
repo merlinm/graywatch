@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(83);
+    expect(SPELLS).toHaveLength(84);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1342,6 +1342,72 @@ describe('Aid', () => {
     for (const fx of [...t.board.creatures['ana']!.effects]) t.do({ type: 'effect.end', effectId: fx.id });
     expect(t.c('ana').maxHp).toBe(20);
     expect(t.c('ana').hp).toBe(20);
+    replays(t);
+  });
+});
+
+describe('Spiritual Weapon', () => {
+  const CASTER: Spellcasting = { ...CLERIC, spells: ['srd51:spell:spiritual-weapon'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
+  const HALL = ['######################', '#....................#', '#....................#', '#....................#', '######################'];
+  const weaponOf = (t: Table) => Object.values(t.w.scene.monsters).find((m) => m.summon)!;
+
+  it('appears as a token its caster runs and strikes as it appears; later it moves 20 ft and strikes as a bonus action; never an opportunity attack', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.start([15, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'spiritual-weapon', point: sq(6, 1) }, cleric)).toBe('occupied');
+    expect(t.refuse({ type: 'cast', casterId: 'cleric', spellId: 'spiritual-weapon', point: sq(2, 2), targets: ['g'] }, cleric)).toBe('out_of_range');
+    /* Slot 3: 3 more hit points; the strike as it appears: d20 15 + 5 hits the goblin's AC 15, d8 6. */
+    const r = t.do({ type: 'cast', casterId: 'cleric', spellId: 'spiritual-weapon', slot: 3, point: sq(5, 1), targets: ['g'] }, [15, 6], cleric);
+    expect(t.types(r)).toEqual(expect.arrayContaining(['spell.cast', 'slot.used', 'token.placed', 'attack.rolled', 'damage.dealt']));
+    const w = weaponOf(t);
+    const mod = Math.floor((t.c('cleric').abilities.wis - 10) / 2);
+    expect(w).toMatchObject({ name: 'Spiritual Weapon', hp: 18, maxHp: 18, ac: 13, controller: t.c('cleric').controller });
+    expect(w.attacks[0]).toMatchObject({ toHit: 5, damage: [{ dice: '1d8', bonus: mod, type: 'force' }] });
+    expect(t.w.scene.tokens[w.id]).toMatchObject({ side: 'party', art: 'builtin/spiritual-weapon.svg', pos: sq(5, 1) });
+    expect(ev(r, 'attack.rolled')).toMatchObject({ attackerId: w.id, targetId: 'g' });
+    expect(t.c('cleric').effects).toMatchObject([{ name: 'Spiritual Weapon', mods: { summon: w.id } }]);
+    expect(t.c('cleric').turn.bonusUsed).toBe(true);
+    expect(t.w.scene.combat!.order).not.toContain(w.id);
+    /* Its bonus action is spent this turn. */
+    expect(t.refuse({ type: 'summon.act', summonId: w.id, targetId: 'g' }, cleric, [10, 1])).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
+    /* The goblin walks off: the weapon takes no opportunity attack. */
+    const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(9, 1)] });
+    expect(t.types(walk)).not.toContain('reaction.pending');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.refuse({ type: 'summon.act', summonId: w.id, point: sq(10, 1) }, cleric)).toBe('out_of_range');
+    expect(t.refuse({ type: 'summon.act', summonId: w.id, targetId: 'g' }, cleric)).toBe('out_of_range');
+    expect(t.refuse({ type: 'summon.act', summonId: w.id, point: sq(6, 1), targetId: 'g' }, ana)).toBe('forbidden');
+    const go = t.do({ type: 'summon.act', summonId: w.id, point: sq(8, 1), targetId: 'g' }, [15, 3], cleric);
+    expect(t.types(go)).toEqual(expect.arrayContaining(['summon.acted', 'attack.rolled']));
+    expect(t.w.scene.tokens[w.id]!.pos).toEqual(sq(8, 1));
+    expect(t.c('cleric').turn.bonusUsed).toBe(true);
+    expect(t.c('cleric').turn.movementUsedFt).toBe(0);
+    replays(t);
+  });
+
+  it('succeeds on every save; at 0 hit points it is gone, and so is the spell; when the spell ends, it goes', () => {
+    const t = new Table();
+    t.hero('cleric', 1, 1, { spellcasting: CASTER });
+    t.hero('wiz', 1, 3, {
+      spellcasting: { ...WIZARD, spells: ['srd51:spell:sacred-flame', 'srd51:spell:magic-missile'], slots: [0, 4, 3, 3, 3, 2, 0, 0, 0, 0] },
+    });
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'spiritual-weapon', point: sq(4, 1) }, [], cleric);
+    const w = weaponOf(t);
+    const flame = t.do({ type: 'cast', casterId: 'wiz', spellId: 'sacred-flame', targets: [w.id] }, [5, 5], wiz);
+    expect(ev(flame, 'save.rolled')).toMatchObject({ targetId: w.id, success: true, autoSuccess: true, roll: null });
+    expect(t.w.scene.monsters[w.id]!.hp).toBe(15);
+    /* Three darts of 4 + 1: 15, all it has. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', targets: [w.id, w.id, w.id] }, [4, 4, 4], wiz);
+    expect(t.w.scene.tokens[w.id]).toBeUndefined();
+    expect(t.c('cleric').effects).toEqual([]);
+    /* Cast again; the GM ends it by hand: the weapon goes. */
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'spiritual-weapon', point: sq(4, 1) }, [], cleric);
+    const w2 = weaponOf(t);
+    t.do({ type: 'effect.end', targetId: 'cleric', effectId: t.c('cleric').effects[0]!.id });
+    expect(t.w.scene.tokens[w2.id]).toBeUndefined();
     replays(t);
   });
 });

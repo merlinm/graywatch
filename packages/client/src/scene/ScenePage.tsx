@@ -643,6 +643,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return t.count + (t.perSlot ?? 0) * Math.max(0, action.slot - castSpell!.level);
   };
 
+  const summons = (sp: SpellDef) => sp.steps.some((st) => st.op === 'summon');
+  /** Strike a creature with a spell's weapon: where it is if it reaches, else from the nearest open square beside the creature it can fly to. */
+  const strikeWith = (summonId: string, targetId: string): SceneIntent | null => {
+    const w = board.creatures[summonId];
+    const t = board.creatures[targetId];
+    if (!world || !w || !t || targetId === summonId) return null;
+    const here: SceneIntent = { type: 'summon.act', summonId, targetId };
+    if (!dryRun(world, me_, here)) return here;
+    const r = (t.sizeFt + w.sizeFt) / 2 + 5;
+    const spots: Cell[] = [];
+    for (let dx = -r; dx <= r; dx += 5) for (let dy = -r; dy <= r; dy += 5) spots.push(snap({ x: t.pos.x + dx, y: t.pos.y + dy }, w.sizeFt));
+    spots.sort((a, b) => Math.hypot(a.x - w.pos.x, a.y - w.pos.y) - Math.hypot(b.x - w.pos.x, b.y - w.pos.y));
+    for (const p of spots) {
+      const intent: SceneIntent = { type: 'summon.act', summonId, point: p, targetId };
+      if (!dryRun(world, me_, intent)) return intent;
+    }
+    return null;
+  };
+
   const onToken = async (id: string) => {
     if (action?.kind === 'help' && actor && id !== actor.id) {
       if (await submit({ type: 'help', creatureId: actor.id, targetId: id })) setAction(null);
@@ -653,6 +672,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const ok = await submit({ type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId, ...(follow ? { followThrough: true } : {}) });
       /* A Kengo Disciple may follow through next: keep the attack picked. */
       if (ok && (follow || (actor.attacksPerAction <= 1 && !actor.traits?.kengo?.followThrough))) setAction(null);
+      return;
+    }
+    if (action?.kind === 'summon' && actor && world) {
+      const intent = strikeWith(action.summonId, id);
+      if (!intent) return setError(`${board.creatures[action.summonId]?.name ?? 'The weapon'} cannot reach ${board.creatures[id]?.name ?? 'that'} this turn`);
+      if (await submit(intent)) setAction(null);
+      return;
+    }
+    /* A weapon that appears (Spiritual Weapon): once placed, a creature beside it may be struck as it appears. */
+    if (action?.kind === 'cast' && castSpell && summons(castSpell) && action.aim && id !== actor?.id) {
+      setAction({ ...action, targets: action.targets.includes(id) ? [] : [id] });
       return;
     }
     if (action?.kind === 'cast' && castSpell && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')) {
@@ -725,12 +755,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (await submit({ type: 'move', creatureId: actor.id, path: plan.path })) setAction(null);
     } else if (action.kind === 'zone') {
       if (await submit({ type: 'zone.act', id: action.zoneId, point: p })) setAction(null);
+    } else if (action.kind === 'summon') {
+      if (await submit({ type: 'summon.act', summonId: action.summonId, point: snap(p, 5) })) setAction(null);
     } else if (action.kind === 'cast' && castSpell && (aimsAtPoint(castSpell.target) || aimsToward(castSpell.target))) {
       /* Put it there (or turn it that way); the Cast button casts it. */
-      const reason = world && dryRun(world, me_, castIntent({ ...action, aim: p })!);
+      /* A weapon that appears stands on a square; a creature picked to strike is dropped when it moves. */
+      const at = summons(castSpell) ? snap(p, 5) : p;
+      const next = { ...action, aim: at, targets: summons(castSpell) ? [] : action.targets };
+      const reason = world && dryRun(world, me_, castIntent(next)!);
       if (reason) return setError(reason);
       setError(null);
-      setAction({ ...action, aim: p });
+      setAction(next);
     }
   };
 
@@ -741,6 +776,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const base = { type: 'cast' as const, casterId: actor.id, spellId: sp.id, slot: a.slot };
     if (sp.target.kind === 'creatures' || sp.target.kind === 'darts') return a.targets.length ? { ...base, targets: a.targets } : null;
     if (!a.aim) return null;
+    if (summons(sp)) return { ...base, point: a.aim, ...(a.targets.length ? { targets: a.targets } : {}) };
     return aimsAtPoint(sp.target) ? { ...base, point: a.aim } : { ...base, toward: a.aim };
   };
 
@@ -877,7 +913,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       chooseAction(a);
       if (sp.target.kind === 'self' || sp.target.kind === 'foes') return;
       if (t && who && (sp.target.kind === 'creatures' || sp.target.kind === 'darts') && targetOk(who, sp, a.slot, t.id)) void addTarget(a, sp, t.id);
+    }; /* The Cast menu holds only what can be cast now; with nothing, it is left out. */
+    const pushCast = (items: MenuItem[], who: Creature) => {
+      const sub = castMenu(world, me_, who);
+      if (sub.length) items.push({ label: 'Cast', sub, pick: castPick });
     };
+
     /* The GM's roster controls: which encounter it is in, and in or out of the fight. */
     const encounterItems = (t: Creature): MenuItem[] => {
       const encs = world.scene.encounters ?? [];
@@ -941,7 +982,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           reason: noActor ?? (who && !who.attacks.length ? 'No attacks' : null),
           pick: (o) => o.intent && submit(o.intent),
         });
-        if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
+        if (who?.spellcasting?.spells.length) pushCast(items, who);
         const helpIntent: SceneIntent | null = who ? { type: 'help', creatureId: who.id, targetId: t.id } : null;
         const against = who ? isHostile(who, t) : false;
         items.push({
@@ -966,13 +1007,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             run: run(touchIntent),
           });
         }
+        /* A spell's weapon on the map (Spiritual Weapon): it flies to the creature and strikes. */
+        for (const fx of who?.effects ?? []) {
+          const wid = fx.mods.summon;
+          if (!wid || wid === t.id || !board.creatures[wid]) continue;
+          const strike = strikeWith(wid, t.id);
+          items.push({
+            label: `${fx.name}: strike it`,
+            note: 'a bonus action: melee spell attack',
+            reason: strike ? null : (dryRun(world, me_, { type: 'summon.act', summonId: wid, targetId: t.id }) ?? `${fx.name} cannot reach ${t.name}`),
+            run: strike ? run(strike) : undefined,
+          });
+        }
         const adj = who && moveNextTo(who, t);
         items.push({
           label: 'Move next to it',
           reason: noActor ?? (adj ? null : 'No way there within reach'),
           run: adj ? run({ type: 'move', creatureId: who!.id, path: adj }) : undefined,
         });
-      } else if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
+      } else if (who?.spellcasting?.spells.length) pushCast(items, who);
       if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
       else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
       if (gm && t.kind === 'monster')
@@ -1029,7 +1082,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         run: plan ? run({ type: 'move', creatureId: who!.id, path: plan.path }) : undefined,
       },
     ];
-    if (who?.spellcasting?.spells.length) items.push({ label: 'Cast', sub: castMenu(world, me_, who), pick: castPick });
+    if (who?.spellcasting?.spells.length) pushCast(items, who);
     if (gm && clip) items.push({ label: `Paste ${clip.name}`, note: clip.hidden ? 'hidden · Ctrl+V' : 'Ctrl+V', run: () => paste(menu.p) });
     items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
     /* A placed light here (one the viewer has seen): light or douse it; the GM moves or removes it. */
@@ -1101,6 +1154,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           : `${a?.name}: no one new to follow through on within ${range} ft.`;
       return attackList.length ? `${a?.name}: attack whom?` : `${a?.name}: nothing to attack within ${range} ft.`;
     }
+    if (action.kind === 'summon') {
+      const w = board.creatures[action.summonId];
+      return `${w?.name ?? 'The weapon'}: click a creature to strike (it flies up to ${w?.summon?.moveFt ?? 20} ft to reach it), or a place to move it.`;
+    }
     if (action.kind === 'zone') {
       const z = board.zones?.find((x) => x.id === action.zoneId);
       if (!z) return null;
@@ -1110,6 +1167,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         : `${z.name}: click where the bolt falls (within ${z.reachFt} ft of the cloud).`;
     }
     if (!castSpell) return null;
+    if (summons(castSpell))
+      return action?.kind === 'cast' && action.aim
+        ? `${castSpell.name}: ${action.targets.length ? `strikes ${board.creatures[action.targets[0]!]?.name ?? 'it'} as it appears` : 'click a creature beside it to strike as it appears (optional)'}, then Cast.`
+        : `${castSpell.name}: click where it appears, then Cast.`;
     if (castSpell.target.kind === 'point') return `${castSpell.name}: click where it goes, then Cast.`;
     if (castSpell.target.kind === 'sphere') return `${castSpell.name}: click where it lands, then Cast.`;
     if (castSpell.target.kind === 'cone') return `${castSpell.name}: click the way it points, then Cast.`;

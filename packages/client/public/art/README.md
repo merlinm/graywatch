@@ -26,5 +26,7 @@ foot, each with a small copy for lists (`map-<name>.thumb.webp`, 480 px).
 - Every monster token `*.svg` here (the SRD monsters and Graywatch's own
   beast-folk of the Hearth and the Fang): Graywatch's own (CC0), painted for
   the library's monster tokens and listed in the engine's `MONSTER_ART`.
+- `spiritual-weapon.svg`: Graywatch's own (CC0), the spectral sword that
+  the Spiritual Weapon spell puts on the map.
 - `status/*.svg`: Graywatch's own (CC0), the badges for conditions and
   lasting effects on tokens, sheets and the encounter list.

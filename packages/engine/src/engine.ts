@@ -145,6 +145,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'condition.remove',
   'mark.move',
   'spell.repeat',
+  'summon.act',
 ]);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
@@ -387,6 +388,13 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
   const t = creatureOf(c.w, targetId);
   if (!t) return;
   for (const fx of [...t.effects]) if (fx.endsOnDamage) loseEffect(c, targetId, fx.id, 'took damage');
+  /* A summoned weapon at 0 hit points is gone, and its spell with it. */
+  if (t.summon && t.hp === 0) {
+    const caster = local(c, refOf(c, t.summon.casterId));
+    if (caster && vitalsOf(c, caster)?.effects.some((x) => x.id === t.summon!.effectId)) loseEffect(c, caster, t.summon.effectId, `${t.name} was destroyed`);
+    if (c.w.scene.tokens[t.id]) removeToken(c, t.id);
+    return;
+  }
   const conc = view(c, targetId).concentration;
   if (!conc) return;
   if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`);
@@ -488,7 +496,10 @@ function rollSave(
   let total = 0;
   let success = false;
   let bonusDice: BonusDie[] = [];
-  if (!sc.autoFail) {
+  /* A spell's summoned weapon shrugs off every save (house rule). */
+  const sure = !!target.summon;
+  if (sure) success = true;
+  else if (!sc.autoFail) {
     if (natural) {
       const need = sc.mode === 'normal' ? 1 : 2;
       if (!Array.isArray(natural) || natural.length !== need || natural.some((n) => !Number.isInteger(n) || n < 1 || n > 20))
@@ -509,7 +520,8 @@ function rollSave(
     bonus: sc.bonus,
     total,
     success,
-    autoFail: sc.autoFail,
+    autoFail: sure ? false : sc.autoFail,
+    ...(sure ? { autoSuccess: true } : {}),
     label,
     ...(bonusDice.length ? { bonusDice } : {}),
     by,
@@ -547,7 +559,7 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
   const mode = c.w.scene.settings.saveRolls ?? 'auto';
   const threats = threatsOf(c, target.id, then);
-  if (mode === 'auto' || target.controller === null || saveContext(target, ability, threats).autoFail) {
+  if (mode === 'auto' || target.controller === null || target.summon || saveContext(target, ability, threats).autoFail) {
     const success = rollSave(c, target, ability, dc, label, 'server', undefined, threats);
     saveOutcome(c, target.id, success, then, sourceId, ability);
     return;
@@ -882,6 +894,41 @@ function artRef(art: unknown): string | null {
   if (typeof art !== 'string' || !/^(builtin\/[a-z0-9][\w.-]{0,80}|c[1-9]\d{0,9}|m[1-9]\d{0,9}\.[1-9]\d{0,9})$/.test(art))
     fail('invalid', 'art is builtin/<file>, c<number> or m<account>.<map>');
   return art as string;
+}
+
+/** The spell that called up a weapon, for the log. */
+function spellOfSummon(c: Ctx, link: { casterId: string; effectId: string }): string | undefined {
+  return vitalsOf(c, link.casterId)?.effects.find((x) => x.id === link.effectId)?.spellId;
+}
+
+/** Takes a token off the scene: its turn, its concentration, its waiting saves, the weapons it called up. */
+function removeToken(c: Ctx, tokenId: string) {
+  const who = view(c, tokenId);
+  /* What it called up goes with it (Spiritual Weapon). */
+  for (const fx of [...who.effects]) if (fx.mods.summon) loseEffect(c, who.id, fx.id, `${who.name} left`);
+  const cb = c.w.scene.combat;
+  let patch: { order: string[]; turnIndex: number } | null = null;
+  let wasCurrent = false;
+  if (cb && cb.order.includes(who.id)) {
+    const idx = cb.order.indexOf(who.id);
+    const order = cb.order.filter((id) => id !== who.id);
+    let turnIndex = cb.turnIndex;
+    wasCurrent = idx === turnIndex;
+    if (idx < turnIndex) turnIndex -= 1;
+    if (turnIndex >= order.length) turnIndex = 0;
+    patch = { order, turnIndex };
+  }
+  /*
+   * Leaving the scene ends the creature's concentration and its waiting
+   * saves. A character keeps the effects on it (they are its own); a
+   * monster's are gone with it.
+   */
+  for (const p of [...c.w.scene.prompts]) if (p.creatureId === who.id) scene(c, { type: 'save.closed', promptId: p.id });
+  endConcentration(c, who.id, `${who.name} left`);
+  if (who.kind === 'monster') for (const fx of [...view(c, who.id).effects]) loseEffect(c, who.id, fx.id, 'left the scene');
+  scene(c, { type: 'token.removed', tokenId: who.id, combat: patch });
+  if (who.kind === 'character') c.emit({ stream: 'character', id: who.id, event: { type: 'character.left', sceneId: c.w.scene.id } });
+  if (wasCurrent && patch?.order.length) startTurnFrom(c, patch.turnIndex, cb!.round);
 }
 
 /** A second Goblin is "Goblin #2", and numbers go on from the highest ever used here, so the log never means two creatures by one name. */
@@ -1288,6 +1335,8 @@ function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, 
   }
   for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
   if (fx.aftermath) sufferAftermath(c, holderId, fx);
+  /* The weapon it kept on the map goes with it (Spiritual Weapon). */
+  if (fx.mods.summon && c.w.scene.tokens[fx.mods.summon]) removeToken(c, fx.mods.summon);
   /* Heroism's temporary hit points go with it. */
   if (fx.mods.heroism) {
     const x = creatureOf(c.w, holderId);
@@ -1456,7 +1505,21 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     area = spellArea(b, sp, who, i.point, i.toward).creatures;
     targets = area;
   } else if (t.kind === 'point') {
-    checkSpellPoint(b, sp, who, i.point);
+    const at = checkSpellPoint(b, sp, who, i.point);
+    /* A weapon appears in an open space, and may strike a creature beside it at once (Spiritual Weapon). */
+    if (sp.steps.some((st) => st.op === 'summon')) {
+      if (!fits(b.map, at, 5)) fail('blocked', 'that space is not open floor');
+      if (occupantsAt(b, at, 5).length) fail('occupied', 'that space is taken');
+      const ids = Array.isArray(i.targets) ? i.targets : [];
+      if (ids.length > 1) fail('invalid', `${sp.name} strikes one creature as it appears`);
+      for (const id of ids) {
+        const x = view(c, id);
+        if (!isAlive(x) || x.death.dead) fail('target_dead', `${x.name} is dead`);
+        if (!withinFt({ pos: at, sizeFt: 5 }, x, 5)) fail('out_of_range', `${x.name} is not within 5 ft of where ${sp.name} appears`);
+        if (charmedBy(who).includes(x.id)) fail('charmed', `${who.name} is charmed by ${x.name} and cannot attack them`);
+      }
+      targets = [...ids];
+    }
   } else if (t.kind === 'foes') {
     /* Every enemy still standing in range, with nothing solid between. */
     targets = c.w.scene.tokenOrder.filter((id) => {
@@ -1710,6 +1773,72 @@ function castSpell(c: Ctx, plan: CastPlan) {
           else gainEffect(c, id, fx);
         }
         settleConcentration(c, caster.id);
+        break;
+      }
+      case 'summon': {
+        const at = plan.point ?? fail('invalid', `${sp.name} needs a point`);
+        const up = Math.max(0, slot - sp.level);
+        const mod = abilityMod(caster.abilities[sc.ability]);
+        const fx = makeEffect(c, sp, caster, { mods: {} }, null);
+        let id = `m${c.w.scene.version + 1}`;
+        while (c.w.scene.tokens[id] || c.w.characters[id]) id += 'w';
+        fx.mods.summon = id;
+        const hp = st.hp + st.hpPerSlot * up;
+        const ten = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+        const monster: Monster = {
+          id,
+          sourceRef: null,
+          name: uniqueName(c, st.name),
+          creatureType: 'object',
+          sizeFt: 5,
+          ac: saveDc,
+          maxHp: hp,
+          speedFt: 0,
+          abilities: ten,
+          profBonus: caster.profBonus,
+          saveProfs: [],
+          initiativeBonus: 0,
+          attacksPerAction: 1,
+          attacks: [
+            {
+              id: 'strike',
+              name: sp.name,
+              kind: 'melee',
+              toHit: attackBonus,
+              reachFt: 5,
+              damage: st.damage.map((d, k) => ({
+                dice: scaleDice(d.dice, 1, k === 0 ? st.perTwoSlots : undefined, Math.floor(up / 2)),
+                bonus: (d.bonus ?? 0) + (k === 0 ? mod : 0),
+                type: d.type,
+              })),
+            },
+          ],
+          resist: [],
+          immune: ['poison', 'psychic'],
+          vulnerable: [],
+          conditionImmune: [...CONDITIONS],
+          spellcasting: null,
+          controller: caster.controller,
+          hp,
+          tempHp: 0,
+          conditions: [],
+          death: freshDeath(),
+          slotsUsed: freshSlots(),
+          effects: [],
+          concentration: null,
+          summon: { casterId: caster.id, effectId: fx.id, moveFt: st.moveFt },
+        };
+        scene(c, {
+          type: 'token.placed',
+          token: { id, kind: 'monster', pos: { ...at }, side: caster.side, hidden: false, art: st.art },
+          monster,
+        });
+        gainEffect(c, caster.id, fx);
+        /* It may strike a creature beside it as it appears. */
+        for (const tid of plan.targets) {
+          const x = creatureOf(c.w, tid);
+          if (x && isAlive(x) && !x.death.dead) resolveAttack(c, id, tid, monster.attacks[0]!, false, sp.id);
+        }
         break;
       }
       case 'teleport': {
@@ -2236,6 +2365,40 @@ const HANDLERS: Handlers = {
     drain(c, who.id, before);
   },
 
+  'summon.act'(c, i) {
+    const w = view(c, i.summonId);
+    const link = w.summon ?? fail('invalid', `${w.name} is not a spell's weapon`);
+    const who = view(c, link.casterId);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    if (inFight) acting(c, who.id);
+    else {
+      noPending(c);
+      control(c, who);
+    }
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (i.point === undefined && i.targetId === undefined) fail('invalid', `move ${w.name}, strike with it, or both`);
+    let to = { ...w.pos };
+    if (i.point !== undefined) {
+      if (!isCell(i.point) || !onMap(c, i.point)) fail('invalid', 'that point is off the map');
+      if (Math.hypot(i.point.x - w.pos.x, i.point.y - w.pos.y) > link.moveFt + 1e-9) fail('out_of_range', `${w.name} moves at most ${link.moveFt} ft`);
+      if (!fits(board(c).map, i.point, w.sizeFt)) fail('blocked', 'that space is not open floor');
+      if (occupantsAt(board(c), i.point, w.sizeFt, w.id).length) fail('occupied', 'that space is taken');
+      to = { x: i.point.x, y: i.point.y };
+    }
+    const attack = w.attacks[0] ?? fail('invalid', `${w.name} cannot strike`);
+    if (i.targetId !== undefined) {
+      const t = view(c, i.targetId);
+      if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+      if (t.id === w.id || t.id === who.id) fail('invalid', `${w.name} cannot strike that`);
+      if (!withinFt({ pos: to, sizeFt: w.sizeFt }, t, attack.reachFt ?? 5))
+        fail('out_of_range', `${t.name} is not within ${attack.reachFt ?? 5} ft of ${w.name}`);
+      if (charmedBy(who).includes(t.id)) fail('charmed', `${who.name} is charmed by ${t.name} and cannot attack them`);
+    }
+    scene(c, { type: 'summon.acted', summonId: w.id, casterId: who.id, cost: inFight ? 'bonus' : 'none', from: { ...w.pos }, to });
+    if (i.targetId !== undefined) resolveAttack(c, w.id, i.targetId, attack, false, spellOfSummon(c, link));
+  },
+
   'zone.clear'(c, i) {
     gmOnly(c);
     const z = (c.w.scene.zones ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such spell on the map');
@@ -2429,30 +2592,7 @@ const HANDLERS: Handlers = {
   'token.remove'(c, i) {
     gmOnly(c);
     noPending(c);
-    const who = view(c, i.tokenId);
-    const cb = c.w.scene.combat;
-    let patch: { order: string[]; turnIndex: number } | null = null;
-    let wasCurrent = false;
-    if (cb && cb.order.includes(who.id)) {
-      const idx = cb.order.indexOf(who.id);
-      const order = cb.order.filter((id) => id !== who.id);
-      let turnIndex = cb.turnIndex;
-      wasCurrent = idx === turnIndex;
-      if (idx < turnIndex) turnIndex -= 1;
-      if (turnIndex >= order.length) turnIndex = 0;
-      patch = { order, turnIndex };
-    }
-    /*
-     * Leaving the scene ends the creature's concentration and its waiting
-     * saves. A character keeps the effects on it (they are its own); a
-     * monster's are gone with it.
-     */
-    for (const p of [...c.w.scene.prompts]) if (p.creatureId === who.id) scene(c, { type: 'save.closed', promptId: p.id });
-    endConcentration(c, who.id, `${who.name} left`);
-    if (who.kind === 'monster') for (const fx of [...view(c, who.id).effects]) loseEffect(c, who.id, fx.id, 'left the scene');
-    scene(c, { type: 'token.removed', tokenId: who.id, combat: patch });
-    if (who.kind === 'character') c.emit({ stream: 'character', id: who.id, event: { type: 'character.left', sceneId: c.w.scene.id } });
-    if (wasCurrent && patch?.order.length) startTurnFrom(c, patch.turnIndex, cb!.round);
+    removeToken(c, view(c, i.tokenId).id);
   },
 
   'combat.start'(c, i) {
@@ -2467,7 +2607,8 @@ const HANDLERS: Handlers = {
      */
     const alive = (id: string) => {
       const x = view(c, id);
-      return isAlive(x) && !x.death.dead;
+      /* A spell's weapon acts on its caster's turn, not one of its own. */
+      return isAlive(x) && !x.death.dead && !x.summon;
     };
     const ids = i.participants ?? (enc ? membersOf(c, enc) : c.w.scene.tokenOrder).filter(alive);
     if (!Array.isArray(ids) || !ids.length) fail('invalid', enc ? `nobody to fight in ${enc.name}` : 'nobody to fight');
@@ -2486,6 +2627,7 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     inMode(c, 'combat');
     const who = view(c, i.creatureId);
+    if (who.summon) fail('invalid', `${who.name} acts on its caster's turn`);
     const running = runningId(c);
     if (running && !c.w.scene.combat!.order.includes(who.id)) {
       const e = encounterOf(c, running);

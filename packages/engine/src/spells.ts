@@ -71,6 +71,16 @@ export type SpellStep =
   /** The caster steps through the air to the point: no path, no opportunity attacks, heights no matter (Misty Step). */
   | { op: 'teleport' }
   /**
+   * A spectral weapon appears at the point as a token its caster runs
+   * (Spiritual Weapon): `hp` hit points (house rule) plus `hpPerSlot` per slot
+   * level above the spell's, AC the caster's spell save DC, a melee spell
+   * attack for `damage` plus the spellcasting modifier, `perTwoSlots` more
+   * dice per two slot levels above. It never fails a save and takes no
+   * reactions. As the caster's bonus action it moves `moveFt` and strikes
+   * (`summon.act`); it may strike a creature next to it as it appears.
+   */
+  | { op: 'summon'; name: string; art: string; hp: number; hpPerSlot: number; moveFt: number; damage: DamageSpec[]; perTwoSlots?: string }
+  /**
    * A lingering area held by concentration (SpellZone): a beam at the point
    * (Moonbeam), an aura around the caster (Spirit Guardians), or a storm
    * that strikes at once and again each time the caster calls (Call

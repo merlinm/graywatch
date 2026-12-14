@@ -42,7 +42,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'scene.pathfinding':
       return p.on ? 'The GM turned pathfinding on: walls and heights hold again' : 'The GM turned pathfinding off: tokens go straight where they are put';
     case 'token.placed':
-      return `${p.monster?.name ?? name(p.token.id)} appears`;
+      return p.monster?.summon ? `${name(p.monster.summon.casterId)}'s ${p.monster.name} appears` : `${p.monster?.name ?? name(p.token.id)} appears`;
     case 'token.removed':
       return `${name(p.tokenId)} is removed`;
     case 'combat.started':
@@ -72,6 +72,10 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return p.ft > 0
         ? `${name(p.creatureId)} is pushed ${p.ft} ft${p.stoppedBy ? ` (stopped by ${p.stoppedBy})` : ''}`
         : `${name(p.creatureId)} isn't moved: ${p.stoppedBy} is in the way`;
+    case 'summon.acted': {
+      const ft = Math.round(Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y));
+      return ft ? `${name(p.summonId)} flies ${ft} ft` : null;
+    }
     case 'teleported':
       return `${name(p.creatureId)} vanishes in silver mist and steps out ${Math.round(Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y))} ft away`;
     case 'move.stopped':
@@ -111,13 +115,14 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'zone.moved':
       return 'The spell on the map moves';
     case 'attack.rolled': {
-      const what = p.spellId ? spellName(p.spellId) : p.attackId;
+      /* A spell's weapon striking is named for the spell already: "Spiritual Weapon strikes Goblin". */
+      const what = p.spellId && name(p.attackerId).startsWith(spellName(p.spellId)) ? 'strikes' : p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
       const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.hasted ? 'hasted: ' : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''} at ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
-      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
+      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
     case 'spell.cast':
       return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}`;
     case 'save.prompted':
