@@ -748,6 +748,17 @@ export interface SceneState {
    */
   pathfinding?: boolean;
   /**
+   * The rules engine. Missing or true: the server plays the rules. False:
+   * it rolls nothing for anyone and resolves nothing. Tokens move anywhere,
+   * any time, any distance (players' too, unless movement is locked); turns,
+   * initiative and the action pips are kept as advice; attacks are dice
+   * the player rolls by button, to hit and for damage; a spell spends its
+   * slot and is drawn, and does nothing more; the clock stands still, no
+   * effect runs out or acts on its own, and concentration is not kept.
+   * Statuses come and go by the GM's hand.
+   */
+  engine?: boolean;
+  /**
    * The picture under the map, stretched over its whole extent: `c<n>` (a campaign picture), `m<account>.<map>` (the
    * picture of the library map the scene was opened on, shared with every scene on it) or `builtin/<file>`. None: terrain only.
    */
@@ -951,6 +962,11 @@ export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string; /** Start with fog of war: by default as the server says (on). */ fog?: boolean }
   | { type: 'scene.lock'; locked: boolean }
   | { type: 'scene.pathfinding'; on: boolean }
+  /**
+   * The rules engine on or off (GM only; on by default). Off, the server
+   * rolls nothing for anyone: see SceneState.engine.
+   */
+  | { type: 'scene.engine'; on: boolean }
   | { type: 'scene.background'; art: string | null }
   /** Paints the 5 ft squares from one corner to the other (in feet, either order) at one height. */
   | { type: 'scene.height'; from: Cell; to: Cell; level: Height }
@@ -1014,7 +1030,11 @@ export type SceneIntent =
   /** The Help action: an enemy within 5 ft (help the next attack on it) or an ally (help its next check). */
   | { type: 'help'; creatureId: string; targetId: string }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
-  | { type: 'attack'; attackerId: string; targetId: string; attackId: string; followThrough?: boolean }
+  /** `mode`: the GM's ruling on advantage, over what the rules work out (GM only). */
+  | { type: 'attack'; attackerId: string; targetId: string; attackId: string; followThrough?: boolean; mode?: RollMode }
+  /** Dice only, at no one (with the engine off): an attack's d20 to hit, or its damage (doubled dice when `crit`). */
+  | { type: 'attack.roll'; creatureId: string; attackId: string; mode?: RollMode }
+  | { type: 'damage.roll'; creatureId: string; attackId: string; crit?: boolean }
   /** Give up this turn's movement to steady ranged shots (Bracing Shot). */
   | { type: 'brace'; creatureId: string }
   /** The action and 1 ki: two attacks against every enemy within reach (Whirlwind). */
@@ -1188,7 +1208,10 @@ export type SceneEvent =
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'scene.pathfinding'; on: boolean }
+  | { type: 'scene.engine'; on: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
+  /** An attack made by hand (the engine off): it spends the action, as advice only. */
+  | { type: 'attack.made'; creatureId: string; attackId: string }
   /** Squares (not feet): x, y of the top-left one, and how many across and down. */
   /*
    * A rectangle of cells painted one height, in cells of `ft` feet: 1 now;
@@ -1355,7 +1378,8 @@ export type RuleErrorCode =
   | 'no_slot'
   | 'no_ki'
   | 'save_pending'
-  | 'charmed';
+  | 'charmed'
+  | 'engine_off';
 
 export class RuleError extends Error {
   constructor(

@@ -5133,7 +5133,8 @@ a {
 .topbar .scene-controls button.icon[aria-pressed='true'] {
   color: #ff8a73;
 }
-/* The GM's free hand: lit, so it is not left on by mistake. */
+/* The GM's free hand, and the rules engine off: lit, so neither is left so by mistake. */
+.topbar .scene-controls button.icon.engine-off[aria-pressed='true'],
 .topbar .scene-controls button.icon.free-hand[aria-pressed='true'] {
   color: #1d1408;
   background: #e8b923;

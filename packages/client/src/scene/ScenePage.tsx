@@ -538,14 +538,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, [scene, board, gm, answersFor, mine, activeId, submit]);
 
   const actor = selected && board ? (board.creatures[selected] ?? null) : null;
-  const budget = (c: Creature) => (combat && c.inCombat ? movementBudget(c) : Infinity);
+  /* The GM has the rules engine off: moves go anywhere, any distance, any time; nothing else is the engine's. */
+  const engineOff = scene?.engine === false;
+  const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
   const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
   const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
   /** A path to a point within reach this turn, and where it would provoke an opportunity attack. */
-  const freeMoves = scene?.pathfinding === false;
+  const freeMoves = scene?.pathfinding === false || engineOff;
   /* The GM's free hand: their drags put any token anywhere, any time, outside the rules (gm.set); remembered in this browser. */
   const [freeHandOn, setFreeHand] = useState(() => localStorage.getItem('graywatch.freeHand') === 'on');
-  const freeHand = gm && freeHandOn;
+  const freeHand = gm && freeHandOn && !engineOff;
   const toggleFreeHand = () => {
     localStorage.setItem('graywatch.freeHand', freeHandOn ? 'off' : 'on');
     setFreeHand(!freeHandOn);
@@ -580,7 +582,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    * (the GM: any). Combat, or a token leaving the map, thins or ends it.
    */
   const [groupIds, setGroup] = useState<string[]>([]);
-  const group = useMemo(() => (combat || !board ? [] : groupIds.filter((id) => board.creatures[id])), [groupIds, combat, board]);
+  const group = useMemo(() => ((combat && !engineOff) || !board ? [] : groupIds.filter((id) => board.creatures[id])), [groupIds, combat, engineOff, board]);
   const groupable = useCallback((id: string) => !!board?.creatures[id] && (gm || mine(id)), [board, gm, mine]);
   /*
    * The group dropped: each keeps its place round the one dragged. One whose
@@ -702,7 +704,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (action?.kind === 'attack' && actor && id !== actor.id) {
       const follow = followThroughNow(actor);
-      const ok = await submit({ type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId, ...(follow ? { followThrough: true } : {}) });
+      const ok = await submit({
+        type: 'attack',
+        attackerId: actor.id,
+        targetId: id,
+        attackId: action.attackId,
+        ...(follow ? { followThrough: true } : {}),
+        ...(action.mode ? { mode: action.mode } : {}),
+      });
       /* A Kengo Disciple may follow through next: keep the attack picked. */
       if (ok && (follow || (actor.attacksPerAction <= 1 && !actor.traits?.kengo?.followThrough))) setAction(null);
       return;
@@ -1244,6 +1253,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       canAct={mineC(actor)}
       inCombat={!!combat && actor.inCombat}
       isTurn={activeId === actor.id}
+      engineOff={engineOff}
       action={action}
       gm={gm}
       onAction={chooseAction}
@@ -1366,13 +1376,32 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               </svg>
             </button>
             <button
+              className={engineOff ? 'icon engine-off' : 'icon'}
+              aria-label={engineOff ? 'Turn the rules engine on' : 'Turn the rules engine off'}
+              aria-pressed={engineOff}
+              title={
+                engineOff
+                  ? "The rules engine is off: nobody's dice are rolled for them, and nothing is resolved. Moves are free; attacks are dice by hand; spells spend a slot and are drawn; the clock stands still. Click to turn it on."
+                  : 'Turn the rules engine off: the server rolls nothing for anyone and resolves nothing. Moves go anywhere, any time; attacks and damage are rolled by hand; spells only spend their slot; you rule on the rest.'
+              }
+              onClick={() => void submit({ type: 'scene.engine', on: engineOff })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6V10L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z" />
+                {engineOff && <path d="M4 4l16 16" />}
+              </svg>
+            </button>
+            <button
               className="icon"
+              disabled={engineOff}
               aria-label={freeMoves ? 'Turn pathfinding on' : 'Turn pathfinding off'}
               aria-pressed={freeMoves}
               title={
-                freeMoves
-                  ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
-                  : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
+                engineOff
+                  ? 'Pathfinding is for the rules engine: with it off, every token goes straight where it is put'
+                  : freeMoves
+                    ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
+                    : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
               }
               onClick={() => void submit({ type: 'scene.pathfinding', on: freeMoves })}
             >
@@ -1384,6 +1413,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </button>
             <button
               className={freeHand ? 'icon free-hand' : 'icon'}
+              disabled={engineOff}
               aria-label={freeHand ? 'Follow the rules when moving tokens' : 'Move tokens with a free hand'}
               aria-pressed={freeHand}
               title={
@@ -1463,7 +1493,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 className="clock"
                 aria-haspopup="menu"
                 aria-expanded={timeMenu}
-                title={combat ? 'Time passes by rounds in combat' : 'Pass time'}
+                title={engineOff ? 'The clock stands still while the rules engine is off' : combat ? 'Time passes by rounds in combat' : 'Pass time'}
+                disabled={engineOff}
                 onClick={() => setTimeMenu(!timeMenu)}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1504,10 +1535,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           <>
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
             {scene.locked && <span className="chip">movement locked</span>}
-            {freeMoves && (
-              <span className="chip" title="Tokens go straight where they are put, through walls">
-                pathfinding off
+            {engineOff ? (
+              <span className="chip" title="The GM has the rules engine off: moves are free, attacks are dice by hand, and the GM rules on the rest">
+                engine off
               </span>
+            ) : (
+              freeMoves && (
+                <span className="chip" title="Tokens go straight where they are put, through walls">
+                  pathfinding off
+                </span>
+              )
             )}
           </>
         )}
@@ -1709,7 +1746,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onToken={onToken}
             group={group}
             groupable={groupable}
-            onGroup={combat ? undefined : setGroup}
+            onGroup={combat && !engineOff ? undefined : setGroup}
             onGroupDrop={dropGroup}
             onDrop={(id, path) =>
               freeHand

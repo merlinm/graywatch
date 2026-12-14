@@ -1,10 +1,11 @@
-import type { Cell } from '@graywatch/engine';
+import type { Cell, RollMode } from '@graywatch/engine';
 
 /* An action chosen on the sheet, waiting for its target on the map. */
 
 export type Action =
   | { kind: 'move' }
-  | { kind: 'attack'; attackId: string }
+  /** `mode`: the GM's ruling on advantage for it, over the rules'. */
+  | { kind: 'attack'; attackId: string; mode?: RollMode }
   /** The Help action: an enemy within 5 ft (an ally's next attack on it) or an ally (its next check). */
   | { kind: 'help' }
   /** `aim`: where an area spell was clicked; it is cast only from the Cast button. */

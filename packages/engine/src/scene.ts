@@ -121,6 +121,17 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.pathfinding':
       s.pathfinding = e.on;
       break;
+    case 'scene.engine':
+      s.engine = e.on;
+      break;
+    case 'attack.made': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) {
+        turn.actionUsed = true;
+        turn.attacksMade += 1;
+      }
+      break;
+    }
     case 'scene.backgrounded':
       s.background = e.art;
       break;

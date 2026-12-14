@@ -25,7 +25,7 @@ import {
   type SpellEntry,
   type SpellZone,
 } from '@graywatch/engine';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
 import { ConcBadge, ShareSpell } from '../spellText';
 import type { Action } from './actions';
@@ -59,6 +59,8 @@ export interface SheetProps {
   clock: number;
   /** A creature's name, for who caused an effect and whom concentration holds. */
   nameOf(ref: CreatureRef): string;
+  /** The GM has the rules engine off: attacks are dice by hand, the pips advice, and nothing waits on the turn. */
+  engineOff?: boolean;
 }
 
 export function Sheet({
@@ -76,8 +78,24 @@ export function Sheet({
   onResource,
   clock,
   nameOf,
+  engineOff = false,
 }: SheetProps) {
   const [rollMode, setRollMode] = useState<RollMode>('normal');
+  /* Advantage on an attack: the player's to choose with the engine off; the GM's ruling with it on. */
+  const [hitMode, setHitMode] = useState<RollMode>('normal');
+  const chooseHit = (m: RollMode) => {
+    setHitMode(m);
+    if (action?.kind === 'attack') onAction({ kind: 'attack', attackId: action.attackId, ...(m !== 'normal' ? { mode: m } : {}) });
+  };
+  /* The GM's ruling is for one attack: it goes once the attack is made (or put down). */
+  const attacking = action?.kind === 'attack';
+  useEffect(() => {
+    if (!attacking && !engineOff) setHitMode('normal');
+  }, [attacking, engineOff]);
+  const rollHit = (a: Attack) => {
+    void submit({ type: 'attack.roll', creatureId: c.id, attackId: a.id, mode: hitMode });
+    setHitMode('normal');
+  };
   const sheet = character?.sheet ?? null;
   const t = c.turn;
   /* Every spell, castable here or not: those settled with the GM are listed so their slots can be ticked by hand. */
@@ -117,7 +135,7 @@ export function Sheet({
   };
   /* In combat a spell needs its turn and the action it takes still unspent: no aiming one that cannot be cast. */
   const cantCast = (s: { name: string; castingTime: string }): string | null => {
-    if (!inCombat || s.castingTime === 'reaction') return null;
+    if (engineOff || !inCombat || s.castingTime === 'reaction') return null;
     if (s.castingTime === 'longer') return `${s.name} takes too long to cast in combat`;
     if (!isTurn) return `Not ${c.name}'s turn`;
     if (s.castingTime === 'action' && t.actionUsed) return `${c.name} has already used their action`;
@@ -127,7 +145,8 @@ export function Sheet({
   /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take. */
   const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
   const shown = (s: { name: string; level: number; castingTime: string }) => castableLevel(s.level) && !cantCast(s);
-  const on = (a: Action) => action && JSON.stringify({ ...action, targets: undefined }) === JSON.stringify({ ...a, targets: undefined });
+  const on = (a: Action) =>
+    action && JSON.stringify({ ...action, targets: undefined, mode: undefined }) === JSON.stringify({ ...a, targets: undefined, mode: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
   /* Kengo Disciple: what it can do on its turn, and the ki it has for it. */
   const kengo = c.traits?.kengo;
@@ -205,7 +224,7 @@ export function Sheet({
 
       {inCombat && (
         <div className="turn">
-          {isTurn ? (
+          {isTurn || engineOff ? (
             <>
               <span className={`pill ${t.actionUsed ? 'used' : ''}`}>Action</span>
               <span className={`pill ${t.bonusUsed ? 'used' : ''}`}>Bonus</span>
@@ -215,7 +234,12 @@ export function Sheet({
                   Hasted
                 </span>
               )}
-              {canAct && (
+              {engineOff && (
+                <span className="muted small" title="The engine is off: the pips are a reminder, and nothing is refused for them">
+                  advice
+                </span>
+              )}
+              {canAct && isTurn && (
                 <button className="primary end" onClick={() => submit({ type: 'turn.end', creatureId: c.id })}>
                   End turn
                 </button>
@@ -241,15 +265,17 @@ export function Sheet({
                 {titleCase(a)}
               </button>
             ))}
-            <button
-              className={on({ kind: 'help' }) ? 'on' : ''}
-              title="Help: then click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check)"
-              onClick={() => pick({ kind: 'help' })}
-            >
-              Help
-            </button>
+            {!engineOff && (
+              <button
+                className={on({ kind: 'help' }) ? 'on' : ''}
+                title="Help: then click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check)"
+                onClick={() => pick({ kind: 'help' })}
+              >
+                Help
+              </button>
+            )}
             {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
-            {kengo?.bracingShot && inCombat && (
+            {kengo?.bracingShot && inCombat && !engineOff && (
               <button
                 className={t.braced ? 'on' : ''}
                 disabled={t.braced || t.movementUsedFt > 0}
@@ -259,7 +285,7 @@ export function Sheet({
                 {t.braced ? 'Braced' : 'Bracing Shot'}
               </button>
             )}
-            {kengo?.whirlwind && inCombat && whirlWith && (
+            {kengo?.whirlwind && inCombat && whirlWith && !engineOff && (
               <button
                 disabled={t.actionUsed || kiLeft < 1}
                 title={`Your action and 1 ki (${kiLeft} left): two ${whirlWith.name} attacks against every enemy within reach`}
@@ -269,7 +295,7 @@ export function Sheet({
               </button>
             )}
             {c.effects
-              .filter((fx) => fx.mods.summon)
+              .filter((fx) => fx.mods.summon && !engineOff)
               .map((fx) => (
                 <button
                   key={fx.id}
@@ -281,7 +307,7 @@ export function Sheet({
                   Use {fx.name}
                 </button>
               ))}
-            {zones.map((z) => (
+            {(engineOff ? [] : zones).map((z) => (
               <button
                 key={z.id}
                 className={on({ kind: 'zone', zoneId: z.id }) ? 'on' : ''}
@@ -302,26 +328,76 @@ export function Sheet({
       )}
 
       <section>
-        <h3>Attacks{c.attacksPerAction > 1 ? ` (${c.attacksPerAction} per action)` : ''}</h3>
+        <h3>
+          Attacks{c.attacksPerAction > 1 ? ` (${c.attacksPerAction} per action)` : ''}
+          {canAct && (engineOff || gm) && (
+            <span
+              className="seg"
+              role="group"
+              aria-label="Attack with"
+              title={engineOff ? 'Roll to hit with advantage or disadvantage' : "Your ruling on the next attack's advantage, over the rules'"}
+            >
+              {(['disadvantage', 'normal', 'advantage'] as const).map((m) => (
+                <button key={m} className={hitMode === m ? 'on' : ''} onClick={() => chooseHit(m)}>
+                  {m === 'normal' ? 'normal' : m === 'advantage' ? 'adv' : 'dis'}
+                </button>
+              ))}
+            </span>
+          )}
+        </h3>
         <ul className="rows">
-          {c.attacks.map((a) => (
-            <li key={a.id}>
-              <button
-                className={`row ${on({ kind: 'attack', attackId: a.id }) ? 'on' : ''}`}
-                disabled={!canAct}
-                onClick={() => pick({ kind: 'attack', attackId: a.id })}
-              >
-                <span className="row-name">
-                  {a.name}
-                  {a.notProficient && <NoProf />}
-                </span>
-                <span className="row-num">{fmt(a.toHit)}</span>
-                <span className="row-sub">
-                  {damage(a)} · {reach(a)}
-                </span>
-              </button>
-            </li>
-          ))}
+          {c.attacks.map((a) =>
+            engineOff ? (
+              <li key={a.id}>
+                <div className="row">
+                  <span className="row-name">
+                    {a.name}
+                    {a.notProficient && <NoProf />}
+                  </span>
+                  <span className="row-num">{fmt(a.toHit)}</span>
+                  <span className="row-sub">
+                    {damage(a)} · {reach(a)}
+                  </span>
+                  <span className="row-forms" role="group" aria-label={`${a.name}: roll`}>
+                    <button disabled={!canAct} title={`Roll to hit${hitMode === 'normal' ? '' : ` with ${hitMode}`}`} onClick={() => rollHit(a)}>
+                      Hit
+                    </button>
+                    <button
+                      disabled={!canAct || !a.damage.length}
+                      title="Roll damage"
+                      onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id })}
+                    >
+                      Damage
+                    </button>
+                    <button
+                      disabled={!canAct || !a.damage.length}
+                      title="Roll critical damage: every damage die twice"
+                      onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, crit: true })}
+                    >
+                      Crit
+                    </button>
+                  </span>
+                </div>
+              </li>
+            ) : (
+              <li key={a.id}>
+                <button
+                  className={`row ${on({ kind: 'attack', attackId: a.id }) ? 'on' : ''}`}
+                  disabled={!canAct}
+                  onClick={() => pick({ kind: 'attack', attackId: a.id, ...(gm && hitMode !== 'normal' ? { mode: hitMode } : {}) })}
+                >
+                  <span className="row-name">
+                    {a.name}
+                    {a.notProficient && <NoProf />}
+                  </span>
+                  <span className="row-num">{fmt(a.toHit)}</span>
+                  <span className="row-sub">
+                    {damage(a)} · {reach(a)}
+                  </span>
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       </section>
 

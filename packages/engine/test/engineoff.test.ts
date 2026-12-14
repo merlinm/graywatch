@@ -1,0 +1,125 @@
+/*
+ * The rules engine off: the server rolls nothing for anyone and resolves
+ * nothing. Moves go anywhere, any time; attacks are dice rolled by hand;
+ * a spell spends its slot and is drawn; turns go round as advice.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { monster, monsterInit, replayScene, type SceneLogEvent, type Spellcasting } from '../src';
+import { ev, player, sq, Table, WIZARD } from './helpers';
+
+const ana = player('ana');
+const wiz = player('wiz');
+const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
+const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:fireball', 'srd51:spell:bless'], slots: [0, 4, 3, 1, 0, 0, 0, 0, 0, 0] };
+
+function replays(t: Table) {
+  const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+  expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+}
+
+function fight() {
+  const t = new Table();
+  t.hero('ana', 1, 1);
+  t.hero('wiz', 2, 2, { spellcasting: CASTER });
+  t.monster(mob('goblin', 'g', 7), 6, 1);
+  t.start([15, 10, 5]);
+  t.do({ type: 'scene.engine', on: false });
+  return t;
+}
+
+describe('the engine off', () => {
+  it('only the GM turns it off and on', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    expect(t.refuse({ type: 'scene.engine', on: false }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'scene.engine', on: true })).toBe('invalid');
+    t.do({ type: 'scene.engine', on: false });
+    expect(t.w.scene.engine).toBe(false);
+    t.do({ type: 'scene.engine', on: true });
+    expect(t.w.scene.engine).toBe(true);
+    replays(t);
+  });
+
+  it('moves go anywhere, any time, any distance, through walls; a lock still holds players', () => {
+    const t = fight();
+    /* Ana's turn: the wizard moves out of turn, far, through the wall. */
+    expect(t.current).toBe('ana');
+    const r = t.do({ type: 'move', creatureId: 'wiz', path: [sq(8, 1)] }, [], wiz);
+    expect(t.c('wiz').pos).toEqual(sq(8, 1));
+    expect(ev(r, 'moved')).toMatchObject({ costFt: 0 });
+    /* Players move only their own. */
+    expect(t.refuse({ type: 'move', creatureId: 'g', path: [sq(7, 4)] }, wiz)).toBe('forbidden');
+    t.do({ type: 'scene.lock', locked: true });
+    expect(t.refuse({ type: 'move', creatureId: 'wiz', path: [sq(7, 4)] }, wiz)).toBe('locked');
+    t.do({ type: 'move', creatureId: 'g', path: [sq(2, 1)] });
+    replays(t);
+  });
+
+  it('an attack is dice only: to hit (advantage if asked) and damage (doubled on a critical), at no one', () => {
+    const t = fight();
+    const sword = t.c('ana').attacks[0]!;
+    const hp = t.c('g').hp;
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: sword.id }, ana)).toBe('engine_off');
+    const r = t.do({ type: 'attack.roll', creatureId: 'ana', attackId: sword.id, mode: 'advantage' }, [3, 17], ana);
+    const hit = ev(r, 'dice.rolled');
+    expect(hit.expr).toBe(`2d20kh1+${sword.toHit}`);
+    expect(hit.total).toBe(17 + sword.toHit);
+    expect(hit.label).toMatch(/to hit \(advantage\)/);
+    /* The attack is spent, as advice. A second press is not refused. */
+    expect(t.w.scene.combat!.turns['ana']!.actionUsed).toBe(true);
+    t.do({ type: 'attack.roll', creatureId: 'ana', attackId: sword.id }, [10], ana);
+    const dice = Number(sword.damage[0]!.dice.match(/^(\d*)d/)![1] || 1);
+    const crit = t.do({ type: 'damage.roll', creatureId: 'ana', attackId: sword.id, crit: true }, Array(dice * 2).fill(2), ana);
+    expect(ev(crit, 'dice.rolled').label).toMatch(/critical/);
+    expect(ev(crit, 'dice.rolled').total).toBe(dice * 4 + sword.damage[0]!.bonus);
+    /* Nobody is hurt. */
+    expect(t.c('g').hp).toBe(hp);
+    expect(t.refuse({ type: 'damage.roll', creatureId: 'ana', attackId: sword.id }, wiz)).toBe('forbidden');
+    replays(t);
+  });
+
+  it('a spell spends its slot and is drawn, and does nothing more', () => {
+    const t = fight();
+    const hp = t.c('g').hp;
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:fireball', slot: 3, point: sq(6, 1) }, [], wiz);
+    expect(t.types(r)).toEqual(['spell.cast', 'slot.used']);
+    expect(ev(r, 'spell.cast').area).toContain('g');
+    expect(t.c('g').hp).toBe(hp);
+    expect(t.c('wiz').slotsUsed[3]).toBe(1);
+    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:fireball', slot: 3, point: sq(6, 1) }, wiz)).toBe('no_slot');
+    /* Bless: no effect, no concentration. */
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:bless', slot: 1, targets: ['ana', 'wiz'] }, [], wiz);
+    expect(t.c('ana').effects).toEqual([]);
+    expect(t.c('wiz').concentratingOn).toBeFalsy();
+    replays(t);
+  });
+
+  it('turns go round with nothing happening on their own: no time, no death saves', () => {
+    const t = fight();
+    t.do({ type: 'gm.set', targetId: 'ana', set: { hp: 0 } });
+    const clock = t.w.scene.clock;
+    for (let k = 0; k < 3; k++) {
+      const r = t.do({ type: 'turn.end', creatureId: t.current! });
+      expect(t.types(r)).toEqual(['turn.started']);
+    }
+    expect(t.w.scene.combat!.round).toBe(2);
+    expect(t.current).toBe('ana');
+    expect(t.w.scene.clock).toBe(clock);
+    expect(t.refuse({ type: 'time.advance', seconds: 60 })).toBe('engine_off');
+    expect(t.refuse({ type: 'scene.pathfinding', on: false })).toBe('engine_off');
+    replays(t);
+  });
+
+  it('with the engine on, the GM may rule advantage on an attack; a player may not', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.monster(mob('goblin', 'g', 30), 2, 1);
+    t.start([15, 5]);
+    const sword = t.c('ana').attacks[0]!.id;
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: sword, mode: 'advantage' }, ana)).toBe('forbidden');
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: sword, mode: 'advantage' }, [2, 19, 1]);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ roll: { mode: 'advantage', rolls: [2, 19], natural: 19 } });
+    expect(ev(r, 'attack.rolled').advantage).toContain('the GM ruled advantage');
+  });
+});

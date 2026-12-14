@@ -127,6 +127,20 @@ interface Ctx extends SceneDecideContext {
 }
 
 /** Actions the GM can take back (within the current turn). */
+/** What the rules engine plays for the table, refused while the GM has it off. */
+const ENGINE_ONLY = new Set<SceneIntent['type']>([
+  'help',
+  'brace',
+  'whirlwind',
+  'mark.move',
+  'spell.repeat',
+  'summon.act',
+  'zone.act',
+  'reaction.respond',
+  'time.advance',
+  'scene.pathfinding',
+]);
+
 const UNDOABLE = new Set<SceneIntent['type']>([
   'move',
   'moves',
@@ -167,6 +181,7 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
       if (w.scene.status !== 'open') fail('wrong_status', 'the scene has not been set up');
       if (w.map?.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
     }
+    if (!engineOn(c) && ENGINE_ONLY.has(intent.type)) fail('engine_off', 'the rules engine is off: the GM rules on this by hand');
     handler!(c, intent);
     if (UNDOABLE.has(intent.type)) checkpoint(c, world, intent.type);
     if (intent.type !== 'scene.create') revealFog(c, events);
@@ -659,8 +674,19 @@ function resolveAttack(
   reaction: boolean,
   spellId?: string,
   how: 'hasted' | 'followThrough' | 'whirlwind' | null = null,
+  ruled: RollMode | null = null,
 ): 'hit' | 'crit' | 'miss' {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
+  /* The GM's ruling on advantage stands over the rules'. */
+  if (ruled) {
+    ctx.mode = ruled;
+    if (ruled === 'advantage') ctx.advantage = [...ctx.advantage, 'the GM ruled advantage'];
+    if (ruled === 'disadvantage') ctx.disadvantage = [...ctx.disadvantage, 'the GM ruled disadvantage'];
+    if (ruled === 'normal') {
+      ctx.advantage = [];
+      ctx.disadvantage = [];
+    }
+  }
   const t = view(c, targetId);
   const attacker = view(c, attackerId);
   /* Bracing Shot: a steadied ranged weapon attack hits more surely, and harder. */
@@ -800,6 +826,12 @@ function brand(c: Ctx, attackerId: string, targetId: string, smite: CreatureEffe
 function startTurnFrom(c: Ctx, index: number, round: number) {
   const n = c.w.scene.combat?.order.length ?? 0;
   if (!n) return;
+  /* The engine off: turns go round as advice, and nothing happens on its own (no time, no rolls, no effects). */
+  if (!engineOn(c)) {
+    const i = index >= n ? 0 : index;
+    scene(c, { type: 'turn.started', creatureId: c.w.scene.combat!.order[i]!, round: index >= n ? round + 1 : round, turnIndex: i });
+    return;
+  }
   let i = index;
   let r = round;
   for (let guard = 0; guard < 2 * n + 2; guard++) {
@@ -1942,6 +1974,90 @@ function castSpell(c: Ctx, plan: CastPlan) {
  * reach, the mover halts in the square it is leaving and a reaction window
  * opens; the rest of the path continues once every reactor has answered.
  */
+/** Is the rules engine on? (On unless the GM turned it off.) */
+const engineOn = (c: Ctx) => c.w.scene.engine !== false;
+
+/**
+ * A move with the engine off: anywhere on the map, any time, any distance,
+ * through anything. It costs nothing and sets nothing off.
+ */
+function handMove(c: Ctx, who: Creature, path: Cell[]) {
+  control(c, who);
+  if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
+  if (!Array.isArray(path) || !path.length) fail('invalid', 'path is empty');
+  const to = path[path.length - 1]!;
+  if (!isCell(to) || !onMap(c, to)) fail('blocked', 'that point is off the map');
+  if (to.x === who.pos.x && to.y === who.pos.y) fail('invalid', `${who.name} is already there`);
+  scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: [{ x: to.x, y: to.y }], costFt: 0 });
+}
+
+/** A creature's attack, for dice rolled by hand: the actor must control the creature. */
+function handAttack(c: Ctx, creatureId: string, attackId: string): { who: Creature; attack: Attack } {
+  const who = view(c, creatureId);
+  control(c, who);
+  const attack = who.attacks.find((x) => x.id === attackId) ?? fail('unknown_attack', `${who.name} has no attack "${String(attackId).slice(0, 64)}"`);
+  return { who, attack };
+}
+
+/** Dice rolled at a player's press, as the dice roller rolls them: in the log, for everyone. */
+function handRoll(c: Ctx, who: Creature, expr: string, label: string, opts: Parameters<typeof rollDice>[2] = {}) {
+  const r = rollDice(expr, c.rng, opts);
+  scene(c, {
+    type: 'dice.rolled',
+    rollId: `r${c.w.scene.version + 1}`,
+    by: c.actor.userId,
+    creatureId: who.id,
+    label,
+    expr: r.expr,
+    terms: r.terms,
+    total: r.total,
+    secret: false,
+  });
+}
+
+/**
+ * A spell cast with the engine off: the slot (or use) is spent and the
+ * cast is drawn where it was aimed, and that is all. The GM rules on the
+ * rest; no save is asked, no damage rolled, no effect or concentration kept.
+ */
+function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
+  const gmSpell = typeof i.spellId === 'string' && !spell(i.spellId) ? spellEntry(i.spellId) : undefined;
+  if (gmSpell) fail('invalid', `${gmSpell.name} is played with the GM: tick its slot off by hand`);
+  const sp = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
+  const who = view(c, i.casterId);
+  control(c, who);
+  const sc = who.spellcasting;
+  if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
+  const key = actionUseKey(sp.id);
+  if ((sp.recharge || sp.perDay) && (who.usesSpent?.[key] ?? 0) >= (sp.perDay ?? 1))
+    fail('no_slot', sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} as often as it can today`);
+  let slot = 0;
+  if (sp.level > 0) {
+    slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
+    if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
+    if ((sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0) <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
+  }
+  const ids = Array.isArray(i.targets) ? [...new Set(i.targets.filter((x) => typeof x === 'string'))] : [];
+  for (const id of ids) view(c, id);
+  const isPt = (p: unknown): p is Cell => isCell(p) && onMap(c, p);
+  const point = isPt(i.point) ? { x: i.point.x, y: i.point.y } : null;
+  const toward = isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null;
+  /* Whoever is in its area, so it can be drawn over them. */
+  let area: string[] | null = null;
+  if (isArea(sp.target))
+    try {
+      area = spellArea(board(c), sp, who, point ?? undefined, toward ?? undefined).creatures;
+    } catch {
+      area = [];
+    }
+  const fighting = c.w.scene.mode === 'combat' && !!c.w.scene.combat?.turns[who.id];
+  const cost = fighting && sp.castingTime !== 'longer' ? sp.castingTime : 'none';
+  scene(c, { type: 'spell.cast', casterId: who.id, spellId: sp.id, slot, cost, targets: area ? [] : ids, point, toward, area });
+  if (slot > 0) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
+  if (sp.recharge || sp.perDay)
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: (who.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
+}
+
 /** Is pathfinding on for this scene? (On unless the GM turned it off.) */
 const pathfinding = (c: Ctx) => c.w.scene.pathfinding !== false;
 
@@ -2264,6 +2380,18 @@ const HANDLERS: Handlers = {
     if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
     if (i.on === pathfinding(c)) fail('invalid', i.on ? 'pathfinding is already on' : 'pathfinding is already off');
     scene(c, { type: 'scene.pathfinding', on: i.on });
+  },
+
+  'scene.engine'(c, i) {
+    gmOnly(c);
+    if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+    if (i.on === engineOn(c)) fail('invalid', i.on ? 'the engine is already on' : 'the engine is already off');
+    /* A reaction half-played is finished first; saves still waiting are dropped (the dice are the players' now). */
+    if (!i.on) {
+      noPending(c);
+      for (const p of [...c.w.scene.prompts]) scene(c, { type: 'save.closed', promptId: p.id });
+    }
+    scene(c, { type: 'scene.engine', on: i.on });
   },
 
   'scene.height'(c, i) {
@@ -2762,6 +2890,7 @@ const HANDLERS: Handlers = {
 
   move(c, i) {
     const who = view(c, i.creatureId);
+    if (!engineOn(c)) return handMove(c, who, i.path);
     if (c.w.scene.mode === 'combat' && who.inCombat) {
       acting(c, who.id);
       combatMove(c, who.id, i.path, []);
@@ -2779,7 +2908,7 @@ const HANDLERS: Handlers = {
   },
 
   moves(c, i) {
-    if (c.w.scene.mode === 'combat') fail('wrong_mode', 'a group moves together only outside combat');
+    if (c.w.scene.mode === 'combat' && engineOn(c)) fail('wrong_mode', 'a group moves together only outside combat');
     if (!Array.isArray(i.moves) || !i.moves.length || i.moves.length > MAX_GROUP) fail('invalid', `a group is 1 to ${MAX_GROUP} moves`);
     if (new Set(i.moves.map((m) => m?.creatureId)).size !== i.moves.length) fail('invalid', 'each creature moves once');
     let refused: RuleError | null = null;
@@ -2812,6 +2941,12 @@ const HANDLERS: Handlers = {
   stand(c, i) {
     const who = view(c, i.creatureId);
     if (!who.conditions.includes('prone')) fail('invalid', `${who.name} is not prone`);
+    if (!engineOn(c)) {
+      control(c, who);
+      scene(c, { type: 'stood', creatureId: who.id, costFt: 0 });
+      removeCondition(c, who, 'prone');
+      return;
+    }
     acting(c, who.id);
     const cost = Math.floor(effectiveSpeed(who) / 2);
     if (effectiveSpeed(who) === 0 || cost > movementBudget(who)) fail('not_enough_movement', 'standing up takes half your speed');
@@ -2820,6 +2955,16 @@ const HANDLERS: Handlers = {
   },
 
   action(c, i) {
+    if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
+    if (!engineOn(c)) {
+      /* Advice only: it marks the action spent, whoever's turn it is. */
+      inMode(c, 'combat');
+      const who = view(c, i.creatureId);
+      control(c, who);
+      if (!c.w.scene.combat!.turns[who.id]) fail('invalid', `${who.name} is not in the fight`);
+      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action });
+      return;
+    }
     const who = acting(c, i.creatureId);
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
     if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
@@ -2853,6 +2998,14 @@ const HANDLERS: Handlers = {
   },
 
   attack(c, i) {
+    if (!engineOn(c)) fail('engine_off', 'the rules engine is off: roll to hit and damage instead');
+    const mode =
+      i.mode === undefined
+        ? null
+        : ['normal', 'advantage', 'disadvantage'].includes(i.mode)
+          ? i.mode
+          : fail('invalid', 'mode is normal, advantage or disadvantage');
+    if (mode) gmOnly(c);
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
     const a = acting(c, i.attackerId);
     if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
@@ -2863,7 +3016,34 @@ const HANDLERS: Handlers = {
     if (!hasted && a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
     if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
     view(c, i.targetId);
-    resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted ? 'hasted' : null);
+    resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted ? 'hasted' : null, mode);
+  },
+
+  'attack.roll'(c, i) {
+    const { who, attack } = handAttack(c, i.creatureId, i.attackId);
+    const mode = i.mode ?? 'normal';
+    if (!['normal', 'advantage', 'disadvantage'].includes(mode)) fail('invalid', 'mode is normal, advantage or disadvantage');
+    const d20 = mode === 'advantage' ? '2d20kh1' : mode === 'disadvantage' ? '2d20kl1' : '1d20';
+    const toHit = attack.toHit + (who.weaponBonus ?? 0);
+    handRoll(c, who, `${d20}${toHit < 0 ? '-' : '+'}${Math.abs(toHit)}`, `${attack.name}: to hit${mode === 'normal' ? '' : ` (${mode})`}`);
+    /* It spends the attack, as advice: nothing is refused for it. */
+    if (!engineOn(c) && c.w.scene.combat?.turns[who.id]) scene(c, { type: 'attack.made', creatureId: who.id, attackId: attack.id });
+  },
+
+  'damage.roll'(c, i) {
+    const { who, attack } = handAttack(c, i.creatureId, i.attackId);
+    if (i.crit !== undefined && typeof i.crit !== 'boolean') fail('invalid', 'crit is true or false');
+    if (!attack.damage.length) fail('invalid', `${attack.name} does no damage`);
+    const parts = attack.damage.map((d, k) => ({ ...d, bonus: d.bonus + (k === 0 ? (who.weaponBonus ?? 0) : 0) }));
+    const expr = parts.map((d) => `${d.dice}${d.bonus ? `${d.bonus < 0 ? '-' : '+'}${Math.abs(d.bonus)}` : ''}`).join('+');
+    const types = [...new Set(parts.map((d) => d.type))].join(' and ');
+    handRoll(
+      c,
+      who,
+      expr,
+      `${attack.name}: ${types} damage${i.crit ? ' (critical)' : ''}`,
+      i.crit ? { doubleDice: true, extraDice: attack.critExtraDice } : {},
+    );
   },
 
   brace(c, i) {
@@ -2936,6 +3116,11 @@ const HANDLERS: Handlers = {
 
   'turn.end'(c, i) {
     const who = acting(c, i.creatureId);
+    if (!engineOn(c)) {
+      const cb = c.w.scene.combat!;
+      startTurnFrom(c, cb.turnIndex + 1, cb.round);
+      return;
+    }
     /* Effects that last until after this creature's next turn (Haste's lethargy). */
     for (const fx of [...who.effects]) if (fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, who.id, fx.id, 'its turn ended');
     /* End-of-turn saves against effects holding this creature (Hold Person). */
@@ -2947,6 +3132,7 @@ const HANDLERS: Handlers = {
   },
 
   cast(c, i) {
+    if (!engineOn(c)) return castByHand(c, i);
     castSpell(c, planCast(c, i));
   },
 
