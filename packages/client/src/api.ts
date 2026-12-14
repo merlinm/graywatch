@@ -91,6 +91,7 @@ export type Target =
   | { newCharacter: true }
   | { campaignId: number; newScene: true }
   | { campaignId: number; deleteCampaign: true }
+  | { campaignId: number; sceneId: number; deleteScene: true }
   | { campaignId: number; removeMember: true };
 
 /** Opens a new map in a campaign (GM): open floor of this size, with its picture, or a map from the library. */
@@ -101,6 +102,8 @@ export type NewMapIntent =
   | { type: 'scene.open'; name: string; mapFile: unknown; background: string | null }
   /** A map in the library: the GM's own, or one another GM shares. */
   | { type: 'scene.open'; name: string; map: { accountId: number; mapId: number } }
+  /** The GM deletes a map from the campaign (target deleteScene): its characters step off it and stay in the campaign. */
+  | { type: 'scene.delete' }
   /** The campaign's maker deletes it (target deleteCampaign); its characters go back to their owners. */
   | { type: 'campaign.delete' }
   /** The GM removes a player (target removeMember): their characters leave the maps and the campaign, and are kept. */

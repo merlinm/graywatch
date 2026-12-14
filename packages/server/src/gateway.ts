@@ -43,6 +43,7 @@ import {
   endSession,
   nextIntentNo,
   deleteCampaign,
+  deleteScene,
   removeMember,
   renameAccount,
   loadMap,
@@ -611,6 +612,20 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if ((intent as { type?: unknown }).type !== 'campaign.delete') throw new HttpError(400, 'invalid', 'deleting a campaign is campaign.delete');
         const campaignId = posInt(target.campaignId, 'campaignId');
         if (!(await deleteCampaign(pool, actor, campaignId))) throw new HttpError(404, 'not_found', 'no such campaign of yours');
+        return send(res, 200, { ok: true, events: [], replayed: false });
+      }
+      /* The GM deletes a map from the campaign: its characters step off it first; numbered like any intent. */
+      if (target.deleteScene === true) {
+        if ((intent as { type?: unknown }).type !== 'scene.delete') throw new HttpError(400, 'invalid', 'deleting a map is scene.delete');
+        const campaignId = posInt(target.campaignId, 'campaignId');
+        const sceneId = posInt(target.sceneId, 'sceneId');
+        try {
+          if (!(await deleteScene(pool, actor, campaignId, sceneId))) throw new HttpError(404, 'not_found', 'no such map in this campaign');
+        } catch (err) {
+          const code = (err as { code?: string }).code;
+          if (err instanceof HttpError || !code) throw err;
+          throw new HttpError(code === 'forbidden' ? 403 : 400, code, (err as Error).message);
+        }
         return send(res, 200, { ok: true, events: [], replayed: false });
       }
       /* The GM removes a player: their characters leave the maps and the campaign, then they do; numbered like any intent. */

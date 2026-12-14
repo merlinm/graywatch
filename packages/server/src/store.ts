@@ -946,6 +946,36 @@ export async function deleteCampaign(pool: pg.Pool, actor: Actor, campaignId: nu
 }
 
 /*
+ * The GM deletes a map from the campaign, under one intent number: a fight
+ * on it ends, each character on it leaves it (a step each, by the scene's
+ * token.remove, which writes to the character's own stream), then the
+ * scene goes with its events and tokens. False: no such map. A retry finds
+ * it gone. Not one of the campaign's GMs: refused.
+ */
+export async function deleteScene(pool: pg.Pool, actor: Actor, campaignId: number, sceneId: number): Promise<boolean> {
+  return tx(pool, async (c) => {
+    if ((await roleOf(c, campaignId, actor.accountId)) !== 'gm') throw coded('only the GM deletes a map', 'forbidden');
+    const row = (await c.query<{ mode: string }>('SELECT mode FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2 FOR UPDATE', [campaignId, sceneId]))
+      .rows[0];
+    if (!row) return false;
+    let step = 0;
+    const run = async (intent: SceneIntent) => {
+      const r = await sceneInTx(c, { ...actor, campaignId, sceneId, intent, asGm: true }, step++);
+      if (!r.ok) throw coded(r.message, r.code);
+    };
+    if (row.mode === 'combat') await run({ type: 'combat.end' });
+    const tokens = (
+      await c.query<{ token_id: string }>(
+        `SELECT token_id FROM gw.scene_token WHERE campaign_id = $1 AND scene_id = $2 AND kind = 'character' ORDER BY character_id`,
+        [campaignId, sceneId],
+      )
+    ).rows;
+    for (const t of tokens) await run({ type: 'token.remove', tokenId: t.token_id });
+    return (await c.query<{ ok: boolean }>('SELECT gw.scene_delete($1, $2) AS ok', [campaignId, sceneId])).rows[0]!.ok;
+  });
+}
+
+/*
  * The GM removes a player from the campaign, under one intent number: each
  * of the player's characters leaves its map and the campaign, two steps
  * each, then the player goes. Not the GM. A retry finds them gone.

@@ -1046,6 +1046,18 @@ gesture (a whole brush drag, a wall, a room, a fill, a door, a height box, a
 light, the light level, flattening, a revert). The name and sharing are not
 steps and undo leaves them alone; saving keeps the history.
 
+## Deleting a map from a campaign
+
+The GM deletes a campaign's map from the campaign page (Maps, pick the map,
+**Delete map…**, then confirm). The gateway takes it as intent
+`scene.delete` with target `{ campaignId, sceneId, deleteScene: true }`.
+A fight on it ends first, and each character token is taken off with
+`token.remove`, so the characters stay in the campaign with no map. Then
+`gw.scene_delete` (migration 021) removes the scene, its tokens and its
+events, and clears the campaign's current map if it was this one. Players
+who were on it are on no map until the GM shows them another. The library
+map it came from is untouched.
+
 ## Map views
 
 - **Each viewer picks how the map looks** (kept in their browser):

@@ -161,6 +161,21 @@ function MapDetail({
       await reload();
     });
   };
+  /* Deleted for good, with its tokens and log; characters on it step off and stay in the campaign. */
+  const remove = () => {
+    const who = here && view.open ? ' The players are on it now: they will be on no map until you show them another.' : '';
+    if (
+      !confirm(
+        `Delete “${scene.name}” from the campaign for good? Its tokens, fights and log go with it; characters on it step off and stay in the campaign.${who} The map in the library is not touched. This cannot be undone.`,
+      )
+    )
+      return;
+    return run(async () => {
+      const r = await session.submit(me.accountId, { campaignId, sceneId: scene.sceneId, deleteScene: true }, { type: 'scene.delete' });
+      if (!r.ok) throw new Error(r.message);
+      await reload();
+    });
+  };
   const here = scene.sceneId === view.currentSceneId;
   const href = `#/scene/${campaignId}/${scene.sceneId}`;
   return (
@@ -209,6 +224,9 @@ function MapDetail({
             Download picture
           </a>
         )}
+        <button className="link danger" disabled={busy} onClick={() => void remove()}>
+          Delete map…
+        </button>
       </div>
     </div>
   );
