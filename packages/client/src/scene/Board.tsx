@@ -205,8 +205,10 @@ export interface BoardProps {
    * (degrees, clockwise), and whether walls and levels stand up; none: the flat map.
    */
   view3d?: { tilt: number; yaw: number; raised: boolean } | null;
-  /** The viewer turns the board (in the 3D view): to this many degrees from north, clockwise. */
+  /** The viewer turns the board: to this many degrees from north, clockwise (in the flat view, in quarter turns). */
   onTurn?(yaw: number): void;
+  /** The flat map turned (no 3D view): a quarter turn, in degrees from north, clockwise. */
+  turn2d?: number;
   /** The scene's light: lights cast shadows in the 3D view where it is not bright. */
   sceneLight?: LightLevel;
   /** No light drawn at all (the terrain view): no dim or dark shading, no glows, no shadows cast; fog of war stays. */
@@ -1826,18 +1828,21 @@ function Clash({ fx }: { fx: Extract<Fx, { kind: 'clash' }> }) {
 }
 
 /** A number rising from a creature: damage, healing or a miss. */
-function Floater({ fx }: { fx: Extract<Fx, { kind: 'float' }> }) {
+function Floater({ fx, turn }: { fx: Extract<Fx, { kind: 'float' }>; turn?: string }) {
+  /* The rise is a CSS transform on the text, so the turn goes on a group round it. */
   return (
-    <text
-      x={cpx(fx.at.x)}
-      y={cpx(fx.at.y) - 16 - fx.rise}
-      textAnchor="middle"
-      className={`fx-float fx-${fx.tone}`}
-      style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}
-      pointerEvents="none"
-    >
-      {fx.text}
-    </text>
+    <g transform={turn}>
+      <text
+        x={cpx(fx.at.x)}
+        y={cpx(fx.at.y) - 16 - fx.rise}
+        textAnchor="middle"
+        className={`fx-float fx-${fx.tone}`}
+        style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}
+        pointerEvents="none"
+      >
+        {fx.text}
+      </text>
+    </g>
   );
 }
 
@@ -1965,10 +1970,12 @@ export function Board(props: BoardProps) {
    */
   const on3d = !!props.view3d;
   const goalTilt = props.view3d?.tilt ?? 0;
-  const goalYaw = props.view3d?.yaw ?? 0;
-  /* Turned back to north when the 3D view goes off; turned the short way round. */
+  const goalYaw = props.view3d?.yaw ?? props.turn2d ?? 0;
+  /* A quarter turn when flat, an eighth in the 3D view: what the turn buttons and the flat map's Q and E step by. */
+  const turnStep = on3d ? 45 : 90;
+  /* Turned the short way round. */
   const goalOf = (on: boolean, tilt: number, yaw: number, from: number) => {
-    const y = on ? yaw : 0;
+    const y = yaw;
     /* Never tipped past upright, whatever it is asked (the panel allows 55). */
     const t = Math.min(60, Math.max(0, tilt));
     return { tilt: on ? t : 0, rise: on ? Math.min(1, t / 15) : 0, yaw: y + 360 * Math.round((from - y) / 360) };
@@ -2012,7 +2019,8 @@ export function Board(props: BoardProps) {
       const ease = (a: number, b: number, near: number) => (Math.abs(b - a) < near ? b : a + (b - a) * k);
       const next: typeof c = { on: true, tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004), yaw: ease(c.yaw, goal.yaw, 0.05) };
       const done = next.tilt === goal.tilt && next.rise === goal.rise && next.yaw === goal.yaw;
-      Object.assign(next, { on: on3d || !done });
+      /* Back to the flat map once it lies flat: it may still be turning. */
+      Object.assign(next, { on: on3d || next.tilt > 0 || next.rise > 0 });
       live.current.cam = next;
       setCam(next);
       if (anchor && mid) {
@@ -2031,11 +2039,15 @@ export function Board(props: BoardProps) {
   /*
    * Held keys move the camera smoothly: W A S D (or the arrow keys) pan the
    * map, Shift pans faster; in the 3D view Q and E turn it about the middle
-   * of the screen, and letting go keeps it where it stopped.
+   * of the screen, and letting go keeps it where it stopped. On the flat map
+   * a press of Q or E turns it a quarter turn.
    */
   const turnRef = useRef(props.onTurn);
   turnRef.current = props.onTurn;
-  const canTurn = tilted && !!props.onTurn;
+  const goalYawRef = useRef(goalYaw);
+  goalYawRef.current = goalYaw;
+  const canTurn = on3d && !!props.onTurn;
+  const canSnap = !on3d && !!props.onTurn;
   useEffect(() => {
     const held = { q: false, e: false, up: false, down: false, left: false, right: false, fast: false };
     const PAN: Record<string, 'up' | 'down' | 'left' | 'right'> = {
@@ -2091,9 +2103,14 @@ export function Board(props: BoardProps) {
       if (e.key === 'Shift') held.fast = down;
       const k = e.key.toLowerCase();
       const pan = PAN[k];
-      const turn = canTurn && (k === 'q' || k === 'e');
+      const turn = (canTurn || canSnap) && (k === 'q' || k === 'e');
       if ((!pan && !turn) || ((e.ctrlKey || e.metaKey || e.altKey) && down)) return;
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (turn && canSnap) {
+        const g = goalYawRef.current;
+        if (down && !e.repeat) turnRef.current?.(k === 'e' ? Math.floor(g / 90) * 90 + 90 : Math.ceil(g / 90) * 90 - 90);
+        return;
+      }
       if (pan) held[pan] = down;
       else held[k as 'q' | 'e'] = down;
       held.fast = e.shiftKey;
@@ -2118,7 +2135,7 @@ export function Board(props: BoardProps) {
       removeEventListener('keyup', onUp);
       removeEventListener('blur', onBlur);
     };
-  }, [canTurn]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  }, [canTurn, canSnap]); /* eslint-disable-line react-hooks/exhaustive-deps */
   /*
    * Walls and levels standing up, in the 3D view. Never-seen ground stays
    * flat under the fog. They rise and settle with the figures.
@@ -2224,6 +2241,8 @@ export function Board(props: BoardProps) {
    */
   const upright = (x: number, y: number) =>
     cam.tilt || cam.yaw ? `translate(${x} ${y}) rotate(${-cam.yaw}) scale(1 ${1 / Math.cos(rad(cam.tilt))}) translate(${-x} ${-y})` : undefined;
+  /* On the flat map turned: a token (its picture, badges, name and hit points) turned back about its middle, so it reads heads up. */
+  const flatUp = (x: number, y: number) => (!tilted && cam.yaw ? upright(x, y) : undefined);
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
@@ -2492,7 +2511,7 @@ export function Board(props: BoardProps) {
 
   /** The foot under the pointer. */
   const feet = (e: { clientX: number; clientY: number }): Cell => {
-    if (tilted) {
+    if (tilted || cam.yaw) {
       const p = at(e);
       return { x: Math.min(map.width - 1, Math.max(0, Math.floor(p.x))), y: Math.min(map.height - 1, Math.max(0, Math.floor(p.y))) };
     }
@@ -2511,7 +2530,7 @@ export function Board(props: BoardProps) {
   };
   /** The point under the pointer, in feet (not rounded to a cell). */
   const at = (e: { clientX: number; clientY: number }) => {
-    if (tilted) {
+    if (tilted || cam.yaw) {
       const v = viewport.current!.getBoundingClientRect();
       const p = pick({ x: e.clientX - v.left, y: e.clientY - v.top });
       return { x: p.x / PX, y: p.y / PX };
@@ -2814,7 +2833,13 @@ export function Board(props: BoardProps) {
     const exact = props.exactHp(cr);
     const status = statusOf(cr, props.clock ?? 0, cr.inCombat);
     return (
-      <g key={cr.id} data-token={cr.id} opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : 1} style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}>
+      <g
+        key={cr.id}
+        data-token={cr.id}
+        opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : 1}
+        style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}
+        transform={flatUp(cx, cy)}
+      >
         {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
         {group.includes(cr.id) && (
           <circle className="group-ring" cx={cx} cy={cy} r={r + 3.5} fill="none" stroke="#7fd3ff" strokeWidth={2.5} strokeDasharray="5 3" />
@@ -3149,7 +3174,7 @@ export function Board(props: BoardProps) {
       ) : f.kind === 'shimmer' ? (
         <ShimmerFx key={f.id} fx={f} />
       ) : (
-        <Floater key={f.id} fx={f} />
+        <Floater key={f.id} fx={f} turn={flatUp(cpx(f.at.x), cpx(f.at.y))} />
       ),
     );
   const topMarks = () => (
@@ -3199,7 +3224,14 @@ export function Board(props: BoardProps) {
   };
   /** A name above its token, small and whole. */
   const nameOf = (cr: Creature) => (
-    <text key={`name-${cr.id}`} className="token-name" x={c(cr.pos.x)} y={c(cr.pos.y) - radius(cr) - 3} opacity={cr.hidden ? 0.6 : 1}>
+    <text
+      key={`name-${cr.id}`}
+      className="token-name"
+      x={c(cr.pos.x)}
+      y={c(cr.pos.y) - radius(cr) - 3}
+      opacity={cr.hidden ? 0.6 : 1}
+      transform={flatUp(c(cr.pos.x), c(cr.pos.y))}
+    >
       {cr.name}
     </text>
   );
@@ -3209,7 +3241,7 @@ export function Board(props: BoardProps) {
     const x = c(cr.pos.x) - 0.75 * r;
     const y = c(cr.pos.y) + r + 4;
     return (
-      <g key={`hp-${cr.id}`} opacity={cr.hidden ? 0.45 : 1} pointerEvents="none">
+      <g key={`hp-${cr.id}`} opacity={cr.hidden ? 0.45 : 1} pointerEvents="none" transform={flatUp(c(cr.pos.x), c(cr.pos.y))}>
         <rect x={x} y={y} width={1.5 * r} height={5} rx={1.5} fill="#0008" />
         <rect x={x} y={y} width={1.5 * r * frac} height={5} rx={1.5} fill={frac > 0.5 ? '#228b22' : '#e8a923'} />
       </g>
@@ -3445,7 +3477,7 @@ export function Board(props: BoardProps) {
                 const to = { x: cr.pos.x + groupDrag.dx, y: cr.pos.y + groupDrag.dy };
                 const r = radius(cr, to);
                 return (
-                  <g key={`group-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none">
+                  <g key={`group-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none" transform={flatUp(c(to.x), c(to.y))}>
                     <circle cx={c(to.x)} cy={c(to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#7fd3ff" strokeWidth={2} />
                     {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-gghost`} down={false} />}
                   </g>
@@ -3472,10 +3504,15 @@ export function Board(props: BoardProps) {
                 const cr = board.creatures[drag.id]!;
                 const r = radius(cr, drag.to);
                 return (
-                  <g className="drag-ghost" opacity={0.55} pointerEvents="none">
+                  <g className="drag-ghost" opacity={0.55} pointerEvents="none" transform={flatUp(c(drag.to.x), c(drag.to.y))}>
                     <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
                     {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
-                    <text className="token-name" x={c(drag.to.x)} y={c(drag.to.y) - r - 3} transform={upright(c(drag.to.x), c(drag.to.y) - r - 3)}>
+                    <text
+                      className="token-name"
+                      x={c(drag.to.x)}
+                      y={c(drag.to.y) - r - 3}
+                      transform={tilted ? upright(c(drag.to.x), c(drag.to.y) - r - 3) : undefined}
+                    >
                       {cr.name}
                     </text>
                   </g>
@@ -3601,12 +3638,12 @@ export function Board(props: BoardProps) {
         <button aria-label="Fit the map" onClick={fit}>
           Fit
         </button>
-        {tilted && props.onTurn && (
+        {props.onTurn && (
           <>
             <button
               aria-label="Turn the map left"
-              title="Turn the map left (hold Q to turn smoothly)"
-              onClick={() => props.onTurn!(Math.ceil(goalYaw / 45) * 45 - 45)}
+              title={on3d ? 'Turn the map left (hold Q to turn smoothly)' : 'Turn the map left (Q)'}
+              onClick={() => props.onTurn!(Math.ceil(goalYaw / turnStep) * turnStep - turnStep)}
             >
               ⟲
             </button>
@@ -3621,8 +3658,8 @@ export function Board(props: BoardProps) {
             </button>
             <button
               aria-label="Turn the map right"
-              title="Turn the map right (hold E to turn smoothly)"
-              onClick={() => props.onTurn!(Math.floor(goalYaw / 45) * 45 + 45)}
+              title={on3d ? 'Turn the map right (hold E to turn smoothly)' : 'Turn the map right (E)'}
+              onClick={() => props.onTurn!(Math.floor(goalYaw / turnStep) * turnStep + turnStep)}
             >
               ⟳
             </button>

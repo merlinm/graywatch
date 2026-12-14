@@ -91,7 +91,7 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: bo
   { tool: 'ruler', label: 'Ruler', key: 'r', icon: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2' },
   { tool: 'pan', label: 'Drag the map', key: 'h', icon: 'M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3' },
   { tool: 'shape', label: 'Draw shapes', key: 'b', icon: 'M3 3h10v10H3zM13 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z' },
-  { tool: 'height', label: 'Paint heights', key: 'e', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
+  { tool: 'height', label: 'Paint heights', key: 'g', icon: 'M2 20h6v-5h5v-5h5V5h4M2 20h20', gmOnly: true },
 ];
 const LEVELS: { level: Height; label: string; note: string }[] = [
   { level: 'high', label: 'High', note: 'above the middle ground; ranged weapons gain +2 to hit a level down' },
@@ -478,8 +478,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         keys.current.remove?.();
         return;
       }
-      /* In the 3D view, Q and E turn the map (the board does it), so E picks no tool there. */
-      if (on3dRef.current && (e.key === 'q' || e.key === 'e' || e.key === 'Q' || e.key === 'E')) return;
       const t = TOOLS.find((x) => x.key === e.key.toLowerCase() && (!x.gmOnly || gmRef.current));
       if (t && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(t.tool);
     };
@@ -1781,6 +1779,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             follower={follower}
             view3d={mapView.on3d ? { tilt: mapView.tilt, yaw: mapView.yaw, raised: mapView.raised } : null}
             onTurn={(yaw) => changeMapView({ ...mapView, yaw: normYaw(yaw) })}
+            turn2d={normYaw(Math.round(mapView.yaw / 90) * 90)}
             sceneLight={light}
             noLight={viewMode === 'terrain'}
           />
