@@ -49,6 +49,7 @@ import {
   type Fx,
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
+import { buildRaised, groundZ, rampZ, runsPath, type Face, type Raised } from './raised';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -84,6 +85,8 @@ export const TERRAIN_COLORS: Record<string, string> = {
 /** A colour '#rrggbb' as its red, green and blue. */
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#7fb3e0' };
+/** The sides of raised pieces in the 3D view: walls, doors, obstacles; '' the side of higher ground. */
+const SIDE_FILL: Record<string, string> = { '#': '#5a5562', '+': '#7a4f26', o: '#4f7563', '': '#8a7a62' };
 
 /** The GM's height brush: how a painted square previews. The map itself shows heights by their edges. */
 export const HEIGHT_COLORS: Record<Height, string> = {
@@ -197,8 +200,13 @@ export interface BoardProps {
   onEdit?(op: EditOp): void;
   /** Right click: what is under the pointer, and where on screen. */
   onMenu(p: Cell, tokenId: string | null, at: { x: number; y: number }): void;
-  /** The 3D view, and how far the board tilts back in it, in degrees; none: the flat map. */
-  view3d?: { tilt: number } | null;
+  /**
+   * The 3D view: how far the board tilts back and how far it is turned
+   * (degrees, clockwise), and whether walls and levels stand up; none: the flat map.
+   */
+  view3d?: { tilt: number; yaw: number; raised: boolean } | null;
+  /** The viewer turns the board (in the 3D view): to this many degrees from north, clockwise. */
+  onTurn?(yaw: number): void;
   /** The scene's light: lights cast shadows in the 3D view where it is not bright. */
   sceneLight?: LightLevel;
   /** No light drawn at all (the terrain view): no dim or dark shading, no glows, no shadows cast; fog of war stays. */
@@ -215,16 +223,38 @@ export interface BoardProps {
  * up off it on cards that face the viewer.
  */
 const rad = (deg: number) => (deg * Math.PI) / 180;
+/** The camera: the board turned by `yaw` about its middle (clockwise), tilted back by `tilt`, then zoomed and moved; the board is w × h px. */
+interface View {
+  tilt: number;
+  yaw: number;
+  zoom: number;
+  offset: { x: number; y: number };
+  w: number;
+  h: number;
+}
+/** A point of the board (px), turned and tilted about the board's middle, before zoom and offset: across, down the screen, and towards the eye. */
+const turned = (p: { x: number; y: number }, z: number, v: View) => {
+  const t = rad(v.tilt);
+  const a = rad(v.yaw);
+  const u = p.x - v.w / 2;
+  const q = p.y - v.h / 2;
+  const across = u * Math.cos(a) - q * Math.sin(a);
+  const down = u * Math.sin(a) + q * Math.cos(a);
+  return { x: across + v.w / 2, y: down * Math.cos(t) - z * Math.sin(t) + v.h / 2, depth: down * Math.sin(t) + z * Math.cos(t) };
+};
 /** Where a point of the board (px, z px above it) is drawn in the viewport. */
-const onScreen = (p: { x: number; y: number }, z: number, view: { tilt: number; zoom: number; offset: { x: number; y: number } }, h: number) => ({
-  x: view.offset.x + view.zoom * p.x,
-  y: view.offset.y + view.zoom * ((p.y - h / 2) * Math.cos(rad(view.tilt)) - z * Math.sin(rad(view.tilt)) + h / 2),
-});
-/** The point of the board (px, on the floor) under a point of the viewport. */
-const onFloor = (s: { x: number; y: number }, view: { tilt: number; zoom: number; offset: { x: number; y: number } }, h: number) => ({
-  x: (s.x - view.offset.x) / view.zoom,
-  y: ((s.y - view.offset.y) / view.zoom - h / 2) / Math.cos(rad(view.tilt)) + h / 2,
-});
+const onScreen = (p: { x: number; y: number }, z: number, v: View) => {
+  const r = turned(p, z, v);
+  return { x: v.offset.x + v.zoom * r.x, y: v.offset.y + v.zoom * r.y };
+};
+/** The point of the board (px) at height z under a point of the viewport: the camera undone. */
+const onFloor = (s: { x: number; y: number }, z: number, v: View) => {
+  const t = rad(v.tilt);
+  const a = rad(v.yaw);
+  const across = (s.x - v.offset.x) / v.zoom - v.w / 2;
+  const down = ((s.y - v.offset.y) / v.zoom - v.h / 2 + z * Math.sin(t)) / Math.cos(t);
+  return { x: across * Math.cos(a) + down * Math.sin(a) + v.w / 2, y: -across * Math.sin(a) + down * Math.cos(a) + v.h / 2 };
+};
 
 /** The shape under a point (in feet), the topmost (newest) first. */
 export function shapeAt(shapes: MapShape[], p: { x: number; y: number }): MapShape | null {
@@ -1856,6 +1886,12 @@ export function Board(props: BoardProps) {
   const fogCanvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
+  /* The map's picture, and the 3D view's raised tops and ramps, which are painted from the board's own layers. */
+  const picture = useRef<HTMLImageElement>(null);
+  const [pictureLoaded, setPictureLoaded] = useState(0);
+  const topCanvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const rampCanvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const uid = useId().replace(/:/g, '');
 
   /* Fog: one canvas pixel per 1 ft cell, stretched (smoothly, so its edges are soft) over the map. */
   const fog = props.fog ?? null;
@@ -1925,20 +1961,33 @@ export function Board(props: BoardProps) {
    */
   const on3d = !!props.view3d;
   const goalTilt = props.view3d?.tilt ?? 0;
-  const goalOf = (on: boolean, tilt: number) => ({ tilt: on ? tilt : 0, rise: on ? Math.min(1, tilt / 15) : 0 });
-  const [cam, setCam] = useState(() => ({ on: on3d, ...goalOf(on3d, goalTilt) }));
+  const goalYaw = props.view3d?.yaw ?? 0;
+  /* Turned back to north when the 3D view goes off; turned the short way round. */
+  const goalOf = (on: boolean, tilt: number, yaw: number, from: number) => {
+    const y = on ? yaw : 0;
+    return { tilt: on ? tilt : 0, rise: on ? Math.min(1, tilt / 15) : 0, yaw: y + 360 * Math.round((from - y) / 360) };
+  };
+  const [cam, setCam] = useState(() => ({ on: on3d, ...goalOf(on3d, goalTilt, goalYaw, 0) }));
   const live = useRef({ zoom, offset, cam });
   live.current = { zoom, offset, cam };
+  const viewOf = (c: { tilt: number; yaw: number }, zoom_ = live.current.zoom, offset_ = live.current.offset): View => ({
+    tilt: c.tilt,
+    yaw: c.yaw,
+    zoom: zoom_,
+    offset: offset_,
+    w: map.width * PX,
+    h: map.height * PX,
+  });
   useEffect(() => {
-    const goal = goalOf(on3d, goalTilt);
     const start = live.current.cam;
-    if (start.tilt === goal.tilt && start.rise === goal.rise) {
+    const goal = goalOf(on3d, goalTilt, goalYaw, start.yaw);
+    if (start.tilt === goal.tilt && start.rise === goal.rise && start.yaw === goal.yaw) {
       if (start.on !== on3d) setCam((live.current.cam = { ...start, on: on3d }));
       return;
     }
     const v = viewport.current;
     const mid = v ? { x: v.clientWidth / 2, y: v.clientHeight / 2 } : null;
-    const anchor = mid && onFloor(mid, { ...live.current, tilt: start.tilt }, map.height * PX);
+    const anchor = mid && onFloor(mid, 0, viewOf(start));
     let last = performance.now();
     let frame = 0;
     const step = (now: number) => {
@@ -1947,14 +1996,14 @@ export function Board(props: BoardProps) {
       last = now;
       const c = live.current.cam;
       const ease = (a: number, b: number, near: number) => (Math.abs(b - a) < near ? b : a + (b - a) * k);
-      const next: typeof c = { on: true, tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004) };
-      const done = next.tilt === goal.tilt && next.rise === goal.rise;
+      const next: typeof c = { on: true, tilt: ease(c.tilt, goal.tilt, 0.05), rise: ease(c.rise, goal.rise, 0.004), yaw: ease(c.yaw, goal.yaw, 0.05) };
+      const done = next.tilt === goal.tilt && next.rise === goal.rise && next.yaw === goal.yaw;
       Object.assign(next, { on: on3d || !done });
       live.current.cam = next;
       setCam(next);
       if (anchor && mid) {
         const o = live.current.offset;
-        const p = onScreen(anchor, 0, { ...live.current, tilt: next.tilt }, map.height * PX);
+        const p = onScreen(anchor, 0, viewOf(next));
         const moved = { x: o.x + mid.x - p.x, y: o.y + mid.y - p.y };
         live.current.offset = moved;
         setOffset(moved);
@@ -1963,8 +2012,71 @@ export function Board(props: BoardProps) {
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [on3d, goalTilt, map.height]);
+  }, [on3d, goalTilt, goalYaw, map.width, map.height]);
   const tilted = cam.on;
+  /*
+   * Walls and levels standing up, in the 3D view. Never-seen ground stays
+   * flat under the fog. They rise and settle with the figures.
+   */
+  const fogCells = fog && !fog.tint ? fog.cells : null;
+  const raised: Raised | null = useMemo(
+    () =>
+      tilted && props.view3d?.raised !== false
+        ? buildRaised(
+            map,
+            props.heights,
+            PX,
+            (i) => !!fogCells && fogCells[i] === 0,
+            (i) => (fog ? (fog.cells[i] ?? 2) : 2),
+          )
+        : null,
+    [tilted, props.view3d?.raised, map, props.heights, fogCells, fog],
+  );
+  /** How far up the raised pieces have come (they rise with the figures). */
+  const lift = raised ? cam.rise : 0;
+  /** The ground's height (px, as drawn) under a cell. */
+  const zAt = (p: Cell) => groundZ(raised, map.width, p.x + 0.5, p.y + 0.5) * lift;
+  /**
+   * The point of the board (px) under a point of the viewport, in the 3D
+   * view: of every surface the pointer's line meets (the board, each raised
+   * top, each ramp), the one nearest the eye.
+   */
+  const pick = (s: { x: number; y: number }) => {
+    const v = viewOf(cam, zoom, offset);
+    let best = onFloor(s, 0, v);
+    let near = turned(best, 0, v).depth;
+    const cellOf = (p: { x: number; y: number }) => {
+      const x = Math.floor(p.x / PX);
+      const y = Math.floor(p.y / PX);
+      return x < 0 || y < 0 || x >= map.width || y >= map.height ? -1 : y * map.width + x;
+    };
+    const take = (p: { x: number; y: number }, z: number) => {
+      const d = turned(p, z, v).depth;
+      if (d > near) ((best = p), (near = d));
+    };
+    if (raised && lift > 0.02) {
+      for (const t of raised.tops) {
+        const p = onFloor(s, t.z * lift, v);
+        const i = cellOf(p);
+        if (i >= 0 && raised.top[i] === t.z && raised.rampOf[i]! < 0) take(p, t.z * lift);
+      }
+      raised.ramps.forEach((r, k) => {
+        /* Where the line meets the slope: halve the gap between too high and too low. */
+        let lo = Math.min(r.zFrom, r.zTo) * lift;
+        let hi = Math.max(r.zFrom, r.zTo) * lift;
+        let p = onFloor(s, lo, v);
+        for (let n = 0; n < 24; n++) {
+          const z = (lo + hi) / 2;
+          p = onFloor(s, z, v);
+          if (rampZ(r, p.x / PX, p.y / PX) * lift > z) lo = z;
+          else hi = z;
+        }
+        const i = cellOf(p);
+        if (i >= 0 && raised.rampOf[i] === k) take(p, (lo + hi) / 2);
+      });
+    }
+    return best;
+  };
   /*
    * Light in the 3D view. A figure is as bright as the light where it
    * stands (the floor's dim and dark wash cannot reach it standing up); a
@@ -2005,7 +2117,8 @@ export function Board(props: BoardProps) {
    * stretched back up by as much as the tilt squashes it, so it reads as on
    * the flat map.
    */
-  const upright = (x: number, y: number) => (cam.tilt ? `translate(${x} ${y}) scale(1 ${1 / Math.cos(rad(cam.tilt))}) translate(${-x} ${-y})` : undefined);
+  const upright = (x: number, y: number) =>
+    cam.tilt || cam.yaw ? `translate(${x} ${y}) rotate(${-cam.yaw}) scale(1 ${1 / Math.cos(rad(cam.tilt))}) translate(${-x} ${-y})` : undefined;
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
@@ -2140,18 +2253,92 @@ export function Board(props: BoardProps) {
     }
   }, [map, props.heights, props.showHeights]);
 
+  /*
+   * The raised tops and ramps show the board as it is under them: the
+   * picture, the terrain at its opacity, the grid, the fog; each clipped to
+   * its own cells.
+   */
+  const raisedShown = !!raised && lift > 0.002;
+  useEffect(() => {
+    if (!raised || !raisedShown) return;
+    const paint = (cv: HTMLCanvasElement, x0: number, y0: number, clip: string) => {
+      const g = cv.getContext('2d');
+      if (!g) return;
+      const W = cv.width;
+      const H = cv.height;
+      g.clearRect(0, 0, W, H);
+      g.save();
+      g.clip(new Path2D(clip));
+      const img = picture.current;
+      if (props.background && img?.complete && img.naturalWidth) {
+        const sx = img.naturalWidth / (map.width * PX);
+        const sy = img.naturalHeight / (map.height * PX);
+        g.drawImage(img, x0 * sx, y0 * sy, W * sx, H * sy, 0, 0, W, H);
+      } else {
+        g.fillStyle = '#e9e3d4';
+        g.fillRect(0, 0, W, H);
+      }
+      if (canvas.current) {
+        g.globalAlpha = props.terrainOpacity;
+        g.drawImage(canvas.current, x0, y0, W, H, 0, 0, W, H);
+        g.globalAlpha = 1;
+      }
+      if (gridCanvas.current) g.drawImage(gridCanvas.current, x0, y0, W, H, 0, 0, W, H);
+      if (fog && fogCanvas.current) {
+        g.imageSmoothingEnabled = true;
+        g.drawImage(fogCanvas.current, x0 / PX, y0 / PX, W / PX, H / PX, 0, 0, W, H);
+      }
+      g.restore();
+    };
+    raised.tops.forEach((t, k) => {
+      const cv = topCanvases.current[k];
+      if (cv) paint(cv, t.x0 * PX, t.y0 * PX, runsPath(t.runs, PX, t.x0 * PX, t.y0 * PX));
+    });
+    raised.ramps.forEach((r, k) => {
+      const cv = rampCanvases.current[k];
+      if (cv) paint(cv, r.x0 * PX, r.y0 * PX, cv.dataset.runs ?? '');
+    });
+  }, [raised, raisedShown, pictureLoaded, props.background, props.terrainOpacity, fog, props.noLight, map]);
+  /** A side of something raised: walls in their own colour, the sides of higher ground earthen; shaded by the way they face and by the light. */
+  const side = (f: Face, k: number) => {
+    const shade = { s: 1, e: 0.8, w: 0.8, n: 0.6 }[f.side];
+    const seen = fog?.tint ? 1 : f.tone === 1 ? 0.55 : 1;
+    const lit = lighting && fog ? ((fog.tint ? [1, 1, 1, 0.85, 0.7] : [1, 1, 1, 0.72, 0.45])[f.tone] ?? 1) : 1;
+    const [r, g, b] = rgbOf(SIDE_FILL[f.code] ?? SIDE_FILL['']!).map((v) => Math.round(v * shade * seen * lit));
+    const across = f.side === 'n' || f.side === 's';
+    return (
+      <i
+        key={`side-${k}`}
+        className="raised-side"
+        style={{
+          width: f.len * PX,
+          height: f.zHigh - f.zLow,
+          background: `linear-gradient(rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.3)), rgb(${r}, ${g}, ${b})`,
+          transform: `translate3d(${f.x * PX}px, ${f.y * PX}px, ${f.zHigh}px)${across ? '' : ' rotateZ(90deg)'} rotateX(-90deg)`,
+        }}
+      />
+    );
+  };
+
   /* Fit the map to the viewport once; again on "fit". */
   const fit = () => {
     const v = viewport.current;
     if (!v) return;
-    /* Tilted, the board is shorter on screen by the cosine of the tilt, its top edge brought down by half what it lost. */
-    const cos = Math.cos(rad(live.current.cam.tilt));
-    const z = Math.min(2.5, Math.max(0.3, Math.min((v.clientWidth - 40) / (map.width * PX), (v.clientHeight - 80) / (map.height * PX * cos))));
+    /* The board's corners as the camera shows them (at zoom 1, not moved): fit their bounds. Flat, that is the map itself. */
+    const at1 = viewOf(live.current.cam, 1, { x: 0, y: 0 });
+    const corners = [
+      [0, 0],
+      [at1.w, 0],
+      [0, at1.h],
+      [at1.w, at1.h],
+    ].map(([x, y]) => onScreen({ x: x!, y: y! }, 0, at1));
+    const x0 = Math.min(...corners.map((p) => p.x));
+    const x1 = Math.max(...corners.map((p) => p.x));
+    const y0 = Math.min(...corners.map((p) => p.y));
+    const y1 = Math.max(...corners.map((p) => p.y));
+    const z = Math.min(2.5, Math.max(0.3, Math.min((v.clientWidth - 40) / (x1 - x0), (v.clientHeight - 80) / (y1 - y0))));
     setZoom(z);
-    setOffset({
-      x: (v.clientWidth - map.width * PX * z) / 2,
-      y: Math.max(56, (v.clientHeight - map.height * PX * z * cos) / 2) - (z * map.height * PX * (1 - cos)) / 2,
-    });
+    setOffset({ x: v.clientWidth / 2 - (z * (x0 + x1)) / 2, y: Math.max(56, (v.clientHeight - (y1 - y0) * z) / 2) - z * y0 });
   };
   useEffect(() => {
     if (!fitted.current) {
@@ -2196,6 +2383,10 @@ export function Board(props: BoardProps) {
 
   /** The foot under the pointer. */
   const feet = (e: { clientX: number; clientY: number }): Cell => {
+    if (tilted) {
+      const p = at(e);
+      return { x: Math.min(map.width - 1, Math.max(0, Math.floor(p.x))), y: Math.min(map.height - 1, Math.max(0, Math.floor(p.y))) };
+    }
     const r = svg.current!.getBoundingClientRect();
     return {
       x: Math.min(map.width - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * map.width))),
@@ -2211,6 +2402,11 @@ export function Board(props: BoardProps) {
   };
   /** The point under the pointer, in feet (not rounded to a cell). */
   const at = (e: { clientX: number; clientY: number }) => {
+    if (tilted) {
+      const v = viewport.current!.getBoundingClientRect();
+      const p = pick({ x: e.clientX - v.left, y: e.clientY - v.top });
+      return { x: p.x / PX, y: p.y / PX };
+    }
     const r = svg.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * map.width, y: ((e.clientY - r.top) / r.height) * map.height };
   };
@@ -2642,7 +2838,7 @@ export function Board(props: BoardProps) {
           height: tall,
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
           cursor: props.aiming ? 'crosshair' : 'pointer',
-          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${dead ? 0.5 : chosen(cr) ? 2 : 1}px) rotateX(${-cam.tilt * k}deg) translate(${-r}px, ${-r - (tall - r) * k}px)`,
+          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${zAt(cr.pos) + (dead ? 0.5 : chosen(cr) ? 2 : 1)}px) rotateZ(${-cam.yaw * k}deg) rotateX(${-cam.tilt * k}deg) translate(${-r}px, ${-r - (tall - r) * k}px)`,
         }}
       >
         {/* Carrying a light: it glows round the figure. */}
@@ -2699,7 +2895,7 @@ export function Board(props: BoardProps) {
           width: d * 0.9,
           height: d * 0.55,
           opacity: cam.rise * (cr.hidden ? 0.3 : 0.6),
-          transform: `translate3d(${c(cr.pos.x) + off.x - d * 0.45}px, ${c(cr.pos.y) + off.y - d * 0.275}px, 0.3px)`,
+          transform: `translate3d(${c(cr.pos.x) + off.x - d * 0.45}px, ${c(cr.pos.y) + off.y - d * 0.275}px, ${zAt(cr.pos) + 0.3}px)`,
         }}
       />
     );
@@ -2715,9 +2911,97 @@ export function Board(props: BoardProps) {
           width: 2 * g,
           height: 2 * g,
           opacity: Math.max(0.15, cam.rise),
-          transform: `translate3d(${c(o.pos.x)}px, ${c(o.pos.y)}px, 0.6px) rotateX(${-cam.tilt * cam.rise}deg) translate(${-g}px, ${-g - 2 * PX * cam.rise}px)`,
+          transform: `translate3d(${c(o.pos.x)}px, ${c(o.pos.y)}px, ${zAt(o.pos) + 0.6}px) rotateZ(${-cam.yaw * cam.rise}deg) rotateX(${-cam.tilt * cam.rise}deg) translate(${-g}px, ${-g - 2 * PX * cam.rise}px)`,
         }}
       />
+    );
+  };
+  /** The doors on the board: their glyphs, which the GM clicks to open and shut them. */
+  const doorMarks = () =>
+    props.showDoors !== false &&
+    doorsOf(map).map((d) => {
+      if (doorHidden(d)) return null;
+      const open = doorOpen(map, d);
+      const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
+      const click = props.onDoor && !props.aiming && props.tool === 'inspect';
+      return (
+        <g
+          key={`door-${d.key}`}
+          className={click ? 'door-toggle' : undefined}
+          data-door={d.key}
+          transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
+          pointerEvents={click ? 'all' : 'none'}
+          onPointerDown={click ? (e) => e.stopPropagation() : undefined}
+          onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
+        >
+          <title>
+            {open ? 'An open door' : 'A shut door'}
+            {click ? (open ? ': click to shut it' : ': click to open it') : ''}
+          </title>
+          <DoorGlyph open={open} />
+        </g>
+      );
+    });
+  /** The placed lights. */
+  const lightMarks = () =>
+    (props.objects ?? []).map((o) =>
+      objDrag?.id === o.id ? (
+        <g key={o.id}>
+          <g opacity={0.35}>
+            <LightMark light={o} glow={!props.noLight} />
+          </g>
+          <LightMark light={{ ...o, pos: objDrag.to }} glow={!props.noLight} />
+        </g>
+      ) : (
+        <LightMark key={o.id} light={o} glow={!props.noLight} />
+      ),
+    );
+  /*
+   * What is drawn on the ground that must show on raised ground as well:
+   * lights, doors, the path, the area, the ruler, pings. Each raised top
+   * draws them again over itself (clipped to it), as the board under it is hidden.
+   */
+  const topMarks = () => (
+    <>
+      {lightMarks()}
+      {areaRects.map((r) => (
+        <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
+      ))}
+      {showPath && pathFrom && (
+        <polyline
+          points={[pathFrom, ...showPath].map((p) => `${c(p.x)},${c(p.y)}`).join(' ')}
+          fill="none"
+          stroke="#1b4fa8"
+          strokeWidth={3}
+          strokeDasharray="6 4"
+        />
+      )}
+      {doorMarks()}
+      {swords && <Swords x={swords.x} y={swords.y} />}
+      {ruler && <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />}
+      {props.marks
+        .filter((m) => now - m.at < 3000)
+        .map((m) => (
+          <circle key={`${m.at}-${m.accountId}`} cx={c(m.pos.x)} cy={c(m.pos.y)} r={6} fill={m.color} />
+        ))}
+    </>
+  );
+  /** A token's rings and base, lying on the ground where it stands (in the 3D view, at its height). */
+  const flatToken = (cr: Creature) => {
+    const R = radius(cr) + 16;
+    const cx = c(cr.pos.x);
+    const cy = c(cr.pos.y);
+    return (
+      <svg
+        key={`flat-${cr.id}`}
+        className="flat-token"
+        width={2 * R}
+        height={2 * R}
+        viewBox={`${cx - R} ${cy - R} ${2 * R} ${2 * R}`}
+        style={{ transform: `translate3d(${cx - R}px, ${cy - R}px, ${zAt(cr.pos) + 0.2}px)` }}
+      >
+        {token(cr)}
+      </svg>
     );
   };
   /** A name above its token, small and whole. */
@@ -2823,12 +3107,25 @@ export function Board(props: BoardProps) {
           height: h,
           transform:
             `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` +
-            (cam.tilt ? ` translate(${w / 2}px, ${h / 2}px) rotateX(${cam.tilt}deg) translate(${-w / 2}px, ${-h / 2}px)` : ''),
+            (cam.tilt || cam.yaw
+              ? ` translate(${w / 2}px, ${h / 2}px) rotateX(${cam.tilt}deg) rotateZ(${cam.yaw}deg) translate(${-w / 2}px, ${-h / 2}px)`
+              : ''),
         }}
       >
         {/* The board itself, one flat sheet however it is tilted; the figures stand on it. */}
         <div className="floor">
-          {props.background && <img className="map-picture" src={props.background} alt="" draggable={false} width={w} height={h} />}
+          {props.background && (
+            <img
+              ref={picture}
+              className="map-picture"
+              src={props.background}
+              alt=""
+              draggable={false}
+              width={w}
+              height={h}
+              onLoad={() => setPictureLoaded((n) => n + 1)}
+            />
+          )}
           <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
           {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
           <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
@@ -2862,18 +3159,7 @@ export function Board(props: BoardProps) {
                 <feGaussianBlur stdDeviation="2.5" />
               </filter>
             </defs>
-            {(props.objects ?? []).map((o) =>
-              objDrag?.id === o.id ? (
-                <g key={o.id}>
-                  <g opacity={0.35}>
-                    <LightMark light={o} glow={!props.noLight} />
-                  </g>
-                  <LightMark light={{ ...o, pos: objDrag.to }} glow={!props.noLight} />
-                </g>
-              ) : (
-                <LightMark key={o.id} light={o} glow={!props.noLight} />
-              ),
-            )}
+            {lightMarks()}
             {props.shapes.map((sh) => (
               <ShapeMark
                 key={sh.id}
@@ -2974,42 +3260,19 @@ export function Board(props: BoardProps) {
                 <title>No way there within reach</title>
               </circle>
             )}
-            {props.showDoors !== false &&
-              doorsOf(map).map((d) => {
-                if (doorHidden(d)) return null;
-                const open = doorOpen(map, d);
-                const size = Math.min(Math.min(d.w, d.h, 5) * 0.8, 4) * PX;
-                const click = props.onDoor && !props.aiming && props.tool === 'inspect';
-                return (
-                  <g
-                    key={`door-${d.key}`}
-                    className={click ? 'door-toggle' : undefined}
-                    data-door={d.key}
-                    transform={`translate(${(d.x + d.w / 2) * PX - size / 2} ${(d.y + d.h / 2) * PX - size / 2}) scale(${size / 24})`}
-                    pointerEvents={click ? 'all' : 'none'}
-                    onPointerDown={click ? (e) => e.stopPropagation() : undefined}
-                    onClick={click ? () => props.onDoor!(d.key, !open) : undefined}
-                  >
-                    <title>
-                      {open ? 'An open door' : 'A shut door'}
-                      {click ? (open ? ': click to shut it' : ': click to open it') : ''}
-                    </title>
-                    <DoorGlyph open={open} />
-                  </g>
-                );
-              })}
+            {doorMarks()}
             {/*
              * Layers: hit point bars under the tokens, the tokens, their names; then the
              * chosen token with its bar and name, on top of everything.
              */}
             {!tilted && shown.filter((cr) => !chosen(cr) && !isDead(cr)).map(hpBar)}
-            {/* The dead lie under the living. */}
+            {/* The dead lie under the living. In the 3D view each token lies at its own height, with the figures. */}
             {shown
-              .filter((cr) => !chosen(cr))
+              .filter((cr) => !tilted && !chosen(cr))
               .sort((a, b) => Number(isDead(b)) - Number(isDead(a)))
               .map(token)}
             {!tilted && shown.filter((cr) => !chosen(cr)).map(nameOf)}
-            {shown.filter(chosen).map((cr) => (tilted ? token(cr) : [token(cr), hpBar(cr), nameOf(cr)]))}
+            {!tilted && shown.filter(chosen).map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
             {/* A group dragged: a see-through copy of each, where it would go. */}
             {groupDrag &&
               group.map((id) => {
@@ -3142,8 +3405,65 @@ export function Board(props: BoardProps) {
               ))}
           </svg>
         </div>
+        {raised && lift > 0.002 && (
+          <div className="raised" style={{ transform: `scale3d(1, 1, ${lift})` }}>
+            {raised.tops.map((t, k) => (
+              <div
+                key={`top-${t.z}`}
+                className="raised-top"
+                style={{
+                  width: (t.x1 - t.x0 + 1) * PX,
+                  height: (t.y1 - t.y0 + 1) * PX,
+                  transform: `translate3d(${t.x0 * PX}px, ${t.y0 * PX}px, ${t.z}px)`,
+                }}
+              >
+                <canvas ref={(el) => void (topCanvases.current[k] = el)} width={(t.x1 - t.x0 + 1) * PX} height={(t.y1 - t.y0 + 1) * PX} />
+                <svg
+                  width={(t.x1 - t.x0 + 1) * PX}
+                  height={(t.y1 - t.y0 + 1) * PX}
+                  viewBox={`${t.x0 * PX} ${t.y0 * PX} ${(t.x1 - t.x0 + 1) * PX} ${(t.y1 - t.y0 + 1) * PX}`}
+                >
+                  <clipPath id={`${uid}-top-${k}`}>
+                    <path d={runsPath(t.runs, PX)} />
+                  </clipPath>
+                  <g clipPath={`url(#${uid}-top-${k})`}>{topMarks()}</g>
+                </svg>
+              </div>
+            ))}
+            {raised.ramps.map((r, k) => {
+              const W = r.w * PX;
+              const H = r.h * PX;
+              const dz = r.zTo - r.zFrom;
+              const runs: [number, number, number][] = r.cells.map((i) => [i % map.width, Math.floor(i / map.width), 1]);
+              return (
+                <div
+                  key={`ramp-${k}`}
+                  className="raised-ramp"
+                  style={
+                    r.northSouth
+                      ? {
+                          width: W,
+                          height: Math.hypot(H, dz),
+                          transform: `translate3d(${r.x0 * PX}px, ${r.y0 * PX}px, ${r.zFrom}px) rotateX(${(Math.atan2(dz, H) * 180) / Math.PI}deg)`,
+                        }
+                      : {
+                          width: Math.hypot(W, dz),
+                          height: H,
+                          transform: `translate3d(${r.x0 * PX}px, ${r.y0 * PX}px, ${r.zFrom}px) rotateY(${(-Math.atan2(dz, W) * 180) / Math.PI}deg)`,
+                        }
+                  }
+                >
+                  <canvas ref={(el) => void (rampCanvases.current[k] = el)} width={W} height={H} data-runs={runsPath(runs, PX, r.x0 * PX, r.y0 * PX)} />
+                </div>
+              );
+            })}
+            {raised.faces.map(side)}
+          </div>
+        )}
         {tilted && (
           <div className="standees">
+            {shown.filter((cr) => isDead(cr)).map(flatToken)}
+            {shown.filter((cr) => !isDead(cr)).map(flatToken)}
             {shown.map(shadow)}
             {lighting && (props.objects ?? []).filter((o) => o.lit && objDrag?.id !== o.id).map(flame)}
             {shown.map(standee)}
@@ -3160,6 +3480,25 @@ export function Board(props: BoardProps) {
         <button aria-label="Fit the map" onClick={fit}>
           Fit
         </button>
+        {tilted && props.onTurn && (
+          <>
+            <button aria-label="Turn the map left" title="Turn the map left" onClick={() => props.onTurn!(goalYaw - 45)}>
+              ⟲
+            </button>
+            {/* Where north is: click to turn north up again. */}
+            <button className="compass" aria-label="North up" title="North up" onClick={() => props.onTurn!(0)}>
+              <svg viewBox="-12 -12 24 24" aria-hidden="true" style={{ transform: `rotate(${cam.yaw}deg)` }}>
+                <path d="M0 -10 L4 2 L0 0 L-4 2 Z" />
+                <text y={9} textAnchor="middle">
+                  N
+                </text>
+              </svg>
+            </button>
+            <button aria-label="Turn the map right" title="Turn the map right" onClick={() => props.onTurn!(goalYaw + 45)}>
+              ⟳
+            </button>
+          </>
+        )}
       </div>
       {props.follower && pointer && (
         <div className="follower" role="status" style={{ left: pointer.x + 16, top: pointer.y + 18 }}>

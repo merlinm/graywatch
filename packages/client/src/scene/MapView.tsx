@@ -26,7 +26,14 @@ export interface MapViewPrefs {
   on3d: boolean;
   /** How far the board tilts in the 3D view, in degrees. */
   tilt: number;
+  /** How far the board is turned in the 3D view, in degrees clockwise from north up. */
+  yaw: number;
+  /** Walls and the map's levels standing up in the 3D view. */
+  raised: boolean;
 }
+
+/** Degrees from north, 0 to 359. */
+export const normYaw = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? ((Math.round(v) % 360) + 360) % 360 : 0);
 
 export const TILT_MIN = 0;
 export const TILT_MAX = 55;
@@ -44,9 +51,11 @@ export function loadMapView(): MapViewPrefs {
       doors: v?.doors !== false,
       on3d: v?.on3d === true,
       tilt: tiltOf(v?.tilt),
+      yaw: normYaw(v?.yaw),
+      raised: v?.raised !== false,
     };
   } catch {
-    return { mode: null, opacity: 0.25, collapsed: true, doors: true, on3d: false, tilt: 40 };
+    return { mode: null, opacity: 0.25, collapsed: true, doors: true, on3d: false, tilt: 40, yaw: 0, raised: true };
   }
 }
 
@@ -226,6 +235,12 @@ function View3d({ prefs, onPrefs }: { prefs: MapViewPrefs; onPrefs(p: MapViewPre
             onChange={(e) => onPrefs({ ...prefs, tilt: Number(e.currentTarget.value) })}
           />
           <span>{prefs.tilt}°</span>
+        </label>
+      )}
+      {prefs.on3d && (
+        <label className="mapview-doors">
+          <input type="checkbox" checked={prefs.raised} onChange={(e) => onPrefs({ ...prefs, raised: e.currentTarget.checked })} />
+          Walls and levels stand up
         </label>
       )}
     </div>

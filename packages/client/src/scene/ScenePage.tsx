@@ -70,7 +70,7 @@ import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray
 import { Brand, LibraryMenu } from '../nav';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { MonsterEdit } from './MonsterEdit';
-import { effectiveMode, loadMapView, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
+import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { artFor, libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
@@ -1775,7 +1775,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               setMenu({ ...at, p, tokenId });
             }}
             follower={follower}
-            view3d={mapView.on3d ? { tilt: mapView.tilt } : null}
+            view3d={mapView.on3d ? { tilt: mapView.tilt, yaw: mapView.yaw, raised: mapView.raised } : null}
+            onTurn={(yaw) => changeMapView({ ...mapView, yaw: normYaw(yaw) })}
             sceneLight={light}
             noLight={viewMode === 'terrain'}
           />
