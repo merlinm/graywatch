@@ -161,12 +161,12 @@ export function Sheet({
 
   return (
     <div className="sheet">
-      <div className="sheet-head">
+      <div className={`sheet-head${character ? ' pc' : ''}`}>
         <h2>{c.name}</h2>
-        <div className="muted">{subtitle}</div>
+        {!character && <div className="muted">{subtitle}</div>}
         {character && canAct && !gm && (
           <a className="sheet-full" href={`#/character/${character.id}/sheet`} target="_blank" rel="noreferrer" title="The whole sheet, in a new tab">
-            Full sheet ↗
+            Sheet ↗
           </a>
         )}
       </div>
@@ -202,9 +202,11 @@ export function Sheet({
           <span>init</span>
         </div>
       </div>
-      <div className="hpbar">
-        <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
-      </div>
+      {!character && (
+        <div className="hpbar">
+          <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
+        </div>
+      )}
 
       {inCombat && (
         <div className="turn">

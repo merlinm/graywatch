@@ -4373,6 +4373,16 @@ button.token-row .row-sub {
 .sheet-full {
   font-size: 12px;
 }
+/* A character's name and the link to its sheet share one line. */
+.sheet-head.pc {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sheet-head.pc h2 {
+  margin-bottom: 0;
+}
 .cs-page {
   height: 100%;
   display: flex;
