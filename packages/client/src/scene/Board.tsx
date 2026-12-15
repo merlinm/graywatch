@@ -3287,7 +3287,8 @@ export function Board(props: BoardProps) {
       ))}
       {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
       {(props.board.zones ?? []).map((z) => {
-        const at = z.at ?? props.board.creatures[z.casterId]?.pos;
+        /* An aura goes with its caster, where the caster is drawn: a dropped token stands at once where it was dropped, and so does its aura. */
+        const at = z.at ?? (landing?.id === z.casterId ? landing.to : props.board.creatures[z.casterId]?.pos);
         if (!at) return null;
         if (z.kind === 'cloud')
           return (
