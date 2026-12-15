@@ -35,8 +35,16 @@ function autoBuild(
 ): ReturnType<typeof deriveSheet> {
   const b = { ...build(classId, {}, base), ...more };
   const opts = { levels: levels(classId, level) };
+  const shun = new Set<string>();
   for (let round = 0; round < 60; round++) {
     const r = deriveSheet(b, opts);
+    /* A pick whose own grants clash (an invocation's skill already held): drop it and pick again without it. */
+    for (const e of r.errors) {
+      const m = /^(.*)=([^=/]+)\/?[^=]*$/.exec(e.path);
+      if (!e.option || !m || !b.choices[m[1]!]?.includes(m[2]!)) continue;
+      shun.add(`${m[1]}:${m[2]}`);
+      b.choices[m[1]!] = b.choices[m[1]!]!.filter((x) => x !== m[2]);
+    }
     const open = r.pending.filter((p) => p.options.length);
     if (!open.length) return r;
     const used = new Set([
@@ -45,6 +53,8 @@ function autoBuild(
       ...r.sheet.languages,
       ...r.sheet.tools,
     ]);
+    /* Features had, or picked this round: an invocation or metamagic is not taken twice. */
+    const feats = new Set(r.sheet.features.map((f) => f.id));
     for (const p of open) {
       /* Expertise picks among skills already held: only another expertise pick rules one out. */
       const taken =
@@ -61,9 +71,13 @@ function autoBuild(
         continue;
       }
       b.choices[p.id] = p.options
-        .filter((o) => !fresh || !taken.has(o.id))
+        .filter((o) => (!fresh || !taken.has(o.id)) && !(o.feature && feats.has(o.feature)) && !shun.has(`${p.id}:${o.id}`))
         .slice(0, p.count)
         .map((o) => o.id);
+      for (const id of b.choices[p.id]!) {
+        const f = p.options.find((o) => o.id === id)?.feature;
+        if (f) feats.add(f);
+      }
       for (const id of b.choices[p.id]!) used.add(id);
     }
   }
@@ -214,6 +228,20 @@ describe('warlock', () => {
     const pact = autoBuild(C('warlock'), 3).choices.find((c) => c.id.endsWith('/pact'))!;
     expect(pact.options.map((o) => o.id)).toEqual(['chain', 'blade', 'tome']);
     for (const o of pact.options) expect(o.note?.length).toBeGreaterThan(40);
+  });
+
+  it('an invocation already picked at an earlier level is marked and refused when picked again', () => {
+    const five = autoBuild(C('warlock'), 5);
+    const inv = five.choices.filter((c) => c.kind === 'option' && c.options.some((o) => o.feature === 'invocation-beast-speech'));
+    expect(inv.length).toBeGreaterThan(1);
+    const [first, later] = [inv[0]!, inv[inv.length - 1]!];
+    const choices = Object.fromEntries(five.choices.map((c) => [c.id, c.picked]));
+    choices[first.id] = ['beast-speech', ...first.picked.filter((x) => x !== 'beast-speech')].slice(0, first.count);
+    choices[later.id] = ['beast-speech', ...later.picked.filter((x) => x !== 'beast-speech')].slice(0, later.count);
+    const d = deriveSheet({ ...build(C('warlock')), choices }, { levels: levels(C('warlock'), 5) });
+    expect(d.errors).toContainEqual(
+      expect.objectContaining({ path: later.id, option: 'beast-speech', message: expect.stringMatching(/already have Beast Speech/) }),
+    );
   });
 
   it('pact slots come back on a short rest', () => {

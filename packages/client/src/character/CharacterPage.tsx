@@ -1353,7 +1353,10 @@ function ChoiceList({
     const spell =
       (c.kind === 'cantrip' && sheet.cantrips.includes(id)) ||
       (c.kind === 'spell' && castings.some((k) => k.spellbook.includes(id) || k.always.includes(id) || (k.prepares === 'known' && k.prepared.includes(id))));
-    return skill || lang || tool || spell;
+    /* An option granting a feature the character already has (the same invocation picked at an earlier level). */
+    const feature = c.options.find((o) => o.id === id)?.feature;
+    const owned = c.kind === 'option' && !!feature && sheet.features.some((f) => f.id === feature);
+    return skill || lang || tool || spell || owned;
   };
   const set = (c: ChoicePoint, picked: string[]) =>
     change((b) => {
@@ -1444,6 +1447,16 @@ function ChoiceList({
                 onPick={(id) => set(c, [id])}
                 onPreview={(id) => setPreview(id ? { choice: c.id, option: id } : null)}
               />
+            ) : c.kind === 'option' && c.options.some((o) => o.note) ? (
+              <OptionCards
+                label={c.label}
+                options={c.options}
+                picked={picked}
+                count={c.count}
+                have={(id) => have(c, id)}
+                clash={clash}
+                onPick={(ids) => set(c, ids)}
+              />
             ) : (
               <div className={`option-grid ${c.options.length > 12 ? 'dense' : ''}`} role={c.count === 1 ? 'radiogroup' : 'group'} aria-label={c.label}>
                 {c.options.map((o) => {
@@ -1491,6 +1504,71 @@ function ChoiceList({
               </Steady>
             )}
           </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Options that each do something (invocations, pact boons, metamagic,
+ * fighting styles) as cards: the name, what it does, and what it needs.
+ * One already had through another pick shows as had and can't be taken again.
+ */
+function OptionCards({
+  label,
+  options,
+  picked,
+  count,
+  have,
+  clash,
+  onPick,
+}: {
+  label: string;
+  options: ChoicePoint['options'];
+  picked: string[];
+  count: number;
+  have: (id: string) => boolean;
+  clash: (id: string) => { message: string } | undefined;
+  onPick: (ids: string[]) => void;
+}) {
+  return (
+    <div className="feat-cards option-cards" role={count === 1 ? 'radiogroup' : 'group'} aria-label={label}>
+      {options.map((o) => {
+        const on = picked.includes(o.id);
+        const already = have(o.id);
+        const problem = clash(o.id);
+        /* "Thirsting Blade (needs Pact of the Blade) (level 5)": the name, then its conditions as tags. */
+        const tags = [...o.label.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]!);
+        const name = o.label.replace(/\s*\([^)]*\)/g, '');
+        return (
+          <button
+            type="button"
+            key={o.id}
+            role={count === 1 ? 'radio' : 'checkbox'}
+            aria-checked={on}
+            className={`feat-card${on ? ' on' : ''}${problem ? ' clash' : ''}`}
+            title={problem?.message ?? (already ? 'You already have this' : undefined)}
+            disabled={!on && (already || (count > 1 && picked.length >= count))}
+            onClick={() => onPick(count === 1 ? [o.id] : on ? picked.filter((p) => p !== o.id) : [...picked, o.id])}
+          >
+            <span className="fc-medal" aria-hidden>
+              {name.replace(/^(the|pact of the) /i, '')[0]}
+            </span>
+            <span className="fc-body">
+              <b>{name}</b>
+              {o.note && <small>{o.note}</small>}
+              <span className="fc-tags">
+                {tags.map((t) => (
+                  <span key={t} className="fc-need">
+                    {t}
+                  </span>
+                ))}
+                {already && <span className="opt-have">have</span>}
+                {o.source === 'original' && <span className="source-tag">Graywatch original</span>}
+              </span>
+            </span>
+          </button>
         );
       })}
     </div>

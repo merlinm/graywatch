@@ -611,7 +611,7 @@ export interface PendingChoice {
   kind: ChoiceKind | 'race' | 'subrace' | 'class' | 'background' | 'abilities' | 'name';
   count: number;
   /** `note`: a line about the option (a subclass's summary); `source`: where it comes from, when not the SRD. */
-  options: { id: string; label: string; note?: string; source?: string }[];
+  options: { id: string; label: string; note?: string; source?: string; feature?: string }[];
   picked: string[];
   /** This choice picks the subclass. */
   subclass?: boolean;
@@ -965,6 +965,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         label: o.label,
         /* With no summary of its own, an option that grants one feature (a pact boon, an invocation) reads as that feature. */
         ...(o.summary ? { note: o.summary } : o.grants?.features?.length === 1 ? { note: o.grants.features[0]!.summary } : {}),
+        /* The one feature it grants: an option already had through another pick (an invocation) is not taken twice. */
+        ...(o.grants?.features?.length === 1 ? { feature: o.grants.features[0]!.id } : {}),
         ...(o.source ? { source: o.source } : {}),
       }));
     const from = def.from ?? 'any';
@@ -1122,6 +1124,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         case 'option': {
           const opt = def.options!.find((o) => o.id === id)!;
           if (opt.requires) requirements.push({ path, label: opt.label.replace(/ \(needs.*\)$/, ''), requires: opt.requires });
+          /* The same invocation (or other feature) picked again at a later level gives nothing new. */
+          const one = opt.grants?.features?.length === 1 ? opt.grants.features[0]!.id : null;
+          if (one && acc.features.some((f) => f.id === one))
+            errors.push({ path, option: id, message: `you already have ${opt.label.replace(/ \(.*\)$/, '')}: pick another` });
           grant(opt.grants, `${path}=${id}`);
           for (const child of opt.choices ?? []) choose(child, `${path}=${id}/${child.id}`);
           break;

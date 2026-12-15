@@ -7299,6 +7299,16 @@ table.pointbuy .stepper button {
   opacity: 0.75;
 }
 
+/* Option cards (invocations, pact boons, metamagic): one already had, or out of picks, greys out. */
+.option-cards > button.feat-card:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.option-cards > button.feat-card.clash {
+  border-color: var(--crimson);
+  box-shadow: 0 0 0 2px rgba(160, 40, 40, 0.35);
+}
+
 /* Feats and the improvement as cards */
 .feat-cards {
   display: grid;
