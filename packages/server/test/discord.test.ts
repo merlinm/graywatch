@@ -127,6 +127,24 @@ describe('discord', () => {
     expect([pic.status, pic.headers.get('content-type')]).toEqual([200, 'image/webp']);
     expect((await fetch(`http://${base}${at.slice(0, -3)}xyz`)).status).toBe(404);
     expect(JSON.stringify(posted)).not.toContain('Hidden');
+
+    /* Under fog, a creature none of the party sees is "something", as in the players' log (the GM puts the archer out of their sight). */
+    const archer = { type: 'roll', check: { creatureId: 'g3', kind: 'ability', key: 'dex' } };
+    expect((await gm.intent({ type: 'gm.set', targetId: 'g3', set: { pos: { x: 37, y: 2 } } })).ok).toBe(true);
+    expect((await gm.intent({ type: 'fog.set', on: false })).ok).toBe(true);
+    posted.length = 0;
+    expect((await gm.intent(archer)).ok).toBe(true);
+    expect((await gm.intent({ type: 'fog.set', on: true })).ok).toBe(true);
+    expect((await gm.intent(archer)).ok).toBe(true);
+    await until(() => posted.length >= 1 && posted[0]!.m.content.includes('\n'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      posted
+        .map((p) => p.m.content)
+        .join('\n')
+        .split('\n')
+        .map((l) => l.split(',')[0]),
+    ).toEqual(['🎲 Goblin archer', '🎲 something']);
   });
 
   it('keeps chat in the game when it does not go, notes a failing channel, posts the kinds picked, pauses, and lets the GM take it away', async () => {

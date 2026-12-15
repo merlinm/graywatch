@@ -3,14 +3,15 @@
  * channel's webhook address and picks the kinds of log line that go there
  * (LOG_KINDS: chat, rolls by hand, attacks, saves, ...); after each move the
  * server posts those lines, worded as the game's own log words them and seen
- * as a player sees them: secret rolls and hidden creatures never go. Chat and
+ * as a player sees them: secret rolls and hidden creatures never go, and
+ * under fog a creature none of the party sees is "something". Chat and
  * rolls by hand go under the speaker's character, its token as the picture.
  * Nothing waits on Discord: posts go out after the move is answered, in
  * order, waiting when Discord asks the server to slow down.
  */
 
 import { createHmac } from 'node:crypto';
-import { creatureOf, logKind, logLine, type LogContext, type LogKind, type World } from '@graywatch/engine';
+import { boardOf, lightCells, logKind, logLine, partySight, seenBoard, type LogContext, type LogKind, type World } from '@graywatch/engine';
 import type pg from 'pg';
 import type { StoredEvent } from './store';
 import { hiddenIds, sceneView, visibleEvents } from './views';
@@ -130,8 +131,12 @@ export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost,
     if (!v) return [];
     const world: World = { scene: v.scene, characters: v.characters, map: v.map };
     const who = (userId: string) => v.members.find((m) => String(m.accountId) === userId)?.displayName ?? 'someone';
+    /* Under fog, as the players see it: a creature none of the party sees now is "something", as in their log. */
+    const full = v.map ? boardOf(world) : null;
+    const light = v.scene.light ?? 'bright';
+    const seen = full && v.scene.fog?.on ? seenBoard(full, partySight(full, light, [], light !== 'bright' ? lightCells(full) : undefined)) : full;
     const ctx: LogContext = {
-      name: (id) => creatureOf(world, id)?.name ?? v.characters[id]?.sheet?.name ?? 'someone',
+      name: (id) => seen?.creatures[id]?.name ?? (full?.creatures[id] ? 'something' : (v.characters[id]?.sheet?.name ?? 'someone')),
       who,
       exactHp: (id) => v.scene.tokens[id]?.kind !== 'monster',
     };
