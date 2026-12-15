@@ -805,10 +805,16 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                           <button
                             type="button"
                             className="link"
-                            title={on ? 'Put away: no longer worn or at hand' : kind === 'weapon' ? 'Have it at hand: its attacks show' : 'Wear it'}
+                            title={
+                              on
+                                ? 'Put away: no longer worn or at hand'
+                                : kind === 'weapon'
+                                  ? 'Have it at hand: its attacks show. Two hands hold one weapon, or two light ones; a two-handed weapon puts the shield away'
+                                  : 'Wear it'
+                            }
                             onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
                           >
-                            {on ? 'unequip' : 'equip'}
+                            {kind === 'weapon' ? (on ? 'put away' : 'ready') : on ? 'unequip' : 'equip'}
                           </button>
                         )}
                         <button

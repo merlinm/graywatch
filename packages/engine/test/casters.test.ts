@@ -339,7 +339,8 @@ describe("Graywatch's own subclasses", () => {
       ['1d12', 'slashing'],
       ['1d4', 'thunder'],
     ]);
-    expect(atk(storm3, 'Unarmed strike').damage).toHaveLength(1);
+    /* House rule: with a weapon at hand there is no unarmed strike. */
+    expect(atk(storm3, 'Unarmed strike')).toBeUndefined();
     expect(storm3.sheet.resist).toEqual(expect.arrayContaining(['lightning', 'thunder']));
     expect(atk(autoBuild(C('barbarian'), 10, 'stormborn'), 'Greataxe').damage[1]!.dice).toBe('1d8');
     /* A Siegebreaker reaches 10 ft with a greataxe, hits harder with it, and crits on 19 at 10th. */
@@ -366,8 +367,14 @@ describe("Graywatch's own subclasses", () => {
     expect(blade.sheet.weaponProf).toEqual(expect.arrayContaining(['srd51:weapon:longsword', 'srd51:weapon:longbow']));
     /* Dex 15 (+2) and proficiency (+2), for both: the longsword swung with Dexterity, the longbow not counted twice. */
     expect(atk(blade, 'Longsword')).toMatchObject({ monk: true, ability: 'dex', toHit: 4 });
-    expect(atk(blade, 'Longbow')).toMatchObject({ toHit: 4, damage: [{ dice: '1d8', bonus: 2 }] });
-    expect(atk(blade, 'Longbow').monk).toBe(true);
+    /* The longbow takes both hands, so it is readied on its own. */
+    expect(atk(blade, 'Longbow')).toBeUndefined();
+    const archer = autoBuild(C('monk'), 3, 'kengo', undefined, {
+      inventory: [{ id: 'srd51:weapon:longbow', qty: 1 }],
+      equipped: { armor: null, weapons: ['srd51:weapon:longbow'] },
+    });
+    expect(atk(archer, 'Longbow')).toMatchObject({ toHit: 4, damage: [{ dice: '1d8', bonus: 2 }] });
+    expect(atk(archer, 'Longbow').monk).toBe(true);
     /* Without Kengo Weapons a monk is not proficient with a longsword: no proficiency bonus, and the attack says so. */
     const plain = autoBuild(C('monk'), 3, 'serpent', undefined, { inventory: [{ id: 'srd51:weapon:longsword', qty: 1 }] });
     expect(atk(plain, 'Longsword')).toMatchObject({ notProficient: true, toHit: -1 });

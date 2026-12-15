@@ -89,7 +89,9 @@ describe('deriveSheet', () => {
     expect(rogue.attacks.find((a) => a.name === 'Rapier')!.conditional).toEqual([
       expect.objectContaining({ dice: '1d6', oncePerTurn: true, when: 'advantage-or-ally' }),
     ]);
-    expect(rogue.attacks.find((a) => a.name === 'Shortbow')!.conditional).toHaveLength(1);
+    const archer = halfElfRogue();
+    archer.equipped = { weapons: ['srd51:weapon:shortbow'] };
+    expect(deriveSheet(archer).sheet.attacks.find((a) => a.name === 'Shortbow')!.conditional).toHaveLength(1);
     expect(rogue.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'charmed' })]);
     expect(rogue.traits?.noMagicSleep).toBe(true);
     const dwarf = deriveSheet(dwarfFighter()).sheet;
@@ -146,12 +148,8 @@ describe('deriveSheet', () => {
     expect(s.resist).toEqual(['poison']);
     expect(s.languages).toEqual(['common', 'dwarvish', 'elvish', 'giant']);
     expect(s.tools).toEqual(['smiths-tools']);
-    expect(s.attacks.map((a) => `${a.name} +${a.toHit} ${a.damage[0]!.dice}+${a.damage[0]!.bonus}`)).toEqual([
-      'Battleaxe +4 1d8+2',
-      'Handaxe +4 1d6+2',
-      'Handaxe (thrown) +4 1d6+2',
-      'Unarmed strike +4 1+2',
-    ]);
+    /* A shield in one hand, the better weapon in the other; no unarmed strike with a weapon at hand. */
+    expect(s.attacks.map((a) => `${a.name} +${a.toHit} ${a.damage[0]!.dice}+${a.damage[0]!.bonus}`)).toEqual(['Battleaxe +4 1d8+2']);
     expect(s.items.find((i) => i.id === 'srd51:weapon:handaxe')?.qty).toBe(2);
     expect(s.features.map((f) => f.name)).toEqual(expect.arrayContaining(['Dwarven Toughness', 'Second Wind', 'Defense', 'Shelter of the Faithful']));
   });
@@ -194,9 +192,16 @@ describe('deriveSheet', () => {
     expect(r.errors).toEqual([]);
     expect(r.sheet.ac).toEqual({ value: 14, breakdown: '10 + Dex 2 + Con 2 (Unarmored Defense)' });
     expect(r.sheet.maxHp).toBe(14);
-    const names = r.sheet.attacks.map((a) => a.name);
-    expect(names).toEqual(expect.arrayContaining(['Greataxe', 'Spear', 'Spear (two-handed)', 'Spear (thrown)', 'Javelin (thrown)']));
-    expect(r.sheet.attacks.find((a) => a.name === 'Spear (two-handed)')!.damage[0]!.dice).toBe('1d8');
+    /* With none readied, the best melee weapon is at hand. */
+    expect(r.sheet.attacks.map((a) => a.name)).toEqual(['Greataxe']);
+    const spear = deriveSheet({ ...b, equipped: { weapons: ['srd51:weapon:spear'] } }).sheet;
+    expect(spear.attacks.map((a) => a.name)).toEqual(['Spear', 'Spear (two-handed)', 'Spear (thrown)']);
+    expect(spear.attacks.find((a) => a.name === 'Spear (two-handed)')!.damage[0]!.dice).toBe('1d8');
+    /* Two weapons at once only if both are light; the greataxe takes both hands. */
+    expect(deriveSheet({ ...b, equipped: { weapons: ['srd51:weapon:greataxe', 'srd51:weapon:spear'] } }).sheet.attacks.map((a) => a.name)).toEqual([
+      'Greataxe',
+    ]);
+    expect(deriveSheet({ ...b, equipped: { weapons: [] } }).sheet.attacks.map((a) => a.name)).toEqual(['Unarmed strike']);
   });
 
   it('grants draconic ancestry resistance and breath weapon', () => {
@@ -772,7 +777,7 @@ describe('character stream', () => {
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:battleaxe', on: false });
     expect(item('weapon:battleaxe')!.equipped).toBe(false);
     expect(attacks().some((a) => a.startsWith('battleaxe'))).toBe(false);
-    expect(attacks().some((a) => a.startsWith('handaxe'))).toBe(true);
+    expect(attacks()).toEqual(['unarmed']);
     /* A weapon added once some are put away is not at hand until equipped. */
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:longsword' });
     expect(item('weapon:longsword')).toMatchObject({ qty: 1, equipped: false });
@@ -789,6 +794,25 @@ describe('character stream', () => {
     expect(sheet().ac.value).toBe(17);
     c.do({ type: 'character.inventory', op: 'remove', item: 'srd51:armor:chain-mail' });
     expect(item('armor:chain-mail')).toBeUndefined();
+    expect(sheet().ac.value).toBe(11);
+
+    /* Two light weapons fill both hands; a shield puts one away; a two-handed weapon puts away the shield. */
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:dagger' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:dagger', on: true });
+    expect(item('weapon:longsword')!.equipped).toBe(false);
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:handaxe', on: true });
+    expect([item('weapon:dagger')!.equipped, item('weapon:handaxe')!.equipped]).toEqual([true, true]);
+    expect(attacks()).not.toContain('unarmed');
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: true });
+    expect([item('weapon:dagger')!.equipped, item('weapon:handaxe')!.equipped]).toEqual([true, false]);
+    expect(sheet().ac.value).toBe(13);
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:greataxe' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:greataxe', on: true });
+    expect(
+      sheet()
+        .items.filter((x) => x.equipped)
+        .map((x) => x.id),
+    ).toEqual(['srd51:weapon:greataxe']);
     expect(sheet().ac.value).toBe(11);
 
     /* Magic items are carried like gear; the GM plays their magic. */

@@ -3,8 +3,10 @@ import {
   DEFAULT_RULES,
   deriveSheet,
   emptyBuild,
+  fitsHands,
   levelAt,
   maxClassLevel,
+  readyWeapon,
   rollAbilityScores,
   SRD_CONTENT,
   type AbilityRoll,
@@ -1056,11 +1058,25 @@ function inventoryChange(
     case 'equip': {
       if (!held) fail('invalid', `${sheet.name} has no ${name}`);
       if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+      /* What is picked up goes in the hands, and puts away whatever it no longer fits beside: a two-handed weapon, the shield too. */
+      const inHands = () => weaponsAtHand().flatMap((id) => content.weapons.filter((w) => w.id === id));
+      const shieldOn = sheet.items.some((x) => x.kind === 'shield' && x.equipped);
       if (weapon) {
-        const now = weaponsAtHand().filter((w) => w !== itemId);
-        equipped.weapons = i.on ? [...now, itemId] : now;
-      } else if (armor?.category === 'shield') equipped.shield = i.on;
-      else if (armor) {
+        const now = inHands().filter((w) => w.id !== itemId);
+        if (!i.on) equipped.weapons = now.map((w) => w.id);
+        else {
+          const twoHanded = weapon.properties.includes('two-handed');
+          if (twoHanded && shieldOn) equipped.shield = false;
+          equipped.weapons = readyWeapon(now, weapon, shieldOn && !twoHanded).map((w) => w.id);
+        }
+      } else if (armor?.category === 'shield') {
+        equipped.shield = i.on;
+        /* The shield takes a hand: keep the first one-handed weapon held. */
+        if (i.on) {
+          const keep = inHands().find((w) => fitsHands([], w, true));
+          equipped.weapons = keep ? [keep.id] : [];
+        }
+      } else if (armor) {
         if (i.on) equipped.armor = itemId;
         else if (held!.equipped || equipped.armor === itemId) equipped.armor = null;
       } else fail('invalid', `${name} is not worn or wielded`);

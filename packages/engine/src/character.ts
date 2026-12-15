@@ -1348,7 +1348,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     content.weapons.find((w) => w.id === id)?.name ?? content.armor.find((a) => a.id === id)?.name ?? content.items.find((i) => i.id === id)?.name ?? id;
   const inv = new Map<string, number>();
   for (const it of build.inventory ?? acc.items) inv.set(it.id, (inv.get(it.id) ?? 0) + (it.qty ?? 1));
-  const weaponAtHand = (id: string) => !build.equipped?.weapons || build.equipped.weapons.includes(id);
 
   /* Monk weapons: shortswords, simple melee weapons that are neither two-handed nor heavy, and any a feature adds. */
   const extraMonk = new Set(acc.features.flatMap((f) => f.data?.monkWeapons ?? []));
@@ -1372,6 +1371,26 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   }
   const shieldDef = content.armor.find((a) => a.category === 'shield');
   const shield = !!shieldDef && inv.has(shieldDef.id) && acc.armorProf.has('shield') && build.equipped?.shield !== false;
+  /* The weapons at hand, as two hands can hold them: the ones readied, or with none chosen the best melee weapon carried (else the best ranged one). */
+  const carried = [...inv.keys()].flatMap((id) => content.weapons.filter((w) => w.id === id));
+  const readied: WeaponDef[] = [];
+  if (build.equipped?.weapons) {
+    for (const id of build.equipped.weapons) {
+      const w = carried.find((x) => x.id === id);
+      if (w && fitsHands(readied, w, shield)) readied.push(w);
+    }
+  } else {
+    /* Average damage of a die like 1d12: what makes one weapon the better pick. */
+    const avg = (w: WeaponDef) => {
+      const [n, d] = w.damage.split('d').map(Number);
+      return d ? (n! * (d + 1)) / 2 : n!;
+    };
+    const first = [...carried]
+      .filter((w) => fitsHands([], w, shield))
+      .sort((a, b) => (a.kind === 'melee' ? 0 : 1) - (b.kind === 'melee' ? 0 : 1) || avg(b) - avg(a))[0];
+    if (first) readied.push(first);
+  }
+  const weaponAtHand = (id: string) => readied.some((w) => w.id === id);
   let acValue: number;
   const parts: string[] = [];
   if (worn) {
@@ -1455,7 +1474,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
       main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
     attacks.push({ ...main, ...monk, source: w.id });
-    if (w.versatile && !shield) {
+    /* Versatile: in both hands, where nothing else is held. */
+    if (w.versatile && !shield && readied.length === 1) {
       const two = martial(weaponAttack(w, who, { twoHanded: true }));
       attacks.push({ ...two, ...monk, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
     }
@@ -1465,17 +1485,19 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       attacks.push({ ...thrown, source: w.id });
     }
   }
-  attacks.push({
-    id: 'unarmed',
-    name: 'Unarmed strike',
-    kind: 'melee',
-    ability: martialDie && mods.dex > mods.str ? 'dex' : 'str',
-    toHit: (martialDie ? Math.max(mods.str, mods.dex) : mods.str) + prof,
-    reachFt: 5,
-    damage: [{ dice: martialDie ?? '1', bonus: martialDie ? Math.max(mods.str, mods.dex) : mods.str, type: 'bludgeoning' }],
-    monk: true,
-    source: 'basic',
-  });
+  /* House rule: a weapon in hand rules out the unarmed strike, save for a monk's Martial Arts. */
+  if (!readied.length || martialDie)
+    attacks.push({
+      id: 'unarmed',
+      name: 'Unarmed strike',
+      kind: 'melee',
+      ability: martialDie && mods.dex > mods.str ? 'dex' : 'str',
+      toHit: (martialDie ? Math.max(mods.str, mods.dex) : mods.str) + prof,
+      reachFt: 5,
+      damage: [{ dice: martialDie ?? '1', bonus: martialDie ? Math.max(mods.str, mods.dex) : mods.str, type: 'bludgeoning' }],
+      monk: true,
+      source: 'basic',
+    });
 
   /* Natural weapons (claws, bites, antlers): count as unarmed strikes for riders. */
   for (const f of acc.features) {
@@ -1777,4 +1799,29 @@ function labeller(content: Content) {
     for (const x of list) names.set(x.id, x.name);
   for (const a of ABILITIES) names.set(a, ABILITY_NAMES[a]);
   return (id: string) => names.get(id) ?? id;
+}
+
+/**
+ * Whether a weapon fits in the hands beside the ones held. A two-handed
+ * weapon takes both hands, a shield one, any other weapon one; two weapons
+ * at once only if both are light melee weapons, one in each hand.
+ */
+export function fitsHands(held: readonly WeaponDef[], w: WeaponDef, shield: boolean): boolean {
+  if (w.properties.includes('two-handed')) return !shield && held.length === 0;
+  if (held.length === 0) return true;
+  const light = (x: WeaponDef) => x.kind === 'melee' && x.properties.includes('light');
+  return !shield && held.length === 1 && light(held[0]!) && light(w);
+}
+
+/**
+ * The weapons at hand once one more is readied: it joins those held where it
+ * fits, else it takes the place of the ones it does not fit beside (a second
+ * light weapon displaces the older of two).
+ */
+export function readyWeapon(held: readonly WeaponDef[], w: WeaponDef, shield: boolean): WeaponDef[] {
+  const rest = held.filter((x) => x.id !== w.id);
+  if (fitsHands(rest, w, shield)) return [...rest, w];
+  const last = rest.at(-1);
+  if (last && fitsHands([last], w, shield)) return [last, w];
+  return [w];
 }
