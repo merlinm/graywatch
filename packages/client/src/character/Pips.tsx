@@ -1,8 +1,8 @@
 /*
  * A row of marks for a resource with a few uses: spell slots, Second Wind,
  * hit dice. Filled marks are left, hollow ones spent. With onSet, each mark
- * is a button: clicking a filled mark spends down to it, clicking a hollow
- * one gives back up to it. A big pool (Lay on Hands) is a count with − and +
+ * is a button: clicking a filled mark spends one use, clicking a hollow one
+ * gives one back (whichever mark of the row is clicked). A big pool (Lay on Hands) is a count with − and +
  * instead of a mark per point.
  */
 
@@ -51,8 +51,8 @@ export function Pips({
             key={i}
             type="button"
             className={i < left ? 'full' : ''}
-            aria-label={i < left ? `Spend ${label} (${i + 1} of ${max})` : `Give back ${label} (${i + 1} of ${max})`}
-            onClick={() => onSet(max - (i < left ? i : i + 1))}
+            aria-label={i < left ? `Spend 1 ${label} (${left} of ${max} left)` : `Give back 1 ${label} (${left} of ${max} left)`}
+            onClick={() => onSet(i < left ? used + 1 : used - 1)}
           />
         ) : (
           <i key={i} className={i < left ? 'full' : ''} />
