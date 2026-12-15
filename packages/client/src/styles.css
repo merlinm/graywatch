@@ -427,6 +427,37 @@ button.icon[aria-pressed='true'] {
     opacity 0.25s,
     transform 0.25s;
 }
+/* Dash, Dodge, Disengage: small round buttons before the gems. */
+.turn-pips .turn-act {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid #c79a5a;
+  background: linear-gradient(180deg, #6d4524, #3a220f);
+  cursor: pointer;
+}
+.turn-act svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #f1d29a;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.turn-act:hover {
+  filter: brightness(1.25);
+}
+.turn-act.spent {
+  opacity: 0.45;
+}
 /* Movement left this turn: a leather tab with footprints, the feet left, and a bar that empties as the creature moves. */
 .turn-stride {
   position: relative;
@@ -446,6 +477,9 @@ button.icon[aria-pressed='true'] {
   width: 17px;
   height: 17px;
   fill: #f1d29a;
+}
+.turn-stride-ft {
+  white-space: nowrap;
 }
 .turn-stride-ft b {
   font-size: 14px;

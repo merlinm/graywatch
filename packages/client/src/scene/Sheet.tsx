@@ -303,18 +303,10 @@ export function Sheet({
         </div>
       )}
 
-      {canAct && (
+      {canAct && (!engineOff || c.conditions.includes('prone') || zones.length > 0) && (
         <section>
           <h3>Actions</h3>
           <div className="buttons">
-            <button className={on({ kind: 'move' }) ? 'on' : ''} onClick={() => pick({ kind: 'move' })}>
-              Move
-            </button>
-            {(['dash', 'dodge', 'disengage'] as const).map((a) => (
-              <button key={a} onClick={() => submit({ type: 'action', creatureId: c.id, action: a })}>
-                {titleCase(a)}
-              </button>
-            ))}
             {!engineOff && (
               <button
                 className={on({ kind: 'help' }) ? 'on' : ''}

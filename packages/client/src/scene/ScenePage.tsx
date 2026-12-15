@@ -1991,7 +1991,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
             <div className="map-endturn">
-              <TurnPips c={board.creatures[activeId]!} />
+              <TurnPips
+                c={board.creatures[activeId]!}
+                onAct={engineOff ? undefined : (action) => void submit({ type: 'action', creatureId: activeId, action })}
+              />
               <button
                 className="primary"
                 disabled={!!scene.pending || scene.prompts.length > 0}
@@ -2161,8 +2164,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   );
 }
 
+/* The actions with no target, as buttons beside the turn's gems. */
+const TURN_ACTS = [
+  { id: 'dash', name: 'Dash', title: 'Dash: your movement again this turn', path: 'M4 6l6 6-6 6M12 6l6 6-6 6' },
+  {
+    id: 'dodge',
+    name: 'Dodge',
+    title: 'Dodge: attacks on you have disadvantage, and your Dexterity saves advantage, until your next turn',
+    path: 'M5 20c6 0 2-16 8-16 3 0 4 3 6 3M16 4l3 3-3 3',
+  },
+  {
+    id: 'disengage',
+    name: 'Disengage',
+    title: 'Disengage: your movement provokes no opportunity attacks this turn',
+    path: 'M19 12H6M10 7l-5 5 5 5M21 5v14',
+  },
+] as const;
+
 /* What the creature whose turn it is has left: gems that dim and tick off as the action, bonus action and reaction are spent. */
-function TurnPips({ c }: { c: Creature }) {
+function TurnPips({ c, onAct }: { c: Creature; onAct?(action: 'dash' | 'dodge' | 'disengage'): void }) {
   const pips: { key: string; glyph: string; label: string; spent: boolean }[] = [
     { key: 'action', glyph: '⚔', label: 'Action', spent: c.turn.actionUsed },
     { key: 'bonus', glyph: '✦', label: 'Bonus action', spent: c.turn.bonusUsed },
@@ -2187,6 +2207,21 @@ function TurnPips({ c }: { c: Creature }) {
           <span style={{ width: `${whole ? Math.min(100, (100 * left) / whole) : 0}%` }} />
         </span>
       </span>
+      {onAct &&
+        TURN_ACTS.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            className={`turn-act ${c.turn.actionUsed ? 'spent' : ''}`}
+            title={a.title}
+            aria-label={a.name}
+            onClick={() => onAct(a.id)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={a.path} />
+            </svg>
+          </button>
+        ))}
       {pips.map((p) => (
         <span
           key={p.key}
