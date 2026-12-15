@@ -21,6 +21,7 @@ import pg from 'pg';
 import { createGateway } from './gateway';
 import { parseAllow, type GoogleOptions } from './google';
 import { migrate } from './migrate';
+import { refreshSheets } from './refresh';
 import { seedDemo, topUpDemo } from './seed';
 
 const env = process.env;
@@ -52,6 +53,9 @@ for (let attempt = 1; ; attempt++) {
 
 const applied = await migrate(pool);
 if (applied.length) console.log(`applied ${applied.join(', ')}`);
+/* Sheets stored before a change to the rules are derived afresh. */
+const refreshed = await refreshSheets(pool);
+if (refreshed) console.log(`refreshed ${refreshed} character sheet${refreshed === 1 ? '' : 's'}`);
 if (env.GRAYWATCH_SEED === '1') {
   if (await seedDemo(pool)) console.log('seeded the demo table');
   else for (const c of await topUpDemo(pool)) console.log(`demo: ${c}`);

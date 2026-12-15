@@ -758,6 +758,20 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('refreshes a stored sheet to the rules as they now read, and only then', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    expect(c.do({ type: 'character.refresh' })).toMatch(/only a finished character/);
+    c.do({ type: 'character.finalize' });
+    expect(c.do({ type: 'character.refresh' })).toMatch(/up to date/);
+    /* A sheet stored under older rules: every weapon at hand. */
+    c.s = { ...c.s, sheet: { ...c.s.sheet!, attacks: [...c.s.sheet!.attacks, { ...c.s.sheet!.attacks[0]!, id: 'old' }] } };
+    expect(c.do({ type: 'character.refresh' })).toHaveLength(1);
+    expect(c.s.sheet!.attacks.some((a) => a.id === 'old')).toBe(false);
+    expect(c.do({ type: 'character.refresh' }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
+  });
+
   it('changes what is carried after finalizing: add, remove, equip and unequip', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });

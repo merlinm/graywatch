@@ -15,6 +15,7 @@ import {
   type Wield,
   type Content,
 } from './character';
+import { deepEqual } from './equal';
 import type { Rng } from './rng';
 import { abilityMod } from './rules';
 import {
@@ -753,7 +754,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (s.status !== 'active') fail('wrong_status', 'only a finished character is refreshed');
         const r = deriveSheet(s.build, { rolled: s.rolled, levels: s.levels, content: ctx.content ?? SRD_CONTENT });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
-        if (JSON.stringify(r.sheet) === JSON.stringify(s.sheet)) fail('invalid', 'the sheet is up to date');
+        if (deepEqual(JSON.parse(JSON.stringify(r.sheet)), s.sheet)) fail('invalid', 'the sheet is up to date');
         emit({ type: 'character.edited', build: s.build, sheet: r.sheet });
         break;
       }
