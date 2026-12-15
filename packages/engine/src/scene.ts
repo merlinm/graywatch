@@ -375,6 +375,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'feature.shared':
     case 'lore.shared':
       break;
+    case 'feature.used': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      if (turn && e.cost === 'reaction') turn.reactionUsed = true;
+      break;
+    }
     case 'save.closed':
       s.prompts = s.prompts.filter((p) => p.id !== e.promptId);
       break;

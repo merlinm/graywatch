@@ -27,6 +27,7 @@ import {
   playable,
   spellEntry,
   SRD_CONTENT,
+  withClasses,
   toolUse,
   type Ability,
   type BackgroundDef,
@@ -50,6 +51,7 @@ import { SheetPreview } from './SheetPreview';
 import { LevelLedger, subclassFor } from './LevelLedger';
 import { FeatCards } from './FeatModal';
 import { SpellCards } from './SpellCards';
+import { homeKey, listMyClasses, readMyClass, type UploadedClassEntry } from './MyClasses';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -174,8 +176,25 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   };
 
   const race = SRD_CONTENT.races.find((r) => r.id === build.race);
-  const cls = SRD_CONTENT.classes.find((c) => c.id === build.classId);
+  /* The built-in classes and the uploaded ones the character took (its own snapshot of each). */
+  const classes = useMemo(() => withClasses(SRD_CONTENT, build.classes).classes, [build.classes]);
+  const cls = classes.find((c) => c.id === build.classId);
   const [classPreview, setClassPreview] = useState<string | null>(null);
+  /* The owner's uploaded classes, to take one: its snapshot comes when it is picked. */
+  const [myClasses, setMyClasses] = useState<UploadedClassEntry[]>([]);
+  useEffect(() => void listMyClasses().then(setMyClasses, () => undefined), []);
+  const takeClass = async (id: string) => {
+    const key = homeKey(id);
+    if (!key) return change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }));
+    try {
+      const def = (await readMyClass(key)).def;
+      const err = await submit({ type: 'character.useClass', classId: id });
+      if (err && !/already has this version/.test(err)) return setError(err);
+      change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id, classes: [...(b.classes ?? []).filter((c) => c.id !== id), def] }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const [racePreview, setRacePreview] = useState<string | null>(null);
   const [bgPreview, setBgPreview] = useState<string | null>(null);
   const open = (prefixes: string[]) => derived.pending.filter((p) => prefixes.some((x) => p.id.startsWith(x))).length;
@@ -348,7 +367,15 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                 title="Choose your class"
                 side={(() => {
                   /* Hovering a class shows it; otherwise the one picked. */
-                  const shown = SRD_CONTENT.classes.find((c) => c.id === classPreview) ?? cls;
+                  const shown = classes.find((c) => c.id === classPreview) ?? cls;
+                  const upload = !shown && classPreview ? myClasses.find((c) => c.id === classPreview) : undefined;
+                  if (upload)
+                    return (
+                      <p className="muted small">
+                        <b>{upload.name}</b>, your own class: {upload.automated} features play by themselves, {upload.gm} are With GM. Pick it to see it in
+                        full.
+                      </p>
+                    );
                   return shown ? (
                     <>
                       <ClassCallout cls={shown} preview={shown !== cls} />
@@ -361,15 +388,28 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
               >
                 <TileGrid
                   label="Class"
-                  tiles={SRD_CONTENT.classes.map((c) => ({
-                    id: c.id,
-                    label: c.name,
-                    note: classIntro(c.id)?.tagline,
-                    icon: <Emblem classId={c.id} size={48} />,
-                    glow: emblemGlow(c.id),
-                  }))}
+                  tiles={[
+                    ...SRD_CONTENT.classes.map((c) => ({
+                      id: c.id,
+                      label: c.name,
+                      note: classIntro(c.id)?.tagline,
+                      icon: <Emblem classId={c.id} size={48} />,
+                      glow: emblemGlow(c.id),
+                    })),
+                    /* Uploaded classes: the owner's own, and any the character took that its owner no longer has. */
+                    ...[
+                      ...myClasses.map((c) => ({ id: c.id, name: c.name })),
+                      ...(build.classes ?? []).filter((c) => !myClasses.some((m) => m.id === c.id)).map((c) => ({ id: c.id, name: c.name })),
+                    ].map((c) => ({
+                      id: c.id,
+                      label: c.name,
+                      tag: 'Yours',
+                      icon: <Emblem classId={c.id} size={48} />,
+                      glow: emblemGlow(c.id),
+                    })),
+                  ]}
                   value={build.classId}
-                  onPick={(id) => change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }))}
+                  onPick={(id) => void takeClass(id)}
                   onPreview={setClassPreview}
                 />
               </PickStep>
@@ -573,16 +613,17 @@ function RaceCallout({ race, sub, preview }: { race: RaceDef; sub?: SubraceDef |
 function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; me: Me; submit: Submit; reload: () => Promise<void> }) {
   const s = view.state;
   const sheet = s.sheet!;
-  const cls = SRD_CONTENT.classes.find((c) => c.id === s.levels[0]?.classId);
+  const classes = useMemo(() => withClasses(SRD_CONTENT, s.build.classes).classes, [s.build.classes]);
+  const cls = classes.find((c) => c.id === s.levels[0]?.classId);
   const next = s.levels.length + 1;
   /* The class the next level goes to (multiclassing: any), the first class until another is picked. */
   const [takeId, setTakeId] = useState<string | null>(null);
-  const lvCls = SRD_CONTENT.classes.find((c) => c.id === (takeId ?? cls?.id));
+  const lvCls = classes.find((c) => c.id === (takeId ?? cls?.id));
   const at = lvCls ? levelAt([...s.levels, { classId: lvCls.id }], next) : null;
   /* Classes that can still go up (the content may stop short of 20th), and the cap of 20 in all. */
   const levelOf = (id: string) => s.levels.filter((l) => l.classId === id).length;
   const mine = [...new Set(s.levels.map((l) => l.classId))];
-  const canLevel = !!cls && next <= 20 && SRD_CONTENT.classes.some((c) => c.levels[String(levelOf(c.id) + 1)]);
+  const canLevel = !!cls && next <= 20 && classes.some((c) => c.levels[String(levelOf(c.id) + 1)]);
   const [levelling, setLevelling] = useState(false);
   const [levelChoices, setLevelChoices] = useState<Record<string, string[]>>({});
   const [hp, setHp] = useState<'average' | 'roll' | 'entered'>('average');
@@ -626,7 +667,9 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   };
   const multi = (sheet.classes?.length ?? 1) > 1;
   const classLine = multi
-    ? sheet.classes!.map((x) => `${nameOf(x.classId)} ${x.level}${x.subclass ? ` (${x.subclass})` : ''}`).join(' / ')
+    ? sheet
+        .classes!.map((x) => `${classes.find((c) => c.id === x.classId)?.name ?? nameOf(x.classId)} ${x.level}${x.subclass ? ` (${x.subclass})` : ''}`)
+        .join(' / ')
     : `${cls?.name ?? ''}`;
   const edited = JSON.stringify(details) !== JSON.stringify(s.build.details);
 
@@ -679,7 +722,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
         />
         <h1>{sheet.name}</h1>
         <span className="muted">
-          Level {sheet.level} {nameOf(sheet.race)} {multi ? classLine : nameOf(sheet.classId)}
+          Level {sheet.level} {nameOf(sheet.race)} {multi ? classLine : (cls?.name ?? nameOf(sheet.classId))}
         </span>
         <a className="button primary" href={`#/character/${view.characterId}/sheet`}>
           Open character sheet
@@ -690,6 +733,9 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
         <div className="editor-pane">
           <section className="editor-section tab-panel" id="editor-tab" role="tabpanel" aria-labelledby={`crumb-${tab}`}>
             {error && <p className="error">{error}</p>}
+            {tab === 'level' && s.ownerId === String(me.accountId) && (
+              <ClassUpdates have={s.build.classes ?? []} busy={busy} onUpdate={(id) => run({ type: 'character.useClass', classId: id })} />
+            )}
             {tab === 'level' && (
               <>
                 {!cls ? null : !levelling ? (
@@ -761,7 +807,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                     <h4>Which class?</h4>
                     <div className="class-step" role="radiogroup" aria-label="Class for this level">
                       {mine.map((id) => {
-                        const c = SRD_CONTENT.classes.find((x) => x.id === id)!;
+                        const c = classes.find((x) => x.id === id)!;
                         const k = levelOf(id) + 1;
                         const open = !!c.levels[String(k)];
                         const sub = subclassFor(s, editPreview.choices, id);
@@ -789,7 +835,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                     </div>
                     <h5 className="class-step-sub">Start a new class (multiclassing)</h5>
                     <div className="class-tiles" role="radiogroup" aria-label="A new class">
-                      {SRD_CONTENT.classes
+                      {classes
                         .filter((c) => !mine.includes(c.id))
                         .map((c) => {
                           const short = multiclassShortfall(c, sheet.abilities);
@@ -1374,7 +1420,7 @@ function ChoiceList({
       return b;
     });
   const [preview, setPreview] = useState<{ choice: string; option: string } | null>(null);
-  const cls = SRD_CONTENT.classes.find((c) => c.id === build.classId);
+  const cls = withClasses(SRD_CONTENT, build.classes).classes.find((c) => c.id === build.classId);
   let last = '';
   return (
     <div className="choices" onMouseLeave={() => setPreview(null)}>
@@ -1623,4 +1669,38 @@ function Problems({ errors, pending }: { errors: string[]; pending: string[] }) 
       )}
     </div>
   );
+}
+
+/* Uploaded classes the character took whose owner has since uploaded a newer version: move up to it, the sheet following. */
+function ClassUpdates({ have, busy, onUpdate }: { have: ClassDef[]; busy: boolean; onUpdate: (id: string) => void }) {
+  const [newer, setNewer] = useState<{ id: string; name: string; version: number }[]>([]);
+  const sig = JSON.stringify(have);
+  useEffect(() => {
+    let live = true;
+    void Promise.all(
+      have
+        .filter((c) => homeKey(c.id))
+        .map((c) =>
+          readMyClass(homeKey(c.id)!).then(
+            (k) => (JSON.stringify(k.def) === JSON.stringify(c) ? null : { id: c.id, name: k.name, version: k.version }),
+            () => null,
+          ),
+        ),
+    ).then((l) => live && setNewer(l.filter((x) => x !== null)));
+    return () => {
+      live = false;
+    };
+  }, [sig]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  return newer.length ? (
+    <div className="class-updates">
+      {newer.map((n) => (
+        <p key={n.id}>
+          You uploaded a newer version of <b>{n.name}</b> (version {n.version}).{' '}
+          <button className="primary" disabled={busy} onClick={() => onUpdate(n.id)}>
+            Move up to it
+          </button>
+        </p>
+      ))}
+    </div>
+  ) : null;
 }

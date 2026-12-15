@@ -3803,6 +3803,45 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'feature.shared', by: c.actor.userId, creatureId: who.id, featureId: f.id, name: f.name, summary: f.summary });
   },
 
+  'feature.use'(c, i) {
+    const seen = view(c, i.creatureId);
+    const features = c.w.characters[seen.id]?.sheet?.features ?? [];
+    const f = features.find((x) => x.id === i.featureId) ?? fail('invalid', `${seen.name} has no such feature`);
+    const gm = f.gm ?? fail('invalid', `${f.name} is not used from the sheet`);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const cost = inFight ? (gm.cost ?? 'none') : 'none';
+    /* An action or bonus action on its own turn; a reaction, or no cost, any time. */
+    const who = cost === 'action' || cost === 'bonus' ? acting(c, seen.id) : seen;
+    control(c, who);
+    if (cost !== 'none' && (who.hp === 0 || isIncapacitated(who))) fail('incapacitated', `${who.name} cannot act`);
+    if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (cost === 'reaction' && who.turn.reactionUsed) fail('no_action', `${who.name} has already used their reaction`);
+    if (cost === 'reaction' && who.effects.some((fx) => fx.mods.slowed)) fail('no_action', `${who.name} is slowed and cannot take reactions`);
+    /* What it draws on: the resource it names, else its own uses. */
+    const pool = gm.spends ? features.find((x) => x.id === gm.spends) : f.uses ? f : undefined;
+    if (gm.spends && !pool?.uses) fail('invalid', `${f.name} draws on something ${who.name} does not have`);
+    let spent: { amount: number; of: string } | undefined;
+    if (pool?.uses) {
+      const amount = Math.max(1, gm.amount ?? 1);
+      const used = who.usesSpent?.[pool.id] ?? 0;
+      const left = pool.uses.max - used;
+      if (left < amount) fail('invalid', `${who.name} has ${left > 0 ? `only ${left}` : 'no'} ${pool.name} left`);
+      live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: pool.id, used: used + amount, reason: f.name });
+      spent = { amount, of: pool.name };
+    }
+    scene(c, {
+      type: 'feature.used',
+      by: c.actor.userId,
+      creatureId: who.id,
+      featureId: f.id,
+      name: f.name,
+      summary: f.summary,
+      cost,
+      ...(spent ? { spent } : {}),
+    });
+  },
+
   'action.undo'(c) {
     gmOnly(c);
     const entry = c.w.scene.undo.at(-1) ?? fail('invalid', 'nothing to undo this turn');

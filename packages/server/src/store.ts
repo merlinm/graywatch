@@ -10,6 +10,7 @@
  * version by '<account_id>.<map_id>.<version>', an account by its id.
  */
 
+import { ownClassDef } from './classes';
 import { packScene, unpackScene } from './packScene';
 import {
   applyCharacter,
@@ -873,10 +874,13 @@ async function characterInTx(c: pg.PoolClient, input: CharacterInput, step = 0):
     const rules = await campaignRules(c, campaignId);
     if (rules) campaign = { id: String(campaignId), rules, actorRole: await roleOf(c, campaignId, input.accountId) };
   }
+  /* An uploaded class, likewise: the actor's own, as it stands now. */
+  const homeClass = input.intent?.type === 'character.useClass' ? await ownClassDef(c, input.accountId, input.intent.classId) : undefined;
   const result = decideCharacter(state, input.intent, {
     actor: { userId: String(input.accountId) },
     rng: input.rng ?? cryptoRng,
     ...(campaign ? { campaign } : {}),
+    ...(homeClass !== undefined ? { homeClass } : {}),
   });
   if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
 

@@ -20,6 +20,7 @@ import {
   type RaceDef,
 } from '@graywatch/engine';
 import { ClassCallout } from './character/ClassGuide';
+import { MyClasses } from './character/MyClasses';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './character/Emblem';
 import { Traits } from './character/EditorParts';
 
@@ -82,6 +83,7 @@ export function ClassLibraryPage({ classSlug }: { classSlug?: string | undefined
           );
         })}
       </div>
+      <MyClasses />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
 import { ClassLibraryPage, FeatLibraryPage, RaceLibraryPage } from './LorePages';
+import { MyClassPage } from './character/MyClasses';
 import { ItemLibraryPage } from './ItemLibraryPage';
 import { MonsterLibraryPage } from './MonsterLibraryPage';
 import { useCallback, useEffect, useState } from 'react';
@@ -59,7 +60,7 @@ export function App() {
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
   const tokens = /^#\/campaign\/(\d+)\/tokens$/.exec(hash);
-  const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
+  const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?(?:\/([a-z0-9-]+))?$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
   const help = /^#\/help(?:\/([a-z-]+)(?:\/([a-z-]+))?)?$/.exec(hash);
   const signOut = async () => {
@@ -87,7 +88,9 @@ export function App() {
         ) : tokens ? (
           <TokenLibraryPage key={hash} campaignId={Number(tokens[1])} />
         ) : lore ? (
-          lore[1] === 'classes' ? (
+          lore[1] === 'classes' && lore[2] === 'yours' && lore[3] ? (
+            <MyClassPage key={hash} classKey={lore[3]} />
+          ) : lore[1] === 'classes' ? (
             <ClassLibraryPage key={hash} classSlug={lore[2]} />
           ) : (
             <RaceLibraryPage key={hash} raceSlug={lore[2]} />

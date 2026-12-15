@@ -8,7 +8,9 @@ import {
   readyWeapon,
   rollAbilityScores,
   SRD_CONTENT,
+  withClasses,
   type AbilityRoll,
+  type ClassDef,
   type CampaignRules,
   type CharacterBuild,
   type CharacterSheet,
@@ -174,7 +176,13 @@ export type CharacterIntent =
   /** The character's picture (`p<n>` or `builtin/<file>`), or null for none; by the owner or the campaign's GM. */
   | { type: 'character.portrait'; art: string | null }
   /** Fill a character just created from a backup file (see backupOf): its owner only, before anything else happens to it. */
-  | { type: 'character.restore'; character: CharacterBackup };
+  | { type: 'character.restore'; character: CharacterBackup }
+  /**
+   * Take a snapshot of one of the owner's own uploaded classes (its id is
+   * home:<owner>:<key>) into the character, to build it in or level into it;
+   * again later to move up to the class's newer version, the sheet following.
+   */
+  | { type: 'character.useClass'; classId: string };
 
 /**
  * A character as a backup file holds it: everything but its campaign, its
@@ -224,6 +232,8 @@ export type CharacterEvent =
   | { type: 'portrait.set'; art: string | null }
   | { type: 'notes.set'; notes: string }
   | { type: 'character.restored'; character: CharacterBackup }
+  /** An uploaded class, as it stands now, kept with the character (in place of an older snapshot of it). */
+  | { type: 'class.snapshot'; def: ClassDef }
   /** What the rest gave back, as the values afterwards. */
   | {
       type: 'character.rested';
@@ -253,6 +263,12 @@ export interface CharacterDecideContext {
   rng: Rng;
   campaign?: CampaignContext;
   content?: Content;
+  /**
+   * character.useClass: the actor's uploaded class of that id, as it stands
+   * now, looked up by the server (never sent by the client); null if the
+   * actor has none of that id.
+   */
+  homeClass?: ClassDef | null;
 }
 
 export type CharacterDecideResult =
@@ -303,7 +319,10 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.rolled = structuredClone(e.roll);
       break;
     case 'draft.saved':
-      n.build = structuredClone(e.build);
+      n.build = keepClasses(e.build, n.build);
+      break;
+    case 'class.snapshot':
+      n.build = { ...n.build, classes: [...(n.build.classes ?? []).filter((c) => c.id !== e.def.id), structuredClone(e.def)] };
       break;
     case 'character.finalized':
       n.status = 'active';
@@ -338,7 +357,7 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       }
       break;
     case 'character.edited':
-      n.build = structuredClone(e.build);
+      n.build = keepClasses(e.build, n.build);
       n.sheet = structuredClone(e.sheet);
       break;
     case 'character.levelledDown': {
@@ -453,11 +472,36 @@ export function backupOf(s: CharacterState): CharacterBackup {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Checks a backup's character is whole enough to play: anything else in it is the owner's to edit. */
-function checkBackup(b: unknown): CharacterBackup {
+/* A build from a draft or edit event, which never carries the uploaded classes: those stay as they were. */
+function keepClasses(b: CharacterBuild, was: CharacterBuild): CharacterBuild {
+  const { classes: _sent, ...rest } = structuredClone(b);
+  return was.classes ? { ...rest, classes: was.classes } : rest;
+}
+
+/** Most uploaded classes one character keeps. */
+const MAX_CHARACTER_CLASSES = 6;
+
+/* The uploaded classes a backup carries: only the restorer's own (owner only). */
+function backupClasses(v: unknown, actor: string): ClassDef[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length > MAX_CHARACTER_CLASSES) return fail('invalid', 'the uploaded classes are not readable');
+  return (v as unknown[]).map((x) => {
+    const d = (isObj(x) ? x : {}) as Record<string, unknown>;
+    if (!isObj(x) || typeof d.id !== 'string' || typeof d.name !== 'string' || !Number.isInteger(d.hitDie) || !isObj(d.levels))
+      fail('invalid', 'an uploaded class is not readable');
+    if (!(d.id as string).startsWith(`home:${actor}:`))
+      fail('forbidden', `${String(d.name).slice(0, 80)} was uploaded by another account: only its owner plays it`);
+    return d as unknown as ClassDef;
+  });
+}
+
+function checkBackup(b: unknown, actor: string): CharacterBackup {
   if (!isObj(b)) fail('invalid', 'the backup has no character');
   const x = b as Record<string, unknown>;
   if (x.status !== 'draft' && x.status !== 'active' && x.status !== 'retired') fail('invalid', 'the backup has no character status');
   const build = sanitizeBuild(x.build);
+  const classes = backupClasses(isObj(x.build) ? x.build.classes : undefined, actor);
+  if (classes) build.classes = classes;
   if (x.rolled !== null && x.rolled !== undefined && !isObj(x.rolled)) fail('invalid', 'the rolled ability scores are not readable');
   if (!Array.isArray(x.levels) || !x.levels.every((l) => isObj(l) && typeof l.classId === 'string' && Number.isInteger(l.hp)))
     fail('invalid', 'the levels are not readable');
@@ -575,6 +619,11 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
   let s = state;
   const events: CharacterEvent[] = [];
   const emit = (e: CharacterEvent) => {
+    /* The uploaded classes stay out of draft and edit events: only class.snapshot carries one. */
+    if ((e.type === 'draft.saved' || e.type === 'character.edited') && e.build.classes) {
+      const { classes: _kept, ...build } = e.build;
+      e = { ...e, build };
+    }
     events.push(e);
     s = applyCharacter(s, e);
   };
@@ -613,6 +662,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         owner();
         draft();
         const build = sanitizeBuild(intent.build);
+        if (s.build.classes) build.classes = s.build.classes;
         const r = deriveSheet(build, { rolled: s.rolled, ...(ctx.content ? { content: ctx.content } : {}) });
         emit({ type: 'draft.saved', build, pending: r.pending.length, errors: r.errors.length });
         break;
@@ -691,7 +741,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.levelUp': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
-        const content = ctx.content ?? SRD_CONTENT;
+        const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
         const cls = content.classes.find((c) => c.id === (intent.classId ?? s.levels[0]?.classId));
         if (!cls) fail('invalid', 'unknown class');
         const n = s.levels.length + 1;
@@ -764,7 +814,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.inventory': {
         hand();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
-        const content = ctx.content ?? SRD_CONTENT;
+        const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
         /* Derived afresh: a sheet saved before items said what they were cannot tell weapons at hand. */
         const now = deriveSheet(s.build, { rolled: s.rolled, levels: s.levels, content }).sheet;
         const build = inventoryChange(s.build, now, intent, content);
@@ -781,7 +831,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (!all.length) fail('invalid', 'this character does not prepare spells');
         const always = new Set(all.flatMap((x) => x.always));
         const prepared = sanitizeBuild({ prepared: Array.isArray(intent.spells) ? intent.spells : [] }).prepared!.filter((id) => !always.has(id));
-        const content = ctx.content ?? SRD_CONTENT;
+        const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
         const bad = prepared.find((id) => !all.some((x) => x.preparable.includes(id)));
         if (bad) {
           const name = content.spells.find((sp) => sp.id === bad)?.name ?? bad;
@@ -808,7 +858,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
         if (!(s.sheet?.castings ?? (s.sheet?.casting ? [s.sheet.casting] : [])).some((x) => x.prepares === 'known'))
           fail('invalid', 'only a class that knows its spells changes them');
-        const content = ctx.content ?? SRD_CONTENT;
+        const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
         const opts = { rolled: s.rolled, levels: s.levels, content };
         const given = intent.choices;
         if (!given || typeof given !== 'object' || Array.isArray(given)) fail('invalid', 'choices maps each spell choice to its picks');
@@ -836,7 +886,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.rechoose': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
-        const content = ctx.content ?? SRD_CONTENT;
+        const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
         const opts = { rolled: s.rolled, levels: s.levels, content };
         const path = String(intent.path);
         /* Only a level's improvement or feat: the rest of a character is settled when the level is taken. */
@@ -859,10 +909,31 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         emit({ type: 'character.edited', build, sheet: r.sheet });
         break;
       }
+      case 'character.useClass': {
+        owner();
+        if (s.status !== 'draft' && s.status !== 'active') fail('wrong_status', 'a retired character keeps its classes');
+        const id = typeof intent.classId === 'string' ? intent.classId : '';
+        if (!id.startsWith(`home:${ctx.actor.userId}:`)) fail('forbidden', 'only a class you uploaded yourself can be used');
+        const def = ctx.homeClass;
+        if (!def || def.id !== id) fail('invalid', 'you have no uploaded class of that name now');
+        const had = s.build.classes?.find((c) => c.id === id);
+        if (had && deepEqual(had, def)) fail('invalid', 'the character already has this version of the class');
+        if (!had && (s.build.classes?.length ?? 0) >= MAX_CHARACTER_CLASSES)
+          fail('invalid', `a character keeps at most ${MAX_CHARACTER_CLASSES} uploaded classes`);
+        emit({ type: 'class.snapshot', def: def! });
+        /* A finished character in the class: its sheet follows the new version, or the update waits. */
+        if (s.status === 'active' && s.levels.some((l) => l.classId === id)) {
+          const r = deriveSheet(s.build, { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) });
+          if (r.errors.length) fail('invalid', `the new version does not fit this character: ${r.errors[0]!.message}`);
+          if (r.pending.length) fail('invalid', `the new version asks for choices this character has not made: ${r.pending.map((p) => p.label).join(', ')}`);
+          emit({ type: 'character.edited', build: s.build, sheet: r.sheet });
+        }
+        break;
+      }
       case 'character.restore':
         owner();
         if (s.version !== 1) fail('wrong_status', 'a backup is restored into a character just created for it');
-        emit({ type: 'character.restored', character: checkBackup(intent.character) });
+        emit({ type: 'character.restored', character: checkBackup(intent.character, ctx.actor.userId) });
         break;
       case 'character.portrait': {
         if (s.status === 'new') fail('wrong_status', 'character does not exist');

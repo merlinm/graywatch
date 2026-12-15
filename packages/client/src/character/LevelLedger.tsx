@@ -4,7 +4,17 @@
  * Shown on the editor's Levels tab whenever no level is being taken.
  */
 
-import { levelAt, progression, spellEntry, SRD_CONTENT, type CharacterState, type ChoicePoint, type ClassDef, type ProgressionRow } from '@graywatch/engine';
+import {
+  levelAt,
+  progression,
+  spellEntry,
+  SRD_CONTENT,
+  withClasses,
+  type CharacterState,
+  type ChoicePoint,
+  type ClassDef,
+  type ProgressionRow,
+} from '@graywatch/engine';
 import { picksAt, raises } from './FeatModal';
 
 /* Equipment and skill picks are setup, not milestones: the timeline names the rest. */
@@ -85,7 +95,7 @@ export function LevelLedger({
   /** The next level, when it can be taken. */
   next: number | null;
 }) {
-  const classOf = (id: string) => SRD_CONTENT.classes.find((c) => c.id === id);
+  const classOf = (id: string) => withClasses(SRD_CONTENT, state.build.classes).classes.find((c) => c.id === id);
   const classIds = [...new Set(state.levels.map((l) => l.classId))];
   const multi = classIds.length > 1;
   /* Each class's table, and its subclass's, once. */

@@ -1,7 +1,21 @@
 /* Classes uploaded to an account (docs/class-format.md): read, checked, reported, and played by the character rules. */
 
 import { describe, expect, it } from 'vitest';
-import { compileClassFile, deriveSheet, SRD_CONTENT, withClasses, type CharacterBuild, type ClassDef } from '../src';
+import {
+  compileClassFile,
+  decideCharacter,
+  deriveSheet,
+  emptyCharacter,
+  SRD_CONTENT,
+  withClasses,
+  type CharacterBuild,
+  type CharacterEvent,
+  type CharacterIntent,
+  type CharacterState,
+  type ClassDef,
+} from '../src';
+import { scriptedRng } from '../src/rng';
+import { ev, player, Table } from './helpers';
 
 const LANTERN = {
   format: 'graywatch-class',
@@ -165,5 +179,81 @@ describe('an uploaded class', () => {
     expect(r.ok).toBe(true);
     expect(r.report.warnings).toEqual([{ path: 'levels.6[0].builtin', message: 'Graywatch has no built-in "teleport": it is With GM' }]);
     expect(r.report.gm.map((g) => g.name)).toContain('Q');
+  });
+
+  it("is kept with the character as a snapshot, the owner's own only, and updated when the owner asks", () => {
+    const { def } = compiled();
+    let s: CharacterState = emptyCharacter('ch-1');
+    const log: CharacterEvent[] = [];
+    const go = (intent: CharacterIntent, homeClass?: ClassDef | null, actor = '7') => {
+      const r = decideCharacter(s, intent, { actor: { userId: actor }, rng: scriptedRng([]), ...(homeClass !== undefined ? { homeClass } : {}) });
+      if (!r.ok) return r.error;
+      s = r.state;
+      log.push(...r.events);
+      return null;
+    };
+    go({ type: 'character.create', name: 'Ash' });
+    expect(go({ type: 'character.useClass', classId: 'home:8:lanternbearer' }, { ...def, id: 'home:8:lanternbearer' })?.code).toBe('forbidden');
+    expect(go({ type: 'character.useClass', classId: def.id }, null)?.code).toBe('invalid');
+    expect(go({ type: 'character.useClass', classId: def.id }, def)).toBeNull();
+    expect(go({ type: 'character.useClass', classId: def.id }, def)?.message).toMatch(/already has this version/);
+    /* The draft save neither carries the class nor loses it, whatever the client sends. */
+    const b = build(def);
+    for (const c of deriveSheet({ ...b, classes: [def] }).choices)
+      if (c.picked.length < c.count) {
+        const had = new Set(Object.values(b.choices).flat());
+        b.choices[c.id] = c.options
+          .map((o) => (typeof o === 'string' ? o : o.id))
+          .filter((o) => !had.has(o) && o !== 'common' && o !== 'religion' && o !== 'insight')
+          .slice(0, c.count);
+      }
+    expect(go({ type: 'character.saveDraft', build: { ...b, classes: [] } })).toBeNull();
+    expect(deriveSheet({ ...b, classes: [def] }).errors).toEqual([]);
+    expect(log.at(-1)).toMatchObject({ type: 'draft.saved', errors: 0 });
+    expect('classes' in (log.at(-1) as { build: CharacterBuild }).build).toBe(false);
+    expect(s.build.classes?.map((c) => c.id)).toEqual([def.id]);
+    expect(go({ type: 'character.finalize' })).toBeNull();
+    expect(s.sheet!.maxHp).toBe(12);
+
+    /* A newer version: the sheet follows. */
+    const v2: ClassDef = { ...def, hitDie: 12 };
+    expect(go({ type: 'character.useClass', classId: def.id }, v2)).toBeNull();
+    expect(log.slice(-2).map((e) => e.type)).toEqual(['class.snapshot', 'character.edited']);
+    expect(s.sheet!.maxHp).toBe(14);
+    expect(s.build.classes).toEqual([v2]);
+
+    /* A backup carries it back, for its owner only. */
+    const backup = { status: s.status, build: s.build, rolled: s.rolled, sheet: s.sheet, levels: s.levels, live: s.live, reactionOrders: s.reactionOrders };
+    s = emptyCharacter('ch-2');
+    go({ type: 'character.create', name: 'Copy' }, undefined, '9');
+    expect(go({ type: 'character.restore', character: backup }, undefined, '9')?.code).toBe('forbidden');
+    s = emptyCharacter('ch-3');
+    go({ type: 'character.create', name: 'Copy' });
+    expect(go({ type: 'character.restore', character: backup })).toBeNull();
+    expect(s.build.classes?.[0]?.hitDie).toBe(12);
+  });
+
+  it('uses a With GM feature at the table: its cost in combat, the uses it draws on, and a line in the log', () => {
+    const { def } = compiled();
+    const sheet = deriveSheet({ ...build(def), classes: [def] }, { levels: [{ classId: def.id, hp: 10 }] }).sheet;
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.w.characters.ana!.sheet!.features = sheet.features;
+    const ana = player('ana');
+    const flare = { type: 'feature.use', creatureId: 'ana', featureId: 'lantern-flare' } as const;
+    expect(ev(t.do(flare, [], ana), 'feature.used')).toMatchObject({
+      name: 'Lantern Flare',
+      cost: 'none',
+      spent: { amount: 1, of: 'Lantern charges' },
+    });
+    expect(t.c('ana').usesSpent?.['lantern-charge']).toBe(1);
+    expect(t.refuse(flare, player('bob'))).toBe('forbidden');
+    expect(t.refuse({ ...flare, featureId: 'ward-strike' }, ana)).toBe('invalid');
+
+    t.start([15]);
+    expect(ev(t.do(flare, [], ana), 'feature.used').cost).toBe('action');
+    expect(t.c('ana').turn.actionUsed).toBe(true);
+    expect(t.c('ana').usesSpent?.['lantern-charge']).toBe(2);
+    expect(t.refuse(flare, ana)).toBe('no_action');
   });
 });

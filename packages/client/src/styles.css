@@ -11721,3 +11721,48 @@ a.chip {
 .discord-modal .muted {
   color: var(--ink-soft);
 }
+
+/* A With GM feature's Use button on the sheet, and the uploaded classes' report and update notes. */
+.features .use-feature {
+  margin-left: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.class-report section {
+  margin: 10px 0;
+}
+.class-report h4 {
+  margin: 0 0 4px;
+}
+.class-report ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.class-report li {
+  margin: 2px 0;
+}
+.class-report code {
+  font-size: 12px;
+  margin-right: 4px;
+}
+.report-problems h4,
+.report-problems li {
+  color: #e07a6a;
+}
+.report-warnings h4 {
+  color: #d9a441;
+}
+.upload-result {
+  margin: 12px 0;
+  padding: 12px 16px;
+}
+.my-classes .row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0 14px;
+}
+.class-updates p {
+  margin: 0 0 10px;
+}

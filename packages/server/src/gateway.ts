@@ -97,6 +97,7 @@ import {
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
 import { avatarSig, createDiscordRelay, WEBHOOK_URL, webhookId, type DiscordPost } from './discord';
+import { ClassLimitError, deleteClass, listClasses, readClass, uploadClass } from './classes';
 import { campaignPackages, deleteLore, hideLore, listLore, LoreError, lorePicture, putLore, readLore, revealLore } from './lore';
 import {
   campaignView,
@@ -573,6 +574,32 @@ export function createGateway(opts: GatewayOptions): Gateway {
       } catch (err) {
         if (err instanceof MapSaveError) throw new HttpError(400, 'invalid', err.message);
         throw err;
+      }
+    }
+    /*
+     * Classes the viewer uploaded (docs/class-format.md), theirs alone: the
+     * list, one with its file and report, an upload (POST {file}: the report,
+     * and the class kept only if the file has no problems), a removal.
+     */
+    if (route === 'GET /classes') return send(res, 200, { classes: await listClasses(pool, accountId) });
+    if (route === 'POST /classes') {
+      try {
+        return send(res, 200, await uploadClass(pool, accountId, (await readJson(req)).file));
+      } catch (err) {
+        if (err instanceof ClassLimitError) throw new HttpError(400, 'invalid', err.message);
+        throw err;
+      }
+    }
+    if (path[0] === 'classes' && path.length === 2) {
+      const key = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(path[1]!) ? path[1]! : '';
+      if (method === 'GET') {
+        const k = key ? await readClass(pool, accountId, key) : null;
+        if (!k) throw new HttpError(404, 'not_found', 'no such class of yours');
+        return send(res, 200, k);
+      }
+      if (method === 'DELETE') {
+        if (!key || !(await deleteClass(pool, accountId, key))) throw new HttpError(404, 'not_found', 'no such class of yours');
+        return send(res, 200, { ok: true });
       }
     }
     if (path[0] === 'maps' && path.length >= 3 && /^\d+$/.test(path[1]!)) {

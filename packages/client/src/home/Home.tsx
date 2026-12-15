@@ -10,9 +10,10 @@ import { api, session, type CampaignPackageInfo, type Me } from '../api';
 import { deleteCampaign } from '../campaign/deleteCampaign';
 import { installPackage } from '../lore/packages';
 import { readBackup, restoreCharacter } from './restore';
+import { homeKey, homeName } from '../character/MyClasses';
 
 export const nameOf = (id: string | null | undefined) =>
-  id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? id) : '';
+  id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? (homeKey(id) ? homeName(id) : id)) : '';
 
 /** "Wizard", or "Fighter 3 / Wizard 1" for a character with more than one class. */
 export const classText = (x: { classId?: string | null; classes?: { classId: string; level: number }[] | null | undefined }) =>

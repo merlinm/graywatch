@@ -930,6 +930,16 @@ export function Sheet({
                 {!plainFeature(f.id) && (canAct || gm) && (
                   <ShareFeature name={f.name} onShare={() => void submit({ type: 'feature.share', creatureId: c.id, featureId: f.id })} />
                 )}
+                {f.gm && (canAct || gm) && (
+                  <button
+                    type="button"
+                    className="use-feature"
+                    title={useTitle(f.name, f.gm)}
+                    onClick={() => void submit({ type: 'feature.use', creatureId: c.id, featureId: f.id })}
+                  >
+                    Use
+                  </button>
+                )}
                 {f.uses && (
                   <Pips
                     className="pips"
@@ -990,4 +1000,11 @@ function ToolCheck({
       </select>
     </li>
   );
+}
+
+/* What a With GM feature's Use button does, in words. */
+function useTitle(name: string, g: { cost?: string; spends?: string; amount?: number }): string {
+  const cost = g.cost && g.cost !== 'none' ? ` (${g.cost === 'bonus' ? 'a bonus action' : `your ${g.cost}`} in a fight)` : '';
+  const spends = g.spends ? `, spending ${g.amount ?? 1}` : '';
+  return `Use ${name}${cost}${spends}, and tell the table; the GM rules on the rest`;
 }

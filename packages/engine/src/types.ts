@@ -1187,7 +1187,13 @@ export type SceneIntent =
   | { type: 'lore.share'; loreId: string; title: string }
   /** Posts a spell's description to the table's log: from a creature one controls, or (none) from oneself, as from the spell library. */
   | { type: 'spell.share'; creatureId?: string | null; spellId: string }
-  | { type: 'feature.share'; creatureId: string; featureId: string };
+  | { type: 'feature.share'; creatureId: string; featureId: string }
+  /**
+   * Use a feature the GM rules on (an uploaded class's "With GM" feature):
+   * in combat it costs what it says (action, bonus action or reaction), it
+   * spends the uses it draws on, and a line in the log tells the table.
+   */
+  | { type: 'feature.use'; creatureId: string; featureId: string };
 
 export type SceneIntentType = SceneIntent['type'];
 
@@ -1445,6 +1451,17 @@ export type SceneEvent =
   /** An automatic reaction taken (Uncanny Dodge, Protection): the reaction is spent. */
   | { type: 'reaction.used'; creatureId: string; name: string; forId: string | null }
   | { type: 'feature.shared'; by: string; creatureId: string; featureId: string; name: string; summary: string }
+  /** `spent`: the uses it took, and of what (a resource's name, or its own). */
+  | {
+      type: 'feature.used';
+      by: string;
+      creatureId: string;
+      featureId: string;
+      name: string;
+      summary: string;
+      cost: 'action' | 'bonus' | 'reaction' | 'none';
+      spent?: { amount: number; of: string };
+    }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };
 

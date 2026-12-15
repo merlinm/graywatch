@@ -314,6 +314,20 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
 
   /* --- features --- */
   const SIMPLE_DATA = ['attacksPerAction', 'initiativeAdvantage', 'evasion', 'lucky', 'potentCantrip', 'packTactics', 'noMagicSleep'] as const;
+  /* What each grant piece does, as the report says it. */
+  const GRANT_WORDS: Record<string, string> = {
+    skills: 'skill proficiencies',
+    tools: 'tool proficiencies',
+    languages: 'languages',
+    weapons: 'weapon proficiencies',
+    armor: 'armor proficiencies',
+    saves: 'saving throw proficiencies',
+    resist: 'resistances',
+    darkvisionFt: 'darkvision',
+    abilityBonus: 'ability score increases',
+    hpPerLevel: 'more hit points each level',
+    expertise: 'expertise',
+  };
   const GRANT_KEYS = ['skills', 'tools', 'languages', 'weapons', 'armor', 'saves', 'resist', 'darkvisionFt', 'abilityBonus', 'hpPerLevel', 'expertise'];
 
   /** One feature's mechanics (`auto`): the data the sheet reads, and what goes in the level's grants. */
@@ -430,7 +444,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
           }
         }
         merge(grants, g);
-        how.push(k === 'expertise' ? 'expertise' : k === 'darkvisionFt' ? 'darkvision' : k === 'resist' ? 'resistances' : `more ${k}`);
+        how.push(GRANT_WORDS[k] ?? k);
       } else bad(p, `not a mechanic Graywatch knows (see the list of pieces)`);
     }
     return { data, grants, how };
@@ -520,7 +534,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
         report.automated.push({ ...line, how: b.how });
       }
     } else if (v.gm !== undefined) {
-      const g = gm(v.gm, `${path}.gm`, id, lv);
+      const g = gm(v.gm, `${path}.gm`, id, fname, lv);
       if (g) {
         grants.features = [{ id, name: fname, summary: text, automated: false, gm: g.gm, ...(g.uses ? { uses: g.uses } : {}) }];
         report.gm.push(line);
@@ -540,7 +554,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
   };
 
   /** A With GM feature: its cost, what it spends, its own uses. */
-  function gm(v: unknown, path: string, id: string, lv: number): { gm: GmFeature; uses?: FeatureGrant['uses'] } | null {
+  function gm(v: unknown, path: string, id: string, name: string, lv: number): { gm: GmFeature; uses?: FeatureGrant['uses'] } | null {
     if (!isObj(v)) {
       bad(path, '{ "cost": "action", "spends": "…" }, or {}');
       return null;
@@ -556,7 +570,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
         if (x === 'self') out.spends = id;
         else if (typeof x === 'string' && resources.has(x)) {
           out.spends = x;
-          resources.get(x)!.spentBy.push(id);
+          resources.get(x)!.spentBy.push(name);
         } else bad(p, `"self", or a resource's id (${[...resources.keys()].join(', ') || 'none given'})`);
       } else if (k === 'spendsAmount') out.amount = num(x, p, 1, 20);
       else if (k === 'uses') {
@@ -958,10 +972,4 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
   }
   if (report.problems.length) return { ok: false, report };
   return { ok: true, def, key, name, report };
-}
-
-/** Content with these uploaded classes beside the built-in ones (a character's own snapshot of them). */
-export function withClasses(content: Content, defs: readonly ClassDef[] | undefined): Content {
-  if (!defs?.length) return content;
-  return { ...content, classes: [...content.classes.filter((c) => !defs.some((d) => d.id === c.id)), ...defs] };
 }

@@ -566,6 +566,19 @@ export interface CharacterBuild {
   };
   /** Spells prepared today (clerics, wizards; every preparing class's together); changed after finalizing with character.prepare. */
   prepared?: string[];
+  /**
+   * Classes the owner uploaded that this character uses (or may level into),
+   * as they stood when chosen: the character keeps its own snapshot, and the
+   * owner opts in to a newer version (character.useClass). Never sent with a
+   * draft save; only character.useClass changes it.
+   */
+  classes?: ClassDef[];
+}
+
+/** Content with these uploaded classes beside the built-in ones (a character's own snapshot of them). */
+export function withClasses(content: Content, defs: readonly ClassDef[] | undefined): Content {
+  if (!defs?.length) return content;
+  return { ...content, classes: [...content.classes.filter((c) => !defs.some((d) => d.id === c.id)), ...defs] };
 }
 
 export const emptyBuild = (name = ''): CharacterBuild => ({
@@ -907,7 +920,7 @@ const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterit
 
 /** Pure: build (+ recorded rolls) → sheet, what's still to choose, and what's wrong. */
 export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): DeriveResult {
-  const content = opts.content ?? SRD_CONTENT;
+  const content = withClasses(opts.content ?? SRD_CONTENT, build.classes);
   const rules = opts.rules ?? DEFAULT_RULES;
   const pending: PendingChoice[] = [];
   const choices: ChoicePoint[] = [];

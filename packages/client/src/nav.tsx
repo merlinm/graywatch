@@ -9,6 +9,7 @@ import { SRD_CONTENT } from '@graywatch/engine';
 import type { Me } from './api';
 import { Crest } from './Crest';
 import { GUIDES } from './help/guides';
+import { homeName } from './character/MyClasses';
 
 export interface Crumb {
   label: string;
@@ -34,10 +35,11 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/campaigns') return [{ label: 'Campaigns' }];
   if (hash === '#/account') return [{ label: 'Your account' }];
   if (hash === '#/monsters') return [{ label: 'Monsters' }];
-  const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
+  const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?(?:\/([a-z0-9-]+))?$/.exec(hash);
   if (lore) {
     const top = lore[1] === 'classes' ? 'Classes' : 'Races';
     if (!lore[2]) return [{ label: top }];
+    if (lore[2] === 'yours' && lore[3]) return [{ label: top, href: '#/classes' }, { label: homeName(lore[3]) }];
     const list = lore[1] === 'classes' ? SRD_CONTENT.classes : SRD_CONTENT.races;
     const name = list.find((x) => x.id.split(':').pop() === lore[2])?.name ?? lore[2];
     return [{ label: top, href: `#/${lore[1]}` }, { label: name }];
