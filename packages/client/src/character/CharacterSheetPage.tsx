@@ -793,7 +793,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                       {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
                       {on && unskilled && <NoProf />}
                     </b>
-                    {on && <span className="cs-tag worn">{kind === 'weapon' ? 'at hand' : 'worn'}</span>}
+                    {on && <span className="cs-tag worn">{kind === 'weapon' ? 'readied' : 'worn'}</span>}
                     {g?.magic && (
                       <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
                         with the GM

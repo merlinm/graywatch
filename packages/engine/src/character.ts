@@ -507,10 +507,12 @@ export interface CharacterBuild {
   adjust?: Partial<Record<Ability, number>>;
   /**
    * Optional: which body armor to wear, whether to carry the shield, and which
-   * weapons are at hand (only those give attacks). Defaults: the best armor
-   * the character is proficient with, the shield, every weapon.
+   * weapons are readied (a melee set and a ranged weapon), and which of them
+   * is in the hands (only those give attacks). Defaults: the best armor the
+   * character is proficient with, the shield, the best weapon of each kind,
+   * melee in the hands.
    */
-  equipped?: { armor?: string | null; shield?: boolean; weapons?: string[] };
+  equipped?: { armor?: string | null; shield?: boolean; weapons?: string[]; hand?: Wield };
   /**
    * What is carried, once changed after finalizing (character.inventory);
    * until then the starting equipment the choices grant.
@@ -633,6 +635,9 @@ export interface AbilityParts {
   levels: number;
   adjust: number;
 }
+/** What is in the hands: the readied melee weapons, the readied ranged one, or none. */
+export type Wield = 'melee' | 'ranged' | 'unarmed';
+
 export interface CharacterSheet {
   name: string;
   level: number;
@@ -686,6 +691,8 @@ export interface CharacterSheet {
   /** Every casting class's, when there are two or more (multiclassing). */
   castings?: SheetCasting[];
   attacks: (Attack & { source: string })[];
+  /** The readied weapons and which are in the hands: the toggle between melee, ranged and unarmed. */
+  wield?: { hand: Wield; melee: string[]; ranged: string | null };
   features: SheetFeature[];
   items: SheetItem[];
 }
@@ -1371,13 +1378,21 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   }
   const shieldDef = content.armor.find((a) => a.category === 'shield');
   const shield = !!shieldDef && inv.has(shieldDef.id) && acc.armorProf.has('shield') && build.equipped?.shield !== false;
-  /* The weapons at hand, as two hands can hold them: the ones readied, or with none chosen the best melee weapon carried (else the best ranged one). */
+  /*
+   * Readied weapons: a melee set (one weapon, or two light ones; a two-handed
+   * one only without a shield) and one ranged weapon. With none chosen, the
+   * best of each carried. Which is in the hands now is the wield: melee,
+   * ranged or unarmed (always possible); its weapons alone give attacks.
+   */
   const carried = [...inv.keys()].flatMap((id) => content.weapons.filter((w) => w.id === id));
-  const readied: WeaponDef[] = [];
+  const readyMelee: WeaponDef[] = [];
+  let readyRanged: WeaponDef | null = null;
   if (build.equipped?.weapons) {
     for (const id of build.equipped.weapons) {
       const w = carried.find((x) => x.id === id);
-      if (w && fitsHands(readied, w, shield)) readied.push(w);
+      if (!w) continue;
+      if (w.kind === 'ranged') readyRanged ??= w;
+      else if (fitsHands(readyMelee, w, shield)) readyMelee.push(w);
     }
   } else {
     /* Average damage of a die like 1d12: what makes one weapon the better pick. */
@@ -1385,12 +1400,22 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const [n, d] = w.damage.split('d').map(Number);
       return d ? (n! * (d + 1)) / 2 : n!;
     };
-    const first = [...carried]
-      .filter((w) => fitsHands([], w, shield))
-      .sort((a, b) => (a.kind === 'melee' ? 0 : 1) - (b.kind === 'melee' ? 0 : 1) || avg(b) - avg(a))[0];
-    if (first) readied.push(first);
+    const best = (ws: WeaponDef[]) => [...ws].sort((a, b) => avg(b) - avg(a))[0];
+    const melee = best(carried.filter((w) => w.kind === 'melee' && fitsHands([], w, shield)));
+    if (melee) readyMelee.push(melee);
+    readyRanged = best(carried.filter((w) => w.kind === 'ranged')) ?? null;
   }
-  const weaponAtHand = (id: string) => readied.some((w) => w.id === id);
+  const want = build.equipped?.hand;
+  const hand: Wield =
+    want === 'unarmed' || (want === 'ranged' && readyRanged) || (want === 'melee' && readyMelee.length)
+      ? want
+      : readyMelee.length
+        ? 'melee'
+        : readyRanged
+          ? 'ranged'
+          : 'unarmed';
+  const readied: WeaponDef[] = hand === 'melee' ? readyMelee : hand === 'ranged' && readyRanged ? [readyRanged] : [];
+  const weaponReadied = (id: string) => readyMelee.some((w) => w.id === id) || readyRanged?.id === id;
   let acValue: number;
   const parts: string[] = [];
   if (worn) {
@@ -1433,7 +1458,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   for (const f of acc.features) {
     const b = f.data?.acBonus;
     if (!b || (b.when === 'armored' && !worn) || (b.when === 'unarmored' && worn)) continue;
-    if (b.when === 'monk-weapon' && (worn || shield || !content.weapons.some((w) => inv.has(w.id) && weaponAtHand(w.id) && monkWeapon(w)))) continue;
+    if (b.when === 'monk-weapon' && (worn || shield || !readied.some(monkWeapon))) continue;
     acValue += b.value;
     parts.push(`${f.name} ${b.value}`);
   }
@@ -1454,7 +1479,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const dieSize = (d: string) => Number(d.split('d')[1] ?? 1);
   const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
   const attacks: CharacterSheet['attacks'] = [];
-  for (const w of content.weapons.filter((x) => inv.has(x.id) && weaponAtHand(x.id))) {
+  for (const w of readied) {
     const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
     /* Martial Arts on a monk weapon: Dexterity in place of Strength if better, and its die if bigger. */
     const martial = (a: Attack): Attack => {
@@ -1485,8 +1510,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       attacks.push({ ...thrown, source: w.id });
     }
   }
-  /* House rule: a weapon in hand rules out the unarmed strike, save for a monk's Martial Arts. */
-  if (!readied.length || martialDie)
+  /* House rule: unarmed only when wielded so, save for a monk's Martial Arts, whose strikes go with a monk weapon. */
+  if (hand === 'unarmed' || martialDie)
     attacks.push({
       id: 'unarmed',
       name: 'Unarmed strike',
@@ -1696,11 +1721,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const items: SheetItem[] = [...inv].map(([id, qty]) => {
     const armor = content.armor.find((x) => x.id === id);
     const kind: SheetItem['kind'] = content.weapons.some((x) => x.id === id) ? 'weapon' : armor ? (armor.category === 'shield' ? 'shield' : 'armor') : 'gear';
-    const equipped = kind === 'weapon' ? weaponAtHand(id) : kind === 'shield' ? shield : kind === 'armor' && worn?.id === id;
+    const equipped = kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shield : kind === 'armor' && worn?.id === id;
     return { id, name: itemName(id), qty, kind, equipped };
   });
 
   const sheet: CharacterSheet = {
+    wield: { hand, melee: readyMelee.map((w) => w.id), ranged: readyRanged?.id ?? null },
     name: build.details.name?.trim() ?? '',
     level,
     race: race?.id ?? null,

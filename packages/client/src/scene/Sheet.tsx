@@ -16,6 +16,7 @@ import {
   toolUse,
   SRD_CONTENT,
   type CharacterState,
+  type Wield,
   type Condition,
   type Creature,
   type CreatureRef,
@@ -53,6 +54,8 @@ export interface SheetProps {
   onHp?(): void;
   /** Ticks a character's slot, feature use or hit die off or back by hand. */
   onResource?(resource: ResourceKey, used: number): void;
+  /** Takes the readied melee weapons, the ranged one, or none in hand. */
+  onWield?(hand: Wield): void;
   /** The game clock, in seconds: for the time effects have left. */
   clock: number;
   /** A creature's name, for who caused an effect and whom concentration holds. */
@@ -62,6 +65,17 @@ export interface SheetProps {
   /** The GM may change this monster's stats: clicking the name, HP, AC or speed edits it in place. */
   editable?: boolean;
 }
+
+/** The three ways to hold: the readied melee weapons, the readied ranged one, or empty hands. */
+const WIELDS: { id: Wield; name: string; path: string }[] = [
+  { id: 'melee', name: 'Melee weapon', path: 'M20 4l-1 4.5-8 8-3.5-3.5 8-8zM5.5 13.5l5 5M8 16l-4 4' },
+  { id: 'ranged', name: 'Ranged weapon', path: 'M6 3c8 1 14 7 15 15M6 3l15 15M3 21l11-11M10 10h4v4' },
+  {
+    id: 'unarmed',
+    name: 'Unarmed',
+    path: 'M7 12V8a1.5 1.5 0 0 1 3 0v3M10 11V6.5a1.5 1.5 0 0 1 3 0V11M13 11V7.5a1.5 1.5 0 0 1 3 0V12M16 12v-2a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1.5A5.5 5.5 0 0 1 6 14.5V13a1.5 1.5 0 0 1 3 0',
+  },
+];
 
 /** A value the GM clicks to change in place: Enter or leaving the field saves, Escape cancels. */
 function Editable({
@@ -127,6 +141,7 @@ export function Sheet({
   submit,
   onHp,
   onResource,
+  onWield,
   nameOf,
   engineOff = false,
   editable = false,
@@ -212,6 +227,12 @@ export function Sheet({
       ? `${tail(sheet.subrace ?? sheet.race)} ${sheet.classes.map((k) => `${tail(k.classId)} ${k.level}`).join(' / ')}`
       : `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
     : `${titleCase(c.creatureType)}${c.kind === 'monster' ? ' · monster' : ''}`;
+
+  /* What is readied, and in hand: the toggle between melee, ranged and unarmed. */
+  const wield = sheet?.wield;
+  const itemName = (id: string) => sheet?.items.find((x) => x.id === id)?.name ?? id;
+  const wieldName = (h: Wield) =>
+    h === 'melee' ? (wield?.melee ?? []).map(itemName).join(' & ') : h === 'ranged' ? (wield?.ranged ? itemName(wield.ranged) : '') : 'Unarmed';
 
   /* The GM's in-place edits of a monster: a name, or a whole number. */
   const edit =
@@ -407,6 +428,27 @@ export function Sheet({
             </span>
           )}
         </h3>
+        {wield && (
+          <div className="wield" role="group" aria-label="In hand">
+            {WIELDS.filter((w) => (w.id === 'melee' ? wield.melee.length : w.id === 'ranged' ? wield.ranged : true)).map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                className={wield.hand === w.id ? 'on' : ''}
+                aria-pressed={wield.hand === w.id}
+                aria-label={w.name}
+                title={`${w.name}: ${wieldName(w.id)}`}
+                disabled={!onWield}
+                onClick={() => wield.hand !== w.id && onWield?.(w.id)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={w.path} />
+                </svg>
+              </button>
+            ))}
+            <span className="wield-name">{wieldName(wield.hand)}</span>
+          </div>
+        )}
         <ul className="rows">
           {c.attacks.map((a) =>
             engineOff ? (

@@ -48,6 +48,7 @@ import {
   type Height,
   type MonsterInit,
   type ResourceKey,
+  type Wield,
   type SceneIntent,
   type SpellDef,
   type World,
@@ -1355,6 +1356,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
         ? {
             onHp: () => setHpFor(actor.id),
+            onWield: (hand: Wield) => {
+              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.inventory', op: 'wield', hand }).then((r) => {
+                if (!r.ok) setError(r.message);
+              });
+            },
             onResource: (resource: ResourceKey, used: number) => {
               void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.resource', resource, used }).then((r) => {
                 if (!r.ok) setError(r.message);

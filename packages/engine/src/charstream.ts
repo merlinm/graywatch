@@ -13,6 +13,7 @@ import {
   type CampaignRules,
   type CharacterBuild,
   type CharacterSheet,
+  type Wield,
   type Content,
 } from './character';
 import type { Rng } from './rng';
@@ -127,6 +128,8 @@ export type CharacterIntent =
    */
   | { type: 'character.inventory'; op: 'add' | 'remove'; item: string; qty?: number }
   | { type: 'character.inventory'; op: 'equip'; item: string; on: boolean }
+  /** Which readied weapons are in the hands: the melee ones, the ranged one, or none (unarmed). */
+  | { type: 'character.inventory'; op: 'wield'; hand: Wield }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
   | { type: 'character.prepare'; spells: string[] }
   /**
@@ -540,6 +543,7 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     out.equipped = {};
     if ('armor' in e) out.equipped.armor = e.armor === null ? null : id(e.armor);
     if (typeof e.shield === 'boolean') out.equipped.shield = e.shield;
+    if (e.hand === 'melee' || e.hand === 'ranged' || e.hand === 'unarmed') out.equipped.hand = e.hand;
     if (Array.isArray(e.weapons)) {
       if (e.weapons.length > 50) fail('invalid', 'too many weapons at hand');
       out.equipped.weapons = [...new Set(e.weapons.map((v) => id(v) ?? fail('invalid', 'bad weapon')))];
@@ -1021,6 +1025,12 @@ function inventoryChange(
   i: Extract<CharacterIntent, { type: 'character.inventory' }>,
   content: Content,
 ): CharacterBuild {
+  if (i.op === 'wield') {
+    const w = sheet.wield;
+    if (i.hand === 'melee' ? !w?.melee.length : i.hand === 'ranged' ? !w?.ranged : i.hand !== 'unarmed')
+      fail('invalid', i.hand === 'melee' || i.hand === 'ranged' ? `${sheet.name} has no ${i.hand} weapon readied` : 'hand is melee, ranged or unarmed');
+    return { ...built, equipped: { ...built.equipped, hand: i.hand } };
+  }
   const itemId = typeof i.item === 'string' ? i.item : '';
   const weapon = content.weapons.find((w) => w.id === itemId);
   const armor = content.armor.find((a) => a.id === itemId);
@@ -1063,18 +1073,26 @@ function inventoryChange(
       const shieldOn = sheet.items.some((x) => x.kind === 'shield' && x.equipped);
       if (weapon) {
         const now = inHands().filter((w) => w.id !== itemId);
+        const melee = now.filter((w) => w.kind === 'melee');
+        const ranged = now.filter((w) => w.kind === 'ranged');
         if (!i.on) equipped.weapons = now.map((w) => w.id);
-        else {
+        else if (weapon.kind === 'ranged') {
+          /* One ranged weapon readied: it takes the place of the last, and is taken in hand. */
+          equipped.weapons = [...melee, weapon].map((w) => w.id);
+          equipped.hand = 'ranged';
+        } else {
+          /* The melee set: what it no longer fits beside is put away; a two-handed weapon puts the shield away too. */
           const twoHanded = weapon.properties.includes('two-handed');
           if (twoHanded && shieldOn) equipped.shield = false;
-          equipped.weapons = readyWeapon(now, weapon, shieldOn && !twoHanded).map((w) => w.id);
+          equipped.weapons = [...readyWeapon(melee, weapon, shieldOn && !twoHanded), ...ranged].map((w) => w.id);
+          equipped.hand = 'melee';
         }
       } else if (armor?.category === 'shield') {
         equipped.shield = i.on;
-        /* The shield takes a hand: keep the first one-handed weapon held. */
+        /* The shield takes a hand: keep the first one-handed melee weapon. */
         if (i.on) {
-          const keep = inHands().find((w) => fitsHands([], w, true));
-          equipped.weapons = keep ? [keep.id] : [];
+          const keep = inHands().find((w) => w.kind === 'melee' && fitsHands([], w, true));
+          equipped.weapons = [...(keep ? [keep] : []), ...inHands().filter((w) => w.kind === 'ranged')].map((w) => w.id);
         }
       } else if (armor) {
         if (i.on) equipped.armor = itemId;
@@ -1083,7 +1101,7 @@ function inventoryChange(
       break;
     }
     default:
-      fail('invalid', 'op is add, remove or equip');
+      fail('invalid', 'op is add, remove, equip or wield');
   }
   return { ...built, inventory, equipped };
 }

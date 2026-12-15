@@ -815,6 +815,18 @@ describe('character stream', () => {
     ).toEqual(['srd51:weapon:greataxe']);
     expect(sheet().ac.value).toBe(11);
 
+    /* A ranged weapon is readied beside the melee set; the wield picks which is in hand, or none. */
+    expect(c.do({ type: 'character.inventory', op: 'wield', hand: 'ranged' })).toMatch(/no ranged weapon readied/);
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:shortbow' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:shortbow', on: true });
+    expect(sheet().wield).toEqual({ hand: 'ranged', melee: ['srd51:weapon:greataxe'], ranged: 'srd51:weapon:shortbow' });
+    expect(attacks()).toEqual(['shortbow']);
+    c.do({ type: 'character.inventory', op: 'wield', hand: 'melee' });
+    expect(attacks()).toEqual(['greataxe']);
+    c.do({ type: 'character.inventory', op: 'wield', hand: 'unarmed' });
+    expect(attacks()).toEqual(['unarmed']);
+    expect(item('weapon:greataxe')!.equipped).toBe(true);
+
     /* Magic items are carried like gear; the GM plays their magic. */
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:magic:ring-of-protection' });
     expect(item('magic:ring-of-protection')).toMatchObject({ name: 'Ring of protection', kind: 'gear', qty: 1 });
