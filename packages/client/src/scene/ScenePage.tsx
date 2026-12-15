@@ -12,6 +12,9 @@ import {
   aimsToward,
   isAlive,
   isHostile,
+  withinFt,
+  decideScene,
+  seededRng,
   isArea,
   lightCells,
   viewCells,
@@ -62,7 +65,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, isDead, shapeAt, shapeSize, type Tool } from './Board';
+import { Board, hpBand, isDead, shapeAt, shapeSize, type StrikePlan, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
@@ -546,6 +549,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const engineOff = scene?.engine === false;
   const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
   const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
+  /*
+   * A strike dragged onto a foe waits for its move: the attack goes once
+   * nothing is pending (a reaction the move provoked, a save), within a minute.
+   */
+  const strikeNext = useRef<{ intent: SceneIntent; until: number } | null>(null);
+  const strikeWhenFree = useRef<() => void>(() => {});
+  strikeWhenFree.current = () => {
+    const s = strikeNext.current;
+    if (!s || !world) return;
+    if (Date.now() > s.until) {
+      strikeNext.current = null;
+      return;
+    }
+    if (world.scene.pending || world.scene.prompts.length) return;
+    strikeNext.current = null;
+    void submit(s.intent);
+  };
+  useEffect(() => strikeWhenFree.current(), [world]);
   const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
   /** A path to a point within reach this turn, and where it would provoke an opportunity attack. */
   const freeMoves = scene?.pathfinding === false || engineOff;
@@ -833,6 +854,81 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* Odd sizes (5, 15 ft) stand in the middle of a square, even ones on a corner. */
   const snap = (p: Cell, sizeFt: number): Cell =>
     (sizeFt / 5) % 2 === 1 ? { x: Math.floor(p.x / 5) * 5 + 2, y: Math.floor(p.y / 5) * 5 + 2 } : { x: Math.round(p.x / 5) * 5, y: Math.round(p.y / 5) * 5 };
+  /*
+   * A token dragged onto a foe: a melee strike. Its weapon is the melee attack
+   * picked on the sheet, else its first melee weapon (the weapons in hand come
+   * before the unarmed strike), else whatever melee attack it has. It goes to
+   * the square within reach that lies nearest the way it came in from (where
+   * it already stands, if that is within reach) and that it can get to this
+   * turn; the move and the attack are both tried on the engine first. No
+   * action left: the swords are crossed out and the drop only moves it.
+   */
+  const meleeOf = (a: Creature) => {
+    const picked = action?.kind === 'attack' && actor?.id === a.id ? a.attacks.find((x) => x.id === action.attackId && x.kind === 'melee') : undefined;
+    return picked ?? a.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed') ?? a.attacks.find((x) => x.kind === 'melee') ?? null;
+  };
+  const strikeAt = (attackerId: string, targetId: string, approach: Cell): StrikePlan | null => {
+    const a = board.creatures[attackerId];
+    const t = board.creatures[targetId];
+    if (!world || freeHand || !a || !t || a.id === t.id || !isHostile(a, t) || !isAlive(t) || t.death.dead) return null;
+    const atk = meleeOf(a);
+    if (!atk) return null;
+    const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
+    const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
+    /* Not now at all (out of combat, not its turn, the engine off, something waiting): no strike offered. */
+    const first = decideScene(world, attack, ctx);
+    const NOW_NOT = ['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated', 'reaction_pending', 'save_pending'];
+    if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
+    const reach = atk.reachFt ?? 5;
+    const spots: Cell[] = [];
+    if (withinFt(a, t, reach)) spots.push(a.pos);
+    else {
+      const r = (t.sizeFt + a.sizeFt) / 2 + reach;
+      const seen = new Set<string>();
+      for (let dx = -r; dx <= r; dx += 5)
+        for (let dy = -r; dy <= r; dy += 5) {
+          const p = snap({ x: t.pos.x + dx, y: t.pos.y + dy }, a.sizeFt);
+          const k = `${p.x},${p.y}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          if (Math.hypot(p.x - t.pos.x, p.y - t.pos.y) < (a.sizeFt + t.sizeFt) / 2 - 0.01) continue;
+          if (withinFt({ pos: p, sizeFt: a.sizeFt }, t, reach)) spots.push(p);
+        }
+      const want = Math.atan2(approach.y - t.pos.y, approach.x - t.pos.x);
+      const off = (p: Cell) => {
+        const d = Math.abs(Math.atan2(p.y - t.pos.y, p.x - t.pos.x) - want) % (2 * Math.PI);
+        return d > Math.PI ? 2 * Math.PI - d : d;
+      };
+      spots.sort((p, q) => off(p) - off(q) || Math.hypot(p.x - a.pos.x, p.y - a.pos.y) - Math.hypot(q.x - a.pos.x, q.y - a.pos.y));
+    }
+    for (const p of spots) {
+      let path: Cell[] = [];
+      let after = world;
+      if (p !== a.pos) {
+        const plan = planPath(a.id, p);
+        if (!plan) continue;
+        path = plan.path;
+        const moved = decideScene(world, { type: 'move', creatureId: a.id, path }, ctx);
+        if (!moved.ok) continue;
+        after = moved.world;
+      }
+      const tried = decideScene(after, attack, ctx);
+      const code = tried.ok ? null : tried.error.code;
+      /* A reaction or a save the move sets off: the attack follows once it is answered. */
+      if (code === null || code === 'reaction_pending' || code === 'save_pending')
+        return { to: p, path, attackId: atk.id, attackName: atk.name, canAttack: true, reason: null };
+      if (code === 'no_action' || code === 'no_attacks_left')
+        return { to: p, path, attackId: atk.id, attackName: atk.name, canAttack: false, reason: tried.ok ? null : tried.error.message };
+    }
+    return null;
+  };
+  const strike = async (attackerId: string, targetId: string, plan: StrikePlan) => {
+    if (plan.path.length && !(await submit({ type: 'move', creatureId: attackerId, path: plan.path }))) return;
+    if (!plan.canAttack) return;
+    strikeNext.current = { intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId }, until: Date.now() + 60_000 };
+    strikeWhenFree.current();
+  };
+
   const place = (stats: MonsterInit, art: string | null, p: Cell, hidden: boolean, side?: string) =>
     submit({ type: 'token.place', monster: stats, pos: snap(p, stats.sizeFt), hidden, art, ...(side ? { side } : {}) });
   const dropToken = (key: string, p: Cell) => {
@@ -1765,6 +1861,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             groupable={groupable}
             onGroup={combat && !engineOff ? undefined : setGroup}
             onGroupDrop={dropGroup}
+            strikeAt={strikeAt}
+            onStrike={strike}
             onDrop={(id, path) =>
               freeHand
                 ? submit({ type: 'gm.set', targetId: id, set: { pos: path[path.length - 1] }, reason: 'moved by the GM' })

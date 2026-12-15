@@ -140,6 +140,10 @@ export interface BoardProps {
   onToken(id: string): void;
   /** A token dropped at the end of a path; while what it returns is pending, the token shows where it was dropped. */
   onDrop(id: string, path: Cell[]): unknown;
+  /** A token dragged onto a foe: the strike it would make, coming in from `approach` (feet); null: none (the drag goes on as a move). */
+  strikeAt?(attackerId: string, targetId: string, approach: Cell): StrikePlan | null;
+  /** A strike dropped: move (if it must) and attack. */
+  onStrike?(attackerId: string, targetId: string, plan: StrikePlan): unknown;
   /**
    * Tokens grouped to move together (outside combat): a box dragged over
    * empty ground gathers those the viewer may move; shift-click adds or
@@ -213,6 +217,16 @@ export interface BoardProps {
   sceneLight?: LightLevel;
   /** No light drawn at all (the terrain view): no dim or dark shading, no glows, no shadows cast; fog of war stays. */
   noLight?: boolean;
+}
+
+/** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
+export interface StrikePlan {
+  to: Cell;
+  path: Cell[];
+  attackId: string;
+  attackName: string;
+  canAttack: boolean;
+  reason: string | null;
 }
 
 /*
@@ -1885,6 +1899,9 @@ type Gesture =
       /* Dragging empty ground: a box; dragging one of the group: the whole group. */
       box?: boolean;
       group?: boolean;
+      /* Dragged onto a foe: the strike, and the last point (feet) the pointer was at before it came onto the foe. */
+      strike?: { targetId: string; plan: StrikePlan; key: string } | null;
+      approach?: Cell;
     };
 
 export function Board(props: BoardProps) {
@@ -1952,6 +1969,8 @@ export function Board(props: BoardProps) {
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
   /* A box being dragged over the map (feet), and a group being dragged: by how far. */
   const [box, setBox] = useState<{ from: Cell; to: Cell } | null>(null);
+  /* The foe a dragged token would strike, and whether it can (crossed swords, or crossed out). */
+  const [striking, setStriking] = useState<{ targetId: string; can: boolean; title: string } | null>(null);
   /* On a tilted or turned board the box is drawn on the screen, corner to corner where the pointer went (viewport px). */
   const [screenBox, setScreenBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [groupDrag, setGroupDrag] = useState<{ dx: number; dy: number } | null>(null);
@@ -2596,18 +2615,25 @@ export function Board(props: BoardProps) {
   const tokenAt = (target: EventTarget | null, e?: { clientX: number; clientY: number }) => {
     const hit = tokenUnder(target);
     if (hit || !tilted || !e) return hit;
-    let best: { id: string; y: number } | null = null;
-    for (const f of viewport.current?.querySelectorAll('.standees .standee-face') ?? []) {
-      const r = f.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-      const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      const id = f.closest('[data-token]')?.getAttribute('data-token');
-      if (id && dx * dx + dy * dy <= 1 && (!best || r.bottom > best.y)) best = { id, y: r.bottom };
+    return figureAt(e);
+  };
+  /** The figure drawn under a point of the screen, by geometry alone: a 3D figure's picture, then a token's round on the board. `skip`: one to look past. */
+  const figureAt = (e: { clientX: number; clientY: number }, skip?: string) => {
+    if (tilted) {
+      let best: { id: string; y: number } | null = null;
+      for (const f of viewport.current?.querySelectorAll('.standees .standee-face') ?? []) {
+        const r = f.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+        const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+        const id = f.closest('[data-token]')?.getAttribute('data-token');
+        if (id && id !== skip && dx * dx + dy * dy <= 1 && (!best || r.bottom > best.y)) best = { id, y: r.bottom };
+      }
+      if (best) return best.id;
     }
-    if (best) return best.id;
-    /* Then the bases on the board under the cards: the point of the board under the pointer, within a token's round. */
+    /* The bases on the board: the point of the board under the pointer, within a token's round. */
     const q = at(e);
     const base = shown
+      .filter((cr) => cr.id !== skip)
       .map((cr) => ({ id: cr.id, d: Math.hypot(q.x * PX - c(cr.pos.x), q.y * PX - c(cr.pos.y)) - radius(cr) }))
       .filter((x) => x.d <= 0)
       .sort((a, b) => a.d - b.d)[0];
@@ -2754,6 +2780,34 @@ export function Board(props: BoardProps) {
     } else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
+      /* Onto a foe: a strike, from the side it came in from. */
+      const foe = props.strikeAt ? figureAt(e, g.id) : null;
+      if (foe) {
+        const t = board.creatures[foe];
+        const from = g.approach ?? board.creatures[g.id]?.pos ?? p;
+        const key = t ? `${foe}:${Math.round(Math.atan2(from.y - t.pos.y, from.x - t.pos.x) / (Math.PI / 8))}` : foe;
+        const plan = g.strike?.key === key ? g.strike.plan : props.strikeAt!(g.id, foe, from);
+        if (plan) {
+          if (g.strike?.key !== key) {
+            g.strike = { targetId: foe, plan, key };
+            g.to = plan.to;
+            g.plan = plan.path.length ? { path: plan.path, warn: null } : null;
+            setDrag({ id: g.id, to: plan.to, plan: g.plan });
+            const name = board.creatures[foe]?.name ?? 'it';
+            setStriking({
+              targetId: foe,
+              can: plan.canAttack,
+              title: plan.canAttack
+                ? `Drop to strike ${name} with ${plan.attackName}`
+                : `${plan.reason ?? 'No action left'}: dropping moves beside ${name} only`,
+            });
+          }
+          return;
+        }
+      }
+      if (g.strike) setStriking(null);
+      g.strike = null;
+      g.approach = p;
       g.to = p;
       g.plan = props.planPath(g.id, p);
       setDrag({ id: g.id, to: p, plan: g.plan });
@@ -2763,6 +2817,7 @@ export function Board(props: BoardProps) {
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
+    if (striking && !(g?.kind === 'press' && g.strike)) setStriking(null);
     if (g?.kind === 'right') {
       rightUp.current = performance.now();
       /* A quick flick that barely moved is still a click: the map goes back where it was. */
@@ -2846,6 +2901,16 @@ export function Board(props: BoardProps) {
     if (g.group) {
       setGroupDrag(null);
       if (g.id && g.to) void props.onGroupDrop?.(g.id, g.to);
+      return;
+    }
+    if (g.dragging && g.id && g.strike && props.onStrike) {
+      setDrag(null);
+      setStriking(null);
+      const id = g.id;
+      const { targetId, plan } = g.strike;
+      const mark = plan.path.length ? { id, to: plan.to } : null;
+      if (mark) setLanding(mark);
+      void Promise.resolve(props.onStrike(id, targetId, plan)).finally(() => setLanding((l) => (l === mark ? null : l)));
       return;
     }
     if (g.dragging) {
@@ -3819,6 +3884,21 @@ export function Board(props: BoardProps) {
             .map(chipLabel)}
         </div>
       )}
+      {striking &&
+        board.creatures[striking.targetId] &&
+        (() => {
+          const t = board.creatures[striking.targetId]!;
+          const q = onScreen({ x: c(t.pos.x), y: c(t.pos.y) }, zAt(t.pos), viewOf(cam, zoom, offset));
+          return (
+            <div className={striking.can ? 'strike-badge' : 'strike-badge spent'} style={{ left: q.x, top: q.y }} title={striking.title}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4" />
+                {!striking.can && <line className="strike-no" x1="2" y1="22" x2="22" y2="2" />}
+              </svg>
+              <span>{striking.title}</span>
+            </div>
+          );
+        })()}
       {screenBox && (
         <div
           className="screen-box"

@@ -13,7 +13,6 @@ import {
   actionUseKey,
   type Ability,
   type Attack,
-  statusOf,
   toolUse,
   SRD_CONTENT,
   type CharacterState,
@@ -30,7 +29,6 @@ import { Pips } from '../character/Pips';
 import { ConcBadge, ShareSpell } from '../spellText';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
-import { StatusStrip } from '../status';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
@@ -76,7 +74,6 @@ export function Sheet({
   submit,
   onHp,
   onResource,
-  clock,
   nameOf,
   engineOff = false,
 }: SheetProps) {
@@ -208,38 +205,11 @@ export function Sheet({
       <div className="hpbar">
         <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
       </div>
-      <StatusStrip
-        entries={statusOf(c, clock, inCombat)}
-        nameOf={nameOf}
-        canEnd={() => gm || canAct}
-        onEnd={(e) =>
-          void submit(
-            e.kind === 'condition'
-              ? { type: 'condition.remove', creatureId: c.id, condition: e.icon as Condition }
-              : e.kind === 'concentration'
-                ? { type: 'effect.end', effectId: e.effectId! }
-                : { type: 'effect.end', effectId: e.effectId!, targetId: c.id },
-          )
-        }
-      />
 
       {inCombat && (
         <div className="turn">
           {isTurn || engineOff ? (
             <>
-              <span className={`pill ${t.actionUsed ? 'used' : ''}`}>Action</span>
-              <span className={`pill ${t.bonusUsed ? 'used' : ''}`}>Bonus</span>
-              <span className={`pill ${t.reactionUsed ? 'used' : ''}`}>Reaction</span>
-              {c.hasted && (
-                <span className={`pill ${t.hasteUsed ? 'used' : ''}`} title="Haste: Dash, Disengage, or one weapon attack">
-                  Hasted
-                </span>
-              )}
-              {engineOff && (
-                <span className="muted small" title="The engine is off: the pips are a reminder, and nothing is refused for them">
-                  advice
-                </span>
-              )}
               {canAct && isTurn && (
                 <button className="primary end" onClick={() => submit({ type: 'turn.end', creatureId: c.id })}>
                   End turn

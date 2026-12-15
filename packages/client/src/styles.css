@@ -10701,6 +10701,62 @@ button.lore-leaf.picture:hover:not(:disabled) {
   outline: 2.5px dashed #7fd3ff;
   outline-offset: 3px;
 }
+/* A token dragged onto a foe: crossed swords over it (crossed out: no action left, the drop only moves), and what the drop does. */
+.strike-badge {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transform: translate(-50%, -17px);
+  pointer-events: none;
+  z-index: 2;
+}
+.strike-badge svg {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #fffdf8;
+  border: 2.5px solid #c23b3b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  stroke: #c23b3b;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  fill: none;
+  animation: strike-pulse 0.9s ease-in-out infinite alternate;
+}
+.strike-badge.spent svg {
+  border-color: #6b6b6b;
+  stroke: #8a8a8a;
+  animation: none;
+}
+.strike-badge .strike-no {
+  stroke: #c23b3b;
+  stroke-width: 2.8;
+}
+.strike-badge span {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(17, 17, 17, 0.85);
+  color: #fff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+@keyframes strike-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strike-badge svg {
+    animation: none;
+  }
+}
 /* The selection box on a tilted or turned board, drawn on the screen. */
 .screen-box {
   position: absolute;
