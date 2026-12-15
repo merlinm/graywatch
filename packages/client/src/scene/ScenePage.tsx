@@ -69,7 +69,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, isDead, shapeAt, shapeSize, type StrikePlan, type Tool } from './Board';
+import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, type StrikePlan, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
@@ -163,6 +163,15 @@ function steady(prev: SceneView | null, next: SceneView): SceneView {
   return map === next.map && scene === next.scene ? next : { ...next, map, scene };
 }
 
+/** Up to two letters for a token without a picture: the first of its first two words. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
 export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: number; sceneId: number }) {
   const [view, setView] = useState<SceneView | null>(null);
   const viewRef = useRef<SceneView | null>(null);
@@ -182,6 +191,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [movingObj, setMovingObj] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  /* The initiative strip: the token pointed at there (ringed on the map too), and a token to bring to the middle of the map. */
+  const [initHover, setInitHover] = useState<string | null>(null);
+  const [centerOn, setCenterOn] = useState<{ id: string; n: number } | null>(null);
+  const initStrip = useRef<HTMLDivElement>(null);
   const [inspect, setInspect] = useState<string | null>(null);
   /* The creature the GM is putting an effect on (Add effect…). */
   const [effectFor, setEffectFor] = useState<string | null>(null);
@@ -450,6 +463,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (fightId) setEncView(fightId);
   }, [fightId]);
 
+  /* A new turn: the strip scrolls back to show whose it is, in the middle where it can be. */
+  useEffect(() => {
+    const strip = initStrip.current;
+    const tok = activeId ? strip?.querySelector<HTMLElement>(`[data-init="${CSS.escape(activeId)}"]`) : null;
+    if (strip && tok) strip.scrollTo({ left: tok.offsetLeft - (strip.clientWidth - tok.offsetWidth) / 2, behavior: 'smooth' });
+  }, [activeId]);
   /* When a turn starts, show its creature if it is mine (the GM: on the sheet tab only if it is already open). */
   useEffect(() => {
     if (activeId && mine(activeId)) setSelected(activeId);
@@ -1845,6 +1864,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             selectedId={selected}
             activeId={activeId}
             inspectId={inspect}
+            highlightId={initHover}
+            centerOn={centerOn}
             targets={action?.kind === 'cast' ? action.targets : []}
             candidates={candidates}
             path={preview.path}
@@ -2094,26 +2115,42 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           )}
 
           {combat && (
-            <div className="initiative" aria-label="Initiative order">
-              {combat.turnIndex < 0 && <span className="init-chip active">unseen</span>}
-              {combat.order.map((id) => {
-                const c = board.creatures[id];
-                /* A dead monster has no more turns: it leaves the order (a dead character stays, in case of a revival). */
-                if (c?.kind === 'monster' && isDead(c) && id !== activeId) return null;
-                if (!c)
-                  return fullBoard?.creatures[id] ? (
-                    <span key={id} className={`init-chip ${id === activeId ? 'active' : ''}`} title="Out of sight">
-                      ?
-                    </span>
-                  ) : null;
-                return (
-                  <button key={id} className={`init-chip ${id === activeId ? 'active' : ''} ${c.hp <= 0 ? 'down' : ''}`} onClick={() => onToken(id)}>
-                    <i className={`dot ${c.side}`} />
-                    {c.name}
-                    <small>{combat.initiative[id]}</small>
-                  </button>
-                );
-              })}
+            <div className="initiative">
+              <div className="init-strip" ref={initStrip} aria-label="Initiative order" onMouseLeave={() => setInitHover(null)}>
+                {combat.turnIndex < 0 && <span className="init-tok active unseen">unseen</span>}
+                {combat.order.map((id) => {
+                  const c = board.creatures[id];
+                  /* A dead monster has no more turns: it leaves the order (a dead character stays, in case of a revival). */
+                  if (c?.kind === 'monster' && isDead(c) && id !== activeId) return null;
+                  const here = id === activeId;
+                  if (!c)
+                    return fullBoard?.creatures[id] ? (
+                      <span key={id} className={`init-tok hidden-tok ${here ? 'active' : ''}`} data-init={id} title="Out of sight">
+                        <span className="face">?</span>
+                      </span>
+                    ) : null;
+                  return (
+                    <button
+                      key={id}
+                      className={`init-tok ${here ? 'active' : ''} ${c.hp <= 0 ? 'down' : ''} ${initHover === id ? 'hover' : ''}`}
+                      data-init={id}
+                      title={`${c.name} · initiative ${combat.initiative[id]}`}
+                      aria-label={c.name}
+                      onMouseEnter={() => setInitHover(id)}
+                      onClick={() => {
+                        void onToken(id);
+                        setCenterOn((o) => ({ id, n: (o?.n ?? 0) + 1 }));
+                      }}
+                    >
+                      <span className="face" style={{ borderColor: SIDE_COLORS[c.side], background: c.hp <= 0 ? '#555' : SIDE_COLORS[c.side] }}>
+                        {c.art ? <img src={artUrl(c.art, campaignId, c.id)} alt="" draggable={false} /> : <b>{initials(c.name)}</b>}
+                      </span>
+                      <small>{combat.initiative[id]}</small>
+                    </button>
+                  );
+                })}
+              </div>
+              {activeId && board.creatures[activeId] && <span className="init-name">{board.creatures[activeId]!.name}</span>}
             </div>
           )}
 

@@ -84,7 +84,7 @@ export const TERRAIN_COLORS: Record<string, string> = {
 };
 /** A colour '#rrggbb' as its red, green and blue. */
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#7fb3e0' };
+export const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#7fb3e0' };
 /** The sides of raised pieces in the 3D view: walls, doors, obstacles; '' the side of higher ground. */
 const SIDE_FILL: Record<string, string> = { '#': '#5a5562', '+': '#7a4f26', o: '#4f7563', '': '#8a7a62' };
 
@@ -112,6 +112,10 @@ export interface BoardProps {
   selectedId: string | null;
   activeId: string | null;
   inspectId: string | null;
+  /** A token pointed at elsewhere (the initiative strip): ringed on the map. */
+  highlightId?: string | null;
+  /** Bring a token to the middle of the view: each new `n` moves it once. */
+  centerOn?: { id: string; n: number } | null;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -2541,6 +2545,15 @@ export function Board(props: BoardProps) {
     setZoom(z);
     setOffset({ x: v.clientWidth / 2 - (z * (x0 + x1)) / 2, y: Math.max(56, (v.clientHeight - (y1 - y0) * z) / 2) - z * y0 });
   };
+  /* Centre a token: where it shows at no offset, moved to the middle of the viewport (at the zoom as it is). */
+  const centerN = props.centerOn?.n;
+  useEffect(() => {
+    const v = viewport.current;
+    const cr = props.centerOn ? board.creatures[props.centerOn.id] : undefined;
+    if (!v || !cr) return;
+    const s0 = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam, live.current.zoom, { x: 0, y: 0 }));
+    setOffset({ x: v.clientWidth / 2 - s0.x, y: v.clientHeight / 2 - s0.y });
+  }, [centerN]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!fitted.current) {
       fit();
@@ -3031,6 +3044,9 @@ export function Board(props: BoardProps) {
           strokeWidth={1.5}
         />
         {cr.art && !tilted && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
+        {props.highlightId === cr.id && (
+          <circle cx={cx} cy={cy} r={r + 7} fill="none" stroke="#5ec8ff" strokeWidth={4} opacity={0.95} pointerEvents="none" data-testid="token-highlight" />
+        )}
         {props.candidates.includes(cr.id) && !props.targets.includes(cr.id) && (
           <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8590c" strokeWidth={2.5} strokeDasharray="4 3" />
         )}

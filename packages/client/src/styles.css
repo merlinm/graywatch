@@ -380,14 +380,132 @@ button.icon[aria-pressed='true'] {
 }
 .initiative {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 60px;
   right: 60px;
   display: flex;
-  justify-content: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   pointer-events: none;
+}
+/* The turn order as small tokens; too many to show, a strip that scrolls (the current one held at the edge). */
+.init-strip {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 10px 3px;
+  border-radius: 26px;
+  background: rgba(20, 16, 10, 0.55);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 35, 0.6) transparent;
+}
+.init-tok {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #f4ead2;
+  cursor: pointer;
+  font-family: var(--serif);
+}
+.init-tok:hover,
+.init-tok:focus-visible {
+  background: none;
+}
+.init-tok .face {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #888;
+  overflow: hidden;
+  background: #555;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.init-tok .face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.init-tok .face b {
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.init-tok small {
+  font-size: 10px;
+  line-height: 1;
+  color: #e9dcbc;
+}
+.init-tok.hover .face,
+.init-tok:hover .face {
+  transform: scale(1.1);
+  box-shadow:
+    0 0 0 3px #5ec8ff,
+    0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.init-tok.active {
+  position: sticky;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+.init-tok.active .face {
+  width: 40px;
+  height: 40px;
+  box-shadow:
+    0 0 0 3px #e8b923,
+    0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.init-tok.active small {
+  color: #e8b923;
+  font-weight: 700;
+}
+.init-name {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e8b923;
+  color: #1a1408;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.init-tok.down .face {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.init-tok.hidden-tok .face {
+  background: #3a352d;
+  color: #ccc;
+  font-weight: 700;
+  border-color: #6b6253;
+}
+.init-tok.unseen {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e8b923;
+  color: #1a1408;
+  font-size: 12px;
+  font-weight: 700;
 }
 .map-endturn {
   position: absolute;
