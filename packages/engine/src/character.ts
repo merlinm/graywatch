@@ -49,12 +49,33 @@ export interface FeatureGrant {
    * modifier of `plusMod` (Bardic Inspiration: Charisma, at least 1 in all),
    * plus `perLevel` for each character level (Lay on Hands: 5).
    */
-  uses?: { max: number; per: 'short' | 'long'; plusMod?: Ability; perLevel?: number };
+  uses?: {
+    max: number;
+    per: 'short' | 'long';
+    plusMod?: Ability;
+    perLevel?: number;
+    /** Plus the proficiency bonus, times this. */ pb?: number;
+    /** Never fewer (default 1). */ atLeast?: number;
+  };
+  /** With GM (an uploaded class's): what using it costs and spends; the GM rules on what it does. */
+  gm?: GmFeature;
+  /** A pool other features spend (an uploaded class's resource): counted on the sheet, used through them. */
+  resource?: boolean;
   /**
    * What an automated feature does to the sheet, beyond the ones it knows
    * by id. Generic keys (FeatureData) let new content automate without code.
    */
   data?: FeatureData;
+}
+
+/** A With GM feature: using it spends this, and the log says so for the GM to rule on. */
+export interface GmFeature {
+  /** What it takes in combat (none: free). */
+  cost?: 'action' | 'bonus' | 'reaction' | 'none';
+  /** The feature (or resource) whose uses it spends. */
+  spends?: string;
+  /** How many of them (default 1). */
+  amount?: number;
 }
 
 /**
@@ -154,6 +175,8 @@ export interface Grants {
   cantrips?: string[];
   /** The ability racial cantrips are cast with, for a character with no class casting (default Intelligence). */
   castingAbility?: Ability;
+  /** Expertise in these skills or tools (an uploaded class's, given outright). */
+  expertise?: string[];
 }
 /**
  * asi: an ability score improvement or a feat (the engine lays out the options, feats from Content.feats).
@@ -257,6 +280,12 @@ export interface ClassCasting {
   halfLevel?: boolean;
   /** Pact Magic: every slot is the same level and comes back on a short rest (warlock). */
   pact?: boolean;
+  /** With halfLevel: half its level rounded up, not down (an uploaded class's half-up casting). */
+  roundUp?: boolean;
+  /** Spells on its list beside the named list's (an uploaded class with a list of its own: `list` is then its own id). */
+  spells?: string[];
+  /** How its levels count toward a multiclassed character's slots; missing: full when it has slots at 1st level, else half. */
+  multiclassAs?: 'full' | 'half' | 'half-up' | 'third' | 'none';
 }
 export interface ClassLevelDef {
   grants: Grants;
@@ -956,6 +985,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (cur) for (const id of [...(g.spells ?? []), ...(g.spellList ?? []), ...(g.cantrips ?? [])]) if (!spellClass.has(id)) spellClass.set(id, cur.id);
     if (cur) for (const f of g.features ?? []) featureClass.set(f.id, cur.id);
     if (g.castingAbility) acc.castingAbility = g.castingAbility;
+    for (const id of g.expertise ?? []) if (!acc.expertise.includes(id)) acc.expertise.push(id);
     /* A later level's feature replaces an earlier one with the same id (Rage 3/day, Sneak Attack 2d6). */
     for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
   };
@@ -999,6 +1029,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const onList = (sp: SpellEntry) =>
         list === 'any' ||
         sp.classes.includes(list!) ||
+        !!content.classes.find((c) => c.spellcasting?.list === list)?.spellcasting?.spells?.includes(sp.id) ||
         (list === cur?.spellcasting?.list && acc.spellList.includes(sp.id) && spellClass.get(sp.id) === cur!.id);
       ids = content.spells.filter((sp) => onList(sp) && sp.level >= lo && sp.level <= hi).map((sp) => sp.id);
     } else if (from === 'proficient') ids = [...acc.skills.keys()];
@@ -1689,7 +1720,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   let row: number[] = [];
   if (slotted.length === 1) row = [...rowOf(slotted[0]!.c, slotted[0]!.k)];
   else if (slotted.length > 1 && fullTable) {
-    const pooled = slotted.reduce((t, x) => t + (rowOf(x.c, 1).some((n) => n > 0) ? x.k : Math.floor(x.k / 2)), 0);
+    const weight = (c: ClassDef, k: number) => {
+      const as = c.spellcasting!.multiclassAs ?? (rowOf(c, 1).some((n) => n > 0) ? 'full' : 'half');
+      return as === 'full' ? k : as === 'half' ? Math.floor(k / 2) : as === 'half-up' ? Math.ceil(k / 2) : as === 'third' ? Math.floor(k / 3) : 0;
+    };
+    const pooled = slotted.reduce((t, x) => t + weight(x.c, x.k), 0);
     row = [...rowOf(fullTable, pooled)];
   }
   let pactSlots: { level: number; count: number } | undefined;
@@ -1713,9 +1748,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         ? upTo(acc.spellbook.filter(mine))
         : known
           ? []
-          : content.spells.filter((sp) => sp.classes.includes(cc.list) && sp.level >= 1 && sp.level <= maxSpellLevel).map((sp) => sp.id);
+          : content.spells
+              .filter((sp) => (sp.classes.includes(cc.list) || !!cc.spells?.includes(sp.id)) && sp.level >= 1 && sp.level <= maxSpellLevel)
+              .map((sp) => sp.id);
     const learned = known ? [...upTo(acc.spellbook.filter(mine)).filter((id) => !always.includes(id)), ...acc.beyondSlots.filter(mine)] : [];
-    const preparedMax = known ? learned.length : Math.max(1, mods[cc.ability] + (cc.halfLevel ? Math.floor(k / 2) : k));
+    const preparedMax = known ? learned.length : Math.max(1, mods[cc.ability] + (cc.halfLevel ? (cc.roundUp ? Math.ceil(k / 2) : Math.floor(k / 2)) : k));
     const prepared = known
       ? learned
       : [...new Set(build.prepared ?? [])].filter((id) => preparable.includes(id) && !always.includes(id) && !preparedTaken.has(id)).slice(0, preparedMax);
@@ -1834,10 +1871,16 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     ...(castings.length > 1 ? { castings } : {}),
     attacks,
     features: acc.features.map((f) =>
-      f.uses && (f.uses.plusMod || f.uses.perLevel)
+      f.uses && (f.uses.plusMod || f.uses.perLevel || f.uses.pb || f.uses.atLeast !== undefined)
         ? {
             ...f,
-            uses: { max: Math.max(1, f.uses.max + (f.uses.plusMod ? mods[f.uses.plusMod] : 0) + (f.uses.perLevel ?? 0) * levelFor(f.id)), per: f.uses.per },
+            uses: {
+              max: Math.max(
+                f.uses.atLeast ?? 1,
+                f.uses.max + (f.uses.plusMod ? mods[f.uses.plusMod] : 0) + (f.uses.perLevel ?? 0) * levelFor(f.id) + (f.uses.pb ?? 0) * prof,
+              ),
+              per: f.uses.per,
+            },
           }
         : f,
     ),
