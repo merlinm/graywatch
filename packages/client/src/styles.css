@@ -11371,3 +11371,125 @@ button.lore-leaf.picture:hover:not(:disabled) {
   font-size: 12px;
   padding: 1px 4px;
 }
+
+/* Help: the guides, with their contents down the side. */
+.help-page {
+  line-height: 1.55;
+}
+.help-guide {
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.help-contents {
+  position: sticky;
+  top: 12px;
+  font-size: 14px;
+}
+.help-contents h2 {
+  font-size: 16px;
+  margin: 8px 0 6px;
+}
+.help-contents ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.help-contents li {
+  margin: 3px 0;
+}
+.help-contents a[aria-current] {
+  font-weight: 600;
+}
+.help-up {
+  font-size: 13px;
+}
+.help-article h2 {
+  margin-top: 28px;
+  scroll-margin-top: 12px;
+}
+.help-article h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.help-article h3 {
+  margin: 18px 0 4px;
+  font-size: 16px;
+}
+.help-article li {
+  margin: 4px 0;
+}
+.help-blurb {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.help-here > h2 {
+  color: var(--crimson);
+}
+.help-table {
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.help-table th,
+.help-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(138, 106, 42, 0.3);
+}
+.help-table th {
+  white-space: nowrap;
+}
+.help-glyph {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.help-index {
+  list-style: none;
+}
+.help-article > h1 {
+  margin-top: 0;
+}
+.help-index li {
+  margin: 14px 0;
+}
+.help-index a {
+  font-size: 18px;
+  font-weight: 600;
+}
+.help-index p {
+  margin: 2px 0 0;
+}
+.topbar .help-link {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  border-radius: 50%;
+  border: 1px solid var(--gilt-dark);
+  color: var(--gilt-light);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.topbar .help-link:hover {
+  background: rgba(201, 162, 74, 0.2);
+}
+a.chip {
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .help-guide {
+    grid-template-columns: 1fr;
+  }
+  .help-contents {
+    position: static;
+  }
+}

@@ -76,7 +76,8 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
 import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
-import { Brand, LibraryMenu } from '../nav';
+import { Brand, HelpMenu, LibraryMenu } from '../nav';
+import { helpHref } from '../help/guides';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
@@ -1745,26 +1746,49 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </>
               )}
             </span>
+            <a
+              className="help-link"
+              href={helpHref('gm', 'toolbar')}
+              target="_blank"
+              rel="noopener"
+              title="What these controls do (GM guide)"
+              aria-label="Help on these controls"
+            >
+              ?
+            </a>
           </span>
         ) : (
           <>
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
             {scene.locked && <span className="chip">movement locked</span>}
             {engineOff ? (
-              <span className="chip" title="The GM has the rules engine off: moves are free, attacks are dice by hand, and the GM rules on the rest">
+              <a
+                className="chip"
+                href={helpHref('gm', 'engine')}
+                target="_blank"
+                rel="noopener"
+                title="The GM has the rules engine off: moves are free, attacks are dice by hand, and the GM rules on the rest. Click for more."
+              >
                 engine off
-              </span>
+              </a>
             ) : (
               freeMoves && (
-                <span className="chip" title="Tokens go straight where they are put, through walls">
+                <a
+                  className="chip"
+                  href={helpHref('gm', 'pathfinding')}
+                  target="_blank"
+                  rel="noopener"
+                  title="Tokens go straight where they are put, through walls. Click for more."
+                >
                   pathfinding off
-                </span>
+                </a>
               )
             )}
           </>
         )}
         <span className="spacer" />
         <LibraryMenu me={me} newTab />
+        <HelpMenu newTab />
         <a className="muted who" href="#/account" target="_blank" rel="noopener" title="Your account: the name other players see">
           {me.displayName}
           {gm ? ' · GM' : ''}

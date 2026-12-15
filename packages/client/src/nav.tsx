@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import type { Me } from './api';
 import { Crest } from './Crest';
+import { GUIDES } from './help/guides';
 
 export interface Crumb {
   label: string;
@@ -42,6 +43,11 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
     return [{ label: top, href: `#/${lore[1]}` }, { label: name }];
   }
   if (/^#\/invite\//.test(hash)) return [{ label: 'Invitation' }];
+  const help = /^#\/help(?:\/([a-z-]+))?/.exec(hash);
+  if (help) {
+    const g = GUIDES.find((x) => x.slug === help[1]);
+    return g ? [{ label: 'Help', href: '#/help' }, { label: g.title }] : [{ label: 'Help' }];
+  }
   return [];
 }
 
@@ -55,15 +61,9 @@ export function Brand() {
   );
 }
 
-/**
- * The Library menu, the same for everyone: spells, classes, races, feats,
- * items, monsters, maps, campaigns, and the token library of each campaign
- * the account is in. `newTab`: open them beside the page (from the map, so
- * the table stays where it is).
- */
-export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }) {
+/** A drop-down menu's box: closed by a click elsewhere (and, by its links, once one is followed). */
+function useMenuBox() {
   const box = useRef<HTMLDetailsElement>(null);
-  /* Close on a click elsewhere, or once a link is followed. */
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       if (box.current?.open && !box.current.contains(e.target as Node)) box.current.open = false;
@@ -71,6 +71,17 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
     addEventListener('pointerdown', onDown, true);
     return () => removeEventListener('pointerdown', onDown, true);
   }, []);
+  return box;
+}
+
+/**
+ * The Library menu, the same for everyone: spells, classes, races, feats,
+ * items, monsters, maps, campaigns, and the token library of each campaign
+ * the account is in. `newTab`: open them beside the page (from the map, so
+ * the table stays where it is).
+ */
+export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }) {
+  const box = useMenuBox();
   const ins = me.campaigns;
   const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
   const close = () => box.current && (box.current.open = false);
@@ -112,6 +123,31 @@ export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }
   );
 }
 
+/** The Help menu: the guides, and the map format. `newTab` as for the Library. */
+export function HelpMenu({ newTab = false }: { newTab?: boolean }) {
+  const box = useMenuBox();
+  const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
+  const close = () => box.current && (box.current.open = false);
+  return (
+    <details ref={box} className="nav-menu">
+      <summary>Help</summary>
+      <div className="nav-menu-list" role="menu">
+        {GUIDES.map((g) => (
+          <a role="menuitem" key={g.slug} href={`#/help/${g.slug}`} onClick={close} {...target}>
+            {g.title}
+          </a>
+        ))}
+        <a role="menuitem" href="/map-format.html" onClick={close} target="_blank" rel="noopener">
+          Map format
+        </a>
+        <a role="menuitem" href="#/help" onClick={close} {...target}>
+          All help
+        </a>
+      </div>
+    </details>
+  );
+}
+
 export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onSignOut(): void }) {
   return (
     <header className="topnav">
@@ -126,6 +162,7 @@ export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onS
         ))}
       </nav>
       <LibraryMenu me={me} />
+      <HelpMenu />
       <a className="who" href="#/account" title="Your account: the name other players see">
         {me.displayName}
       </a>

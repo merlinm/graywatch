@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]]. */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -18,6 +18,7 @@ import { MapsPage } from './maps/MapsPage';
 import { CampaignLibraryPage } from './CampaignLibraryPage';
 import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
+import { HelpPage } from './help/HelpPage';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -60,6 +61,7 @@ export function App() {
   const tokens = /^#\/campaign\/(\d+)\/tokens$/.exec(hash);
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
+  const help = /^#\/help(?:\/([a-z-]+)(?:\/([a-z-]+))?)?$/.exec(hash);
   const signOut = async () => {
     await api('POST', '/signout');
     session.forget();
@@ -107,6 +109,8 @@ export function App() {
               <SpellLibrary />
             </div>
           </div>
+        ) : help ? (
+          <HelpPage guide={help[1]} section={help[2]} />
         ) : invite ? (
           <InvitePage code={invite[1]!} reloadMe={load} />
         ) : (
