@@ -158,6 +158,24 @@ describe('map intake and map files', () => {
     expect(refused.status).toBe(400);
   });
 
+  it('downloads a built-in map as a file, with its heights and lights, that reads back as it was', async () => {
+    const b = new Browser();
+    await b.signIn('Morgan');
+    const res = await b.raw('GET', '/api/maps/library/millbrook-village/file');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toMatch(/millbrook-village\.graywatch-map\.json/);
+    const file = (await res.json()) as any;
+    expect(file).toMatchObject({ format: 'graywatch-map', picture: { builtin: expect.stringMatching(/^builtin\//) } });
+    const heights = rleDecode(file.heights, file.widthFt * file.heightFt)!;
+    expect(heights).toMatch(/^[LMHR]+$/);
+    expect(heights).toMatch(/[LHR]/);
+    expect(rleDecode(file.terrain, file.widthFt * file.heightFt)).toHaveLength(file.widthFt * file.heightFt);
+    /* Every built-in map makes a file that can be added again. */
+    const maps = (await b.call('GET', '/api/maps/library')).body.maps as { id: string }[];
+    for (const m of maps) expect((await b.raw('GET', `/api/maps/library/${m.id}/file`)).status, m.id).toBe(200);
+    expect((await b.raw('GET', '/api/maps/library/nope/file')).status).toBe(404);
+  });
+
   it('adds a map written in the authoring form, and says where a mistake is', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

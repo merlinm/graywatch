@@ -149,17 +149,31 @@ function NewMap({ onError }: { onError: (m: string | null) => void }) {
   );
 }
 
+/** Downloads a map as a map file (walls, doors, heights, lights and its picture), to keep, edit or add elsewhere. */
+function MapDownload({ href, name }: { href: string; name: string }) {
+  return (
+    <a className="map-download" href={href} download title={`Download “${name}” as a map file`} aria-label={`Download ${name}`}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+        <path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </a>
+  );
+}
+
 function MapCard({ m }: { m: StoredMapEntry }) {
   const pic = storedMapPicture(m);
   return (
-    <a className="map-card" href={`#/map/${m.accountId}/${m.mapId}`}>
-      <span className="map-thumb">{pic ? <img src={thumbUrl(pic)} alt="" /> : <span>no picture</span>}</span>
-      <b>{m.name}</b>
-      <span className="muted small">
-        {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `by ${m.owner}`}
-        {m.campaigns > 0 && ` · in ${m.campaigns === 1 ? 'a campaign' : `${m.campaigns} campaigns`}`}
-      </span>
-    </a>
+    <div className="map-card">
+      <a className="map-open" href={`#/map/${m.accountId}/${m.mapId}`}>
+        <span className="map-thumb">{pic ? <img src={thumbUrl(pic)} alt="" /> : <span>no picture</span>}</span>
+        <b>{m.name}</b>
+        <span className="muted small">
+          {m.widthFt / 5} × {m.heightFt / 5} squares · {m.mine ? 'yours' : `by ${m.owner}`}
+          {m.campaigns > 0 && ` · in ${m.campaigns === 1 ? 'a campaign' : `${m.campaigns} campaigns`}`}
+        </span>
+      </a>
+      <MapDownload href={`/api/maps/${m.accountId}/${m.mapId}/file`} name={m.name} />
+    </div>
   );
 }
 
@@ -174,6 +188,7 @@ function BuiltinCard({ m }: { m: LibraryMap }) {
       <span className="muted small">
         {m.widthFt / 5} × {m.heightFt / 5} squares · built in
       </span>
+      <MapDownload href={`/api/maps/library/${m.id}/file`} name={m.name} />
     </div>
   );
 }

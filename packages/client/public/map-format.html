@@ -72,11 +72,12 @@
   <body>
     <main>
       <h1>The Graywatch map format</h1>
-      <p class="muted">Version 1 · 13 December 2026</p>
+      <p class="muted">Version 2 · 15 December 2026 (version 1 files are still read: see Heights)</p>
       <p>
         A Graywatch map is a picture with a grid of 5 ft squares over it, and for each square what it is: floor, wall, door, water and so on. This page
         describes a plain text file that says what each square is. Anyone can write one, by hand, with a spreadsheet, or by asking an AI to read a map picture,
-        and add it to a campaign with <b>Add a map → Map file…</b>. Graywatch is not involved in making the file.
+        and add it to a campaign with <b>Add a map → Map file…</b>, or to your maps with <b>From a map file…</b> on the Maps page. Graywatch is not involved in
+        making the file.
       </p>
 
       <h2>The file</h2>
@@ -84,7 +85,7 @@
       <pre>
 {
   "format": "graywatch-map",
-  "version": 1,
+  "version": 2,
   "name": "Guard post",
   "grid": { "pixelsPerSquare": 70, "originX": 23, "originY": 17 },
   "rows": [
@@ -94,6 +95,14 @@
     "#........+",
     "#..~~~...#",
     "##/#######"
+  ],
+  "heightRows": [
+    "MMMMMMMMMM",
+    "MHHHMMMMMM",
+    "MHHHRMMMMM",
+    "MMMMMMMMMM",
+    "MMMMMLLLLM",
+    "MMMMMMMMMM"
   ]
 }</pre>
       <table>
@@ -103,7 +112,7 @@
         </tr>
         <tr>
           <td><code>format</code>, <code>version</code></td>
-          <td>Always <code>"graywatch-map"</code> and <code>1</code>.</td>
+          <td>Always <code>"graywatch-map"</code> and <code>2</code>. A file saying <code>1</code> is read with version 1's height letters (below).</td>
         </tr>
         <tr>
           <td><code>name</code></td>
@@ -119,7 +128,7 @@
         </tr>
         <tr>
           <td><code>heightRows</code></td>
-          <td>Optional. Ground height per square (below).</td>
+          <td>Optional. Ground height per square, the same size as <code>rows</code> (below). Leave it out for a flat map.</td>
         </tr>
         <tr>
           <td><code>light</code></td>
@@ -175,6 +184,11 @@
           <td>Hazard</td>
           <td>Walkable but worth marking: traps, fire, a pit's edge. The game master decides what it does.</td>
         </tr>
+        <tr>
+          <td><code>=</code></td>
+          <td>Ice</td>
+          <td>Slippery ground: difficult, and a creature crossing it makes a DC 10 Dexterity save for each 5 ft or falls prone.</td>
+        </tr>
       </table>
       <ul>
         <li>
@@ -198,10 +212,57 @@
 
       <h2>Heights: <code>heightRows</code></h2>
       <p>
-        Up to three levels of ground: <code>H</code> high, <code>M</code> medium, <code>L</code> low, one letter per square, the same size as <code>rows</code>.
-        High is the normal ground level; use <code>M</code> and <code>L</code> for ground below it, such as a sunken floor, a ditch or a gully. Moving between
-        levels is only possible where the game master marks a ramp or ladder in play. Leave <code>heightRows</code> out for a flat map.
+        Three levels of ground and the ramps between them, one letter per square, in rows of the same size as <code>rows</code>. The letter says how high the
+        square's ground is; <code>rows</code> still says what is on it (a wall on high ground is <code>#</code> in <code>rows</code> and <code>H</code> here).
       </p>
+      <table>
+        <tr>
+          <th>Letter</th>
+          <th>Ground</th>
+          <th>Use it for</th>
+        </tr>
+        <tr>
+          <td><code>M</code></td>
+          <td>Middle</td>
+          <td>The normal ground level: most of a map is <code>M</code>.</td>
+        </tr>
+        <tr>
+          <td><code>H</code></td>
+          <td>High</td>
+          <td>Ground above it: a dais, a balcony, a wall walk, a hilltop, a cliff top.</td>
+        </tr>
+        <tr>
+          <td><code>L</code></td>
+          <td>Low</td>
+          <td>Ground below it: a sunken floor, a ditch, a pit, a gully, a riverbed.</td>
+        </tr>
+        <tr>
+          <td><code>R</code></td>
+          <td>Ramp</td>
+          <td>The way between two levels: stairs, a slope, a ramp, a ladder. It must touch both levels it joins.</td>
+        </tr>
+      </table>
+      <ul>
+        <li>
+          Two different levels side by side are a <b>ledge</b>: nobody walks across it, and a creature pushed toward it stops at the edge. The way up or down is
+          a ramp. Sight is not blocked by heights; walls block sight, whatever their height.
+        </li>
+        <li>
+          A ramp is a run of <code>R</code> squares joining a lower level at one end and a higher one at the other. Graywatch works out which way it climbs from
+          the levels at its ends. A ramp more than one square long, end to end, is entered and left only at its ends, not over its sides, like a stair with
+          rails: draw it as wide as the stair is.
+        </li>
+        <li>
+          A ramp only one square long, end to end (however wide), is a <b>ladder</b>: it can be stepped onto and off from any side, but getting onto it costs 10
+          ft of movement more.
+        </li>
+        <li><code>R</code> squares that touch only one level are ordinary ground. A ramp may join low ground straight to high.</li>
+        <li>In play, a ranged weapon attack from higher ground gets +2 to hit for each level the attacker stands above the target.</li>
+        <li>
+          Version 1 files had only three letters: <code>H</code> the normal ground, <code>M</code> one level down and <code>L</code> two down, with no ramps
+          (the game master marked those in play). Graywatch still reads them that way when <code>version</code> is <code>1</code>.
+        </li>
+      </ul>
 
       <h2>Writing one with an AI</h2>
       <p>
@@ -214,7 +275,8 @@ pixel (23, 17); it is 19 squares across and 14 down. Following the Graywatch map
 format below, write a graywatch-map JSON file for it with exactly 14 rows of
 exactly 19 characters. Use # for walls and everything outside them, . for floor,
 + and / for shut and open doors, , for difficult ground, ~ for shallow water,
-o for pillars, statues, furniture and other obstacles, ^ for hazards. Include
+o for pillars, statues, furniture and other obstacles, ^ for hazards, = for
+ice. Include
 "grid": {"pixelsPerSquare": 70, "originX": 23, "originY": 17}. Output only the
 JSON.
 
@@ -232,9 +294,11 @@ JSON.
 
       <h2>The full form</h2>
       <p>
-        <b>Download map</b> on a campaign's page writes the full form of a map file: the same format and version, with the terrain foot by foot (run-length
-        encoded) in place of <code>rows</code>, the heights, which doors are open, the light, placed lights and the picture inside the file. It is meant to be
-        made by Graywatch rather than by hand. Graywatch reads both forms.
+        Downloading a map (the download button on a map on the Maps page, <b>Download map</b> on a map's own page or on a campaign's page) writes the full form
+        of a map file: the same format and version, with <code>widthFt</code> and <code>heightFt</code>, and the terrain and heights foot by foot (run-length
+        encoded) in place of <code>rows</code> and <code>heightRows</code>, which doors are open, the light, placed lights and the picture inside the file (a
+        built-in map's by name). It is meant to be made by Graywatch rather than by hand. Graywatch reads both forms, from <b>Add a map → Map file…</b> in a
+        campaign or <b>From a map file…</b> on the Maps page.
       </p>
 
       <p class="muted"><a href="/">Graywatch</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>

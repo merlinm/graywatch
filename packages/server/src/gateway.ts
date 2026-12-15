@@ -77,7 +77,7 @@ import {
   thumbOf,
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
-import { libraryMap, MAP_LIBRARY } from './mapLibrary';
+import { libraryMap, libraryMapFile, MAP_LIBRARY } from './mapLibrary';
 import {
   createStoredMap,
   MapSaveError,
@@ -518,6 +518,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
       return send(res, 200, { diceRolls: v });
     }
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
+    /* A built-in map as a file, as a scene opened on it would give it. */
+    if (method === 'GET' && path[0] === 'maps' && path[1] === 'library' && path.length === 4 && path[3] === 'file') {
+      const file = libraryMapFile(path[2]!, ENGINE_VERSION);
+      if (!file) throw new HttpError(404, 'not_found', 'no such map');
+      return send(res, 200, file, { 'content-disposition': `attachment; filename="${path[2]!.replace(/[^\w-]+/g, '')}.graywatch-map.json"` });
+    }
     /* The built-in campaigns a GM can add to a campaign: what each is, without its lore. */
     if (route === 'GET /packages')
       return send(res, 200, {
