@@ -1986,6 +1986,9 @@ export function Board(props: BoardProps) {
   const live = useRef({ zoom, offset, cam });
   live.current = { zoom, offset, cam };
   const lastFrame = useRef(0);
+  /* The easing's next frame, and whether Q or E is turning the board (the easing then stops, so the two never pull against each other). */
+  const easeFrame = useRef(0);
+  const spinning = useRef(false);
   const viewOf = (c: { tilt: number; yaw: number }, zoom_ = live.current.zoom, offset_ = live.current.offset): View => ({
     tilt: c.tilt,
     yaw: c.yaw,
@@ -1997,15 +2000,20 @@ export function Board(props: BoardProps) {
   useEffect(() => {
     const start = live.current.cam;
     const goal = goalOf(on3d, goalTilt, goalYaw, start.yaw);
-    if (start.tilt === goal.tilt && start.rise === goal.rise && start.yaw === goal.yaw) {
-      if (start.on !== on3d) setCam((live.current.cam = { ...start, on: on3d }));
+    /* Already there, or as near as makes no difference (a turn by the keys, saved to a hundredth of a degree). */
+    if (Math.abs(start.tilt - goal.tilt) < 0.05 && Math.abs(start.rise - goal.rise) < 0.004 && Math.abs(start.yaw - goal.yaw) < 0.05) {
+      if (start.on !== on3d || start.tilt !== goal.tilt || start.rise !== goal.rise || start.yaw !== goal.yaw) {
+        const on = on3d || goal.tilt > 0 || goal.rise > 0;
+        setCam((live.current.cam = { ...goal, on }));
+      }
       return;
     }
     const v = viewport.current;
     const mid = v ? { x: v.clientWidth / 2, y: v.clientHeight / 2 } : null;
     const anchor = mid && onFloor(mid, 0, viewOf(start));
-    let frame = 0;
     const step = (now: number) => {
+      /* Q or E held turns the board itself: the easing gives way to it. */
+      if (spinning.current) return;
       /* By the time gone, not by frames, so a slow machine turns as quickly as a fast one. */
       /*
        * A frame's time is when the frame began, which can be before the
@@ -2032,10 +2040,10 @@ export function Board(props: BoardProps) {
         live.current.offset = moved;
         setOffset(moved);
       }
-      if (!done) frame = requestAnimationFrame(step);
+      if (!done) easeFrame.current = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    easeFrame.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(easeFrame.current);
   }, [on3d, goalTilt, goalYaw, map.width, map.height]);
   const tilted = cam.on;
   /*
@@ -2069,11 +2077,19 @@ export function Board(props: BoardProps) {
       const dir = canTurn ? (held.e ? 1 : 0) - (held.q ? 1 : 0) : 0;
       const px = (held.left ? 1 : 0) - (held.right ? 1 : 0);
       const py = (held.up ? 1 : 0) - (held.down ? 1 : 0);
+      /* The turn let go (panning may go on): the board keeps the angle it stopped at. */
+      if (!dir && turned) {
+        spinning.current = false;
+        turned = false;
+        turnRef.current?.(live.current.cam.yaw);
+      }
       if (!dir && !px && !py) {
         frame = 0;
-        if (turned) turnRef.current?.(live.current.cam.yaw);
-        turned = false;
         return;
+      }
+      if (dir && !spinning.current) {
+        spinning.current = true;
+        cancelAnimationFrame(easeFrame.current);
       }
       const dt = Math.min(50, Math.max(0, now - (last || now)));
       last = now;
@@ -2132,6 +2148,7 @@ export function Board(props: BoardProps) {
     addEventListener('blur', onBlur);
     return () => {
       cancelAnimationFrame(frame);
+      spinning.current = false;
       if (turned) turnRef.current?.(live.current.cam.yaw);
       removeEventListener('keydown', onDown);
       removeEventListener('keyup', onUp);

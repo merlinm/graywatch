@@ -35,7 +35,8 @@ export interface MapViewPrefs {
 }
 
 /** Degrees from north, 0 to 359. */
-export const normYaw = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? ((Math.round(v) % 360) + 360) % 360 : 0);
+/** Degrees from north, 0 up to 360, to a hundredth (a turn stops where it was let go, not at the nearest degree). */
+export const normYaw = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? (Math.round((((v % 360) + 360) % 360) * 100) / 100) % 360 : 0);
 
 export const TILT_MIN = 0;
 export const TILT_MAX = 55;
