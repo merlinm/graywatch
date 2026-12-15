@@ -825,9 +825,28 @@ div.row {
 .spell-level {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 12px;
   font-weight: 600;
   margin-top: 6px;
+  padding: 3px 2px;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid #e6dcc6;
+}
+.spell-level:hover {
+  background: #fbf1dc;
+}
+/* The caret turns down when the level is open. */
+.spell-level .caret {
+  display: inline-block;
+  width: 12px;
+  font-style: normal;
+  color: #8b1e1e;
+  transition: transform 0.15s;
+}
+.spell-level.open .caret {
+  transform: rotate(90deg);
 }
 .pips i {
   display: inline-block;

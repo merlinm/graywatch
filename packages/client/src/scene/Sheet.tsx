@@ -146,6 +146,9 @@ export function Sheet({
   engineOff = false,
   editable = false,
 }: SheetProps) {
+  /* The open spell level, one at a time: all closed each time the sheet comes back to the panel. */
+  const [openLevel, setOpenLevel] = useState<number | null>(null);
+  useEffect(() => setOpenLevel(null), [c.id]);
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   /* Advantage on an attack: the player's to choose with the engine off; the GM's ruling with it on. */
   const [hitMode, setHitMode] = useState<RollMode>('normal');
@@ -544,85 +547,101 @@ export function Sheet({
             .filter((l) => (l > 0 && (c.spellcasting?.slots[l] ?? 0) > 0) || spells.some((s) => s.level === l && shown(s)))
             .map((l) => (
               <div key={l}>
-                <div className="spell-level">
-                  {l === 0 ? 'Cantrips' : `Level ${l}`}
+                <div
+                  className={`spell-level ${openLevel === l ? 'open' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={openLevel === l}
+                  onClick={() => setOpenLevel(openLevel === l ? null : l)}
+                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpenLevel(openLevel === l ? null : l))}
+                >
+                  <span className="spell-level-name">
+                    <i className="caret" aria-hidden="true">
+                      ▸
+                    </i>
+                    {l === 0 ? 'Cantrips' : `Level ${l}`}
+                  </span>
                   {l > 0 && (
-                    <Pips
-                      className="pips"
-                      max={c.spellcasting?.slots[l] ?? 0}
-                      used={c.slotsUsed[l] ?? 0}
-                      label={`Level ${l} slots`}
-                      {...(onResource ? { onSet: (u: number) => onResource(`slot:${l}`, u) } : {})}
-                    />
+                    <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <Pips
+                        className="pips"
+                        max={c.spellcasting?.slots[l] ?? 0}
+                        used={c.slotsUsed[l] ?? 0}
+                        label={`Level ${l} slots`}
+                        {...(onResource ? { onSet: (u: number) => onResource(`slot:${l}`, u) } : {})}
+                      />
+                    </span>
                   )}
                 </div>
-                <ul className="rows">
-                  {spells
-                    .filter((s) => s.level === l && shown(s))
-                    .map((s) => {
-                      const active = action?.kind === 'cast' && action.spellId === s.id;
-                      if (!playable(s))
+                {openLevel === l && (
+                  <ul className="rows">
+                    {spells
+                      .filter((s) => s.level === l && shown(s))
+                      .map((s) => {
+                        const active = action?.kind === 'cast' && action.spellId === s.id;
+                        if (!playable(s))
+                          return (
+                            <li key={s.id}>
+                              <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
+                                <span className="row-name">
+                                  {s.name} <ConcBadge spell={s} size={13} />
+                                </span>
+                                <span className="row-num">with GM</span>
+                                <span className="row-sub">{s.summary}</span>
+                              </div>
+                              <ShareSpell spell={s} onShare={share(s)} />
+                            </li>
+                          );
+                        const slot = defaultSlot(c.spellcasting?.slots ?? [], l);
+                        /* A spell with forms to pick (Protection from Energy's damage type): a button for each. */
+                        if (s.variants?.length)
+                          return (
+                            <li key={s.id}>
+                              <div className={`row ${active ? 'on' : ''}`} title={s.summary}>
+                                <span className="row-name">
+                                  {s.name} <ConcBadge spell={s} size={13} />
+                                </span>
+                                <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
+                                <span className="row-sub">{s.summary}</span>
+                                <span className="row-forms" role="group" aria-label={`${s.name}: which`}>
+                                  {s.variants.map((v) => {
+                                    const on = active && action.variant === v.id;
+                                    return (
+                                      <button
+                                        key={v.id}
+                                        className={on ? 'on' : ''}
+                                        disabled={!canAct}
+                                        onClick={() => onAction(on ? null : { kind: 'cast', spellId: s.id, slot, targets: [], variant: v.id })}
+                                      >
+                                        {v.label}
+                                      </button>
+                                    );
+                                  })}
+                                </span>
+                              </div>
+                              <ShareSpell spell={s} onShare={share(s)} />
+                            </li>
+                          );
                         return (
                           <li key={s.id}>
-                            <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
-                              <span className="row-name">
-                                {s.name} <ConcBadge spell={s} size={13} />
-                              </span>
-                              <span className="row-num">with GM</span>
-                              <span className="row-sub">{s.summary}</span>
-                            </div>
-                            <ShareSpell spell={s} onShare={share(s)} />
-                          </li>
-                        );
-                      const slot = defaultSlot(c.spellcasting?.slots ?? [], l);
-                      /* A spell with forms to pick (Protection from Energy's damage type): a button for each. */
-                      if (s.variants?.length)
-                        return (
-                          <li key={s.id}>
-                            <div className={`row ${active ? 'on' : ''}`} title={s.summary}>
+                            <button
+                              className={`row ${active ? 'on' : ''}`}
+                              disabled={!canAct}
+                              title={s.summary}
+                              onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot, targets: [] })}
+                            >
                               <span className="row-name">
                                 {s.name} <ConcBadge spell={s} size={13} />
                               </span>
                               <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
                               <span className="row-sub">{s.summary}</span>
-                              <span className="row-forms" role="group" aria-label={`${s.name}: which`}>
-                                {s.variants.map((v) => {
-                                  const on = active && action.variant === v.id;
-                                  return (
-                                    <button
-                                      key={v.id}
-                                      className={on ? 'on' : ''}
-                                      disabled={!canAct}
-                                      onClick={() => onAction(on ? null : { kind: 'cast', spellId: s.id, slot, targets: [], variant: v.id })}
-                                    >
-                                      {v.label}
-                                    </button>
-                                  );
-                                })}
-                              </span>
-                            </div>
+                            </button>
                             <ShareSpell spell={s} onShare={share(s)} />
                           </li>
                         );
-                      return (
-                        <li key={s.id}>
-                          <button
-                            className={`row ${active ? 'on' : ''}`}
-                            disabled={!canAct}
-                            title={s.summary}
-                            onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot, targets: [] })}
-                          >
-                            <span className="row-name">
-                              {s.name} <ConcBadge spell={s} size={13} />
-                            </span>
-                            <span className="row-num">{s.rangeFt === 'self' ? 'self' : s.rangeFt === 'touch' ? 'touch' : `${s.rangeFt} ft`}</span>
-                            <span className="row-sub">{s.summary}</span>
-                          </button>
-                          <ShareSpell spell={s} onShare={share(s)} />
-                        </li>
-                      );
-                    })}
-                </ul>
+                      })}
+                  </ul>
+                )}
               </div>
             ))}
         </section>
