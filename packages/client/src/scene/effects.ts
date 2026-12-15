@@ -86,7 +86,8 @@ export type Fx =
    * reaches a creature. Effects need none: their status icons show them.
    */
   | { id: number; kind: 'strike'; at: Cell; sizeFt: number; color: string; pillar: boolean; delay: number; duration: number }
-  | { id: number; kind: 'burst'; at: Cell; radiusFt: number; square: boolean; color: string; delay: number; duration: number }
+  /** `shake`: a thunderclap (Shatter, Thunderwave): the map shakes as it goes off. */
+  | { id: number; kind: 'burst'; at: Cell; radiusFt: number; square: boolean; color: string; delay: number; duration: number; shake?: boolean }
   | { id: number; kind: 'shimmer'; at: Cell; sizeFt: number; tone: 'heal'; seed: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
@@ -380,8 +381,9 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
     const toward = (p.toward as Cell | null) ?? null;
     const area = ((p.area as string[] | null) ?? []).filter((id) => board.creatures[id]);
     const color = colorOf(sp);
+    const shake = damageTypeOf(sp) === 'thunder';
     if (t.kind === 'sphere' && point)
-      out.push({ id: next++, kind: 'burst', at: point, radiusFt: t.radiusFt, square: false, color, delay: 0, duration: BURST_MS });
+      out.push({ id: next++, kind: 'burst', at: point, radiusFt: t.radiusFt, square: false, color, delay: 0, duration: BURST_MS, shake });
     else {
       /* A cube, square or cone: a flare over the cells it fills. */
       try {
@@ -404,6 +406,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
           color,
           delay: 0,
           duration: BURST_MS,
+          shake,
         });
       } catch {
         return;

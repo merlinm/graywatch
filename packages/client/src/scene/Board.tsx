@@ -3582,9 +3582,10 @@ export function Board(props: BoardProps) {
   const dist = ruler ? Math.round(Math.hypot(ruler.to.x - ruler.from.x, ruler.to.y - ruler.from.y)) : 0;
   const now = Date.now();
 
-  /* The map shakes under a lightning bolt as it strikes, and harder under a fireball as it bursts. */
+  /* The map shakes under a lightning bolt as it strikes or a thunderclap (Shatter), and harder under a fireball as it bursts. */
   const quake = props.fx.find(
-    (f): f is Extract<Fx, { kind: 'lightning' | 'fireball' | 'hail' }> => f.kind === 'lightning' || f.kind === 'fireball' || f.kind === 'hail',
+    (f): f is Extract<Fx, { kind: 'lightning' | 'fireball' | 'hail' | 'burst' }> =>
+      f.kind === 'lightning' || f.kind === 'fireball' || f.kind === 'hail' || (f.kind === 'burst' && !!f.shake),
   );
   return (
     <div
@@ -3665,7 +3666,9 @@ export function Board(props: BoardProps) {
                 ? { animationDelay: `${quake.delay + quake.fly}ms` }
                 : quake?.kind === 'hail'
                   ? { animationDelay: `${quake.delay + HAIL_FIRST_MS + HAIL_FALL_MS}ms` }
-                  : undefined
+                  : quake?.kind === 'burst'
+                    ? { animationDelay: `${quake.delay}ms` }
+                    : undefined
             }
           >
             <defs>
