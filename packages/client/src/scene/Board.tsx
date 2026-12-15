@@ -57,6 +57,8 @@ import { buildRaised, groundZ, rampZ, runsPath, type Face, type Raised } from '.
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
+/** The 5 ft grid's lines. */
+const GRID_LINE = 'rgba(0,0,0,0.18)';
 
 /** 'height' (GM): drag over squares to paint them at the chosen height. 'map' (GM): edit the map's terrain. */
 export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height' | 'shape' | 'map';
@@ -1987,6 +1989,29 @@ function Clash({ fx }: { fx: Extract<Fx, { kind: 'clash' }> }) {
   );
 }
 
+/**
+ * A small canvas (a pixel a foot) shown on the floor as a picture, not as
+ * the canvas itself: every canvas is a layer of its own that the browser
+ * composites at full size, which on a big map in the 3D view is what makes
+ * it slow; a picture is painted in with the rest of the floor. The last
+ * picture stays up until the new one is ready (no flicker); a stale one is
+ * dropped. Returns the effect's cleanup.
+ */
+function showAsPicture(cv: HTMLCanvasElement, set: (f: (was: string | null) => string | null) => void): () => void {
+  let stale = false;
+  cv.toBlob((b) => {
+    if (!b || stale) return;
+    const url = URL.createObjectURL(b);
+    set((was) => {
+      if (was) setTimeout(() => URL.revokeObjectURL(was), 2000);
+      return url;
+    });
+  });
+  return () => {
+    stale = true;
+  };
+}
+
 /** A number rising from a creature: damage, healing or a miss. */
 function Floater({ fx, turn }: { fx: Extract<Fx, { kind: 'float' }>; turn?: string }) {
   /* The rise is a CSS transform on the text, so the turn goes on a group round it. */
@@ -2054,7 +2079,6 @@ export function Board(props: BoardProps) {
   const { map, board } = props;
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const gridCanvas = useRef<HTMLCanvasElement>(null);
   const fogCanvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -2067,9 +2091,12 @@ export function Board(props: BoardProps) {
 
   /* Fog: one canvas pixel per 1 ft cell, stretched (smoothly, so its edges are soft) over the map. */
   const fog = props.fog ?? null;
+  const [fogUrl, setFogUrl] = useState<string | null>(null);
   useEffect(() => {
-    const cv = fogCanvas.current;
-    if (!cv || !fog) return;
+    if (!fog) return;
+    const cv = (fogCanvas.current ??= document.createElement('canvas'));
+    cv.width = props.map.width;
+    cv.height = props.map.height;
     const ctx = cv.getContext('2d')!;
     const img = ctx.createImageData(props.map.width, props.map.height);
     /* Alpha by what the viewer makes of each cell (never seen, remembered, bright, dim, dark); the GM's is a lighter blue-grey wash. */
@@ -2091,6 +2118,7 @@ export function Board(props: BoardProps) {
       img.data[i * 4 + 3] = alpha[fog.cells[i]!] ?? 0;
     }
     ctx.putImageData(img, 0, 0);
+    return showAsPicture(cv, setFogUrl);
   }, [fog, props.map.width, props.map.height, props.noLight]);
   /* Players see no door where they have never looked. */
   const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);
@@ -2470,15 +2498,19 @@ export function Board(props: BoardProps) {
   /* On the flat map turned: a token (its picture, badges, name and hit points) turned back about its middle, so it reads heads up. */
   const flatUp = (x: number, y: number) => (!tilted && cam.yaw ? upright(x, y) : undefined);
 
+  /*
+   * The terrain's colours, a pixel a foot, shown scaled up square by square
+   * (CSS): a full-size canvas of a big map is millions of pixels the browser
+   * must composite at every frame of the 3D view. The grid is CSS too.
+   */
+  const [terrainUrl, setTerrainUrl] = useState<string | null>(null);
   useEffect(() => {
-    const ctx = canvas.current?.getContext('2d');
+    const cv = (canvas.current ??= document.createElement('canvas'));
+    cv.width = map.width;
+    cv.height = map.height;
+    const ctx = cv.getContext('2d');
     if (!ctx) return;
-    /* A pixel a foot, scaled up: quick enough to redraw at each move of the map editor's brush. */
-    const small = document.createElement('canvas');
-    small.width = map.width;
-    small.height = map.height;
-    const sg = small.getContext('2d')!;
-    const img = sg.createImageData(map.width, map.height);
+    const img = ctx.createImageData(map.width, map.height);
     for (let i = 0; i < map.terrain.length; i++) {
       const [r, gr, b] = rgbOf(TERRAIN_COLORS[map.terrain[i]!] ?? '#f0f');
       img.data[i * 4] = r;
@@ -2486,20 +2518,8 @@ export function Board(props: BoardProps) {
       img.data[i * 4 + 2] = b;
       img.data[i * 4 + 3] = 255;
     }
-    sg.putImageData(img, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, map.width * PX, map.height * PX);
-    ctx.drawImage(small, 0, 0, map.width * PX, map.height * PX);
-    /* The 5 ft grid on its own layer, so it shows in every view. */
-    const g = gridCanvas.current?.getContext('2d');
-    if (!g) return;
-    g.clearRect(0, 0, map.width * PX, map.height * PX);
-    g.strokeStyle = 'rgba(0,0,0,0.18)';
-    g.lineWidth = 1;
-    g.beginPath();
-    for (let x = 0; x <= map.width; x += 5) (g.moveTo(x * PX + 0.5, 0), g.lineTo(x * PX + 0.5, map.height * PX));
-    for (let y = 0; y <= map.height; y += 5) (g.moveTo(0, y * PX + 0.5), g.lineTo(map.width * PX, y * PX + 0.5));
-    g.stroke();
+    ctx.putImageData(img, 0, 0);
+    return showAsPicture(cv, setTerrainUrl);
   }, [map]);
 
   /*
@@ -2630,10 +2650,18 @@ export function Board(props: BoardProps) {
       }
       if (canvas.current) {
         g.globalAlpha = props.terrainOpacity;
-        g.drawImage(canvas.current, x0, y0, W, H, 0, 0, W, H);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(canvas.current, x0 / PX, y0 / PX, W / PX, H / PX, 0, 0, W, H);
         g.globalAlpha = 1;
       }
-      if (gridCanvas.current) g.drawImage(gridCanvas.current, x0, y0, W, H, 0, 0, W, H);
+      /* The 5 ft grid over it, as on the floor. */
+      g.strokeStyle = GRID_LINE;
+      g.lineWidth = 1;
+      g.beginPath();
+      const S = 5 * PX;
+      for (let x = Math.ceil(x0 / S) * S; x <= x0 + W; x += S) (g.moveTo(x - x0 + 0.5, 0), g.lineTo(x - x0 + 0.5, H));
+      for (let y = Math.ceil(y0 / S) * S; y <= y0 + H; y += S) (g.moveTo(0, y - y0 + 0.5), g.lineTo(W, y - y0 + 0.5));
+      g.stroke();
       if (fog && fogCanvas.current) {
         g.imageSmoothingEnabled = true;
         g.drawImage(fogCanvas.current, x0 / PX, y0 / PX, W / PX, H / PX, 0, 0, W, H);
@@ -3812,11 +3840,14 @@ export function Board(props: BoardProps) {
               onLoad={() => setPictureLoaded((n) => n + 1)}
             />
           )}
-          <canvas ref={canvas} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
+          {terrainUrl && <img className="terrain" src={terrainUrl} alt="" draggable={false} width={w} height={h} style={{ opacity: props.terrainOpacity }} />}
           {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
-          <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
-          <canvas ref={gridCanvas} width={w} height={h} />
-          {fog && <canvas ref={fogCanvas} className="fog" width={props.map.width} height={props.map.height} style={{ width: w, height: h }} />}
+          {/* Heights' contours need the full size: only drawn when there are any to show. */}
+          {props.heights && props.showHeights && (
+            <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
+          )}
+          <div className="grid-lines" style={{ width: w, height: h, backgroundSize: `${5 * PX}px ${5 * PX}px` }} />
+          {fog && fogUrl && <img className="fog" src={fogUrl} alt="" draggable={false} width={w} height={h} />}
           <svg
             ref={svg}
             width={w}

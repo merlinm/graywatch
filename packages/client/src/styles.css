@@ -322,10 +322,24 @@ button.icon[aria-pressed='true'] {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 .zoomer canvas,
-.zoomer svg {
+.zoomer svg,
+.zoomer .grid-lines {
   position: absolute;
   left: 0;
   top: 0;
+}
+/* The terrain's colours, a pixel a foot, scaled up into crisp squares. */
+.zoomer img.terrain {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+/* The 5 ft grid (as GRID_LINE in the board's code). */
+.zoomer .grid-lines {
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgba(0, 0, 0, 0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 1px, transparent 1px);
 }
 .mark .ripple {
   transform-box: fill-box;
@@ -8389,7 +8403,10 @@ table.pointbuy .stepper button {
 .spells-page .card {
   padding: 14px 18px;
 }
-.zoomer canvas.fog {
+.zoomer img.fog {
+  position: absolute;
+  left: 0;
+  top: 0;
   pointer-events: none;
 }
 .fogpanel {
