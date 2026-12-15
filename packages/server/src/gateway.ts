@@ -94,6 +94,7 @@ import {
   storedMaps,
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
+import { createDiscordRelay, WEBHOOK_URL, webhookId, type DiscordPost } from './discord';
 import { campaignPackages, deleteLore, hideLore, listLore, LoreError, lorePicture, putLore, readLore, revealLore } from './lore';
 import {
   campaignView,
@@ -121,6 +122,8 @@ export interface GatewayOptions {
   google?: GoogleOptions | null;
   /** Serve HTTPS with this certificate (PEM) rather than plain HTTP, for running without a reverse proxy. */
   tls?: { cert: Buffer; key: Buffer } | null;
+  /** How posts reach Discord (tests stand in for it); missing: over HTTPS. */
+  discordPost?: DiscordPost;
 }
 
 export interface Gateway {
@@ -354,6 +357,7 @@ const TYPES: Record<string, string> = {
 
 export function createGateway(opts: GatewayOptions): Gateway {
   const { pool } = opts;
+  const discord = createDiscordRelay(pool, opts.discordPost);
   /* Time spent waiting on the database, for the request that asked. */
   const query = pool.query.bind(pool) as (...a: unknown[]) => unknown;
   pool.query = ((...a: unknown[]) => {
@@ -750,6 +754,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
         if (err instanceof SceneDenied) throw new HttpError(err.status, err.code, err.message);
         throw err;
       });
+      /* The campaign's Discord channel hears of it, after the answer. */
+      if (r.ok && !r.replayed) discord.relay(campaignId, sceneId, r.events);
       /* The scene as it now stands, as its page would read it (players: redacted), so the page needn't ask. */
       if (r.ok && r.view) {
         const { scene, characters, role } = r.view;
@@ -807,6 +813,66 @@ export function createGateway(opts: GatewayOptions): Gateway {
         }
         /* GET .../assets: the list, for the token library page. */
         if (method === 'GET' && path.length === 3) return send(res, 200, { pictures: await campaignAssets(pool, campaignId) });
+      }
+      /*
+       * The campaign's Discord channel, for the GM alone: whether one is set
+       * (only the webhook's number shows, never the part that lets one post),
+       * what goes to it, and the last failure; set, changed or taken away; tried.
+       */
+      if (path[2] === 'discord') {
+        if (method === 'GET' && path.length === 3) {
+          const r = (
+            await pool.query<{ role: string | null; webhook_url: string | null; chat: boolean | null; rolls: boolean | null; turns: boolean | null }>(
+              `SELECT gw.member_role($1, $2) AS role, d.webhook_url, d.chat, d.rolls, d.turns
+               FROM (SELECT 1) x
+               LEFT JOIN gw.campaign_discord d ON d.campaign_id = $1`,
+              [campaignId, accountId],
+            )
+          ).rows[0]!;
+          if (!r.role) throw new HttpError(404, 'not_found', 'no such campaign');
+          if (r.role !== 'gm') throw new HttpError(403, 'forbidden', "only the GM sees the campaign's Discord channel");
+          return send(res, 200, {
+            webhookId: r.webhook_url ? webhookId(r.webhook_url) : null,
+            chat: r.chat ?? true,
+            rolls: r.rolls ?? false,
+            turns: r.turns ?? false,
+            error: discord.lastError(campaignId),
+          });
+        }
+        if (method === 'PUT' && path.length === 3) {
+          const b = await readJson(req);
+          const url = b.webhookUrl === undefined || b.webhookUrl === null ? null : typeof b.webhookUrl === 'string' ? b.webhookUrl.trim() : undefined;
+          if (url === undefined || (url !== null && url !== '' && !WEBHOOK_URL.test(url)))
+            throw new HttpError(
+              400,
+              'invalid',
+              "that is not a Discord webhook address (https://discord.com/api/webhooks/…): copy it from the channel's Integrations",
+            );
+          for (const k of ['chat', 'rolls', 'turns']) if (typeof b[k] !== 'boolean') throw new HttpError(400, 'invalid', `${k} is true or false`);
+          const ok = (
+            await pool.query<{ ok: boolean }>('SELECT gw.campaign_discord_set($1, $2, $3, $4, $5, $6) AS ok', [
+              campaignId,
+              accountId,
+              url,
+              b.chat,
+              b.rolls,
+              b.turns,
+            ])
+          ).rows[0]!.ok;
+          if (!ok) throw new HttpError(403, 'forbidden', "only the GM sets the campaign's Discord channel");
+          discord.forget(campaignId);
+          return send(res, 200, { ok: true });
+        }
+        if (method === 'POST' && path.length === 4 && path[3] === 'test') {
+          if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM tries the Discord channel');
+          const cfg = await discord.config(campaignId);
+          if (!cfg) throw new HttpError(400, 'invalid', 'no Discord channel is set');
+          const error = await discord.test(cfg.webhookUrl, {
+            username: 'Graywatch',
+            content: 'Graywatch is connected: this channel will hear from the table.',
+          });
+          return send(res, 200, { ok: !error, error });
+        }
       }
       /*
        * Lore: every member lists what they may see (the GM all of it, a player what was shown to them) and reads it;

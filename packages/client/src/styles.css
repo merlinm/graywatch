@@ -11682,3 +11682,18 @@ a.chip {
     animation: none;
   }
 }
+
+/* The campaign's Discord channel (GM), and the log's switch to show chat that went there. */
+.camp-discord .discord-choices {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.camp-discord .row-actions input {
+  flex: 1;
+  min-width: 0;
+}
+.log-chat-toggle {
+  font-size: 12px;
+  margin: 0 0 4px;
+}

@@ -66,6 +66,8 @@ export interface SceneView {
   map: GridMap | null;
   role: 'gm' | 'player';
   members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
+  /** The campaign's chat goes to a Discord channel (and is hidden in the log unless asked for). */
+  discordChat?: boolean;
 }
 
 export interface StoredEvent {

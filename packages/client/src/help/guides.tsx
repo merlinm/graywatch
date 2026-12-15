@@ -77,6 +77,12 @@ const GM_GUIDE: HelpGuide = {
           <p>
             Put monsters on the map from the <b>Tokens</b> tab on the left (drag one onto the map). Characters in the campaign are placed from there too.
           </p>
+          <p>
+            <b>Discord (optional).</b> If your table talks on Discord, the campaign page's <b>Discord</b> box sends the game's chat there, and if you like the
+            dice rolls and whose turn it is. In Discord, open the channel's settings, then <b>Integrations → Webhooks → New Webhook</b>, copy its URL and paste
+            it in. Secret rolls and hidden creatures never go. With chat going to Discord, the game's log hides it; anyone can tick <b>Show chat</b> above the
+            log to see it there too.
+          </p>
         </>
       ),
     },

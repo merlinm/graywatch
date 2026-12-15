@@ -131,6 +131,8 @@ export interface SceneView {
   map: GridMap | null;
   /** The campaign's members, for names in the log. */
   members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
+  /** The table's chat goes to the campaign's Discord channel (the log leaves it out unless asked). */
+  discordChat?: boolean;
 }
 
 export async function sceneView(db: Db, campaignId: number, sceneId: number): Promise<SceneView | null> {
@@ -180,10 +182,9 @@ export async function sceneRead(
   sceneId: number,
 ): Promise<{ access: SceneAccess; view: SceneView | null } | null> {
   const r = (
-    await db.query<SceneAccess & { state: SceneState | null; characters: Record<string, CharacterState>; members: SceneView['members'] }>(
-      'SELECT * FROM gw.scene_read($1, $2, $3)',
-      [campaignId, sceneId, accountId],
-    )
+    await db.query<
+      SceneAccess & { state: SceneState | null; characters: Record<string, CharacterState>; members: SceneView['members']; discord_chat: boolean }
+    >('SELECT * FROM gw.scene_read($1, $2, $3)', [campaignId, sceneId, accountId])
   ).rows[0];
   if (!r) return null;
   const access = { role: r.role, is_open: r.is_open, current: r.current };
@@ -203,7 +204,7 @@ export async function sceneRead(
     for (const x of rows) characters[String(x.character_id)] = x.state;
   }
   const map = r.state.map.id ? await loadMap(db, r.state.map.id) : null;
-  return { access, view: { scene: r.state, characters, map, members: r.members } };
+  return { access, view: { scene: r.state, characters, map, members: r.members, discordChat: r.discord_chat } };
 }
 
 export async function sessionActive(db: Db, accountId: number, sessionId: number): Promise<boolean> {

@@ -2325,6 +2325,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               gm={gm}
               secretIds={new Set((scene.secretRolls ?? []).map((r) => r.rollId))}
               submit={submit}
+              discordChat={view.discordChat}
               loreDot={!gm && lore.list.some((l) => !lore.seen.has(l.id))}
               openLore={(id) => {
                 const l = lore.list.find((x) => x.id === id);

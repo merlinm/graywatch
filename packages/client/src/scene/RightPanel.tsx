@@ -14,12 +14,15 @@ export function RightPanel({
   lore,
   loreDot,
   openLore,
+  discordChat,
 }: {
   log: StoredEvent[];
   ctx: LogContext;
   gm: boolean;
   secretIds: Set<string>;
   submit(intent: object): Promise<boolean>;
+  /** The campaign's chat goes to Discord: the log hides it unless the viewer asks. */
+  discordChat?: boolean;
   /** The Lore tab's content, and whether it holds something not yet opened. */
   lore: ReactNode;
   loreDot: boolean;
@@ -41,7 +44,7 @@ export function RightPanel({
         </button>
       </div>
       {tab === 'log' ? (
-        <LogTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} openLore={openLore} />
+        <LogTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} openLore={openLore} discordChat={!!discordChat} />
       ) : tab === 'dice' ? (
         <DiceTab log={log} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} />
       ) : (
@@ -115,8 +118,10 @@ function LogTab({
   secretIds,
   submit,
   openLore,
+  discordChat,
 }: {
   openLore(loreId: number): void;
+  discordChat: boolean;
   log: StoredEvent[];
   ctx: LogContext;
   gm: boolean;
@@ -124,10 +129,13 @@ function LogTab({
   submit(i: object): Promise<boolean>;
 }) {
   const [text, setText] = useState('');
+  /* With chat on Discord, the log shows it only when asked (to test, or find a missed line); the choice stays in this browser. */
+  const [showChat, setShowChat] = useState(() => localStorage.getItem('gw.showChat') === '1');
+  const shown = discordChat && !showChat ? log.filter((e) => e.type !== 'chat.said') : log;
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [log.length]);
+  }, [shown.length]);
   const send = async () => {
     const t = text.trim();
     if (!t) return;
@@ -138,8 +146,21 @@ function LogTab({
   };
   return (
     <div className="logtab">
+      {discordChat && (
+        <label className="check log-chat-toggle" title="Chat goes to the campaign's Discord channel; show it here too">
+          <input
+            type="checkbox"
+            checked={showChat}
+            onChange={(e) => {
+              setShowChat(e.target.checked);
+              localStorage.setItem('gw.showChat', e.target.checked ? '1' : '0');
+            }}
+          />{' '}
+          Show chat (it goes to Discord)
+        </label>
+      )}
       <ul ref={list} className="log" aria-live="polite">
-        {log.map((e) => (
+        {shown.map((e) => (
           <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} openLore={openLore} />
         ))}
       </ul>
@@ -150,7 +171,12 @@ function LogTab({
           send();
         }}
       >
-        <input aria-label="Say something" placeholder="Say something, or /r 1d20+3" value={text} onChange={(e) => setText(e.target.value)} />
+        <input
+          aria-label="Say something"
+          placeholder={discordChat ? 'Say something (to Discord), or /r 1d20+3' : 'Say something, or /r 1d20+3'}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
         <button type="submit">Send</button>
       </form>
     </div>
