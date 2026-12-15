@@ -210,6 +210,12 @@ describe('warlock', () => {
     expect(arcanum).toHaveLength(1);
   });
 
+  it('each pact boon reads as what its feature does', () => {
+    const pact = autoBuild(C('warlock'), 3).choices.find((c) => c.id.endsWith('/pact'))!;
+    expect(pact.options.map((o) => o.id)).toEqual(['chain', 'blade', 'tome']);
+    for (const o of pact.options) expect(o.note?.length).toBeGreaterThan(40);
+  });
+
   it('pact slots come back on a short rest', () => {
     let s: CharacterState = emptyCharacter('ch-1');
     const log: CharacterEvent[] = [];

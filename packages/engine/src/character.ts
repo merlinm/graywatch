@@ -963,7 +963,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       return (def.options ?? []).map((o) => ({
         id: o.id,
         label: o.label,
-        ...(o.summary ? { note: o.summary } : {}),
+        /* With no summary of its own, an option that grants one feature (a pact boon, an invocation) reads as that feature. */
+        ...(o.summary ? { note: o.summary } : o.grants?.features?.length === 1 ? { note: o.grants.features[0]!.summary } : {}),
         ...(o.source ? { source: o.source } : {}),
       }));
     const from = def.from ?? 'any';
