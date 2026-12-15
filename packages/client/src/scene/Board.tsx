@@ -49,6 +49,7 @@ import {
   STRIKE_MS,
   TIDE_MS_PER_FT,
   WHIRL_REACH_MS,
+  WAVE_TRAVEL_MS,
   type Fx,
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
@@ -643,6 +644,69 @@ function BurstFx({ fx }: { fx: Extract<Fx, { kind: 'burst' }> }) {
           <circle r={R} className="burst-edge" style={style} />
         </>
       )}
+    </g>
+  );
+}
+
+/**
+ * Thunderwave: a clap at the caster's hand, then fronts of force rolling out
+ * through the square it fills (and no further), the air in it shuddering,
+ * and the square's edge flashing as the last front reaches it.
+ */
+function WaveFx({ fx }: { fx: Extract<Fx, { kind: 'wave' }> }) {
+  const clip = `wave-clip-${fx.id}`;
+  const near = fx.nearFt * PX;
+  const side = fx.sideFt * PX;
+  /* The far corners: the fronts are circles round the caster, so they must grow that far to fill it. */
+  const R = Math.hypot(near + side, side / 2);
+  const at = (ms: number, dur?: number) => ({ animationDelay: `${fx.delay + ms}ms`, ...(dur ? { animationDuration: `${dur}ms` } : {}) });
+  const grow = (ms: number) => ({ '--r0': `${near / R}`, ...at(ms, WAVE_TRAVEL_MS + 160) }) as React.CSSProperties;
+  return (
+    <g pointerEvents="none" className="fx-wave" style={{ color: fx.color }} transform={`translate(${cpx(fx.from.x)} ${cpx(fx.from.y)}) rotate(${fx.deg})`}>
+      <defs>
+        <clipPath id={clip}>
+          <rect x={near} y={-side / 2} width={side} height={side} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <rect x={near} y={-side / 2} width={side} height={side} className="wave-air" style={at(0)} />
+        {[0, 110, 230].map((lag, i) => (
+          <circle key={i} r={R} className={`wave-front${i ? ' wave-front-after' : ''}`} style={grow(lag)} />
+        ))}
+      </g>
+      <rect x={near} y={-side / 2} width={side} height={side} rx={3} className="wave-edge" style={at(WAVE_TRAVEL_MS - 60)} />
+      <circle r={near * 1.3} className="wave-clap" style={at(0)} />
+    </g>
+  );
+}
+
+/** Thrown back: streaks of air behind the creature as it slides, and dust where it stops. */
+function ShoveFx({ fx }: { fx: Extract<Fx, { kind: 'shove' }> }) {
+  const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
+  const L = Math.hypot(x1 - x0, y1 - y0);
+  if (L < 1) return null;
+  const deg = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+  const r = (fx.sizeFt / 2) * PX;
+  const at = (ms: number) => ({ animationDelay: `${fx.delay + ms}ms` });
+  return (
+    <g pointerEvents="none" className="fx-shove">
+      <g transform={`translate(${x0} ${y0}) rotate(${deg})`}>
+        {[-0.6, -0.2, 0.25, 0.65].map((o, i) => (
+          <line key={i} x1={-r * 0.6} y1={o * r} x2={L - r * 0.4} y2={o * r} pathLength={1} className="shove-streak" style={at(i * 25)} />
+        ))}
+      </g>
+      <g transform={`translate(${x1} ${y1})`}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <circle
+            key={i}
+            r={r * 0.35}
+            cx={Math.cos(i * 1.3 + 2) * r * 0.9}
+            cy={Math.sin(i * 1.3 + 2) * r * 0.9}
+            className="shove-dust"
+            style={at(260 + i * 30)}
+          />
+        ))}
+      </g>
     </g>
   );
 }
@@ -2025,6 +2089,21 @@ export function Board(props: BoardProps) {
   const scaleAt = (p: Cell) => tokenScale({ map, heights: props.heights }, p);
   const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: MovePlan | null } | null>(null);
+  /* A creature thrown back slides there: redrawn each frame until the last slide is over. */
+  const shoves = props.fx.filter((f): f is Extract<Fx, { kind: 'shove' }> => f.kind === 'shove');
+  const [, setFrame] = useState(0);
+  const shoveKey = shoves.map((f) => f.id).join();
+  useEffect(() => {
+    if (!shoveKey) return;
+    const end = Math.max(...shoves.map((f) => f.start + f.delay + f.duration));
+    let raf = 0;
+    const loop = () => {
+      setFrame((n) => n + 1);
+      if (Date.now() < end) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [shoveKey]); /* eslint-disable-line react-hooks/exhaustive-deps */
   /*
    * The dragged token's reach this turn, and the map beyond it shaded: a picture
    * a pixel a foot, clear where a walk could end, dim where it can't, smoothed
@@ -3053,7 +3132,16 @@ export function Board(props: BoardProps) {
    */
   const chosen = (cr: Creature) => cr.id === props.selectedId || cr.id === props.inspectId;
   /** The creatures as drawn: a token just dropped stands where it was dropped. */
-  const shown = Object.values(board.creatures).map((cr) => (landing && cr.id === landing.id ? { ...cr, pos: landing.to } : cr));
+  const shown = Object.values(board.creatures).map((cr) => {
+    if (landing && cr.id === landing.id) return { ...cr, pos: landing.to };
+    /* Thrown back: where it is on the way, easing out as it skids to a stop. */
+    const sh = shoves.find((f) => f.creatureId === cr.id);
+    if (!sh) return cr;
+    const t = (Date.now() - sh.start - sh.delay) / sh.duration;
+    if (t >= 1) return cr;
+    const k = t <= 0 ? 0 : 1 - (1 - t) ** 3;
+    return { ...cr, pos: { x: sh.from.x + (sh.to.x - sh.from.x) * k, y: sh.from.y + (sh.to.y - sh.from.y) * k } };
+  });
   /** A token: its rings, its base or picture; the chosen one lifts off the map with a halo. */
   const token = (cr: Creature) => {
     const r = radius(cr);
@@ -3515,6 +3603,10 @@ export function Board(props: BoardProps) {
         <StrikeFx key={f.id} fx={f} />
       ) : f.kind === 'burst' ? (
         <BurstFx key={f.id} fx={f} />
+      ) : f.kind === 'wave' ? (
+        <WaveFx key={f.id} fx={f} />
+      ) : f.kind === 'shove' ? (
+        <ShoveFx key={f.id} fx={f} />
       ) : f.kind === 'shimmer' ? (
         <ShimmerFx key={f.id} fx={f} />
       ) : (
@@ -3630,8 +3722,8 @@ export function Board(props: BoardProps) {
 
   /* The map shakes under a lightning bolt as it strikes or a thunderclap (Shatter), and harder under a fireball as it bursts. */
   const quake = props.fx.find(
-    (f): f is Extract<Fx, { kind: 'lightning' | 'fireball' | 'hail' | 'burst' }> =>
-      f.kind === 'lightning' || f.kind === 'fireball' || f.kind === 'hail' || (f.kind === 'burst' && !!f.shake),
+    (f): f is Extract<Fx, { kind: 'lightning' | 'fireball' | 'hail' | 'burst' | 'wave' }> =>
+      f.kind === 'lightning' || f.kind === 'fireball' || f.kind === 'hail' || f.kind === 'wave' || (f.kind === 'burst' && !!f.shake),
   );
   return (
     <div
@@ -3712,7 +3804,7 @@ export function Board(props: BoardProps) {
                 ? { animationDelay: `${quake.delay + quake.fly}ms` }
                 : quake?.kind === 'hail'
                   ? { animationDelay: `${quake.delay + HAIL_FIRST_MS + HAIL_FALL_MS}ms` }
-                  : quake?.kind === 'burst'
+                  : quake?.kind === 'burst' || quake?.kind === 'wave'
                     ? { animationDelay: `${quake.delay}ms` }
                     : undefined
             }

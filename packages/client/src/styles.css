@@ -2669,6 +2669,123 @@ table.pointbuy td.bonus-choice button {
     transform: scale(1.04);
   }
 }
+/* Thunderwave: a clap, fronts of force rolling through the cube, its edge flashing; a creature thrown back trails streaks and dust. */
+.wave-air {
+  fill: currentColor;
+  opacity: 0;
+  animation: wave-air 900ms ease-out both;
+}
+@keyframes wave-air {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.wave-front {
+  fill: none;
+  stroke: #f4fbff;
+  stroke-width: 9;
+  vector-effect: non-scaling-stroke;
+  filter: blur(1.5px);
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: wave-front ease-out both;
+}
+.wave-front-after {
+  stroke: currentColor;
+  stroke-width: 5;
+}
+@keyframes wave-front {
+  0% {
+    opacity: 0.95;
+    transform: scale(var(--r0));
+  }
+  75% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.wave-edge {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  opacity: 0;
+  animation: wave-edge 700ms ease-out both;
+}
+@keyframes wave-edge {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.wave-clap {
+  fill: #ffffff;
+  opacity: 0;
+  filter: blur(3px);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wave-clap 360ms ease-out both;
+}
+@keyframes wave-clap {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.shove-streak {
+  stroke: #eef7ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.35 1;
+  opacity: 0;
+  animation: shove-streak 460ms ease-out both;
+}
+@keyframes shove-streak {
+  0% {
+    stroke-dashoffset: 0.35;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: -0.9;
+    opacity: 0;
+  }
+}
+.shove-dust {
+  fill: rgba(170, 150, 120, 0.55);
+  opacity: 0;
+  filter: blur(2px);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shove-dust 700ms ease-out both;
+}
+@keyframes shove-dust {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
 /* Burning Hands: beams of flame turning slowly across the cone (about its point), flickering, then dying away. */
 .fire-beam {
   transform-origin: 0 0;
@@ -3989,6 +4106,9 @@ table.pointbuy td.bonus-choice button {
   .cone-bit,
   .cone-streak,
   .fire-beam,
+  .wave-front,
+  .shove-streak,
+  .shove-dust,
   .whirl-orbit,
   .whirl-spray,
   .brand-rays,

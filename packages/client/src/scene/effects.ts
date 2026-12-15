@@ -89,6 +89,14 @@ export type Fx =
   /** `shake`: a thunderclap (Shatter, Thunderwave): the map shakes as it goes off. */
   | { id: number; kind: 'burst'; at: Cell; radiusFt: number; square: boolean; color: string; delay: number; duration: number; shake?: boolean }
   | { id: number; kind: 'shimmer'; at: Cell; sizeFt: number; tone: 'heal'; seed: number; delay: number; duration: number }
+  /**
+   * A thunderclap rolling out through a cube from the caster (Thunderwave):
+   * `deg` is the way it faces, its near face `nearFt` out from the caster's
+   * centre, `sideFt` across. It shakes the map as it goes off.
+   */
+  | { id: number; kind: 'wave'; from: Cell; deg: number; nearFt: number; sideFt: number; color: string; delay: number; duration: number }
+  /** A creature thrown back (Thunderwave's push): its token slides from `from` to `to`, starting at epoch ms `start` + `delay`. */
+  | { id: number; kind: 'shove'; creatureId: string; from: Cell; to: Cell; sizeFt: number; start: number; delay: number; duration: number }
   /** Swords crossing over the target of a melee attack: `sizeFt` is the target's. */
   | { id: number; kind: 'clash'; at: Cell; sizeFt: number; outcome: 'hit' | 'crit' | 'miss'; delay: number; duration: number };
 
@@ -122,6 +130,10 @@ const damageTypeOf = (sp: NonNullable<ReturnType<typeof spell>>): string | null 
 /** Strike, burst and shimmer: the shared pictures for spells with none of their own. */
 export const STRIKE_FX_MS = 900;
 export const BURST_MS = 1100;
+/** A thunderclap through a cube: it reaches the far face in WAVE_TRAVEL_MS; a creature thrown back slides for SHOVE_MS. */
+export const WAVE_MS = 1300;
+export const WAVE_TRAVEL_MS = 480;
+export const SHOVE_MS = 420;
 export const SHIMMER_MS = 1400;
 
 /** The colour of each kind of damage, for strikes and bursts. */
@@ -315,6 +327,35 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       const off = ((((Math.atan2(c.pos.y - caster.pos.y, c.pos.x - caster.pos.x) - axis) * 180) / Math.PI + 540) % 360) - 180;
       const land = type === 'fire' ? fireSweepAt(off) : Math.round(CONE_REACH_MS * Math.min(1, d / far));
       lands.set(id, Math.max(lands.get(id) ?? 0, land + 80));
+    }
+  };
+
+  /* A cube (Thunderwave): a thunderclap at the caster's hand, its fronts rolling out through the square it fills; each creature caught is hit as they reach it. */
+  const wave = (casterId: string, sp: NonNullable<ReturnType<typeof spell>>, toward: Cell, struck: string[]) => {
+    const caster = board.creatures[casterId];
+    if (!caster || sp.target.kind !== 'cube') return;
+    const [dx, dy] = [toward.x - caster.pos.x, toward.y - caster.pos.y];
+    const len = Math.hypot(dx, dy) || 1;
+    const [ux, uy] = [dx / len, dy / len];
+    const nearFt = caster.sizeFt / 2;
+    const sideFt = sp.target.sizeFt;
+    out.push({
+      id: next++,
+      kind: 'wave',
+      from: caster.pos,
+      deg: (Math.atan2(dy, dx) * 180) / Math.PI,
+      nearFt,
+      sideFt,
+      color: colorOf(sp),
+      delay: 0,
+      duration: WAVE_MS,
+    });
+    for (const id of struck) {
+      const c = board.creatures[id];
+      if (!c) continue;
+      const along = (c.pos.x - caster.pos.x) * ux + (c.pos.y - caster.pos.y) * uy;
+      const lag = Math.round(WAVE_TRAVEL_MS * Math.min(1, Math.max(0, (along - nearFt) / sideFt))) + 80;
+      lands.set(id, Math.max(lands.get(id) ?? 0, lag));
     }
   };
 
@@ -583,6 +624,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
             lands.set(id, Math.max(lands.get(id) ?? 0, delay + 380));
           }
         if (sp?.id === 'original:spell:pearl-tide') tide(p.casterId, (p.targets as string[] | null) ?? []);
+        if (sp?.target.kind === 'cube' && p.toward) wave(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         if (sp && !drawn(sp)) plain(p.casterId, sp, p);
         break;
       }
@@ -619,6 +661,23 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         if (p.effect.mods?.glowing && t) out.push({ id: next++, kind: 'brand', at: t.pos, sizeFt: t.sizeFt, delay: 0, duration: BRAND_MS });
         break;
       }
+      /* Thrown back as the blast reaches it (or straight away, when its save came later). */
+      case 'pushed': {
+        if (!p.ft) break;
+        const t = board.creatures[p.creatureId];
+        out.push({
+          id: next++,
+          kind: 'shove',
+          creatureId: p.creatureId,
+          from: p.from,
+          to: p.to,
+          sizeFt: t?.sizeFt ?? 5,
+          start: now,
+          delay: lands.get(p.creatureId) ?? 0,
+          duration: SHOVE_MS,
+        });
+        break;
+      }
       case 'teleported': {
         const t = board.creatures[p.creatureId];
         const sizeFt = t?.sizeFt ?? 5;
@@ -644,7 +703,7 @@ function drawn(sp: NonNullable<ReturnType<typeof spell>>): boolean {
   const t = sp.target.kind;
   if (OWN_PICTURE.has(sp.id) || PRISMATIC.has(sp.id)) return true;
   if (sp.steps.some((st) => st.op === 'attack' || st.op === 'zone' || st.op === 'teleport' || st.op === 'summon')) return true;
-  if (t === 'darts' || t === 'line') return true;
+  if (t === 'darts' || t === 'line' || t === 'cube') return true;
   if (t === 'cone') return ['cold', 'fire', 'poison'].includes(damageTypeOf(sp) ?? '');
   if (t === 'sphere') return FIERY.has(sp.id);
   return false;
