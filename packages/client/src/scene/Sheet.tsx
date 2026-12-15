@@ -273,6 +273,13 @@ export function Sheet({
       : `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
     : `${titleCase(c.creatureType)}${c.kind === 'monster' ? ' · monster' : ''}`;
 
+  /* A character's class and level, beside its name: "Warlock 3", or "Fighter 2 / Wizard 1". */
+  const classLine = sheet
+    ? sheet.classes && sheet.classes.length > 1
+      ? sheet.classes.map((k) => `${tail(k.classId)} ${k.level}`).join(' / ')
+      : `${tail(sheet.classId)} ${sheet.level}`
+    : null;
+
   /* What is readied, and in hand: the toggle between melee, ranged and unarmed. */
   const wield = sheet?.wield;
   const itemName = (id: string) => sheet?.items.find((x) => x.id === id)?.name ?? id;
@@ -293,10 +300,19 @@ export function Sheet({
   return (
     <div className="sheet">
       <div className={`sheet-head${character ? ' pc' : ''}`}>
-        <h2>{edit ? <Editable label="name" kind="text" value={c.name} onSave={(v) => edit('name', v)} /> : c.name}</h2>
+        <h2>
+          {edit ? <Editable label="name" kind="text" value={c.name} onSave={(v) => edit('name', v)} /> : c.name}
+          {character && classLine && <small className="sheet-class">{classLine}</small>}
+        </h2>
         {!character && <div className="muted">{subtitle}</div>}
-        {character && canAct && !gm && (
-          <a className="sheet-full" href={`#/character/${character.id}/sheet`} target="_blank" rel="noreferrer" title="The whole sheet, in a new tab">
+        {character && (
+          <a
+            className="sheet-full"
+            href={`#/character/${character.id}/sheet`}
+            target="_blank"
+            rel="noreferrer"
+            title={canAct || gm ? 'The whole sheet, in a new tab' : 'The whole sheet, in a new tab (to read)'}
+          >
             Sheet ↗
           </a>
         )}

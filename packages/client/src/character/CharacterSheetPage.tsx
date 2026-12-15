@@ -166,6 +166,9 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const live = st.live;
   /* The owner writes the notes; a GM looking sees them. */
   const mine = st.ownerId === String(me.accountId);
+  /* The owner changes it all; the campaign's GM what play changes (hit points, uses, rests, items); its other players only look. */
+  const owns = view.access === 'owner';
+  const changes = view.access !== 'view';
   const maxHp = sheet.maxHp + (live?.maxHpBonus ?? 0);
   const details = st.build.details;
   /* Every spell the character has: those the engine plays on the map, and those settled with the GM. */
@@ -333,611 +336,624 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           }}
         />
       )}
-      <header className="cs-banner">
-        <nav className="cs-nav" aria-label="Character">
-          <a href={`#/character/${characterId}`}>Edit & level up</a>
-          {/* The campaign and its table in one: to the table when the character is on a map, else to the campaign's page. */}
-          {view.campaign &&
-            (scene ? (
-              <a href={`#/scene/${scene[0]}/${scene[1]}`} title={`To the table in ${view.campaign.name}`}>
-                {view.campaign.name} – to the table
-              </a>
-            ) : (
-              <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>
-            ))}
-          {note && <span className="cs-note">{note}</span>}
-        </nav>
-        <div className="cs-identity">
-          <Portrait characterId={characterId} art={view.state.portrait} name={sheet.name} size={52} submit={setPicture} />
-          <div>
-            <h1>{sheet.name}</h1>
-            <div className="cs-lineage">
-              Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {classText(sheet)}
-              {sheet.subclass && <> ({sheet.subclass})</>}
-              {sheet.backgroundName && <> · {sheet.backgroundName}</>}
-              {details.alignment && <> · {details.alignment}</>}
+      {/* A player looking at another's character: every control inside is shown, and none works. */}
+      <fieldset className="cs-lock" disabled={!changes}>
+        <header className="cs-banner">
+          <nav className="cs-nav" aria-label="Character">
+            {owns ? <a href={`#/character/${characterId}`}>Edit & level up</a> : <span className="cs-readonly">{changes ? 'As the GM' : 'Read only'}</span>}
+            {/* The campaign and its table in one: to the table when the character is on a map, else to the campaign's page. */}
+            {view.campaign &&
+              (scene ? (
+                <a href={`#/scene/${scene[0]}/${scene[1]}`} title={`To the table in ${view.campaign.name}`}>
+                  {view.campaign.name} – to the table
+                </a>
+              ) : (
+                <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>
+              ))}
+            {note && <span className="cs-note">{note}</span>}
+          </nav>
+          <div className="cs-identity">
+            <Portrait characterId={characterId} art={view.state.portrait} name={sheet.name} size={52} submit={owns ? setPicture : undefined} />
+            <div>
+              <h1>{sheet.name}</h1>
+              <div className="cs-lineage">
+                Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {classText(sheet)}
+                {sheet.subclass && <> ({sheet.subclass})</>}
+                {sheet.backgroundName && <> · {sheet.backgroundName}</>}
+                {details.alignment && <> · {details.alignment}</>}
+              </div>
             </div>
           </div>
-        </div>
-        <div className="cs-medals">
-          {live && (
-            <div className="cs-rest">
-              <button type="button" onClick={() => setRestOpen(true)} title="Take a short or long rest">
-                Rest
+          <div className="cs-medals">
+            {live && (
+              <div className="cs-rest">
+                <button type="button" onClick={() => setRestOpen(true)} title="Take a short or long rest">
+                  Rest
+                </button>
+              </div>
+            )}
+            <figure className="cs-medal-wrap">
+              <button
+                type="button"
+                className="cs-medal hp"
+                disabled={!live}
+                onClick={() => setHpOpen(true)}
+                title={live ? `${live.hp} of ${maxHp} hit points: click to take damage, heal or change them` : `${sheet.maxHp} hit points`}
+              >
+                <b>{live ? live.hp : sheet.maxHp}</b>
+                <small>of {maxHp}</small>
+                {live?.tempHp ? <em>+{live.tempHp} temp</em> : null}
               </button>
-            </div>
-          )}
-          <figure className="cs-medal-wrap">
-            <button
-              type="button"
-              className="cs-medal hp"
-              disabled={!live}
-              onClick={() => setHpOpen(true)}
-              title={live ? `${live.hp} of ${maxHp} hit points: click to take damage, heal or change them` : `${sheet.maxHp} hit points`}
+              <figcaption>Hit points</figcaption>
+            </figure>
+            <figure className="cs-medal-wrap" title={sheet.ac.breakdown}>
+              <div className="cs-medal shield">
+                <b>{sheet.ac.value}</b>
+              </div>
+              <figcaption>Armor class</figcaption>
+            </figure>
+            <figure className="cs-medal-wrap">
+              <div className="cs-medal">
+                <b>{fmt(sheet.initiative)}</b>
+              </div>
+              <figcaption>Initiative</figcaption>
+            </figure>
+            <figure className="cs-medal-wrap">
+              <div className="cs-medal">
+                <b>{sheet.speedFt}</b>
+                <small>feet</small>
+              </div>
+              <figcaption>Speed</figcaption>
+            </figure>
+            <figure
+              className="cs-medal-wrap"
+              title={sheet.darkvisionFt ? `Sees in dim light within ${sheet.darkvisionFt} ft as if bright, and in darkness as if dim` : 'No darkvision'}
             >
-              <b>{live ? live.hp : sheet.maxHp}</b>
-              <small>of {maxHp}</small>
-              {live?.tempHp ? <em>+{live.tempHp} temp</em> : null}
-            </button>
-            <figcaption>Hit points</figcaption>
-          </figure>
-          <figure className="cs-medal-wrap" title={sheet.ac.breakdown}>
-            <div className="cs-medal shield">
-              <b>{sheet.ac.value}</b>
-            </div>
-            <figcaption>Armor class</figcaption>
-          </figure>
-          <figure className="cs-medal-wrap">
-            <div className="cs-medal">
-              <b>{fmt(sheet.initiative)}</b>
-            </div>
-            <figcaption>Initiative</figcaption>
-          </figure>
-          <figure className="cs-medal-wrap">
-            <div className="cs-medal">
-              <b>{sheet.speedFt}</b>
-              <small>feet</small>
-            </div>
-            <figcaption>Speed</figcaption>
-          </figure>
-          <figure
-            className="cs-medal-wrap"
-            title={sheet.darkvisionFt ? `Sees in dim light within ${sheet.darkvisionFt} ft as if bright, and in darkness as if dim` : 'No darkvision'}
-          >
-            <div className="cs-medal">
-              <b>{sheet.darkvisionFt || '—'}</b>
-              {sheet.darkvisionFt > 0 && <small>feet</small>}
-            </div>
-            <figcaption>Darkvision</figcaption>
-          </figure>
-          <figure className="cs-medal-wrap" title="10 + Perception: what you notice without rolling">
-            <div className="cs-medal">
-              <b>{sheet.passivePerception}</b>
-            </div>
-            <figcaption>Passive Perception</figcaption>
-          </figure>
-          <figure
-            className="cs-medal-wrap"
-            title={live?.inspiration ? 'Inspired: spend it for advantage on one roll. Click when spent.' : 'No inspiration. Click when the GM gives it.'}
-          >
-            <button
-              type="button"
-              className={`cs-medal inspire ${live?.inspiration ? 'on' : ''}`}
-              disabled={!live}
-              aria-pressed={!!live?.inspiration}
-              aria-label="Inspiration"
-              onClick={() => void act({ type: 'character.inspiration', on: !live?.inspiration })}
+              <div className="cs-medal">
+                <b>{sheet.darkvisionFt || '—'}</b>
+                {sheet.darkvisionFt > 0 && <small>feet</small>}
+              </div>
+              <figcaption>Darkvision</figcaption>
+            </figure>
+            <figure className="cs-medal-wrap" title="10 + Perception: what you notice without rolling">
+              <div className="cs-medal">
+                <b>{sheet.passivePerception}</b>
+              </div>
+              <figcaption>Passive Perception</figcaption>
+            </figure>
+            <figure
+              className="cs-medal-wrap"
+              title={live?.inspiration ? 'Inspired: spend it for advantage on one roll. Click when spent.' : 'No inspiration. Click when the GM gives it.'}
             >
-              <b>{live?.inspiration ? '★' : '☆'}</b>
-            </button>
-            <figcaption>Inspiration</figcaption>
-          </figure>
-        </div>
-      </header>
+              <button
+                type="button"
+                className={`cs-medal inspire ${live?.inspiration ? 'on' : ''}`}
+                disabled={!live}
+                aria-pressed={!!live?.inspiration}
+                aria-label="Inspiration"
+                onClick={() => void act({ type: 'character.inspiration', on: !live?.inspiration })}
+              >
+                <b>{live?.inspiration ? '★' : '☆'}</b>
+              </button>
+              <figcaption>Inspiration</figcaption>
+            </figure>
+          </div>
+        </header>
 
-      <main className="cs-grid">
-        <Panel title="Abilities, Skills & Proficiencies" className="cs-abilities">
-          <Sub title="Ability scores" className="cs-sp-abil">
-            <div className="cs-scores">
-              {ABILITIES.map((a) => (
-                <div key={a} className="cs-score" title={ABILITY_NAME[a]}>
-                  <span className="cs-score-name">{ABILITY_NAME[a]}</span>
-                  <b>{fmt(sheet.mods[a])}</b>
-                  <span className="cs-score-raw">{sheet.abilities[a]}</span>
-                  <span className={`cs-save ${sheet.saveProfs.includes(a) ? 'prof' : ''}`}>
-                    <i /> save {fmt(sheet.saves[a])}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Sub>
-          <Sub title="Skills" className="cs-sp-skill">
-            <ul className="cs-skills">
-              {skills.map(([id, s]) => (
-                <li key={id} className={s.proficient ? 'prof' : ''}>
-                  <i className={s.expertise ? 'expert' : s.proficient ? 'on' : ''} />
-                  <span>{label(id)}</span>
-                  <small>{s.ability.toUpperCase()}</small>
-                  <b>{fmt(s.bonus)}</b>
-                </li>
-              ))}
-            </ul>
-          </Sub>
-          <Sub title="Proficiencies" className="cs-sp-prof">
-            <dl className="cs-profs">
-              <dt>Bonus</dt>
-              <dd>{fmt(sheet.profBonus)}</dd>
-              <dt>Armor</dt>
-              <dd className="cap">{sheet.armorProf.join(', ') || 'none'}</dd>
-              <dt>Weapons</dt>
-              <dd className="cap">{sheet.weaponProf.map(label).join(', ') || 'none'}</dd>
-              <dt>Tools</dt>
-              <dd className="cap">{sheet.tools.map(label).join(', ') || 'none'}</dd>
-              <dt>Languages</dt>
-              <dd className="cap">{sheet.languages.map(label).join(', ') || 'none'}</dd>
-              {sheet.darkvisionFt > 0 && (
-                <>
-                  <dt>Senses</dt>
-                  <dd>Darkvision {sheet.darkvisionFt} ft</dd>
-                </>
-              )}
-              {sheet.resist.length > 0 && (
-                <>
-                  <dt>Resist</dt>
-                  <dd>{sheet.resist.join(', ')}</dd>
-                </>
-              )}
-            </dl>
-          </Sub>
-        </Panel>
-
-        <Panel title="Actions" className="cs-actions">
-          <h3>Attacks{(sheet.attacksPerAction ?? 1) > 1 ? ` · ${sheet.attacksPerAction} per Attack action` : ''}</h3>
-          <ul className="cs-list">
-            {sheet.attacks.map((a) => (
-              <li key={a.id}>
-                <div className="cs-row">
-                  <b>
-                    {a.name}
-                    {a.notProficient && <NoProf />}
-                  </b>
-                  <span className="cs-hit">{fmt(a.toHit)}</span>
-                </div>
-                <div className="cs-sub">
-                  {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
-                  {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
-                </div>
-              </li>
-            ))}
-            {sheet.attacks.length === 0 && <li className="cs-none">No attacks.</li>}
-          </ul>
-          <h3>Actions</h3>
-          <ul className="cs-list">
-            {STANDARD_ACTIONS.filter((x) => x.needs !== 'spells' || spells.length > 0).map((x) => (
-              <li key={x.name}>
-                <div className="cs-row">
-                  <b>{x.name}</b>
-                  <Tag map={x.map} />
-                </div>
-                <div className="cs-sub">{x.text}</div>
-              </li>
-            ))}
-          </ul>
-          {bonusSpells.length + bonusFeatures.length > 0 && (
-            <>
-              <h3>Bonus actions</h3>
-              <ul className="cs-list">
-                {bonusFeatures.map((f) => (
-                  <li key={f.id}>
-                    <div className="cs-row">
-                      <b>{f.name}</b>
-                      <UsesOf f={f} />
-                      <Tag map={f.automated} />
-                    </div>
-                    <div className="cs-sub">{f.summary}</div>
-                  </li>
+        <main className="cs-grid">
+          <Panel title="Abilities, Skills & Proficiencies" className="cs-abilities">
+            <Sub title="Ability scores" className="cs-sp-abil">
+              <div className="cs-scores">
+                {ABILITIES.map((a) => (
+                  <div key={a} className="cs-score" title={ABILITY_NAME[a]}>
+                    <span className="cs-score-name">{ABILITY_NAME[a]}</span>
+                    <b>{fmt(sheet.mods[a])}</b>
+                    <span className="cs-score-raw">{sheet.abilities[a]}</span>
+                    <span className={`cs-save ${sheet.saveProfs.includes(a) ? 'prof' : ''}`}>
+                      <i /> save {fmt(sheet.saves[a])}
+                    </span>
+                  </div>
                 ))}
-                {bonusSpells.map((s) => (
-                  <li key={s.id}>
-                    <div className="cs-row">
-                      <b>{s.name}</b>
-                      <ConcBadge spell={s} />
-                      <Tag map={playable(s)} />
-                      <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
-                    </div>
-                    <div className="cs-sub">Cast as a bonus action. {s.summary}</div>
+              </div>
+            </Sub>
+            <Sub title="Skills" className="cs-sp-skill">
+              <ul className="cs-skills">
+                {skills.map(([id, s]) => (
+                  <li key={id} className={s.proficient ? 'prof' : ''}>
+                    <i className={s.expertise ? 'expert' : s.proficient ? 'on' : ''} />
+                    <span>{label(id)}</span>
+                    <small>{s.ability.toUpperCase()}</small>
+                    <b>{fmt(s.bonus)}</b>
                   </li>
                 ))}
               </ul>
-            </>
-          )}
-          <h3>Reactions</h3>
-          <ul className="cs-list">
-            <li>
-              <div className="cs-row">
-                <b>Opportunity attack</b>
-                <Tag map />
-              </div>
-              <div className="cs-sub">When a creature you can see leaves your reach, make one melee attack against it.</div>
-            </li>
-            {reactionFeatures.map((f) => (
-              <li key={f.id}>
-                <div className="cs-row">
-                  <b>{f.name}</b>
-                  <UsesOf f={f} />
-                  <Tag map={f.automated} />
-                </div>
-                <div className="cs-sub">{f.summary}</div>
-              </li>
-            ))}
-          </ul>
-          {usable.length > 0 && <h3>Features you spend</h3>}
-          <ul className="cs-list">
-            {usable.map((f) => (
-              <li key={f.id}>
-                <div className="cs-row">
-                  <b>{f.name}</b>
-                  <span className="cs-uses">
-                    <Pips
-                      className="cs-pips"
-                      max={f.uses!.max}
-                      used={live?.usesSpent?.[f.id] ?? 0}
-                      label={f.name}
-                      {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
-                    />
-                    <small>/{f.uses!.per} rest</small>
-                  </span>
-                </div>
-                <div className="cs-sub">{f.summary}</div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+            </Sub>
+            <Sub title="Proficiencies" className="cs-sp-prof">
+              <dl className="cs-profs">
+                <dt>Bonus</dt>
+                <dd>{fmt(sheet.profBonus)}</dd>
+                <dt>Armor</dt>
+                <dd className="cap">{sheet.armorProf.join(', ') || 'none'}</dd>
+                <dt>Weapons</dt>
+                <dd className="cap">{sheet.weaponProf.map(label).join(', ') || 'none'}</dd>
+                <dt>Tools</dt>
+                <dd className="cap">{sheet.tools.map(label).join(', ') || 'none'}</dd>
+                <dt>Languages</dt>
+                <dd className="cap">{sheet.languages.map(label).join(', ') || 'none'}</dd>
+                {sheet.darkvisionFt > 0 && (
+                  <>
+                    <dt>Senses</dt>
+                    <dd>Darkvision {sheet.darkvisionFt} ft</dd>
+                  </>
+                )}
+                {sheet.resist.length > 0 && (
+                  <>
+                    <dt>Resist</dt>
+                    <dd>{sheet.resist.join(', ')}</dd>
+                  </>
+                )}
+              </dl>
+            </Sub>
+          </Panel>
 
-        <Panel title="Spells" className="cs-spells">
-          {!sheet.spellcasting || spells.length === 0 ? (
-            <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
-          ) : (
-            <>
-              <div className="cs-casting">
-                <div>
-                  <b>{ABILITY_NAME[sheet.spellcasting.ability]}</b>
-                  <span>ability</span>
-                </div>
-                <div>
-                  <b>{sheet.spellcasting.saveDc}</b>
-                  <span>save DC</span>
-                </div>
-                <div>
-                  <b>{fmt(sheet.spellcasting.attackBonus)}</b>
-                  <span>spell attack</span>
-                </div>
-              </div>
-              {slotLevels.length > 0 && (
-                <div className="cs-slots">
-                  {slotLevels.map(([l, n]) => {
-                    const used = live?.slotsUsed[l] ?? 0;
-                    return (
-                      <span key={l}>
-                        {ordinal(l)}{' '}
-                        <Pips
-                          className="cs-pips"
-                          max={n}
-                          used={used}
-                          label={`${ordinal(l)}-level slots`}
-                          {...(live ? { onSet: (u: number) => void spend(`slot:${l}`, u) } : {})}
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-              {(sheet.castings ?? (sheet.casting ? [sheet.casting] : [])).map((k, i, all) => {
-                const who = all.length > 1 && k.classId ? `${nameOf(k.classId)}: ` : '';
-                return k.prepares === 'known' ? (
-                  <div className="cs-prepared" key={i}>
-                    <span>
-                      {who}
-                      <b>{k.prepared.length}</b> spells known{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
-                      {k.pact ? ' · slots come back on a short rest' : ''}
-                    </span>
-                    {live && (
-                      <button type="button" onClick={() => setSpellsOpen(true)}>
-                        Change spells…
-                      </button>
-                    )}
+          <Panel title="Actions" className="cs-actions">
+            <h3>Attacks{(sheet.attacksPerAction ?? 1) > 1 ? ` · ${sheet.attacksPerAction} per Attack action` : ''}</h3>
+            <ul className="cs-list">
+              {sheet.attacks.map((a) => (
+                <li key={a.id}>
+                  <div className="cs-row">
+                    <b>
+                      {a.name}
+                      {a.notProficient && <NoProf />}
+                    </b>
+                    <span className="cs-hit">{fmt(a.toHit)}</span>
                   </div>
-                ) : (
-                  <div className="cs-prepared" key={i}>
-                    <span>
-                      {who}
-                      <b>
-                        {k.prepared.length} of {k.preparedMax}
-                      </b>{' '}
-                      prepared{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
-                      {k.prepares === 'spellbook' ? ` · ${k.spellbook.length} in spellbook` : ''}
-                    </span>
-                    {live && (
-                      <button type="button" onClick={() => setPrepOpen(i)}>
-                        Prepare {all.length > 1 && k.classId ? `${nameOf(k.classId)} ` : ''}spells…
-                      </button>
-                    )}
+                  <div className="cs-sub">
+                    {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
+                    {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
                   </div>
-                );
-              })}
-              {byLevel.map(([lvl, list]) => (
-                <div key={lvl}>
-                  <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
-                  <ul className="cs-list">
-                    {list.map((s) => (
-                      <li key={s.id}>
-                        <div className="cs-row">
-                          <b>
-                            {s.name}
-                            {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
-                          </b>
-                          <ConcBadge spell={s} />
-                          <span className="cs-school">{s.school}</span>
-                          <Tag map={playable(s)} />
-                          <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
-                        </div>
-                        <div className="cs-meta">{spellMeta(s)}</div>
-                        <div className="cs-sub">{s.summary}</div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                </li>
               ))}
-            </>
-          )}
-        </Panel>
-
-        <Panel title="Features & Feats" className="cs-features">
-          {sources.map((src) => (
-            <div key={src}>
-              <h3>
-                {src === 'race' || src === 'subrace'
-                  ? 'Lineage'
-                  : src === 'class'
-                    ? nameOf(sheet.classId) || 'Class'
-                    : src === 'background'
-                      ? 'Background'
-                      : words(src)}
-              </h3>
-              <ul className="cs-list">
-                {traits
-                  .filter((f) => group(f.source) === src)
-                  .map((f) => (
+              {sheet.attacks.length === 0 && <li className="cs-none">No attacks.</li>}
+            </ul>
+            <h3>Actions</h3>
+            <ul className="cs-list">
+              {STANDARD_ACTIONS.filter((x) => x.needs !== 'spells' || spells.length > 0).map((x) => (
+                <li key={x.name}>
+                  <div className="cs-row">
+                    <b>{x.name}</b>
+                    <Tag map={x.map} />
+                  </div>
+                  <div className="cs-sub">{x.text}</div>
+                </li>
+              ))}
+            </ul>
+            {bonusSpells.length + bonusFeatures.length > 0 && (
+              <>
+                <h3>Bonus actions</h3>
+                <ul className="cs-list">
+                  {bonusFeatures.map((f) => (
                     <li key={f.id}>
                       <div className="cs-row">
                         <b>{f.name}</b>
-                        {!f.automated && (
-                          <span className="cs-tag table" title="Shown on the sheet; the GM rules on it">
-                            with the GM
-                          </span>
-                        )}
+                        <UsesOf f={f} />
+                        <Tag map={f.automated} />
                       </div>
                       <div className="cs-sub">{f.summary}</div>
                     </li>
                   ))}
-              </ul>
-            </div>
-          ))}
-          {sheet.features.length === 0 && <p className="cs-none">No features.</p>}
-          <h3>Feats &amp; improvements</h3>
-          {improvements.length > 0 && (
+                  {bonusSpells.map((s) => (
+                    <li key={s.id}>
+                      <div className="cs-row">
+                        <b>{s.name}</b>
+                        <ConcBadge spell={s} />
+                        <Tag map={playable(s)} />
+                        <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
+                      </div>
+                      <div className="cs-sub">Cast as a bonus action. {s.summary}</div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <h3>Reactions</h3>
             <ul className="cs-list">
-              {improvements.map((i) => (
-                <li key={i.path} className="cs-improve">
-                  <span className="cs-level">Level {i.level}</span>
-                  <div>
-                    <div className="cs-row">
-                      <b>{i.title}</b>
-                      {i.gm && <span className="cs-tag table">with the GM</span>}
-                    </div>
-                    {i.detail && <div className="cs-sub">{i.detail}</div>}
-                  </div>
-                  {live && (
-                    <button type="button" className="cs-small" onClick={() => setFeatPath(i.path)} aria-label={`Change the level ${i.level} improvement`}>
-                      Change…
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {otherFeats.length > 0 ? (
-            <ul className="cs-list">
-              {otherFeats.map((f) => (
+              <li>
+                <div className="cs-row">
+                  <b>Opportunity attack</b>
+                  <Tag map />
+                </div>
+                <div className="cs-sub">When a creature you can see leaves your reach, make one melee attack against it.</div>
+              </li>
+              {reactionFeatures.map((f) => (
                 <li key={f.id}>
                   <div className="cs-row">
                     <b>{f.name}</b>
-                    {!f.automated && <span className="cs-tag table">with the GM</span>}
+                    <UsesOf f={f} />
+                    <Tag map={f.automated} />
                   </div>
                   <div className="cs-sub">{f.summary}</div>
                 </li>
               ))}
             </ul>
-          ) : (
-            !improvements.length && <p className="cs-none">None yet. Each ability score improvement (4th level, and later) can be a feat instead.</p>
-          )}
-        </Panel>
-
-        <Panel
-          title="Inventory"
-          className="cs-inventory"
-          tools={
-            live && (
-              <button type="button" onClick={() => setAddOpen(true)}>
-                Add…
-              </button>
-            )
-          }
-        >
-          <ul className="cs-list cs-items">
-            {sheet.items.map((i) => {
-              const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
-              const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
-              const g = SRD_CONTENT.items.find((x) => x.id === i.id);
-              /* Sheets saved before items said what they were: work it out. */
-              const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
-              const on =
-                i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
-              const wearable = kind !== 'gear';
-              const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
-              return (
-                <li key={i.id}>
+            {usable.length > 0 && <h3>Features you spend</h3>}
+            <ul className="cs-list">
+              {usable.map((f) => (
+                <li key={f.id}>
                   <div className="cs-row">
-                    <b>
-                      {i.name}
-                      {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
-                      {on && unskilled && <NoProf />}
-                    </b>
-                    {on && <span className="cs-tag worn">{kind === 'weapon' ? 'readied' : 'worn'}</span>}
-                    {g?.magic && (
-                      <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
-                        with the GM
-                      </span>
-                    )}
-                    {live && (
-                      <span className="cs-inv-acts">
-                        {wearable && (
-                          <button
-                            type="button"
-                            className="link"
-                            title={
-                              on
-                                ? 'Put away: no longer worn or at hand'
-                                : kind === 'weapon'
-                                  ? 'Have it at hand: its attacks show. Two hands hold one weapon, or two light ones; a two-handed weapon puts the shield away'
-                                  : 'Wear it'
-                            }
-                            onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
-                          >
-                            {kind === 'weapon' ? (on ? 'put away' : 'ready') : on ? 'unequip' : 'equip'}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="link"
-                          aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
-                          title={i.qty > 1 ? 'Remove one' : 'Remove'}
-                          onClick={() =>
-                            (i.qty > 1 || window.confirm(`Remove ${i.name}?`)) && void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 })
-                          }
-                        >
-                          {i.qty > 1 ? '−1' : 'remove'}
-                        </button>
-                        {i.qty > 1 && (
-                          <button
-                            type="button"
-                            className="link"
-                            aria-label={`Remove all ${i.name}`}
-                            title="Remove all"
-                            onClick={() =>
-                              window.confirm(`Remove all ${i.qty} ${i.name}?`) && void act({ type: 'character.inventory', op: 'remove', item: i.id })
-                            }
-                          >
-                            all
-                          </button>
-                        )}
-                      </span>
-                    )}
+                    <b>{f.name}</b>
+                    <span className="cs-uses">
+                      <Pips
+                        className="cs-pips"
+                        max={f.uses!.max}
+                        used={live?.usesSpent?.[f.id] ?? 0}
+                        label={f.name}
+                        {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
+                      />
+                      <small>/{f.uses!.per} rest</small>
+                    </span>
                   </div>
-                  {w && (
-                    <div className="cs-sub">
-                      {w.damage} {w.type}
-                      {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
-                    </div>
-                  )}
-                  {a && (
-                    <div className="cs-sub">
-                      {a.category === 'shield' ? `+${a.base} AC` : `AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`} · {a.category}
-                      {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
-                    </div>
-                  )}
-                  {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
-                  {g?.magic && (
-                    <div className="cs-sub">
-                      <i>{magicLine(g.magic)}</i> · {g.magic.summary}
-                    </div>
-                  )}
+                  <div className="cs-sub">{f.summary}</div>
                 </li>
-              );
-            })}
-            {sheet.items.length === 0 && <li className="cs-none">Nothing carried.</li>}
-          </ul>
-        </Panel>
+              ))}
+            </ul>
+          </Panel>
 
-        <Panel
-          title="Miscellaneous"
-          className="cs-story"
-          tools={
-            mine ? (
-              <button type="button" className="cs-tool" onClick={() => setNotesOpen(true)}>
-                {st.notes ? 'Edit notes…' : 'Add notes…'}
-              </button>
-            ) : undefined
-          }
-        >
-          <h3>Effects</h3>
-          {live && statusOf(live, null).length > 0 ? (
-            <div className="cs-effects">
-              <StatusStrip
-                entries={statusOf(live, null)}
-                nameOf={(ref) => (ref.id === String(characterId) && !ref.sceneId ? sheet.name : ref.sceneId ? 'a creature on the map' : 'another character')}
-                canEnd={(e) => e.kind !== 'concentration'}
-                onEnd={(e) =>
-                  void act(
-                    e.kind === 'condition'
-                      ? { type: 'character.condition.remove', condition: e.icon as Condition }
-                      : { type: 'character.effect.end', effectId: e.effectId! },
-                  )
-                }
-              />
-              <small className="muted">Click one to see what it does, or to remove it by hand. Spells held by concentration are dropped on the map.</small>
-            </div>
-          ) : (
-            <p className="cs-none">Nothing on {sheet.name} now.</p>
+          <Panel title="Spells" className="cs-spells">
+            {!sheet.spellcasting || spells.length === 0 ? (
+              <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
+            ) : (
+              <>
+                <div className="cs-casting">
+                  <div>
+                    <b>{ABILITY_NAME[sheet.spellcasting.ability]}</b>
+                    <span>ability</span>
+                  </div>
+                  <div>
+                    <b>{sheet.spellcasting.saveDc}</b>
+                    <span>save DC</span>
+                  </div>
+                  <div>
+                    <b>{fmt(sheet.spellcasting.attackBonus)}</b>
+                    <span>spell attack</span>
+                  </div>
+                </div>
+                {slotLevels.length > 0 && (
+                  <div className="cs-slots">
+                    {slotLevels.map(([l, n]) => {
+                      const used = live?.slotsUsed[l] ?? 0;
+                      return (
+                        <span key={l}>
+                          {ordinal(l)}{' '}
+                          <Pips
+                            className="cs-pips"
+                            max={n}
+                            used={used}
+                            label={`${ordinal(l)}-level slots`}
+                            {...(live ? { onSet: (u: number) => void spend(`slot:${l}`, u) } : {})}
+                          />
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                {(sheet.castings ?? (sheet.casting ? [sheet.casting] : [])).map((k, i, all) => {
+                  const who = all.length > 1 && k.classId ? `${nameOf(k.classId)}: ` : '';
+                  return k.prepares === 'known' ? (
+                    <div className="cs-prepared" key={i}>
+                      <span>
+                        {who}
+                        <b>{k.prepared.length}</b> spells known{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
+                        {k.pact ? ' · slots come back on a short rest' : ''}
+                      </span>
+                      {live && owns && (
+                        <button type="button" onClick={() => setSpellsOpen(true)}>
+                          Change spells…
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="cs-prepared" key={i}>
+                      <span>
+                        {who}
+                        <b>
+                          {k.prepared.length} of {k.preparedMax}
+                        </b>{' '}
+                        prepared{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
+                        {k.prepares === 'spellbook' ? ` · ${k.spellbook.length} in spellbook` : ''}
+                      </span>
+                      {live && owns && (
+                        <button type="button" onClick={() => setPrepOpen(i)}>
+                          Prepare {all.length > 1 && k.classId ? `${nameOf(k.classId)} ` : ''}spells…
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {byLevel.map(([lvl, list]) => (
+                  <div key={lvl}>
+                    <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
+                    <ul className="cs-list">
+                      {list.map((s) => (
+                        <li key={s.id}>
+                          <div className="cs-row">
+                            <b>
+                              {s.name}
+                              {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
+                            </b>
+                            <ConcBadge spell={s} />
+                            <span className="cs-school">{s.school}</span>
+                            <Tag map={playable(s)} />
+                            <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
+                          </div>
+                          <div className="cs-meta">{spellMeta(s)}</div>
+                          <div className="cs-sub">{s.summary}</div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </>
+            )}
+          </Panel>
+
+          <Panel title="Features & Feats" className="cs-features">
+            {sources.map((src) => (
+              <div key={src}>
+                <h3>
+                  {src === 'race' || src === 'subrace'
+                    ? 'Lineage'
+                    : src === 'class'
+                      ? nameOf(sheet.classId) || 'Class'
+                      : src === 'background'
+                        ? 'Background'
+                        : words(src)}
+                </h3>
+                <ul className="cs-list">
+                  {traits
+                    .filter((f) => group(f.source) === src)
+                    .map((f) => (
+                      <li key={f.id}>
+                        <div className="cs-row">
+                          <b>{f.name}</b>
+                          {!f.automated && (
+                            <span className="cs-tag table" title="Shown on the sheet; the GM rules on it">
+                              with the GM
+                            </span>
+                          )}
+                        </div>
+                        <div className="cs-sub">{f.summary}</div>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+            {sheet.features.length === 0 && <p className="cs-none">No features.</p>}
+            <h3>Feats &amp; improvements</h3>
+            {improvements.length > 0 && (
+              <ul className="cs-list">
+                {improvements.map((i) => (
+                  <li key={i.path} className="cs-improve">
+                    <span className="cs-level">Level {i.level}</span>
+                    <div>
+                      <div className="cs-row">
+                        <b>{i.title}</b>
+                        {i.gm && <span className="cs-tag table">with the GM</span>}
+                      </div>
+                      {i.detail && <div className="cs-sub">{i.detail}</div>}
+                    </div>
+                    {live && owns && (
+                      <button type="button" className="cs-small" onClick={() => setFeatPath(i.path)} aria-label={`Change the level ${i.level} improvement`}>
+                        Change…
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {otherFeats.length > 0 ? (
+              <ul className="cs-list">
+                {otherFeats.map((f) => (
+                  <li key={f.id}>
+                    <div className="cs-row">
+                      <b>{f.name}</b>
+                      {!f.automated && <span className="cs-tag table">with the GM</span>}
+                    </div>
+                    <div className="cs-sub">{f.summary}</div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              !improvements.length && <p className="cs-none">None yet. Each ability score improvement (4th level, and later) can be a feat instead.</p>
+            )}
+          </Panel>
+
+          <Panel
+            title="Inventory"
+            className="cs-inventory"
+            tools={
+              live &&
+              changes && (
+                <button type="button" onClick={() => setAddOpen(true)}>
+                  Add…
+                </button>
+              )
+            }
+          >
+            <ul className="cs-list cs-items">
+              {sheet.items.map((i) => {
+                const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
+                const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
+                const g = SRD_CONTENT.items.find((x) => x.id === i.id);
+                /* Sheets saved before items said what they were: work it out. */
+                const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
+                const on =
+                  i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
+                const wearable = kind !== 'gear';
+                const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
+                return (
+                  <li key={i.id}>
+                    <div className="cs-row">
+                      <b>
+                        {i.name}
+                        {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
+                        {on && unskilled && <NoProf />}
+                      </b>
+                      {on && <span className="cs-tag worn">{kind === 'weapon' ? 'readied' : 'worn'}</span>}
+                      {g?.magic && (
+                        <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
+                          with the GM
+                        </span>
+                      )}
+                      {live && (
+                        <span className="cs-inv-acts">
+                          {wearable && (
+                            <button
+                              type="button"
+                              className="link"
+                              title={
+                                on
+                                  ? 'Put away: no longer worn or at hand'
+                                  : kind === 'weapon'
+                                    ? 'Have it at hand: its attacks show. Two hands hold one weapon, or two light ones; a two-handed weapon puts the shield away'
+                                    : 'Wear it'
+                              }
+                              onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
+                            >
+                              {kind === 'weapon' ? (on ? 'put away' : 'ready') : on ? 'unequip' : 'equip'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="link"
+                            aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
+                            title={i.qty > 1 ? 'Remove one' : 'Remove'}
+                            onClick={() =>
+                              (i.qty > 1 || window.confirm(`Remove ${i.name}?`)) && void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 })
+                            }
+                          >
+                            {i.qty > 1 ? '−1' : 'remove'}
+                          </button>
+                          {i.qty > 1 && (
+                            <button
+                              type="button"
+                              className="link"
+                              aria-label={`Remove all ${i.name}`}
+                              title="Remove all"
+                              onClick={() =>
+                                window.confirm(`Remove all ${i.qty} ${i.name}?`) && void act({ type: 'character.inventory', op: 'remove', item: i.id })
+                              }
+                            >
+                              all
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    {w && (
+                      <div className="cs-sub">
+                        {w.damage} {w.type}
+                        {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
+                      </div>
+                    )}
+                    {a && (
+                      <div className="cs-sub">
+                        {a.category === 'shield' ? `+${a.base} AC` : `AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`} ·{' '}
+                        {a.category}
+                        {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
+                      </div>
+                    )}
+                    {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
+                    {g?.magic && (
+                      <div className="cs-sub">
+                        <i>{magicLine(g.magic)}</i> · {g.magic.summary}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+              {sheet.items.length === 0 && <li className="cs-none">Nothing carried.</li>}
+            </ul>
+          </Panel>
+
+          <Panel
+            title="Miscellaneous"
+            className="cs-story"
+            tools={
+              mine ? (
+                <button type="button" className="cs-tool" onClick={() => setNotesOpen(true)}>
+                  {st.notes ? 'Edit notes…' : 'Add notes…'}
+                </button>
+              ) : undefined
+            }
+          >
+            <h3>Effects</h3>
+            {live && statusOf(live, null).length > 0 ? (
+              <div className="cs-effects">
+                <StatusStrip
+                  entries={statusOf(live, null)}
+                  nameOf={(ref) => (ref.id === String(characterId) && !ref.sceneId ? sheet.name : ref.sceneId ? 'a creature on the map' : 'another character')}
+                  canEnd={(e) => e.kind !== 'concentration'}
+                  onEnd={(e) =>
+                    void act(
+                      e.kind === 'condition'
+                        ? { type: 'character.condition.remove', condition: e.icon as Condition }
+                        : { type: 'character.effect.end', effectId: e.effectId! },
+                    )
+                  }
+                />
+                {changes && (
+                  <small className="muted">Click one to see what it does, or to remove it by hand. Spells held by concentration are dropped on the map.</small>
+                )}
+              </div>
+            ) : (
+              <p className="cs-none">Nothing on {sheet.name} now.</p>
+            )}
+            <h3>Story</h3>
+            {details.appearance && (
+              <>
+                <h4>Appearance</h4>
+                <p>{details.appearance}</p>
+              </>
+            )}
+            {details.backstory && (
+              <>
+                <h4>Backstory</h4>
+                <p className="cs-backstory">{details.backstory}</p>
+              </>
+            )}
+            {!details.appearance && !details.backstory && (
+              <p className="cs-none">
+                No story written yet.
+                {owns && (
+                  <>
+                    {' '}
+                    <a href={`#/character/${characterId}`}>Add appearance and backstory</a>.
+                  </>
+                )}
+              </p>
+            )}
+            <h3>Notes</h3>
+            {st.notes ? (
+              <p className="cs-notes">{st.notes}</p>
+            ) : (
+              <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
+            )}
+          </Panel>
+          {notesOpen && (
+            <NotesModal
+              name={sheet.name}
+              notes={st.notes ?? ''}
+              onSave={async (notes) => {
+                const r = await session.submit(me.accountId, { characterId }, { type: 'character.notes', notes });
+                reload();
+                return r.ok ? null : r.message;
+              }}
+              onClose={() => setNotesOpen(false)}
+            />
           )}
-          <h3>Story</h3>
-          {details.appearance && (
-            <>
-              <h4>Appearance</h4>
-              <p>{details.appearance}</p>
-            </>
-          )}
-          {details.backstory && (
-            <>
-              <h4>Backstory</h4>
-              <p className="cs-backstory">{details.backstory}</p>
-            </>
-          )}
-          {!details.appearance && !details.backstory && (
-            <p className="cs-none">
-              No story written yet. <a href={`#/character/${characterId}`}>Add appearance and backstory</a>.
-            </p>
-          )}
-          <h3>Notes</h3>
-          {st.notes ? (
-            <p className="cs-notes">{st.notes}</p>
-          ) : (
-            <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
-          )}
-        </Panel>
-        {notesOpen && (
-          <NotesModal
-            name={sheet.name}
-            notes={st.notes ?? ''}
-            onSave={async (notes) => {
-              const r = await session.submit(me.accountId, { characterId }, { type: 'character.notes', notes });
-              reload();
-              return r.ok ? null : r.message;
-            }}
-            onClose={() => setNotesOpen(false)}
-          />
-        )}
-      </main>
+        </main>
+      </fieldset>
     </div>
   );
 }

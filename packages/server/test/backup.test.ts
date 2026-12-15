@@ -1,4 +1,4 @@
-/* Character backup files: downloaded by the owner, restored as a new character through the usual intents. */
+/* Character backup files, downloaded by the owner and restored as a new character; and who else may see a character. */
 
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
@@ -86,5 +86,32 @@ describe('character backups', () => {
     expect(original.state.campaign).not.toBeNull();
     const listed = (await bob.call('GET', '/api/me')).body.characters.find((c: { characterId: number }) => c.characterId === copyId);
     expect(listed).toMatchObject({ name: 'Brannoc', status: 'active' });
+  });
+
+  it('shows a character to its campaign: the GM may change it, other players only read it (without its notes), and no one else sees it', async () => {
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const brannoc = ((await alice.call('GET', '/api/me')).body.characters as { characterId: number; name: string }[]).find((c) => c.name === 'Brannoc')!;
+    expect((await alice.intent({ characterId: brannoc.characterId }, { type: 'character.notes', notes: 'owes the miller a favour' })).ok).toBe(true);
+    const own = (await alice.call('GET', `/api/characters/${brannoc.characterId}`)).body;
+    expect(own).toMatchObject({ access: 'owner', state: { notes: 'owes the miller a favour' } });
+
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    expect((await gm.call('GET', `/api/characters/${brannoc.characterId}`)).body).toMatchObject({ access: 'gm', state: { notes: 'owes the miller a favour' } });
+
+    const bob = new Browser();
+    await bob.signIn('Bob');
+    const seen = await bob.call('GET', `/api/characters/${brannoc.characterId}`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.access).toBe('view');
+    expect(seen.body.state.sheet).toEqual(own.state.sheet);
+    expect(seen.body.state.notes).toBeUndefined();
+    expect((await bob.intent({ characterId: brannoc.characterId }, { type: 'character.inspiration', on: true })).ok).toBe(false);
+
+    /* A character in no campaign: its owner's alone. */
+    const loner = (await bob.intent({ newCharacter: true }, { type: 'character.create', name: 'Nobody' })).characterId as number;
+    expect((await alice.call('GET', `/api/characters/${loner}`)).status).toBe(404);
+    expect((await gm.call('GET', `/api/characters/${loner}`)).status).toBe(404);
   });
 });

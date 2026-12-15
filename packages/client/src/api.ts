@@ -182,6 +182,8 @@ export interface CharacterView {
   characterId: number;
   state: CharacterState;
   campaign: { campaignId: number; name: string; status: 'pending' | 'approved'; warnings: string[]; settings: Record<string, unknown> } | null;
+  /** Who is looking: the owner, the campaign's GM, or one of its players (who only reads). */
+  access: 'owner' | 'gm' | 'view';
 }
 
 export interface InvitePreview {

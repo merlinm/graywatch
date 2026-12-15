@@ -463,31 +463,49 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
   };
 }
 
-/** A character for its owner's editor: the whole stream state, and the campaign it is in. */
+/**
+ * A character: for its owner's editor and sheet, and the sheet for the rest
+ * of its campaign. `access` says who is looking: the owner changes it all, the
+ * campaign's GM what the GM may, and its other players only read (without the
+ * owner's notes). Anyone else gets nothing.
+ */
 export interface CharacterView {
   characterId: number;
   state: CharacterState;
   campaign: { campaignId: number; name: string; status: 'pending' | 'approved'; warnings: string[]; settings: Record<string, unknown> } | null;
+  access: 'owner' | 'gm' | 'view';
 }
 
 export async function characterView(db: Db, characterId: number, accountId: number): Promise<CharacterView | null> {
-  const ch = (
-    await db.query<{ state: CharacterState | null; account_id: number }>('SELECT state, account_id FROM gw.character WHERE character_id = $1', [characterId])
-  ).rows[0];
-  if (!ch?.state || ch.account_id !== accountId) return null;
-  const camp = (
-    await db.query<{ campaign_id: number; name: string; status: 'pending' | 'approved'; warnings: string[]; settings: Record<string, unknown> }>(
-      `SELECT cc.campaign_id, c.name, cc.status, cc.warnings, c.settings
-       FROM gw.campaign_character cc
-       JOIN gw.campaign c ON c.campaign_id = cc.campaign_id
-       WHERE cc.character_id = $1 AND cc.status IN ('pending', 'approved')`,
-      [characterId],
+  const r = (
+    await db.query<{
+      state: CharacterState | null;
+      account_id: number;
+      campaign_id: number | null;
+      name: string | null;
+      status: 'pending' | 'approved' | null;
+      warnings: string[] | null;
+      settings: Record<string, unknown> | null;
+      role: 'gm' | 'player' | null;
+    }>(
+      `SELECT ch.state, ch.account_id, cc.campaign_id, c.name, cc.status, cc.warnings, c.settings,
+         CASE WHEN cc.campaign_id IS NOT NULL THEN gw.member_role(cc.campaign_id, $2) END AS role
+       FROM gw.character ch
+       LEFT JOIN gw.campaign_character cc ON cc.character_id = ch.character_id AND cc.status IN ('pending', 'approved')
+       LEFT JOIN gw.campaign c ON c.campaign_id = cc.campaign_id
+       WHERE ch.character_id = $1`,
+      [characterId, accountId],
     )
   ).rows[0];
+  if (!r?.state) return null;
+  const access = r.account_id === accountId ? 'owner' : r.role === 'gm' ? 'gm' : r.role === 'player' && r.status === 'approved' ? 'view' : null;
+  if (!access) return null;
   return {
     characterId,
-    state: ch.state,
-    campaign: camp ? { campaignId: camp.campaign_id, name: camp.name, status: camp.status, warnings: camp.warnings, settings: camp.settings } : null,
+    state: access === 'view' ? { ...r.state, notes: undefined } : r.state,
+    campaign:
+      r.campaign_id !== null ? { campaignId: r.campaign_id, name: r.name!, status: r.status!, warnings: r.warnings ?? [], settings: r.settings ?? {} } : null,
+    access,
   };
 }
 

@@ -4726,6 +4726,20 @@ button.token-row .row-sub {
 }
 .sheet-head.pc h2 {
   margin-bottom: 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The class and level, small beside the name, on the same line. */
+.sheet-class {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: normal;
+  opacity: 0.75;
+}
+.sheet-head.pc .sheet-full {
+  flex: none;
 }
 .cs-page {
   height: 100%;
@@ -11492,4 +11506,16 @@ a.chip {
   .help-contents {
     position: static;
   }
+}
+/* The sheet's controls in one box, so a look at another's character can turn them all off. */
+.cs-lock {
+  display: contents;
+}
+.cs-readonly {
+  color: var(--gilt);
+  font-style: italic;
+}
+/* Reading another's sheet: its text-link actions (equip, remove, use one up) are not there at all. */
+.cs-lock:disabled button.link {
+  display: none;
 }

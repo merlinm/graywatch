@@ -120,6 +120,13 @@ export function CharacterPage({ me, characterId }: { me: Me; characterId: number
 
   if (error) return <p className="page error">{error}</p>;
   if (!view) return <p className="page">Loading…</p>;
+  /* Someone else's character (a GM's or a fellow player's look): its sheet is where to see it. */
+  if (view.access !== 'owner')
+    return (
+      <p className="page">
+        {view.state.build.details.name || 'This'} is not your character. <a href={`#/character/${characterId}/sheet`}>Open its sheet</a>
+      </p>
+    );
   return view.state.status === 'draft' ? (
     <DraftEditor view={view} submit={submit} reload={load} />
   ) : (
