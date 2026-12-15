@@ -167,6 +167,15 @@ describe('spells', () => {
     expect(ev(r, 'damage.dealt').total).toBe(6 + 7 + 3);
   });
 
+  it("an uploaded class's spell dice: added once a cast, of the spell's first type", () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: WIZARD, ...traits({ spellDamage: [{ types: ['fire'], bonus: 0, dice: '1d6', source: 'Sear' }] }) });
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([15, 10]);
+    const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, [14, 6, 7, 4], wiz);
+    expect(ev(r, 'damage.dealt').total).toBe(6 + 7 + 4);
+  });
+
   it('Disciple of Life: healing spells heal 2 + the slot level more', () => {
     const t = new Table();
     t.hero('cleric', 1, 1, { spellcasting: CLERIC, ...traits({ healBonus: 2 }) });

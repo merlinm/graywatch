@@ -172,7 +172,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'feature.used': {
       const cost = p.cost === 'bonus' ? ' (bonus action)' : p.cost === 'reaction' ? ' (reaction)' : '';
       const spent = p.spent ? `, ${p.spent.amount} ${p.spent.of} spent` : '';
-      return `${name(p.creatureId)} uses ${p.name}${cost}${spent}: ${p.summary}`;
+      const rolled = p.rolled ? ` Rolled ${p.rolled.total} on ${p.rolled.dice}: ${p.rolled.text}` : '';
+      return `${name(p.creatureId)} uses ${p.name}${cost}${spent}: ${p.summary}${rolled}`;
     }
     case 'chat.said':
       return p.text;

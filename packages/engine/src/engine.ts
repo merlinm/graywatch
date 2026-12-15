@@ -1263,7 +1263,7 @@ function placeZone(
         endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
       },
     });
-  const extra = spellBonus(
+  const extra = spellExtras(
     caster,
     sp,
     st.damage.map((d) => d.type),
@@ -1278,11 +1278,14 @@ function placeZone(
     radiusFt: st.radiusFt,
     reachFt: st.reachFt,
     save: { ability: st.ability, dc: saveDc },
-    damage: st.damage.map((d, k) => ({
-      dice: scaleDice(d.dice, 1, d.perSlot, slot - sp.level),
-      bonus: (d.bonus ?? 0) + (k === 0 ? extra : 0),
-      type: d.type,
-    })),
+    damage: [
+      ...st.damage.map((d, k) => ({
+        dice: scaleDice(d.dice, 1, d.perSlot, slot - sp.level),
+        bonus: (d.bonus ?? 0) + (k === 0 ? extra.bonus : 0),
+        type: d.type,
+      })),
+      ...(st.damage[0] ? extra.dice.map((dice) => ({ dice, bonus: 0, type: st.damage[0]!.type })) : []),
+    ],
     half: st.half,
     enemiesOnly: !!st.enemiesOnly,
     slows: !!st.slows,
@@ -1703,26 +1706,49 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
 
 /* ---------------- spells ---------------- */
 
-/** What a caster's features add to one damage roll of this spell (Empowered Evocation, Agonizing Blast). */
-function spellBonus(caster: Creature, sp: SpellDef, types: DamageType[]): number {
-  return (caster.traits?.spellDamage ?? [])
-    .filter((x) => (!x.school || x.school === sp.school) && (!x.spells || x.spells.includes(sp.id)) && (!x.types || x.types.some((y) => types.includes(y))))
-    .reduce((n, x) => n + x.bonus, 0);
+/**
+ * What a caster's features add to one damage roll of this spell (Empowered
+ * Evocation, Agonizing Blast): a bonus, and dice of the spell's first type.
+ * `first`: the cast's first hit, which every such feature adds to; a later
+ * hit gets only those that add to each hit.
+ */
+function spellExtras(caster: Creature, sp: SpellDef, types: DamageType[], first = true): { bonus: number; dice: string[] } {
+  const all = (caster.traits?.spellDamage ?? []).filter(
+    (x) =>
+      (first || x.eachHit) &&
+      (!x.school || x.school === sp.school) &&
+      (!x.spells || x.spells.includes(sp.id)) &&
+      (!x.types || x.types.some((y) => types.includes(y))),
+  );
+  return { bonus: all.reduce((n, x) => n + x.bonus, 0), dice: all.flatMap((x) => (x.dice ? [x.dice] : [])) };
 }
 
 function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): RolledDamage[] {
   const tier = sp.cantripScaling ? cantripTier(caster.spellcasting!.casterLevel) : 1;
-  const extra = spellBonus(
+  const extra = spellExtras(
     caster,
     sp,
     specs.map((d) => d.type),
   );
-  return specs.map((d, i) => {
+  const rolled = specs.map((d, i) => {
     const dice = scaleDice(d.dice, tier, d.perSlot, slot - sp.level);
     const r = rollDice(dice, c.rng);
-    const bonus = (d.bonus ?? 0) + (i === 0 ? extra : 0);
+    const bonus = (d.bonus ?? 0) + (i === 0 ? extra.bonus : 0);
     return { type: d.type, dice, rolls: keptRolls(r), bonus, raw: Math.max(0, r.total + bonus) };
   });
+  /* A feature's own dice (an uploaded class's), of the spell's first type. */
+  for (const dice of specs[0] ? extra.dice : []) {
+    const r = rollDice(dice, c.rng);
+    rolled.push({ type: specs[0]!.type, dice, rolls: keptRolls(r), bonus: 0, raw: Math.max(0, r.total) });
+  }
+  return rolled;
+}
+
+/** What an uploaded class's healing features add to this spell's healing, cast with a slot. */
+function healExtras(caster: Creature, sp: SpellDef, slot: number): number {
+  return (caster.traits?.healBonuses ?? [])
+    .filter((x) => (!x.school || x.school === sp.school) && (!x.spells || x.spells.includes(sp.id)))
+    .reduce((n, x) => n + x.bonus + (x.plusSpellLevel ? slot : 0), 0);
 }
 
 function toRecords(t: Creature, rolled: RolledDamage[]): DamageRecord[] {
@@ -1937,19 +1963,17 @@ function castSpell(c: Ctx, plan: CastPlan) {
           if (!x || !isAlive(x) || x.death.dead) continue;
           const tier = sp.cantripScaling ? cantripTier(sc.casterLevel) : 1;
           attack.damage = st.damage.map((d) => ({ dice: scaleDice(d.dice, tier, d.perSlot, slot - sp.level), bonus: d.bonus ?? 0, type: d.type }));
-          /* A feature's bonus goes on the first hit's damage, or on every hit's (Agonizing Blast). */
-          const each = (caster.traits?.spellDamage ?? []).some((x) => x.eachHit && (!x.spells || x.spells.includes(sp.id)));
-          if (attack.damage.length && (each || n === 0))
-            attack.damage[0] = {
-              ...attack.damage[0]!,
-              bonus:
-                attack.damage[0]!.bonus +
-                spellBonus(
-                  caster,
-                  sp,
-                  st.damage.map((d) => d.type),
-                ),
-            };
+          /* A feature's bonus and dice go on the first hit's damage, or on every hit's (Agonizing Blast). */
+          const extra = spellExtras(
+            caster,
+            sp,
+            st.damage.map((d) => d.type),
+            n === 0,
+          );
+          if (attack.damage.length) {
+            attack.damage[0] = { ...attack.damage[0]!, bonus: attack.damage[0]!.bonus + extra.bonus };
+            for (const dice of extra.dice) attack.damage.push({ dice, bonus: 0, type: attack.damage[0]!.type });
+          }
           const before = creatureOf(c.w, id)!;
           const outcome = resolveAttack(c, caster.id, id, attack, false, sp.id);
           if (st.drain) drain(c, caster.id, before);
@@ -1996,7 +2020,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
           if (st.notTypes?.includes(x.creatureType)) continue;
           /* Disciple of Life: healing spells of 1st level or higher add a flat amount plus the slot's level. */
           const bonus =
-            (st.addMod ? abilityMod(caster.abilities[sc.ability]) : 0) + (slot > 0 && caster.traits?.healBonus ? caster.traits.healBonus + slot : 0);
+            (st.addMod ? abilityMod(caster.abilities[sc.ability]) : 0) +
+            (slot > 0 && caster.traits?.healBonus ? caster.traits.healBonus + slot : 0) +
+            (slot > 0 ? healExtras(caster, sp, slot) : 0);
           if (st.amount !== undefined) heal(c, x, st.amount + (st.amountPerSlot ?? 0) * Math.max(0, slot - sp.level) + bonus);
           else {
             const dice = scaleDice(st.dice ?? '1d1', 1, st.perSlot, slot - sp.level);
@@ -3830,6 +3856,12 @@ const HANDLERS: Handlers = {
       live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: pool.id, used: used + amount, reason: f.name });
       spent = { amount, of: pool.name };
     }
+    let rolled: { dice: string; rolls: number[]; total: number; text: string } | undefined;
+    if (gm.roll) {
+      const r = rollDice(gm.roll.dice, c.rng);
+      const row = gm.roll.table.find((x) => x.from <= r.total && r.total <= x.to);
+      rolled = { dice: gm.roll.dice, rolls: keptRolls(r), total: r.total, text: row?.text ?? '' };
+    }
     scene(c, {
       type: 'feature.used',
       by: c.actor.userId,
@@ -3839,6 +3871,7 @@ const HANDLERS: Handlers = {
       summary: f.summary,
       cost,
       ...(spent ? { spent } : {}),
+      ...(rolled ? { rolled } : {}),
     });
   },
 

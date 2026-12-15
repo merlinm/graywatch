@@ -124,6 +124,6 @@ export async function uploadClass(db: Db, accountId: number, file: unknown): Pro
 
 /** Takes one of the account's classes away; characters keep their snapshots. False: none of that key. */
 export async function deleteClass(db: Db, accountId: number, key: string): Promise<boolean> {
-  const r = await db.query('DELETE FROM gw.account_class k WHERE k.account_id = $1 AND k.class_key = $2', [accountId, key]);
-  return (r.rowCount ?? 0) > 0;
+  const r = await db.query<{ ok: boolean }>('SELECT gw.account_class_delete($1, $2) AS ok', [accountId, key]);
+  return r.rows[0]!.ok;
 }

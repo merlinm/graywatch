@@ -626,6 +626,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const canLevel = !!cls && next <= 20 && classes.some((c) => c.levels[String(levelOf(c.id) + 1)]);
   const [levelling, setLevelling] = useState(false);
   const [levelChoices, setLevelChoices] = useState<Record<string, string[]>>({});
+  /* One pick the class lets go of as it levels, and what takes its place. */
+  const [swap, setSwap] = useState<{ choice: string; from: string; to: string } | null>(null);
   const [hp, setHp] = useState<'average' | 'roll' | 'entered'>('average');
   const [entered, setEntered] = useState('');
   const [details, setDetails] = useState(s.build.details);
@@ -634,7 +636,11 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const [joinId, setJoinId] = useState('');
 
   const average = lvCls ? Math.floor(lvCls.hitDie / 2) + 1 : 0;
-  const levelBuild = useMemo(() => ({ ...s.build, choices: { ...s.build.choices, ...levelChoices } }), [s.build, levelChoices]);
+  const levelBuild = useMemo(() => {
+    const choices = { ...s.build.choices, ...levelChoices };
+    if (swap?.to) choices[swap.choice] = (choices[swap.choice] ?? []).map((x) => (x === swap.from ? swap.to : x));
+    return { ...s.build, choices };
+  }, [s.build, levelChoices, swap]);
   const preview = useMemo(
     () =>
       levelling && lvCls
@@ -648,6 +654,9 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const adjustPreview = useMemo(() => deriveSheet({ ...s.build, adjust }, { levels: s.levels, rolled: s.rolled }).sheet, [s.build, s.levels, s.rolled, adjust]);
   const adjustEdited = JSON.stringify(adjust) !== JSON.stringify(s.build.adjust ?? {});
   const newChoices = (at && preview?.choices.filter((c) => c.id.startsWith(at.prefix))) || [];
+  /* Picks this class may trade as it gains the level: what it has now, and what the new level offers. */
+  const tradable = levelling && lvCls ? editPreview.choices.filter((c) => c.swap === lvCls.id && c.picked.length) : [];
+  const tradeTo = swap ? (preview?.choices.find((c) => c.id === swap.choice)?.options ?? []).filter((o) => !s.build.choices[swap.choice]?.includes(o.id)) : [];
   const subclassId = cls ? subclassFor(s, editPreview.choices, cls.id) : null;
   /* What a class's next level brings, in a line. */
   const brings = (c: ClassDef, k: number) => {
@@ -662,6 +671,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   };
   const pickClass = (id: string) => {
     setTakeId(id === cls?.id ? null : id);
+    setSwap(null);
     setLevelChoices({});
     setEntered('');
   };
@@ -914,6 +924,41 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                         setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => !!at && k.startsWith(at.prefix))));
                       }}
                     />
+                    {tradable.length > 0 && (
+                      <div className="level-swap">
+                        <h4>Trade a pick</h4>
+                        <p className="muted small">{lvCls!.name} may let go of one pick as it gains a level, for another it can take now. You need not.</p>
+                        <div className="row-actions">
+                          <select
+                            aria-label="Pick to let go"
+                            value={swap ? `${swap.choice}\n${swap.from}` : ''}
+                            onChange={(e) => {
+                              const [choice, from] = e.target.value.split('\n');
+                              setSwap(choice && from ? { choice, from, to: '' } : null);
+                            }}
+                          >
+                            <option value="">Keep every pick</option>
+                            {tradable.flatMap((c) =>
+                              c.picked.map((p) => (
+                                <option key={`${c.id}\n${p}`} value={`${c.id}\n${p}`}>
+                                  {c.options.find((o) => o.id === p)?.label ?? p} ({c.label})
+                                </option>
+                              )),
+                            )}
+                          </select>
+                          {swap && (
+                            <select aria-label="Pick to take" value={swap.to} onChange={(e) => setSwap({ ...swap, to: e.target.value })}>
+                              <option value="">for…</option>
+                              {tradeTo.map((o) => (
+                                <option key={o.id} value={o.id}>
+                                  {o.label}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
                     {preview && preview.warnings.length > 0 && (
                       <div className="warnings">
@@ -1019,16 +1064,22 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
           {/* Always in sight below the level's choices, however long they run. */}
           {tab === 'level' && levelling && lvCls && (
             <div className="pane-foot levelup-foot">
-              <button onClick={() => (setLevelling(false), setLevelChoices({}), setTakeId(null))}>Cancel</button>
+              <button onClick={() => (setLevelling(false), setLevelChoices({}), setTakeId(null), setSwap(null))}>Cancel</button>
               <button
                 className="primary"
-                disabled={busy || !preview?.complete || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= lvCls.hitDie))}
+                disabled={
+                  busy || !preview?.complete || (!!swap && !swap.to) || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= lvCls.hitDie))
+                }
                 onClick={() =>
-                  run({ type: 'character.levelUp', choices: levelChoices, hp: hpIntent, ...(takeId ? { classId: takeId } : {}) }, () => {
-                    setLevelling(false);
-                    setLevelChoices({});
-                    setTakeId(null);
-                  })
+                  run(
+                    { type: 'character.levelUp', choices: levelChoices, hp: hpIntent, ...(takeId ? { classId: takeId } : {}), ...(swap?.to ? { swap } : {}) },
+                    () => {
+                      setLevelling(false);
+                      setLevelChoices({});
+                      setTakeId(null);
+                      setSwap(null);
+                    },
+                  )
                 }
               >
                 Become level {next}

@@ -110,7 +110,14 @@ export type CharacterIntent =
   | { type: 'character.detach'; reason?: string }
   | { type: 'character.setReactionOrders'; orders: Partial<Record<ReactionKind, StandingOrder>> }
   /** Take the next level: answers to that level's choices, and how to get its hit points. `classId`: another class to take it in (multiclassing); left out, the first class. */
-  | { type: 'character.levelUp'; choices: Record<string, string[]>; hp: LevelHp; classId?: string }
+  | {
+      type: 'character.levelUp';
+      choices: Record<string, string[]>;
+      hp: LevelHp;
+      classId?: string;
+      /** Trade one pick of an earlier choice that allows it (an uploaded class's growing pick) for another, as this class gains the level. */
+      swap?: { choice: string; from: string; to: string };
+    }
   /** Change what can change after finalizing: description and what is worn. */
   | {
       type: 'character.edit';
@@ -750,6 +757,17 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const prefix = at.prefix;
         const given = intent.choices && typeof intent.choices === 'object' ? intent.choices : {};
         const choices = sanitizeBuild({ choices: Object.fromEntries(Object.entries(given).filter(([k]) => k.startsWith(prefix))) }).choices;
+        if (intent.swap !== undefined) {
+          const w = intent.swap;
+          if (!w || typeof w !== 'object' || typeof w.choice !== 'string' || typeof w.from !== 'string' || typeof w.to !== 'string')
+            fail('invalid', 'a swap is { choice, from, to }');
+          const point = deriveSheet(s.build, { rolled: s.rolled, levels: s.levels, content }).choices.find((c) => c.id === w.choice);
+          if (!point || point.swap !== cls!.id) fail('invalid', `that pick is not one ${cls!.name} trades as it gains a level`);
+          const picks = s.build.choices[w.choice] ?? [];
+          if (!picks.includes(w.from)) fail('invalid', 'that is not one of its picks');
+          if (w.to === w.from || picks.includes(w.to)) fail('invalid', 'trade it for something it does not have');
+          choices[w.choice] = picks.map((x) => (x === w.from ? w.to : x));
+        }
         const die = cls!.hitDie;
         let hp: number;
         let hpMethod: CharacterLevel['hpMethod'];

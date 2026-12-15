@@ -76,6 +76,8 @@ export interface GmFeature {
   spends?: string;
   /** How many of them (default 1). */
   amount?: number;
+  /** Dice it rolls when used, and what each result means: the line rolled goes in the log. */
+  roll?: { dice: string; table: { from: number; to: number; text: string }[] };
 }
 
 /**
@@ -102,9 +104,15 @@ export interface FeatureData {
   initiativeAdvantage?: boolean;
   /** Healing spells of 1st level or higher add this plus the spell's level. */
   healBonus?: number;
+  /**
+   * An uploaded class's healing bonus: healing spells of 1st level or higher
+   * heal this much more (plus the spell's level with `plusSpellLevel`), only
+   * the listed spells or school's when given.
+   */
+  heal?: { amount: AmountSpec; plusSpellLevel?: boolean; spells?: string[]; school?: string };
   potentCantrip?: boolean;
   /** An ability's modifier on the damage of matching spells. `types: 'ancestor'`: a draconic sorcerer's ancestor's type. */
-  spellDamage?: { school?: string; types?: DamageType[] | 'ancestor'; spells?: string[]; add: Ability; eachHit?: boolean };
+  spellDamage?: { school?: string; types?: DamageType[] | 'ancestor'; spells?: string[]; add?: Ability; dice?: string; eachHit?: boolean };
   /** Temporary hit points on dropping a hostile creature: this ability's modifier plus the character's level (at least 1). */
   tempHpOnKill?: Ability;
   noMagicSleep?: boolean;
@@ -115,7 +123,19 @@ export interface FeatureData {
   /** Song of the Dryad (CreatureTraits.dryadSong): how many dryads come, and whether each brings a dire wolf; later levels add to it. */
   dryadSong?: { count?: number; wolves?: boolean };
   /** A natural weapon the body gives (claws, a bite, antlers): one more attack, always proficient. `finesse`: Strength or Dexterity, the better. */
-  natural?: { id: string; name: string; dice: string; type: DamageType; finesse?: boolean };
+  natural?: {
+    id: string;
+    name: string;
+    dice: string;
+    type: DamageType;
+    finesse?: boolean;
+    /** Attacks with this ability (an uploaded class's): in place of Strength, or the better of Strength and Dexterity. */
+    ability?: Ability;
+    /** A ranged one: its range in feet (long range four times it). */
+    rangeFt?: number;
+    /** A rider of its own, on this attack only. */
+    rider?: WeaponRider;
+  };
   /** Advantage on attacks against a creature one of its allies stands within 5 ft of (CreatureTraits.packTactics). */
   packTactics?: boolean;
   /** More weapons (by id) that count as monk weapons for this character (Kengo Weapons). */
@@ -124,6 +144,31 @@ export interface FeatureData {
   kengo?: KengoTraits;
   immune?: DamageType[];
   conditionImmune?: Condition[];
+}
+
+/**
+ * A number that grows with the character (an uploaded class's "amount"): the
+ * parts added up, at the class level of the feature that has it.
+ */
+export interface AmountSpec {
+  base?: number;
+  /** Class level to number: the highest level reached counts. */
+  byLevel?: Record<string, number>;
+  mod?: Ability;
+  /** The proficiency bonus, times this. */
+  pb?: number;
+  /** This many per class level (character level with `characterLevel`). */
+  perLevel?: number;
+  characterLevel?: boolean;
+  atLeast?: number;
+}
+
+/** An amount's value for a character: its abilities' modifiers, its level in the class, its level in all, its proficiency bonus. */
+export function resolveAmount(a: AmountSpec, at: { mods: Record<Ability, number>; classLevel: number; level: number; prof: number }): number {
+  let table = 0;
+  for (const [k, n] of Object.entries(a.byLevel ?? {})) if (Number(k) <= at.classLevel) table = n;
+  const n = (a.base ?? 0) + table + (a.mod ? at.mods[a.mod] : 0) + (a.pb ?? 0) * at.prof + (a.perLevel ?? 0) * (a.characterLevel ? at.level : at.classLevel);
+  return Math.max(a.atLeast ?? 0, n);
 }
 
 export interface WeaponRider {
@@ -149,6 +194,9 @@ export interface WeaponRider {
   critOn?: number;
   /** Extra melee reach, in feet. */
   reachFt?: number;
+  /** Attack and damage with this ability's modifier in place of the weapon's (an uploaded class's); only when it is higher, with `ifHigher`. */
+  ability?: Ability;
+  ifHigher?: boolean;
 }
 export interface ItemGrant {
   id: string;
@@ -194,6 +242,8 @@ export interface OptionDef {
   choices?: ChoiceDef[];
   /** Minimum ability scores to take it (a feat's prerequisite), checked against the finished scores. */
   requires?: Partial<Record<Ability, number>>;
+  /** Offered only from this level in the choice's class (`ChoiceDef.classId`). */
+  minLevel?: number;
 }
 export interface ChoiceDef {
   id: string;
@@ -214,6 +264,10 @@ export interface ChoiceDef {
   /** Spells chosen here stay known above the character's slots (a warlock's Mystic Arcanum). */
   beyondSlots?: boolean; /** An ability score improvement or a feat (set by the engine when it lays the choice out). */
   asi?: boolean;
+  /** The class whose level its options' `minLevel` counts. */
+  classId?: string;
+  /** One pick may be traded for another each time that class gains a level (an uploaded class's growing pick). */
+  swap?: boolean;
 }
 export interface RaceDef {
   id: string;
@@ -248,6 +302,8 @@ export interface ClassDef {
   weaponProf: string[];
   tools: string[];
   spellcasting?: ClassCasting;
+  /** A class that does not cast, whose subclasses may: the casting each brings, by subclass id. */
+  subclassCasting?: Record<string, ClassCasting>;
   /** Taking this class as a second (or later) class: the scores it needs, and the few proficiencies it brings in place of its full set. */
   multiclass?: ClassMulticlass;
   levels: Record<string, ClassLevelDef>;
@@ -581,6 +637,23 @@ export function withClasses(content: Content, defs: readonly ClassDef[] | undefi
   return { ...content, classes: [...content.classes.filter((c) => !defs.some((d) => d.id === c.id)), ...defs] };
 }
 
+/** A class whose chosen subclass casts spells takes that casting as its own. */
+function withSubclassCasting(content: Content, build: CharacterBuild): Content {
+  if (!content.classes.some((c) => c.subclassCasting && !c.spellcasting)) return content;
+  return {
+    ...content,
+    classes: content.classes.map((c) => {
+      if (!c.subclassCasting || c.spellcasting) return c;
+      const at = Object.entries(c.levels).find(([, l]) => l.choices?.some((ch) => ch.subclass));
+      if (!at) return c;
+      const ch = at[1].choices!.find((x) => x.subclass)!;
+      const pick = build.choices[classLevelPrefix(c.id, Number(at[0]), c.id === build.classId) + ch.id]?.[0];
+      const cc = pick ? c.subclassCasting[pick] : undefined;
+      return cc ? { ...c, spellcasting: cc } : c;
+    }),
+  };
+}
+
 export const emptyBuild = (name = ''): CharacterBuild => ({
   race: null,
   subrace: null,
@@ -661,6 +734,8 @@ export interface PendingChoice {
   subclass?: boolean;
   /** An ability score improvement or a feat: changeable from the sheet at any time. */
   asi?: boolean;
+  /** One pick may be traded on levelling up in this class. */
+  swap?: string;
 }
 /** A choice point with what it allows: for an editor to show and change. */
 export interface ChoicePoint extends PendingChoice {
@@ -920,7 +995,7 @@ const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterit
 
 /** Pure: build (+ recorded rolls) → sheet, what's still to choose, and what's wrong. */
 export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): DeriveResult {
-  const content = withClasses(opts.content ?? SRD_CONTENT, build.classes);
+  const content = withSubclassCasting(withClasses(opts.content ?? SRD_CONTENT, build.classes), build);
   const rules = opts.rules ?? DEFAULT_RULES;
   const pending: PendingChoice[] = [];
   const choices: ChoicePoint[] = [];
@@ -1003,17 +1078,21 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     for (const f of g.features ?? []) acc.features = [...acc.features.filter((x) => x.id !== f.id), { ...f, source }];
   };
 
+  /* A class's level now: options from a later level are not offered yet. */
+  const levelIn = (classId: string) => (opts.levels?.length ? opts.levels.filter((l) => l.classId === classId).length : classId === build.classId ? 1 : 0);
   const optionsFor = (def: ChoiceDef): { id: string; label: string }[] => {
     if (def.kind === 'option')
-      return (def.options ?? []).map((o) => ({
-        id: o.id,
-        label: o.label,
-        /* With no summary of its own, an option that grants one feature (a pact boon, an invocation) reads as that feature. */
-        ...(o.summary ? { note: o.summary } : o.grants?.features?.length === 1 ? { note: o.grants.features[0]!.summary } : {}),
-        /* The one feature it grants: an option already had through another pick (an invocation) is not taken twice. */
-        ...(o.grants?.features?.length === 1 ? { feature: o.grants.features[0]!.id } : {}),
-        ...(o.source ? { source: o.source } : {}),
-      }));
+      return (def.options ?? [])
+        .filter((o) => !o.minLevel || !def.classId || o.minLevel <= levelIn(def.classId))
+        .map((o) => ({
+          id: o.id,
+          label: o.label,
+          /* With no summary of its own, an option that grants one feature (a pact boon, an invocation) reads as that feature. */
+          ...(o.summary ? { note: o.summary } : o.grants?.features?.length === 1 ? { note: o.grants.features[0]!.summary } : {}),
+          /* The one feature it grants: an option already had through another pick (an invocation) is not taken twice. */
+          ...(o.grants?.features?.length === 1 ? { feature: o.grants.features[0]!.id } : {}),
+          ...(o.source ? { source: o.source } : {}),
+        }));
     const from = def.from ?? 'any';
     let ids: string[];
     if (Array.isArray(from)) ids = from;
@@ -1108,6 +1187,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       label: def.label,
       ...(def.subclass ? { subclass: true } : {}),
       ...(def.asi ? { asi: true } : {}),
+      ...(def.swap && def.classId ? { swap: def.classId } : {}),
       kind: def.kind,
       count: def.count,
       options,
@@ -1599,24 +1679,63 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     });
 
   /* Natural weapons (claws, bites, antlers): count as unarmed strikes for riders. */
+  /* Riders on an attack they fit, from features' data. */
+  const modOrNumber = (v: number | Ability | undefined) => (typeof v === 'number' ? v : v ? Math.max(0, mods[v]) : 0);
+  type SheetAttack = CharacterSheet['attacks'][number];
+  const naturalRiders: [WeaponRider, SheetAttack, { id: string; name: string }][] = [];
   for (const f of acc.features) {
     const n = f.data?.natural;
     if (!n) continue;
-    const mod = n.finesse ? Math.max(mods.str, mods.dex) : mods.str;
-    attacks.push({
+    const ability: Ability = n.ability ?? (n.finesse && mods.dex > mods.str ? 'dex' : 'str');
+    const mod = mods[ability];
+    const a: SheetAttack = {
       id: n.id,
       name: n.name,
-      kind: 'melee',
-      ability: mod === mods.str ? 'str' : 'dex',
+      kind: n.rangeFt ? 'ranged' : 'melee',
+      ability,
       toHit: mod + prof,
-      reachFt: 5,
+      ...(n.rangeFt ? { rangeFt: [n.rangeFt, n.rangeFt * 4] as [number, number] } : { reachFt: 5 }),
       damage: [{ dice: n.dice, bonus: mod, type: n.type }],
       source: 'natural',
-    });
+    };
+    attacks.push(a);
+    if (n.rider) naturalRiders.push([n.rider, a, f]);
   }
 
-  /* Riders from features' data on the attacks they fit. */
-  const modOrNumber = (v: number | Ability | undefined) => (typeof v === 'number' ? v : v ? Math.max(0, mods[v]) : 0);
+  const ride = (r: WeaponRider, a: SheetAttack, f: { id: string; name: string }) => {
+    /* Another ability: its modifier in place of the one the attack was made with (only if higher, with ifHigher). */
+    if (r.ability && r.ability !== a.ability) {
+      const was = mods[a.ability ?? (a.kind === 'ranged' ? 'dex' : 'str')];
+      const delta = mods[r.ability] - was;
+      if (!r.ifHigher || delta > 0) {
+        a.ability = r.ability;
+        a.toHit += delta;
+        a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + delta } : d));
+      }
+    }
+    a.toHit += r.toHit ?? 0;
+    const add = modOrNumber(r.damage);
+    if (add) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + add } : d));
+    if (r.extra && (r.extra.oncePerTurn || r.extra.when))
+      a.conditional = [
+        ...(a.conditional ?? []),
+        {
+          id: f.id,
+          name: f.name,
+          dice: r.extra.dice,
+          ...(r.extra.type ? { type: r.extra.type } : {}),
+          ...(r.extra.oncePerTurn ? { oncePerTurn: true } : {}),
+          ...(r.extra.when ? { when: r.extra.when } : {}),
+        },
+      ];
+    else if (r.extra) a.damage = [...a.damage, { dice: r.extra.dice, bonus: 0, type: r.extra.type ?? a.damage[0]?.type ?? 'bludgeoning' }];
+    if (r.critDice) a.critExtraDice = (a.critExtraDice ?? 0) + r.critDice;
+    if (r.reroll) a.rerollBelow = Math.max(a.rerollBelow ?? 0, r.reroll);
+    if (r.critOn) a.critOn = Math.min(a.critOn ?? 20, r.critOn);
+    if (r.reachFt && a.kind === 'melee') a.reachFt = (a.reachFt ?? 5) + r.reachFt;
+  };
+  /* A natural weapon's own rider first: another ability goes before the riders every attack shares. */
+  for (const [r, a, f] of naturalRiders) ride(r, a, f);
   for (const f of acc.features) {
     const r = f.data?.weapon;
     if (!r) continue;
@@ -1633,26 +1752,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       if (r.kind && a.kind !== r.kind) continue;
       if (r.needs && !r.needs.some((p) => props.includes(p))) continue;
       if (r.not && r.not.some((p) => props.includes(p))) continue;
-      a.toHit += r.toHit ?? 0;
-      const add = modOrNumber(r.damage);
-      if (add) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + add } : d));
-      if (r.extra && (r.extra.oncePerTurn || r.extra.when))
-        a.conditional = [
-          ...(a.conditional ?? []),
-          {
-            id: f.id,
-            name: f.name,
-            dice: r.extra.dice,
-            ...(r.extra.type ? { type: r.extra.type } : {}),
-            ...(r.extra.oncePerTurn ? { oncePerTurn: true } : {}),
-            ...(r.extra.when ? { when: r.extra.when } : {}),
-          },
-        ];
-      else if (r.extra) a.damage = [...a.damage, { dice: r.extra.dice, bonus: 0, type: r.extra.type ?? a.damage[0]?.type ?? 'bludgeoning' }];
-      if (r.critDice) a.critExtraDice = (a.critExtraDice ?? 0) + r.critDice;
-      if (r.reroll) a.rerollBelow = Math.max(a.rerollBelow ?? 0, r.reroll);
-      if (r.critOn) a.critOn = Math.min(a.critOn ?? 20, r.critOn);
-      if (r.reachFt && a.kind === 'melee') a.reachFt = (a.reachFt ?? 5) + r.reachFt;
+      ride(r, a, f);
     }
   }
 
@@ -1701,11 +1801,15 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
     if (d.kengo) traits.kengo = { ...traits.kengo, ...structuredClone(d.kengo) };
     if (typeof d.healBonus === 'number') traits.healBonus = Math.max(traits.healBonus ?? 0, d.healBonus);
+    if (d.heal) {
+      const { amount, ...rest } = d.heal;
+      (traits.healBonuses ??= []).push({ ...rest, bonus: resolveAmount(amount, { mods, classLevel: levelFor(f.id), level, prof }), source: f.name });
+    }
     if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + levelFor(f.id));
     if (d.spellDamage) {
       const { add, types, ...rest } = d.spellDamage;
       const t = types === 'ancestor' ? (ancestor ? [ancestor] : null) : types;
-      if (t !== null) (traits.spellDamage ??= []).push({ ...rest, ...(t ? { types: t } : {}), bonus: Math.max(0, mods[add]), source: f.name });
+      if (t !== null) (traits.spellDamage ??= []).push({ ...rest, ...(t ? { types: t } : {}), bonus: add ? Math.max(0, mods[add]) : 0, source: f.name });
     }
   }
   const immune = [...new Set(acc.features.flatMap((f) => f.data?.immune ?? []))].sort();

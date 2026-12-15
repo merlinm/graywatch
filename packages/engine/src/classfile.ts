@@ -24,6 +24,7 @@ import {
   type Grants,
   type ItemGrant,
   type OptionDef,
+  type AmountSpec,
   type WeaponRider,
 } from './character';
 
@@ -129,9 +130,12 @@ const PACT: [number, number][] = [
   [4, 5],
 ];
 export type Progression = 'full' | 'half' | 'half-up' | 'third' | 'pact';
-/** The caster level a class level gives, for a progression. */
+/**
+ * The row of the full caster's table a class level reads, for a progression: a half caster's own
+ * table from 2nd level and a third caster's from 3rd, both rounded up (multiclassing rounds down, elsewhere).
+ */
 export const casterLevel = (p: Exclude<Progression, 'pact'>, k: number) =>
-  p === 'full' ? k : p === 'half' ? (k >= 2 ? Math.floor(k / 2) : 0) : p === 'half-up' ? Math.ceil(k / 2) : k >= 3 ? Math.floor(k / 3) : 0;
+  p === 'full' ? k : p === 'half' ? (k >= 2 ? Math.ceil(k / 2) : 0) : p === 'half-up' ? Math.ceil(k / 2) : k >= 3 ? Math.ceil(k / 3) : 0;
 const slotTable = (p: Progression): number[][] =>
   Array.from({ length: MAX_LEVEL }, (_, i) => {
     if (p === 'pact') {
@@ -300,6 +304,16 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
     if (v.atLeast !== undefined) a.atLeast = num(v.atLeast, `${path}.atLeast`, 0, 99);
     return a;
   }
+  /** An amount as the character rules read it. */
+  const spec = (a: Amount): AmountSpec => ({
+    ...(a.base !== undefined ? { base: a.base } : {}),
+    ...(a.byLevel ? { byLevel: Object.fromEntries([...a.byLevel].map(([k, n]) => [String(k), n])) } : {}),
+    ...(a.mod ? { mod: a.mod } : {}),
+    ...(a.pb ? { pb: a.pb } : {}),
+    ...(a.perLevel ? { perLevel: a.perLevel } : {}),
+    ...(a.characterLevel ? { characterLevel: true } : {}),
+    ...(a.atLeast !== undefined ? { atLeast: a.atLeast } : {}),
+  });
   /** Uses as the sheet counts them, at a level (a table restated where it grows). */
   const usesAt = (a: Amount, per: 'short' | 'long', lv: number): FeatureGrant['uses'] => ({
     max: (a.base ?? 0) + (a.byLevel ? (at(a.byLevel, lv) ?? 0) : 0),
@@ -384,15 +398,29 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
       else if (k === 'conditionImmune')
         ((data.conditionImmune = list<Condition>(x, p, (s) => (CONDITIONS as readonly string[]).includes(s), 'a condition')), how.push('condition immunities'));
       else if (k === 'healBonus') {
-        if (typeof x === 'number') ((data.healBonus = num(x, p, 1, 20)), how.push('more healing'));
-        else {
-          bad(p, 'a number (an amount comes later)');
+        const h = isObj(x) ? x : { amount: x };
+        for (const key of Object.keys(h))
+          if (!['amount', 'plusSpellLevel', 'spells', 'school'].includes(key))
+            bad(`${p}.${key}`, 'not part of healBonus (amount, plusSpellLevel, spells, school)');
+        const a = amount(h.amount, `${p}.amount`);
+        if (a) {
+          data.heal = {
+            amount: spec(a),
+            ...(h.plusSpellLevel === true ? { plusSpellLevel: true } : {}),
+            ...(h.spells !== undefined ? { spells: list<string>(h.spells, `${p}.spells`, (s) => spellLevel.has(s), 'a spell Graywatch has') } : {}),
+            ...(typeof h.school === 'string' ? { school: h.school } : {}),
+          };
+          how.push('more healing');
         }
       } else if (k === 'spellDamage') {
-        if (!isObj(x) || x.add === undefined) bad(p, '{ "types": ["fire"], "add": "int" } (more dice come later)');
+        if (!isObj(x) || (x.add === undefined && x.dice === undefined)) bad(p, '{ "types": ["fire"], "add": "int" } or { "dice": "1d8" }');
         else {
-          const add = ability(x.add, `${p}.add`);
-          const sd: FeatureData['spellDamage'] = { add: add ?? 'int' };
+          const add = x.add === undefined ? undefined : ability(x.add, `${p}.add`);
+          const sd: FeatureData['spellDamage'] = { ...(add ? { add } : {}) };
+          if (x.dice !== undefined) {
+            if (typeof x.dice === 'string' && DICE.test(x.dice)) sd.dice = x.dice;
+            else bad(`${p}.dice`, 'dice: 1d8');
+          }
           if (x.school !== undefined) sd.school = String(x.school);
           if (x.types !== undefined) sd.types = damageTypes(x.types, `${p}.types`);
           if (x.spells !== undefined) sd.spells = list<string>(x.spells, `${p}.spells`, (s) => spellLevel.has(s), 'a spell Graywatch has');
@@ -411,9 +439,21 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
           const type = (DAMAGE_TYPES as readonly string[]).includes(String(x.type))
             ? (x.type as DamageType)
             : (bad(`${p}.type`, 'a damage type'), 'bludgeoning');
-          if (x.ability !== undefined || x.rangeFt !== undefined || x.riders !== undefined)
-            warn(p, 'its own attack ability, range and riders come in a later step: it attacks with Strength (or finesse), in melee');
-          data.natural = { id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : id, dice, type, ...(x.finesse === true ? { finesse: true } : {}) };
+          for (const key of Object.keys(x))
+            if (!['id', 'name', 'dice', 'type', 'finesse', 'ability', 'rangeFt', 'riders'].includes(key)) bad(`${p}.${key}`, 'not part of a natural weapon');
+          const ab = x.ability === undefined ? undefined : ability(x.ability, `${p}.ability`);
+          const range = x.rangeFt === undefined ? undefined : num(x.rangeFt, `${p}.rangeFt`, 5, 300);
+          const own = x.riders === undefined ? undefined : rider(x.riders, `${p}.riders`);
+          data.natural = {
+            id,
+            name: typeof x.name === 'string' ? x.name.slice(0, 40) : id,
+            dice,
+            type,
+            ...(x.finesse === true ? { finesse: true } : {}),
+            ...(ab ? { ability: ab } : {}),
+            ...(range ? { rangeFt: range } : {}),
+            ...(own ? { rider: own } : {}),
+          };
           how.push(`${data.natural.name} (${dice} ${type})`);
         }
       } else if (k === 'speedFt') {
@@ -461,7 +501,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
       if (k === 'kind') r.kind = x === 'melee' || x === 'ranged' ? x : (bad(p, 'melee or ranged'), undefined);
       else if (k === 'needs' || k === 'not') {
         const props = list<string>(x, p, (s) => PROPERTIES.includes(s) || s === 'magic', 'a weapon property');
-        if (props.includes('magic')) warn(p, '"magic" comes in a later step: for now it counts for every weapon');
+        if (props.includes('magic')) warn(p, 'Graywatch\'s weapons are not marked magic: "magic" counts for every weapon');
         r[k] = props.filter((s) => s !== 'magic');
       } else if (k === 'toHit') r.toHit = num(x, p, 1, 5);
       else if (k === 'damage') r.damage = typeof x === 'string' ? ability(x, p) : num(x, p, 1, 10);
@@ -482,9 +522,11 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
       else if (k === 'critDice') r.critDice = num(x, p, 1, 3);
       else if (k === 'reroll') r.reroll = num(x, p, 1, 2);
       else if (k === 'reachFt') r.reachFt = num(x, p, 5, 10);
-      else if (k === 'ability') warn(p, 'attacking with another ability comes in a later step: ignored for now');
-      else if (k === 'ifHigher') continue;
-      else bad(p, 'not part of a weapon rider');
+      else if (k === 'ability') r.ability = ability(x, p);
+      else if (k === 'ifHigher') {
+        if (x === true) r.ifHigher = true;
+        else if (x !== false) bad(p, 'true or false');
+      } else bad(p, 'not part of a weapon rider');
     }
     return r;
   }
@@ -495,7 +537,12 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
    * One feature at a class level: into the level's grants (or a subclass's),
    * with its report line. Returns the grants it makes, for a choice's option.
    */
-  const feature = (v: unknown, path: string, lv: number, sub?: string): { grants: Grants; label: string; id: string; summary: string } | null => {
+  const feature = (
+    v: unknown,
+    path: string,
+    lv: number,
+    sub?: string,
+  ): { grants: Grants; label: string; id: string; summary: string; grow?: { a: Amount; per: 'short' | 'long' } } | null => {
     if (!isObj(v)) {
       bad(path, 'a feature: { "id", "name", "text", … }');
       return null;
@@ -508,6 +555,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
     if (kinds.length !== 1 && !(kinds.length === 2 && kinds.includes('choose') && kinds.includes('gm')))
       bad(path, 'give one of "auto", "builtin", "gm" or "choose"');
     const grants: Grants = {};
+    let grow: { a: Amount; per: 'short' | 'long' } | undefined;
     const line = { level: lv, ...(sub ? { subclass: sub } : {}), name: fname };
     const prev = seen.get(id);
     if (prev && prev !== (sub ?? '')) bad(`${path}.id`, `"${id}" is used by another feature`);
@@ -538,6 +586,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
       if (g) {
         grants.features = [{ id, name: fname, summary: text, automated: false, gm: g.gm, ...(g.uses ? { uses: g.uses } : {}) }];
         report.gm.push(line);
+        if (g.grow) grow = g.grow;
       }
     }
     if (v.choose !== undefined) {
@@ -550,17 +599,24 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
         }
       }
     }
-    return { grants, label: fname, id, summary: text };
+    return { grants, label: fname, id, summary: text, ...(grow ? { grow } : {}) };
   };
 
   /** A With GM feature: its cost, what it spends, its own uses. */
-  function gm(v: unknown, path: string, id: string, name: string, lv: number): { gm: GmFeature; uses?: FeatureGrant['uses'] } | null {
+  function gm(
+    v: unknown,
+    path: string,
+    id: string,
+    name: string,
+    lv: number,
+  ): { gm: GmFeature; uses?: FeatureGrant['uses']; grow?: { a: Amount; per: 'short' | 'long' } } | null {
     if (!isObj(v)) {
       bad(path, '{ "cost": "action", "spends": "…" }, or {}');
       return null;
     }
     const out: GmFeature = {};
     let uses: FeatureGrant['uses'];
+    let grow: { a: Amount; per: 'short' | 'long' } | undefined;
     for (const [k, x] of Object.entries(v)) {
       const p = `${path}.${k}`;
       if (k === 'cost') {
@@ -578,14 +634,42 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
         else {
           const per = x.per === 'short' || x.per === 'long' ? x.per : (bad(`${p}.per`, 'short or long'), 'long');
           const a = amount(x.max, `${p}.max`);
-          if (a?.byLevel) warn(p, 'uses that grow: write the feature again at the level they grow (or use a resource)');
           if (a) uses = usesAt(a, per, lv);
+          if (a?.byLevel) grow = { a, per };
         }
-      } else if (k === 'roll') warn(p, 'rolling on a table comes in a later step: the button posts the text only');
-      else bad(p, 'not part of a With GM feature');
+      } else if (k === 'roll') {
+        const r = rollTable(x, p);
+        if (r) out.roll = r;
+      } else bad(p, 'not part of a With GM feature');
     }
     if (out.spends === id && !uses) bad(`${path}.spends`, '"self" needs the feature\'s own "uses"');
-    return { gm: out, ...(uses ? { uses } : {}) };
+    return { gm: out, ...(uses ? { uses } : {}), ...(grow ? { grow } : {}) };
+  }
+
+  /** A roll table: dice, and the text for each result ("1", or a range "3-4"); every result covered once. */
+  function rollTable(v: unknown, path: string): GmFeature['roll'] | undefined {
+    if (!isObj(v) || typeof v.dice !== 'string' || !/^1d(4|6|8|10|12|20|100)$/.test(v.dice) || !isObj(v.table)) {
+      bad(path, '{ "dice": "1d6", "table": { "1": "…", "2-3": "…" } }');
+      return undefined;
+    }
+    const top = Number(v.dice.slice(2));
+    const table: { from: number; to: number; text: string }[] = [];
+    for (const [k, t] of Object.entries(v.table)) {
+      const m = /^(\d{1,3})(?:-(\d{1,3}))?$/.exec(k);
+      const from = m ? Number(m[1]) : 0;
+      const to = m?.[2] ? Number(m[2]) : from;
+      if (!m || from < 1 || to < from || to > top) bad(`${path}.table.${k}`, `a result from 1 to ${top}, or a range of them ("3-4")`);
+      else if (typeof t !== 'string' || !t.trim()) bad(`${path}.table.${k}`, 'what that result does, in words');
+      else table.push({ from, to, text: t.trim().slice(0, 500) });
+    }
+    table.sort((a, b) => a.from - b.from);
+    let next = 1;
+    for (const r of table) {
+      if (r.from !== next) bad(`${path}.table`, r.from < next ? `${r.from} is in two rows` : `nothing for ${next}${r.from - 1 > next ? `-${r.from - 1}` : ''}`);
+      next = Math.max(next, r.to + 1);
+    }
+    if (table.length && next <= top) bad(`${path}.table`, `nothing for ${next}${top > next ? `-${top}` : ''}`);
+    return { dice: v.dice, table };
   }
 
   /** A pick: of features (options), or of skills, tools or languages. */
@@ -598,7 +682,11 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
     if (typeof v.count === 'number') counts.set(lv, num(v.count, `${path}.count`, 1, 10) ?? 1);
     else if (isObj(v.count) && isObj(v.count.byLevel)) for (const [k, n] of levelTable(v.count.byLevel, `${path}.count.byLevel`, 1, 20)) counts.set(k, n);
     else bad(`${path}.count`, 'a number, or { "byLevel": { … } }');
-    if (v.swap !== undefined && v.swap !== 'never') warn(`${path}.swap`, 'swapping a pick as you level comes in a later step');
+    const swap = v.swap === 'on-level';
+    if (v.swap !== undefined && v.swap !== 'never' && !swap) bad(`${path}.swap`, 'on-level or never');
+    if (swap && v.options === undefined) warn(`${path}.swap`, 'only a pick of options is traded as the class levels: this one is not');
+    /* Options reported once, at the first level they are offered. */
+    const reported = new Set<number>();
     const out: ChoiceDef[] = [];
     let before = 0;
     for (const [k, n] of [...counts].sort((a, b) => a[0] - b[0])) {
@@ -613,12 +701,20 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
           const options: OptionDef[] = [];
           (v.options as unknown[]).forEach((o, i) => {
             const min = isObj(o) && o.minLevel !== undefined ? (num(o.minLevel, `${path}.options[${i}].minLevel`, 1, MAX_LEVEL) ?? 1) : 1;
-            if (min > k) return;
-            /* Each option reported once, at the first level it is offered. */
-            const r = optionFeature(o, `${path}.options[${i}]`, k, sub, k !== [...counts.keys()].sort((a, b) => a - b)[0]);
-            if (r) options.push({ id: r.id, label: r.label, summary: r.summary, grants: r.grants });
+            /* A pick that is traded as the class levels offers every option, each from its level; another only those it has reached. */
+            if (min > k && !swap) return;
+            const r = optionFeature(o, `${path}.options[${i}]`, Math.max(k, min), sub, reported.has(i));
+            reported.add(i);
+            if (r) options.push({ id: r.id, label: r.label, summary: r.summary, grants: r.grants, ...(min > 1 && swap ? { minLevel: min } : {}) });
           });
-          def = { id: cid, label: k === lv ? label : `${label} (${n} in all)`, kind: 'option', count: more, options };
+          def = {
+            id: cid,
+            label: k === lv ? label : `${label} (${n} in all)`,
+            kind: 'option',
+            count: more,
+            options,
+            ...(swap ? { swap: true, classId } : {}),
+          };
         }
       } else {
         const kind = v.skills !== undefined ? 'skill' : v.tools !== undefined ? 'tool' : v.languages !== undefined ? 'language' : null;
@@ -650,6 +746,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
   const optionFeature = (o: unknown, path: string, lv: number, sub: string | undefined, again: boolean) => {
     const before = [report.automated.length, report.gm.length];
     const r = feature(o, path, lv, sub);
+    if (r?.grow && !again) warn(`${path}.gm.uses`, "an option's uses do not grow: they stay as at the level it is picked (use a resource that grows)");
     if (again) {
       report.automated.length = before[0]!;
       report.gm.length = before[1]!;
@@ -662,7 +759,13 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
     if (!Array.isArray(v)) return bad(path, 'a list of features');
     v.forEach((f, i) => {
       const r = feature(f, `${path}[${i}]`, lv, sub);
-      if (r) merge(sub ? bySub(lv, sub).grants! : lvl(lv).grants, r.grants);
+      if (!r) return;
+      const at = (k: number) => (sub ? bySub(k, sub).grants! : lvl(k).grants);
+      merge(at(lv), r.grants);
+      /* Its own uses grow: the feature again, with more, at each level they grow. */
+      const f0 = r.grants.features?.find((x) => x.id === r.id);
+      if (r.grow && f0)
+        for (const k of stepsOf(r.grow.a, lv).filter((k) => k > lv)) merge(at(k), { features: [{ ...f0, uses: usesAt(r.grow.a, r.grow.per, k) }] });
     });
   };
 
@@ -932,7 +1035,10 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
               const cc = casting(o.spellcasting, `${p}.spellcasting`, true);
               if (cc) {
                 if (def.spellcasting) bad(`${p}.spellcasting`, 'the class casts already: a subclass only adds alwaysPrepared or addSpells');
-                else warn(`${p}.spellcasting`, 'a subclass that brings spellcasting of its own comes in a later step: its spells are not counted yet');
+                else {
+                  (def.subclassCasting ??= {})[sid] = cc;
+                  castingPicks(o.spellcasting, `${p}.spellcasting`, cc, sid);
+                }
               }
             } else if (def.spellcasting) {
               if (o.spellcasting.addSpells !== undefined) {

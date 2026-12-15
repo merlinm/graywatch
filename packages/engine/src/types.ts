@@ -159,10 +159,12 @@ export interface CreatureTraits {
   initiativeAdvantage?: boolean;
   /** Healing from its spells of 1st level or higher adds this plus the spell's level (Disciple of Life). */
   healBonus?: number;
+  /** Healing from its spells of 1st level or higher adds these (an uploaded class's): plus the spell's level with `plusSpellLevel`; only these spells or this school's when given. */
+  healBonuses?: { bonus: number; plusSpellLevel?: boolean; spells?: string[]; school?: string; source: string }[];
   /** Its cantrips' damage still halves on a successful save (Potent Cantrip). */
   potentCantrip?: boolean;
   /** An ability modifier added to the damage of matching spells: once a cast, or to each hit (Agonizing Blast). */
-  spellDamage?: { school?: string; types?: DamageType[]; spells?: string[]; bonus: number; eachHit?: boolean; source: string }[];
+  spellDamage?: { school?: string; types?: DamageType[]; spells?: string[]; bonus: number; dice?: string; eachHit?: boolean; source: string }[];
   /** Temporary hit points when it drops a hostile creature to 0 (Dark One's Blessing). */
   tempHpOnKill?: number;
   /** Magic can't put it to sleep (Fey Ancestry). */
@@ -1461,6 +1463,8 @@ export type SceneEvent =
       summary: string;
       cost: 'action' | 'bonus' | 'reaction' | 'none';
       spent?: { amount: number; of: string };
+      /** Its roll table: the dice rolled, and the row they landed on. */
+      rolled?: { dice: string; rolls: number[]; total: number; text: string };
     }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };

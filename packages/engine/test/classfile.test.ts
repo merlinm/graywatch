@@ -256,4 +256,216 @@ describe('an uploaded class', () => {
     expect(t.c('ana').usesSpent?.['lantern-charge']).toBe(2);
     expect(t.refuse(flare, ana)).toBe('no_action');
   });
+
+  it('reads amounts, spell dice, uses that grow and roll tables', () => {
+    const file = {
+      ...LANTERN,
+      levels: {
+        ...LANTERN.levels,
+        '2': [
+          ...(LANTERN.levels['2'] ?? []),
+          {
+            id: 'kind-light',
+            name: 'Kind Light',
+            text: 'Healing spells heal more.',
+            auto: { healBonus: { amount: { mod: 'wis', atLeast: 1 }, plusSpellLevel: true } },
+          },
+          { id: 'sear', name: 'Sear', text: 'Fire spells burn hotter.', auto: { spellDamage: { types: ['fire'], dice: '1d6' } } },
+          {
+            id: 'omen',
+            name: 'Omen',
+            text: 'Read the lantern smoke.',
+            gm: {
+              cost: 'bonus',
+              spends: 'self',
+              uses: { max: { byLevel: { '2': 1, '6': 2 } }, per: 'long' },
+              roll: { dice: '1d4', table: { '1': 'Ill luck.', '2-3': 'Nothing clear.', '4': 'Good fortune.' } },
+            },
+          },
+        ],
+      },
+    };
+    const r = compileClassFile(file, { accountId: 7 });
+    if (!r.ok) throw new Error(JSON.stringify(r.report.problems));
+    expect(r.report.warnings).toEqual([]);
+    const content = withClasses(SRD_CONTENT, [r.def]);
+    const at = (n: number) => deriveSheet(build(r.def), { levels: Array.from({ length: n }, () => ({ classId: r.def.id, hp: 6 })), content }).sheet;
+    const s2 = at(2);
+    /* Wis 13 + human 1 = 14: +2. */
+    expect(s2.traits?.healBonuses).toEqual([{ bonus: 2, plusSpellLevel: true, source: 'Kind Light' }]);
+    expect(s2.traits?.spellDamage).toEqual([expect.objectContaining({ dice: '1d6', types: ['fire'], bonus: 0 })]);
+    expect(s2.features.find((f) => f.id === 'omen')?.uses?.max).toBe(1);
+    expect(at(6).features.find((f) => f.id === 'omen')?.uses?.max).toBe(2);
+
+    const gaps = compileClassFile(
+      {
+        ...file,
+        levels: { ...file.levels, '2': [{ id: 'x', name: 'X', text: 'x', gm: { roll: { dice: '1d6', table: { '1-2': 'a', '2': 'b', '5': 'c' } } } }] },
+      },
+      { accountId: 7 },
+    );
+    expect(gaps.report.problems.map((p) => p.message)).toEqual(['2 is in two rows', 'nothing for 3-4', 'nothing for 6']);
+
+    /* At the table: the heal, the dice, the roll. */
+    const t = new Table();
+    t.hero('ana', 1, 1, { hp: 3 });
+    const ana = t.w.characters.ana!;
+    ana.sheet!.features = s2.features;
+    ana.sheet!.traits = s2.traits!;
+    ana.sheet!.spellcasting = {
+      ability: 'wis',
+      saveDc: 12,
+      attackBonus: 4,
+      slots: [0, 2],
+      spells: ['srd51:spell:cure-wounds', 'srd51:spell:burning-hands'],
+      casterLevel: 1,
+    } as never;
+    const p = player('ana');
+    /* 1d8 + 2 + slot 1. */
+    expect(ev(t.do({ type: 'cast', casterId: 'ana', spellId: 'cure-wounds', targets: ['ana'] }, [5], p), 'hp.healed')).toMatchObject({ amount: 5 + 3 });
+    const used = ev(t.do({ type: 'feature.use', creatureId: 'ana', featureId: 'omen' }, [4], p), 'feature.used');
+    expect(used.rolled).toEqual({ dice: '1d4', rolls: [4], total: 4, text: 'Good fortune.' });
+    expect(t.refuse({ type: 'feature.use', creatureId: 'ana', featureId: 'omen' }, p)).toBe('invalid');
+  });
+
+  it('attacks with another ability, and gives natural weapons their own ability, range and rider', () => {
+    const file = {
+      ...LANTERN,
+      levels: {
+        ...LANTERN.levels,
+        '1': [
+          ...LANTERN.levels['1'],
+          { id: 'wise-hands', name: 'Wise Hands', text: 'Martial weapons with Wisdom.', auto: { weapon: { needs: ['martial'], ability: 'wis' } } },
+          {
+            id: 'if-clever',
+            name: 'If Clever',
+            text: 'Melee weapons with Intelligence, if better.',
+            auto: { weapon: { kind: 'melee', ability: 'int', ifHigher: true } },
+          },
+          {
+            id: 'spark',
+            name: 'Spark',
+            text: 'Throw a spark.',
+            auto: { natural: { id: 'spark', name: 'Spark', dice: '1d6', type: 'fire', ability: 'wis', rangeFt: 60, riders: { damage: 1 } } },
+          },
+        ],
+      },
+    };
+    const r = compileClassFile(file, { accountId: 7 });
+    if (!r.ok) throw new Error(JSON.stringify(r.report.problems));
+    expect(r.report.warnings).toEqual([]);
+    const s = deriveSheet(build(r.def), { levels: [{ classId: r.def.id, hp: 10 }], content: withClasses(SRD_CONTENT, [r.def]) }).sheet;
+    const att = (id: string) => s.attacks.find((a) => a.id === id)!;
+    /* Str 16 (+3), Wis 14 (+2), Int 9 (-1), proficiency +2: Wisdom in place of Strength; Intelligence is not higher. */
+    expect(att('longsword')).toMatchObject({ ability: 'wis', toHit: 4 });
+    expect(att('longsword').damage[0]!.bonus).toBe(2);
+    expect(att('spark')).toMatchObject({ kind: 'ranged', ability: 'wis', toHit: 4, rangeFt: [60, 240] });
+    expect(att('spark').damage[0]).toMatchObject({ dice: '1d6', bonus: 3, type: 'fire' });
+  });
+
+  it('trades a pick for another as the class levels, from options of the level it has reached', () => {
+    const trick = (id: string, minLevel?: number) => ({ id, name: id.toUpperCase(), text: `The ${id} trick.`, gm: {}, ...(minLevel ? { minLevel } : {}) });
+    const file = {
+      ...LANTERN,
+      levels: {
+        ...LANTERN.levels,
+        '1': [
+          ...LANTERN.levels['1'],
+          {
+            id: 'tricks',
+            name: 'Tricks',
+            text: 'Learn tricks.',
+            choose: { count: { byLevel: { '1': 1, '3': 2 } }, swap: 'on-level', options: [trick('a'), trick('b'), trick('c', 3)] },
+          },
+        ],
+      },
+    };
+    const r = compileClassFile(file, { accountId: 7 });
+    if (!r.ok) throw new Error(JSON.stringify(r.report.problems));
+    expect(r.report.warnings).toEqual([]);
+    expect(r.report.gm.filter((g) => ['A', 'B', 'C'].includes(g.name)).map((g) => [g.name, g.level])).toEqual([
+      ['A', 1],
+      ['B', 1],
+      ['C', 3],
+    ]);
+    const def = r.def;
+    let s: CharacterState = emptyCharacter('ch-1');
+    const go = (intent: CharacterIntent) => {
+      const x = decideCharacter(s, intent, { actor: { userId: '7' }, rng: scriptedRng([]), homeClass: def });
+      if (!x.ok) return x.error.message;
+      s = x.state;
+      return null;
+    };
+    go({ type: 'character.create', name: 'Ash' });
+    go({ type: 'character.useClass', classId: def.id });
+    const b: CharacterBuild = { ...build(def), choices: { ...build(def).choices, 'class/tricks': ['a'] } };
+    for (const c of deriveSheet({ ...b, classes: [def] }).choices)
+      if (c.picked.length < c.count) {
+        const had = new Set(Object.values(b.choices).flat());
+        b.choices[c.id] = c.options
+          .map((o) => o.id)
+          .filter((o) => !had.has(o) && o !== 'common' && o !== 'religion' && o !== 'insight')
+          .slice(0, c.count);
+      }
+    expect(go({ type: 'character.saveDraft', build: b })).toBeNull();
+    expect(go({ type: 'character.finalize' })).toBeNull();
+    /* Not yet at 3rd level: C is not offered. */
+    const up = (swap: { choice: string; from: string; to: string }) =>
+      go({ type: 'character.levelUp', choices: b.choices, hp: 'average', swap } as CharacterIntent);
+    expect(up({ choice: 'class/tricks', from: 'a', to: 'c' })).toMatch(/not an option/);
+    expect(up({ choice: 'class/skills', from: 'athletics', to: 'insight' })).toMatch(/not one Lanternbearer trades/);
+    expect(up({ choice: 'class/tricks', from: 'a', to: 'b' })).toBeNull();
+    expect(s.build.choices['class/tricks']).toEqual(['b']);
+    expect(s.sheet!.features.some((f) => f.id === 'b')).toBe(true);
+    /* At 3rd level, C: a new pick, and a trade of the old one. */
+    expect(
+      go({ type: 'character.levelUp', choices: { 'class@3/tricks-3': ['c'] }, hp: 'average', swap: { choice: 'class/tricks', from: 'b', to: 'a' } }),
+    ).toBeNull();
+    expect(
+      s
+        .sheet!.features.filter((f) => ['a', 'b', 'c'].includes(f.id))
+        .map((f) => f.id)
+        .sort(),
+    ).toEqual(['a', 'c']);
+  });
+  it("casts with its subclass's own spellcasting, once that subclass is chosen", () => {
+    const { spellcasting: _drop, ...plain } = LANTERN; /* eslint-disable-line @typescript-eslint/no-unused-vars */
+    const file = {
+      ...plain,
+      subclass: {
+        ...LANTERN.subclass,
+        options: [
+          {
+            id: 'embers',
+            name: 'Oath of Embers',
+            levels: { '3': [{ id: 'ember-ward', name: 'Ember Ward', text: 'Resistance to fire.', auto: { resist: ['fire'] } }] },
+            spellcasting: { ability: 'int', progression: 'third', prepares: 'known', list: 'wizard', cantrips: { '3': 2 }, known: { '3': 3, '4': 4 } },
+          },
+          { id: 'ash', name: 'Oath of Ash', levels: { '3': [{ id: 'ash-skin', name: 'Ash Skin', text: 'Tough.', gm: {} }] } },
+        ],
+      },
+    };
+    const r = compileClassFile(file, { accountId: 7 });
+    if (!r.ok) throw new Error(JSON.stringify(r.report.problems));
+    expect(r.report.warnings).toEqual([]);
+    const def = r.def;
+    expect(def.spellcasting).toBeUndefined();
+    expect(def.subclassCasting?.embers?.list).toBe('wizard');
+    const four = Array.from({ length: 4 }, () => ({ classId: def.id, hp: 6 }));
+    const b = build(def);
+    const d = deriveSheet({ ...b, classes: [def] }, { levels: four });
+    expect(d.choices.map((c) => c.id)).toEqual(
+      expect.arrayContaining(['class@3/subclass=embers/cantrips-3', 'class@3/subclass=embers/spells-3', 'class@4/embers-spells-4']),
+    );
+    b.choices['class@3/subclass=embers/cantrips-3'] = ['srd51:spell:fire-bolt', 'srd51:spell:light'];
+    b.choices['class@3/subclass=embers/spells-3'] = ['srd51:spell:shield', 'srd51:spell:sleep', 'srd51:spell:magic-missile'];
+    b.choices['class@4/embers-spells-4'] = ['srd51:spell:burning-hands'];
+    const got = deriveSheet({ ...b, classes: [def] }, { levels: four });
+    expect(got.errors).toEqual([]);
+    expect(got.sheet.spellcasting?.slots.slice(1, 3)).toEqual([3, 0]);
+    expect(got.sheet.spellcasting?.spells).toEqual(expect.arrayContaining(['srd51:spell:fire-bolt', 'srd51:spell:sleep', 'srd51:spell:burning-hands']));
+    /* The other oath casts nothing. */
+    const ash = { ...build(def), choices: { ...build(def).choices, 'class@3/subclass': ['ash'] } };
+    expect(deriveSheet({ ...ash, classes: [def] }, { levels: four }).sheet.spellcasting ?? null).toBeNull();
+  });
 });
