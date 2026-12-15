@@ -7,6 +7,8 @@
 
 import {
   aimsAtPoint,
+  deriveSheet,
+  type Attack,
   statusOf,
   rangeOf,
   aimsToward,
@@ -865,16 +867,29 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const picked = action?.kind === 'attack' && actor?.id === a.id ? a.attacks.find((x) => x.id === action.attackId && x.kind === 'melee') : undefined;
     return picked ?? a.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed') ?? a.attacks.find((x) => x.kind === 'melee') ?? null;
   };
+  /* A character with its ranged weapon in hand, as it would be with the melee one drawn (or none): the world and attacks then. */
+  const drawn = (a: Creature): { world: World; attacks: Attack[]; draw: 'melee' | 'unarmed' } | null => {
+    const ch = world?.characters[a.id];
+    const w = ch?.sheet?.wield;
+    if (!world || !ch?.sheet || !w || w.hand !== 'ranged') return null;
+    const draw = w.melee.length ? ('melee' as const) : ('unarmed' as const);
+    const r = deriveSheet({ ...ch.build, equipped: { ...ch.build.equipped, hand: draw } }, { rolled: ch.rolled, levels: ch.levels });
+    if (r.errors.length) return null;
+    return { draw, world: { ...world, characters: { ...world.characters, [a.id]: { ...ch, sheet: r.sheet } } }, attacks: r.sheet.attacks };
+  };
   const strikeAt = (attackerId: string, targetId: string, approach: Cell): StrikePlan | null => {
     const a = board.creatures[attackerId];
     const t = board.creatures[targetId];
     if (!world || freeHand || !a || !t || a.id === t.id || !isHostile(a, t) || !isAlive(t) || t.death.dead) return null;
-    const atk = meleeOf(a);
+    /* A bow in hand: the strike draws the readied melee weapon first (else fists), and is tried as if drawn. */
+    const d = drawn(a);
+    const base = d?.world ?? world;
+    const atk = d ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed') ?? d.attacks.find((x) => x.kind === 'melee')) : meleeOf(a);
     if (!atk) return null;
     const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
     const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
     /* Not now at all (out of combat, not its turn, the engine off, something waiting): no strike offered. */
-    const first = decideScene(world, attack, ctx);
+    const first = decideScene(base, attack, ctx);
     const NOW_NOT = ['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated', 'reaction_pending', 'save_pending'];
     if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
     const reach = atk.reachFt ?? 5;
@@ -901,12 +916,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     for (const p of spots) {
       let path: Cell[] = [];
-      let after = world;
+      let after = base;
       if (p !== a.pos) {
         const plan = planPath(a.id, p);
         if (!plan) continue;
         path = plan.path;
-        const moved = decideScene(world, { type: 'move', creatureId: a.id, path }, ctx);
+        const moved = decideScene(base, { type: 'move', creatureId: a.id, path }, ctx);
         if (!moved.ok) continue;
         after = moved.world;
       }
@@ -914,13 +929,26 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const code = tried.ok ? null : tried.error.code;
       /* A reaction or a save the move sets off: the attack follows once it is answered. */
       if (code === null || code === 'reaction_pending' || code === 'save_pending')
-        return { to: p, path, attackId: atk.id, attackName: atk.name, canAttack: true, reason: null };
+        return { to: p, path, attackId: atk.id, attackName: atk.name, canAttack: true, reason: null, ...(d ? { draw: d.draw } : {}) };
       if (code === 'no_action' || code === 'no_attacks_left')
-        return { to: p, path, attackId: atk.id, attackName: atk.name, canAttack: false, reason: tried.ok ? null : tried.error.message };
+        return {
+          to: p,
+          path,
+          attackId: atk.id,
+          attackName: atk.name,
+          canAttack: false,
+          reason: tried.ok ? null : tried.error.message,
+          ...(d ? { draw: d.draw } : {}),
+        };
     }
     return null;
   };
   const strike = async (attackerId: string, targetId: string, plan: StrikePlan) => {
+    /* Drawing is free: the wield changes first, then the move and the attack. */
+    if (plan.draw) {
+      const r = await session.submit(me.accountId, { characterId: Number(attackerId) }, { type: 'character.inventory', op: 'wield', hand: plan.draw });
+      if (!r.ok) return setError(r.message);
+    }
     if (plan.path.length && !(await submit({ type: 'move', creatureId: attackerId, path: plan.path }))) return;
     if (!plan.canAttack) return;
     strikeNext.current = { intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId }, until: Date.now() + 60_000 };

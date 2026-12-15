@@ -227,6 +227,8 @@ export interface StrikePlan {
   attackName: string;
   canAttack: boolean;
   reason: string | null;
+  /** Taken in hand first: the readied melee weapons, or none, where a ranged one is held. */
+  draw?: 'melee' | 'unarmed';
 }
 
 /*
@@ -2798,7 +2800,7 @@ export function Board(props: BoardProps) {
               targetId: foe,
               can: plan.canAttack,
               title: plan.canAttack
-                ? `Drop to strike ${name} with ${plan.attackName}`
+                ? `Drop to ${plan.draw ? 'draw and ' : ''}strike ${name} with ${plan.attackName}`
                 : `${plan.reason ?? 'No action left'}: dropping moves beside ${name} only`,
             });
           }
