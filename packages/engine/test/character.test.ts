@@ -817,6 +817,11 @@ describe('character stream', () => {
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:handaxe', on: true });
     expect([item('weapon:dagger')!.equipped, item('weapon:handaxe')!.equipped]).toEqual([true, true]);
     expect(attacks()).not.toContain('unarmed');
+    /* A light weapon in each hand: the off hand's strike, brought along by the Attack action unless turned off. */
+    expect(sheet().traits?.offHand).toEqual({ attackId: 'handaxe' });
+    expect(sheet().wield?.dual).toBe(true);
+    c.do({ type: 'character.inventory', op: 'dual', on: false });
+    expect(sheet().wield?.dual).toBe(false);
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: true });
     expect(sheet().ac.value).toBe(11);
     expect(sheet().wield).toMatchObject({ melee: ['srd51:weapon:dagger', 'srd51:weapon:handaxe'], shieldIdle: true });

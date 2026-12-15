@@ -304,6 +304,40 @@ describe('Kengo Disciple', () => {
   });
 });
 
+describe('two-weapon fighting', () => {
+  const light = (id: string) => weaponAttack(weapon(id)!, { abilities, profBonus: 2, proficient: true });
+  const twin = (fullDamage = false) => ({
+    attacks: [light('shortsword'), light('dagger')],
+    sheet: { traits: { offHand: { attackId: 'dagger', ...(fullDamage ? { fullDamage } : {}) } } },
+  });
+
+  it('the off hand strikes as a bonus action after the Attack action, without its ability bonus to damage', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, twin());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([15, 10]);
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'dagger', offHand: true }, ana)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortsword' }, [15, 4], ana);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'dagger', offHand: true }, [15, 2], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ attackId: 'dagger', offHand: true });
+    expect(ev(r, 'damage.dealt').total).toBe(2);
+    expect(t.c('ana').turn).toMatchObject({ bonusUsed: true, attacksMade: 1 });
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'dagger', offHand: true }, ana)).toBe('no_action');
+    replays(t);
+  });
+
+  it('the Two-Weapon Fighting style keeps the ability bonus', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, twin(true));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([15, 10]);
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortsword' }, [15, 4], ana);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'dagger', offHand: true }, [15, 2], ana);
+    expect(ev(r, 'damage.dealt').total).toBe(2 + 3);
+    replays(t);
+  });
+});
+
 describe('Fate Domain', () => {
   const fate = player('fate');
   const HALL = ['#########################', '#.......................#', '#.......................#', '#########################'];

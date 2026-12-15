@@ -56,6 +56,8 @@ export interface SheetProps {
   onResource?(resource: ResourceKey, used: number): void;
   /** Takes the readied melee weapons, the ranged one, or none in hand. */
   onWield?(hand: Wield): void;
+  /** Both weapons of a pair in hand swing with the Attack action (the off hand's with the bonus action), or only the first. */
+  onDual?(on: boolean): void;
   /** The game clock, in seconds: for the time effects have left. */
   clock: number;
   /** A creature's name, for who caused an effect and whom concentration holds. */
@@ -142,6 +144,7 @@ export function Sheet({
   onHp,
   onResource,
   onWield,
+  onDual,
   nameOf,
   engineOff = false,
   editable = false,
@@ -442,6 +445,25 @@ export function Sheet({
               </button>
             ))}
             <span className="wield-name">{wieldName(wield.hand)}</span>
+            {wield.dual !== undefined && (
+              <button
+                type="button"
+                className={`dual ${wield.dual ? 'on' : ''}`}
+                aria-pressed={wield.dual}
+                aria-label="Strike with both hands"
+                title={
+                  wield.dual
+                    ? 'Both hands: the off hand strikes too, with the bonus action, once the Attack action is done. Click to strike with one hand only.'
+                    : 'One hand only: click so the off hand strikes too, with the bonus action, after the Attack action'
+                }
+                disabled={!onDual}
+                onClick={() => onDual?.(!wield.dual)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 4l-1 4.5-8 8-3.5-3.5 8-8zM4 4l1 4.5 8 8 3.5-3.5-8-8zM5.5 13.5l5 5M18.5 13.5l-5 5M8 16l-4 4M16 16l4 4" />
+                </svg>
+              </button>
+            )}
             {wield.shieldIdle && (
               <span className="muted small" title="Both hands are full: the shield is set aside, and adds nothing to AC">
                 · shield aside

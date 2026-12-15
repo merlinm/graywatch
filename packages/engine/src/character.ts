@@ -512,7 +512,13 @@ export interface CharacterBuild {
    * character is proficient with, the shield, the best weapon of each kind,
    * melee in the hands.
    */
-  equipped?: { armor?: string | null; shield?: boolean; weapons?: string[]; hand?: Wield };
+  equipped?: {
+    armor?: string | null;
+    shield?: boolean;
+    weapons?: string[];
+    hand?: Wield;
+    /** Off: the Attack action leaves the off hand's strike to be chosen. */ dual?: boolean;
+  };
   /**
    * What is carried, once changed after finalizing (character.inventory);
    * until then the starting equipment the choices grant.
@@ -692,7 +698,13 @@ export interface CharacterSheet {
   castings?: SheetCasting[];
   attacks: (Attack & { source: string })[];
   /** The readied weapons and which are in the hands: the toggle between melee, ranged and unarmed. */
-  wield?: { hand: Wield; melee: string[]; ranged: string[]; /** A shield carried but set aside: the hands are full. */ shieldIdle?: boolean };
+  wield?: {
+    hand: Wield;
+    melee: string[];
+    ranged: string[];
+    /** A shield carried but set aside: the hands are full. */ shieldIdle?: boolean;
+    /** A weapon in each hand: whether the Attack action brings the off hand's strike along. */ dual?: boolean;
+  };
   features: SheetFeature[];
   items: SheetItem[];
 }
@@ -1596,6 +1608,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   /* What features do in play: the map applies these (CreatureTraits). */
   const traits: CreatureTraits = {};
+  /* A light weapon in each hand: the second one's attack, for the off hand's bonus-action strike. */
+  if (readied.length === 2) {
+    const off = readied[1]!;
+    const offAttack = attacks.find((a) => a.source === off.id && !a.id.endsWith('-thrown') && !a.id.endsWith('-2h'));
+    if (offAttack) traits.offHand = { attackId: offAttack.id, ...(has('style-two-weapon') ? { fullDamage: true } : {}) };
+  }
   const ancestor = acc.features.find((f) => typeof f.data?.damageType === 'string')?.data?.damageType as DamageType | undefined;
   for (const f of acc.features) {
     /* Cunning Action: Dash or Disengage as a bonus action (Hide stays with the GM). */
@@ -1740,7 +1758,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   });
 
   const sheet: CharacterSheet = {
-    wield: { hand, melee: readyMelee.map((w) => w.id), ranged: readyRanged.map((w) => w.id), ...(shieldCarried && !shield ? { shieldIdle: true } : {}) },
+    wield: {
+      hand,
+      melee: readyMelee.map((w) => w.id),
+      ranged: readyRanged.map((w) => w.id),
+      ...(shieldCarried && !shield ? { shieldIdle: true } : {}),
+      ...(readied.length === 2 ? { dual: build.equipped?.dual !== false } : {}),
+    },
     name: build.details.name?.trim() ?? '',
     level,
     race: race?.id ?? null,

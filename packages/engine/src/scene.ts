@@ -423,6 +423,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       else if (e.whirlwind) break;
       else if (e.followThrough) turn.followThrough = true;
       else if (e.hasted) turn.hasteUsed = true;
+      else if (e.offHand) turn.bonusUsed = true;
       else {
         turn.actionUsed = true;
         turn.attacksMade += 1;

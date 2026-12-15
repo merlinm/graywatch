@@ -553,7 +553,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    * A strike dragged onto a foe waits for its move: the attack goes once
    * nothing is pending (a reaction the move provoked, a save), within a minute.
    */
-  const strikeNext = useRef<{ intent: SceneIntent; until: number } | null>(null);
+  const strikeNext = useRef<{ intent: SceneIntent; until: number; after?: World } | null>(null);
   const strikeWhenFree = useRef<() => void>(() => {});
   strikeWhenFree.current = () => {
     const s = strikeNext.current;
@@ -563,8 +563,34 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       return;
     }
     if (world.scene.pending || world.scene.prompts.length) return;
+    /* An off-hand strike waits for the world the attack before it leaves, and goes only if the rules allow it then. */
+    if (s.after) {
+      if (world === s.after) return;
+      strikeNext.current = null;
+      const a = s.intent.type === 'attack' ? boardOf(world).creatures[s.intent.attackerId] : undefined;
+      /* Only once the Attack action's attacks are all made (Extra Attack's too). */
+      if (a && a.turn.attacksMade >= a.attacksPerAction && !dryRun(world, me_, s.intent)) void submit(s.intent, true);
+      return;
+    }
     strikeNext.current = null;
-    void submit(s.intent);
+    const before = world;
+    const intent = s.intent;
+    void submit(intent).then((ok) => ok && intent.type === 'attack' && offHandAfter(intent.attackerId, intent.targetId, before));
+  };
+  /*
+   * Two light weapons in hand, both to be swung (the toggle by the In hand row):
+   * once the Attack action's attacks are made, the off hand strikes the last
+   * foe struck with the bonus action, if it still stands and the bonus is free.
+   */
+  const offHandAfter = (attackerId: string, targetId: string, before: World) => {
+    const a = boardOf(before).creatures[attackerId];
+    if (!a?.traits?.offHand || before.characters[attackerId]?.sheet?.wield?.dual === false) return;
+    strikeNext.current = {
+      intent: { type: 'attack', attackerId, targetId, attackId: a.traits.offHand.attackId, offHand: true },
+      until: Date.now() + 10_000,
+      after: before,
+    };
+    strikeWhenFree.current();
   };
   useEffect(() => strikeWhenFree.current(), [world]);
   const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
@@ -733,6 +759,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (action?.kind === 'attack' && actor && id !== actor.id) {
       const follow = followThroughNow(actor);
+      const before = world;
       const ok = await submit({
         type: 'attack',
         attackerId: actor.id,
@@ -741,6 +768,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         ...(follow ? { followThrough: true } : {}),
         ...(action.mode ? { mode: action.mode } : {}),
       });
+      if (ok && before && !follow) offHandAfter(actor.id, id, before);
       /* A Kengo Disciple may follow through next: keep the attack picked. */
       if (ok && (follow || (actor.attacksPerAction <= 1 && !actor.traits?.kengo?.followThrough))) setAction(null);
       return;
@@ -1386,6 +1414,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onHp: () => setHpFor(actor.id),
             onWield: (hand: Wield) => {
               void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.inventory', op: 'wield', hand }).then((r) => {
+                if (!r.ok) setError(r.message);
+              });
+            },
+            onDual: (on: boolean) => {
+              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.inventory', op: 'dual', on }).then((r) => {
                 if (!r.ok) setError(r.message);
               });
             },

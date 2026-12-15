@@ -677,7 +677,7 @@ function resolveAttack(
   attackId: string | Attack,
   reaction: boolean,
   spellId?: string,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | null = null,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | null = null,
   ruled: RollMode | null = null,
 ): 'hit' | 'crit' | 'miss' {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
@@ -3081,6 +3081,18 @@ const HANDLERS: Handlers = {
     const spent = (a.turn.attacksMade === 0 && a.turn.actionUsed) || a.turn.attacksMade >= a.attacksPerAction;
     /* Haste's extra action: one weapon attack, once the creature's own action is spent. */
     if (i.followThrough) return followThrough(c, a, i.targetId, i.attackId, spent);
+    if (i.offHand) {
+      /* Two-weapon fighting: the other hand's light weapon, a bonus action after the Attack action. */
+      const off = a.traits?.offHand ?? fail('invalid', `${a.name} holds no light weapon in each hand`);
+      if (a.turn.attacksMade === 0) fail('invalid', `${a.name} strikes with the off hand only after attacking with the Attack action`);
+      if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+      const attack = a.attacks.find((x) => x.id === off.attackId) ?? fail('unknown_attack', `${a.name} has no attack "${off.attackId}"`);
+      const cut = off.fullDamage || !attack.ability ? 0 : Math.max(0, abilityMod(a.abilities[attack.ability]));
+      const weak = { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus - cut } : d)) };
+      view(c, i.targetId);
+      resolveAttack(c, a.id, i.targetId, weak, false, undefined, 'offHand', mode);
+      return;
+    }
     const hasted = spent && a.hasted && !a.turn.hasteUsed;
     if (!hasted && a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
     if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);

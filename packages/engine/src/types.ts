@@ -177,6 +177,13 @@ export interface CreatureTraits {
   bonusDash?: boolean;
   /** Disengage as a bonus action too (Cunning Action). */
   bonusDisengage?: boolean;
+  /**
+   * A light weapon in each hand: after attacking with the Attack action, one
+   * attack with the other hand's weapon (`attackId`) as a bonus action, its
+   * damage without a positive ability modifier unless `fullDamage` (the
+   * Two-Weapon Fighting style).
+   */
+  offHand?: { attackId: string; fullDamage?: boolean };
   /** Channel Divinity: Time Flux. As an action, enemies within `rangeFt` make a Wisdom save (DC `dc`) or are slowed for a round; allies are hasted for a round. */
   timeFlux?: { dc: number; rangeFt: number };
 }
@@ -1044,7 +1051,15 @@ export type SceneIntent =
   | { type: 'help'; creatureId: string; targetId: string }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
   /** `mode`: the GM's ruling on advantage, over what the rules work out (GM only). */
-  | { type: 'attack'; attackerId: string; targetId: string; attackId: string; followThrough?: boolean; mode?: RollMode }
+  | {
+      type: 'attack';
+      attackerId: string;
+      targetId: string;
+      attackId: string;
+      followThrough?: boolean;
+      mode?: RollMode;
+      /** The off hand's bonus-action attack (CreatureTraits.offHand). */ offHand?: boolean;
+    }
   /** Dice only, at no one (with the engine off): an attack's d20 to hit, or its damage (doubled dice when `crit`). */
   | { type: 'attack.roll'; creatureId: string; attackId: string; mode?: RollMode }
   | { type: 'damage.roll'; creatureId: string; attackId: string; crit?: boolean }
@@ -1301,6 +1316,8 @@ export type SceneEvent =
       /** Follow-Through's extra attack, or one of a Whirlwind's; `braced`: Bracing Shot added to it. */
       followThrough?: boolean;
       whirlwind?: boolean;
+      /** The off hand's attack, a bonus action (two-weapon fighting). */
+      offHand?: boolean;
       braced?: boolean;
       /** A ranged weapon attack from higher ground: the bonus it added (in toHit). */
       highGround?: number;

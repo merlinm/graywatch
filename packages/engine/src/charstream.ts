@@ -132,6 +132,8 @@ export type CharacterIntent =
   | { type: 'character.refresh' }
   /** Which readied weapons are in the hands: the melee ones, the ranged one, or none (unarmed). */
   | { type: 'character.inventory'; op: 'wield'; hand: Wield }
+  /** Whether the Attack action brings the off hand's strike along, with a weapon in each hand. */
+  | { type: 'character.inventory'; op: 'dual'; on: boolean }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
   | { type: 'character.prepare'; spells: string[] }
   /**
@@ -546,6 +548,7 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     if ('armor' in e) out.equipped.armor = e.armor === null ? null : id(e.armor);
     if (typeof e.shield === 'boolean') out.equipped.shield = e.shield;
     if (e.hand === 'melee' || e.hand === 'ranged' || e.hand === 'unarmed') out.equipped.hand = e.hand;
+    if (typeof e.dual === 'boolean') out.equipped.dual = e.dual;
     if (Array.isArray(e.weapons)) {
       if (e.weapons.length > 50) fail('invalid', 'too many weapons at hand');
       /* A weapon may stand twice: a pair, one in each hand. */
@@ -1037,6 +1040,10 @@ function inventoryChange(
   i: Extract<CharacterIntent, { type: 'character.inventory' }>,
   content: Content,
 ): CharacterBuild {
+  if (i.op === 'dual') {
+    if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+    return { ...built, equipped: { ...built.equipped, dual: i.on } };
+  }
   if (i.op === 'wield') {
     const w = sheet.wield;
     if (i.hand === 'melee' ? !w?.melee.length : i.hand === 'ranged' ? !w?.ranged.length : i.hand !== 'unarmed')
@@ -1105,7 +1112,7 @@ function inventoryChange(
       break;
     }
     default:
-      fail('invalid', 'op is add, remove, equip or wield');
+      fail('invalid', 'op is add, remove, equip, wield or dual');
   }
   return { ...built, inventory, equipped };
 }

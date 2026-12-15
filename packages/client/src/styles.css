@@ -10966,3 +10966,6 @@ button.lore-leaf.picture:hover:not(:disabled) {
   margin-left: 4px;
   font-weight: 600;
 }
+.wield button.dual {
+  margin-left: 6px;
+}
