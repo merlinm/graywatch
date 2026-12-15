@@ -352,15 +352,6 @@ export function Sheet({
                 {t.braced ? 'Braced' : 'Bracing Shot'}
               </button>
             )}
-            {c.traits?.bonusDash && inCombat && !engineOff && (
-              <button
-                disabled={t.bonusUsed}
-                title="Control Time: Dash as a bonus action"
-                onClick={() => submit({ type: 'action', creatureId: c.id, action: 'dash', bonus: true })}
-              >
-                Dash (bonus)
-              </button>
-            )}
             {c.traits?.timeFlux && inCombat && !engineOff && (
               <button
                 disabled={t.actionUsed || divinityLeft < 1}

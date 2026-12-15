@@ -3031,10 +3031,10 @@ const HANDLERS: Handlers = {
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
     if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
     if (i.bonus) {
-      if (i.action !== 'dash' || !who.traits?.bonusDash) fail('invalid', `${who.name} cannot ${i.action} as a bonus action`);
+      const may = i.action === 'dash' ? who.traits?.bonusDash : i.action === 'disengage' ? who.traits?.bonusDisengage : false;
+      if (!may) fail('invalid', `${who.name} cannot ${i.action} as a bonus action`);
       if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
-      if (who.turn.bonusDashed) fail('invalid', `${who.name} has already dashed as a bonus action`);
-      scene(c, { type: 'action.taken', creatureId: who.id, action: 'dash', bonus: true });
+      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, bonus: true });
       return;
     }
     if (who.turn.actionUsed) {

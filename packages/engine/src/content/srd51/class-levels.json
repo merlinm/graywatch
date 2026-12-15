@@ -2348,7 +2348,7 @@
   "srd51:class:rogue": {
     "2": {
       "grants": {
-        "features": [{ "id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": false }]
+        "features": [{ "id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": true }]
       },
       "choices": []
     },

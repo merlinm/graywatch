@@ -1999,7 +1999,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <div className="map-endturn">
               <TurnPips
                 c={board.creatures[activeId]!}
-                onAct={engineOff ? undefined : (action) => void submit({ type: 'action', creatureId: activeId, action })}
+                onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
               />
               <button
                 className="primary"
@@ -2188,7 +2188,15 @@ const TURN_ACTS = [
 ] as const;
 
 /* What the creature whose turn it is has left: gems that dim and tick off as the action, bonus action and reaction are spent. */
-function TurnPips({ c, onAct }: { c: Creature; onAct?(action: 'dash' | 'dodge' | 'disengage'): void }) {
+function TurnPips({ c, onAct }: { c: Creature; onAct?(action: 'dash' | 'dodge' | 'disengage', bonus?: boolean): void }) {
+  /* Each action, then its bonus-action twin where a feature allows one (Cunning Action, Control Time). */
+  const acts = TURN_ACTS.flatMap((a) => {
+    const twin = a.id === 'dash' ? c.traits?.bonusDash : a.id === 'disengage' ? c.traits?.bonusDisengage : false;
+    return [
+      { ...a, bonus: false, spent: c.turn.actionUsed },
+      ...(twin ? [{ ...a, bonus: true, title: `${a.name} as a bonus action: ${a.title.split(': ')[1]}`, spent: c.turn.bonusUsed }] : []),
+    ];
+  });
   const pips: { key: string; glyph: string; label: string; spent: boolean }[] = [
     { key: 'action', glyph: '⚔', label: 'Action', spent: c.turn.actionUsed },
     { key: 'bonus', glyph: '✦', label: 'Bonus action', spent: c.turn.bonusUsed },
@@ -2214,14 +2222,14 @@ function TurnPips({ c, onAct }: { c: Creature; onAct?(action: 'dash' | 'dodge' |
         </span>
       </span>
       {onAct &&
-        TURN_ACTS.map((a) => (
+        acts.map((a) => (
           <button
-            key={a.id}
+            key={`${a.id}${a.bonus ? '-bonus' : ''}`}
             type="button"
-            className={`turn-act ${c.turn.actionUsed ? 'spent' : ''}`}
+            className={`turn-act ${a.bonus ? 'bonus' : ''} ${a.spent ? 'spent' : ''}`}
             title={a.title}
-            aria-label={a.name}
-            onClick={() => onAct(a.id)}
+            aria-label={a.bonus ? `${a.name} (bonus action)` : a.name}
+            onClick={() => onAct(a.id, a.bonus)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={a.path} />

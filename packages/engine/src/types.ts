@@ -175,6 +175,8 @@ export interface CreatureTraits {
   timeless?: boolean;
   /** Can Dash as a bonus action. */
   bonusDash?: boolean;
+  /** Disengage as a bonus action too (Cunning Action). */
+  bonusDisengage?: boolean;
   /** Channel Divinity: Time Flux. As an action, enemies within `rangeFt` make a Wisdom save (DC `dc`) or are slowed for a round; allies are hasted for a round. */
   timeFlux?: { dc: number; rangeFt: number };
 }

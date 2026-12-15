@@ -1598,6 +1598,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const traits: CreatureTraits = {};
   const ancestor = acc.features.find((f) => typeof f.data?.damageType === 'string')?.data?.damageType as DamageType | undefined;
   for (const f of acc.features) {
+    /* Cunning Action: Dash or Disengage as a bonus action (Hide stays with the GM). */
+    if (f.id === 'cunning-action') {
+      traits.bonusDash = true;
+      traits.bonusDisengage = true;
+    }
     const d = f.data;
     if (!d) continue;
     if (d.saveAdvantage) (traits.saveAdvantage ??= []).push({ ...d.saveAdvantage, source: f.name });

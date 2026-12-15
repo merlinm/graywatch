@@ -458,6 +458,13 @@ button.icon[aria-pressed='true'] {
 .turn-act.spent {
   opacity: 0.45;
 }
+/* A bonus-action twin: ringed in the bonus action's green. */
+.turn-pips .turn-act.bonus {
+  border-color: #6fbf5a;
+}
+.turn-act.bonus svg {
+  stroke: #c9f0b8;
+}
 /* Movement left this turn: a leather tab with footprints, the feet left, and a bar that empties as the creature moves. */
 .turn-stride {
   position: relative;

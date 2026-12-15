@@ -398,7 +398,8 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       const turn = combat().turns[e.creatureId]!;
       if (e.bonus) {
         turn.bonusUsed = true;
-        turn.bonusDashed = true;
+        if (e.action === 'dash') turn.bonusDashed = true;
+        if (e.action === 'disengage') turn.disengaged = true;
         break;
       }
       if (e.hasted) {

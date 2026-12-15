@@ -332,6 +332,19 @@ describe('Fate Domain', () => {
     replays(t);
   });
 
+  it('Cunning Action: Dash or Disengage as a bonus action, beside the action', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('fate', 1, 1, { sheet: { traits: { bonusDash: true, bonusDisengage: true } } });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.start([20, 1]);
+    t.do({ type: 'action', creatureId: 'fate', action: 'disengage', bonus: true }, [], fate);
+    expect(t.c('fate').turn).toMatchObject({ bonusUsed: true, disengaged: true, actionUsed: false });
+    expect(t.refuse({ type: 'action', creatureId: 'fate', action: 'dash', bonus: true }, fate)).toBe('no_action');
+    t.do({ type: 'action', creatureId: 'fate', action: 'dash' }, [], fate);
+    expect(t.c('fate').turn).toMatchObject({ actionUsed: true, dashed: true });
+    replays(t);
+  });
+
   it('Control Time: Slow takes no hold', () => {
     const caster = { ...WIZARD, spells: ['srd51:spell:slow', 'srd51:spell:hold-person'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
     const t = new Table({ rows: HALL });
