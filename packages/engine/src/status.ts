@@ -88,6 +88,7 @@ function modsText(m: EffectMods): string[] {
   if (m.resist?.length) out.push(`resists ${m.resist.join(', ')} damage`);
   if (m.untilActs) out.push('ends if it attacks or casts a spell');
   if (m.blurred) out.push('attacks against it have disadvantage');
+  if (m.images) out.push(`${m.images} illusory duplicate${m.images === 1 ? '' : 's'}: an attack may strike one instead (AC 10 + Dex)`);
   if (m.hitDice) out.push(`weapon hits +${m.hitDice.dice} ${m.hitDice.type}`);
   if (m.flyFt) out.push(`flies ${m.flyFt} ft; heights and ledges do not stop it`);
   if (m.deathWard) out.push('the first drop to 0 hit points stops at 1');

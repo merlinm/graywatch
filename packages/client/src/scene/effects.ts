@@ -648,7 +648,9 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
         else if (p.spellId && spell(p.spellId)) spellShot(p.attackerId, p.targetId, spell(p.spellId)!, miss);
         else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
         else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
-        if (miss) float(p.targetId, 'miss', 'miss');
+        /* Mirror Image: an attack that went to a duplicate harms no one. */
+        if (p.mirror?.struck) float(p.targetId, miss ? 'miss' : 'a duplicate shatters', 'miss');
+        else if (miss) float(p.targetId, 'miss', 'miss');
         break;
       }
       case 'spell.cast': {

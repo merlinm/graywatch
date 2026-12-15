@@ -88,7 +88,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         const hit = p.outcome !== 'miss';
         out.push({
           id: next++,
-          label: `${name(p.attackerId)} attacks ${name(p.targetId)}`,
+          label: `${name(p.attackerId)} attacks ${p.mirror?.struck ? 'a duplicate of ' : ''}${name(p.targetId)}`,
           dice: [...d20(p.roll), ...bonus(p.bonusDice)],
           result: `${p.total} vs AC ${p.targetAc} · ${p.outcome === 'crit' ? 'critical hit' : hit ? 'hit' : 'miss'}`,
           tone: hit ? 'good' : 'bad',

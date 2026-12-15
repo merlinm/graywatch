@@ -724,12 +724,22 @@ function resolveAttack(
       ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
     }
   }
+  /* Mirror Image: first a d20 for whether the attack goes to a duplicate, by how many are left. An attacker that can't see is not fooled. */
+  const mirrorFx = t.effects.find((fx) => (fx.mods.images ?? 0) > 0 && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
+  let mirror: { natural: number; needed: number; images: number; struck: boolean } | undefined;
+  if (mirrorFx && attacker.id !== t.id && !attacker.conditions.includes('blinded')) {
+    const images = mirrorFx.mods.images!;
+    const needed = images >= 3 ? 6 : images === 2 ? 8 : 11;
+    const natural = rollDice('1d20', c.rng).total;
+    mirror = { natural, needed, images, struck: natural >= needed };
+  }
+  const targetAc = mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac;
   const roll = d20(c, attacker, ctx.mode);
   if (ctx.help) scene(c, { type: 'help.ended', helpId: ctx.help.id, reason: 'used' });
   const bonusDice = rollBonusDice(c, attacker.attackDice);
   const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
   let outcome: 'hit' | 'crit' | 'miss' =
-    roll.natural >= Math.max(2, ctx.attack.critOn ?? 20) ? 'crit' : roll.natural === 1 ? 'miss' : total >= t.ac ? 'hit' : 'miss';
+    roll.natural >= Math.max(2, ctx.attack.critOn ?? 20) ? 'crit' : roll.natural === 1 ? 'miss' : total >= targetAc ? 'hit' : 'miss';
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
   /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
   const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
@@ -748,11 +758,12 @@ function resolveAttack(
     roll,
     toHit: ctx.attack.toHit,
     total,
-    targetAc: t.ac,
+    targetAc,
     outcome,
     advantage: ctx.advantage,
     disadvantage: ctx.disadvantage,
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
+    ...(mirror ? { mirror } : {}),
   });
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
@@ -761,6 +772,15 @@ function resolveAttack(
   spendHalf(c, targetId, 'ward', 'an attack against it used it');
   /* Invisibility ends with the attack (a spell's attacks end it once the spell is cast). */
   if (!spellId) for (const fx of attacker.effects) if (fx.mods.untilActs) loseEffect(c, attackerId, fx.id, `${attacker.name} attacked`);
+  /* An attack on a duplicate harms no one; a hit destroys the duplicate. */
+  if (mirror?.struck) {
+    if (outcome !== 'miss') {
+      loseEffect(c, targetId, mirrorFx!.id, 'a duplicate was destroyed');
+      if (mirror.images > 1)
+        gainEffect(c, targetId, { ...structuredClone(mirrorFx!), id: `${mirrorFx!.id}-`, mods: { ...mirrorFx!.mods, images: mirror.images - 1 } });
+    }
+    return 'miss';
+  }
   if (outcome === 'miss') return outcome;
   const crit = outcome === 'crit';
   const own = ctx.attack.damage[0]?.type;

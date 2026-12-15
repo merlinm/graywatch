@@ -443,6 +443,8 @@ export interface EffectMods {
   untilActs?: boolean;
   /** Blurred (Blur): attacks against it have disadvantage. */
   blurred?: boolean;
+  /** Illusory duplicates left (Mirror Image): an attack against it may go to one of them instead. */
+  images?: number;
   /** Its weapon hits deal these dice more, of this type (Divine Favor: 1d4 radiant). */
   hitDice?: { dice: string; type: DamageType };
   /** Added to its weapon attack and damage rolls (Magic Weapon: +1, more from higher slots). */
@@ -1356,6 +1358,13 @@ export type SceneEvent =
       disadvantage: string[];
       /** Conditional damage the hit earned (Sneak Attack), by feature id: those that count once a turn are spent. */
       extras?: string[];
+      /**
+       * Mirror Image: the d20 that decides whether the attack goes to a
+       * duplicate (`needed` or more, by how many are left). `struck`: it did;
+       * the roll was against the duplicate's AC, and a hit destroys it and
+       * harms no one.
+       */
+      mirror?: { natural: number; needed: number; images: number; struck: boolean };
     }
   | {
       type: 'save.rolled';

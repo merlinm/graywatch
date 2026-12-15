@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(289);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(103);
+    expect(SPELLS).toHaveLength(104);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1309,6 +1309,48 @@ describe('Shield of Faith, Heroism, Guiding Bolt', () => {
     t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
     t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortbow' }, [2, 3], player('ana'));
     expect(t.c('g').guided).toBe(false);
+    replays(t);
+  });
+});
+
+describe('Mirror Image', () => {
+  const CASTER: Spellcasting = { ...WIZARD, spells: ['srd51:spell:mirror-image'], slots: [0, 4, 3, 0, 0, 0, 0, 0, 0, 0] };
+  const images = (t: Table) => t.c('wiz').effects.find((fx) => fx.mods.images)?.mods.images ?? 0;
+  /* The goblin's turn: one swing at the wizard; then round to its next turn. */
+  const swing = (t: Table, rolls: number[]) => {
+    const a = ev(t.do({ type: 'attack', attackerId: 'g', targetId: 'wiz', attackId: 'scimitar' }, rolls), 'attack.rolled');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    return a;
+  };
+
+  it('turns attacks onto duplicates by how many are left; a hit on one destroys it and harms no one', () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: CASTER });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'mirror-image' }, [], wiz);
+    expect(images(t)).toBe(3);
+    t.start([5, 15]);
+    const hp = t.c('wiz').hp;
+    /* Three left: 6 or more goes to a duplicate, rolled against AC 10 + Dex; a hit destroys it. */
+    const a = swing(t, [6, 19]);
+    expect(a.mirror).toEqual({ natural: 6, needed: 6, images: 3, struck: true });
+    expect(a.targetAc).toBe(10 + Math.floor((t.c('wiz').abilities.dex - 10) / 2));
+    expect(a.outcome).toBe('hit');
+    expect(t.c('wiz').hp).toBe(hp);
+    expect(images(t)).toBe(2);
+    /* Two left: 7 is not enough; the attack is on the wizard. */
+    const b = swing(t, [7, 1]);
+    expect(b.mirror).toMatchObject({ needed: 8, struck: false });
+    expect(b.targetAc).toBe(t.c('wiz').ac);
+    /* A miss on a duplicate leaves it. */
+    swing(t, [8, 1]);
+    expect(images(t)).toBe(2);
+    swing(t, [8, 19]);
+    expect(swing(t, [10, 1]).mirror).toMatchObject({ needed: 11, struck: false });
+    swing(t, [11, 19]);
+    expect(images(t)).toBe(0);
+    expect(swing(t, [1]).mirror).toBeUndefined();
     replays(t);
   });
 });

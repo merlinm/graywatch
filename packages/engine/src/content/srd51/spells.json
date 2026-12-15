@@ -1456,7 +1456,9 @@
     "rangeFt": "self",
     "concentration": false,
     "durationRounds": 10,
-    "summary": "Three illusory duplicates; an attack against you may hit one instead (AC 10 + your Dexterity modifier).",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply", "mods": { "images": 3 } }],
+    "summary": "Three illusory duplicates surround you for a minute. Each attack against you first rolls a d20: 6 or more with three duplicates left, 8 or more with two, 11 or more with one, and the attack goes to a duplicate instead (AC 10 + your Dexterity modifier); a hit destroys it. An attacker that can't see is not fooled; the GM rules on blindsight and truesight.",
     "classes": ["sorcerer", "warlock", "wizard"]
   },
   {

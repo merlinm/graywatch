@@ -126,7 +126,12 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       const what = p.spellId && name(p.attackerId).startsWith(spellName(p.spellId)) ? 'strikes' : p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
       const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.hasted ? 'hasted: ' : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${name(p.targetId)}: ${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      /* Mirror Image: the d20 for a duplicate comes first; an attack that went to one is at the duplicate, and a hit destroys it. */
+      const m = p.mirror as { natural: number; needed: number; images: number; struck: boolean } | undefined;
+      const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
+      const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
+      const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
