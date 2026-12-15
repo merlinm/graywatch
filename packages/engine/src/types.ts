@@ -409,6 +409,10 @@ export interface EffectMods {
   summon?: string;
   /** The next attack roll against it has advantage, and uses this up (Guiding Bolt). */
   guided?: boolean;
+  /** Its own next attack roll has advantage, and uses this up (Shimmery Barbs). */
+  edge?: boolean;
+  /** The next attack roll against it has disadvantage, and uses this up (Shimmery Barbs). */
+  ward?: boolean;
   /** Climbs as it walks (Spider Climb): ledges, ramps' sides and heights do not stop or slow its moves, and ladders cost nothing more. */
   climbing?: boolean;
   /** Slowed (Slow): -2 to its attack rolls and Dexterity saves, and it cannot take reactions. AC comes by acBonus. */
@@ -883,6 +887,10 @@ export interface Creature extends CreatureStats, Vitals {
   lethargic: boolean;
   /** Blur: attacks against it have disadvantage. */
   blurred?: boolean;
+  /** Shimmery Barbs: advantage on its next attack roll. */
+  edge?: boolean;
+  /** Shimmery Barbs: disadvantage on the next attack roll against it. */
+  warded?: boolean;
   /** Magic Weapon: added to its weapon attack and damage rolls. */
   weaponBonus?: number;
   /** Fire Shield: the element its flames burn attackers with (warm: fire; chill: cold). */

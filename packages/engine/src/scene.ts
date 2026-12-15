@@ -642,6 +642,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     hasted: has('hasted'),
     lethargic: has('lethargic'),
     ...(mods.some((m) => m.blurred) ? { blurred: true } : {}),
+    ...(mods.some((m) => m.edge) ? { edge: true } : {}),
+    ...(mods.some((m) => m.ward) ? { warded: true } : {}),
     ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),
     ...(mods.some((m) => m.weaponBonus) ? { weaponBonus: Math.max(...mods.map((m) => m.weaponBonus ?? 0)) } : {}),
     id,

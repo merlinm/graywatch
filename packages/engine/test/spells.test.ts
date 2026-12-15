@@ -43,13 +43,14 @@ function replays(t: Table) {
 describe('spell content', () => {
   it('every spell is well formed', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
-    expect(SPELL_LIST.length).toBe(288);
+    expect(SPELL_LIST.length).toBe(289);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(102);
+    expect(SPELLS).toHaveLength(103);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
-      else expect(s.classes).toEqual([]);
+      /* Graywatch's own: granted by subclasses, or (Shimmery Barbs) on class lists of their own choosing. */ else
+        expect(s.classes.length === 0 || s.id === 'original:spell:shimmery-barbs').toBe(true);
       expect(s.level).toBeLessThanOrEqual(6);
     }
     for (const s of SPELLS) {
@@ -1695,5 +1696,34 @@ describe('Shield, a reaction cast at any moment (house rule)', () => {
     t.hero('wiz', 1, 1, { spellcasting: MAGE });
     t.start([15, 5]);
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, player('bob'))).toBe('forbidden');
+  });
+});
+
+describe('Shimmery Barbs (Graywatch original, reaction)', () => {
+  const BARD: Spellcasting = { ...WIZARD, spells: ['original:spell:shimmery-barbs'], slots: [0, 4, 2, 0, 0, 0, 0, 0, 0, 0] };
+
+  it("off its turn: the ally's next attack has advantage, the next attack against the ally disadvantage, each spent by its roll", () => {
+    const t = new Table();
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.hero('ana', 2, 1);
+    t.hero('wiz', 1, 3, { spellcasting: BARD });
+    t.start([15, 10, 5]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'original:spell:shimmery-barbs', targets: ['ana'] }, [], wiz);
+    expect(t.c('wiz').turn.reactionUsed).toBe(true);
+    expect(t.c('wiz').slotsUsed[2]).toBe(1);
+    expect(t.c('ana')).toMatchObject({ edge: true, warded: true });
+    /* The goblin swings at Ana: at disadvantage, and the ward is spent; the edge stays. */
+    const g = t.c('g').attacks[0]!.id;
+    const swing = ev(t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [2, 18]), 'attack.rolled');
+    expect(swing.disadvantage).toContain('target warded by Shimmery Barbs');
+    expect(t.c('ana').warded).toBeUndefined();
+    expect(t.c('ana').edge).toBe(true);
+    /* Ana's own swing: with advantage, and that spends the rest. */
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    const hit = ev(t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: t.c('ana').attacks[0]!.id }, [2, 3], player('ana')), 'attack.rolled');
+    expect(hit.advantage).toContain('Shimmery Barbs');
+    expect(t.c('ana').edge).toBeUndefined();
+    expect(t.c('ana').effects).toEqual([]);
+    replays(t);
   });
 });

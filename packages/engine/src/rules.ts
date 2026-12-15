@@ -110,6 +110,8 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'invisible') && !t.outlined && !t.glowing) dis.push('target unseen');
   if (t.outlined) adv.push('target outlined');
   if (t.guided) adv.push('target lit by Guiding Bolt');
+  if (a.edge) adv.push('Shimmery Barbs');
+  if (t.warded) dis.push('target warded by Shimmery Barbs');
   /* The Help action: an ally of the attacker (not the attacker) helped against this target. */
   const help =
     (t.helps ?? []).find((h) => h.kind === 'attack' && h.helperId !== a.id && board.creatures[h.helperId]?.side === a.side && a.side !== 'neutral') ?? null;

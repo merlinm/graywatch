@@ -76,6 +76,8 @@ function modsText(m: EffectMods): string[] {
   if (m.resize === 'reduce') out.push('half the size; disadvantage on Strength checks and saves; weapon hits −1d4');
   if (m.heroism) out.push(`can't be frightened; ${m.heroism} temporary HP each turn`);
   if (m.guided) out.push('the next attack against it has advantage');
+  if (m.edge) out.push('advantage on its next attack roll');
+  if (m.ward) out.push('the next attack against it has disadvantage');
   if (m.climbing) out.push('climbs walls and ledges at its walking speed');
   if (m.slowed) out.push('−2 to attacks and Dexterity saves; no reactions');
   if (m.weakened) out.push('Strength weapon attacks deal half damage');

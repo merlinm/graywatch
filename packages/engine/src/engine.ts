@@ -734,6 +734,9 @@ function resolveAttack(
   });
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
+  /* Shimmery Barbs: each half is spent by its own roll, the attacker's edge and the target's ward. */
+  spendHalf(c, attackerId, 'edge', 'its attack used it');
+  spendHalf(c, targetId, 'ward', 'an attack against it used it');
   /* Invisibility ends with the attack (a spell's attacks end it once the spell is cast). */
   if (!spellId) for (const fx of attacker.effects) if (fx.mods.untilActs) loseEffect(c, attackerId, fx.id, `${attacker.name} attacked`);
   if (outcome === 'miss') return outcome;
@@ -1442,6 +1445,20 @@ function sufferAftermath(c: Ctx, holderId: string, fx: CreatureEffect) {
     untilTurnEnd: inFight ? turnMark(c) : null,
   };
   gainEffect(c, holderId, next);
+}
+
+/**
+ * An effect with two halves spent apart (Shimmery Barbs: edge and ward):
+ * the used half goes, and what is left stays on, as the same effect anew.
+ */
+function spendHalf(c: Ctx, holderId: string, k: 'edge' | 'ward', reason: string) {
+  for (const fx of vitalsOf(c, holderId)?.effects ?? []) {
+    if (!fx.mods[k]) continue;
+    loseEffect(c, holderId, fx.id, reason);
+    const rest = { ...fx.mods };
+    delete rest[k];
+    if (rest.edge || rest.ward) gainEffect(c, holderId, { ...structuredClone(fx), id: `${fx.id}+`, mods: rest });
+  }
 }
 
 function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, fromCaster = false) {

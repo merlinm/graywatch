@@ -339,5 +339,20 @@
     "steps": [{ "op": "heal", "dice": "2d6", "addMod": true, "perSlot": "1d6", "notTypes": ["undead", "construct"] }],
     "summary": "A shimmering wave of pearl-light washes over up to five creatures you can see: each regains 2d6 + your spellcasting modifier hit points. 1d6 more per slot level.",
     "classes": []
+  },
+  {
+    "id": "original:spell:shimmery-barbs",
+    "name": "Shimmery Barbs",
+    "level": 2,
+    "school": "enchantment",
+    "castingTime": "reaction",
+    "castingText": "reaction, whenever you choose (house rule)",
+    "rangeFt": 60,
+    "concentration": false,
+    "durationRounds": 10,
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "edge": true, "ward": true } }],
+    "summary": "Glittering barbs circle a creature you can see: its next attack roll has advantage, and the next attack roll against it has disadvantage (each within a minute). Cast with your reaction at any moment, on anyone's turn.",
+    "classes": ["bard", "sorcerer", "wizard"]
   }
 ]
