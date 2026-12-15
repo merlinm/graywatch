@@ -13,7 +13,7 @@ const wiz = player('wiz');
 const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
 const CASTER: Spellcasting = {
   ...WIZARD,
-  spells: ['srd51:spell:fireball', 'srd51:spell:bless', 'srd51:spell:moonbeam'],
+  spells: ['srd51:spell:fireball', 'srd51:spell:bless', 'srd51:spell:moonbeam', 'srd51:spell:call-lightning'],
   slots: [0, 4, 3, 1, 0, 0, 0, 0, 0, 0],
 };
 
@@ -111,11 +111,34 @@ describe('the engine off', () => {
     const hp = t.c('g').hp;
     for (let k = 0; k < 3; k++) t.do({ type: 'turn.end', creatureId: t.current! });
     expect(t.c('g').hp).toBe(hp);
-    expect(t.refuse({ type: 'zone.act', id: beam.id, point: sq(5, 1) }, wiz)).toBe('engine_off');
+    /* Moved by hand: it goes, the action is noted, nothing is rolled. */
+    t.do({ type: 'zone.act', id: beam.id, point: sq(6, 2) }, [], wiz);
+    expect(t.w.scene.zones![0]!.at).toEqual(sq(6, 2));
+    expect(t.w.scene.combat!.turns['wiz']!.actionUsed).toBe(true);
+    expect(t.c('g').hp).toBe(hp);
     /* Bless takes over: the beam goes. */
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:bless', slot: 1, targets: ['ana'] }, [], wiz);
     expect(t.w.scene.zones ?? []).toEqual([]);
     expect(t.c('wiz').concentration?.spellId).toBe('srd51:spell:bless');
+    replays(t);
+  });
+
+  it("a concentration area's turn-by-turn use is drawn by hand: Call Lightning's bolt falls, harming no one", () => {
+    const t = fight();
+    t.do({ type: 'turn.end', creatureId: 'ana' });
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:call-lightning', slot: 3, point: sq(6, 1) }, [], wiz);
+    const cloud = t.w.scene.zones![0]!;
+    expect(cloud.kind).toBe('storm');
+    const hp = t.c('g').hp;
+    for (let k = 0; k < 3; k++) t.do({ type: 'turn.end', creatureId: t.current! });
+    expect(t.current).toBe('wiz');
+    const out = t.do({ type: 'zone.act', id: cloud.id, point: sq(6, 1) }, [], wiz);
+    expect(t.types(out)).toEqual(['zone.acted']);
+    expect(ev(out, 'zone.acted')).toMatchObject({ id: cloud.id, cost: 'action', point: sq(6, 1) });
+    expect(t.c('g').hp).toBe(hp);
+    expect(t.w.scene.prompts).toEqual([]);
+    expect(t.w.scene.combat!.turns['wiz']!.actionUsed).toBe(true);
+    expect(t.refuse({ type: 'zone.act', id: cloud.id, point: sq(6 + 40, 1) }, wiz)).toMatch(/invalid|out_of_range/);
     replays(t);
   });
 

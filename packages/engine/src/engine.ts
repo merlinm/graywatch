@@ -139,7 +139,6 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'mark.move',
   'spell.repeat',
   'summon.act',
-  'zone.act',
   'reaction.respond',
   'time.advance',
   'scene.pathfinding',
@@ -2107,6 +2106,28 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   });
 }
 
+/**
+ * A spell's area used again with the engine off (each turn's bolt of Call
+ * Lightning, Moonbeam moved, Flaming Sphere rolled): the action (or bonus
+ * action) is noted and the spell is drawn where it was aimed; the beam or
+ * the sphere goes there. Nothing is rolled: the GM rules on saves and harm.
+ */
+function zoneByHand(c: Ctx, z: SpellZone, who: Creature, to: Cell, inFight: boolean) {
+  control(c, who);
+  if (!isCell(to) || !onMap(c, to)) fail('invalid', 'that point is off the map');
+  const from = z.at!;
+  if (Math.hypot(to.x - from.x, to.y - from.y) > z.reachFt)
+    fail(
+      'out_of_range',
+      z.kind === 'beam' || z.kind === 'orb' ? `${z.name} moves at most ${z.reachFt} ft` : `${z.name} strikes within ${z.reachFt} ft of its cloud`,
+    );
+  const moves = z.kind === 'beam' || z.kind === 'orb';
+  if (moves && to.x === from.x && to.y === from.y) fail('invalid', `${z.name} is already there`);
+  const point = { x: to.x, y: to.y };
+  scene(c, { type: 'zone.acted', id: z.id, casterId: who.id, cost: inFight ? (z.kind === 'orb' ? 'bonus' : 'action') : 'none', point });
+  if (moves) scene(c, { type: 'zone.moved', id: z.id, at: point });
+}
+
 /** Is pathfinding on for this scene? (On unless the GM turned it off.) */
 const pathfinding = (c: Ctx) => c.w.scene.pathfinding !== false;
 
@@ -2646,6 +2667,7 @@ const HANDLERS: Handlers = {
     if (z.kind === 'cloud') fail('invalid', `${z.name} hangs where it was cast`);
     const who = view(c, z.casterId);
     const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    if (!engineOn(c)) return zoneByHand(c, z, who, i.point, inFight);
     if (inFight) acting(c, who.id);
     else {
       noPending(c);
