@@ -1,4 +1,4 @@
-# The Graywatch class file (draft 1)
+# The Graywatch class file (draft 2)
 
 A player can upload a class of their own to their account: a favourite from
 another book, a homebrew, or one carried over from another game. They then
@@ -73,6 +73,25 @@ One JSON file, one class (with its subclasses).
 | `asiLevels` | no | Levels that give an ability score improvement or a feat. Default `[4, 8, 12, 16, 19]`. |
 | `subclass` | no | The level a subclass is chosen, what it is called, and the subclasses (below). |
 
+## Amounts
+
+Many numbers grow with the character: a pool of charges, a feature's uses, a
+companion's hit points. Wherever this page says **amount**, write a plain
+number or an object adding up any of these:
+
+| Key | Adds |
+|---|---|
+| `base` | This number. |
+| `byLevel` | A table of class level to number: the highest level reached counts. `{ "1": 2, "5": 3, "11": 4 }` |
+| `mod` | This ability's modifier. |
+| `pb` | The proficiency bonus, times this (`1` for once, `2` for twice). |
+| `perLevel` | This many per class level (`characterLevel: true` beside it for character level). |
+| `atLeast` | Never fewer than this. |
+
+`{ "mod": "int", "atLeast": 1 }` is the Intelligence modifier, at least 1;
+`{ "pb": 1 }` is the proficiency bonus; `{ "base": 2, "perLevel": 1 }` is 2 + the
+class level.
+
 ## Features
 
 A feature is one entry in a level's list. Every feature has an `id` (lower
@@ -110,17 +129,17 @@ The pieces (any number of them together):
 | `conditionImmune` | Conditions it cannot have. | `["frightened"]` |
 | `evasion` | Dexterity saves for half damage: none on a success, half on a failure. | `true` |
 | `lucky` | Rerolls a natural 1 on attacks, checks and saves. | `true` |
-| `healBonus` | Healing spells of 1st level or higher heal this + the spell's level more. | `2` |
-| `spellDamage` | An ability modifier added to the damage of some spells: by `school`, damage `types` or `spells` (ids); `eachHit` for every target. | `{ "types": ["radiant"], "add": "wis" }` |
+| `healBonus` | Healing spells of 1st level or higher heal this much more (an amount), plus the spell's level when `plusSpellLevel`. With `spells` or `school`: only those. | `{ "amount": { "mod": "int", "atLeast": 1 } }` |
+| `spellDamage` | Added to the damage of some spells, picked by `school`, damage `types` or `spells` (ids): an ability's modifier (`add`) and/or more `dice` (once per spell, or `eachHit` for every target). | `{ "types": ["fire", "acid"], "add": "int" }`, `{ "dice": "1d8" }` |
 | `potentCantrip` | Cantrips that miss or are saved against still do half damage. | `true` |
 | `tempHpOnKill` | Temporary HP on dropping a hostile creature: the ability's modifier + character level. | `"cha"` |
-| `natural` | A natural weapon (claws, a bite): one more attack, always proficient. | `{ "id": "claws", "name": "Claws", "dice": "1d6", "type": "slashing", "finesse": true }` |
+| `natural` | A weapon the body (or a worn device) gives: one more attack, always proficient. `finesse`: Strength or Dexterity, the better; `ability`: attacks with that ability instead; `rangeFt` for a ranged one; `riders`: a `weapon` rider of its own. | `{ "id": "claws", "name": "Claws", "dice": "1d6", "type": "slashing", "finesse": true }` |
 | `packTactics` | Advantage on attacks against a creature an ally stands within 5 ft of. | `true` |
 | `noMagicSleep` | Magic cannot put it to sleep. | `true` |
 | `darkvisionFt` | Darkvision, in feet. | `60` |
 | `speedFt` | Added to speed. | `10` |
 | `skills`, `tools`, `languages`, `weapons`, `armor`, `saves` | More proficiencies. | `["stealth"]` |
-| `expertise` | Doubled proficiency in these skills (or a choice: below). | `["perception"]` |
+| `expertise` | Doubled proficiency in these skills and/or tools (or a choice: below). `"tools": "proficient"` doubles it in every tool it is proficient with. | `["perception", "thieves-tools"]` |
 | `abilityBonus` | Raises scores (still at most 20). | `{ "wis": 1 }` |
 | `hpPerLevel` | Hit point maximum up by this per character level. | `1` |
 
@@ -129,7 +148,7 @@ The `weapon` rider:
 | Key | Does |
 |---|---|
 | `kind` | `melee` or `ranged` only. |
-| `needs` | Only weapons with one of these: a property (`finesse`, `heavy`, `thrown`, `light`, `reach`, `versatile`, `two-handed`, `ammunition`), `simple`, `martial`, or `unarmed`. |
+| `needs` | Only weapons with one of these: a property (`finesse`, `heavy`, `thrown`, `light`, `reach`, `versatile`, `two-handed`, `ammunition`), `simple`, `martial`, `magic` (a magic weapon), or `unarmed`. |
 | `not` | Not with weapons that have one of these. |
 | `toHit` | Added to attack rolls. |
 | `damage` | Added to damage: a number or an ability's modifier. |
@@ -138,6 +157,7 @@ The `weapon` rider:
 | `critDice` | More weapon dice on a critical hit. |
 | `reroll` | Damage dice this low are rolled again once (2). |
 | `reachFt` | More melee reach, in feet. |
+| `ability` | Attack and damage with this ability instead of Strength or Dexterity (only when it is higher, with `ifHigher`). With `needs: ["magic"]`: only magic weapons. |
 
 A feature that grows is written again, with the same `id`, at the level it
 grows: the later one takes the place of the earlier (Ward Strike at 1d8 at
@@ -184,7 +204,8 @@ the GM to rule on what happens.
 |---|---|
 | `cost` | `action`, `bonus`, `reaction`, or `none` (free, or out of combat). In combat the button uses it up, as any other action. |
 | `spends` | A resource's id (below), or `self` for the feature's own `uses`. Spends 1; `"spendsAmount": 2` for more. |
-| `uses` | Its own uses, when it has no shared resource: as for resources. |
+| `uses` | Its own uses, when it has no shared resource: an amount, with `per` (as for resources). |
+| `roll` | Dice the button rolls, and a `table` of results: the line rolled goes in the log with the feature. `{ "dice": "1d6", "table": { "1": "Healing: …", "2": "Swiftness: …", "3-4": "…" } }` |
 
 `"gm": {}` is a feature with nothing to spend: shown on the sheet, and the
 player can still post it to the log.
@@ -199,18 +220,17 @@ Pools that features spend: rages, charges, points.
 
 ```json
 "resources": [
-  { "id": "lantern-charge", "name": "Lantern charges", "per": "long", "max": { "1": 2, "5": 3, "11": 4, "17": 5 } },
-  { "id": "kindle", "name": "Kindling", "per": "short", "max": 0, "plusMod": "wis", "atLeast": 1 }
+  { "id": "lantern-charge", "name": "Lantern charges", "per": "long", "max": { "byLevel": { "1": 2, "5": 3, "11": 4, "17": 5 } } },
+  { "id": "kindle", "name": "Kindling", "per": "short", "max": { "mod": "wis", "atLeast": 1 } },
+  { "id": "sparks", "name": "Sparks", "per": "long", "max": { "pb": 1 } }
 ]
 ```
 
 | Key | What it is |
 |---|---|
 | `per` | `short` (back after a short or long rest) or `long`. |
-| `max` | A number, or a table of class level to number (the highest level reached counts). |
-| `plusMod` | Plus this ability's modifier. `atLeast`: never fewer. |
-| `perLevel` | Plus this many per class level (a pool of hit points to heal with: 5). |
-| `from` | The level it starts (the first level of `max` if a table). |
+| `max` | An amount (see Amounts). |
+| `from` | The level it starts (the first level of `max.byLevel` if left out). |
 
 A feature's own `uses` take the same keys.
 
@@ -233,7 +253,22 @@ Some features are a pick: a fighting style, a skill to gain expertise in.
 }
 ```
 
-Each option is a feature of its own (`auto`, `builtin` or `gm`). For a pick
+Each option is a feature of its own (`auto`, `builtin` or `gm`), and may
+carry `minLevel`: it can be picked only from that class level.
+
+A pick that grows (a set of known techniques, tricks or invocations) gives its
+`count` by level, and may let one be swapped as the character levels:
+
+```json
+"choose": {
+  "count": { "byLevel": { "2": 4, "6": 6, "10": 8, "14": 10, "18": 12 } },
+  "swap": "on-level",
+  "options": [ { "id": "keen-edge", "name": "Keen Edge", "minLevel": 2, … }, { "id": "far-sight", "name": "Far Sight", "minLevel": 10, … } ]
+}
+```
+
+`swap`: `on-level` (one may be traded for another each time the class gains
+a level) or `never` (the default). For a pick
 of skills, tools or languages, `"choose": { "count": 2, "skills": "proficient" }`
 (expertise in two skills the character is proficient in),
 `"skills": ["stealth", "perception"]`, `"tools": "any"` or `"languages": "any"`.
@@ -254,8 +289,9 @@ of skills, tools or languages, `"choose": { "count": 2, "skills": "proficient" }
 | Key | What it is |
 |---|---|
 | `ability` | Its spellcasting ability. |
-| `progression` | `full` (as a wizard), `half` (as a paladin: from 2nd level), `third` (as an arcane fighter: from 3rd level), `pact` (as a warlock: few slots, all of one level, back on a short rest), or `slots`: a table of its own (below). |
-| `prepares` | `list`: prepares each day from its whole list (ability modifier + level, or half its level for `half` and `third`). `known`: learns a set of spells as it levels (`known` table, below). `spellbook`: as a wizard. |
+| `progression` | `full` (as a wizard), `half` (as a paladin: from 2nd level), `half-up` (half, rounded up: slots from 1st level), `third` (as an arcane fighter: from 3rd level), `pact` (as a warlock: few slots, all of one level, back on a short rest), or `slots`: a table of its own (below). |
+| `multiclass` | How its levels count toward a multiclassed character's slots: `full`, `half`, `half-up`, `third` or `none`. Default: as its `progression` (`slots` and `pact`: `none`, as a warlock). |
+| `prepares` | `list`: prepares each day from its whole list (ability modifier + level, or half its level, rounded down, for `half` and `third`; rounded up for `half-up`). `known`: learns a set of spells as it levels (`known` table, below). `spellbook`: as a wizard. |
 | `list` | A built-in class list to draw from: `bard`, `cleric`, `druid`, `paladin`, `ranger`, `sorcerer`, `warlock`, `wizard`. Or left out, and every spell given in `spells`. |
 | `spells` | Its own list, by spell id, if it has one (or with `list`, `addSpells` adds to it). |
 | `alwaysPrepared` | Spells always prepared at a level, not counted: `{ "3": ["srd51:spell:bless"] }`. Subclasses use this too. |
@@ -266,6 +302,19 @@ of skills, tools or languages, `"choose": { "count": 2, "skills": "proficient" }
 Spells must be ones Graywatch has (the upload report lists any it does not).
 A spell the class has that Graywatch lacks can be written as a With GM
 feature, so it is still on the sheet.
+
+## What this format does not do
+
+- **Items it changes for others.** A feature that makes an item magical and
+  hands it to an ally (a +1 weapon, a ring) is With GM: the GM gives the ally
+  the matching magic item from Graywatch's catalogue.
+- **Attunement.** Features about how many items can be attuned are With GM.
+- **Rules that need a choice in the moment** (spend a die on this hit, or
+  not; turn this hit into healing) are With GM, as uses: Graywatch does not
+  stop play to ask.
+- **New reactions** are With GM: a button that spends the reaction and posts
+  it, never a prompt.
+- **New spells** belong in a spell file of their own (to come), not a class.
 
 ## Equipment
 
@@ -322,6 +371,61 @@ written like the class's. A subclass can add to the class's spellcasting
 (`alwaysPrepared`, `addSpells`), or give spellcasting to a class without any
 (as an arcane fighter) with a whole `spellcasting` of its own.
 
+## Companions
+
+A creature or construct a feature brings: a mechanical servant, a cannon, an
+animal partner. It stands on the map as a token of its own, which the
+character's player moves and commands.
+
+```json
+{
+  "id": "forge-hound",
+  "name": "Forge Hound",
+  "text": "You build a loyal hound of brass. It acts on your turn; it takes the Dodge action unless you spend a bonus action to command it.",
+  "companion": {
+    "id": "forge-hound",
+    "name": "Forge hound",
+    "size": "medium",
+    "kind": "construct",
+    "ac": { "base": 15 },
+    "hp": { "base": 2, "mod": "int", "perLevel": 5 },
+    "speedFt": 40,
+    "abilities": { "str": 14, "dex": 12, "con": 14, "int": 4, "wis": 10, "cha": 6 },
+    "saves": ["dex", "con"],
+    "skills": ["perception"],
+    "immune": ["poison"],
+    "conditionImmune": ["charmed", "poisoned"],
+    "darkvisionFt": 60,
+    "attacks": [
+      { "id": "bite", "name": "Bite", "kind": "melee", "reachFt": 5, "toHit": "spell", "dice": "1d8", "plus": { "pb": 1 }, "type": "piercing" }
+    ],
+    "acts": "your-turn",
+    "command": "bonus",
+    "summon": { "cost": "none", "when": "rest" },
+    "lasts": "until-dead",
+    "rebuild": { "cost": "action", "spends": "spell-slot" }
+  }
+}
+```
+
+| Key | What it is |
+|---|---|
+| `size`, `kind` | `tiny` to `huge`; `beast`, `construct`, `elemental`, `fey`, `object`, … (as monsters). |
+| `ac`, `hp` | Amounts, worked out from the character (its modifiers, level, proficiency bonus). |
+| `speedFt`, `flyFt`, `swimFt` | Speeds. |
+| `abilities`, `saves`, `skills` | Its own scores; its saves and skills use the **character's** proficiency bonus. |
+| `resist`, `immune`, `conditionImmune`, `darkvisionFt` | As for features. |
+| `attacks` | Each: `kind` (`melee`/`ranged`), `reachFt` or `rangeFt`, `toHit` (`spell`: the character's spell attack; or an amount), `dice`, `plus` (an amount added to the damage), `type`; or `save`: `{ "ability": "dex", "dc": "spell", "half": true }` for an area or a save in place of an attack roll, with `area`: `{ "shape": "cone", "ft": 15 }`. |
+| `acts` | `your-turn` (right after the character), or `own-initiative`. |
+| `command` | What the character spends to have it act: `bonus`, `action` or `none`. Without a command it Dodges (or follows `idle`, said in `text`). |
+| `summon` | How it comes: `cost` and `spends` as a With GM feature; `when`: `rest` (made at the end of a rest) or `use` (each time the feature is used). |
+| `lasts` | `until-dead`, or a time: `"1 hour"`, `"10 minutes"`, `"1 minute"`. |
+| `limit` | How many at once (default 1). |
+| `rebuild` | Bringing it back after it is destroyed: cost and what it spends (`spell-slot` for any slot). |
+| `modes` | A choice made each time it is summoned (a cannon's flamethrower or ballista): options, each with its own `attacks` and `text`. |
+
+A companion's features beyond these are With GM, in its `text`.
+
 ## Names
 
 The things a file names are Graywatch's own ids:
@@ -367,9 +471,11 @@ file. Ask it to:
    `builtin` when it is one of the built-in features; otherwise `gm`, with its
    cost and what it spends.
 3. Put every counted thing (charges, points, uses per rest) in `resources`
-   or a feature's `uses`.
-4. Use only the names listed here; for a spell Graywatch may not have, still
+   or a feature's `uses`, with numbers that grow written as amounts.
+4. Write a summoned creature or object as a `companion`, with its stat block
+   worked out from the character as the class says.
+5. Use only the names listed here; for a spell Graywatch may not have, still
    name it by id, and the upload report will say.
-5. Check the file is valid JSON.
+6. Check the file is valid JSON.
 
 Then upload it and read the report: anything it lists, ask the AI to mend.
