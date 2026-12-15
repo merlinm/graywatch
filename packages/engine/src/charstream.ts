@@ -3,7 +3,6 @@ import {
   DEFAULT_RULES,
   deriveSheet,
   emptyBuild,
-  fitsHands,
   levelAt,
   maxClassLevel,
   readyWeapon,
@@ -128,6 +127,8 @@ export type CharacterIntent =
    */
   | { type: 'character.inventory'; op: 'add' | 'remove'; item: string; qty?: number }
   | { type: 'character.inventory'; op: 'equip'; item: string; on: boolean }
+  /** The sheet derived afresh from the build, as the rules now read: the server sends it when they change. */
+  | { type: 'character.refresh' }
   /** Which readied weapons are in the hands: the melee ones, the ranged one, or none (unarmed). */
   | { type: 'character.inventory'; op: 'wield'; hand: Wield }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
@@ -546,7 +547,8 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     if (e.hand === 'melee' || e.hand === 'ranged' || e.hand === 'unarmed') out.equipped.hand = e.hand;
     if (Array.isArray(e.weapons)) {
       if (e.weapons.length > 50) fail('invalid', 'too many weapons at hand');
-      out.equipped.weapons = [...new Set(e.weapons.map((v) => id(v) ?? fail('invalid', 'bad weapon')))];
+      /* A weapon may stand twice: a pair, one in each hand. */
+      out.equipped.weapons = e.weapons.map((v) => id(v) ?? fail('invalid', 'bad weapon'));
     }
   }
   if (Array.isArray(x.inventory)) {
@@ -744,6 +746,15 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
         emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
+      case 'character.refresh': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'only a finished character is refreshed');
+        const r = deriveSheet(s.build, { rolled: s.rolled, levels: s.levels, content: ctx.content ?? SRD_CONTENT });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        if (JSON.stringify(r.sheet) === JSON.stringify(s.sheet)) fail('invalid', 'the sheet is up to date');
+        emit({ type: 'character.edited', build: s.build, sheet: r.sheet });
         break;
       }
       case 'character.inventory': {
@@ -1027,7 +1038,7 @@ function inventoryChange(
 ): CharacterBuild {
   if (i.op === 'wield') {
     const w = sheet.wield;
-    if (i.hand === 'melee' ? !w?.melee.length : i.hand === 'ranged' ? !w?.ranged : i.hand !== 'unarmed')
+    if (i.hand === 'melee' ? !w?.melee.length : i.hand === 'ranged' ? !w?.ranged.length : i.hand !== 'unarmed')
       fail('invalid', i.hand === 'melee' || i.hand === 'ranged' ? `${sheet.name} has no ${i.hand} weapon readied` : 'hand is melee, ranged or unarmed');
     return { ...built, equipped: { ...built.equipped, hand: i.hand } };
   }
@@ -1070,30 +1081,22 @@ function inventoryChange(
       if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
       /* What is picked up goes in the hands, and puts away whatever it no longer fits beside: a two-handed weapon, the shield too. */
       const inHands = () => weaponsAtHand().flatMap((id) => content.weapons.filter((w) => w.id === id));
-      const shieldOn = sheet.items.some((x) => x.kind === 'shield' && x.equipped);
       if (weapon) {
         const now = inHands().filter((w) => w.id !== itemId);
-        const melee = now.filter((w) => w.kind === 'melee');
-        const ranged = now.filter((w) => w.kind === 'ranged');
         if (!i.on) equipped.weapons = now.map((w) => w.id);
-        else if (weapon.kind === 'ranged') {
-          /* One ranged weapon readied: it takes the place of the last, and is taken in hand. */
-          equipped.weapons = [...melee, weapon].map((w) => w.id);
-          equipped.hand = 'ranged';
-        } else {
-          /* The melee set: what it no longer fits beside is put away; a two-handed weapon puts the shield away too. */
-          const twoHanded = weapon.properties.includes('two-handed');
-          if (twoHanded && shieldOn) equipped.shield = false;
-          equipped.weapons = [...readyWeapon(melee, weapon, shieldOn && !twoHanded), ...ranged].map((w) => w.id);
-          equipped.hand = 'melee';
+        else {
+          /* The set of its kind takes it in, putting away what it no longer fits beside; it is taken in hand. */
+          const same = now.filter((w) => w.kind === weapon.kind);
+          const other = now.filter((w) => w.kind !== weapon.kind);
+          let set = readyWeapon(same, weapon);
+          /* Two of a light weapon, and no shield to hold: one in each hand. */
+          const shieldCarried = sheet.items.some((x) => x.kind === 'shield' && x.equipped);
+          if (set.length === 1 && weapon.properties.includes('light') && (held?.qty ?? 0) >= 2 && !shieldCarried) set = [weapon, weapon];
+          equipped.weapons = [...other, ...set].map((w) => w.id);
+          equipped.hand = weapon.kind;
         }
       } else if (armor?.category === 'shield') {
         equipped.shield = i.on;
-        /* The shield takes a hand: keep the first one-handed melee weapon. */
-        if (i.on) {
-          const keep = inHands().find((w) => w.kind === 'melee' && fitsHands([], w, true));
-          equipped.weapons = [...(keep ? [keep] : []), ...inHands().filter((w) => w.kind === 'ranged')].map((w) => w.id);
-        }
       } else if (armor) {
         if (i.on) equipped.armor = itemId;
         else if (held!.equipped || equipped.armor === itemId) equipped.armor = null;

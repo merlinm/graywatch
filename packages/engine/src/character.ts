@@ -692,7 +692,7 @@ export interface CharacterSheet {
   castings?: SheetCasting[];
   attacks: (Attack & { source: string })[];
   /** The readied weapons and which are in the hands: the toggle between melee, ranged and unarmed. */
-  wield?: { hand: Wield; melee: string[]; ranged: string | null };
+  wield?: { hand: Wield; melee: string[]; ranged: string[]; /** A shield carried but set aside: the hands are full. */ shieldIdle?: boolean };
   features: SheetFeature[];
   items: SheetItem[];
 }
@@ -1377,22 +1377,24 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     worn = ownedArmor.filter(proficientArmor).sort((a, b) => armorAc(b) - armorAc(a))[0] ?? null;
   }
   const shieldDef = content.armor.find((a) => a.category === 'shield');
-  const shield = !!shieldDef && inv.has(shieldDef.id) && acc.armorProf.has('shield') && build.equipped?.shield !== false;
+  const shieldCarried = !!shieldDef && inv.has(shieldDef.id) && acc.armorProf.has('shield') && build.equipped?.shield !== false;
   /*
-   * Readied weapons: a melee set (one weapon, or two light ones; a two-handed
-   * one only without a shield) and one ranged weapon. With none chosen, the
-   * best of each carried. Which is in the hands now is the wield: melee,
-   * ranged or unarmed (always possible); its weapons alone give attacks.
+   * Readied weapons: a melee set and a ranged set, each one weapon or two
+   * light ones (one in each hand). With none chosen, the best of each kind
+   * carried (one-handed, where a shield is carried). Which set is in the
+   * hands now is the wield: melee, ranged or unarmed (always possible); its
+   * weapons alone give attacks.
    */
   const carried = [...inv.keys()].flatMap((id) => content.weapons.filter((w) => w.id === id));
   const readyMelee: WeaponDef[] = [];
-  let readyRanged: WeaponDef | null = null;
+  const readyRanged: WeaponDef[] = [];
   if (build.equipped?.weapons) {
     for (const id of build.equipped.weapons) {
       const w = carried.find((x) => x.id === id);
-      if (!w) continue;
-      if (w.kind === 'ranged') readyRanged ??= w;
-      else if (fitsHands(readyMelee, w, shield)) readyMelee.push(w);
+      const set = w?.kind === 'ranged' ? readyRanged : readyMelee;
+      /* A pair needs two carried. */
+      const count = [...readyMelee, ...readyRanged].filter((x) => x.id === id).length;
+      if (w && count < (inv.get(id) ?? 0) && fitsHands(set, w)) set.push(w);
     }
   } else {
     /* Average damage of a die like 1d12: what makes one weapon the better pick. */
@@ -1400,22 +1402,29 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const [n, d] = w.damage.split('d').map(Number);
       return d ? (n! * (d + 1)) / 2 : n!;
     };
-    const best = (ws: WeaponDef[]) => [...ws].sort((a, b) => avg(b) - avg(a))[0];
-    const melee = best(carried.filter((w) => w.kind === 'melee' && fitsHands([], w, shield)));
+    const best = (ws: WeaponDef[]) =>
+      [...ws].sort(
+        (a, b) => (shieldCarried ? Number(a.properties.includes('two-handed')) - Number(b.properties.includes('two-handed')) : 0) || avg(b) - avg(a),
+      )[0];
+    const melee = best(carried.filter((w) => w.kind === 'melee'));
     if (melee) readyMelee.push(melee);
-    readyRanged = best(carried.filter((w) => w.kind === 'ranged')) ?? null;
+    const ranged = best(carried.filter((w) => w.kind === 'ranged'));
+    if (ranged) readyRanged.push(ranged);
   }
   const want = build.equipped?.hand;
   const hand: Wield =
-    want === 'unarmed' || (want === 'ranged' && readyRanged) || (want === 'melee' && readyMelee.length)
+    want === 'unarmed' || (want === 'ranged' && readyRanged.length) || (want === 'melee' && readyMelee.length)
       ? want
       : readyMelee.length
         ? 'melee'
-        : readyRanged
+        : readyRanged.length
           ? 'ranged'
           : 'unarmed';
-  const readied: WeaponDef[] = hand === 'melee' ? readyMelee : hand === 'ranged' && readyRanged ? [readyRanged] : [];
-  const weaponReadied = (id: string) => readyMelee.some((w) => w.id === id) || readyRanged?.id === id;
+  const readied: WeaponDef[] = hand === 'melee' ? readyMelee : hand === 'ranged' ? readyRanged : [];
+  const weaponReadied = (id: string) => readyMelee.some((w) => w.id === id) || readyRanged.some((w) => w.id === id);
+  /* The shield needs a free hand: two weapons, or a two-handed one of any kind, set it aside. */
+  const handsFull = readied.length > 1 || readied.some((w) => w.properties.includes('two-handed'));
+  const shield = shieldCarried && !handsFull;
   let acValue: number;
   const parts: string[] = [];
   if (worn) {
@@ -1479,7 +1488,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const dieSize = (d: string) => Number(d.split('d')[1] ?? 1);
   const weaponProficient = (w: WeaponDef) => acc.weaponProf.has(w.category) || acc.weaponProf.has(w.id);
   const attacks: CharacterSheet['attacks'] = [];
-  for (const w of readied) {
+  for (const w of new Set(readied)) {
     const who = { abilities, profBonus: prof, proficient: weaponProficient(w) };
     /* Martial Arts on a monk weapon: Dexterity in place of Strength if better, and its die if bigger. */
     const martial = (a: Attack): Attack => {
@@ -1500,7 +1509,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
     attacks.push({ ...main, ...monk, source: w.id });
     /* Versatile: in both hands, where nothing else is held. */
-    if (w.versatile && !shield && readied.length === 1) {
+    if (w.versatile && !shieldCarried && readied.length === 1) {
       const two = martial(weaponAttack(w, who, { twoHanded: true }));
       attacks.push({ ...two, ...monk, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
     }
@@ -1721,12 +1730,12 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const items: SheetItem[] = [...inv].map(([id, qty]) => {
     const armor = content.armor.find((x) => x.id === id);
     const kind: SheetItem['kind'] = content.weapons.some((x) => x.id === id) ? 'weapon' : armor ? (armor.category === 'shield' ? 'shield' : 'armor') : 'gear';
-    const equipped = kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shield : kind === 'armor' && worn?.id === id;
+    const equipped = kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shieldCarried : kind === 'armor' && worn?.id === id;
     return { id, name: itemName(id), qty, kind, equipped };
   });
 
   const sheet: CharacterSheet = {
-    wield: { hand, melee: readyMelee.map((w) => w.id), ranged: readyRanged?.id ?? null },
+    wield: { hand, melee: readyMelee.map((w) => w.id), ranged: readyRanged.map((w) => w.id), ...(shieldCarried && !shield ? { shieldIdle: true } : {}) },
     name: build.details.name?.trim() ?? '',
     level,
     race: race?.id ?? null,
@@ -1828,26 +1837,25 @@ function labeller(content: Content) {
 }
 
 /**
- * Whether a weapon fits in the hands beside the ones held. A two-handed
- * weapon takes both hands, a shield one, any other weapon one; two weapons
- * at once only if both are light melee weapons, one in each hand.
+ * Whether a weapon joins a readied set: one weapon, or two light ones of the
+ * same kind (one in each hand); a two-handed weapon is alone.
  */
-export function fitsHands(held: readonly WeaponDef[], w: WeaponDef, shield: boolean): boolean {
-  if (w.properties.includes('two-handed')) return !shield && held.length === 0;
+export function fitsHands(held: readonly WeaponDef[], w: WeaponDef): boolean {
   if (held.length === 0) return true;
-  const light = (x: WeaponDef) => x.kind === 'melee' && x.properties.includes('light');
-  return !shield && held.length === 1 && light(held[0]!) && light(w);
+  if (held.length > 1 || w.properties.includes('two-handed')) return false;
+  const light = (x: WeaponDef) => x.properties.includes('light');
+  return light(held[0]!) && light(w) && held[0]!.kind === w.kind;
 }
 
 /**
- * The weapons at hand once one more is readied: it joins those held where it
- * fits, else it takes the place of the ones it does not fit beside (a second
- * light weapon displaces the older of two).
+ * A readied set once one more weapon joins it: it joins where it fits, else
+ * it takes the place of the ones it does not fit beside (a second light
+ * weapon displaces the older of two).
  */
-export function readyWeapon(held: readonly WeaponDef[], w: WeaponDef, shield: boolean): WeaponDef[] {
+export function readyWeapon(held: readonly WeaponDef[], w: WeaponDef): WeaponDef[] {
   const rest = held.filter((x) => x.id !== w.id);
-  if (fitsHands(rest, w, shield)) return [...rest, w];
+  if (fitsHands(rest, w)) return [...rest, w];
   const last = rest.at(-1);
-  if (last && fitsHands([last], w, shield)) return [last, w];
+  if (last && fitsHands([last], w)) return [last, w];
   return [w];
 }

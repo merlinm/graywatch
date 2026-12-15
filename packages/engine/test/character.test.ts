@@ -796,7 +796,7 @@ describe('character stream', () => {
     expect(item('armor:chain-mail')).toBeUndefined();
     expect(sheet().ac.value).toBe(11);
 
-    /* Two light weapons fill both hands; a shield puts one away; a two-handed weapon puts away the shield. */
+    /* Two light weapons fill both hands, and the shield is set aside; so does any two-handed weapon. */
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:dagger' });
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:dagger', on: true });
     expect(item('weapon:longsword')!.equipped).toBe(false);
@@ -804,28 +804,32 @@ describe('character stream', () => {
     expect([item('weapon:dagger')!.equipped, item('weapon:handaxe')!.equipped]).toEqual([true, true]);
     expect(attacks()).not.toContain('unarmed');
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: true });
-    expect([item('weapon:dagger')!.equipped, item('weapon:handaxe')!.equipped]).toEqual([true, false]);
-    expect(sheet().ac.value).toBe(13);
+    expect(sheet().ac.value).toBe(11);
+    expect(sheet().wield).toMatchObject({ melee: ['srd51:weapon:dagger', 'srd51:weapon:handaxe'], shieldIdle: true });
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:greataxe' });
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:greataxe', on: true });
-    expect(
-      sheet()
-        .items.filter((x) => x.equipped)
-        .map((x) => x.id),
-    ).toEqual(['srd51:weapon:greataxe']);
+    expect(sheet().wield).toMatchObject({ hand: 'melee', melee: ['srd51:weapon:greataxe'], shieldIdle: true });
     expect(sheet().ac.value).toBe(11);
 
-    /* A ranged weapon is readied beside the melee set; the wield picks which is in hand, or none. */
+    /* A ranged set beside the melee one; the wield picks which is in hand, or none, and empty hands take up the shield. */
     expect(c.do({ type: 'character.inventory', op: 'wield', hand: 'ranged' })).toMatch(/no ranged weapon readied/);
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:shortbow' });
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:shortbow', on: true });
-    expect(sheet().wield).toEqual({ hand: 'ranged', melee: ['srd51:weapon:greataxe'], ranged: 'srd51:weapon:shortbow' });
+    expect(sheet().wield).toEqual({ hand: 'ranged', melee: ['srd51:weapon:greataxe'], ranged: ['srd51:weapon:shortbow'], shieldIdle: true });
     expect(attacks()).toEqual(['shortbow']);
     c.do({ type: 'character.inventory', op: 'wield', hand: 'melee' });
     expect(attacks()).toEqual(['greataxe']);
     c.do({ type: 'character.inventory', op: 'wield', hand: 'unarmed' });
     expect(attacks()).toEqual(['unarmed']);
+    expect(sheet().ac.value).toBe(13);
     expect(item('weapon:greataxe')!.equipped).toBe(true);
+
+    /* Two hand crossbows: a ranged pair, readied at once without a shield. */
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: false });
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:hand-crossbow', qty: 2 });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:hand-crossbow', on: true });
+    expect(sheet().wield).toMatchObject({ hand: 'ranged', ranged: ['srd51:weapon:hand-crossbow', 'srd51:weapon:hand-crossbow'] });
+    expect(attacks()).toEqual(['hand-crossbow']);
 
     /* Magic items are carried like gear; the GM plays their magic. */
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:magic:ring-of-protection' });

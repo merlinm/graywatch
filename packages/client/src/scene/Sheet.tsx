@@ -234,8 +234,9 @@ export function Sheet({
   /* What is readied, and in hand: the toggle between melee, ranged and unarmed. */
   const wield = sheet?.wield;
   const itemName = (id: string) => sheet?.items.find((x) => x.id === id)?.name ?? id;
-  const wieldName = (h: Wield) =>
-    h === 'melee' ? (wield?.melee ?? []).map(itemName).join(' & ') : h === 'ranged' ? (wield?.ranged ? itemName(wield.ranged) : '') : 'Unarmed';
+  /* A pair of the same weapon reads "Dagger ×2"; two different ones "Dagger & Handaxe". */
+  const pairName = (ids: string[]) => (ids.length === 2 && ids[0] === ids[1] ? `${itemName(ids[0]!)} ×2` : ids.map(itemName).join(' & '));
+  const wieldName = (h: Wield) => (h === 'unarmed' ? 'Unarmed' : pairName((h === 'melee' ? wield?.melee : wield?.ranged) ?? []));
 
   /* The GM's in-place edits of a monster: a name, or a whole number. */
   const edit =
@@ -433,7 +434,7 @@ export function Sheet({
         </h3>
         {wield && (
           <div className="wield" role="group" aria-label="In hand">
-            {WIELDS.filter((w) => (w.id === 'melee' ? wield.melee.length : w.id === 'ranged' ? wield.ranged : true)).map((w) => (
+            {WIELDS.filter((w) => (w.id === 'melee' ? wield.melee.length : w.id === 'ranged' ? wield.ranged.length : true)).map((w) => (
               <button
                 key={w.id}
                 type="button"
@@ -450,6 +451,11 @@ export function Sheet({
               </button>
             ))}
             <span className="wield-name">{wieldName(wield.hand)}</span>
+            {wield.shieldIdle && (
+              <span className="muted small" title="Both hands are full: the shield is set aside, and adds nothing to AC">
+                · shield aside
+              </span>
+            )}
           </div>
         )}
         <ul className="rows">
