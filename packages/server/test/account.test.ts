@@ -60,12 +60,16 @@ describe('account names', () => {
     expect((await alice('PUT', '/account', { displayName: 'ASH of the Vale' })).status).toBe(200);
   });
 
-  it('keeps which dice the account sees roll', async () => {
+  it('keeps which dice the account sees roll, and where it sees damage numbers', async () => {
     const bob = await signIn('Bob');
     expect((await bob('GET', '/me')).body.diceRolls).toBe('mine');
     expect((await bob('PUT', '/account/dice', { diceRolls: 'all' })).body).toEqual({ diceRolls: 'all' });
     expect((await bob('GET', '/me')).body.diceRolls).toBe('all');
     expect((await bob('PUT', '/account/dice', { diceRolls: 'some' })).status).toBe(400);
+    expect((await bob('GET', '/me')).body.numbersAt).toBe('map');
+    expect((await bob('PUT', '/account/numbers', { numbersAt: 'initiative' })).body).toEqual({ numbersAt: 'initiative' });
+    expect((await bob('GET', '/me')).body.numbersAt).toBe('initiative');
+    expect((await bob('PUT', '/account/numbers', { numbersAt: 'tokens' })).status).toBe(400);
   });
 
   it('gives a new account a free name', async () => {

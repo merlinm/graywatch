@@ -33,6 +33,8 @@ export interface Me {
   displayName: string;
   /** Which dice this account sees roll on the map: none, its own, or everyone's. */
   diceRolls: 'none' | 'mine' | 'all';
+  /** Where this account sees damage and healing numbers: over the creature on the map, or (in a fight) over its tile in the turn order. */
+  numbersAt: 'map' | 'initiative';
   campaigns: {
     campaignId: number;
     name: string;

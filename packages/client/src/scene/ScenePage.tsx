@@ -66,14 +66,14 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
   dim: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
   dark: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 };
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '../log';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
 import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, type StrikePlan, type Tool } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
-import { effectsFor, lifetime, type Fx } from './effects';
+import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
 import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
@@ -198,6 +198,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [initHover, setInitHover] = useState<string | null>(null);
   const [centerOn, setCenterOn] = useState<{ id: string; n: number; radiusFt?: number } | null>(null);
   const initStrip = useRef<HTMLDivElement>(null);
+  const initBox = useRef<HTMLDivElement>(null);
   const [inspect, setInspect] = useState<string | null>(null);
   /* The creature the GM is putting an effect on (Add effect…). */
   const [effectFor, setEffectFor] = useState<string | null>(null);
@@ -458,6 +459,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const scene = view?.scene;
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
+  /* The account's choice: in a fight, a creature's damage and healing numbers rise under its tile in the turn order, not on the map. */
+  const numbersOnStrip = me.numbersAt === 'initiative' && !!combat;
+  const onStrip = (f: Fx) => f.kind === 'float' && !!combat?.order.includes(f.creatureId) && !!board?.creatures[f.creatureId];
   /* Whose dice roll on the map: a creature's are its player's (a GM's for the monsters); a plain roll is whoever rolled it. */
   const diceMode = me.diceRolls ?? 'mine';
   showsDice.current = diceMode === 'none' ? null : diceMode === 'all' ? () => true : (cid, by) => (cid ? answersFor(cid) : by === String(me.accountId));
@@ -1908,7 +1912,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             warn={preview.warn}
             area={menuArea ?? preview.area}
             range={rangeShade}
-            fx={fx}
+            fx={numbersOnStrip ? fx.filter((f) => !onStrip(f)) : fx}
             fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
@@ -2151,7 +2155,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           )}
 
           {combat && (
-            <div className="initiative">
+            <div className="initiative" ref={initBox}>
+              {numbersOnStrip && <StripFloats fx={fx.filter(onStrip)} strip={initStrip} box={initBox} />}
               <div className="init-strip" ref={initStrip} aria-label="Initiative order" onMouseLeave={() => setInitHover(null)}>
                 {combat.turnIndex < 0 && <span className="init-tok active unseen">unseen</span>}
                 {combat.order.map((id) => {
@@ -2346,6 +2351,36 @@ const TURN_ACTS = [
 ] as const;
 
 /* What the creature whose turn it is has left: gems that dim and tick off as the action, bonus action and reaction are spent. */
+/**
+ * Damage and healing numbers under the turn order's tiles: each drops out
+ * below its creature's tile (clear of the name of whose turn it is) (kept within the strip when the tile is scrolled
+ * out of sight), the same numbers and colours as on the map.
+ */
+function StripFloats({ fx, strip, box }: { fx: Fx[]; strip: RefObject<HTMLDivElement | null>; box: RefObject<HTMLDivElement | null> }) {
+  const s = strip.current?.getBoundingClientRect();
+  const b = box.current?.getBoundingClientRect();
+  if (!s || !b) return null;
+  return (
+    <>
+      {fx.map((f) => {
+        if (f.kind !== 'float') return null;
+        const tile = strip.current!.querySelector(`[data-init="${CSS.escape(f.creatureId)}"]`)?.getBoundingClientRect();
+        if (!tile) return null;
+        const x = Math.min(s.right - 12, Math.max(s.left + 12, tile.left + tile.width / 2)) - b.left;
+        return (
+          <span
+            key={f.id}
+            className={`strip-float fx-${f.tone}`}
+            style={{ left: x, top: s.bottom - b.top + 20 + f.rise, animationDelay: `${f.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}
+          >
+            {f.text}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function TurnPips({ c, onAct }: { c: Creature; onAct?(action: 'dash' | 'dodge' | 'disengage', bonus?: boolean): void }) {
   /* Each action, then its bonus-action twin where a feature allows one (Cunning Action, Control Time). */
   const acts = TURN_ACTS.flatMap((a) => {

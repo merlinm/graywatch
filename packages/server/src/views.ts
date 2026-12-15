@@ -15,6 +15,8 @@ export interface Home {
   displayName: string;
   /** Which dice this account sees roll on the map: none, its own, or everyone's. */
   diceRolls: 'none' | 'mine' | 'all';
+  /** Where this account sees damage and healing numbers: over the creature on the map, or (in a fight) over its tile in the turn order. */
+  numbersAt: 'map' | 'initiative';
   campaigns: {
     campaignId: number;
     name: string;
@@ -43,9 +45,10 @@ export interface Home {
 
 export async function home(db: Db, accountId: number): Promise<Home | null> {
   const a = (
-    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all' }>('SELECT display_name, dice_rolls FROM gw.account WHERE account_id = $1', [
-      accountId,
-    ])
+    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all'; numbers_at: 'map' | 'initiative' }>(
+      'SELECT display_name, dice_rolls, numbers_at FROM gw.account WHERE account_id = $1',
+      [accountId],
+    )
   ).rows[0];
   if (!a) return null;
   const campaigns = (
@@ -95,6 +98,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     accountId,
     displayName: a.display_name,
     diceRolls: a.dice_rolls,
+    numbersAt: a.numbers_at,
     campaigns: campaigns.map((c) => ({
       campaignId: c.campaign_id,
       name: c.name,

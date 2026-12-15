@@ -173,6 +173,12 @@ export async function setDiceRolls(db: Db, accountId: number, diceRolls: DiceRol
   await db.query('SELECT gw.account_set_dice_rolls($1, $2)', [accountId, diceRolls]);
 }
 
+/* Where the account sees damage and healing numbers: on the map, or (in a fight) on the turn order. */
+export type NumbersAt = 'map' | 'initiative';
+export async function setNumbersAt(db: Db, accountId: number, numbersAt: NumbersAt): Promise<void> {
+  await db.query('SELECT gw.account_set_numbers_at($1, $2)', [accountId, numbersAt]);
+}
+
 export async function openSession(db: Db, accountId: number, tokenHash: Buffer | null = null): Promise<number> {
   return (await db.query<{ s: number }>('SELECT gw.session_open($1, $2) AS s', [accountId, tokenHash])).rows[0]!.s;
 }

@@ -11583,3 +11583,57 @@ a.chip {
 .cs-lock:disabled button.link {
   display: none;
 }
+/* Damage and healing numbers under the turn order's tiles (the account's choice): each drops out below its creature's tile. */
+.strip-float {
+  position: absolute;
+  transform: translateX(-50%);
+  font-weight: 800;
+  font-size: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    -2px 0 #fff,
+    2px 0 #fff,
+    0 -2px #fff,
+    0 2px #fff,
+    0 0 4px #fff;
+  animation-name: strip-drop;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.strip-float.fx-damage,
+.strip-float.fx-crit {
+  color: #c0201a;
+}
+.strip-float.fx-crit {
+  font-size: 24px;
+}
+.strip-float.fx-heal {
+  color: #2c8a3a;
+}
+.strip-float.fx-miss {
+  color: #6b6253;
+  font-size: 14px;
+  font-style: italic;
+}
+@keyframes strip-drop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  15% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 22px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-float {
+    animation-name: fx-fade;
+  }
+}

@@ -30,7 +30,7 @@ export type Fx =
       delay: number;
       duration: number;
     }
-  | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
+  | { id: number; kind: 'float'; creatureId: string; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
   /**
    * A jet down a line, for a line that is not lightning: a geyser of acid
    * (a black dragon's breath, an ankheg's spray) or a gout of flame. `hits`
@@ -296,7 +296,7 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
     if (!t) return;
     const n = floats.get(targetId) ?? 0;
     floats.set(targetId, n + 1);
-    out.push({ id: next++, kind: 'float', at: t.pos, text, tone, delay: (lands.get(targetId) ?? 0) + n * 220, rise: n * 12 });
+    out.push({ id: next++, kind: 'float', creatureId: targetId, at: t.pos, text, tone, delay: (lands.get(targetId) ?? 0) + n * 220, rise: n * 12 });
   };
 
   /* A line spell (or breath): the bolt, or the jet, runs from the caster's edge to the far end of its cells (a wall cuts it short). */

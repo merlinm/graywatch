@@ -1,7 +1,7 @@
 /*
  * The account page: the name every other player sees, the account's own
  * choice (not the sign-in provider's), unique on the server; and which
- * dice roll on the map.
+ * dice roll on the map, and where damage numbers rise.
  */
 
 import { useState } from 'react';
@@ -40,6 +40,20 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
     } catch {
       setDice(was);
       setDiceNote('Could not save; try again.');
+    }
+  };
+  const [numbers, setNumbers] = useState(me.numbersAt);
+  const [numbersNote, setNumbersNote] = useState<string | null>(null);
+  const chooseNumbers = async (v: Me['numbersAt']) => {
+    const was = numbers;
+    setNumbers(v);
+    setNumbersNote(null);
+    try {
+      await api('PUT', '/account/numbers', { numbersAt: v });
+      reloadMe();
+    } catch {
+      setNumbers(was);
+      setNumbersNote('Could not save; try again.');
     }
   };
   const tidy = name.trim().replace(/\s+/g, ' ');
@@ -91,6 +105,29 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
           ))}
         </div>
         {diceNote && <p className="error">{diceNote}</p>}
+      </section>
+      <section className="card">
+        <h2>Damage numbers</h2>
+        <p className="muted small">Where the numbers of a hit, a heal or a miss rise.</p>
+        <div className="dice-choices" role="radiogroup" aria-label="Damage numbers">
+          {(
+            [
+              ['map', 'On the map', 'Over the creature hit, where it stands.'],
+              [
+                'initiative',
+                'On the turn order',
+                'In a fight, under the creature’s tile in the turn order at the top of the map (anyone not in the fight: on the map).',
+              ],
+            ] as const
+          ).map(([v, label, text]) => (
+            <label key={v} className={`dice-choice${numbers === v ? ' on' : ''}`}>
+              <input type="radio" name="numbers" checked={numbers === v} onChange={() => void chooseNumbers(v)} />
+              <b>{label}</b>
+              <span className="muted small">{text}</span>
+            </label>
+          ))}
+        </div>
+        {numbersNote && <p className="error">{numbersNote}</p>}
       </section>
     </div>
   );

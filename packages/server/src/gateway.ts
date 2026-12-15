@@ -47,6 +47,7 @@ import {
   removeMember,
   renameAccount,
   setDiceRolls,
+  setNumbersAt,
   loadMap,
   loadScene,
   openSession,
@@ -516,6 +517,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (v !== 'none' && v !== 'mine' && v !== 'all') throw new HttpError(400, 'invalid', 'diceRolls is none, mine or all');
       await setDiceRolls(pool, accountId, v);
       return send(res, 200, { diceRolls: v });
+    }
+    /* Where the account sees damage and healing numbers. */
+    if (route === 'PUT /account/numbers') {
+      const v = (await readJson(req)).numbersAt;
+      if (v !== 'map' && v !== 'initiative') throw new HttpError(400, 'invalid', 'numbersAt is map or initiative');
+      await setNumbersAt(pool, accountId, v);
+      return send(res, 200, { numbersAt: v });
     }
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
     /* A built-in map as a file, as a scene opened on it would give it. */
