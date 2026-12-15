@@ -29,6 +29,7 @@ import {
   boardOf,
   distanceFt,
   findPath,
+  walkCosts,
   fits,
   occupantsAt,
   effectiveSpeed,
@@ -622,11 +623,26 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         return off ? null : { path: [to], warn: null };
       }
       const found = c && route(id, to);
-      if (found && freeMoves) return { path: found.path, warn: null };
+      if (found && freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
       if (!found) return null;
-      return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null };
+      return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null, costFt: found.costFt };
     },
     [board, combat, freeMoves, freeHand],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+   * How far a dragged token may go this turn: its feet of movement left, and
+   * what each point of the map costs to walk to (none where moves go straight,
+   * pathfinding off). Null out of combat, or for the GM's free hand.
+   */
+  const moveRange = useCallback(
+    (id: string) => {
+      const c = board?.creatures[id];
+      if (!c || freeHand) return null;
+      const budgetFt = budget(c);
+      if (!Number.isFinite(budgetFt)) return null;
+      return { budgetFt, walk: freeMoves ? null : walkCosts(board!, id, budgetFt) };
+    },
+    [board, combat, freeMoves, freeHand, engineOff],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   /*
    * A group to move together, outside combat: tokens the viewer may move
@@ -944,11 +960,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     for (const p of spots) {
       let path: Cell[] = [];
+      let costFt = 0;
       let after = base;
       if (p !== a.pos) {
         const plan = planPath(a.id, p);
         if (!plan) continue;
         path = plan.path;
+        costFt = plan.costFt ?? 0;
         const moved = decideScene(base, { type: 'move', creatureId: a.id, path }, ctx);
         if (!moved.ok) continue;
         after = moved.world;
@@ -957,11 +975,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const code = tried.ok ? null : tried.error.code;
       /* A reaction or a save the move sets off: the attack follows once it is answered. */
       if (code === null || code === 'reaction_pending' || code === 'save_pending')
-        return { to: p, path, attackId: atk.id, attackName: atk.name, canAttack: true, reason: null, ...(d ? { draw: d.draw } : {}) };
+        return { to: p, path, costFt, attackId: atk.id, attackName: atk.name, canAttack: true, reason: null, ...(d ? { draw: d.draw } : {}) };
       if (code === 'no_action' || code === 'no_attacks_left')
         return {
           to: p,
           path,
+          costFt,
           attackId: atk.id,
           attackName: atk.name,
           canAttack: false,
@@ -1839,6 +1858,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             clock={scene.clock}
             canDrag={(id) => (freeHand || mine(id)) && !action}
             planPath={planPath}
+            moveRange={moveRange}
             onHover={setHover}
             onPoint={onPoint}
             ghost={ghost}

@@ -134,7 +134,9 @@ export interface BoardProps {
   /** The game clock, in seconds: for the time a token's effects have left, in its tooltip. */
   clock?: number;
   canDrag(id: string): boolean;
-  planPath(id: string, to: Cell): { path: Cell[]; warn: Cell | null } | null;
+  planPath(id: string, to: Cell): MovePlan | null;
+  /** While a token is dragged in combat: its feet of movement left, and each map point's walking cost (null: moves go straight). */
+  moveRange?(id: string): { budgetFt: number; walk: { costFt: Float64Array; foe: Uint8Array } | null } | null;
   onHover(p: Cell | null): void;
   onPoint(p: Cell): void;
   onToken(id: string): void;
@@ -220,9 +222,13 @@ export interface BoardProps {
 }
 
 /** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
+/** A move previewed: its path, where it provokes, and its cost in feet. */
+export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number };
+
 export interface StrikePlan {
   to: Cell;
   path: Cell[];
+  costFt?: number;
   attackId: string;
   attackName: string;
   canAttack: boolean;
@@ -1893,7 +1899,7 @@ type Gesture =
       x: number;
       y: number;
       dragging: boolean;
-      plan: { path: Cell[]; warn: Cell | null } | null;
+      plan: MovePlan | null;
       to: Cell | null;
       /* Where it started (feet), and whether shift was held: a box adds to the group. */
       from: Cell;
@@ -1968,7 +1974,34 @@ export function Board(props: BoardProps) {
   /* Lower ground, smaller token: the map's highest level is full size. A flat map draws every token full size. */
   const scaleAt = (p: Cell) => tokenScale({ map, heights: props.heights }, p);
   const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
-  const [drag, setDrag] = useState<{ id: string; to: Cell; plan: { path: Cell[]; warn: Cell | null } | null } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; to: Cell; plan: MovePlan | null } | null>(null);
+  /*
+   * The dragged token's reach this turn, and the map beyond it shaded: a picture
+   * a pixel a foot, clear where a walk could end, dim where it can't, smoothed
+   * as it is stretched over the map. Worked out once a drag (and board) only.
+   */
+  const dragId = drag?.id ?? null;
+  const reach = useMemo(() => (dragId && props.moveRange ? props.moveRange(dragId) : null), [dragId, props.moveRange]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reachShade = useMemo(() => {
+    if (!reach?.walk) return null;
+    const { width, height } = map;
+    const cv = document.createElement('canvas');
+    cv.width = width;
+    cv.height = height;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(width, height);
+    const { costFt, foe } = reach.walk;
+    for (let i = 0; i < width * height; i++) {
+      if (costFt[i]! <= reach.budgetFt + 1e-9 || foe[i]) continue;
+      img.data[i * 4] = 40;
+      img.data[i * 4 + 1] = 38;
+      img.data[i * 4 + 2] = 36;
+      img.data[i * 4 + 3] = 150;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv.toDataURL();
+  }, [reach, map]);
   /* A box being dragged over the map (feet), and a group being dragged: by how far. */
   const [box, setBox] = useState<{ from: Cell; to: Cell } | null>(null);
   /* The foe a dragged token would strike, and whether it can (crossed swords, or crossed out). */
@@ -2793,7 +2826,7 @@ export function Board(props: BoardProps) {
           if (g.strike?.key !== key) {
             g.strike = { targetId: foe, plan, key };
             g.to = plan.to;
-            g.plan = plan.path.length ? { path: plan.path, warn: null } : null;
+            g.plan = plan.path.length ? { path: plan.path, warn: null, ...(plan.costFt !== undefined ? { costFt: plan.costFt } : {}) } : null;
             setDrag({ id: g.id, to: plan.to, plan: g.plan });
             const name = board.creatures[foe]?.name ?? 'it';
             setStriking({
@@ -3697,6 +3730,23 @@ export function Board(props: BoardProps) {
                 strokeDasharray="6 4"
               />
             )}
+            {drag &&
+              board.creatures[drag.id] &&
+              (reachShade ? (
+                <image href={reachShade} x={0} y={0} width={w} height={h} preserveAspectRatio="none" pointerEvents="none" data-testid="reach-shade" />
+              ) : (
+                reach &&
+                !reach.walk &&
+                (() => {
+                  /* Moves go straight (pathfinding off): a circle of the feet left. */
+                  const o = board.creatures[drag.id]!.pos;
+                  const r = reach.budgetFt * PX;
+                  const hole = `M${c(o.x) - r} ${c(o.y)} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+                  return (
+                    <path d={`M0 0 H${w} V${h} H0 Z ${hole}`} fillRule="evenodd" fill="rgba(40,38,36,0.59)" pointerEvents="none" data-testid="reach-shade" />
+                  );
+                })()
+              ))}
             {drag && !drag.plan && board.creatures[drag.id] && (
               <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={(board.creatures[drag.id]!.sizeFt / 2) * PX + 3} fill="none" stroke="#c23b3b" strokeWidth={3}>
                 <title>No way there within reach</title>
@@ -3788,6 +3838,25 @@ export function Board(props: BoardProps) {
             )}
             {swords && <Swords x={swords.x} y={swords.y} />}
             {fxMarks()}
+            {drag?.plan &&
+              drag.plan.costFt !== undefined &&
+              (() => {
+                /* Beside the drop point: the feet a drop there leaves (in combat), or what the walk costs. */
+                const left = reach ? Math.max(0, Math.floor(reach.budgetFt - drag.plan.costFt + 1e-9)) : null;
+                const label = left !== null ? `${left} ft left` : `${Math.round(drag.plan.costFt)} ft`;
+                const r = ((board.creatures[drag.id]?.sizeFt ?? 5) / 2) * PX;
+                const x = c(drag.to.x) + r + 6;
+                const y = c(drag.to.y) - r;
+                const bw = label.length * 7.4 + 14;
+                return (
+                  <g pointerEvents="none" transform={upright(c(drag.to.x), c(drag.to.y))} data-testid="move-left">
+                    <rect x={x} y={y - 20} width={bw} height={22} rx={11} fill={left === 0 ? '#8b1e1e' : '#1b4fa8'} />
+                    <text x={x + bw / 2} y={y - 4} textAnchor="middle" fontSize={13} fontWeight={700} fill="#fff">
+                      {label}
+                    </text>
+                  </g>
+                );
+              })()}
             {ruler && (
               <g pointerEvents="none">
                 <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />

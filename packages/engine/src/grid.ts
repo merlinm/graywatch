@@ -995,6 +995,70 @@ function buildGround(board: Board, sizeFt: number): Ground {
   return { stand, steps, slow, ladder, part };
 }
 
+/** What a walk costs a creature: the ground for its size, where hostiles bar the way, the slow ground (overgrowth too), and a crawl's extra foot. */
+function walking(board: Board, c: Creature, ground = climbs(board, c)) {
+  const { width, height } = board.map;
+  const g = groundFor(ground, c.sizeFt);
+  /* Points a hostile's base would overlap (as blockedAt): marked once, around each hostile. */
+  const foe = new Uint8Array(width * height);
+  for (const o of Object.values(board.creatures)) {
+    if (o.id === c.id || !isAlive(o) || !isHostile(c, o)) continue;
+    const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
+    for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
+      for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)
+        if (overlaps({ pos: { x, y }, sizeFt: c.sizeFt }, o)) foe[y * width + x] = 1;
+  }
+  const crawl = c.conditions.includes('prone') ? 1 : 0;
+  /* Overgrowth on the map's own difficult ground: laid over a copy, as it comes and goes with spells. */
+  let slow = g.slow;
+  for (const z of board.zones ?? []) {
+    if (z.kind !== 'growth' || !z.at || !z.costFt) continue;
+    if (slow === g.slow) slow = Uint8Array.from(g.slow);
+    for (const i of groundCells(board.map, z.at, z.radiusFt)) slow[i] = Math.max(slow[i]!, z.costFt);
+  }
+  return { g, foe, slow, crawl };
+}
+
+/**
+ * How far each point of the map is for a creature to walk, in feet, as the
+ * path search counts it (Infinity: not within `maxCostFt`, or no way there),
+ * and which points a hostile stands on: for shading what a move can't reach.
+ */
+export function walkCosts(board: Board, creatureId: string, maxCostFt: number): { costFt: Float64Array; foe: Uint8Array } | null {
+  const c = board.creatures[creatureId];
+  const { width, height } = board.map;
+  if (!c || c.pos.x < 0 || c.pos.y < 0 || c.pos.x >= width || c.pos.y >= height) return null;
+  const { g, foe, slow, crawl } = walking(board, c);
+  const open_ = (i: number) => g.stand[i] === 1 && foe[i] === 0;
+  const dist = new Float64Array(width * height).fill(Infinity);
+  const start = c.pos.y * width + c.pos.x;
+  dist[start] = 0;
+  const open = new Heap();
+  open.push([0, start]);
+  while (open.size) {
+    const [d, k] = open.pop();
+    if (d > dist[k]! + 1e-9) continue;
+    const x = k % width;
+    const y = (k - x) / width;
+    const stuck = !open_(k);
+    const bits = g.steps[k]!;
+    for (let s = 0; s < 8; s++) {
+      const [dx, dy] = STEPS[s]!;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (stuck ? nx < 0 || ny < 0 || nx >= width || ny >= height : !(bits & (1 << s))) continue;
+      const nk = ny * width + nx;
+      if (!stuck && !open_(nk)) continue;
+      const nd = d + (dx && dy ? Math.SQRT2 : 1) * (1 + slow[nk]! + crawl) + (g.ladder[nk] && !g.ladder[k] ? LADDER_PENALTY_FT : 0);
+      if (nd < dist[nk]! && nd <= maxCostFt + 1e-9) {
+        dist[nk] = nd;
+        open.push([nd, nk]);
+      }
+    }
+  }
+  return { costFt: dist, foe };
+}
+
 /**
  * A short path to `to` for previews and click-to-move: A* over whole-foot
  * points, then straightened into as few waypoints as the walls allow. The
@@ -1013,30 +1077,11 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   if (to.x === c.pos.x && to.y === c.pos.y) return null;
   if (blockedAt(ground, c, to) || occupantsAt(board, to, c.sizeFt, c.id, c.side).length) return null;
   const { width, height } = board.map;
-  const g = groundFor(ground, c.sizeFt);
+  const { g, foe, slow, crawl } = walking(board, c, ground);
   const start = c.pos.y * width + c.pos.x;
   const goal = to.y * width + to.x;
   if (c.pos.x >= 0 && c.pos.y >= 0 && c.pos.x < width && c.pos.y < height && g.part[start] && g.part[start] !== g.part[goal]) return null;
-
-  /* Points a hostile's base would overlap (as blockedAt): marked once, around each hostile. */
-  const foe = new Uint8Array(width * height);
-  for (const o of Object.values(board.creatures)) {
-    if (o.id === c.id || !isAlive(o) || !isHostile(c, o)) continue;
-    const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
-    for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
-      for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)
-        if (overlaps({ pos: { x, y }, sizeFt: c.sizeFt }, o)) foe[y * width + x] = 1;
-  }
   const open_ = (i: number) => g.stand[i] === 1 && foe[i] === 0;
-
-  const crawl = c.conditions.includes('prone') ? 1 : 0;
-  /* Overgrowth on the map's own difficult ground: laid over a copy, as it comes and goes with spells. */
-  let slow = g.slow;
-  for (const z of board.zones ?? []) {
-    if (z.kind !== 'growth' || !z.at || !z.costFt) continue;
-    if (slow === g.slow) slow = Uint8Array.from(g.slow);
-    for (const i of groundCells(board.map, z.at, z.radiusFt)) slow[i] = Math.max(slow[i]!, z.costFt);
-  }
   const dist = new Float64Array(width * height).fill(Infinity);
   const prev = new Int32Array(width * height).fill(-1);
   const h = (x: number, y: number) => Math.sqrt((x - to.x) * (x - to.x) + (y - to.y) * (y - to.y));
