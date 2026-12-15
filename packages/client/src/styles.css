@@ -11104,3 +11104,54 @@ button.lore-leaf.picture:hover:not(:disabled) {
   text-transform: none;
   letter-spacing: 0;
 }
+/* Reactions: the head (always shown) with the reaction's state and the master switch for the automatic ones. */
+.reactions .reactions-head {
+  gap: 8px;
+}
+.react-state {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #2e7d32;
+}
+.react-state.spent {
+  color: #8b1e1e;
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+.switch input {
+  margin: 0;
+  accent-color: #8b1e1e;
+}
+.react-list {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 0;
+  font-size: 13px;
+}
+.react-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 2px;
+  border-bottom: 1px solid #e6dcc6;
+}
+.react-list li.muted span:first-child {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.react-list select {
+  font-size: 12px;
+  padding: 1px 4px;
+}

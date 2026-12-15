@@ -52,6 +52,8 @@ import {
   type MonsterInit,
   type ResourceKey,
   type Wield,
+  type ReactionKind,
+  type StandingOrder,
   type SceneIntent,
   type SpellDef,
   type World,
@@ -1453,6 +1455,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             onWield: (hand: Wield) => {
               void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.inventory', op: 'wield', hand }).then((r) => {
                 if (!r.ok) setError(r.message);
+              });
+            },
+            onOrders: (orders: Partial<Record<ReactionKind, StandingOrder>>) => {
+              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.setReactionOrders', orders }).then((r) => {
+                if (!r.ok) setError(r.message);
+                else void reload();
               });
             },
             onDual: (on: boolean) => {

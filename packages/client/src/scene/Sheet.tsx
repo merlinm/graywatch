@@ -17,6 +17,8 @@ import {
   SRD_CONTENT,
   type CharacterState,
   type Wield,
+  type ReactionKind,
+  type StandingOrder,
   type Condition,
   type Creature,
   type CreatureRef,
@@ -58,6 +60,8 @@ export interface SheetProps {
   onWield?(hand: Wield): void;
   /** Both weapons of a pair in hand swing with the Attack action (the off hand's with the bonus action), or only the first. */
   onDual?(on: boolean): void;
+  /** A character's standing orders for its reactions (opportunity attacks; automatic ones on or off). */
+  onOrders?(orders: Partial<Record<ReactionKind, StandingOrder>>): void;
   /** The game clock, in seconds: for the time effects have left. */
   clock: number;
   /** A creature's name, for who caused an effect and whom concentration holds. */
@@ -145,13 +149,18 @@ export function Sheet({
   onResource,
   onWield,
   onDual,
+  onOrders,
   nameOf,
   engineOff = false,
   editable = false,
 }: SheetProps) {
   /* The open spell level, one at a time: all closed each time the sheet comes back to the panel. */
+  const [reactOpen, setReactOpen] = useState(false);
   const [openLevel, setOpenLevel] = useState<number | null>(null);
-  useEffect(() => setOpenLevel(null), [c.id]);
+  useEffect(() => {
+    setOpenLevel(null);
+    setReactOpen(false);
+  }, [c.id]);
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   /* Advantage on an attack: the player's to choose with the engine off; the GM's ruling with it on. */
   const [hitMode, setHitMode] = useState<RollMode>('normal');
@@ -222,6 +231,29 @@ export function Sheet({
    * their own list above the levels, to be cast in a click; the levels then leave them out.
    */
   const reactionSpells = inCombat && !isTurn ? spells.filter((s) => s.castingTime === 'reaction' && playable(s) && castableLevel(s.level) && !cantCast(s)) : [];
+  /* Its automatic reactions, each switched on or off by a standing order (missing: on). */
+  const orders = character?.reactionOrders ?? {};
+  const setOrder = (k: ReactionKind, v: StandingOrder | null) => {
+    const next = { ...orders };
+    if (v === null) delete next[k];
+    else next[k] = v;
+    onOrders?.(next);
+  };
+  const autoReactions: { kind: ReactionKind; name: string; title: string }[] = [
+    ...(c.traits?.uncannyDodge ? [{ kind: 'uncanny-dodge' as const, name: 'Uncanny Dodge', title: 'Halves the damage of a hit, for your reaction' }] : []),
+    ...(c.traits?.guard
+      ? [
+          {
+            kind: 'guard' as const,
+            name: c.traits.guard.name,
+            title:
+              c.traits.guard.near === 'target'
+                ? 'An attack on an ally within 5 ft of you has disadvantage, for your reaction'
+                : 'An attack by a creature within 5 ft of you on an ally has disadvantage, for your reaction',
+          },
+        ]
+      : []),
+  ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level) && !cantCast(s) && !reactionSpells.some((r) => r.id === s.id);
   const on = (a: Action) =>
@@ -337,6 +369,94 @@ export function Sheet({
             </span>
           )}
         </div>
+      )}
+
+      {/*
+       * Reactions: what it does off its own turn. The head is always there, with the master
+       * switch for the automatic ones (off: all skipped, each keeping its own setting).
+       */}
+      {inCombat && (character || reactionSpells.length > 0) && (
+        <section className="reactions">
+          <div
+            className={`spell-level reactions-head ${reactOpen ? 'open' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-expanded={reactOpen}
+            onClick={() => setReactOpen(!reactOpen)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setReactOpen(!reactOpen))}
+          >
+            <span className="spell-level-name">
+              <i className="caret" aria-hidden="true">
+                ▸
+              </i>
+              Reactions
+            </span>
+            <span className={`react-state ${t.reactionUsed ? 'spent' : ''}`}>{t.reactionUsed ? 'used' : 'ready'}</span>
+            {character && autoReactions.length > 0 && (
+              <label className="switch" title="Automatic reactions: off skips them all (each keeps its own setting)" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={orders.auto !== 'never'}
+                  disabled={!onOrders}
+                  onChange={(e) => setOrder('auto', e.target.checked ? null : 'never')}
+                />
+                <span>auto</span>
+              </label>
+            )}
+          </div>
+          {reactOpen && (
+            <>
+              {character && (
+                <ul className="react-list">
+                  <li>
+                    <span>Opportunity attacks</span>
+                    <select
+                      aria-label="Opportunity attacks"
+                      value={orders['opportunity-attack'] ?? 'ask'}
+                      disabled={!onOrders}
+                      onChange={(e) => setOrder('opportunity-attack', e.target.value === 'ask' ? null : (e.target.value as StandingOrder))}
+                    >
+                      <option value="ask">ask</option>
+                      <option value="always">always</option>
+                      <option value="never">never</option>
+                    </select>
+                  </li>
+                  {autoReactions.map((r) => (
+                    <li key={r.kind} className={orders.auto === 'never' ? 'muted' : ''} title={r.title}>
+                      <span>{r.name}</span>
+                      <label className="switch">
+                        <input
+                          type="checkbox"
+                          checked={orders[r.kind] !== 'never'}
+                          disabled={!onOrders}
+                          onChange={(e) => setOrder(r.kind, e.target.checked ? null : 'never')}
+                        />
+                        <span>{orders[r.kind] !== 'never' ? 'on' : 'off'}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ul className="rows">
+                {reactionSpells.map((s) => (
+                  <li key={s.id}>
+                    <button
+                      className="row"
+                      disabled={!canAct}
+                      title={s.summary}
+                      onClick={() => onAction({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] })}
+                    >
+                      <span className="row-name">{s.name}</span>
+                      <span className="row-num">{s.level > 0 ? `level ${defaultSlot(c.spellcasting?.slots ?? [], s.level)}` : 'cantrip'}</span>
+                      <span className="row-sub">{s.summary}</span>
+                    </button>
+                    <ShareSpell spell={s} onShare={share(s)} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
       )}
 
       {canAct && (!engineOff || c.conditions.includes('prone') || zones.length > 0) && (
@@ -570,31 +690,6 @@ export function Sheet({
       {spells.length > 0 && (
         <section>
           <h3>Spells{c.spellcasting ? ` · save DC ${c.spellcasting.saveDc}, attack ${fmt(c.spellcasting.attackBonus)}` : ''}</h3>
-          {reactionSpells.length > 0 && (
-            <div className="reaction-spells">
-              <div className="spell-level open reactions-head">
-                <span className="spell-level-name">Reactions</span>
-                <span className="muted small">any time, with your reaction</span>
-              </div>
-              <ul className="rows">
-                {reactionSpells.map((s) => (
-                  <li key={s.id}>
-                    <button
-                      className="row"
-                      disabled={!canAct}
-                      title={s.summary}
-                      onClick={() => onAction({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] })}
-                    >
-                      <span className="row-name">{s.name}</span>
-                      <span className="row-num">{s.level > 0 ? `level ${defaultSlot(c.spellcasting?.slots ?? [], s.level)}` : 'cantrip'}</span>
-                      <span className="row-sub">{s.summary}</span>
-                    </button>
-                    <ShareSpell spell={s} onShare={share(s)} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
           {levels
             .filter((l) => (l > 0 && (c.spellcasting?.slots[l] ?? 0) > 0) || spells.some((s) => s.level === l && shown(s)))
             .map((l) => (

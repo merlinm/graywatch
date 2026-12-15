@@ -336,6 +336,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'reaction.used': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.reactionUsed = true;
+      break;
+    }
     case 'spell.cast': {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'action') turn.actionUsed = true;

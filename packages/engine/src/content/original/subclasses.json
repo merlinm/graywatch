@@ -1059,7 +1059,7 @@
                 "id": "hold-the-line",
                 "name": "Hold the Line",
                 "summary": "As a reaction when a creature within 5 ft attacks an ally, impose disadvantage on the attack.",
-                "automated": false
+                "automated": true
               }
             ]
           }

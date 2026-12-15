@@ -1044,7 +1044,7 @@
                         "id": "style-protection",
                         "name": "Protection",
                         "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
-                        "automated": false
+                        "automated": true
                       }
                     ]
                   }
@@ -1454,7 +1454,7 @@
                     "id": "style-protection",
                     "name": "Protection",
                     "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2411,7 +2411,7 @@
             "id": "uncanny-dodge",
             "name": "Uncanny Dodge",
             "summary": "When an attacker you can see hits you, use your reaction to halve the damage.",
-            "automated": false
+            "automated": true
           }
         ]
       },

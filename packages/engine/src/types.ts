@@ -177,6 +177,14 @@ export interface CreatureTraits {
   bonusDash?: boolean;
   /** Disengage as a bonus action too (Cunning Action). */
   bonusDisengage?: boolean;
+  /** Uncanny Dodge: its reaction halves the damage of an attacker's hit (automatic, unless switched off). */
+  uncannyDodge?: boolean;
+  /**
+   * Its reaction puts an attack on an ally at disadvantage (automatic, unless
+   * switched off): Protection and Guardian's Instinct when the ally is within
+   * 5 ft of it ('target'), Hold the Line when the attacker is ('attacker').
+   */
+  guard?: { name: string; near: 'target' | 'attacker' };
   /**
    * A light weapon in each hand: after attacking with the Attack action, one
    * attack with the other hand's weapon (`attackId`) as a bonus action, its
@@ -586,8 +594,14 @@ export interface BonusDie {
   total: number;
 }
 
-export type ReactionKind = 'opportunity-attack';
-export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack'];
+/**
+ * Reactions a character sets standing orders for. 'opportunity-attack': ask,
+ * always or never. 'auto', the master switch, and each automatic reaction:
+ * 'never' turns it off (missing: on). The master off leaves the others' own
+ * settings as they are, and skips them all.
+ */
+export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard';
+export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard'];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
 export interface ReactionAnswer {
@@ -1389,6 +1403,8 @@ export type SceneEvent =
   | { type: 'lore.shared'; loreId: string; title: string }
   | { type: 'spell.shared'; by: string; creatureId: string | null; spellId: string }
   /** A character's feature posted to the chat: its words as the sheet had them then. */
+  /** An automatic reaction taken (Uncanny Dodge, Protection): the reaction is spent. */
+  | { type: 'reaction.used'; creatureId: string; name: string; forId: string | null }
   | { type: 'feature.shared'; by: string; creatureId: string; featureId: string; name: string; summary: string }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };

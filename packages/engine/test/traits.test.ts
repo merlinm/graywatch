@@ -430,3 +430,45 @@ describe('Fate Domain', () => {
     replays(t);
   });
 });
+
+describe('automatic reactions (switched on or off by standing order)', () => {
+  it('Uncanny Dodge halves a hit, for the reaction; off, it does not', () => {
+    const t = new Table();
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.hero('ana', 1, 1, traits({ uncannyDodge: true }));
+    t.start([15, 5]);
+    const g = t.c('g').attacks[0]!.id;
+    const ev1 = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [18, 6]);
+    const dealt = ev(ev1, 'damage.dealt');
+    expect(ev(ev1, 'reaction.used')).toMatchObject({ creatureId: 'ana', name: 'Uncanny Dodge' });
+    expect(dealt.parts[0]!.raw).toBe(Math.floor((6 + dealt.parts[0]!.bonus) / 2));
+    expect(t.c('ana').turn.reactionUsed).toBe(true);
+    /* Switched off: the whole hit lands, and the reaction stays free. */
+    const u = new Table();
+    u.monster(mob('goblin', 'g'), 2, 1);
+    u.hero('ana', 1, 1, { ...traits({ uncannyDodge: true }), reactionOrders: { 'uncanny-dodge': 'never' } });
+    u.start([15, 5]);
+    const ev2 = u.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [18, 6]);
+    expect(ev2.some((e) => e.event.type === 'reaction.used')).toBe(false);
+    expect(u.c('ana').turn.reactionUsed).toBe(false);
+  });
+
+  it('a guard beside an ally puts the attack on it at disadvantage; the master switch off skips it', () => {
+    const t = new Table();
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.hero('ana', 2, 1);
+    t.hero('bo', 2, 2, traits({ guard: { name: 'Protection', near: 'target' } }));
+    t.start([15, 10, 5]);
+    const g = t.c('g').attacks[0]!.id;
+    const r = ev(t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [3, 2]), 'attack.rolled');
+    expect(r.disadvantage).toContain("bo's Protection");
+    expect(t.c('bo').turn.reactionUsed).toBe(true);
+    const u = new Table();
+    u.monster(mob('goblin', 'g'), 3, 1);
+    u.hero('ana', 2, 1);
+    u.hero('bo', 2, 2, { ...traits({ guard: { name: 'Protection', near: 'target' } }), reactionOrders: { auto: 'never' } });
+    u.start([15, 10, 5]);
+    const r2 = ev(u.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [3]), 'attack.rolled');
+    expect(r2.disadvantage).toEqual([]);
+  });
+});

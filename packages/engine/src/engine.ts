@@ -1,5 +1,5 @@
 import { deepEqual } from './equal';
-import { DiceError, keptRolls, rollD20, rollDice, type D20Roll, type RollMode } from './dice';
+import { DiceError, keptRolls, rollD20, resolveMode, rollDice, type D20Roll, type RollMode } from './dice';
 import { SRD_CONTENT } from './character';
 import {
   checkPath,
@@ -91,6 +91,7 @@ import {
   type ScenePatch,
   type SceneSettings,
   type StandingOrder,
+  type ReactionKind,
   type TokenFields,
   type UndoEntry,
   type Vitals,
@@ -702,6 +703,27 @@ function resolveAttack(
       toHit: ctx.attack.toHit + brace!.toHit,
       damage: ctx.attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + brace!.damage } : d)),
     };
+  /* Someone guarding the target (Protection, Hold the Line): disadvantage, for their reaction. Not on an attack already at it. */
+  if (!ruled && ctx.mode !== 'disadvantage' && isHostile(attacker, t)) {
+    const b = board(c);
+    const guard = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .find(
+        (g): g is Creature =>
+          !!g?.traits?.guard &&
+          g.id !== t.id &&
+          g.id !== attacker.id &&
+          !isHostile(g, t) &&
+          isHostile(g, attacker) &&
+          withinFt(g, g.traits.guard.near === 'target' ? t : attacker, 5) &&
+          autoReady(c, g, 'guard'),
+      );
+    if (guard) {
+      scene(c, { type: 'reaction.used', creatureId: guard.id, name: guard.traits!.guard!.name, forId: t.id });
+      ctx.disadvantage = [...ctx.disadvantage, `${guard.name}'s ${guard.traits!.guard!.name}`];
+      ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
+    }
+  }
   const roll = d20(c, attacker, ctx.mode);
   if (ctx.help) scene(c, { type: 'help.ended', helpId: ctx.help.id, reason: 'used' });
   const bonusDice = rollBonusDice(c, attacker.attackDice);
@@ -768,7 +790,11 @@ function resolveAttack(
   }
   /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
   const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
-  const halve = !spellId && attacker.weakened && strength;
+  const weak = !spellId && attacker.weakened && strength;
+  /* Uncanny Dodge: the target's reaction halves the hit. */
+  const dodge = t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
+  if (dodge) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Uncanny Dodge', forId: null });
+  const halve = weak || !!dodge;
   if (parts.length) dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack, halve), crit);
   if (smite) brand(c, attackerId, targetId, smite);
   /* Fire Shield: a melee hit from within 5 ft burns (or chills) the attacker back. */
@@ -2197,6 +2223,19 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
     zonesEntered(c, moverId, who.pos, stop.travelled);
   }
   openReaction(c, moverId, stop.remaining, stop.leaves, asked);
+}
+
+/**
+ * An automatic reaction it may take now: in a fight, its reaction unspent,
+ * able to act, and not switched off (the master switch or its own). A
+ * monster's are always on.
+ */
+function autoReady(c: Ctx, who: Creature, kind: ReactionKind): boolean {
+  const turn = c.w.scene.mode === 'combat' ? c.w.scene.combat?.turns[who.id] : undefined;
+  if (!turn || turn.reactionUsed) return false;
+  if (!isAlive(who) || who.death.dead || who.hp === 0 || isIncapacitated(who) || who.slowed) return false;
+  const orders = c.w.scene.tokens[who.id]?.kind === 'character' ? c.w.characters[who.id]?.reactionOrders : undefined;
+  return orders?.auto !== 'never' && orders?.[kind] !== 'never';
 }
 
 function standingOrder(c: Ctx, reactorId: string): StandingOrder {
