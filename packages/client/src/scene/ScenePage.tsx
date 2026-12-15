@@ -304,6 +304,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + 500);
     }, 90);
   }, []);
+  /* The rules engine off (kept up to date below): spell attacks are drawn from their cast. */
+  const engineOffRef = useRef(false);
   /* live: the events just happened (not history), so they get effects on the map. */
   const addLog = useCallback(
     (events: StoredEvent[], live = false) => {
@@ -315,6 +317,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         const made = effectsFor(
           [...fresh].sort((a, b) => a.gpos - b.gpos),
           boardRef.current,
+          { engineOff: engineOffRef.current },
         );
         if (made.length) {
           setFx((f) => [...f, ...made]);
@@ -570,6 +573,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const actor = selected && board ? (board.creatures[selected] ?? null) : null;
   /* The GM has the rules engine off: moves go anywhere, any distance, any time; nothing else is the engine's. */
   const engineOff = scene?.engine === false;
+  engineOffRef.current = engineOff;
   const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
   const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
   /*

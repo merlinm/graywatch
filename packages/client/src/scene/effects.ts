@@ -14,7 +14,22 @@ import { spell, spellArea, type Board, type Cell } from '@graywatch/engine';
 import type { StoredEvent } from '../api';
 
 export type Fx =
-  | { id: number; kind: 'shot'; from: Cell; to: Cell; style: 'arrow' | 'thrown' | 'bolt' | 'dart' | 'holy' | 'star'; delay: number; duration: number }
+  /**
+   * Something flying from one creature to another: an arrow, a thrown blade,
+   * a spell. `beam`: a ray drawn whole from end to end (Ray of Frost,
+   * Eldritch Blast); `mote`: a glowing ball with a tail (Chill Touch). `color`
+   * tints a beam or a mote by what it deals.
+   */
+  | {
+      id: number;
+      kind: 'shot';
+      from: Cell;
+      to: Cell;
+      style: 'arrow' | 'thrown' | 'bolt' | 'dart' | 'holy' | 'star' | 'beam' | 'mote';
+      color?: string;
+      delay: number;
+      duration: number;
+    }
   | { id: number; kind: 'float'; at: Cell; text: string; tone: 'damage' | 'crit' | 'heal' | 'miss'; delay: number; rise: number }
   /**
    * A jet down a line, for a line that is not lightning: a geyser of acid
@@ -129,6 +144,9 @@ const damageTypeOf = (sp: NonNullable<ReturnType<typeof spell>>): string | null 
 
 /** Strike, burst and shimmer: the shared pictures for spells with none of their own. */
 export const STRIKE_FX_MS = 900;
+/** A ray: drawn out to its target in BEAM_HIT_MS, then fading; gone by BEAM_MS. */
+export const BEAM_MS = 650;
+export const BEAM_HIT_MS = 160;
 export const BURST_MS = 1100;
 /** A thunderclap through a cube: it reaches the far face in WAVE_TRAVEL_MS; a creature thrown back slides for SHOVE_MS. */
 export const WAVE_MS = 1300;
@@ -152,8 +170,9 @@ const ELEMENT_COLOR: Record<string, string> = {
   piercing: '#cdbb98',
   slashing: '#cdbb98',
 };
-/** Areas that deal no damage, by spell: a lull of sleep, a veil of mist, faerie light, a spray of colour. */
+/** Spells coloured other than by their damage: areas that deal none (a lull of sleep, a veil of mist, faerie light, a spray of colour), and Chill Touch's ghostly hand. */
 const AREA_COLOR: Record<string, string> = {
+  'srd51:spell:chill-touch': '#a6f0d0',
   'srd51:spell:sleep': '#b9a8ff',
   'srd51:spell:faerie-fire': '#d58bff',
   'srd51:spell:color-spray': '#ff9ad5',
@@ -213,7 +232,11 @@ let next = 1;
 const landsAt = new Map<string, number>();
 
 /** The effects for a batch of fresh events, timed so a number appears when its projectile lands. */
-export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
+/**
+ * `engineOff`: the GM has the rules engine off, so a spell attack is cast
+ * with no attack roll to draw it: its shot flies from the cast itself.
+ */
+export function effectsFor(events: StoredEvent[], board: Board, { engineOff = false }: { engineOff?: boolean } = {}): Fx[] {
   const out: Fx[] = [];
   const now = Date.now();
   /* When something last lands on each creature in this batch (or one just before), and how many numbers it already has. */
@@ -224,13 +247,15 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
   let shots = 0;
   let clashes = 0;
 
-  const shoot = (fromId: string, toId: string, style: Extract<Fx, { kind: 'shot' }>['style'], miss: boolean) => {
+  const shoot = (fromId: string, toId: string, style: Extract<Fx, { kind: 'shot' }>['style'], miss: boolean, color?: string) => {
     const a = board.creatures[fromId];
     const t = board.creatures[toId];
     if (!a || !t) return;
     const dist = Math.hypot(t.pos.x - a.pos.x, t.pos.y - a.pos.y);
     const delay = shots++ * (style === 'dart' ? 120 : 180);
-    const duration = Math.min(650, 180 + dist * 5);
+    /* A spell takes its time, so it can be seen even between neighbours; a beam is there at once and lingers. */
+    const magic = style !== 'arrow' && style !== 'thrown' && style !== 'dart';
+    const duration = style === 'beam' ? BEAM_MS : magic ? Math.min(800, 380 + dist * 5) : Math.min(650, 180 + dist * 5);
     let to = t.pos;
     if (miss) {
       /* A miss flies past: beyond the target and a little to one side. */
@@ -239,9 +264,32 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       const side = (shots % 2 ? 1 : -1) * (t.sizeFt / 2 + 2);
       to = { x: Math.round(t.pos.x + ux * 12 - uy * side), y: Math.round(t.pos.y + uy * 12 + ux * side) };
     }
-    out.push({ id: next++, kind: 'shot', from: a.pos, to, style, delay, duration });
-    lands.set(toId, Math.max(lands.get(toId) ?? 0, delay + duration * (miss ? 0.8 : 1)));
+    out.push({ id: next++, kind: 'shot', from: a.pos, to, style, ...(color ? { color } : {}), delay, duration });
+    const hitAt = style === 'beam' ? BEAM_HIT_MS : duration * (miss ? 0.8 : 1);
+    lands.set(toId, Math.max(lands.get(toId) ?? 0, delay + hitAt));
   };
+
+  /*
+   * A spell attack (Fire Bolt, Ray of Frost, Guiding Bolt…): a fireball for
+   * fire, a ray for cold, force, lightning and radiant, a glowing mote for the
+   * rest; a touch (Shocking Grasp) only flares on the creature touched. A hit
+   * flares on the target, in the spell's colour.
+   */
+  const spellShot = (casterId: string, targetId: string, sp: NonNullable<ReturnType<typeof spell>>, miss: boolean) => {
+    const t = board.creatures[targetId];
+    if (!t) return;
+    const type = damageTypeOf(sp) ?? '';
+    const color = colorOf(sp);
+    if (sp.id === 'srd51:spell:guiding-bolt') shoot(casterId, targetId, 'holy', miss);
+    else if (sp.rangeFt !== 'touch')
+      shoot(casterId, targetId, type === 'fire' ? 'bolt' : ['cold', 'force', 'lightning', 'radiant'].includes(type) ? 'beam' : 'mote', miss, color);
+    if (miss) return;
+    const delay = lands.get(targetId) ?? 0;
+    out.push({ id: next++, kind: 'strike', at: t.pos, sizeFt: t.sizeFt, color, pillar: false, delay, duration: STRIKE_FX_MS });
+    lands.set(targetId, delay + 150);
+  };
+  /* Spell attacks cast with the engine off: no roll follows, so the cast draws them. */
+  const unrolled: { casterId: string; sp: NonNullable<ReturnType<typeof spell>>; targets: string[] }[] = [];
 
   const float = (targetId: string, text: string, tone: Extract<Fx, { kind: 'float' }>['tone']) => {
     const t = board.creatures[targetId];
@@ -597,8 +645,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         const miss = p.outcome === 'miss';
         if (p.spellId && PRISMATIC.has(p.spellId)) prism(p.attackerId, p.targetId, miss);
         else if (p.spellId === 'srd51:spell:vampiric-touch') drain(p.attackerId, p.targetId, miss);
-        else if (p.spellId === 'srd51:spell:guiding-bolt') shoot(p.attackerId, p.targetId, 'holy', miss);
-        else if (p.spellId) shoot(p.attackerId, p.targetId, 'bolt', miss);
+        else if (p.spellId && spell(p.spellId)) spellShot(p.attackerId, p.targetId, spell(p.spellId)!, miss);
         else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
         else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
         if (miss) float(p.targetId, 'miss', 'miss');
@@ -626,6 +673,8 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         if (sp?.id === 'original:spell:pearl-tide') tide(p.casterId, (p.targets as string[] | null) ?? []);
         if (sp?.target.kind === 'cube' && p.toward) wave(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         if (sp && !drawn(sp)) plain(p.casterId, sp, p);
+        if (engineOff && sp?.steps.some((st) => st.op === 'attack') && !PRISMATIC.has(sp.id))
+          unrolled.push({ casterId: p.casterId, sp, targets: (p.targets as string[] | null) ?? [] });
         break;
       }
       case 'zone.added':
@@ -692,6 +741,7 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
         break;
     }
   }
+  for (const u of unrolled) for (const t of u.targets) spellShot(u.casterId, t, u.sp, false);
   for (const [id, ms] of lands) landsAt.set(id, now + ms);
   return out;
 }

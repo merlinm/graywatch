@@ -1729,6 +1729,69 @@ table.pointbuy td.bonus-choice button {
     opacity: 0;
   }
 }
+/* A ray (Ray of Frost, Eldritch Blast): it shoots out to its target, holds a moment, and fades. */
+.fx-beam .beam-glow,
+.fx-beam .beam-crackle,
+.fx-beam .beam-core {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation-name: beam-draw;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.fx-beam .beam-glow {
+  stroke: currentColor;
+  stroke-width: 14px;
+  opacity: 0.35;
+}
+.fx-beam .beam-crackle {
+  stroke: currentColor;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+.fx-beam .beam-core {
+  stroke: #fff;
+  stroke-width: 3.5px;
+}
+.fx-beam .beam-hand {
+  fill: currentColor;
+  animation-name: beam-hand;
+  animation-fill-mode: both;
+}
+@keyframes beam-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  25% {
+    stroke-dashoffset: 0;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes beam-hand {
+  0% {
+    opacity: 0;
+    r: 3px;
+  }
+  15% {
+    opacity: 0.9;
+    r: 8px;
+  }
+  100% {
+    opacity: 0;
+    r: 10px;
+  }
+}
 .fx-spin {
   transform-box: fill-box;
   transform-origin: center;
@@ -4087,7 +4150,8 @@ table.pointbuy td.bonus-choice button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fx-fly {
+  .fx-fly,
+  .fx-beam {
     display: none;
   }
   .fx-shake,

@@ -375,6 +375,21 @@ function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
   const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
   /* Drawn at 1.5×, so the slide is in those units. */
   const style = { '--len': `${Math.hypot(dx, dy) / 1.5}px`, animationDuration: `${fx.duration}ms`, animationDelay: `${fx.delay}ms` } as React.CSSProperties;
+  /* A ray: drawn out from the caster to the target, a bright core in a glow of its colour, crackling as it fades. */
+  if (fx.style === 'beam') {
+    const len = Math.hypot(dx, dy);
+    const at = { animationDuration: `${fx.duration}ms`, animationDelay: `${fx.delay}ms` } as React.CSSProperties;
+    const n = Math.max(2, Math.round(len / 18));
+    const kinks = Array.from({ length: n }, (_, k) => `${((k + 1) * len) / (n + 1)},${k % 2 ? 3 : -3}`).join(' ');
+    return (
+      <g transform={`translate(${x1} ${y1}) rotate(${angle})`} pointerEvents="none" className="fx-beam" style={{ ...at, color: fx.color }}>
+        <line x1={0} y1={0} x2={len} y2={0} pathLength={1} className="beam-glow" style={at} />
+        <polyline points={`0,0 ${kinks} ${len},0`} pathLength={1} className="beam-crackle" style={at} />
+        <line x1={0} y1={0} x2={len} y2={0} pathLength={1} className="beam-core" style={at} />
+        <circle cx={0} cy={0} r={6} className="beam-hand" style={at} />
+      </g>
+    );
+  }
   return (
     <g transform={`translate(${x1} ${y1}) rotate(${angle}) scale(1.5)`} pointerEvents="none">
       <g className={`fx-fly fx-${fx.style}`} style={style}>
@@ -407,6 +422,15 @@ function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
             <line x1={-28} y1={0} x2={0} y2={0} stroke="#ffffff" strokeWidth={2} strokeLinecap="round" opacity={0.9} />
             <path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#fffbe6" />
           </>
+        )}
+        {fx.style === 'mote' && (
+          <g style={{ color: fx.color }}>
+            <line x1={-26} y1={0} x2={0} y2={0} stroke="currentColor" strokeWidth={8} strokeLinecap="round" opacity={0.3} />
+            <line x1={-16} y1={0} x2={0} y2={0} stroke="currentColor" strokeWidth={4} strokeLinecap="round" opacity={0.7} />
+            <circle r={8} fill="currentColor" opacity={0.35} />
+            <circle r={4.5} fill="currentColor" />
+            <circle r={2} fill="#fff" opacity={0.85} />
+          </g>
         )}
         {fx.style === 'dart' && (
           <>
