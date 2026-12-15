@@ -13,4 +13,6 @@ export type Action =
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
   | { kind: 'zone'; zoneId: string }
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
-  | { kind: 'summon'; summonId: string };
+  | { kind: 'summon'; summonId: string }
+  /** Song of the Dryad: where each dryad appears (`count` of them), clicked one after another. */
+  | { kind: 'dryad'; points: Cell[]; count: number };

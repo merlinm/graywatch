@@ -447,7 +447,7 @@ function coneCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, len
 function creaturesIn(board: Board, cells: Set<number>, exclude: string | null): string[] {
   const w = board.map.width;
   return Object.values(board.creatures)
-    .filter((c) => c.id !== exclude && coveredCells(c.pos, c.sizeFt).some((p) => cells.has(p.y * w + p.x)))
+    .filter((c) => c.id !== exclude && !c.ethereal && coveredCells(c.pos, c.sizeFt).some((p) => cells.has(p.y * w + p.x)))
     .map((c) => c.id);
 }
 
@@ -530,6 +530,7 @@ function cubeCells(map: GridMap, caster: Cell, sizeFt: number, toward: Cell, sid
 
 /** Is the creature a legal target by range (from the caster's edge to the target's) and line of effect? */
 export function checkSpellTarget(board: Board, s: SpellDef, caster: Creature, target: Creature): void {
+  if (target.ethereal) throw new RuleError('invalid', `${target.name} is ethereal: nothing can target it`);
   const range = rangeOf(s);
   if (target.id !== caster.id && !withinFt(caster, target, Math.max(5, range)))
     throw new RuleError('out_of_range', `${target.name} is out of ${s.name}'s range (${s.rangeFt === 'touch' ? 'touch' : `${range} ft`})`);

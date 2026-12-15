@@ -20,6 +20,7 @@ import {
   rampAxis,
   type Board as RulesBoard,
   type Cell,
+  type Song,
   type SpellZone,
   type Creature,
   type GridMap,
@@ -1119,6 +1120,35 @@ function OrbMark({ zone, at }: { zone: SpellZone; at: Cell }) {
         ))}
       </g>
       <circle r={r} fill={`url(#${grad})`} className="orb-ball" />
+    </g>
+  );
+}
+
+const SONG_LOOK: Record<Song, { color: string; name: string }> = {
+  wolf: { color: '150, 180, 225', name: 'Song of the Wolf' },
+  eagle: { color: '240, 205, 110', name: 'Song of the Eagle' },
+  spring: { color: '120, 225, 150', name: 'Song of the Spring' },
+};
+
+/** Where a dryad's song carries: a soft ring in the song's colour, notes drifting round it. */
+function SongMark({ at, song, radiusFt }: { at: Cell; song: Song; radiusFt: number }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const r = radiusFt * PX;
+  const { color, name } = SONG_LOOK[song];
+  return (
+    <g className={`zone song-ring song-${song}`} pointerEvents="none">
+      <title>{name}</title>
+      <circle cx={x} cy={y} r={r} fill={`rgba(${color}, 0.08)`} stroke={`rgba(${color}, 0.75)`} strokeWidth={1.5} strokeDasharray="10 6" />
+      <g className="song-notes" style={{ transformOrigin: `${x}px ${y}px` }}>
+        {Array.from({ length: 6 }, (_, k) => {
+          const a = (k / 6) * Math.PI * 2;
+          return (
+            <text key={k} x={x + Math.cos(a) * (r - 10)} y={y + Math.sin(a) * (r - 10)} fontSize={16} textAnchor="middle" fill={`rgb(${color})`}>
+              {k % 2 ? '\u266A' : '\u266B'}
+            </text>
+          );
+        })}
+      </g>
     </g>
   );
 }
@@ -3221,7 +3251,8 @@ export function Board(props: BoardProps) {
       <g
         key={cr.id}
         data-token={cr.id}
-        opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : 1}
+        opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : cr.ethereal ? 0.8 : 1}
+        className={cr.ethereal ? 'token-ethereal' : undefined}
         style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}
         transform={flatUp(cx, cy)}
       >
@@ -3628,6 +3659,12 @@ export function Board(props: BoardProps) {
             />
           );
         return <ZoneMark key={z.id} zone={z} at={at} />;
+      })}
+      {Object.values(props.board.creatures).map((cr) => {
+        /* A dryad's song: a ring of drifting notes where it carries. */
+        const song = cr.singer ? cr.effects.find((fx) => fx.mods.song)?.mods.song : undefined;
+        if (!song) return null;
+        return <SongMark key={`song-${cr.id}`} at={landing?.id === cr.id ? landing.to : cr.pos} song={song} radiusFt={30 + cr.sizeFt / 2} />;
       })}
     </>
   );

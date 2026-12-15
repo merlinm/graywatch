@@ -953,6 +953,53 @@
           }
         }
       }
+    },
+    {
+      "id": "primeval-forest",
+      "label": "Circle of the Primeval Forest",
+      "summary": "Druids of the oldest woods, who sing the trees awake and call their spirits to walk and sing beside them.",
+      "levels": {
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "song-of-the-dryad",
+                "name": "Song of the Dryad",
+                "summary": "As a bonus action, you call a dryad to a point within 60 ft for one minute. It is ethereal: nothing can target or harm it, it passes through walls and creatures and they through it, and it provokes no attacks. It cannot attack. It takes its turn right after yours: it moves 30 ft and, as its action, sings one of three songs (or changes to another), which reaches friends within 30 ft of it. Wolf: a friend with another friend beside it gets +2 to hit and +2 damage. Eagle: a friend starting its turn there gets +10 ft of speed for the turn and 5 temporary hit points. Spring: a friend starting its turn there regains 3 hit points, enough to get the dying back up. Once per short rest.",
+                "automated": true,
+                "uses": { "max": 1, "per": "short" },
+                "data": { "dryadSong": { "count": 1 } }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "second-dryad",
+                "name": "Second Dryad",
+                "summary": "Song of the Dryad calls two dryads. Their songs add together: two singing the Wolf give +4, two the Spring heal 6.",
+                "automated": true,
+                "data": { "dryadSong": { "count": 2 } }
+              }
+            ]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "dryad-wolves",
+                "name": "Wolves of the Wood",
+                "summary": "Each dryad comes with a dire wolf beside it. The wolf takes its own turn after the dryad's, you run it, and it leaves when the dryad does or when it drops to 0 hit points.",
+                "automated": true,
+                "data": { "dryadSong": { "wolves": true } }
+              }
+            ]
+          }
+        }
+      }
     }
   ],
   "srd51:class:fighter": [

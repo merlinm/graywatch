@@ -199,6 +199,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       combat().turns[e.creatureId]!.actionUsed = true;
       break;
     }
+    case 'dryads.summoned': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.bonusUsed = true;
+      break;
+    }
+    case 'song.sung': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.actionUsed = true;
+      break;
+    }
     case 'whirlwind.started': {
       const turn = combat().turns[e.creatureId]!;
       /* The action is spent on it, with no attacks made by the Attack action: no Attack after it. */

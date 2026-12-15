@@ -11660,3 +11660,25 @@ a.chip {
   font-size: 0.85em;
   opacity: 0.8;
 }
+/* A dryad's song: notes drifting round the ring where it carries; the dryad itself shimmers, ethereal. */
+.song-notes {
+  animation: zone-orbit 14s linear infinite;
+}
+.token-ethereal {
+  animation: ethereal-shimmer 3s ease-in-out infinite;
+}
+@keyframes ethereal-shimmer {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px rgba(150, 240, 170, 0.6));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(150, 240, 170, 0.95));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .song-notes,
+  .token-ethereal {
+    animation: none;
+  }
+}

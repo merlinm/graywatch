@@ -26,6 +26,7 @@ import {
   type RollMode,
   type SpellEntry,
   type SpellZone,
+  type Song,
 } from '@graywatch/engine';
 import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
@@ -134,6 +135,12 @@ function Editable({
   );
 }
 
+/** A dryad's songs: what each does for friends within 30 ft of it. */
+const SONG_BUTTONS: [Song, string, string][] = [
+  ['wolf', 'Song of the Wolf', '+2 to hit and damage for one with a friend beside it'],
+  ['eagle', 'Song of the Eagle', '+10 ft of speed and 5 temporary hit points as each starts its turn'],
+  ['spring', 'Song of the Spring', '3 hit points back as each starts its turn, enough to get the dying up'],
+];
 export function Sheet({
   creature: c,
   character,
@@ -262,6 +269,7 @@ export function Sheet({
   /* Kengo Disciple: what it can do on its turn, and the ki it has for it. */
   const kengo = c.traits?.kengo;
   const kiLeft = (c.kiMax ?? 0) - (c.usesSpent?.ki ?? 0);
+  const dryadsLeft = (c.traits?.dryadSong?.uses ?? 0) - (c.usesSpent?.['song-of-the-dryad'] ?? 0);
   const divinityLeft = (c.divinityMax ?? 0) - (c.usesSpent?.['channel-divinity'] ?? 0);
   /* Whirlwind's weapon: the best melee monk weapon at hand, else the fists. */
   const whirlWith = c.attacks
@@ -479,7 +487,7 @@ export function Sheet({
         <section>
           <h3>Actions</h3>
           <div className="buttons">
-            {!engineOff && (
+            {!engineOff && !c.singer && (
               <button
                 className={on({ kind: 'help' }) ? 'on' : ''}
                 title="Help: then click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check)"
@@ -508,6 +516,32 @@ export function Sheet({
                 Time Flux
               </button>
             )}
+            {c.traits?.dryadSong && !engineOff && (
+              <button
+                className={on({ kind: 'dryad', points: [], count: c.traits.dryadSong.count }) ? 'on' : ''}
+                disabled={(inCombat && (!isTurn || t.bonusUsed)) || dryadsLeft < 1}
+                title={`Song of the Dryad (${dryadsLeft} left until a short rest), a bonus action: ${c.traits.dryadSong.count === 1 ? 'a dryad appears' : `${c.traits.dryadSong.count} dryads appear`} within 60 ft for a minute${c.traits.dryadSong.wolves ? ', each with a dire wolf' : ''}. Click where.`}
+                onClick={() => pick({ kind: 'dryad', points: [], count: c.traits!.dryadSong!.count })}
+              >
+                Song of the Dryad
+              </button>
+            )}
+            {c.singer &&
+              !engineOff &&
+              SONG_BUTTONS.map(([song, label, what]) => {
+                const singing = c.effects.some((fx) => fx.mods.song === song);
+                return (
+                  <button
+                    key={song}
+                    className={singing ? 'on' : ''}
+                    disabled={singing || (inCombat && (!isTurn || t.actionUsed))}
+                    title={`${label}, its action: ${what} (friends within 30 ft of it)`}
+                    onClick={() => submit({ type: 'dryad.sing', creatureId: c.id, song })}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             {kengo?.whirlwind && inCombat && whirlWith && !engineOff && (
               <button
                 disabled={t.actionUsed || kiLeft < 1}
@@ -518,7 +552,7 @@ export function Sheet({
               </button>
             )}
             {c.effects
-              .filter((fx) => fx.mods.summon && !engineOff)
+              .filter((fx) => fx.mods.summon && fx.spellId !== 'song-of-the-dryad' && !engineOff)
               .map((fx) => (
                 <button
                   key={fx.id}

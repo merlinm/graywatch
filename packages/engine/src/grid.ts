@@ -462,7 +462,7 @@ export function meleeReach(c: Creature): number | null {
  */
 export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string, side?: Side): Creature[] {
   return Object.values(board.creatures)
-    .filter((o) => o.id !== selfId && isAlive(o) && o.side !== side && overlaps({ pos, sizeFt: d }, o))
+    .filter((o) => o.id !== selfId && !o.ethereal && isAlive(o) && o.side !== side && overlaps({ pos, sizeFt: d }, o))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -709,7 +709,7 @@ export function pushTo(board: Board, c: Creature, from: Cell, ft: number): { to:
     else if (wall) stoppedBy = wall.name;
     else if (straddles(board, p, c.sizeFt) || !heightStepOk(board, at, p)) stoppedBy = 'a drop';
     else {
-      const other = Object.values(board.creatures).find((o) => o.id !== c.id && isAlive(o) && overlaps({ pos: p, sizeFt: c.sizeFt }, o));
+      const other = Object.values(board.creatures).find((o) => o.id !== c.id && !o.ethereal && isAlive(o) && overlaps({ pos: p, sizeFt: c.sizeFt }, o));
       if (other) stoppedBy = other.name;
     }
     if (stoppedBy) break;
@@ -1002,7 +1002,7 @@ function walking(board: Board, c: Creature, ground = climbs(board, c)) {
   /* Points a hostile's base would overlap (as blockedAt): marked once, around each hostile. */
   const foe = new Uint8Array(width * height);
   for (const o of Object.values(board.creatures)) {
-    if (o.id === c.id || !isAlive(o) || !isHostile(c, o)) continue;
+    if (o.id === c.id || o.ethereal || !isAlive(o) || !isHostile(c, o)) continue;
     const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
     for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
       for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)

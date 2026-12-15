@@ -649,10 +649,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const planPath = useCallback(
     (id: string, to: Cell) => {
       const c = board?.creatures[id];
-      if (c && freeHand) {
+      /* The GM's free hand, or an ethereal creature (a dryad): straight there, through anything. */
+      if (c && (freeHand || c.ethereal)) {
         const { width, height } = board!.map;
         const off = to.x < 0 || to.y < 0 || to.x >= width || to.y >= height || (to.x === c.pos.x && to.y === c.pos.y);
-        return off ? null : { path: [to], warn: null };
+        return off ? null : { path: [to], warn: null, ...(freeHand ? {} : { costFt: Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9) }) };
       }
       const found = c && route(id, to);
       if (found && freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
@@ -672,7 +673,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (!c || freeHand) return null;
       const budgetFt = budget(c);
       if (!Number.isFinite(budgetFt)) return null;
-      return { budgetFt, walk: freeMoves ? null : walkCosts(board!, id, budgetFt) };
+      return { budgetFt, walk: freeMoves || c.ethereal ? null : walkCosts(board!, id, budgetFt) };
     },
     [board, combat, freeMoves, freeHand, engineOff],
   ); // eslint-disable-line react-hooks/exhaustive-deps
@@ -721,7 +722,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
-  const rangeShade = castSpell && actor && rangeOf(castSpell) > 0 ? { at: actor.pos, ft: rangeOf(castSpell) + actor.sizeFt / 2 } : null;
+  const rangeShade =
+    castSpell && actor && rangeOf(castSpell) > 0
+      ? { at: actor.pos, ft: rangeOf(castSpell) + actor.sizeFt / 2 }
+      : action?.kind === 'dryad' && actor
+        ? { at: actor.pos, ft: 60 + actor.sizeFt / 2 }
+        : null;
 
   const preview = useMemo(() => {
     /* An area spell already clicked stays where it was put until clicked again. */
@@ -904,6 +910,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (await submit({ type: 'zone.act', id: action.zoneId, point: p })) setAction(null);
     } else if (action.kind === 'summon') {
       if (await submit({ type: 'summon.act', summonId: action.summonId, point: snap(p, 5) })) setAction(null);
+    } else if (action.kind === 'dryad') {
+      /* One click a dryad; the last sends them all. */
+      const points = [...action.points, snap(p, 5)];
+      if (points.length < action.count) return setAction({ ...action, points });
+      if (await submit({ type: 'dryad.summon', creatureId: actor.id, points })) setAction(null);
+      else setAction({ ...action, points: [] });
     } else if (action.kind === 'cast' && castSpell && (aimsAtPoint(castSpell.target) || aimsToward(castSpell.target))) {
       /* Put it there (or turn it that way); the Cast button casts it. */
       /* A weapon that appears stands on a square; a creature picked to strike is dropped when it moves. */
@@ -1261,7 +1273,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         /* A spell's weapon on the map (Spiritual Weapon): it flies to the creature and strikes. */
         for (const fx of who?.effects ?? []) {
           const wid = fx.mods.summon;
-          if (!wid || wid === t.id || !board.creatures[wid]) continue;
+          if (!wid || wid === t.id || !board.creatures[wid]?.summon) continue;
           const strike = strikeWith(wid, t.id);
           items.push({
             label: `${fx.name}: strike it`,
@@ -1396,6 +1408,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           : `${a?.name}: no one new to follow through on within ${range} ft.`;
       return attackList.length ? `${a?.name}: attack whom?` : `${a?.name}: nothing to attack within ${range} ft.`;
     }
+    if (action.kind === 'dryad')
+      return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
     if (action.kind === 'summon') {
       const w = board.creatures[action.summonId];
       return `${w?.name ?? 'The weapon'}: click a creature to strike (it flies up to ${w?.summon?.moveFt ?? 20} ft to reach it), or a place to move it.`;

@@ -325,7 +325,7 @@ describe('warlock', () => {
 describe("Graywatch's own subclasses", () => {
   const all = Object.entries(originalSubclasses as unknown as Record<string, OriginalSubclass[]>);
 
-  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks and clerics: four)', () => {
+  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks, clerics and druids: four)', () => {
     expect(all.map(([c]) => c).sort()).toEqual(SRD_CONTENT.classes.map((c) => c.id).sort());
     for (const [classId, subs] of all) {
       if (classId === C('wizard')) {
@@ -334,6 +334,8 @@ describe("Graywatch's own subclasses", () => {
         expect(subs.map((s) => s.id)).toEqual(['iron-bell', 'lantern-moth', 'serpent', 'kengo']);
       } else if (classId === C('cleric')) {
         expect(subs.map((s) => s.id)).toEqual(['tide', 'hearth', 'crossroads', 'fate']);
+      } else if (classId === C('druid')) {
+        expect(subs.map((s) => s.id)).toEqual(['ash', 'stone', 'hive', 'primeval-forest']);
       } else {
         expect(subs.length).toBeGreaterThanOrEqual(2);
         expect(subs.length).toBeLessThanOrEqual(3);
@@ -442,6 +444,10 @@ describe("Graywatch's own subclasses", () => {
     expect(fate6.casting!.always).toEqual(expect.arrayContaining(['srd51:spell:hold-person', 'srd51:spell:slow', 'srd51:spell:haste']));
     expect(fate6.features.find((f) => f.id === 'distortion')!.data).toMatchObject({ weapon: { kind: 'melee', extra: { dice: '1d8', type: 'force' } } });
     expect(autoBuild(C('cleric'), 11, 'fate').sheet.casting!.always).toEqual(expect.arrayContaining(['srd51:spell:hold-monster', 'srd51:spell:disintegrate']));
+    /* Circle of the Primeval Forest: one dryad at 2nd level, two at 6th, each with a dire wolf at 10th; once a short rest. */
+    expect(autoBuild(C('druid'), 2, 'primeval-forest').sheet.traits?.dryadSong).toEqual({ count: 1, wolves: false, uses: 1 });
+    expect(autoBuild(C('druid'), 6, 'primeval-forest').sheet.traits?.dryadSong).toEqual({ count: 2, wolves: false, uses: 1 });
+    expect(autoBuild(C('druid'), 10, 'primeval-forest').sheet.traits?.dryadSong).toEqual({ count: 2, wolves: true, uses: 1 });
     /* A Pearl Queen warlock may learn Maelstrom, which no other warlock can. */
     const pearl = autoBuild(C('warlock'), 5, 'pearl-queen');
     expect(pearl.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('original:spell:maelstrom');

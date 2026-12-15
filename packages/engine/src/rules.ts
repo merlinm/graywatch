@@ -45,6 +45,8 @@ export interface AttackContext {
   highGround: number;
   /** The Help that gives this attack advantage (used up by it), if any. */
   help: Help | null;
+  /** Song of the Wolf: what it added to hit and to damage (already in attack). */
+  song: number;
 }
 
 /**
@@ -58,6 +60,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   const t = board.creatures[targetId];
   if (!a || !t) throw new RuleError('unknown_creature', 'no such creature');
   if (a.id === t.id) throw new RuleError('invalid', 'cannot attack yourself');
+  if (t.ethereal) throw new RuleError('invalid', `${t.name} is ethereal: nothing can target it`);
   if (!isAlive(t)) throw new RuleError('target_dead', `${t.name} is dead`);
   if (isIncapacitated(a) || a.hp === 0) throw new RuleError('incapacitated', `${a.name} cannot act`);
   if (charmedBy(a).includes(t.id)) throw new RuleError('charmed', `${a.name} is charmed by ${t.name} and cannot attack them`);
@@ -85,7 +88,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
     if (!withinFt(a, t, long)) throw new RuleError('out_of_range', `${t.name} is ${dist} ft away; long range is ${long} ft`);
     if (!withinFt(a, t, normal)) dis.push('long range');
     const adjacentFoe = Object.values(board.creatures).some(
-      (o) => o.id !== a.id && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && withinFt(a, o, 5),
+      (o) => o.id !== a.id && !o.ethereal && isHostile(a, o) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && withinFt(a, o, 5),
     );
     if (adjacentFoe) dis.push('hostile creature within 5 ft');
   }
@@ -120,7 +123,16 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (
     a.traits?.packTactics &&
     Object.values(board.creatures).some(
-      (o) => o.id !== a.id && o.id !== t.id && !isHostile(o, a) && isHostile(o, t) && isAlive(o) && o.hp > 0 && !isIncapacitated(o) && withinFt(o, t, 5),
+      (o) =>
+        o.id !== a.id &&
+        o.id !== t.id &&
+        !o.ethereal &&
+        !isHostile(o, a) &&
+        isHostile(o, t) &&
+        isAlive(o) &&
+        o.hp > 0 &&
+        !isIncapacitated(o) &&
+        withinFt(o, t, 5),
     )
   )
     adv.push('pack tactics');
@@ -132,7 +144,9 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   const highUp = attack.kind === 'ranged' && typeof attackId === 'string' ? highGround(board, a.pos, t.pos) : 0;
   /* Slowed: -2 to attack rolls. */
   const slow = a.slowed ? -2 : 0;
-  const made = highUp || slow ? { ...attack, toHit: attack.toHit + highUp + slow } : attack;
+  const song = wolfSong(board, a, t);
+  const sung = song ? { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + song } : d)) } : attack;
+  const made = highUp || slow || song ? { ...sung, toHit: sung.toHit + highUp + slow + song } : attack;
   return {
     attack: made,
     distanceFt: dist,
@@ -143,7 +157,26 @@ export function attackContext(board: Board, attackerId: string, targetId: string
     hitChance: d20Chance(made.toHit, t.ac, mode),
     highGround: highUp,
     help,
+    song,
   };
+}
+
+/**
+ * Song of the Wolf: +2 to hit and damage for each friendly dryad singing it
+ * within 30 ft of the attacker, while a friend of the attacker (not the
+ * target, not a dryad) stands within 5 ft of it.
+ */
+export function wolfSong(board: Board, a: Creature, t: Creature): number {
+  if (a.ethereal) return 0;
+  const friend = (o: Creature) => o.side === a.side && !isHostile(o, a);
+  const singers = Object.values(board.creatures).filter(
+    (d) => d.singer && friend(d) && d.effects.some((fx) => fx.mods.song === 'wolf') && withinFt(d, a, 30),
+  ).length;
+  if (!singers) return 0;
+  const beside = Object.values(board.creatures).some(
+    (o) => o.id !== a.id && o.id !== t.id && !o.ethereal && friend(o) && isAlive(o) && o.hp > 0 && withinFt(o, a, 5),
+  );
+  return beside ? 2 * singers : 0;
 }
 
 /** Applies resistance, immunity and vulnerability to already-rolled damage. */

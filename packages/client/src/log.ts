@@ -100,7 +100,12 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} spins into a Whirlwind against ${p.targets.map(name).join(', ')}`;
     case 'uses.spent':
       if (p.featureId === 'channel-divinity') return `${name(p.targetId)} channels divinity: ${p.reason}`;
+      if (p.featureId === 'song-of-the-dryad') return null;
       return `${name(p.targetId)} spends ki on ${p.reason}`;
+    case 'dryads.summoned':
+      return `${name(p.creatureId)} sings up ${p.dryads.length === 1 ? 'a dryad' : `${p.dryads.length} dryads`}${p.wolves.length ? `, with ${p.wolves.length === 1 ? 'a dire wolf' : `${p.wolves.length} dire wolves`}` : ''}, for a minute`;
+    case 'song.sung':
+      return `${name(p.creatureId)} sings the ${p.song === 'wolf' ? 'Song of the Wolf: +2 to hit and damage beside a friend' : p.song === 'eagle' ? 'Song of the Eagle: +10 ft and 5 temporary HP at turn start' : 'Song of the Spring: 3 HP back at turn start'}, within 30 ft`;
     case 'timeflux.started':
       return `${name(p.creatureId)} bends time: ${p.allies.length ? `${p.allies.map(name).join(', ')} hasted` : 'no ally near'}${p.foes.length ? `; ${p.foes.map(name).join(', ')} save or slow` : ''}, for a round`;
     case 'zone.added':
@@ -209,6 +214,8 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'effect.gained':
       if (p.effect.mods?.mark) return `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})`;
       if (p.effect.mods?.touch) return null;
+      /* Song of the Dryad: the dryads' coming and their songs have lines of their own. */
+      if (p.effect.spellId === 'song-of-the-dryad') return null;
       if (p.effect.mods?.smite) return `${name(p.targetId)}'s weapon gleams with radiance (${p.effect.name})`;
       if (p.effect.mods?.glowing) return `${name(p.targetId)} is branded and sheds light (${p.effect.name})`;
       return `${name(p.targetId)} is under ${p.effect.name}`;
@@ -217,7 +224,7 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
     case 'spell.repeated':
       return `${name(p.casterId)} reaches for ${name(p.targetId)} again (${spell(p.spellId)?.name ?? 'a spell'})`;
     case 'effect.lost':
-      if (p.reason === 'the smite struck') return null;
+      if (p.reason === 'the smite struck' || p.reason === 'a new song') return null;
       return `${name(p.targetId)} is free of an effect (${p.reason})`;
     case 'concentration.ended':
       return `${name(p.targetId)} stops concentrating (${p.reason})`;

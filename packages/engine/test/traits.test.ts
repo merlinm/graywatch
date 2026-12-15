@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCharacter,
+  attackContext,
   monster,
   monsterInit,
   movementBudget,
@@ -470,5 +471,85 @@ describe('automatic reactions (switched on or off by standing order)', () => {
     u.start([15, 10, 5]);
     const r2 = ev(u.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [3]), 'attack.rolled');
     expect(r2.disadvantage).toEqual([]);
+  });
+});
+
+describe('Circle of the Primeval Forest', () => {
+  const dru = player('dru');
+  const SONG = { id: 'song-of-the-dryad', name: 'Song of the Dryad', summary: 's', automated: true, uses: { max: 1, per: 'short' as const }, source: 'test' };
+  const FIELD = ['#'.repeat(22), ...Array.from({ length: 10 }, () => `#${'.'.repeat(20)}#`), '#'.repeat(22)];
+  const druid = (count: number, wolves: boolean) => ({ sheet: { traits: { dryadSong: { count, wolves, uses: 1 } }, features: [SONG] } });
+
+  it('a bonus action calls an ethereal dryad that takes its turn after the druid and sings', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('dru', 1, 1, druid(1, false));
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 15, 5]);
+    expect(t.refuse({ type: 'dryad.summon', creatureId: 'dru', points: [sq(19, 1)] }, dru)).toBe('out_of_range');
+    const r = t.do({ type: 'dryad.summon', creatureId: 'dru', points: [sq(1, 4)] }, [10, 500], dru);
+    const d = ev(r, 'dryads.summoned').dryads[0] as string;
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'song-of-the-dryad', used: 1 });
+    expect(t.c('dru').turn.bonusUsed).toBe(true);
+    expect(t.c(d)).toMatchObject({ ethereal: true, singer: true, controller: 'u-dru', side: 'party', art: 'builtin/dryad.svg' });
+    expect(t.w.scene.combat!.order).toEqual(['dru', d, 'ana', 'g']);
+    expect(t.refuse({ type: 'dryad.summon', creatureId: 'dru', points: [sq(1, 4)] }, dru)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'dru' }, [], dru);
+    expect(t.current).toBe(d);
+    /* Straight through the goblin, to stand on it; it sings as its action, and only once a turn. */
+    t.do({ type: 'move', creatureId: d, path: [sq(3, 1)] }, [], dru);
+    expect(t.c(d).pos).toEqual(sq(3, 1));
+    t.do({ type: 'dryad.sing', creatureId: d, song: 'wolf' }, [], dru);
+    expect(t.refuse({ type: 'dryad.sing', creatureId: d, song: 'spring' }, dru)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: d }, [], dru);
+    /* Wolf: Ana, with the druid beside her, hits harder and surer. Nothing can target the dryad. */
+    expect(attackContext(t.board, 'ana', 'g', t.c('ana').attacks[0]!.id).song).toBe(2);
+    expect(attackContext(t.board, 'g', 'ana', 'scimitar').song).toBe(0);
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: d, attackId: t.c('ana').attacks[0]!.id }, ana)).toBe('invalid');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Spring: Ana, down and dying, gets back up as her turn starts; no death save. */
+    t.do({ type: 'turn.end', creatureId: 'dru' }, [], dru);
+    t.do({ type: 'dryad.sing', creatureId: d, song: 'spring' }, [], dru);
+    expect(t.c(d).effects.map((fx) => fx.mods.song)).toEqual(['spring']);
+    t.do({ type: 'gm.set', targetId: 'ana', set: { hp: 0 } });
+    t.do({ type: 'turn.end', creatureId: d }, [], dru);
+    expect(t.c('ana').hp).toBe(3);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Eagle: 10 ft more speed for the turn, and 5 temporary hit points. */
+    t.do({ type: 'turn.end', creatureId: 'dru' }, [], dru);
+    t.do({ type: 'dryad.sing', creatureId: d, song: 'eagle' }, [], dru);
+    const speed = t.c('ana').speedFt;
+    t.do({ type: 'turn.end', creatureId: d }, [], dru);
+    expect(t.c('ana').tempHp).toBe(5);
+    expect(movementBudget(t.c('ana'))).toBe(speed + 10);
+    /* Ending the druid's effect sends the dryad away. */
+    const fx = t.c('dru').effects.find((x) => x.mods.summon === d)!;
+    t.do({ type: 'effect.end', effectId: fx.id, targetId: 'dru' });
+    expect(t.w.scene.tokens[d]).toBeUndefined();
+    replays(t);
+  });
+
+  it('later: two dryads, each with a dire wolf, in the order after the druid; songs add up', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('dru', 1, 1, druid(2, true));
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 15, 5]);
+    expect(t.refuse({ type: 'dryad.summon', creatureId: 'dru', points: [sq(1, 4)] }, dru)).toBe('invalid');
+    const r = t.do({ type: 'dryad.summon', creatureId: 'dru', points: [sq(1, 4), sq(6, 4)] }, [10, 1, 10, 2, 10, 3, 10, 4], dru);
+    const { dryads, wolves } = ev(r, 'dryads.summoned') as { dryads: string[]; wolves: string[] };
+    expect(dryads).toHaveLength(2);
+    expect(wolves).toHaveLength(2);
+    expect(t.w.scene.combat!.order).toEqual(['dru', dryads[0], wolves[0], dryads[1], wolves[1], 'ana', 'g']);
+    expect(t.c(wolves[0]!)).toMatchObject({ name: 'Dire Wolf', controller: 'u-dru', sizeFt: 10 });
+    t.do({ type: 'turn.end', creatureId: 'dru' }, [], dru);
+    t.do({ type: 'dryad.sing', creatureId: dryads[0]!, song: 'wolf' }, [], dru);
+    t.do({ type: 'turn.end', creatureId: dryads[0]! }, [], dru);
+    t.do({ type: 'turn.end', creatureId: wolves[0]! }, [], dru);
+    t.do({ type: 'dryad.sing', creatureId: dryads[1]!, song: 'wolf' }, [], dru);
+    expect(attackContext(t.board, 'ana', 'g', t.c('ana').attacks[0]!.id).song).toBe(4);
+    replays(t);
   });
 });

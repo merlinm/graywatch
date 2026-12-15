@@ -91,6 +91,8 @@ export interface FeatureData {
   timeless?: boolean;
   bonusDash?: boolean;
   timeFlux?: { dc: number; rangeFt: number };
+  /** Song of the Dryad (CreatureTraits.dryadSong): how many dryads come, and whether each brings a dire wolf; later levels add to it. */
+  dryadSong?: { count?: number; wolves?: boolean };
   /** A natural weapon the body gives (claws, a bite, antlers): one more attack, always proficient. `finesse`: Strength or Dexterity, the better. */
   natural?: { id: string; name: string; dice: string; type: DamageType; finesse?: boolean };
   /** Advantage on attacks against a creature one of its allies stands within 5 ft of (CreatureTraits.packTactics). */
@@ -1645,6 +1647,14 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (d.timeless) traits.timeless = true;
     if (d.bonusDash) traits.bonusDash = true;
     if (d.timeFlux) traits.timeFlux = { ...d.timeFlux };
+    if (d.dryadSong) {
+      const was = traits.dryadSong;
+      traits.dryadSong = {
+        count: Math.max(was?.count ?? 1, d.dryadSong.count ?? 1),
+        wolves: !!was?.wolves || !!d.dryadSong.wolves,
+        uses: f.uses?.max ?? was?.uses ?? 1,
+      };
+    }
     if (d.kengo) traits.kengo = { ...traits.kengo, ...structuredClone(d.kengo) };
     if (typeof d.healBonus === 'number') traits.healBonus = Math.max(traits.healBonus ?? 0, d.healBonus);
     if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + levelFor(f.id));

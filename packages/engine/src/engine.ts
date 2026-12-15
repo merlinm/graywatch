@@ -25,6 +25,7 @@ import {
   withinFt,
   canReact,
   terrainAt,
+  SIZE_FT,
 } from './grid';
 import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
@@ -49,10 +50,14 @@ import {
   type SpellDef,
   type SpellStep,
 } from './spells';
+import { monster as monsterDef, monsterInit } from './content';
+import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
   ABILITIES,
   CONDITIONS,
+  DAMAGE_TYPES,
+  SONGS,
   LIGHTS,
   MAX_OBJECTS,
   INCAPACITATING,
@@ -70,6 +75,8 @@ import {
   type Creature,
   type CreatureEffect,
   type EffectMods,
+  type MonsterInit,
+  type Song,
   type CreatureRef,
   type DamagePart,
   type DamageRecord,
@@ -138,6 +145,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'brace',
   'whirlwind',
   'timeflux',
+  'dryad.summon',
+  'dryad.sing',
   'mark.move',
   'spell.repeat',
   'summon.act',
@@ -415,6 +424,13 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
     if (c.w.scene.tokens[t.id]) removeToken(c, t.id);
     return;
   }
+  /* A creature a feature called up (a dryad's wolf) is gone at 0 hit points. */
+  if (t.bond && t.hp === 0) {
+    const caster = local(c, refOf(c, t.bond.casterId));
+    if (caster && vitalsOf(c, caster)?.effects.some((x) => x.id === t.bond!.effectId)) loseEffect(c, caster, t.bond.effectId, `${t.name} fell`);
+    if (c.w.scene.tokens[t.id]) removeToken(c, t.id);
+    return;
+  }
   const conc = view(c, targetId).concentration;
   if (!conc) return;
   if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`);
@@ -664,7 +680,7 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
     if (mode === 'advantage') return true;
     /* Another creature hostile to the target, able to act, within 5 ft of it. */
     return Object.values(board(c).creatures).some(
-      (o) => o.id !== attacker.id && o.id !== target.id && isHostile(o, target) && isAlive(o) && !isIncapacitated(o) && withinFt(o, target, 5),
+      (o) => !o.ethereal && o.id !== attacker.id && o.id !== target.id && isHostile(o, target) && isAlive(o) && !isIncapacitated(o) && withinFt(o, target, 5),
     );
   }
   return true;
@@ -764,6 +780,7 @@ function resolveAttack(
     disadvantage: ctx.disadvantage,
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
     ...(mirror ? { mirror } : {}),
+    ...(ctx.song ? { song: ctx.song } : {}),
   });
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
@@ -914,12 +931,15 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     recharge(c, who);
     zonesAtTurnStart(c, id);
     heroismAtTurnStart(c, id);
+    songsAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       i += 1;
       continue;
     }
-    if (who.kind === 'character' && who.hp === 0 && !who.death.stable) deathSave(c, who);
+    /* As it is now: a song may have healed it. */
+    const now = creatureOf(c.w, id)!;
+    if (now.kind === 'character' && now.hp === 0 && !now.death.stable) deathSave(c, now);
     return;
   }
 }
@@ -1298,6 +1318,7 @@ const zoneMark = (c: Ctx) => (c.w.scene.combat ? turnMark(c) : -(c.w.scene.clock
 
 /** The zone's save and damage, against one creature: rolled afresh each time. */
 function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
+  if (x.ethereal) return;
   /* A foul cloud: only the action is at stake, and nothing that shrugs off poison minds it. */
   if (z.kind === 'cloud') {
     if (x.immune.includes('poison') || x.conditionImmune.includes('poisoned')) return;
@@ -1318,7 +1339,7 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
   if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
   const x = creatureOf(c.w, id);
-  if (!x || !isAlive(x) || x.death.dead) return;
+  if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
   if (z.enemiesOnly && (!caster || !isHostile(caster, x))) return;
   const mark = zoneMark(c);
@@ -1407,6 +1428,80 @@ function heroismAtTurnStart(c: Ctx, id: string) {
   if (n > x.tempHp) live(c, id, { type: 'tempHp.gained', targetId: id, before: x.tempHp, after: n, source: fx[0]!.name });
 }
 
+/** The dryads singing `song` near a creature: friends of its, within 30 ft of it. */
+function singersNear(b: Board, x: Creature, song: Song): Creature[] {
+  return Object.values(b.creatures).filter(
+    (d) => d.singer && d.id !== x.id && d.side === x.side && !isHostile(d, x) && d.effects.some((fx) => fx.mods.song === song) && withinFt(d, x, SONG_FT),
+  );
+}
+
+/**
+ * Song of the Dryad, as a friend's turn starts within 30 ft of a singing
+ * dryad: the Eagle's speed and temporary hit points, the Spring's healing
+ * (which gets the dying back up). Two dryads singing the same song give twice.
+ */
+function songsAtTurnStart(c: Ctx, id: string) {
+  const b = board(c);
+  const x = b.creatures[id];
+  if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
+  const spring = singersNear(b, x, 'spring').length;
+  if (spring && x.hp < x.maxHp) heal(c, x, 3 * spring);
+  const eagle = singersNear(b, x, 'eagle').length;
+  if (!eagle) return;
+  const now = creatureOf(c.w, id)!;
+  if (5 * eagle > now.tempHp) live(c, id, { type: 'tempHp.gained', targetId: id, before: now.tempHp, after: 5 * eagle, source: 'Song of the Eagle' });
+  gainEffect(c, id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-eagle`,
+    spellId: 'song-of-the-dryad',
+    name: 'Song of the Eagle',
+    caster: refOf(c, id),
+    concentration: false,
+    conditions: [],
+    mods: { speedBonus: 10 * eagle },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 6,
+    tickOn: null,
+    untilTurnEnd: turnMark(c),
+  });
+}
+
+const SONG_NAMES: Record<Song, string> = { wolf: 'Song of the Wolf', eagle: 'Song of the Eagle', spring: 'Song of the Spring' };
+
+/** How far a dryad's song carries, and how far from the druid a dryad may appear. */
+const SONG_FT = 30;
+const DRYAD_RANGE_FT = 60;
+
+/** A creature a feature calls up, built as `token.place` builds a monster. */
+function bondedMonster(c: Ctx, init: MonsterInit, bond: { casterId: string; effectId: string }): Monster {
+  const { hp: _hp, tempHp: _t, conditions: _k, controller, slotsUsed: _s, effects: _fx, concentration: _conc, id: _id, ...stats } = structuredClone(init);
+  return {
+    ...stats,
+    id: init.id!,
+    name: uniqueName(c, init.name),
+    creatureType: stats.creatureType ?? 'beast',
+    spellcasting: stats.spellcasting ?? null,
+    controller: controller ?? null,
+    hp: init.hp ?? init.maxHp,
+    tempHp: 0,
+    conditions: [],
+    death: freshDeath(),
+    slotsUsed: freshSlots(),
+    effects: [],
+    concentration: null,
+    bond,
+  };
+}
+
+/** The nearest open place for a base of `d` ft around `p` (within 30 ft), or null. */
+function openNear(c: Ctx, p: Cell, d: number): Cell | null {
+  const b = board(c);
+  const spots: Cell[] = [];
+  for (let dy = -30; dy <= 30; dy += 5) for (let dx = -30; dx <= 30; dx += 5) if (dx || dy) spots.push({ x: p.x + dx, y: p.y + dy });
+  spots.sort((a, z) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(z.x - p.x, z.y - p.y) || a.y - z.y || a.x - z.x);
+  return spots.find((q) => onMap(c, q) && fits(b.map, q, d) && !occupantsAt(b, q, d).length) ?? null;
+}
+
 /** A creature's turn ends: a burning ball beside it (Flaming Sphere) scorches it. */
 function zonesAtTurnEnd(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
@@ -1432,6 +1527,7 @@ function rollOrb(c: Ctx, z: SpellZone, to: Cell): { at: Cell; rammed: string | n
     if (!terrainAt(b.map, p.x, p.y)?.walkable) return { at, rammed: null };
     const hit = Object.values(b.creatures).find(
       (o) =>
+        !o.ethereal &&
         isAlive(o) &&
         Math.hypot(o.pos.x - p.x, o.pos.y - p.y) < ORB_FT + o.sizeFt / 2 &&
         Math.hypot(o.pos.x - from.x, o.pos.y - from.y) >= ORB_FT + o.sizeFt / 2,
@@ -1716,7 +1812,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     /* Every enemy still standing in range, with nothing solid between. */
     targets = c.w.scene.tokenOrder.filter((id) => {
       const x = b.creatures[id];
-      if (!x || x.id === who.id || !isAlive(x) || x.death.dead || x.hp === 0 || !isHostile(who, x)) return false;
+      if (!x || x.ethereal || x.id === who.id || !isAlive(x) || x.death.dead || x.hp === 0 || !isHostile(who, x)) return false;
       try {
         checkSpellTarget(b, sp, who, x);
         return true;
@@ -2222,13 +2318,14 @@ function freeMove(c: Ctx, who: Creature, path: Cell[], combat: boolean) {
     if (costFt > left) fail('not_enough_movement', `that move costs ${costFt} ft; ${left} ft left`);
   }
   scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: [{ x: to.x, y: to.y }], costFt });
-  zonesEntered(c, who.id, who.pos, [to]);
+  if (!who.ethereal) zonesEntered(c, who.id, who.pos, [to]);
 }
 
 function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const who = view(c, moverId);
   if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
-  if (!pathfinding(c)) return freeMove(c, who, path, true);
+  /* Ethereal: straight there, through anything, provoking nothing. */
+  if (!pathfinding(c) || who.ethereal) return freeMove(c, who, path, true);
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged, ignore: asked });
   const left = movementBudget(who);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
@@ -3047,7 +3144,7 @@ const HANDLERS: Handlers = {
     control(c, who);
     if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
     if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
-    if (!pathfinding(c)) return freeMove(c, who, i.path, false);
+    if (!pathfinding(c) || who.ethereal) return freeMove(c, who, i.path, false);
     const check = checkPath(board(c), who, i.path);
     scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: i.path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
     zonesEntered(c, who.id, who.pos, i.path);
@@ -3137,6 +3234,7 @@ const HANDLERS: Handlers = {
     if (!fight) control(c, who);
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
     if (fight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (who.singer) fail('invalid', `${who.name} only moves and sings`);
     const t = view(c, i.targetId);
     if (t.id === who.id) fail('invalid', `${who.name} cannot help themselves`);
     if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
@@ -3233,7 +3331,7 @@ const HANDLERS: Handlers = {
     const targets = c.w.scene.tokenOrder.filter((id) => {
       if (id === a.id) return false;
       const t = creatureOf(c.w, id);
-      if (!t || !isAlive(t) || t.death.dead || !isHostile(a, t)) return false;
+      if (!t || t.ethereal || !isAlive(t) || t.death.dead || !isHostile(a, t)) return false;
       try {
         attackContext(board(c), a.id, id, attack.id);
         return true;
@@ -3262,7 +3360,7 @@ const HANDLERS: Handlers = {
     if (spent >= (a.divinityMax ?? 0)) fail('invalid', `${a.name} has no Channel Divinity left until a rest`);
     const near = c.w.scene.tokenOrder
       .map((id) => creatureOf(c.w, id))
-      .filter((x): x is Creature => !!x && isAlive(x) && !x.death.dead && (x.id === a.id || withinFt(a, x, flux.rangeFt)));
+      .filter((x): x is Creature => !!x && !x.ethereal && isAlive(x) && !x.death.dead && (x.id === a.id || withinFt(a, x, flux.rangeFt)));
     const foes = near.filter((x) => isHostile(a, x)).map((x) => x.id);
     const allies = near.filter((x) => !isHostile(a, x) && x.side === a.side).map((x) => x.id);
     live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Time Flux' });
@@ -3292,6 +3390,149 @@ const HANDLERS: Handlers = {
         half: false,
         effect: effect(allies.length + n, 'Time Flux (slowed)', { slowed: true, acBonus: -2 }),
       });
+    });
+  },
+
+  'dryad.summon'(c, i) {
+    const inFight = c.w.scene.mode === 'combat' && view(c, i.creatureId).inCombat;
+    const who = inFight ? acting(c, i.creatureId) : view(c, i.creatureId);
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const song = who.traits?.dryadSong ?? fail('invalid', `${who.name} cannot call a dryad`);
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const spent = who.usesSpent?.['song-of-the-dryad'] ?? 0;
+    if (spent >= song.uses) fail('invalid', `${who.name} has no Song of the Dryad left until a rest`);
+    if (!Array.isArray(i.points) || i.points.length !== song.count) fail('invalid', `place ${song.count === 1 ? 'the dryad' : `${song.count} dryads`}`);
+    for (const p of i.points) {
+      if (!isCell(p) || !onMap(c, p)) fail('invalid', 'that point is off the map');
+      if (!withinFt(who, { pos: p, sizeFt: 5 }, DRYAD_RANGE_FT)) fail('out_of_range', `a dryad appears within ${DRYAD_RANGE_FT} ft of ${who.name}`);
+    }
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'song-of-the-dryad', used: spent + 1, reason: 'Song of the Dryad' });
+    const base = `m${c.w.scene.version + 1}`;
+    const ids = (k: string) => {
+      let id = `${base}${k}`;
+      while (c.w.scene.tokens[id] || c.w.characters[id]) id += 'x';
+      return id;
+    };
+    const dryads: string[] = [];
+    const wolves: string[] = [];
+    /* In the order they join the fight: a dryad, its wolf, the next dryad, its wolf. */
+    const joiners: string[] = [];
+    const bonded = (id: string, n: string): { casterId: string; effectId: string } => {
+      const fx: CreatureEffect = {
+        id: `${c.w.scene.id}/${base}-${n}`,
+        spellId: 'song-of-the-dryad',
+        name: 'Song of the Dryad',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { summon: id },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: c.w.scene.clock + 60,
+        tickOn: null,
+        untilTurnEnd: null,
+      };
+      gainEffect(c, who.id, fx);
+      return { casterId: who.id, effectId: fx.id };
+    };
+    i.points.forEach((p, k) => {
+      const id = ids(`d${k}`);
+      const init: MonsterInit = {
+        id,
+        name: 'Dryad',
+        sourceRef: null,
+        controller: who.controller,
+        creatureType: 'fey',
+        sizeFt: 5,
+        ac: 10,
+        maxHp: 10,
+        speedFt: 30,
+        abilities: { str: 10, dex: 12, con: 10, int: 14, wis: 15, cha: 18 },
+        profBonus: who.profBonus,
+        saveProfs: [],
+        initiativeBonus: 1,
+        attacksPerAction: 0,
+        attacks: [],
+        resist: [],
+        immune: [...DAMAGE_TYPES],
+        vulnerable: [],
+        conditionImmune: [...CONDITIONS],
+        spellcasting: null,
+        ethereal: true,
+        singer: true,
+      };
+      const bond = bonded(id, `d${k}`);
+      scene(c, {
+        type: 'token.placed',
+        token: { id, kind: 'monster', pos: { x: p.x, y: p.y }, side: who.side, hidden: false, art: 'builtin/dryad.svg' },
+        monster: bondedMonster(c, init, bond),
+      });
+      dryads.push(id);
+      joiners.push(id);
+      if (!song.wolves) return;
+      const def = monsterDef('dire-wolf');
+      const at = def && openNear(c, p, SIZE_FT[def.size]);
+      if (!def || !at) return;
+      const wid = ids(`w${k}`);
+      const wb = bonded(wid, `w${k}`);
+      scene(c, {
+        type: 'token.placed',
+        token: { id: wid, kind: 'monster', pos: at, side: who.side, hidden: false, art: MONSTER_ART[def.id] ?? null },
+        monster: bondedMonster(c, monsterInit(def, { id: wid, controller: who.controller }), wb),
+      });
+      wolves.push(wid);
+      joiners.push(wid);
+    });
+    scene(c, { type: 'dryads.summoned', creatureId: who.id, dryads, wolves });
+    /* They join the fight right after the druid. */
+    if (inFight) {
+      let prev = who.id;
+      for (const id of joiners) {
+        const cb = c.w.scene.combat!;
+        const r = rollInitiative(c, view(c, id));
+        const rest = cb.order.filter((x) => x !== id);
+        const order = [...rest.slice(0, rest.indexOf(prev) + 1), id, ...rest.slice(rest.indexOf(prev) + 1)];
+        const current = cb.order[cb.turnIndex]!;
+        scene(c, { type: 'combat.joined', ...r, total: cb.initiative[who.id] ?? r.total, order, turnIndex: order.indexOf(current) });
+        prev = id;
+      }
+    }
+  },
+
+  'dryad.sing'(c, i) {
+    const inFight = c.w.scene.mode === 'combat' && view(c, i.creatureId).inCombat;
+    const d = inFight ? acting(c, i.creatureId) : view(c, i.creatureId);
+    if (!inFight) {
+      noPending(c);
+      control(c, d);
+    }
+    if (!d.singer) fail('invalid', `${d.name} does not sing`);
+    if (!SONGS.includes(i.song)) fail('invalid', 'the songs are wolf, eagle and spring');
+    if (inFight && d.turn.actionUsed) fail('no_action', `${d.name} has already used their action`);
+    const old = d.effects.filter((fx) => fx.mods.song);
+    if (old.some((fx) => fx.mods.song === i.song)) fail('invalid', `${d.name} is already singing that song`);
+    /* The song lasts as long as the dryad does. */
+    const caster = d.bond ? local(c, refOf(c, d.bond.casterId)) : null;
+    const held = caster ? vitalsOf(c, caster)?.effects.find((x) => x.id === d.bond!.effectId) : undefined;
+    for (const fx of old) loseEffect(c, d.id, fx.id, 'a new song');
+    scene(c, { type: 'song.sung', creatureId: d.id, song: i.song });
+    gainEffect(c, d.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-song`,
+      spellId: 'song-of-the-dryad',
+      name: SONG_NAMES[i.song]!,
+      caster: refOf(c, d.id),
+      concentration: false,
+      conditions: [],
+      mods: { song: i.song },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: held?.endsAt ?? c.w.scene.clock + 60,
+      tickOn: null,
+      untilTurnEnd: null,
     });
   },
 

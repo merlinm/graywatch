@@ -194,6 +194,8 @@ export interface CreatureTraits {
   offHand?: { attackId: string; fullDamage?: boolean };
   /** Channel Divinity: Time Flux. As an action, enemies within `rangeFt` make a Wisdom save (DC `dc`) or are slowed for a round; allies are hasted for a round. */
   timeFlux?: { dc: number; rangeFt: number };
+  /** Song of the Dryad: `count` dryads (each with a dire wolf, `wolves`) as a bonus action, `uses` times between short rests. */
+  dryadSong?: { count: number; wolves: boolean; uses: number };
 }
 
 export interface KengoTraits {
@@ -298,7 +300,19 @@ export interface CreatureStats {
   kiMax?: number;
   /** Channel Divinity uses it has between rests (a cleric or paladin); spent ones are in Vitals.usesSpent['channel-divinity']. */
   divinityMax?: number;
+  /**
+   * Ethereal (a summoned dryad): no one can target it or harm it, it moves
+   * straight through walls and creatures with no pathfinding and provokes
+   * nothing, and others pass through it.
+   */
+  ethereal?: boolean;
+  /** It sings a dryad's songs, as its action (`dryad.sing`). */
+  singer?: boolean;
 }
+
+/** A dryad's songs (Song of the Dryad). */
+export type Song = 'wolf' | 'eagle' | 'spring';
+export const SONGS: readonly Song[] = ['wolf', 'eagle', 'spring'];
 
 /** What changes as a creature is hurt, healed, afflicted and spends its resources. */
 export interface Vitals {
@@ -367,6 +381,8 @@ export interface CreatureEffect {
 
 /** What lasting effects do to a creature, beyond conditions. */
 export interface EffectMods {
+  /** The song a dryad is singing (Song of the Dryad): it works on friends within 30 ft of it. */
+  song?: Song;
   /** Dice added to the holder's attack rolls and saves (Bless: 1d4; Bane: -1d4). */
   attackDice?: string;
   saveDice?: string;
@@ -475,6 +491,8 @@ export interface Monster extends CreatureStats, Vitals {
   controller: string | null;
   /** Called up by a spell (Spiritual Weapon): it acts on its caster's turn and goes when the spell ends. */
   summon?: SummonLink;
+  /** Called up by a feature (Song of the Dryad): it has its own turn, and goes when its caster's effect `effectId` ends. */
+  bond?: { casterId: string; effectId: string };
 }
 
 /** What ties a spell's summoned weapon to its caster. */
@@ -881,6 +899,8 @@ export interface Creature extends CreatureStats, Vitals {
   inCombat: boolean;
   /** Called up by a spell: never makes saves (it always succeeds) or reactions, and acts only through its caster. */
   summon?: SummonLink;
+  /** Called up by a feature, with a turn of its own (Song of the Dryad). */
+  bond?: { casterId: string; effectId: string };
   initiative: number | null;
   surprised: boolean;
   turn: TurnBudget;
@@ -1095,6 +1115,10 @@ export type SceneIntent =
   | { type: 'whirlwind'; creatureId: string; attackId: string }
   /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
   | { type: 'timeflux'; creatureId: string }
+  /** Song of the Dryad (CreatureTraits.dryadSong): a dryad at each point, within 60 ft. */
+  | { type: 'dryad.summon'; creatureId: string; points: Cell[] }
+  /** A dryad sings a song, or changes it, as its action. */
+  | { type: 'dryad.sing'; creatureId: string; song: Song }
   | { type: 'reaction.respond'; reactionId: string; creatureId: string; take: boolean; attackId?: string }
   | { type: 'reaction.expire'; reactionId: string }
   | { type: 'turn.end'; creatureId: string }
@@ -1329,6 +1353,10 @@ export type SceneEvent =
   | { type: 'whirlwind.started'; creatureId: string; attackId: string; targets: string[] }
   /** Time Flux: its action spent; `foes` save or are slowed, `allies` are hasted, for a round. */
   | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
+  /** Song of the Dryad: the bonus action spent, and who came. */
+  | { type: 'dryads.summoned'; creatureId: string; dryads: string[]; wolves: string[] }
+  /** A dryad's action spent on a song. */
+  | { type: 'song.sung'; creatureId: string; song: Song }
   | {
       type: 'attack.rolled';
       attackerId: string;
@@ -1365,6 +1393,8 @@ export type SceneEvent =
        * harms no one.
        */
       mirror?: { natural: number; needed: number; images: number; struck: boolean };
+      /** Song of the Wolf: what it added to hit and to damage (in toHit). */
+      song?: number;
     }
   | {
       type: 'save.rolled';
