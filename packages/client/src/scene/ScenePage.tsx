@@ -193,7 +193,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [selected, setSelected] = useState<string | null>(null);
   /* The initiative strip: the token pointed at there (ringed on the map too), and a token to bring to the middle of the map. */
   const [initHover, setInitHover] = useState<string | null>(null);
-  const [centerOn, setCenterOn] = useState<{ id: string; n: number } | null>(null);
+  const [centerOn, setCenterOn] = useState<{ id: string; n: number; radiusFt?: number } | null>(null);
   const initStrip = useRef<HTMLDivElement>(null);
   const [inspect, setInspect] = useState<string | null>(null);
   /* The creature the GM is putting an effect on (Add effect…). */
@@ -2140,6 +2140,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       onClick={() => {
                         void onToken(id);
                         setCenterOn((o) => ({ id, n: (o?.n ?? 0) + 1 }));
+                      }}
+                      onDoubleClick={() => {
+                        /* Double: (selected by its clicks) and closed in on, about 40 ft round it. */
+                        setCenterOn((o) => ({ id, n: (o?.n ?? 0) + 1, radiusFt: 40 }));
                       }}
                     >
                       <span className="face" style={{ borderColor: SIDE_COLORS[c.side], background: c.hp <= 0 ? '#555' : SIDE_COLORS[c.side] }}>

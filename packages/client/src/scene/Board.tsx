@@ -114,8 +114,8 @@ export interface BoardProps {
   inspectId: string | null;
   /** A token pointed at elsewhere (the initiative strip): ringed on the map. */
   highlightId?: string | null;
-  /** Bring a token to the middle of the view: each new `n` moves it once. */
-  centerOn?: { id: string; n: number } | null;
+  /** Bring a token to the middle of the view: each new `n` moves it once; with `radiusFt`, zoomed to show that far round it. */
+  centerOn?: { id: string; n: number; radiusFt?: number } | null;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -2551,7 +2551,10 @@ export function Board(props: BoardProps) {
     const v = viewport.current;
     const cr = props.centerOn ? board.creatures[props.centerOn.id] : undefined;
     if (!v || !cr) return;
-    const s0 = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam, live.current.zoom, { x: 0, y: 0 }));
+    const want = props.centerOn!.radiusFt;
+    const z = want ? Math.min(4, Math.max(0.25, Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
+    const s0 = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam, z, { x: 0, y: 0 }));
+    if (z !== live.current.zoom) setZoom(z);
     setOffset({ x: v.clientWidth / 2 - s0.x, y: v.clientHeight / 2 - s0.y });
   }, [centerN]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
