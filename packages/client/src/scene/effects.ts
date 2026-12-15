@@ -100,6 +100,22 @@ export const JET_REACH_MS = 320;
 export const CONE_MS = 2200;
 export const CONE_REACH_MS = 300;
 
+/**
+ * Fire in a cone (Burning Hands, fire breath): beams of flame sweep slowly
+ * across it from side to side. The first goes from one edge to the other in
+ * FIRE_SWEEP_MS; something in the cone burns as that beam crosses it.
+ */
+export const FIRE_SWEEP_MS = 1500;
+/** The cone's half angle: as wide as it is long. */
+export const CONE_HALF_DEG = (Math.atan(0.5) * 180) / Math.PI;
+/** When the first beam crosses a point `deg` off the cone's axis (eased in and out, as the beam turns). */
+export const fireSweepAt = (deg: number) => {
+  const t = Math.min(1, Math.max(0, (deg + CONE_HALF_DEG) / (2 * CONE_HALF_DEG)));
+  /* The inverse of an ease-in-out (smoothstep) turn: when the beam's angle reaches t of the way. */
+  const u = 0.5 - Math.sin(Math.asin(1 - 2 * t) / 3);
+  return Math.round(u * FIRE_SWEEP_MS);
+};
+
 /** The first damage type a spell or monster action deals, if any. */
 const damageTypeOf = (sp: NonNullable<ReturnType<typeof spell>>): string | null => JSON.stringify(sp.steps).match(/"type":"(\w+)"/)?.[1] ?? null;
 
@@ -292,10 +308,13 @@ export function effectsFor(events: StoredEvent[], board: Board): Fx[] {
       delay: 0,
       duration: CONE_MS,
     });
+    const axis = Math.atan2(dy, dx);
     for (const id of struck) {
       const c = board.creatures[id]!;
       const d = Math.hypot(c.pos.x - caster.pos.x, c.pos.y - caster.pos.y);
-      lands.set(id, Math.max(lands.get(id) ?? 0, Math.round(CONE_REACH_MS * Math.min(1, d / far)) + 80));
+      const off = ((((Math.atan2(c.pos.y - caster.pos.y, c.pos.x - caster.pos.x) - axis) * 180) / Math.PI + 540) % 360) - 180;
+      const land = type === 'fire' ? fireSweepAt(off) : Math.round(CONE_REACH_MS * Math.min(1, d / far));
+      lands.set(id, Math.max(lands.get(id) ?? 0, land + 80));
     }
   };
 

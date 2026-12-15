@@ -2669,6 +2669,62 @@ table.pointbuy td.bonus-choice button {
     transform: scale(1.04);
   }
 }
+/* Burning Hands: beams of flame turning slowly across the cone (about its point), flickering, then dying away. */
+.fire-beam {
+  transform-origin: 0 0;
+  transform: rotate(var(--a0));
+  animation: fire-sweep ease-in-out both;
+}
+@keyframes fire-sweep {
+  0% {
+    transform: rotate(var(--a0));
+  }
+  100% {
+    transform: rotate(var(--a1));
+  }
+}
+.fire-beam-body {
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: fire-beam ease-out both;
+}
+.fire-beam-core {
+  fill: #ffe98a;
+  opacity: 0;
+  filter: blur(1.5px);
+  animation: fire-beam ease-out both;
+}
+@keyframes fire-beam {
+  0% {
+    opacity: 0;
+    transform: scale(0.15, 0.6);
+  }
+  12% {
+    opacity: 0.95;
+    transform: scale(1, 1);
+  }
+  25% {
+    opacity: 0.8;
+    transform: scale(0.96, 1.15);
+  }
+  40% {
+    opacity: 0.95;
+    transform: scale(1.02, 0.9);
+  }
+  55% {
+    opacity: 0.8;
+    transform: scale(0.95, 1.12);
+  }
+  70% {
+    opacity: 0.9;
+    transform: scale(1.01, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04, 1.25);
+  }
+}
+
 .cone-residue {
   fill: var(--cone-residue);
   opacity: 0;
@@ -3932,6 +3988,7 @@ table.pointbuy td.bonus-choice button {
   .jet-fume,
   .cone-bit,
   .cone-streak,
+  .fire-beam,
   .whirl-orbit,
   .whirl-spray,
   .brand-rays,

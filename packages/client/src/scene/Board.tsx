@@ -36,6 +36,9 @@ import { DoorGlyph } from './DoorIcon';
 import {
   CLASH_HIT_MS,
   CONE_REACH_MS,
+  CONE_HALF_DEG,
+  FIRE_SWEEP_MS,
+  fireSweepAt,
   FLOAT_MS,
   JET_REACH_MS,
   HAIL_FALL_MS,
@@ -1323,6 +1326,17 @@ function Jet({ fx }: { fx: Extract<Fx, { kind: 'jet' }> }) {
  * Behind it, frost (a scorch, a haze) lies over the cone and fades; each
  * creature caught in it bursts with ice (flame, gas).
  */
+/**
+ * Burning Hands' beams, as fractions of the cone's half angle: the first
+ * sweeps edge to edge (what burns is timed by it), a second back the other
+ * way, a third slower through the middle.
+ */
+const FIRE_BEAMS = [
+  { from: -1, to: 1, width: 0.11, lag: 0, ms: FIRE_SWEEP_MS + 200 },
+  { from: 0.9, to: -0.9, width: 0.09, lag: 120, ms: FIRE_SWEEP_MS + 80 },
+  { from: -0.4, to: 0.6, width: 0.14, lag: 60, ms: FIRE_SWEEP_MS + 160 },
+];
+
 function ConeBlast({ fx }: { fx: Extract<Fx, { kind: 'cone' }> }) {
   const [x0, y0, x1, y1] = [cpx(fx.from.x), cpx(fx.from.y), cpx(fx.to.x), cpx(fx.to.y)];
   const L = Math.max(PX, Math.hypot(x1 - x0, y1 - y0));
@@ -1351,7 +1365,8 @@ function ConeBlast({ fx }: { fx: Extract<Fx, { kind: 'cone' }> }) {
         ey: p.off,
         size: (fx.element === 'poison' ? 1.2 + rand() * 1.4 : 0.25 + rand() * 0.45) * PX,
         spin: Math.round((rand() - 0.5) * 540),
-        lag: Math.round(rand() * 160),
+        /* Fire throws sparks the whole time its beams sweep. */
+        lag: Math.round(rand() * (fx.element === 'fire' ? FIRE_SWEEP_MS * 1.3 : 160)),
         ms: Math.round((fx.element === 'poison' ? 900 : 380) + rand() * 400),
       };
     });
@@ -1379,6 +1394,14 @@ function ConeBlast({ fx }: { fx: Extract<Fx, { kind: 'cone' }> }) {
           <stop offset="0.45" className="cone-stop-mid" />
           <stop offset="1" className="cone-stop-edge" />
         </linearGradient>
+        {/* A flame's colours from the hand out: white-hot, yellow, orange, a red fringe fading away. */}
+        <linearGradient id={`${grad}-flame`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff4b8" stopOpacity="0.95" />
+          <stop offset="0.12" stopColor="#ffb02a" stopOpacity="0.95" />
+          <stop offset="0.4" stopColor="#ff6410" stopOpacity="0.9" />
+          <stop offset="0.75" stopColor="#d02c08" stopOpacity="0.65" />
+          <stop offset="1" stopColor="#8a1a05" stopOpacity="0" />
+        </linearGradient>
         <filter id={wobble} x="-20%" y="-20%" width="140%" height="140%">
           <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={2} seed={fx.seed % 1000} />
           <feDisplacementMap in="SourceGraphic" scale={PX * 1.6} xChannelSelector="R" yChannelSelector="G" />
@@ -1391,13 +1414,35 @@ function ConeBlast({ fx }: { fx: Extract<Fx, { kind: 'cone' }> }) {
           parts.crystals.map((c, i) => (
             <path key={i} d={star(c.r)} transform={`translate(${c.x} ${c.y}) rotate(${c.rot})`} className="cone-crystal" style={at(c.lag + 80)} />
           ))}
-        {/* The blast. */}
-        {!swept && (
+        {/* The blast: for fire, beams of flame sweeping slowly across the cone; for the rest, a flash filling it. */}
+        {!swept && fx.element === 'fire' && (
+          <g filter={`url(#${wobble})`}>
+            {FIRE_BEAMS.map((b, i) => {
+              const w = L * b.width;
+              /* A tongue of flame: widening out, then licking round to a tip at the cone's far edge. */
+              const beam = `M0 0 Q${L * 0.5} ${-w * 0.9} ${L * 0.8} ${-w} Q${L * 1.02} ${-w * 0.55} ${L * 1.06} 0 Q${L * 1.02} ${w * 0.55} ${L * 0.8} ${w} Q${L * 0.5} ${w * 0.9} 0 0 Z`;
+              return (
+                <g
+                  key={i}
+                  className="fire-beam"
+                  style={{ '--a0': `${b.from * CONE_HALF_DEG}deg`, '--a1': `${b.to * CONE_HALF_DEG}deg`, ...at(b.lag, b.ms) } as React.CSSProperties}
+                >
+                  <path d={beam} fill={`url(#${grad}-flame)`} className="fire-beam-body" style={at(b.lag, b.ms)} />
+                  {/* Scaled in a group of its own: the flicker's CSS transform would replace a transform on the path. */}
+                  <g transform="scale(0.6 0.28)">
+                    <path d={beam} className="fire-beam-core" style={at(b.lag, b.ms)} />
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+        )}
+        {!swept && fx.element !== 'fire' && (
           <g filter={`url(#${wobble})`}>
             <path d={wedge} fill={`url(#${grad})`} className="cone-sweep" style={at(0)} />
           </g>
         )}
-        {fx.element !== 'poison' &&
+        {fx.element === 'cold' &&
           parts.streaks.map((s, i) => (
             <line key={i} x1={0} y1={0} x2={s.x2} y2={s.y2} pathLength={1} strokeWidth={s.w} className="cone-streak" style={at(s.lag)} />
           ))}
@@ -1424,7 +1469,8 @@ function ConeBlast({ fx }: { fx: Extract<Fx, { kind: 'cone' }> }) {
       </g>
       {fx.hits.map((p, i) => {
         const d = Math.hypot(cpx(p.x) - x0, cpx(p.y) - y0);
-        const lag = Math.round(CONE_REACH_MS * Math.min(1, d / L));
+        const off = (((Math.atan2(cpx(p.y) - y0, cpx(p.x) - x0) * 180) / Math.PI - deg + 540) % 360) - 180;
+        const lag = fx.element === 'fire' ? fireSweepAt(off) : Math.round(CONE_REACH_MS * Math.min(1, d / L));
         return (
           <g key={i} transform={`translate(${cpx(p.x)} ${cpx(p.y)})`}>
             <circle r={2.4 * PX} className="cone-hit" style={at(lag)} />
