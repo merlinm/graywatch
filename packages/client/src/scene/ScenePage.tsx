@@ -80,6 +80,7 @@ import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
+import type { RaisedLimit } from './raised';
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { artFor, libraryEntry, type LibraryEntry } from '../library';
 import { artUrl, pickImage, upload } from '../art';
@@ -216,6 +217,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [placeHidden, setPlaceHidden] = useState(false);
   /* How this viewer shows the map: picture, terrain or both. */
   const [mapView, setMapView] = useState<MapViewPrefs>(() => loadMapView());
+  const [raisedLimit, setRaisedLimit] = useState<RaisedLimit>(null);
   const on3dRef = useRef(mapView.on3d);
   on3dRef.current = mapView.on3d;
   const changeMapView = (p: MapViewPrefs) => {
@@ -1965,6 +1967,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             }}
             follower={follower}
             view3d={mapView.on3d ? { tilt: mapView.tilt, yaw: mapView.yaw, raised: mapView.raised, chips: mapView.figures === 'chips' } : null}
+            onRaisedLimit={setRaisedLimit}
             onTurn={(yaw) => changeMapView({ ...mapView, yaw: normYaw(yaw) })}
             turn2d={normYaw(Math.round(mapView.yaw / 90) * 90)}
             sceneLight={light}
@@ -1976,6 +1979,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               map={board.map}
               heights={scene.heights ?? null}
               prefs={mapView}
+              raisedLimit={raisedLimit}
               hasPicture={!!scene.background}
               gm={gm}
               onPrefs={changeMapView}

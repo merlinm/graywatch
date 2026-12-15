@@ -53,7 +53,7 @@ import {
   type Fx,
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
-import { buildRaised, groundZ, rampZ, runsPath, type Face, type Raised } from './raised';
+import { buildRaised, FACE_BUDGET, groundZ, rampZ, runsPath, WALL_CODES, type Face, type Raised, type RaisedLimit } from './raised';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -221,6 +221,8 @@ export interface BoardProps {
    * (degrees, clockwise), and whether walls and levels stand up; none: the flat map.
    */
   view3d?: { tilt: number; yaw: number; raised: boolean; chips?: boolean } | null;
+  /** Told when the map has too many sides for all of it to stand up in 3D. */
+  onRaisedLimit?(limit: RaisedLimit): void;
   /** The viewer turns the board: to this many degrees from north, clockwise (in the flat view, in quarter turns). */
   onTurn?(yaw: number): void;
   /** The flat map turned (no 3D view): a quarter turn, in degrees from north, clockwise. */
@@ -2395,19 +2397,26 @@ export function Board(props: BoardProps) {
    * flat under the fog. They rise and settle with the figures.
    */
   const fogCells = fog && !fog.tint ? fog.cells : null;
-  const raised: Raised | null = useMemo(
-    () =>
-      tilted && props.view3d?.raised !== false
-        ? buildRaised(
-            map,
-            props.heights,
-            PX,
-            (i) => !!fogCells && fogCells[i] === 0,
-            (i) => (fog ? (fog.cells[i] ?? 2) : 2),
-          )
-        : null,
-    [tilted, props.view3d?.raised, map, props.heights, fogCells, fog],
-  );
+  const { raised, raisedLimit } = useMemo((): { raised: Raised | null; raisedLimit: RaisedLimit } => {
+    if (!tilted || props.view3d?.raised === false) return { raised: null, raisedLimit: null };
+    const build = (codes?: Set<string>) =>
+      buildRaised(
+        map,
+        props.heights,
+        PX,
+        (i) => !!fogCells && fogCells[i] === 0,
+        (i) => (fog ? (fog.cells[i] ?? 2) : 2),
+        codes,
+      );
+    /* Too many sides: obstacles stay flat; still too many, nothing stands up. */
+    const all = build();
+    if (!all || all.faces.length <= FACE_BUDGET) return { raised: all, raisedLimit: null };
+    const walls = build(WALL_CODES);
+    if (!walls || walls.faces.length <= FACE_BUDGET) return { raised: walls, raisedLimit: 'obstacles' };
+    return { raised: null, raisedLimit: 'all' };
+  }, [tilted, props.view3d?.raised, map, props.heights, fogCells, fog]);
+  const onRaisedLimit = props.onRaisedLimit;
+  useEffect(() => onRaisedLimit?.(raisedLimit), [raisedLimit, onRaisedLimit]);
   /** How far up the raised pieces have come (they rise with the figures). */
   const lift = raised ? cam.rise : 0;
   /** The ground's height (px, as drawn) under a cell. */
@@ -2701,6 +2710,13 @@ export function Board(props: BoardProps) {
       />
     );
   };
+
+  /*
+   * All the sides, built once for the map, its fog and its light: a map with
+   * many walls or obstacles has thousands, and the board renders again at
+   * every frame of a turn or a pan, where they don't change.
+   */
+  const sides = useMemo(() => raised?.faces.map(side), [raised, fog, lighting]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
   /* Fit the map to the viewport once; again on "fit". */
   const fit = () => {
@@ -4145,7 +4161,7 @@ export function Board(props: BoardProps) {
                 </div>
               );
             })}
-            {raised.faces.map(side)}
+            {sides}
           </div>
         )}
         {tilted && (

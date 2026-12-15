@@ -11654,3 +11654,9 @@ a.chip {
     animation-name: fx-fade;
   }
 }
+.mapview-limit {
+  max-width: 22em;
+  margin: 0;
+  font-size: 0.85em;
+  opacity: 0.8;
+}

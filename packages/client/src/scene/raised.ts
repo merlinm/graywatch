@@ -16,6 +16,14 @@ export const LEVEL_FT = 5;
 export const WALL_FT = 3;
 /** What stands up as a wall: walls, shut doors, obstacles. */
 export const RAISED_CODES = new Set(['#', '+', 'o']);
+/** What stands up when a map has too many sides to raise everything: walls and doors, not obstacles. */
+export const WALL_CODES = new Set(['#', '+']);
+/**
+ * The most sides the 3D view raises. Each is an element the browser sorts
+ * in depth on every frame, on the CPU whatever the graphics card, so a map
+ * strewn with thousands of obstacle squares would crawl.
+ */
+export const FACE_BUDGET = 1500;
 
 /** Ground at one height, or the tops of walls at one height: rows of cells (x, y, length), and their bounds. */
 export interface Top {
@@ -53,6 +61,9 @@ export interface Face {
   /** What the viewer makes of the raised cell (as the fog's cells: 1 remembered, and so on); 2 with no fog. */
   tone: number;
 }
+/** What the 3D view left flat for want of budget: obstacles, everything, or nothing. */
+export type RaisedLimit = 'obstacles' | 'all' | null;
+
 export interface Raised {
   /** The ground's height at each cell (at its middle, on a ramp). */
   ground: Float32Array;
@@ -81,6 +92,7 @@ export function buildRaised(
   px: number,
   hidden: (i: number) => boolean,
   tone: (i: number) => number,
+  codes: Set<string> = RAISED_CODES,
 ): Raised | null {
   const { width: W, height: H, terrain } = map;
   const n = W * H;
@@ -160,7 +172,7 @@ export function buildRaised(
     const x = i % W;
     const y = (i - x) / W;
     ground[i] = k >= 0 ? rampZ(ramps[k]!, x + 0.5, y + 0.5) : levelZ(rank[i]!);
-    top[i] = ground[i]! + (RAISED_CODES.has(terrain[i]!) ? WALL_FT * px : 0);
+    top[i] = ground[i]! + (codes.has(terrain[i]!) ? WALL_FT * px : 0);
     maxZ = Math.max(maxZ, top[i]!);
   }
   if (maxZ === 0) return null;

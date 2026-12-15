@@ -11,6 +11,7 @@ import { laddersOf, TERRAIN, type GridMap, type LightLevel } from '@graywatch/en
 import { useMemo } from 'react';
 import { TERRAIN_COLORS } from './Board';
 import { DoorIcon } from './DoorIcon';
+import type { RaisedLimit } from './raised';
 
 export type MapMode = 'picture' | 'terrain' | 'overlay';
 
@@ -92,6 +93,7 @@ export function MapView({
   map,
   heights,
   prefs,
+  raisedLimit,
   hasPicture,
   gm,
   onPrefs,
@@ -101,6 +103,8 @@ export function MapView({
   /** The scene's heights; null: flat. */
   heights: string | null;
   prefs: MapViewPrefs;
+  /** What the 3D view left flat: the map has too many sides to raise it all. */
+  raisedLimit?: RaisedLimit;
   hasPicture: boolean;
   gm: boolean;
   onPrefs(p: MapViewPrefs): void;
@@ -171,7 +175,7 @@ export function MapView({
           Show doors
         </label>
       )}
-      <View3d prefs={prefs} onPrefs={onPrefs} />
+      <View3d prefs={prefs} onPrefs={onPrefs} raisedLimit={raisedLimit} />
       {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}
       {fog && <FogPanel {...fog} />}
       {mode !== 'picture' && (
@@ -218,7 +222,7 @@ export function MapView({
 }
 
 /** The 3D view's switch, and how far the board tilts while it is on. */
-function View3d({ prefs, onPrefs }: { prefs: MapViewPrefs; onPrefs(p: MapViewPrefs): void }) {
+function View3d({ prefs, onPrefs, raisedLimit }: { prefs: MapViewPrefs; onPrefs(p: MapViewPrefs): void; raisedLimit?: RaisedLimit }) {
   return (
     <div className="mapview-3d">
       <label className="switch">
@@ -246,6 +250,13 @@ function View3d({ prefs, onPrefs }: { prefs: MapViewPrefs; onPrefs(p: MapViewPre
           <input type="checkbox" checked={prefs.raised} onChange={(e) => onPrefs({ ...prefs, raised: e.currentTarget.checked })} />
           Walls and levels stand up
         </label>
+      )}
+      {prefs.on3d && prefs.raised && raisedLimit && (
+        <p className="hint mapview-limit">
+          {raisedLimit === 'obstacles'
+            ? 'This map has too many obstacles to stand them all up smoothly, so they lie flat; walls and levels still stand.'
+            : 'This map has too many walls and obstacles to stand them up smoothly, so they lie flat.'}
+        </p>
       )}
       {prefs.on3d && (
         <div className="mapview-figures" role="radiogroup" aria-label="Figures">
