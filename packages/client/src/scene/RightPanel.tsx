@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StoredEvent } from '../api';
-import { describe, type LogContext } from '../log';
+import { logLine, type LogContext } from '@graywatch/engine';
 import { SharedFeature, SharedSpell } from '../spellText';
 
 export function RightPanel({
@@ -69,7 +69,7 @@ function Entry({
   submit(i: object): Promise<boolean>;
   openLore?(loreId: number): void;
 }) {
-  const text = describe(e, ctx);
+  const text = logLine(e, ctx);
   if (!text) return null;
   if (e.type === 'lore.shared')
     return (

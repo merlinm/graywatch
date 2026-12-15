@@ -68,7 +68,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
 };
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
-import type { LogContext } from '../log';
+import type { LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
 import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, type StrikePlan, type Tool } from './Board';

@@ -90,6 +90,7 @@ const gateway = createGateway({
   google,
   tls,
   staticDir: env.GRAYWATCH_STATIC_DIR ?? null,
+  publicUrl: env.GRAYWATCH_PUBLIC_URL ?? null,
   secureCookies: env.GRAYWATCH_SECURE === '1' || !!tls,
 });
 if (tls) {

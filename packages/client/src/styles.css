@@ -11683,17 +11683,41 @@ a.chip {
   }
 }
 
-/* The campaign's Discord channel (GM), and the log's switch to show chat that went there. */
-.camp-discord .discord-choices {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
+/* The campaign's Discord switch (GM): the open pill's lamp, a cog for its settings; and the log's switch to show chat that went there. */
+.discord-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
-.camp-discord .row-actions input {
+.campaign .open-toggle.head-open.on.failing::before {
+  background: #e0a030;
+  box-shadow: 0 0 6px #e0a030;
+}
+.discord-cog {
+  padding: 2px 6px;
+  font-size: 1em;
+  color: var(--on-leather);
+  background: none;
+  border: none;
+}
+.discord-modal .discord-url input {
   flex: 1;
   min-width: 0;
+}
+.discord-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  margin: 10px 0;
+}
+.discord-kinds .discord-on {
+  grid-column: 1 / -1;
+  font-weight: 600;
 }
 .log-chat-toggle {
   font-size: 12px;
   margin: 0 0 4px;
+}
+.discord-modal .muted {
+  color: var(--ink-soft);
 }

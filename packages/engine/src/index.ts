@@ -18,3 +18,4 @@ export * from './tools';
 export * from './tokenArt';
 export * from './mapfile';
 export * as mapEdit from './mapedit';
+export * from './logText';

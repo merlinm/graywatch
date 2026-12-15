@@ -32,6 +32,8 @@ import {
   type CharacterIntent,
   type MapFile,
   type SceneIntent,
+  LOG_KIND_IDS,
+  type LogKind,
 } from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -94,7 +96,7 @@ import {
   storedMaps,
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
-import { createDiscordRelay, WEBHOOK_URL, webhookId, type DiscordPost } from './discord';
+import { avatarSig, createDiscordRelay, WEBHOOK_URL, webhookId, type DiscordPost } from './discord';
 import { campaignPackages, deleteLore, hideLore, listLore, LoreError, lorePicture, putLore, readLore, revealLore } from './lore';
 import {
   campaignView,
@@ -124,6 +126,8 @@ export interface GatewayOptions {
   tls?: { cert: Buffer; key: Buffer } | null;
   /** How posts reach Discord (tests stand in for it); missing: over HTTPS. */
   discordPost?: DiscordPost;
+  /** Where the site is reached from outside (https://…), for links Discord fetches (token pictures). */
+  publicUrl?: string | null;
 }
 
 export interface Gateway {
@@ -357,7 +361,7 @@ const TYPES: Record<string, string> = {
 
 export function createGateway(opts: GatewayOptions): Gateway {
   const { pool } = opts;
-  const discord = createDiscordRelay(pool, opts.discordPost);
+  const discord = createDiscordRelay(pool, opts.discordPost, opts.publicUrl?.replace(/\/+$/, '') ?? null);
   /* Time spent waiting on the database, for the request that asked. */
   const query = pool.query.bind(pool) as (...a: unknown[]) => unknown;
   pool.query = ((...a: unknown[]) => {
@@ -504,6 +508,17 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (token) await endSession(pool, hashToken(token));
       if (token) signedIn.delete(token);
       return send(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; ${cookieFlags}; Max-Age=0` });
+    }
+
+    /* A token picture for the campaign's Discord channel, which fetches it without signing in: the link is signed (avatarSig). */
+    if (method === 'GET' && path[0] === 'discord-avatar' && path.length === 5) {
+      const campaignId = posInt(path[1], 'campaign');
+      const [art, characterId, sig] = [path[2]!, path[3]!, path[4]!];
+      const cfg = /^[cp]\d+$/.test(art) && /^\d+$/.test(characterId) ? await discord.config(campaignId) : null;
+      if (!cfg || sig !== avatarSig(cfg.webhookUrl, campaignId, art, characterId)) throw new HttpError(404, 'not_found', 'no such picture');
+      const n = Number(art.slice(1));
+      const img = art.startsWith('c') ? await campaignAsset(pool, campaignId, n) : await characterAsset(pool, Number(characterId), n);
+      return sendImage(res, img && (await thumbOf(img)));
     }
 
     const accountId = await requireAccount(req);
@@ -822,8 +837,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (path[2] === 'discord') {
         if (method === 'GET' && path.length === 3) {
           const r = (
-            await pool.query<{ role: string | null; webhook_url: string | null; chat: boolean | null; rolls: boolean | null; turns: boolean | null }>(
-              `SELECT gw.member_role($1, $2) AS role, d.webhook_url, d.chat, d.rolls, d.turns
+            await pool.query<{ role: string | null; webhook_url: string | null; active: boolean | null; sends: LogKind[] | null }>(
+              `SELECT gw.member_role($1, $2) AS role, d.webhook_url, d.active, d.sends
                FROM (SELECT 1) x
                LEFT JOIN gw.campaign_discord d ON d.campaign_id = $1`,
               [campaignId, accountId],
@@ -833,9 +848,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
           if (r.role !== 'gm') throw new HttpError(403, 'forbidden', "only the GM sees the campaign's Discord channel");
           return send(res, 200, {
             webhookId: r.webhook_url ? webhookId(r.webhook_url) : null,
-            chat: r.chat ?? true,
-            rolls: r.rolls ?? false,
-            turns: r.turns ?? false,
+            active: r.active ?? true,
+            sends: r.sends ?? ['chat'],
             error: discord.lastError(campaignId),
           });
         }
@@ -848,15 +862,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
               'invalid',
               "that is not a Discord webhook address (https://discord.com/api/webhooks/…): copy it from the channel's Integrations",
             );
-          for (const k of ['chat', 'rolls', 'turns']) if (typeof b[k] !== 'boolean') throw new HttpError(400, 'invalid', `${k} is true or false`);
+          if (typeof b.active !== 'boolean') throw new HttpError(400, 'invalid', 'active is true or false');
+          if (!Array.isArray(b.sends) || !b.sends.every((k: unknown) => LOG_KIND_IDS.includes(k as LogKind)))
+            throw new HttpError(400, 'invalid', `sends lists some of ${LOG_KIND_IDS.join(', ')}`);
           const ok = (
-            await pool.query<{ ok: boolean }>('SELECT gw.campaign_discord_set($1, $2, $3, $4, $5, $6) AS ok', [
+            await pool.query<{ ok: boolean }>('SELECT gw.campaign_discord_set($1, $2, $3, $4, $5) AS ok', [
               campaignId,
               accountId,
               url,
-              b.chat,
-              b.rolls,
-              b.turns,
+              b.active,
+              [...new Set(b.sends as LogKind[])],
             ])
           ).rows[0]!.ok;
           if (!ok) throw new HttpError(403, 'forbidden', "only the GM sets the campaign's Discord channel");

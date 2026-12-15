@@ -1,7 +1,18 @@
-/* Events as lines of the table's log. */
+/*
+ * Events as lines of the table's log: the game's own log and the
+ * campaign's Discord channel read the same. Each event also falls in a kind,
+ * which the GM picks for Discord.
+ */
 
-import { spell, spellEntry } from '@graywatch/engine';
-import type { StoredEvent } from './api';
+import { spell, spellEntry } from './spells';
+
+/** An event as stored: its type, the stream it is on, and what it says. */
+export interface LogEvent {
+  type: string;
+  streamId: string;
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  payload: Record<string, any>;
+}
 
 export type Names = (id: string) => string;
 
@@ -29,7 +40,7 @@ const spellName = (id: string) => spell(id)?.name ?? id;
 const titled = (id: string) => id.replace(/(^|-)(\w)/g, (_, dash: string, c: string) => `${dash ? ' ' : ''}${c.toUpperCase()}`);
 
 /** One line, or null for bookkeeping events that people need not read. */
-export function describe(e: StoredEvent, ctx: LogContext): string | null {
+export function logLine(e: LogEvent, ctx: LogContext): string | null {
   const { name, who } = ctx;
   const p = e.payload;
   switch (e.type) {
@@ -250,3 +261,53 @@ export function describe(e: StoredEvent, ctx: LogContext): string | null {
       return null;
   }
 }
+
+/** What a line of the log is about, for choosing what goes to Discord. */
+export const LOG_KINDS = [
+  { kind: 'chat', label: 'Chat', title: 'What people say at the table' },
+  { kind: 'rolls', label: 'Dice rolled by hand', title: 'The dice roller and /r rolls (secret rolls once revealed)' },
+  { kind: 'attacks', label: 'Attack rolls', title: 'Every attack the rules roll, hit or miss' },
+  { kind: 'saves', label: 'Saving throws', title: 'Saves against spells and effects, and death saves' },
+  { kind: 'damage', label: 'Damage and healing', title: 'Damage taken, healing and temporary HP' },
+  { kind: 'spells', label: 'Spells and effects', title: 'Spells cast, effects gained and lost, concentration' },
+  { kind: 'conditions', label: 'Conditions', title: 'Prone, grappled, frightened and the rest, on and off' },
+  { kind: 'turns', label: 'Turns', title: '"Round 2: Ash\'s turn"' },
+  { kind: 'combat', label: 'Combat', title: 'Combat starting and ending, creatures joining, falling and dying' },
+  { kind: 'other', label: 'Everything else', title: "Actions, features, the GM's changes, lights, doors, fog, rests" },
+] as const;
+export type LogKind = (typeof LOG_KINDS)[number]['kind'];
+export const LOG_KIND_IDS: readonly LogKind[] = LOG_KINDS.map((k) => k.kind);
+
+const KIND_OF: Record<string, LogKind> = {
+  'chat.said': 'chat',
+  'dice.rolled': 'rolls',
+  'roll.revealed': 'rolls',
+  'attack.rolled': 'attacks',
+  'save.rolled': 'saves',
+  'save.prompted': 'saves',
+  'death.save': 'saves',
+  'damage.dealt': 'damage',
+  'hp.healed': 'damage',
+  'tempHp.gained': 'damage',
+  'spell.cast': 'spells',
+  'spell.repeated': 'spells',
+  'effect.gained': 'spells',
+  'effect.lost': 'spells',
+  'concentration.ended': 'spells',
+  'zone.added': 'spells',
+  'zone.removed': 'spells',
+  'zone.moved': 'spells',
+  'condition.added': 'conditions',
+  'condition.removed': 'conditions',
+  'turn.started': 'turns',
+  'combat.started': 'combat',
+  'combat.joined': 'combat',
+  'combat.left': 'combat',
+  'combat.ended': 'combat',
+  'combat.reordered': 'combat',
+  'creature.downed': 'combat',
+  'death.outcome': 'combat',
+};
+
+/** The kind of line an event makes. */
+export const logKind = (type: string): LogKind => KIND_OF[type] ?? 'other';

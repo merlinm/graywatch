@@ -14,7 +14,7 @@ import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { classText, nameOf } from '../home/Home';
-import { DiscordCard } from './DiscordCard';
+import { DiscordSwitch } from './DiscordSwitch';
 import { MapIntake } from './MapIntake';
 import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
 
@@ -660,6 +660,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
         <span className="tag">{gm ? 'You are the GM' : 'Player'}</span>
         {/* The token library is in the Library menu. */}
         {gm && <OpenSwitch view={view} reload={load} onError={setError} />}
+        {gm && <DiscordSwitch campaignId={campaignId} />}
         {gm && (
           <button className="link danger-link head-delete" disabled={busy} onClick={() => void removeCampaign()}>
             Delete campaign…
@@ -724,8 +725,6 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               </div>
             )}
           </section>
-
-          {gm && <DiscordCard campaignId={campaignId} />}
 
           <section className="card camp-chars">
             <h3>Characters</h3>

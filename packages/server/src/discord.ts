@@ -1,27 +1,31 @@
 /*
  * A campaign's Discord channel (gw.campaign_discord). The GM gives a
- * channel's webhook address; after each move the server posts there what
- * the GM picked: the table's chat, dice rolls, whose turn it is. Nothing
- * waits on Discord: posts go out after the move is answered, one channel at
- * a time and in order, waiting when Discord asks the server to slow down.
- * Secret rolls and hidden creatures never go.
+ * channel's webhook address and picks the kinds of log line that go there
+ * (LOG_KINDS: chat, rolls by hand, attacks, saves, ...); after each move the
+ * server posts those lines, worded as the game's own log words them and seen
+ * as a player sees them: secret rolls and hidden creatures never go. Chat and
+ * rolls by hand go under the speaker's character, its token as the picture.
+ * Nothing waits on Discord: posts go out after the move is answered, in
+ * order, waiting when Discord asks the server to slow down.
  */
 
-import { creatureOf, type SceneState, type World } from '@graywatch/engine';
+import { createHmac } from 'node:crypto';
+import { creatureOf, logKind, logLine, type LogContext, type LogKind, type World } from '@graywatch/engine';
 import type pg from 'pg';
 import type { StoredEvent } from './store';
-import { sceneView } from './views';
+import { hiddenIds, sceneView, visibleEvents } from './views';
 
 export interface DiscordConfig {
   webhookUrl: string;
-  chat: boolean;
-  rolls: boolean;
-  turns: boolean;
+  /** Paused (false): nothing goes, and the address is kept. */
+  active: boolean;
+  sends: LogKind[];
 }
 
-/** What one post to a webhook carries: a name to post under and the text. Mentions never ping. */
+/** What one post to a webhook carries: a name and picture to post under, and the text. Mentions never ping. */
 export interface DiscordMessage {
   username: string;
+  avatar_url?: string;
   content: string;
 }
 
@@ -32,6 +36,14 @@ export const WEBHOOK_URL = /^https:\/\/((ptb|canary)\.)?discord(app)?\.com\/api\
 
 /** The webhook's own number, which says which webhook it is without the part that lets one post. */
 export const webhookId = (url: string) => /\/webhooks\/(\d+)\//.exec(url)?.[1] ?? '';
+
+/**
+ * A token picture for Discord to fetch, which it does without signing in: the
+ * link is signed with the channel's own (secret) address, so it cannot be
+ * guessed and stops working when the channel changes.
+ */
+export const avatarSig = (webhookUrl: string, campaignId: number, art: string, characterId: string) =>
+  createHmac('sha256', webhookUrl).update(`${campaignId}/${art}/${characterId}`).digest('base64url').slice(0, 24);
 
 const fetchPost: DiscordPost = async (url, m) => {
   const res = await fetch(`${url}?wait=false`, {
@@ -51,6 +63,8 @@ const asName = (s: string) =>
     .replace(/discord/gi, '')
     .trim()
     .slice(0, 80) || 'Graywatch';
+/** The game's lines are plain text: Discord would read * _ ~ ` | > as markup. */
+const plain = (s: string) => s.replace(/([*_~`|>\\])/g, '\\$1');
 const MAX = 2000;
 
 export interface DiscordRelay {
@@ -68,9 +82,9 @@ export interface DiscordRelay {
   idle(): Promise<void>;
 }
 
-export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost): DiscordRelay {
+/** publicUrl: where Discord can fetch token pictures (none: posts go without them). */
+export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost, publicUrl: string | null = null): DiscordRelay {
   const configs = new Map<number, Promise<DiscordConfig | null>>();
-  const names = new Map<string, { name: string; at: number }>();
   const errors = new Map<number, string>();
   let queue: Promise<void> = Promise.resolve();
 
@@ -78,30 +92,18 @@ export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost)
     let c = configs.get(campaignId);
     if (!c) {
       c = pool
-        .query<{ webhook_url: string; chat: boolean; rolls: boolean; turns: boolean }>(
-          'SELECT d.webhook_url, d.chat, d.rolls, d.turns FROM gw.campaign_discord d WHERE d.campaign_id = $1',
+        .query<{ webhook_url: string; active: boolean; sends: LogKind[] }>(
+          'SELECT d.webhook_url, d.active, d.sends FROM gw.campaign_discord d WHERE d.campaign_id = $1',
           [campaignId],
         )
         .then((r) => {
           const x = r.rows[0];
-          return x ? { webhookUrl: x.webhook_url, chat: x.chat, rolls: x.rolls, turns: x.turns } : null;
+          return x ? { webhookUrl: x.webhook_url, active: x.active, sends: x.sends } : null;
         });
       configs.set(campaignId, c);
       c.catch(() => configs.delete(campaignId));
     }
     return c;
-  };
-
-  /** An account's name, kept a few minutes. */
-  const nameOf = async (accountId: string) => {
-    const k = names.get(accountId);
-    if (k && Date.now() - k.at < 300_000) return k.name;
-    const n = /^\d+$/.test(accountId)
-      ? ((await pool.query<{ display_name: string }>('SELECT a.display_name FROM gw.account a WHERE a.account_id = $1', [Number(accountId)])).rows[0]
-          ?.display_name ?? 'someone')
-      : 'someone';
-    names.set(accountId, { name: n, at: Date.now() });
-    return n;
   };
 
   /** Posts in turn; waits as Discord asks on a 429 (twice at most), and gives up on anything else. */
@@ -122,45 +124,52 @@ export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost)
     return 'Discord kept asking to slow down';
   };
 
-  /** What the move says, as posts: chat, rolls and turns as picked, a speaker's lines run together. */
+  /** The move's lines of the picked kinds, as posts: each under its speaker, a speaker's lines run together. */
   const messages = async (cfg: DiscordConfig, campaignId: number, sceneId: number, events: StoredEvent[]): Promise<DiscordMessage[]> => {
-    const out: DiscordMessage[] = [];
-    let scene: { state: SceneState; world: World } | null = null;
-    const add = (username: string, line: string) => {
-      const last = out[out.length - 1];
-      if (last && last.username === username && last.content.length + line.length + 1 <= MAX) last.content += `\n${line}`;
-      else out.push({ username, content: line.slice(0, MAX) });
+    const v = await sceneView(pool, campaignId, sceneId);
+    if (!v) return [];
+    const world: World = { scene: v.scene, characters: v.characters, map: v.map };
+    const who = (userId: string) => v.members.find((m) => String(m.accountId) === userId)?.displayName ?? 'someone';
+    const ctx: LogContext = {
+      name: (id) => creatureOf(world, id)?.name ?? v.characters[id]?.sheet?.name ?? 'someone',
+      who,
+      exactHp: (id) => v.scene.tokens[id]?.kind !== 'monster',
     };
-    for (const e of events) {
+    const avatar = (art: string | null, characterId: string) => {
+      if (!art || !publicUrl) return undefined;
+      if (art.startsWith('builtin/')) return `${publicUrl}/art/${art.slice(8)}`;
+      if (!/^[cp]\d+$/.test(art)) return undefined;
+      return `${publicUrl}/api/discord-avatar/${campaignId}/${art}/${characterId}/${avatarSig(cfg.webhookUrl, campaignId, art, characterId)}`;
+    };
+    /* Who speaks: a player as their character on this map (if one is here), the GM as themself. */
+    const speaker = (userId: string): Pick<DiscordMessage, 'username' | 'avatar_url'> => {
+      const ch = Object.values(v.characters).find((c) => c.ownerId === userId && v.scene.tokens[c.id] && !v.scene.tokens[c.id]!.hidden);
+      if (!ch) return { username: asName(who(userId)) };
+      const art = ch.portrait ?? v.scene.tokens[ch.id]!.art ?? null;
+      const m = { username: asName(`${ctx.name(ch.id)} (${who(userId)})`), avatar_url: avatar(art, ch.id) };
+      if (!m.avatar_url) delete m.avatar_url;
+      return m;
+    };
+
+    const out: DiscordMessage[] = [];
+    const add = (from: Pick<DiscordMessage, 'username' | 'avatar_url'>, line: string) => {
+      const last = out[out.length - 1];
+      if (last && last.username === from.username && last.avatar_url === from.avatar_url && last.content.length + line.length + 1 <= MAX)
+        last.content += `\n${line}`;
+      else out.push({ ...from, content: line.slice(0, MAX) });
+    };
+    const game = { username: 'Graywatch' };
+    for (const e of visibleEvents(events, hiddenIds(v.scene))) {
+      if (!cfg.sends.includes(logKind(e.type))) continue;
       const p = e.payload as Record<string, unknown>;
-      if (e.type === 'chat.said' && cfg.chat) add(asName(await nameOf(String(p.by))), String(p.text));
-      if (cfg.rolls && (e.type === 'dice.rolled' || e.type === 'roll.revealed')) {
-        const r = (e.type === 'roll.revealed' ? p.roll : p) as {
-          by: string;
-          label: string | null;
-          expr: string;
-          total: number;
-          secret: boolean;
-          terms: { rolls?: number[]; kept?: number[] }[];
-        };
-        if (e.type === 'dice.rolled' && r.secret) continue;
-        const dice = r.terms.flatMap((t) => (t.rolls ? t.rolls.map((v, i) => (t.kept?.includes(i) ? `${v}` : `~~${v}~~`)) : []));
-        add(
-          asName(await nameOf(String(r.by))),
-          `🎲 ${e.type === 'roll.revealed' ? 'reveals ' : ''}${r.label ? `${r.label}: ` : ''}\`${r.expr}\` → ${dice.length ? `[${dice.join(', ')}] = ` : ''}**${r.total}**`,
-        );
+      if (e.type === 'chat.said') {
+        add(speaker(String(p.by)), String(p.text));
+        continue;
       }
-      if (e.type === 'turn.started' && cfg.turns) {
-        if (!scene) {
-          const v = await sceneView(pool, campaignId, sceneId);
-          if (!v) continue;
-          scene = { state: v.scene, world: { scene: v.scene, characters: v.characters, map: v.map } };
-        }
-        const id = String(p.creatureId);
-        if (scene.state.tokens[id]?.hidden) continue;
-        const who = creatureOf(scene.world, id);
-        if (who) add('Graywatch', `**Round ${String(p.round)}: ${who.name}'s turn**`);
-      }
+      const line = logLine(e, ctx);
+      if (!line) continue;
+      if (e.type === 'dice.rolled') add(speaker(String(p.by)), `🎲 ${plain(line)}`);
+      else add(game, plain(line));
     }
     return out;
   };
@@ -169,11 +178,10 @@ export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost)
     config,
     forget: (campaignId) => configs.delete(campaignId),
     relay(campaignId, sceneId, events) {
-      if (!events.some((e) => e.type === 'chat.said' || e.type === 'dice.rolled' || e.type === 'roll.revealed' || e.type === 'turn.started')) return;
       queue = queue
         .then(async () => {
           const cfg = await config(campaignId);
-          if (!cfg) return;
+          if (!cfg?.active || !events.some((e) => cfg.sends.includes(logKind(e.type)))) return;
           for (const m of await messages(cfg, campaignId, sceneId, events)) {
             const err = await send(cfg.webhookUrl, m);
             if (err) errors.set(campaignId, err);
