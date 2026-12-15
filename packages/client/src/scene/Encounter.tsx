@@ -26,6 +26,7 @@ export function Encounter({
   onOpen,
   submit,
   playedBy,
+  players,
 }: {
   scene: SceneState;
   board: Board;
@@ -37,6 +38,8 @@ export function Encounter({
   submit(intent: object): Promise<boolean>;
   /** The player's name for a monster a player runs (a summons, a hireling). */
   playedBy(userId: string): string;
+  /** The campaign's players, who may be handed a monster to run. */
+  players: { id: string; name: string }[];
 }) {
   const combat = scene.combat;
   const encounters = scene.encounters ?? [];
@@ -94,13 +97,25 @@ export function Encounter({
           <select
             className={`attitude ${c.side}`}
             aria-label={`${c.name}'s attitude`}
-            title="Enemy: hostile to the party. Neutral: hostile to no one (no opportunity attacks either way, doesn't block). Friendly: on the party's side."
-            value={c.side}
-            onChange={(ev) => void submit({ type: 'gm.set', targetId: id, set: { side: ev.currentTarget.value } })}
+            title="Enemy: hostile to the party. Neutral: hostile to no one (no opportunity attacks either way, doesn't block). Friendly: on the party's side. Played by: a player moves it and takes its turns (a summons, a hireling)."
+            value={c.controller ? `p:${c.controller}` : c.side}
+            onChange={(ev) => {
+              const v = ev.currentTarget.value;
+              void submit({
+                type: 'gm.set',
+                targetId: id,
+                set: v.startsWith('p:') ? { controller: v.slice(2), side: 'party' } : { side: v, ...(c.controller ? { controller: null } : {}) },
+              });
+            }}
           >
             <option value="foe">Enemy</option>
             <option value="neutral">Neutral</option>
             <option value="party">Friendly</option>
+            {players.map((p) => (
+              <option key={p.id} value={`p:${p.id}`}>
+                Played by {p.name}
+              </option>
+            ))}
           </select>
         )}
         {combat && fighting && (
@@ -119,25 +134,38 @@ export function Encounter({
             onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
           />
         )}
-        {combat && fightHere && (
-          <span className="row-links">
-            {fighting && id !== activeId && (
-              <button className="link" onClick={() => submit({ type: 'gm.turn', creatureId: id })}>
-                give turn
-              </button>
-            )}
-            {fighting && combat.order.length > 1 && (
-              <button className="link" title="Take it out of the fight; it stays on the map" onClick={() => submit({ type: 'combat.leave', creatureId: id })}>
-                take out
-              </button>
-            )}
-            {!fighting && (
-              <button className="link" title="Roll its initiative and bring it into the fight" onClick={() => submit({ type: 'combat.join', creatureId: id })}>
-                bring in
-              </button>
-            )}
-          </span>
-        )}
+        <span className="row-links">
+          <button
+            className="link"
+            title={c.hidden ? 'Let the players see it' : 'Hide it from the players'}
+            onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
+          >
+            {c.hidden ? 'reveal' : 'hide'}
+          </button>
+          {combat && fightHere && (
+            <>
+              {fighting && id !== activeId && (
+                <button className="link" onClick={() => submit({ type: 'gm.turn', creatureId: id })}>
+                  give turn
+                </button>
+              )}
+              {fighting && combat.order.length > 1 && (
+                <button className="link" title="Take it out of the fight; it stays on the map" onClick={() => submit({ type: 'combat.leave', creatureId: id })}>
+                  take out
+                </button>
+              )}
+              {!fighting && (
+                <button
+                  className="link"
+                  title="Roll its initiative and bring it into the fight"
+                  onClick={() => submit({ type: 'combat.join', creatureId: id })}
+                >
+                  bring in
+                </button>
+              )}
+            </>
+          )}
+        </span>
       </li>
     );
   };

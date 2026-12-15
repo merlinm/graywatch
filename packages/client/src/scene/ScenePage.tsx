@@ -72,7 +72,6 @@ import { throwsFor } from './dice';
 import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
 import { Brand, LibraryMenu } from '../nav';
 import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
-import { MonsterEdit } from './MonsterEdit';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { artFor, libraryEntry, type LibraryEntry } from '../library';
@@ -254,8 +253,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, [campaignId]);
   const [clip, setClip] = useState<Clip | null>(() => readClip());
   const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null }>({ remove: null, copy: null, paste: null });
-  /* The monster whose stats the GM is editing. */
-  const [editing, setEditing] = useState<string | null>(null);
   const [leftOpen, setLeftOpen] = usePanel('graywatch.left');
   const [rightOpen, setRightOpen] = usePanel('graywatch.right');
   const seen = useRef(new Set<number>());
@@ -1174,15 +1171,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       } else if (who?.spellcasting?.spells.length) pushCast(items, who);
       if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
       else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
-      if (gm && t.kind === 'monster')
-        items.push({
-          label: 'Edit stats',
-          run: () => {
-            setSelected(t.id);
-            setGmTab('sheet');
-            setEditing(t.id);
-          },
-        });
       if (mine(t.id)) {
         const lightOpts: Option[] = [null, ...(Object.keys(LIGHTS) as LightKind[])].map((k) => {
           const intent: SceneIntent = { type: 'token.light', tokenId: t.id, light: k };
@@ -1360,6 +1348,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       engineOff={engineOff}
       action={action}
       gm={gm}
+      editable={gm}
       onAction={chooseAction}
       zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura' && z.kind !== 'growth' && z.kind !== 'cloud')}
       submit={submit}
@@ -1732,62 +1721,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       onView={setEncView}
                       submit={submit}
                       playedBy={logCtx.who}
+                      players={(view?.members ?? []).filter((m) => m.role === 'player').map((m) => ({ id: String(m.accountId), name: m.displayName }))}
                       onOpen={(id) => {
                         setSelected(id);
                         setGmTab('sheet');
                       }}
                     />
                   ) : actor ? (
-                    <>
-                      <div className="buttons gm-tools">
-                        {actor.kind === 'monster' && (
-                          <button aria-pressed={editing === actor.id} onClick={() => setEditing(editing === actor.id ? null : actor.id)}>
-                            Edit stats
-                          </button>
-                        )}
-                        <button onClick={() => submit({ type: 'gm.set', targetId: actor.id, set: { hidden: !actor.hidden } })}>
-                          {actor.hidden ? 'Reveal' : 'Hide'}
-                        </button>
-                        {actor.kind === 'monster' && (
-                          <label className="played-by" title="Hand a summons or a hireling to a player; they move it and take its turns">
-                            Played by{' '}
-                            <select
-                              value={actor.controller ?? ''}
-                              onChange={(e) => {
-                                const to = e.target.value || null;
-                                void submit({
-                                  type: 'gm.set',
-                                  targetId: actor.id,
-                                  set: to && actor.side === 'foe' ? { controller: to, side: 'party' } : { controller: to },
-                                });
-                              }}
-                            >
-                              <option value="">the GM</option>
-                              {(view?.members ?? [])
-                                .filter((m) => m.role === 'player')
-                                .map((m) => (
-                                  <option key={m.accountId} value={String(m.accountId)}>
-                                    {m.displayName}
-                                  </option>
-                                ))}
-                            </select>
-                          </label>
-                        )}
-                        {combat && !actor.inCombat && (
-                          <button onClick={() => submit({ type: 'combat.join', creatureId: actor.id })}>Bring into the fight</button>
-                        )}
-                        {combat && actor.inCombat && combat.order.length > 1 && (
-                          <button onClick={() => submit({ type: 'combat.leave', creatureId: actor.id })}>Take out of the fight</button>
-                        )}
-                        {combat && actor.inCombat && activeId !== actor.id && (
-                          <button onClick={() => submit({ type: 'gm.turn', creatureId: actor.id })}>Give the turn</button>
-                        )}
-                      </div>
-                      {editing === actor.id && actor.kind === 'monster' && (
-                        <MonsterEdit key={actor.id} creature={actor} submit={submit} onDone={() => setEditing(null)} />
-                      )}
-                      {sheetFor}
-                    </>
+                    <>{sheetFor}</>
                   ) : (
                     <p className="muted">Click a creature on the map, or pick one in the encounter.</p>
                   )}

@@ -59,6 +59,59 @@ export interface SheetProps {
   nameOf(ref: CreatureRef): string;
   /** The GM has the rules engine off: attacks are dice by hand, the pips advice, and nothing waits on the turn. */
   engineOff?: boolean;
+  /** The GM may change this monster's stats: clicking the name, HP, AC or speed edits it in place. */
+  editable?: boolean;
+}
+
+/** A value the GM clicks to change in place: Enter or leaving the field saves, Escape cancels. */
+function Editable({
+  value,
+  shown = value,
+  onSave,
+  kind = 'number',
+  label,
+}: {
+  value: string | number;
+  /** What shows until clicked, where it differs from the value edited (movement left, against the speed). */
+  shown?: string | number;
+  onSave(v: string): void;
+  kind?: 'number' | 'text';
+  label: string;
+}) {
+  const [on, setOn] = useState(false);
+  if (!on)
+    return (
+      <span
+        className="editable"
+        role="button"
+        tabIndex={0}
+        title={`Change ${label}`}
+        onClick={() => setOn(true)}
+        onKeyDown={(e) => e.key === 'Enter' && setOn(true)}
+      >
+        {shown}
+      </span>
+    );
+  const done = (el: HTMLInputElement, keep: boolean) => {
+    setOn(false);
+    const v = el.value.trim();
+    if (keep && v !== '' && v !== String(value)) onSave(v);
+  };
+  return (
+    <input
+      className={`edit-in ${kind}`}
+      aria-label={label}
+      type={kind}
+      defaultValue={value}
+      autoFocus
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={(e) => done(e.currentTarget, true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        else if (e.key === 'Escape') done(e.currentTarget, false);
+      }}
+    />
+  );
 }
 
 export function Sheet({
@@ -76,6 +129,7 @@ export function Sheet({
   onResource,
   nameOf,
   engineOff = false,
+  editable = false,
 }: SheetProps) {
   const [rollMode, setRollMode] = useState<RollMode>('normal');
   /* Advantage on an attack: the player's to choose with the engine off; the GM's ruling with it on. */
@@ -159,10 +213,20 @@ export function Sheet({
       : `${tail(sheet.subrace ?? sheet.race)} ${tail(sheet.classId)} ${sheet.level}`
     : `${titleCase(c.creatureType)}${c.kind === 'monster' ? ' · monster' : ''}`;
 
+  /* The GM's in-place edits of a monster: a name, or a whole number. */
+  const edit =
+    editable && c.kind === 'monster'
+      ? (k: 'name' | 'hp' | 'maxHp' | 'ac' | 'speedFt', v: string) => {
+          if (k === 'name') return void submit({ type: 'gm.set', targetId: c.id, set: { name: v.slice(0, 120) } });
+          const n = Number(v);
+          if (Number.isInteger(n) && n >= 0) void submit({ type: 'gm.set', targetId: c.id, set: { [k]: n } });
+        }
+      : null;
+
   return (
     <div className="sheet">
       <div className={`sheet-head${character ? ' pc' : ''}`}>
-        <h2>{c.name}</h2>
+        <h2>{edit ? <Editable label="name" kind="text" value={c.name} onSave={(v) => edit('name', v)} /> : c.name}</h2>
         {!character && <div className="muted">{subtitle}</div>}
         {character && canAct && !gm && (
           <a className="sheet-full" href={`#/character/${character.id}/sheet`} target="_blank" rel="noreferrer" title="The whole sheet, in a new tab">
@@ -180,6 +244,15 @@ export function Sheet({
             </b>
             <span>HP ✎</span>
           </button>
+        ) : edit ? (
+          <div className="stat">
+            <b>
+              <Editable label="hit points" value={c.hp} onSave={(v) => edit('hp', v)} />/
+              <Editable label="max hit points" value={c.maxHp} onSave={(v) => edit('maxHp', v)} />
+              {c.tempHp ? <small> +{c.tempHp}</small> : null}
+            </b>
+            <span>HP</span>
+          </div>
         ) : (
           <div className="stat">
             <b>
@@ -190,11 +263,20 @@ export function Sheet({
           </div>
         )}
         <div className="stat">
-          <b>{c.ac}</b>
+          <b>{edit ? <Editable label="armor class" value={c.ac} onSave={(v) => edit('ac', v)} /> : c.ac}</b>
           <span>AC</span>
         </div>
         <div className="stat">
-          <b>{inCombat ? movementBudget(c) : c.speedFt} ft</b>
+          <b>
+            {edit ? (
+              <Editable label="speed in feet" value={c.speedFt} shown={inCombat ? movementBudget(c) : c.speedFt} onSave={(v) => edit('speedFt', v)} />
+            ) : inCombat ? (
+              movementBudget(c)
+            ) : (
+              c.speedFt
+            )}{' '}
+            ft
+          </b>
           <span>{inCombat ? 'move left' : 'speed'}</span>
         </div>
         <div className="stat">
@@ -202,11 +284,6 @@ export function Sheet({
           <span>init</span>
         </div>
       </div>
-      {!character && (
-        <div className="hpbar">
-          <div style={{ width: `${Math.max(0, (100 * c.hp) / c.maxHp)}%` }} />
-        </div>
-      )}
 
       {inCombat && (
         <div className="turn">
