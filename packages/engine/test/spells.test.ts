@@ -45,7 +45,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
     expect(SPELL_LIST.length).toBe(288);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(101);
+    expect(SPELLS).toHaveLength(102);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1651,5 +1651,49 @@ describe('a second class’s spells (multiclassing)', () => {
     expect(ev(bolt, 'attack.rolled')).toMatchObject({ toHit: 8 });
     const flame = t.do({ type: 'cast', casterId: 'cleric', spellId: 'sacred-flame', targets: ['g'] }, [1, 10], cleric);
     expect(ev(flame, 'save.rolled')).toMatchObject({ dc: CLERIC.saveDc });
+  });
+});
+
+describe('Shield, a reaction cast at any moment (house rule)', () => {
+  const MAGE: Spellcasting = { ...WIZARD, spells: ['srd51:spell:shield'], slots: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0] };
+
+  it("is cast on another's turn with the reaction: +5 AC until the start of the caster's next turn", () => {
+    const t = new Table();
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.hero('wiz', 1, 1, { spellcasting: MAGE });
+    /* The goblin first, then the wizard: cast in the goblin's turn, it lasts to the wizard's turn this round. */
+    t.start([15, 5]);
+    const ac = t.c('wiz').ac;
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, [], wiz);
+    expect(t.c('wiz').ac).toBe(ac + 5);
+    expect(t.c('wiz').turn.reactionUsed).toBe(true);
+    expect(t.c('wiz').slotsUsed[1]).toBe(1);
+    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, wiz)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('wiz').ac).toBe(ac);
+    replays(t);
+  });
+
+  it("cast after the caster's turn, it lasts round to its next turn", () => {
+    const t = new Table();
+    t.hero('wiz', 1, 1, { spellcasting: MAGE });
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.start([15, 5]);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    const ac = t.c('wiz').ac;
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, [], wiz);
+    expect(t.c('wiz').ac).toBe(ac + 5);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('wiz').ac).toBe(ac);
+    expect(t.c('wiz').turn.reactionUsed).toBe(false);
+    replays(t);
+  });
+
+  it('not while something waits, nor for someone else', () => {
+    const t = new Table();
+    t.monster(mob('goblin', 'g'), 6, 1);
+    t.hero('wiz', 1, 1, { spellcasting: MAGE });
+    t.start([15, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, player('bob'))).toBe('forbidden');
   });
 });

@@ -247,8 +247,8 @@ export interface SpellEntry {
 
 /** A spell the engine plays on the map. */
 export interface SpellDef extends SpellEntry {
-  /** 'longer' (a minute or more): cast outside combat only. */
-  castingTime: 'action' | 'bonus' | 'longer';
+  /** 'longer' (a minute or more): cast outside combat only. 'reaction': at any moment, on anyone's turn (house rule). */
+  castingTime: 'action' | 'bonus' | 'reaction' | 'longer';
   target: TargetSpec;
   steps: SpellStep[];
 }
@@ -257,7 +257,7 @@ export interface SpellDef extends SpellEntry {
 export const SPELL_LIST: readonly SpellEntry[] = [...(spellsJson as SpellEntry[]), ...(originalSpellsJson as SpellEntry[])];
 
 /** The engine can play it: it knows whom it targets and what it does. */
-export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.steps?.length && s.castingTime !== 'reaction';
+export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.steps?.length;
 
 export const SPELLS: readonly SpellDef[] = SPELL_LIST.filter(playable);
 

@@ -1138,6 +1138,8 @@ function makeEffect(c: Ctx, sp: SpellDef, caster: Creature, spec: EffectSpec, re
     endsOnDamage: spec.endsOnDamage ?? false,
     endsAt: sp.durationRounds === null ? null : c.w.scene.clock + 6 * sp.durationRounds,
     tickOn: sp.durationRounds === null ? null : caster.id,
+    /* A reaction in a fight, perhaps before the caster's turn this round: "until the start of your next turn" is the next one that starts. */
+    ...(sp.castingTime === 'reaction' && sp.durationRounds === 1 && c.w.scene.mode === 'combat' && caster.inCombat ? { nextTurn: true } : {}),
     ...(spec.aftermath ? { aftermath: structuredClone(spec.aftermath) } : {}),
   };
   if (fx.concentration)
@@ -1530,7 +1532,7 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
   const due = (ticker: string | null) => (onTurnOf !== null ? ticker === onTurnOf : !withTurns || ticker === null || !withTurns.has(ticker));
   for (const id of loadedIds(c)) {
     for (const fx of [...(vitalsOf(c, id)?.effects ?? [])]) {
-      if (fx.endsAt === null || fx.endsAt > now || !due(fx.tickOn)) continue;
+      if (fx.endsAt === null || (fx.endsAt > now && !(fx.nextTurn && onTurnOf !== null)) || !due(fx.tickOn)) continue;
       const caster = fx.concentration ? local(c, fx.caster) : null;
       if (caster && vitalsOf(c, caster)?.concentration?.effectId === fx.id) endConcentration(c, caster, 'duration');
       else loseEffect(c, id, fx.id, 'duration');
@@ -1572,7 +1574,7 @@ interface CastPlan {
   sp: SpellDef;
   caster: Creature;
   slot: number;
-  cost: 'action' | 'bonus' | 'none';
+  cost: 'action' | 'bonus' | 'reaction' | 'none';
   targets: string[];
   area: string[] | null;
   point: Cell | null;
@@ -1588,7 +1590,13 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   const sp = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
   const who = view(c, i.casterId);
   const inFight = c.w.scene.mode === 'combat' && who.inCombat;
-  if (inFight) acting(c, who.id);
+  /* A reaction spell (house rule): cast at any moment, on anyone's turn, with the reaction; never in the middle of something waiting. */
+  if (inFight && sp.castingTime === 'reaction') {
+    noPending(c);
+    control(c, who);
+    if (who.turn.reactionUsed) fail('no_action', `${who.name} has already used their reaction this round`);
+    if (who.effects.some((fx) => fx.mods.slowed)) fail('no_action', `${who.name} is slowed and cannot take reactions`);
+  } else if (inFight) acting(c, who.id);
   else {
     noPending(c);
     /* Out of combat any spell may be cast, harmful ones too: free of action cost, as the GM allows. */

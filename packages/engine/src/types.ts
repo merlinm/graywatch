@@ -348,6 +348,8 @@ export interface CreatureEffect {
   endsAt: number | null;
   /** In combat it runs out as this creature's turn starts (the caster's: "until the start of your next turn"). */
   tickOn: string | null;
+  /** In combat: runs out as `tickOn`'s next turn starts, whatever the clock (a reaction cast before that turn came round). */
+  nextTurn?: boolean;
   /**
    * Put on by the GM (`effect.add`), not cast: its caster is the holder, and it says what it does in `note`.
    * `by`: the creature it comes from, if the GM named one (a charmed creature cannot attack its charmer).
@@ -1356,7 +1358,7 @@ export type SceneEvent =
       spellId: string;
       /** 0 for a cantrip. */
       slot: number;
-      cost: 'action' | 'bonus' | 'none';
+      cost: 'action' | 'bonus' | 'reaction' | 'none';
       targets: string[];
       point: Cell | null;
       toward: Cell | null;

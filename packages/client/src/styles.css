@@ -11094,3 +11094,13 @@ button.lore-leaf.picture:hover:not(:disabled) {
   vertical-align: middle;
   margin-left: 4px;
 }
+/* Off its turn: reaction spells, cast in a click, above the spell levels. */
+.reaction-spells .reactions-head {
+  cursor: default;
+}
+.reaction-spells .reactions-head .muted {
+  margin-left: auto;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}

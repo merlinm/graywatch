@@ -340,6 +340,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      if (turn && e.cost === 'reaction') turn.reactionUsed = true;
       break;
     }
     case 'save.prompted':

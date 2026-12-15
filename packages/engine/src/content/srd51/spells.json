@@ -881,11 +881,13 @@
     "level": 1,
     "school": "abjuration",
     "castingTime": "reaction",
-    "castingText": "when you are hit by an attack or targeted by magic missile",
+    "castingText": "reaction, whenever you choose (house rule)",
     "rangeFt": "self",
     "concentration": false,
     "durationRounds": 1,
-    "summary": "+5 AC until your next turn, the triggering attack included, and no damage from magic missile.",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply", "mods": { "acBonus": 5 } }],
+    "summary": "+5 AC until the start of your next turn. House rule: cast with your reaction at any moment, on anyone's turn, but not to undo a roll already made.",
     "classes": ["sorcerer", "wizard"]
   },
   {

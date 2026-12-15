@@ -207,7 +207,8 @@ export function Sheet({
   };
   /* In combat a spell needs its turn and the action it takes still unspent: no aiming one that cannot be cast. */
   const cantCast = (s: { name: string; castingTime: string }): string | null => {
-    if (engineOff || !inCombat || s.castingTime === 'reaction') return null;
+    if (engineOff || !inCombat) return null;
+    if (s.castingTime === 'reaction') return t.reactionUsed ? `${c.name} has already used their reaction` : null;
     if (s.castingTime === 'longer') return `${s.name} takes too long to cast in combat`;
     if (!isTurn) return `Not ${c.name}'s turn`;
     if (s.castingTime === 'action' && t.actionUsed) return `${c.name} has already used their action`;
@@ -216,7 +217,13 @@ export function Sheet({
   };
   /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take. */
   const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
-  const shown = (s: { name: string; level: number; castingTime: string }) => castableLevel(s.level) && !cantCast(s);
+  /*
+   * Off its turn in a fight, the reaction spells it could cast now (house rule: at any moment) sit in
+   * their own list above the levels, to be cast in a click; the levels then leave them out.
+   */
+  const reactionSpells = inCombat && !isTurn ? spells.filter((s) => s.castingTime === 'reaction' && playable(s) && castableLevel(s.level) && !cantCast(s)) : [];
+  const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
+    castableLevel(s.level) && !cantCast(s) && !reactionSpells.some((r) => r.id === s.id);
   const on = (a: Action) =>
     action && JSON.stringify({ ...action, targets: undefined, mode: undefined }) === JSON.stringify({ ...a, targets: undefined, mode: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
@@ -563,6 +570,31 @@ export function Sheet({
       {spells.length > 0 && (
         <section>
           <h3>Spells{c.spellcasting ? ` · save DC ${c.spellcasting.saveDc}, attack ${fmt(c.spellcasting.attackBonus)}` : ''}</h3>
+          {reactionSpells.length > 0 && (
+            <div className="reaction-spells">
+              <div className="spell-level open reactions-head">
+                <span className="spell-level-name">Reactions</span>
+                <span className="muted small">any time, with your reaction</span>
+              </div>
+              <ul className="rows">
+                {reactionSpells.map((s) => (
+                  <li key={s.id}>
+                    <button
+                      className="row"
+                      disabled={!canAct}
+                      title={s.summary}
+                      onClick={() => onAction({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] })}
+                    >
+                      <span className="row-name">{s.name}</span>
+                      <span className="row-num">{s.level > 0 ? `level ${defaultSlot(c.spellcasting?.slots ?? [], s.level)}` : 'cantrip'}</span>
+                      <span className="row-sub">{s.summary}</span>
+                    </button>
+                    <ShareSpell spell={s} onShare={share(s)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {levels
             .filter((l) => (l > 0 && (c.spellcasting?.slots[l] ?? 0) > 0) || spells.some((s) => s.level === l && shown(s)))
             .map((l) => (
