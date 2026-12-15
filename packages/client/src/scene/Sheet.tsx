@@ -27,7 +27,7 @@ import {
 } from '@graywatch/engine';
 import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
-import { ConcBadge, ShareSpell } from '../spellText';
+import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
 
@@ -750,6 +750,9 @@ export function Sheet({
             {sheet.features.map((f, i) => (
               <li key={i} title={f.summary}>
                 {f.name}
+                {!plainFeature(f.id) && (canAct || gm) && (
+                  <ShareFeature name={f.name} onShare={() => void submit({ type: 'feature.share', creatureId: c.id, featureId: f.id })} />
+                )}
                 {f.uses && (
                   <Pips
                     className="pips"
@@ -767,6 +770,9 @@ export function Sheet({
     </div>
   );
 }
+
+/** Features with nothing to tell the table (spellcasting itself: its spells are shared one by one). */
+const plainFeature = (id: string) => /^spellcasting|^spells$|^spellbook$|^pact-magic/.test(id);
 
 /** A tool one is proficient with: its check, with the ability it usually takes; the GM may ask for another. */
 function ToolCheck({

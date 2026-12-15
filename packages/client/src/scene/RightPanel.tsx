@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StoredEvent } from '../api';
 import { describe, type LogContext } from '../log';
-import { SharedSpell } from '../spellText';
+import { SharedFeature, SharedSpell } from '../spellText';
 
 export function RightPanel({
   log,
@@ -81,6 +81,12 @@ function Entry({
     return (
       <li className="chat spell">
         <SharedSpell who={e.payload.creatureId ? ctx.name(e.payload.creatureId) : ctx.who(e.payload.by)} spellId={e.payload.spellId} />
+      </li>
+    );
+  if (e.type === 'feature.shared')
+    return (
+      <li className="chat spell">
+        <SharedFeature who={ctx.name(e.payload.creatureId)} name={e.payload.name} summary={e.payload.summary} />
       </li>
     );
   if (e.type === 'chat.said')

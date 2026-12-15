@@ -75,6 +75,23 @@ describe('dice roller and chat', () => {
     expect(ev(t.do({ type: 'spell.share', spellId: 'fireball' }, [], player('bob')), 'spell.shared')).toMatchObject({ by: 'u-bob', creatureId: null });
   });
 
+  it("shares a character's feature to the log, in the words of its sheet", () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    const f = { id: 'second-wind', name: 'Second Wind', summary: 'A bonus action: regain some hit points.', automated: true, source: 'fighter' };
+    t.w.characters.ana!.sheet!.features = [f];
+    expect(ev(t.do({ type: 'feature.share', creatureId: 'ana', featureId: f.id }, [], ana), 'feature.shared')).toEqual({
+      type: 'feature.shared',
+      by: 'u-ana',
+      creatureId: 'ana',
+      featureId: f.id,
+      name: f.name,
+      summary: f.summary,
+    });
+    expect(t.refuse({ type: 'feature.share', creatureId: 'ana', featureId: 'banana' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'feature.share', creatureId: 'ana', featureId: f.id }, player('bob'))).toBe('forbidden');
+  });
+
   it('chats, and replays', () => {
     const t = new Table();
     expect(ev(t.do({ type: 'chat', text: '  hello there ' }, [], ana), 'chat.said')).toEqual({ type: 'chat.said', by: 'u-ana', text: 'hello there' });

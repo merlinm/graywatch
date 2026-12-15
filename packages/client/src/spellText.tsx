@@ -56,6 +56,39 @@ export function ShareSpell({ spell, onShare, why }: { spell: SpellEntry; onShare
   );
 }
 
+/** The same speech bubble, for a class or race feature. */
+export function ShareFeature({ name, onShare }: { name: string; onShare(): void }) {
+  return (
+    <button
+      type="button"
+      className="share-spell"
+      title={`Post ${name} to the table's chat`}
+      aria-label={`Post ${name} to the table's chat`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onShare();
+      }}
+    >
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>
+        <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z" fill="currentColor" />
+      </svg>
+    </button>
+  );
+}
+
+/** A shared feature as the log shows it: its words as they were when shared. */
+export function SharedFeature({ who, name, summary }: { who: string; name: string; summary: string }) {
+  return (
+    <div className="shared-spell">
+      <div className="ss-head">
+        <b>{name}</b> <span className="ss-kind">feature</span>
+      </div>
+      <div className="ss-text">{summary}</div>
+      <div className="ss-by">shared by {who}</div>
+    </div>
+  );
+}
+
 /** A shared spell as the log shows it. */
 export function SharedSpell({ who, spellId }: { who: string; spellId: string }) {
   const s = spellEntry(spellId);

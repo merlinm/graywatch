@@ -1136,7 +1136,8 @@ export type SceneIntent =
   /** Puts a line in the log that the GM has shown the players a piece of the campaign's lore (shown first through the server). GM only. */
   | { type: 'lore.share'; loreId: string; title: string }
   /** Posts a spell's description to the table's log: from a creature one controls, or (none) from oneself, as from the spell library. */
-  | { type: 'spell.share'; creatureId?: string | null; spellId: string };
+  | { type: 'spell.share'; creatureId?: string | null; spellId: string }
+  | { type: 'feature.share'; creatureId: string; featureId: string };
 
 export type SceneIntentType = SceneIntent['type'];
 
@@ -1377,6 +1378,8 @@ export type SceneEvent =
   | { type: 'chat.said'; by: string; text: string }
   | { type: 'lore.shared'; loreId: string; title: string }
   | { type: 'spell.shared'; by: string; creatureId: string | null; spellId: string }
+  /** A character's feature posted to the chat: its words as the sheet had them then. */
+  | { type: 'feature.shared'; by: string; creatureId: string; featureId: string; name: string; summary: string }
   | { type: 'action.checkpoint'; entry: UndoEntry }
   | { type: 'action.undone'; label: string; restore: ScenePatch };
 

@@ -356,6 +356,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'chat.said':
     case 'spell.shared':
+    case 'feature.shared':
     case 'lore.shared':
       break;
     case 'save.closed':

@@ -3471,6 +3471,13 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'spell.shared', by: c.actor.userId, creatureId: who?.id ?? null, spellId: entry.id });
   },
 
+  'feature.share'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    const f = c.w.characters[who.id]?.sheet?.features.find((x) => x.id === i.featureId) ?? fail('invalid', `${who.name} has no such feature`);
+    scene(c, { type: 'feature.shared', by: c.actor.userId, creatureId: who.id, featureId: f.id, name: f.name, summary: f.summary });
+  },
+
   'action.undo'(c) {
     gmOnly(c);
     const entry = c.w.scene.undo.at(-1) ?? fail('invalid', 'nothing to undo this turn');

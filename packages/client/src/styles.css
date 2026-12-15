@@ -11089,3 +11089,8 @@ button.lore-leaf.picture:hover:not(:disabled) {
 .wield button.dual {
   margin-left: 6px;
 }
+.features li .share-spell {
+  display: inline-grid;
+  vertical-align: middle;
+  margin-left: 4px;
+}
