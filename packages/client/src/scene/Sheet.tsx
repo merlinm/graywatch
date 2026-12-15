@@ -313,7 +313,8 @@ export function Sheet({
         </div>
       </div>
 
-      {inCombat && (
+      {/* Nothing to say (another's turn with the engine off, or a turn not mine to end): no empty row. */}
+      {inCombat && (isTurn || engineOff ? canAct && isTurn : true) && (
         <div className="turn">
           {isTurn || engineOff ? (
             <>
