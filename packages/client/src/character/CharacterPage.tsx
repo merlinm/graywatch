@@ -188,29 +188,77 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     setError(null);
     const err = (await submit({ type: 'character.saveDraft', build })) ?? (await submit({ type: 'character.finalize' }));
     setFinishing(false);
-    if (err) setError(err);
-    else await reload();
+    if (err) return setError(err);
+    /* Finished: it is kept, whatever happens next. */
+    gone.current = true;
+    await reload();
   };
-  /* Cancel: the new character is let go (its draft deleted) and it is back to the home page. */
-  const cancel = async () => {
+  /*
+   * A character is only kept once finished. Leaving the builder any other way
+   * lets the draft go: Cancel and the page's links ask first; the browser's
+   * Back cannot be asked about, so it simply lets go; a reload or a closed tab
+   * gets the browser's own warning once something has been chosen.
+   */
+  const here = `#/character/${view.characterId}`;
+  const gone = useRef(false);
+  const dump = useCallback(async () => {
+    if (gone.current) return;
+    gone.current = true;
+    try {
+      await api('DELETE', `/characters/${view.characterId}`);
+    } catch {
+      /* Already gone, or the server is away: the draft stays, as before. */
+    }
+    reloadMe?.();
+  }, [view.characterId, reloadMe]);
+  const leave = async (to: string, cancelling = false) => {
     if (
       !(await ask({
-        title: 'Cancel this character',
-        body: 'Stop making this character? What you chose so far is let go.',
-        ok: 'Cancel character',
+        title: cancelling ? 'Cancel this character?' : 'Leave this character?',
+        body: 'It is kept only once finished: leaving now lets it go, with everything chosen so far.',
+        ok: cancelling ? 'Cancel character' : 'Leave',
         cancel: 'Keep making it',
         danger: true,
       }))
     )
       return;
-    try {
-      await api('DELETE', `/characters/${view.characterId}`);
-      reloadMe?.();
-      location.hash = '#/';
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await dump();
+    location.hash = to;
   };
+  const cancel = () => leave('#/', true);
+  /* Gone from the page some other way (the browser's Back): the draft goes too. Not when finished (gone is set). */
+  const dumpRef = useRef(dump);
+  dumpRef.current = dump;
+  useEffect(
+    () => () => {
+      if (location.hash !== here) void dumpRef.current();
+    },
+    [here],
+  );
+  const dirty = useRef(false);
+  dirty.current = !!build.race || !!build.classId || !!build.background || !!build.details.name.trim();
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (gone.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      const to = a?.getAttribute('href');
+      if (!a || !to?.startsWith('#') || a.target === '_blank' || to === here) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void leave(to);
+    };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (!dirty.current || gone.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    document.addEventListener('click', onClick, true);
+    addEventListener('beforeunload', onUnload);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      removeEventListener('beforeunload', onUnload);
+    };
+  });
   /* A new picture (header or Finish card): sent at once, its own intent; the build on this page is kept. */
   const setPicture: Submit = async (i) => {
     const e = await submit(i);
