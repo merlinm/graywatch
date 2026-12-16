@@ -1,5 +1,5 @@
 /*
- * A class a player uploads to their account (docs/class-format.md): the
+ * A class a player uploads to their account (docs/homebrew-format.md): the
  * file's form read and checked, and turned into the ClassDef the character
  * rules play. What it gives back says, feature by feature, what the engine
  * plays and what goes to the GM, and every problem with where it is in the

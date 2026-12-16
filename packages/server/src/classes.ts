@@ -1,5 +1,5 @@
 /*
- * Classes an account uploads (docs/class-format.md), the server's side:
+ * Classes an account uploads (docs/homebrew-format.md), the server's side:
  * the engine reads the file and reports on it; a file with problems is not
  * kept. Owner only: every query here is by the account that uploaded.
  */

@@ -577,7 +577,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
     }
     /*
-     * Classes the viewer uploaded (docs/class-format.md), theirs alone: the
+     * Classes the viewer uploaded (docs/homebrew-format.md), theirs alone: the
      * list, one with its file and report, an upload (POST {file}: the report,
      * and the class kept only if the file has no problems), a removal.
      */

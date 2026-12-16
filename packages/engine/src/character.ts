@@ -166,7 +166,7 @@ export interface CompanionAttackDef {
   save?: { ability: Ability; dc: 'spell' | number; half?: boolean; area?: { shape: string; ft: number } };
 }
 
-/** How a companion comes, goes and acts (docs/class-format.md, Companions). */
+/** How a companion comes, goes and acts (docs/homebrew-format.md, Companions). */
 export interface CompanionDef {
   id: string;
   name: string;

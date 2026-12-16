@@ -1,7 +1,9 @@
-# The Graywatch class file (draft 2)
+# Graywatch homebrew content: the class format (draft 2)
 
-A player can upload a class of their own to their account: a favourite from
-another book, a homebrew, or one carried over from another game. They then
+Homebrew content is what a player adds to Graywatch for their own use. For
+now that is classes; races come later. A player can upload a class of their
+own as homebrew: a favourite from another book, one they made up, or one
+carried over from another game. They then
 build characters with it like any built-in class. This page says what such a
 file holds. It is written to be handed, with the class's own text, to an AI
 (Claude, say) to do the converting: the conversion happens outside Graywatch,
@@ -448,7 +450,8 @@ The things a file names are Graywatch's own ids:
 
 ## Uploading
 
-On the account page, **My classes → Upload**. Graywatch checks the file and
+In the library's **Homebrew** page, drop the file on the upload box (or
+**Choose a file…**). Graywatch checks the file and
 shows a report before saving it:
 
 - **Automated:** each feature it will play, and how.
@@ -458,12 +461,12 @@ shows a report before saving it:
   the file. A file with problems is not saved; mend it and upload again.
 
 The class then shows among the classes when that account builds a character,
-marked as the owner's own.
+marked as homebrew.
 
 ## Writing one with an AI
 
-Give the AI this page and the class's text, and ask for a Graywatch class
-file. Ask it to:
+Give the AI this page and the class's text, and ask for a Graywatch homebrew
+class file. Ask it to:
 
 1. Keep every feature, at its level, in the class's own words or close to
    them, in `text`.

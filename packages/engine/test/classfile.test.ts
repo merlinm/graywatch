@@ -1,4 +1,4 @@
-/* Classes uploaded to an account (docs/class-format.md): read, checked, reported, and played by the character rules. */
+/* Classes uploaded to an account (docs/homebrew-format.md): read, checked, reported, and played by the character rules. */
 
 import { describe, expect, it } from 'vitest';
 import {

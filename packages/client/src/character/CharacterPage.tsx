@@ -403,7 +403,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                     ].map((c) => ({
                       id: c.id,
                       label: c.name,
-                      tag: 'Yours',
+                      tag: 'Homebrew',
                       icon: <Emblem classId={c.id} size={48} />,
                       glow: emblemGlow(c.id),
                     })),

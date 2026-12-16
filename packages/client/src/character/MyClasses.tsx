@@ -1,5 +1,5 @@
 /*
- * Classes the viewer uploaded (docs/class-format.md): theirs alone, for
+ * Classes the viewer uploaded (docs/homebrew-format.md): theirs alone, for
  * their own characters. The library's "My classes" section uploads them and
  * shows what the engine made of each: what plays by itself, what the GM
  * rules on, and what is wrong with a file it could not use.
@@ -30,7 +30,7 @@ export interface UploadedClass extends UploadedClassEntry {
 
 type UploadResult = { ok: true; key: string; id: string; name: string; version: number; report: ClassReport } | { ok: false; report: ClassReport };
 
-export const FORMAT_URL = 'https://github.com/merlinm/graywatch/blob/main/docs/class-format.md';
+export const FORMAT_URL = 'https://github.com/merlinm/graywatch/blob/main/docs/homebrew-format.md';
 
 export const listMyClasses = () => api<{ classes: UploadedClassEntry[] }>('GET', '/classes').then((r) => r.classes);
 export const readMyClass = (key: string) => api<UploadedClass>('GET', `/classes/${key}`);
@@ -118,7 +118,7 @@ function UploadButton({ label, onDone }: { label: string; onDone: (r: UploadResu
       try {
         file = JSON.parse(await f.text());
       } catch {
-        throw new Error('that file is not JSON: a class file is a graywatch-class JSON file');
+        throw new Error('that file is not JSON: a homebrew file is a JSON file in the homebrew format');
       }
       onDone(await api<UploadResult>('POST', '/classes', { file }));
     } catch (err) {
@@ -152,14 +152,14 @@ export function MyClasses() {
   useEffect(() => void load(), []);
   return (
     <section className="my-classes">
-      <h2 className="lore-section">My classes</h2>
+      <h2 className="lore-section">Homebrew classes</h2>
       <p className="lore-lead">
-        A class of your own, written as a <a href={FORMAT_URL}>graywatch-class file</a>: what the engine can play, it plays; the rest is With GM. Classes you
-        upload are yours alone: only your characters can take them, and you answer for what you upload.
+        Homebrew: a class of your own, written in the <a href={FORMAT_URL}>homebrew format</a>. What the engine can play, it plays; the rest is With GM.
+        Homebrew you upload is yours alone: only your characters can take it, and you answer for what you upload.
       </p>
       <div className="row">
         <UploadButton
-          label="Upload a class"
+          label="Upload homebrew"
           onDone={(r) => {
             setLast(r);
             if (r.ok) void load();
@@ -184,7 +184,7 @@ export function MyClasses() {
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      {list && list.length === 0 && <p className="muted">You have not uploaded a class yet.</p>}
+      {list && list.length === 0 && <p className="muted">You have not uploaded any homebrew yet.</p>}
       {list && list.length > 0 && (
         <div className="lore-grid">
           {list.map((c) => (
@@ -193,7 +193,7 @@ export function MyClasses() {
                 <Emblem classId={c.id} size={76} />
               </span>
               <span className="lore-name">{c.name}</span>
-              <span className="lore-badge">Yours</span>
+              <span className="lore-badge">Homebrew</span>
               <span className="lore-facts">
                 <span>{c.automated} play by themselves</span>
                 <span>{c.gm} With GM</span>
@@ -250,8 +250,8 @@ export function MyClassPage({ classKey }: { classKey: string }) {
             <ClassCallout cls={k.def} />
           </div>
           <p className="muted small">
-            Yours alone, version {k.version}, uploaded {new Date(k.uploaded).toLocaleString()}. A character keeps the version it took until you move it up from
-            its page.
+            Homebrew, yours alone: version {k.version}, uploaded {new Date(k.uploaded).toLocaleString()}. A character keeps the version it took until you move
+            it up from its page.
           </p>
           <div className="row">
             <UploadButton
