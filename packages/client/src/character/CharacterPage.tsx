@@ -213,8 +213,15 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
   /* The subclass, when it comes at 1st level, is a step of its own; what hangs under it stays in Choices. */
   const subclassChoice = derived.choices.find((c) => c.subclass);
-  const choiceList = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass);
-  const groups = choiceGroups(choiceList, derived.pending);
+  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass);
+  /* Cantrips and spells are a step of their own; the rest share the Choices step, on tabs. */
+  const spellList = picks.filter(isSpellPick);
+  const choiceList = picks.filter((c) => !isSpellPick(c));
+  const langs = mergeLanguages(
+    choiceList.filter((c) => c.kind === 'language'),
+    build,
+  );
+  const groups = choiceGroups(choiceList, derived.pending, langs);
   const [tabWanted, setTab] = useState('race');
   const [subTab, setSubTab] = useState<string | null>(null);
   const sub = groups.find((g) => g.id === subTab) ?? groups[0];
@@ -238,6 +245,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
+    ...(spellList.length ? [{ id: 'spells', label: 'Spells', left: spellList.filter((c) => derived.pending.some((p) => p.id === c.id)).length }] : []),
     /* The last step: name and story, then Finish character at its foot. */
     { id: 'finish', label: 'Finish', left: build.details.name.trim() ? 0 : 1 },
   ];
@@ -495,16 +503,36 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                     <SubTabs tabs={groups} current={sub!.id} onGo={setSubTab} />
                     {/* The tab's picks scroll under the tabs, with the gilt arrows when they run long. Ability score choices (a half-elf's +1s) sit in the point buy table; starting equipment is filled in. */}
                     <Scroller key={sub!.id} className="choices-scroll" label={sub!.label}>
-                      <ChoiceList
-                        choices={choiceList.filter((c) => groupOf(c) === sub!.id)}
-                        build={build}
-                        sheet={derived.sheet}
-                        errors={derived.errors}
-                        change={change}
-                      />
+                      {sub!.id === 'Languages' && langs ? (
+                        /* Every language pick (race, background, class) as one: the picks are shared out to each source behind the scenes. */
+                        <ChoiceList
+                          choices={[langs.choice]}
+                          build={langs.build}
+                          sheet={derived.sheet}
+                          errors={langs.errors(derived.errors)}
+                          change={(f) => change((b) => langs.apply(b, f(structuredClone(langs.build)).choices[langs.choice.id] ?? []))}
+                        />
+                      ) : (
+                        <ChoiceList
+                          choices={choiceList.filter((c) => groupOf(c) === sub!.id)}
+                          build={build}
+                          sheet={derived.sheet}
+                          errors={derived.errors}
+                          change={change}
+                        />
+                      )}
                     </Scroller>
                   </>
                 )}
+              </div>
+            )}
+
+            {tab === 'spells' && (
+              <div className="choices-step">
+                <h3>Spells</h3>
+                <Scroller className="choices-scroll" label="Spells">
+                  <ChoiceList choices={spellList} build={build} sheet={derived.sheet} errors={derived.errors} change={change} />
+                </Scroller>
               </div>
             )}
 
@@ -1569,18 +1597,55 @@ const sourceOf = (id: string) =>
 const SKILL_ABILITY: Record<string, string> = Object.fromEntries(SRD_CONTENT.skills.map((k) => [k.id, k.ability.toUpperCase()]));
 
 /** The Choices tab's sub-tab a choice sits in: where it comes from, with spells apart. */
-/* Spells, and languages from wherever they come (race, background, class), each gather on a tab of their own. */
-const groupOf = (c: ChoicePoint) => (c.kind === 'cantrip' || c.kind === 'spell' ? 'Spells' : c.kind === 'language' ? 'Languages' : sourceOf(c.id));
-const LAST_GROUPS = ['Languages', 'Spells'];
-function choiceGroups(choices: ChoicePoint[], pending: { id: string }[]): Crumb[] {
+const isSpellPick = (c: ChoicePoint) => c.kind === 'cantrip' || c.kind === 'spell';
+/* Languages, from wherever they come (race, background, class), gather on a tab of their own, last. */
+const groupOf = (c: ChoicePoint) => (c.kind === 'language' ? 'Languages' : sourceOf(c.id));
+function choiceGroups(choices: ChoicePoint[], pending: { id: string }[], langs: LanguagePick | null): Crumb[] {
   const ids: string[] = [];
   for (const c of choices) if (!ids.includes(groupOf(c))) ids.push(groupOf(c));
-  ids.sort((a, b) => LAST_GROUPS.indexOf(a) - LAST_GROUPS.indexOf(b));
+  ids.sort((a, b) => Number(a === 'Languages') - Number(b === 'Languages'));
   return ids.map((id) => ({
     id,
     label: id,
-    left: choices.filter((c) => groupOf(c) === id).filter((c) => pending.some((p) => p.id === c.id)).length,
+    /* The merged languages count the languages still to pick; other tabs, their open choices. */
+    left:
+      id === 'Languages' && langs
+        ? langs.choice.count - langs.choice.picked.length
+        : choices.filter((c) => groupOf(c) === id).filter((c) => pending.some((p) => p.id === c.id)).length,
   }));
+}
+
+/** Several language picks shown as one (a race's 1 and a background's 2 as "choose 3"). */
+interface LanguagePick {
+  choice: ChoicePoint;
+  /** The build as the one pick sees it: its picks under the merged id. */
+  build: CharacterBuild;
+  /** The picks shared back out: each source's in turn takes what it offers, up to its count. */
+  apply: (b: CharacterBuild, picked: string[]) => CharacterBuild;
+  /** The engine's problems on any of the sources, named on the merged pick. */
+  errors: (all: Problem[]) => Problem[];
+}
+const LANGUAGES_ID = 'languages*';
+function mergeLanguages(cs: ChoicePoint[], build: CharacterBuild): LanguagePick | null {
+  if (cs.length < 2) return null;
+  const picked = cs.flatMap((c) => build.choices[c.id] ?? []);
+  const options = cs.flatMap((c) => c.options).filter((o, i, all) => all.findIndex((x) => x.id === o.id) === i);
+  const from = cs.map((c) => `${c.count} from ${sourceOf(c.id).toLowerCase()}`).join(', ');
+  const choice: ChoicePoint = { ...cs[0]!, id: LANGUAGES_ID, label: `Languages (${from})`, count: cs.reduce((n, c) => n + c.count, 0), picked, options };
+  return {
+    choice,
+    build: { ...build, choices: { ...build.choices, [LANGUAGES_ID]: picked } },
+    apply: (b, next) => {
+      const left = [...next];
+      for (const c of cs) {
+        const mine = left.filter((id) => c.options.some((o) => o.id === id)).slice(0, c.count);
+        b.choices[c.id] = mine;
+        for (const id of mine) left.splice(left.indexOf(id), 1);
+      }
+      return b;
+    },
+    errors: (all) => all.map((e) => (cs.some((c) => c.id === e.path) ? { ...e, path: LANGUAGES_ID } : e)),
+  };
 }
 
 /** For a spell pick: its level and school, and whether the engine plays it on the map. */
