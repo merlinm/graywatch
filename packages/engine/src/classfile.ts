@@ -25,6 +25,8 @@ import {
   type ItemGrant,
   type OptionDef,
   type AmountSpec,
+  type CompanionAttackDef,
+  type CompanionDef,
   type WeaponRider,
 } from './character';
 
@@ -551,9 +553,9 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
     if (!id) bad(`${path}.id`, 'lower case letters, digits and hyphens');
     const fname = typeof v.name === 'string' && v.name.trim() ? v.name.trim().slice(0, 60) : (bad(`${path}.name`, 'a name'), id);
     const text = typeof v.text === 'string' && v.text.trim() ? v.text.trim().slice(0, 2000) : (bad(`${path}.text`, 'what it does, in words'), '');
-    const kinds = ['auto', 'builtin', 'gm', 'choose'].filter((k) => v[k] !== undefined);
+    const kinds = ['auto', 'builtin', 'gm', 'choose', 'companion'].filter((k) => v[k] !== undefined);
     if (kinds.length !== 1 && !(kinds.length === 2 && kinds.includes('choose') && kinds.includes('gm')))
-      bad(path, 'give one of "auto", "builtin", "gm" or "choose"');
+      bad(path, 'give one of "auto", "builtin", "gm", "choose" or "companion"');
     const grants: Grants = {};
     let grow: { a: Amount; per: 'short' | 'long' } | undefined;
     const line = { level: lv, ...(sub ? { subclass: sub } : {}), name: fname };
@@ -581,6 +583,22 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
         grants.features = [{ id: b.id, name: fname, summary: text, automated: true, ...(Object.keys(data).length ? { data } : {}) }];
         report.automated.push({ ...line, how: b.how });
       }
+    } else if (v.companion !== undefined) {
+      const cd = companion(v.companion, `${path}.companion`, fname, text);
+      if (cd) {
+        grants.features = [{ id, name: fname, summary: text, automated: true, data: { companion: cd } }];
+        const how = [
+          `${cd.name}, a ${cd.size} ${cd.creatureType}`,
+          cd.turn === 'own-turn'
+            ? 'with its own turn'
+            : `acting in its owner's turn${cd.actCost !== 'none' ? ` (its attacks cost the owner's ${cd.actCost === 'bonus' ? 'bonus action' : 'action'})` : ''}`,
+          cd.summon.when === 'rest' ? 'made at the end of a long rest' : 'made by using the feature',
+          ...(cd.lasts ? [`lasting ${cd.lasts >= 3600 ? `${cd.lasts / 3600} hour` : `${cd.lasts / 60} minutes`}`] : []),
+        ];
+        report.automated.push({ ...line, how: how.join(', ') });
+        const saves = [...cd.attacks, ...(cd.modes ?? []).flatMap((m) => m.attacks)].filter((a) => a.save);
+        for (const a of saves) report.gm.push({ ...line, name: `${cd.name}: ${a.name}`, note: 'a save or an area: the GM rules on it from its words' });
+      }
     } else if (v.gm !== undefined) {
       const g = gm(v.gm, `${path}.gm`, id, fname, lv);
       if (g) {
@@ -601,6 +619,180 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
     }
     return { grants, label: fname, id, summary: text, ...(grow ? { grow } : {}) };
   };
+
+  /** A companion: a creature the feature brings, its numbers as amounts of the owner's (docs: Companions). */
+  function companion(v: unknown, path: string, featureName: string, text: string): CompanionDef | null {
+    if (!isObj(v)) {
+      bad(path, 'a companion: { "id", "name", "size", "ac", "hp", … }');
+      return null;
+    }
+    const KEYS = [
+      'id',
+      'name',
+      'size',
+      'kind',
+      'ac',
+      'hp',
+      'speedFt',
+      'flyFt',
+      'swimFt',
+      'abilities',
+      'saves',
+      'skills',
+      'resist',
+      'immune',
+      'conditionImmune',
+      'darkvisionFt',
+      'attacks',
+      'turn',
+      'actCost',
+      'summon',
+      'lasts',
+      'limit',
+      'rebuild',
+      'modes',
+    ];
+    for (const k of Object.keys(v)) if (!KEYS.includes(k)) bad(`${path}.${k}`, 'not part of a companion');
+    const cid = typeof v.id === 'string' && ID.test(v.id) ? v.id : (bad(`${path}.id`, 'lower case letters, digits and hyphens'), 'companion');
+    const cname = typeof v.name === 'string' && v.name.trim() ? v.name.trim().slice(0, 40) : (bad(`${path}.name`, 'a name'), featureName);
+    const SIZES = ['tiny', 'small', 'medium', 'large', 'huge'] as const;
+    const size = SIZES.includes(v.size as (typeof SIZES)[number]) ? (v.size as CompanionDef['size']) : (bad(`${path}.size`, SIZES.join(', ')), 'medium');
+    const kind =
+      typeof v.kind === 'string' && /^[a-z]{2,20}$/.test(v.kind) ? v.kind : (bad(`${path}.kind`, 'beast, construct, elemental, fey, object, …'), 'beast');
+    const ac = amount(v.ac, `${path}.ac`);
+    const hp = amount(v.hp, `${path}.hp`);
+    const speed = (k: string) => (v[k] === undefined ? undefined : num(v[k], `${path}.${k}`, 0, 120));
+    const abil = {} as Record<Ability, number>;
+    if (!isObj(v.abilities)) bad(`${path}.abilities`, '{ "str": 14, "dex": 12, … }, all six');
+    for (const a of ABILITIES) abil[a] = isObj(v.abilities) ? (num(v.abilities[a], `${path}.abilities.${a}`, 1, 30) ?? 10) : 10;
+    const conds = list<Condition>(v.conditionImmune, `${path}.conditionImmune`, (x) => (CONDITIONS as readonly string[]).includes(x), 'a condition');
+    const attacks = (x: unknown, p: string): CompanionAttackDef[] => {
+      if (x === undefined) return [];
+      if (!Array.isArray(x)) {
+        bad(p, 'a list of attacks');
+        return [];
+      }
+      const out: CompanionAttackDef[] = [];
+      x.forEach((a, i) => {
+        const q = `${p}[${i}]`;
+        if (!isObj(a)) return bad(q, 'an attack: { "id", "name", "kind", "dice", "type", … }');
+        for (const k of Object.keys(a))
+          if (!['id', 'name', 'kind', 'reachFt', 'rangeFt', 'toHit', 'dice', 'plus', 'type', 'save', 'area'].includes(k))
+            bad(`${q}.${k}`, 'not part of an attack');
+        const aid = typeof a.id === 'string' && ID.test(a.id) ? a.id : (bad(`${q}.id`, 'lower case and hyphens'), `attack-${i}`);
+        const aname = typeof a.name === 'string' && a.name.trim() ? a.name.trim().slice(0, 40) : (bad(`${q}.name`, 'a name'), aid);
+        const akind = a.kind === 'melee' || a.kind === 'ranged' ? a.kind : (bad(`${q}.kind`, 'melee or ranged'), 'melee');
+        const dice = typeof a.dice === 'string' && DICE.test(a.dice) ? a.dice : (bad(`${q}.dice`, 'dice, as "1d8"'), '1d4');
+        const type = (DAMAGE_TYPES as readonly string[]).includes(String(a.type)) ? (a.type as DamageType) : (bad(`${q}.type`, 'a damage type'), 'bludgeoning');
+        const plus = a.plus === undefined ? undefined : amount(a.plus, `${q}.plus`);
+        const att: CompanionAttackDef = { id: aid, name: aname, kind: akind, toHit: 'spell', dice, type, ...(plus ? { plus: spec(plus) } : {}) };
+        if (akind === 'melee' && a.reachFt !== undefined) att.reachFt = num(a.reachFt, `${q}.reachFt`, 5, 30);
+        if (akind === 'ranged')
+          att.rangeFt = a.rangeFt === undefined ? (bad(`${q}.rangeFt`, 'its range in feet'), 30) : (num(a.rangeFt, `${q}.rangeFt`, 5, 600) ?? 30);
+        if (isObj(a.save)) {
+          const ab = ability(a.save.ability, `${q}.save.ability`) ?? 'dex';
+          const dc = a.save.dc === 'spell' ? 'spell' : (num(a.save.dc, `${q}.save.dc`, 5, 30) ?? 10);
+          const area =
+            isObj(a.area) && typeof a.area.shape === 'string' && typeof a.area.ft === 'number'
+              ? { shape: a.area.shape.slice(0, 20), ft: a.area.ft }
+              : undefined;
+          att.save = { ability: ab, dc, ...(a.save.half === true ? { half: true } : {}), ...(area ? { area } : {}) };
+        } else if (a.save !== undefined) bad(`${q}.save`, '{ "ability": "dex", "dc": "spell", "half": true }');
+        else if (a.toHit !== undefined && a.toHit !== 'spell') {
+          const t = amount(a.toHit, `${q}.toHit`);
+          if (t) att.toHit = spec(t);
+        }
+        out.push(att);
+      });
+      return out;
+    };
+    const turn =
+      v.turn === undefined
+        ? 'own-turn'
+        : v.turn === 'own-turn' || v.turn === 'owner-turn'
+          ? v.turn
+          : (bad(`${path}.turn`, 'own-turn or owner-turn'), 'own-turn');
+    const COSTS = ['action', 'bonus', 'none'] as const;
+    const cost = (x: unknown, p: string, dflt: (typeof COSTS)[number]) =>
+      x === undefined ? dflt : COSTS.includes(x as (typeof COSTS)[number]) ? (x as (typeof COSTS)[number]) : (bad(p, 'action, bonus or none'), dflt);
+    const actCost = cost(v.actCost, `${path}.actCost`, 'none');
+    if (turn === 'own-turn' && actCost !== 'none')
+      bad(`${path}.actCost`, "a companion with its own turn has no owner's action to spend: make it owner-turn, or leave actCost out");
+    const spendsOf = (x: unknown, p: string, slot: boolean): string | undefined => {
+      if (x === undefined) return undefined;
+      if (slot && x === 'spell-slot') return 'spell-slot';
+      if (typeof x === 'string' && resources.has(x)) {
+        resources.get(x)!.spentBy.push(featureName);
+        return x;
+      }
+      bad(p, `${slot ? '"spell-slot", or ' : ''}a resource's id (${[...resources.keys()].join(', ') || 'none given'})`);
+      return undefined;
+    };
+    let summon: CompanionDef['summon'] = { when: 'rest', cost: 'none' };
+    if (isObj(v.summon)) {
+      const s0 = v.summon;
+      for (const k of Object.keys(s0)) if (!['when', 'cost', 'spends', 'spendsAmount'].includes(k)) bad(`${path}.summon.${k}`, 'not part of summon');
+      const when = s0.when === undefined ? 'rest' : s0.when === 'rest' || s0.when === 'use' ? s0.when : (bad(`${path}.summon.when`, 'rest or use'), 'rest');
+      const sp = spendsOf(s0.spends, `${path}.summon.spends`, false);
+      summon = {
+        when,
+        cost: cost(s0.cost, `${path}.summon.cost`, 'none'),
+        ...(sp ? { spends: sp } : {}),
+        ...(s0.spendsAmount !== undefined ? { amount: num(s0.spendsAmount, `${path}.summon.spendsAmount`, 1, 20) ?? 1 } : {}),
+      };
+    } else if (v.summon !== undefined) bad(`${path}.summon`, '{ "when": "rest" } or { "when": "use", "cost": "action", "spends": "…" }');
+    const LASTS: Record<string, number | null> = { 'until-dead': null, '1 hour': 3600, '10 minutes': 600, '1 minute': 60, '8 hours': 28800 };
+    const lasts =
+      v.lasts === undefined ? null : String(v.lasts) in LASTS ? LASTS[String(v.lasts)]! : (bad(`${path}.lasts`, Object.keys(LASTS).join(', ')), null);
+    if (summon.when === 'use' && lasts === null && !summon.spends && summon.cost === 'none')
+      warn(`${path}.summon`, 'made by using the feature, it costs nothing and lasts until destroyed: there is no limit on making it again');
+    let rebuild: CompanionDef['rebuild'];
+    if (isObj(v.rebuild)) {
+      const sp = spendsOf(v.rebuild.spends, `${path}.rebuild.spends`, true);
+      if (sp) rebuild = { cost: cost(v.rebuild.cost, `${path}.rebuild.cost`, 'action'), spends: sp };
+      else if (v.rebuild.spends === undefined) bad(`${path}.rebuild.spends`, '"spell-slot", or a resource\'s id');
+    } else if (v.rebuild !== undefined) bad(`${path}.rebuild`, '{ "cost": "action", "spends": "spell-slot" }');
+    let modes: CompanionDef['modes'];
+    if (v.modes !== undefined) {
+      if (!Array.isArray(v.modes) || v.modes.length < 2) bad(`${path}.modes`, 'two or more modes to choose from');
+      else
+        modes = v.modes.flatMap((m, i) => {
+          const q = `${path}.modes[${i}]`;
+          if (!isObj(m)) return (bad(q, 'a mode: { "id", "name", "text", "attacks" }'), []);
+          const mid = typeof m.id === 'string' && ID.test(m.id) ? m.id : (bad(`${q}.id`, 'lower case and hyphens'), `mode-${i}`);
+          const mname = typeof m.name === 'string' && m.name.trim() ? m.name.trim().slice(0, 40) : (bad(`${q}.name`, 'a name'), mid);
+          const mtext = typeof m.text === 'string' ? m.text.trim().slice(0, 500) : '';
+          return [{ id: mid, name: mname, text: mtext, attacks: attacks(m.attacks, `${q}.attacks`) }];
+        });
+    }
+    return {
+      id: cid,
+      name: cname,
+      text,
+      size,
+      creatureType: kind,
+      ac: ac ? spec(ac) : { base: 10 },
+      hp: hp ? spec(hp) : { base: 1 },
+      speedFt: speed('speedFt') ?? 30,
+      ...(speed('flyFt') ? { flyFt: speed('flyFt') } : {}),
+      ...(speed('swimFt') ? { swimFt: speed('swimFt') } : {}),
+      abilities: abil,
+      saves: abilities(v.saves, `${path}.saves`),
+      skills: skills(v.skills, `${path}.skills`),
+      resist: damageTypes(v.resist, `${path}.resist`),
+      immune: damageTypes(v.immune, `${path}.immune`),
+      conditionImmune: conds,
+      ...(v.darkvisionFt !== undefined ? { darkvisionFt: num(v.darkvisionFt, `${path}.darkvisionFt`, 0, 300) ?? 0 } : {}),
+      attacks: attacks(v.attacks, `${path}.attacks`),
+      turn,
+      actCost,
+      summon,
+      lasts,
+      limit: v.limit === undefined ? 1 : (num(v.limit, `${path}.limit`, 1, 6) ?? 1),
+      ...(rebuild ? { rebuild } : {}),
+      ...(modes ? { modes } : {}),
+    };
+  }
 
   /** A With GM feature: its cost, what it spends, its own uses. */
   function gm(

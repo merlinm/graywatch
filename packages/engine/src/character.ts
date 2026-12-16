@@ -20,12 +20,14 @@ import { keptRolls, rollDice } from './dice';
 import type { Rng } from './rng';
 import { abilityMod, proficiencyBonus } from './rules';
 import { SPELL_LIST, type SpellEntry } from './spells';
+import { SIZE_FT } from './grid';
 import {
   ABILITIES,
   type Ability,
   type Attack,
   type Condition,
   type ConditionalDamage,
+  type CreatureStats,
   type CreatureTraits,
   type KengoTraits,
   type DamageType,
@@ -144,6 +146,79 @@ export interface FeatureData {
   kengo?: KengoTraits;
   immune?: DamageType[];
   conditionImmune?: Condition[];
+  /** A creature or construct the feature brings (an uploaded class's): its stats as amounts, worked out on the sheet. */
+  companion?: CompanionDef;
+}
+
+/** A companion's attack, as an uploaded class writes it: numbers as amounts of the owner's. */
+export interface CompanionAttackDef {
+  id: string;
+  name: string;
+  kind: 'melee' | 'ranged';
+  reachFt?: number;
+  rangeFt?: number;
+  /** `spell`: the owner's spell attack; or an amount. */
+  toHit: 'spell' | AmountSpec;
+  dice: string;
+  plus?: AmountSpec;
+  type: DamageType;
+  /** A save in place of an attack roll (an area): played With GM for now, from its words. */
+  save?: { ability: Ability; dc: 'spell' | number; half?: boolean; area?: { shape: string; ft: number } };
+}
+
+/** How a companion comes, goes and acts (docs/class-format.md, Companions). */
+export interface CompanionDef {
+  id: string;
+  name: string;
+  text: string;
+  size: 'tiny' | 'small' | 'medium' | 'large' | 'huge';
+  creatureType: string;
+  ac: AmountSpec;
+  hp: AmountSpec;
+  speedFt: number;
+  flyFt?: number;
+  swimFt?: number;
+  abilities: Record<Ability, number>;
+  saves: Ability[];
+  skills: string[];
+  resist: DamageType[];
+  immune: DamageType[];
+  conditionImmune: Condition[];
+  darkvisionFt?: number;
+  attacks: CompanionAttackDef[];
+  /** own-turn: its own initiative and turn; owner-turn: no place in the turn order, it acts in its owner's turn. */
+  turn: 'own-turn' | 'owner-turn';
+  /** owner-turn: what its attack costs its owner. */
+  actCost: 'action' | 'bonus' | 'none';
+  /** How it comes: at the end of a long rest, or by using the feature (with its cost and what it spends). */
+  summon: { when: 'rest' | 'use'; cost: 'action' | 'bonus' | 'none'; spends?: string; amount?: number };
+  /** How long it stays, in seconds; null: until destroyed. */
+  lasts: number | null;
+  limit: number;
+  /** Bringing it back once destroyed: its cost, and what it spends (`spell-slot`: any spell slot). */
+  rebuild?: { cost: 'action' | 'bonus' | 'none'; spends: string };
+  /** A choice made each time it comes, each with its own attacks. */
+  modes?: { id: string; name: string; text: string; attacks: CompanionAttackDef[] }[];
+}
+
+/** A companion as the sheet works it out at the owner's level: ready to stand on a map. */
+export interface SheetCompanion {
+  id: string;
+  /** The feature that brings it. */
+  featureId: string;
+  name: string;
+  text: string;
+  stats: CreatureStats;
+  skills: Record<string, number>;
+  /** Attacks the engine does not play (saves, areas): for the GM, in words. */
+  gmAttacks: string[];
+  modes?: { id: string; name: string; text: string; attacks: Attack[]; gmAttacks: string[] }[];
+  turn: CompanionDef['turn'];
+  actCost: CompanionDef['actCost'];
+  summon: CompanionDef['summon'];
+  lasts: number | null;
+  limit: number;
+  rebuild?: CompanionDef['rebuild'];
 }
 
 /**
@@ -826,6 +901,8 @@ export interface CharacterSheet {
   };
   features: SheetFeature[];
   items: SheetItem[];
+  /** Creatures its features bring (an uploaded class's companions), worked out at its level. */
+  companions?: SheetCompanion[];
 }
 
 export interface SheetClass {
@@ -1915,6 +1992,79 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     };
   }
 
+  /* Companions an uploaded class's features bring, at the level of the class that brings each. */
+  const companions: SheetCompanion[] = [];
+  for (const f of acc.features) {
+    const cd = f.data?.companion;
+    if (!cd) continue;
+    const at = { mods, classLevel: levelFor(f.id), level, prof };
+    const cls = content.classes.find((c) => c.id === featureClass.get(f.id));
+    const spellAttack = prof + mods[cls?.spellcasting?.ability ?? casting?.ability ?? 'int'];
+    const spellDc = 8 + spellAttack;
+    const attacksOf = (list: CompanionAttackDef[]) => {
+      const out: Attack[] = [];
+      const gm: string[] = [];
+      for (const a of list) {
+        const plus = a.plus ? resolveAmount(a.plus, at) : 0;
+        if (a.save) {
+          const dc = a.save.dc === 'spell' ? spellDc : a.save.dc;
+          const area = a.save.area ? `, ${a.save.area.ft}-ft ${a.save.area.shape}` : '';
+          gm.push(
+            `${a.name}: ${a.save.ability.toUpperCase()} save DC ${dc}${area}, ${a.dice}${plus ? `+${plus}` : ''} ${a.type}${a.save.half ? ', half on a save' : ''}`,
+          );
+          continue;
+        }
+        out.push({
+          id: a.id,
+          name: a.name,
+          kind: a.kind,
+          toHit: a.toHit === 'spell' ? spellAttack : resolveAmount(a.toHit, at),
+          ...(a.kind === 'melee' ? { reachFt: a.reachFt ?? 5 } : { rangeFt: [a.rangeFt ?? 30, (a.rangeFt ?? 30) * 4] as [number, number] }),
+          damage: [{ dice: a.dice, bonus: plus, type: a.type }],
+        });
+      }
+      return { attacks: out, gmAttacks: gm };
+    };
+    const own = attacksOf(cd.attacks);
+    const stats: CreatureStats = {
+      name: cd.name,
+      creatureType: cd.creatureType,
+      sizeFt: SIZE_FT[cd.size],
+      ac: resolveAmount(cd.ac, at),
+      maxHp: Math.max(1, resolveAmount(cd.hp, at)),
+      speedFt: cd.speedFt,
+      abilities: { ...cd.abilities },
+      profBonus: prof,
+      saveProfs: [...cd.saves],
+      initiativeBonus: abilityMod(cd.abilities.dex),
+      attacksPerAction: 1,
+      attacks: own.attacks,
+      resist: [...cd.resist],
+      immune: [...cd.immune],
+      vulnerable: [],
+      conditionImmune: [...cd.conditionImmune],
+      spellcasting: null,
+      ...(cd.darkvisionFt ? { darkvisionFt: cd.darkvisionFt } : {}),
+    };
+    const skillIds = new Map(content.skills.map((x) => [x.id, x.ability]));
+    companions.push({
+      id: cd.id,
+      featureId: f.id,
+      name: cd.name,
+      text: cd.text,
+      stats,
+      skills: Object.fromEntries(cd.skills.filter((k) => skillIds.has(k)).map((k) => [k, abilityMod(cd.abilities[skillIds.get(k)!]) + prof])),
+      gmAttacks: own.gmAttacks,
+      ...(cd.modes ? { modes: cd.modes.map((m) => ({ id: m.id, name: m.name, text: m.text, ...attacksOf(m.attacks) })) } : {}),
+      turn: cd.turn,
+      actCost: cd.actCost,
+      summon: { ...cd.summon },
+      lasts: cd.lasts,
+      limit: cd.limit,
+      ...(cd.rebuild ? { rebuild: { ...cd.rebuild } } : {}),
+    });
+  }
+
   /* Outside the rules, for the GM to judge: multiclassing where the campaign has it off, or without the scores for it. */
   const warnings: Problem[] = [];
   if (classLevels.size > 1) {
@@ -1987,6 +2137,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     casting,
     ...(castings.length > 1 ? { castings } : {}),
     attacks,
+    ...(companions.length ? { companions } : {}),
     features: acc.features.map((f) =>
       f.uses && (f.uses.plusMod || f.uses.perLevel || f.uses.pb || f.uses.atLeast !== undefined)
         ? {

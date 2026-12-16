@@ -468,4 +468,60 @@ describe('an uploaded class', () => {
     const ash = { ...build(def), choices: { ...build(def).choices, 'class@3/subclass': ['ash'] } };
     expect(deriveSheet({ ...ash, classes: [def] }, { levels: four }).sheet.spellcasting ?? null).toBeNull();
   });
+
+  it('brings a companion: its numbers from the owner, its turn and costs, and saves for the GM', () => {
+    const hound = {
+      id: 'forge-hound',
+      name: 'Forge hound',
+      size: 'medium',
+      kind: 'construct',
+      ac: { base: 13, pb: 1 },
+      hp: { base: 2, mod: 'int', perLevel: 5 },
+      speedFt: 40,
+      abilities: { str: 14, dex: 12, con: 14, int: 4, wis: 10, cha: 6 },
+      saves: ['dex', 'con'],
+      immune: ['poison'],
+      conditionImmune: ['charmed'],
+      attacks: [
+        { id: 'bite', name: 'Bite', kind: 'melee', toHit: 'spell', dice: '1d8', plus: { pb: 1 }, type: 'piercing' },
+        { id: 'breath', name: 'Hot breath', kind: 'ranged', rangeFt: 15, dice: '2d6', type: 'fire', save: { ability: 'dex', dc: 'spell', half: true } },
+      ],
+      turn: 'owner-turn',
+      actCost: 'bonus',
+      summon: { when: 'rest' },
+      rebuild: { cost: 'action', spends: 'spell-slot' },
+    };
+    const file: { levels: Record<string, unknown[]> } = structuredClone(LANTERN);
+    file.levels['1'] = [...file.levels['1']!, { id: 'hound', name: 'Forge Hound', text: 'A metal hound that follows you.', companion: hound }];
+    const r = compileClassFile(file, { accountId: 7 });
+    if (!r.ok) throw new Error(JSON.stringify(r.report.problems));
+    expect(r.report.automated.find((a) => a.name === 'Forge Hound')?.how).toContain("its attacks cost the owner's bonus action");
+    expect(r.report.gm.map((a) => a.name)).toContain('Forge hound: Hot breath');
+    const content = withClasses(SRD_CONTENT, [r.def]);
+    /* Human: Int 9 (-1), Wis 14 (+2); proficiency +2. */
+    const s1 = deriveSheet(build(r.def), { levels: [{ classId: r.def.id, hp: 10 }], content }).sheet;
+    const c1 = s1.companions![0]!;
+    expect(c1).toMatchObject({
+      id: 'forge-hound',
+      featureId: 'hound',
+      turn: 'owner-turn',
+      actCost: 'bonus',
+      summon: { when: 'rest', cost: 'none' },
+      lasts: null,
+    });
+    expect(c1.stats).toMatchObject({ ac: 15, maxHp: 6, speedFt: 40, sizeFt: 5, initiativeBonus: 1 });
+    expect(c1.stats.attacks[0]).toMatchObject({ id: 'bite', toHit: 4 });
+    expect(c1.gmAttacks).toEqual([expect.stringContaining('Hot breath')]);
+    /* 5th level: Wis 16 after the 4th-level increase (+3), proficiency +3. */
+    const five = Array.from({ length: 5 }, () => ({ classId: r.def.id, hp: 6 }));
+    const c5 = deriveSheet(build(r.def), { levels: five, content }).sheet.companions![0]!;
+    expect(c5.stats).toMatchObject({ ac: 16, maxHp: 26 });
+    expect(c5.stats.attacks[0]).toMatchObject({ toHit: 6 });
+
+    const own: { levels: Record<string, unknown[]> } = structuredClone(file);
+    own.levels['1'] = [...LANTERN.levels['1'], { id: 'hound', name: 'Forge Hound', text: 'x', companion: { ...hound, turn: 'own-turn' } }];
+    const bad = compileClassFile(own, { accountId: 7 });
+    expect(bad.ok).toBe(false);
+    expect(bad.report.problems.map((p) => p.path)).toContain('levels.1[3].companion.actCost');
+  });
 });
