@@ -109,15 +109,36 @@ export function SubclassCallout({ cls, subclassId, label, summary }: { cls: Clas
   );
 }
 
+/**
+ * A class's level table for a character taking a level in it: the levels it
+ * has greyed, the one it is taking marked, its subclass (if picked) woven in.
+ */
+export function LevelTable({ cls, subclassId, have }: { cls: ClassDef; subclassId: string | null; have: number }) {
+  const label = subclassPick(cls)?.options.find((o) => o.id === subclassId)?.label ?? subclassId ?? '';
+  return (
+    <div className="class-callout level-table">
+      <Progression
+        rows={progression(cls)}
+        casting={!!cls.spellcasting}
+        sub={subclassId ? { label, rows: progression(cls, subclassId) } : undefined}
+        mark={{ have, taking: have + 1 }}
+      />
+    </div>
+  );
+}
+
 function Progression({
   rows,
   casting,
   sub,
+  mark,
 }: {
   rows: ProgressionRow[];
   casting: boolean;
   /** A subclass's own rows, shown in the class's at their levels. */
   sub?: { label: string; rows: ProgressionRow[] } | undefined;
+  /** A character's place in the table: the levels it has, and the one it is taking. */
+  mark?: { have: number; taking: number };
 }) {
   const [full, setFull] = useState(false);
   return (
@@ -151,7 +172,13 @@ function Progression({
                 ]
               : [];
             return (
-              <tr key={r.level} className={own.length ? 'sub-row' : undefined}>
+              <tr
+                key={r.level}
+                className={
+                  [own.length ? 'sub-row' : '', mark && r.level <= mark.have ? 'had' : '', mark?.taking === r.level ? 'taking' : ''].join(' ').trim() ||
+                  undefined
+                }
+              >
                 <td>{ORDINAL[r.level] ?? r.level}</td>
                 <td>+{proficiency(r.level)}</td>
                 <td>

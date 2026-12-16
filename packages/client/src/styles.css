@@ -7706,9 +7706,76 @@ table.pointbuy .stepper button {
   color: var(--warn, #e0a050);
 }
 
-/* Taking a level: hit points as three cards */
+/* Taking a level: the class and hit points chosen in the banner, the class's table below. */
 .level-banner.taking {
   margin-bottom: 10px;
+}
+.level-banner .lb-take {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+.level-banner .lb-square {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  color: var(--gilt-light);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--gilt-dark);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.level-banner .lb-square:hover,
+.level-banner .lb-square:focus-visible,
+.level-banner button.lb-square.on {
+  background: rgba(0, 0, 0, 0.45);
+  border-color: var(--gilt-light);
+  box-shadow: 0 0 12px rgba(224, 180, 90, 0.45);
+}
+.level-banner .lb-plus {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gilt-light);
+  text-shadow: 0 0 4px #000;
+}
+.level-banner .lb-heart {
+  width: 40px;
+  height: 40px;
+  fill: #b8322a;
+  stroke: var(--gilt-light);
+  stroke-width: 1.2;
+}
+.level-banner .lb-hp-wrap {
+  position: relative;
+}
+.level-banner .lb-float {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 560px;
+  padding: 12px;
+  background: linear-gradient(#3d2614, #2a190c);
+  border: 1px solid var(--gilt-light);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.level-banner .lb-float .hp-cards {
+  margin: 0 0 6px;
 }
 .hp-cards {
   display: grid;
@@ -7764,6 +7831,58 @@ table.pointbuy .stepper button {
 .hp-cards small {
   font-size: 11px;
   opacity: 0.75;
+}
+
+/* Option cards (invocations, pact boons, metamagic): one already had, or out of picks, greys out. */
+.hp-modal.class-modal {
+  width: min(760px, calc(100vw - 32px));
+}
+/* Taking a level fills the pane: the banner and the tabs stay, the chosen tab scrolls. */
+.editor-section.tab-panel:has(> .levelup) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.levelup {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.levelup > .level-banner {
+  position: relative;
+  z-index: 3;
+  flex: none;
+}
+.levelup > .subtabs {
+  flex: none;
+}
+.levelup > .lu-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.lu-none {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--gilt-dark);
+  border-left: 4px solid var(--gilt);
+  border-radius: 6px;
+  background: rgba(224, 180, 90, 0.16);
+  font-size: 15px;
+}
+.level-table {
+  margin-top: 0;
+}
+.progression tr.had td {
+  opacity: 0.5;
+}
+.progression tr.taking td {
+  background: rgba(224, 180, 90, 0.22);
+  font-weight: 600;
+}
+.progression tr.taking td:first-child {
+  box-shadow: inset 3px 0 0 var(--gilt);
 }
 
 /* Option cards (invocations, pact boons, metamagic): one already had, or out of picks, greys out. */

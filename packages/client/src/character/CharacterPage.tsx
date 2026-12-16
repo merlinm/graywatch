@@ -41,7 +41,7 @@ import {
   type LevelHp,
 } from '@graywatch/engine';
 import { FactionTag } from '../LorePages';
-import { ClassCallout, SubclassCallout } from './ClassGuide';
+import { ClassCallout, LevelTable, SubclassCallout } from './ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
 import { Crumbs, Steady, SubTabs, TileGrid, Traits, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
@@ -657,6 +657,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const [swap, setSwap] = useState<{ choice: string; from: string; to: string } | null>(null);
   const [hp, setHp] = useState<'average' | 'roll' | 'entered'>('average');
   const [entered, setEntered] = useState('');
+  const [classOpen, setClassOpen] = useState(false);
+  const [hpOpen, setHpOpen] = useState(false);
   const [details, setDetails] = useState(s.build.details);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -684,6 +686,42 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   /* Picks this class may trade as it gains the level: what it has now, and what the new level offers. */
   const tradable = levelling && lvCls ? editPreview.choices.filter((c) => c.swap === lvCls.id && c.picked.length) : [];
   const tradeTo = swap ? (preview?.choices.find((c) => c.id === swap.choice)?.options ?? []).filter((o) => !s.build.choices[swap.choice]?.includes(o.id)) : [];
+  /* The level's choices one at a time: a tab for each (with the choices that hang under it), a trade if the class allows one, and the class's table. */
+  const groupOfChoice = (id: string) => id.split('=')[0]!;
+  const luTabs: Crumb[] = [
+    ...newChoices
+      .filter((c) => !c.id.includes('='))
+      .map((c) => ({
+        id: c.id,
+        label: c.label,
+        left: newChoices.filter((x) => groupOfChoice(x.id) === c.id).reduce((n, x) => n + Math.max(0, x.count - x.picked.length), 0),
+      })),
+    ...(tradable.length ? [{ id: 'trade', label: 'Trade a pick', left: null }] : []),
+    { id: 'table', label: `${lvCls?.name ?? 'Class'} table`, left: null },
+  ];
+  const [luTabPicked, setLuTab] = useState<string | null>(null);
+  const luTab = luTabs.some((x) => x.id === luTabPicked) ? luTabPicked! : (luTabs.find((x) => x.left)?.id ?? luTabs[0]!.id);
+  /* A tab finished moves on to the next one still open (if any). */
+  const luLeft = luTabs.find((x) => x.id === luTab)?.left ?? null;
+  const luLeftWas = useRef({ tab: luTab, left: luLeft });
+  useEffect(() => {
+    const was = luLeftWas.current;
+    luLeftWas.current = { tab: luTab, left: luLeft };
+    if (was.tab !== luTab || !was.left || luLeft !== 0) return;
+    const at = luTabs.findIndex((x) => x.id === luTab);
+    const open = [...luTabs.slice(at + 1), ...luTabs.slice(0, at)].find((x) => x.left);
+    if (open) setLuTab(open.id);
+  });
+  /* The hit point cards float until one is picked, or a click lands elsewhere. */
+  const hpWrap = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!hpOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!hpWrap.current?.contains(e.target as Node)) setHpOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [hpOpen]);
   const subclassId = cls ? subclassFor(s, editPreview.choices, cls.id) : null;
   /* What a class's next level brings, in a line. */
   const brings = (c: ClassDef, k: number) => {
@@ -846,163 +884,248 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                         </h3>
                         <p className="muted small">{lvCls && at ? brings(lvCls, at.classLevel) : null}</p>
                       </div>
-                    </div>
-                    <h4>Which class?</h4>
-                    <div className="class-step" role="radiogroup" aria-label="Class for this level">
-                      {mine.map((id) => {
-                        const c = classes.find((x) => x.id === id)!;
-                        const k = levelOf(id) + 1;
-                        const open = !!c.levels[String(k)];
-                        const sub = subclassFor(s, editPreview.choices, id);
-                        return (
+                      <div className="lb-take">
+                        <button
+                          type="button"
+                          className="lb-square"
+                          title={`${lvCls!.name}: take this level in another class (multiclassing)`}
+                          aria-label="Change class"
+                          onClick={() => setClassOpen(true)}
+                        >
+                          <Emblem classId={lvCls!.id} size={40} />
+                          <span className="lb-plus" aria-hidden>
+                            +
+                          </span>
+                        </button>
+                        <span className="lb-hp-wrap" ref={hpWrap}>
                           <button
-                            key={id}
                             type="button"
-                            role="radio"
-                            aria-checked={lvCls?.id === id}
-                            className={`class-card ${lvCls?.id === id ? 'on' : ''}`}
-                            disabled={!open}
-                            title={open ? undefined : `${c.name} level ${k} is not available yet`}
-                            onClick={() => pickClass(id)}
+                            className={`lb-square ${hpOpen ? 'on' : ''}`}
+                            title={`Hit points for this level: ${hp === 'average' ? `average ${average}` : hp === 'roll' ? `roll d${lvCls!.hitDie}` : `you rolled ${entered || '?'}`}, ${fmt(sheet.mods.con)} Con`}
+                            aria-label="Hit points"
+                            aria-expanded={hpOpen}
+                            onClick={() => setHpOpen(!hpOpen)}
                           >
-                            <Emblem classId={id} {...(sub ? { subclassId: sub } : {})} size={40} />
-                            <span>
-                              <b>
-                                {c.name} {k - 1} → {k}
-                              </b>
-                              <small>{open ? brings(c, k) : 'not available yet'}</small>
+                            <svg className="lb-heart" viewBox="0 0 24 24" aria-hidden>
+                              <path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.1 1.8-1.9 3.3-3.1 5.4-3.1 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z" />
+                            </svg>
+                            <span className="lb-plus" aria-hidden>
+                              +{hp === 'average' ? average : hp === 'roll' ? `d${lvCls!.hitDie}` : entered || '?'}
                             </span>
                           </button>
-                        );
-                      })}
-                    </div>
-                    <h5 className="class-step-sub">Start a new class (multiclassing)</h5>
-                    <div className="class-tiles" role="radiogroup" aria-label="A new class">
-                      {classes
-                        .filter((c) => !mine.includes(c.id))
-                        .map((c) => {
-                          const short = multiclassShortfall(c, sheet.abilities);
-                          const req = Object.entries(c.multiclass?.requires ?? {})
-                            .map(([a, n]) => `${a.toUpperCase()} ${n}`)
-                            .join(c.multiclass?.requiresAny ? ' or ' : ' + ');
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={lvCls?.id === c.id}
-                              className={`class-tile ${lvCls?.id === c.id ? 'on' : ''} ${short ? 'short' : ''}`}
-                              title={short ? `Outside the rules: ${short}. Your GM decides.` : `Needs ${req}: you have it`}
-                              onClick={() => pickClass(c.id)}
-                            >
-                              <Emblem classId={c.id} size={28} />
-                              <span>
-                                <b>{c.name}</b>
-                                <small>
-                                  d{c.hitDie} · {req}
-                                  {short ? ' ✗' : ' ✓'}
-                                </small>
-                              </span>
-                            </button>
-                          );
-                        })}
-                    </div>
-                    <h4>Hit points</h4>
-                    <div className="hp-cards" role="radiogroup" aria-label="Hit points">
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={hp === 'average'}
-                        className={hp === 'average' ? 'on' : ''}
-                        onClick={() => setHp('average')}
-                      >
-                        <b>{average}</b>
-                        <span>Take the average</span>
-                        <small>safe and steady</small>
-                      </button>
-                      <button type="button" role="radio" aria-checked={hp === 'roll'} className={hp === 'roll' ? 'on' : ''} onClick={() => setHp('roll')}>
-                        <b>d{lvCls!.hitDie}</b>
-                        <span>Roll the die</span>
-                        <small>the server rolls, once</small>
-                      </button>
-                      <div
-                        role="radio"
-                        aria-checked={hp === 'entered'}
-                        className={`hp-card-entry ${hp === 'entered' ? 'on' : ''}`}
-                        onClick={() => setHp('entered')}
-                      >
-                        <input
-                          type="number"
-                          min={1}
-                          max={lvCls!.hitDie}
-                          value={entered}
-                          placeholder="?"
-                          aria-label="Your roll"
-                          onFocus={() => setHp('entered')}
-                          onChange={(e) => setEntered(e.target.value)}
-                        />
-                        <span>I rolled</span>
-                        <small>at the table, 1 to {lvCls!.hitDie}</small>
+                          {hpOpen && (
+                            <div className="lb-float" onKeyDown={(e) => e.key === 'Escape' && setHpOpen(false)}>
+                              <div className="hp-cards" role="radiogroup" aria-label="Hit points">
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={hp === 'average'}
+                                  className={hp === 'average' ? 'on' : ''}
+                                  onClick={() => (setHp('average'), setHpOpen(false))}
+                                >
+                                  <b>{average}</b>
+                                  <span>Take the average</span>
+                                  <small>safe and steady</small>
+                                </button>
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={hp === 'roll'}
+                                  className={hp === 'roll' ? 'on' : ''}
+                                  onClick={() => (setHp('roll'), setHpOpen(false))}
+                                >
+                                  <b>d{lvCls!.hitDie}</b>
+                                  <span>Roll the die</span>
+                                  <small>the server rolls, once</small>
+                                </button>
+                                <div
+                                  role="radio"
+                                  aria-checked={hp === 'entered'}
+                                  className={`hp-card-entry ${hp === 'entered' ? 'on' : ''}`}
+                                  onClick={() => setHp('entered')}
+                                >
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={lvCls!.hitDie}
+                                    value={entered}
+                                    placeholder="?"
+                                    aria-label="Your roll"
+                                    onFocus={() => setHp('entered')}
+                                    onChange={(e) => setEntered(e.target.value)}
+                                  />
+                                  <span>I rolled</span>
+                                  <small>at the table, 1 to {lvCls!.hitDie}</small>
+                                </div>
+                              </div>
+                              <p className="muted small">Plus your Constitution modifier ({fmt(sheet.mods.con)}) and any per-level bonus.</p>
+                            </div>
+                          )}
+                        </span>
                       </div>
                     </div>
-                    <p className="muted small">Plus your Constitution modifier ({fmt(sheet.mods.con)}) and any per-level bonus.</p>
-                    {newChoices.length > 0 && <h4>New choices</h4>}
-                    <ChoiceList
-                      choices={newChoices}
-                      build={levelBuild}
-                      sheet={preview!.sheet}
-                      errors={preview!.errors}
-                      change={(f) => {
-                        const b = f(structuredClone(levelBuild));
-                        setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => !!at && k.startsWith(at.prefix))));
-                      }}
-                    />
-                    {tradable.length > 0 && (
-                      <div className="level-swap">
-                        <h4>Trade a pick</h4>
-                        <p className="muted small">{lvCls!.name} may let go of one pick as it gains a level, for another it can take now. You need not.</p>
-                        <div className="row-actions">
-                          <select
-                            aria-label="Pick to let go"
-                            value={swap ? `${swap.choice}\n${swap.from}` : ''}
-                            onChange={(e) => {
-                              const [choice, from] = e.target.value.split('\n');
-                              setSwap(choice && from ? { choice, from, to: '' } : null);
-                            }}
-                          >
-                            <option value="">Keep every pick</option>
-                            {tradable.flatMap((c) =>
-                              c.picked.map((p) => (
-                                <option key={`${c.id}\n${p}`} value={`${c.id}\n${p}`}>
-                                  {c.options.find((o) => o.id === p)?.label ?? p} ({c.label})
-                                </option>
-                              )),
-                            )}
-                          </select>
-                          {swap && (
-                            <select aria-label="Pick to take" value={swap.to} onChange={(e) => setSwap({ ...swap, to: e.target.value })}>
-                              <option value="">for…</option>
-                              {tradeTo.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.label}
-                                </option>
-                              ))}
-                            </select>
-                          )}
+                    {classOpen && (
+                      <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setClassOpen(false)}>
+                        <div
+                          className="hp-modal class-modal"
+                          role="dialog"
+                          aria-label="Class for this level"
+                          onKeyDown={(e) => e.key === 'Escape' && setClassOpen(false)}
+                        >
+                          <h2>
+                            Level {next} <span>· which class?</span>
+                          </h2>
+                          <div className="class-step" role="radiogroup" aria-label="Class for this level">
+                            {mine.map((id) => {
+                              const c = classes.find((x) => x.id === id)!;
+                              const k = levelOf(id) + 1;
+                              const open = !!c.levels[String(k)];
+                              const sub = subclassFor(s, editPreview.choices, id);
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={lvCls?.id === id}
+                                  className={`class-card ${lvCls?.id === id ? 'on' : ''}`}
+                                  disabled={!open}
+                                  title={open ? undefined : `${c.name} level ${k} is not available yet`}
+                                  onClick={() => (pickClass(id), setClassOpen(false))}
+                                >
+                                  <Emblem classId={id} {...(sub ? { subclassId: sub } : {})} size={40} />
+                                  <span>
+                                    <b>
+                                      {c.name} {k - 1} → {k}
+                                    </b>
+                                    <small>{open ? brings(c, k) : 'not available yet'}</small>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <h5 className="class-step-sub">Start a new class (multiclassing)</h5>
+                          <div className="class-tiles" role="radiogroup" aria-label="A new class">
+                            {classes
+                              .filter((c) => !mine.includes(c.id))
+                              .map((c) => {
+                                const short = multiclassShortfall(c, sheet.abilities);
+                                const req = Object.entries(c.multiclass?.requires ?? {})
+                                  .map(([a, n]) => `${a.toUpperCase()} ${n}`)
+                                  .join(c.multiclass?.requiresAny ? ' or ' : ' + ');
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={lvCls?.id === c.id}
+                                    className={`class-tile ${lvCls?.id === c.id ? 'on' : ''} ${short ? 'short' : ''}`}
+                                    title={short ? `Outside the rules: ${short}. Your GM decides.` : `Needs ${req}: you have it`}
+                                    onClick={() => (pickClass(c.id), setClassOpen(false))}
+                                  >
+                                    <Emblem classId={c.id} size={28} />
+                                    <span>
+                                      <b>{c.name}</b>
+                                      <small>
+                                        d{c.hitDie} · {req}
+                                        {short ? ' ✗' : ' ✓'}
+                                      </small>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                          </div>
+                          <div className="row-actions">
+                            <button type="button" onClick={() => setClassOpen(false)}>
+                              Close
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
-                    {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
-                    {preview && preview.warnings.length > 0 && (
-                      <div className="warnings">
-                        <b>Outside the rules</b> (your GM decides):
-                        <ul>
-                          {preview.warnings.map((w) => (
-                            <li key={w.message}>{w.message}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                    <SubTabs tabs={luTabs} current={luTab} onGo={setLuTab} />
+                    <div className="lu-body">
+                      {luTab === 'table' ? (
+                        <>
+                          {!newChoices.length && (
+                            <p className="lu-none">
+                              Nothing to choose at this level: just pick how you take your hit points, read what the level brings, and become level {next}.
+                            </p>
+                          )}
+                          <LevelTable
+                            cls={lvCls!}
+                            subclassId={subclassFor(s, editPreview.choices, lvCls!.id) ?? newChoices.find((x) => x.subclass)?.picked[0] ?? null}
+                            have={levelOf(lvCls!.id)}
+                          />
+                        </>
+                      ) : luTab === 'trade' ? (
+                        <div className="level-swap">
+                          <p className="muted small">
+                            {lvCls!.name} may let go of one pick as it gains a level, for another it can take now. You need not: pick one to let go, then what
+                            takes its place; pick it again to keep it after all.
+                          </p>
+                          {/* Each step drawn as its choice is (spell cards, option cards, a grid), from the choice's own kind. */}
+                          <ChoiceList
+                            free
+                            choices={tradable.map((c) => ({
+                              ...c,
+                              label: `Let go of one: ${c.label.toLowerCase()}`,
+                              count: 1,
+                              options: c.options.filter((o) => c.picked.includes(o.id)),
+                            }))}
+                            build={{ ...levelBuild, choices: Object.fromEntries(tradable.map((c) => [c.id, swap?.choice === c.id ? [swap.from] : []])) }}
+                            sheet={preview!.sheet}
+                            errors={[]}
+                            change={(f) => {
+                              const b = f({
+                                ...structuredClone(levelBuild),
+                                choices: Object.fromEntries(tradable.map((c) => [c.id, swap?.choice === c.id ? [swap.from] : []])),
+                              });
+                              /* The step that changed: a new pick to let go, or the old one taken back. */
+                              const moved = tradable.find((c) => (b.choices[c.id]?.[0] ?? '') !== (swap?.choice === c.id ? swap.from : ''));
+                              const from = moved && b.choices[moved.id]?.[0];
+                              if (moved) setSwap(from ? { choice: moved.id, from, to: '' } : null);
+                            }}
+                          />
+                          {swap && (
+                            <ChoiceList
+                              choices={(() => {
+                                const c = tradable.find((x) => x.id === swap.choice)!;
+                                return [{ ...c, label: `Take instead: ${c.label.toLowerCase()}`, count: 1, options: tradeTo }];
+                              })()}
+                              build={{ ...levelBuild, choices: { [swap.choice]: swap.to ? [swap.to] : [] } }}
+                              sheet={preview!.sheet}
+                              errors={[]}
+                              change={(f) => {
+                                const b = f({ ...structuredClone(levelBuild), choices: { [swap.choice]: swap.to ? [swap.to] : [] } });
+                                setSwap({ ...swap, to: b.choices[swap.choice]?.[0] ?? '' });
+                              }}
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <ChoiceList
+                          choices={newChoices.filter((x) => groupOfChoice(x.id) === luTab)}
+                          build={levelBuild}
+                          sheet={preview!.sheet}
+                          errors={preview!.errors}
+                          change={(f) => {
+                            const b = f(structuredClone(levelBuild));
+                            setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => !!at && k.startsWith(at.prefix))));
+                          }}
+                        />
+                      )}
+                      {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
+                      {preview && preview.warnings.length > 0 && (
+                        <div className="warnings">
+                          <b>Outside the rules</b> (your GM decides):
+                          <ul>
+                            {preview.warnings.map((w) => (
+                              <li key={w.message}>{w.message}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </>
@@ -1471,6 +1594,7 @@ function ChoiceList({
   sheet,
   errors,
   change,
+  free,
 }: {
   choices: ChoicePoint[];
   build: CharacterBuild;
@@ -1478,10 +1602,12 @@ function ChoiceList({
   /** The engine's problems: a picked option it names (a language you already have) is marked. */
   errors: Problem[];
   change: (f: (b: CharacterBuild) => CharacterBuild) => void;
+  /** Picks the character holds, offered to let go of: none is greyed as already had. */
+  free?: boolean;
 }) {
   /* A proficiency the character already has from elsewhere is greyed: taking it twice is wasted. */
   const have = (c: ChoicePoint, id: string) => {
-    if ((build.choices[c.id] ?? []).includes(id)) return false;
+    if (free || (build.choices[c.id] ?? []).includes(id)) return false;
     const skill = c.kind === 'skill' && !!sheet.skills[id]?.proficient;
     const lang = (c.kind === 'language' || c.kind === 'tool-or-language') && sheet.languages.includes(id);
     const tool = (c.kind === 'tool' || c.kind === 'tool-or-language') && sheet.tools.includes(id);
