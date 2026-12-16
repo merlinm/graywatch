@@ -12504,15 +12504,11 @@ a.hm-name:hover {
   color: #b8a585;
 }
 .hm-listed {
-  border-color: #2d6fd6;
   cursor: pointer;
 }
 .hm-join {
   margin-top: 8px;
   text-align: center;
-  background: #2d6fd6;
-  color: #fff;
-  border-color: #2d6fd6;
 }
 .hm-new {
   display: flex;
@@ -12783,4 +12779,55 @@ a.hm-name:hover {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/*
+ * Cards that are buttons (open campaigns, Click to create) keep their own
+ * colours: the app's button hover and focus must not paint them cream.
+ */
+.homepage button.hm-card,
+.homepage button.hm-card:hover:not(:disabled),
+.homepage button.hm-card:focus {
+  background: linear-gradient(#2c1f15, #1d140d);
+  color: #e8d9b8;
+}
+.homepage button.hm-blank,
+.homepage button.hm-blank:hover:not(:disabled),
+.homepage button.hm-blank:focus {
+  background: rgba(255, 255, 255, 0.02);
+  color: #b8a585;
+}
+.homepage button.hm-blank:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: #8a6a3a;
+}
+.homepage button.hm-card:focus-visible {
+  outline: 2px solid #e2b34a;
+  outline-offset: 2px;
+}
+.homepage .hm-listed {
+  border-color: #6b5130;
+}
+.homepage .hm-listed:hover {
+  border-color: #e2b34a;
+}
+.homepage .hm-listed .hm-join {
+  margin: 8px 12px 0;
+}
+.homepage .hm-chip.hm-open {
+  color: #bfe3b0;
+  border-color: #3f6b34;
+}
+.homepage .hm-listed .hm-join {
+  color: #fbeccb;
+  background: linear-gradient(180deg, #a3271f, #7a1813);
+  border: 1px solid #5a110d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 200, 160, 0.35),
+    0 0 0 1px var(--gilt-dark);
+  text-shadow: 0 1px 0 #3a0806;
+  font-weight: 400;
+}
+.homepage .hm-listed:hover .hm-join {
+  background: linear-gradient(180deg, #b8332a, #8a1d17);
 }

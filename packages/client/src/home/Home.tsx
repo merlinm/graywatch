@@ -149,8 +149,12 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
                 <div className="hm-cards">
                   {me.looking.map((l) => (
                     <button key={l.campaignId} className="hm-card hm-camp hm-listed" onClick={() => setJoining(l)}>
-                      <span className="hm-banner" style={tint(l.campaignId)}>
-                        {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
+                      <span className="hm-banner" style={l.background ? undefined : tint(l.campaignId)}>
+                        {l.background && <img src={listedPicture(l.background)} alt="" draggable={false} />}
+                        <span className="hm-chips">
+                          {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
+                          <span className={`hm-chip ${l.open ? 'hm-open' : ''}`}>{l.open ? 'Open' : 'Closed'}</span>
+                        </span>
                       </span>
                       <span className="hm-body">
                         <b className="hm-name">{l.name}</b>
@@ -158,7 +162,7 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
                           {l.players === 0 ? 'No players yet' : `${l.players} ${l.players === 1 ? 'player' : 'players'} so far`}
                           {l.approvalRequired ? ' · the GM approves' : ''}
                         </span>
-                        <span className="button hm-join">{l.approvalRequired ? 'Ask to join' : 'Join'}</span>
+                        <span className="button primary hm-join">{l.approvalRequired ? 'Ask to join' : 'Join'}</span>
                       </span>
                     </button>
                   ))}
@@ -274,6 +278,12 @@ function TrashIcon() {
   );
 }
 
+/** A listed campaign's picture, as anyone may fetch it: built-in art, or a library map's thumbnail. */
+const listedPicture = (art: string) => {
+  const m = /^m(\d+)\.(\d+)$/.exec(art);
+  return m ? `/api/maps/${m[1]}/${m[2]}/picture?thumb` : thumbUrl(artUrl(art, null));
+};
+
 function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accountId: number; onDeleted: () => void; onError: (m: string | null) => void }) {
   /* The map the players are on; players are only ever sent there. */
   const live = c.scenes.find((s) => s.sceneId === c.currentSceneId) ?? c.scenes[0];
@@ -285,7 +295,7 @@ function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accou
         {picture && <img src={picture} alt="" draggable={false} />}
         <span className="hm-chips">
           <span className="hm-chip">{c.role === 'gm' ? 'GM' : 'Player'}</span>
-          {!c.open && <span className="hm-chip">Closed</span>}
+          <span className={`hm-chip ${c.open ? 'hm-open' : ''}`}>{c.open ? 'Open' : 'Closed'}</span>
           {c.lookingForPlayers && <span className="hm-chip hm-lfp">Looking for players</span>}
         </span>
         {players > 0 && (

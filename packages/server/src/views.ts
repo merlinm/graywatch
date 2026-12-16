@@ -34,7 +34,7 @@ export interface Home {
     party: { characterId: number; name: string; portrait: string | null }[];
   }[];
   /** Other GMs' campaigns looking for players: not ones this account is in, or was removed from. */
-  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean }[];
+  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean; open: boolean; background: string | null }[];
   characters: {
     characterId: number;
     name: string;
@@ -132,10 +132,15 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     )
   ).rows;
   const looking = (
-    await db.query<{ campaign_id: number; name: string; gm_name: string | null; players: number; approval_required: boolean }>(
-      'SELECT * FROM gw.campaigns_looking($1)',
-      [accountId],
-    )
+    await db.query<{
+      campaign_id: number;
+      name: string;
+      gm_name: string | null;
+      players: number;
+      approval_required: boolean;
+      is_open: boolean;
+      background: string | null;
+    }>('SELECT * FROM gw.campaigns_looking($1)', [accountId])
   ).rows;
   return {
     accountId,
@@ -161,6 +166,9 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       gmName: l.gm_name,
       players: l.players,
       approvalRequired: l.approval_required,
+      open: l.is_open,
+      /* Only art anyone may see: built-in, or a library map's (m<owner>.<map>); a campaign's own uploads are for its members. */
+      background: l.background && /^(builtin\/|m\d+\.\d+$)/.test(l.background) ? l.background : null,
     })),
     characters: characters.map((c) => ({
       characterId: c.character_id,

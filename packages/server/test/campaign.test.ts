@@ -281,6 +281,9 @@ describe('campaigns looking for players', () => {
       gmName: 'GM',
       players: 0,
       approvalRequired: false,
+      /* A new campaign: closed, with no scene to picture. */
+      open: false,
+      background: null,
     });
     expect(await lookingFor(gm)).not.toContain(listed);
     expect((await campaignRules(pool, listed))!.approvalRequired).toBe(false);

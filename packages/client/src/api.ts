@@ -52,7 +52,7 @@ export interface Me {
     party: { characterId: number; name: string; portrait: string | null }[];
   }[];
   /** Other GMs' campaigns looking for players: not ones this account is in, or was removed from. */
-  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean }[];
+  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean; open: boolean; background: string | null }[];
   characters: {
     characterId: number;
     name: string;
