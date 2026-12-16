@@ -47,3 +47,30 @@ export function pickImage(): Promise<File | null> {
     input.click();
   });
 }
+
+/**
+ * A token picture made small enough to send: the server keeps a 256 px
+ * square, so anything over 512 KB is drawn here at 512 px on its short side
+ * (as WebP, or PNG where the browser cannot write WebP; either keeps
+ * transparency). A phone photo of several MB goes up as a few hundred KB.
+ * An SVG, or a file the browser cannot read, goes as it is.
+ */
+export async function tokenFile(file: File): Promise<File> {
+  if (file.type === 'image/svg+xml' || file.size <= 512 << 10) return file;
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+  const k = Math.min(1, 512 / Math.min(bmp.width, bmp.height), 2048 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.9));
+  if (!blob || blob.size >= file.size) return file;
+  const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+  return new File([blob], `${file.name.replace(/\.[^.]*$/, '')}.${ext}`, { type: blob.type });
+}

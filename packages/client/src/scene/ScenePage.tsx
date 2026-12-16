@@ -86,7 +86,7 @@ import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, t
 import type { RaisedLimit } from './raised';
 import { Tokens, TOKEN_DRAG } from './Tokens';
 import { artFor, libraryEntry, type LibraryEntry } from '../library';
-import { artUrl, pickImage, upload } from '../art';
+import { artUrl, pickImage, tokenFile, upload } from '../art';
 import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
@@ -1094,7 +1094,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const file = await pickImage();
     if (!file) return;
     try {
-      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets`, file);
+      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets`, await tokenFile(file));
       await submit({ type: 'token.art', tokenId: id, art, alike });
     } catch (e) {
       setError((e as Error).message);
@@ -1106,7 +1106,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!remove && !file) return;
     setError(null);
     try {
-      const art = file ? (await upload<{ art: string }>(`/characters/${id}/pictures`, file)).art : null;
+      const art = file ? (await upload<{ art: string }>(`/characters/${id}/pictures`, await tokenFile(file))).art : null;
       const r = await session.submit(me.accountId, { characterId: Number(id) }, { type: 'character.portrait', art });
       if (!r.ok) setError(r.message);
       else await reload();

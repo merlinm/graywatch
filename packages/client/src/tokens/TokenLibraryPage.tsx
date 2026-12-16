@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type CampaignView } from '../api';
-import { artUrl, upload } from '../art';
+import { artUrl, tokenFile, upload } from '../art';
 import { ANY, artFor, LIBRARY, searchLibrary, type LibraryEntry, type LibraryQuery } from '../library';
 import { LibraryFilters } from './LibraryFilters';
 import { StatBlock } from './StatBlock';
@@ -54,7 +54,7 @@ export function TokenLibraryPage({ campaignId }: { campaignId: number }) {
     setBusy(true);
     const added: string[] = [];
     try {
-      for (const f of files) added.push((await upload<{ art: string }>(`/campaigns/${campaignId}/assets`, f)).art);
+      for (const f of files) added.push((await upload<{ art: string }>(`/campaigns/${campaignId}/assets`, await tokenFile(f))).art);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
