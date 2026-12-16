@@ -30,7 +30,7 @@ import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
 import { SpellFullText } from '../spellFullText';
-import { ArmorAlarm, ArmorBadge, ArmorRulesModal } from './ArmorAlarm';
+import { ArmorAlarm, ArmorBadge, ArmorRulesModal, type GearAlert } from './ArmorAlarm';
 import { EquipSlots, GLYPH, Glyph } from './EquipSlots';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
@@ -137,9 +137,25 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [armorOpen, setArmorOpen] = useState(false);
+  /* The rules for gear used against them: all of it, or one item's. */
+  const [rulesFor, setRulesFor] = useState<GearAlert[] | null>(null);
   /* The breakout of what is worn and held, over the inventory. */
   const [eqOpen, setEqOpen] = useState(false);
+  /* A click anywhere else closes it, as a modal would: not its own button (that toggles), nor a window opened from it. */
+  useEffect(() => {
+    if (!eqOpen) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest('.cs-eq-pop, .cs-eq-toggle, .hp-backdrop, .modal-backdrop')) setEqOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.hp-backdrop') && setEqOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [eqOpen]);
   /* Resources and rests by hand: the server checks them, then the sheet reloads. */
   const act = async (intent: CharacterIntent) => {
     setNote(null);
@@ -800,7 +816,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             tools={
               <>
                 {/* Armor worn against the rules: said loudly, beside Add, taking no room. */}
-                {sheet.armorAlerts && <ArmorAlarm alerts={sheet.armorAlerts} onOpen={() => setArmorOpen(true)} />}
+                {sheet.armorAlerts && <ArmorAlarm alerts={sheet.armorAlerts} onOpen={() => setRulesFor(sheet.armorAlerts!)} />}
                 {sheet.wield && (
                   <span className="cs-hands" role="group" aria-label="In hand">
                     {(['melee', 'ranged', 'thrown', 'unarmed'] as const)
@@ -852,6 +868,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                   live={!!live}
                   onHand={(hand) => void act({ type: 'character.inventory', op: 'wield', hand })}
                   onEquip={(item, on, as) => void act({ type: 'character.inventory', op: 'equip', item, on, ...(as ? { as } : {}) })}
+                  onRules={setRulesFor}
                 />
               </div>
             )}
@@ -875,40 +892,54 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                         {on && unskilled && <NoProf />}
                       </b>
                       {on && sheet.armorAlerts?.some((x) => x.item === i.id) && (
-                        <ArmorBadge alerts={sheet.armorAlerts.filter((x) => x.item === i.id)} onOpen={() => setArmorOpen(true)} />
+                        <ArmorBadge
+                          alerts={sheet.armorAlerts.filter((x) => x.item === i.id)}
+                          onOpen={() => setRulesFor(sheet.armorAlerts!.filter((x) => x.item === i.id))}
+                        />
                       )}
                       {g?.magic && (
                         <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
                           with the GM
                         </span>
                       )}
-                      {wearable && (
-                        <input
-                          type="checkbox"
-                          className="cs-equip"
-                          checked={on}
-                          disabled={!live}
-                          aria-label={`${kind === 'weapon' ? 'Ready' : 'Wear'} ${i.name}`}
-                          title={
-                            kind === 'weapon' ? (on ? 'Readied: click to put away' : 'Ready it: its attacks show') : on ? 'Worn: click to take off' : 'Wear it'
-                          }
-                          onChange={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
-                        />
-                      )}
-                      {live && (
-                        <button
-                          type="button"
-                          className="cs-remove"
-                          aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
-                          title={i.qty > 1 ? `Remove one (of ${i.qty})` : 'Remove'}
-                          onClick={async () => {
-                            if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
-                              void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
-                          }}
-                        >
-                          ×
-                        </button>
-                      )}
+                      <span className="cs-row-ctl">
+                        {wearable && (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            className={`cs-equip${on ? ' on' : ''}`}
+                            aria-checked={on}
+                            disabled={!live}
+                            aria-label={`${kind === 'weapon' ? 'Readied' : 'Worn'}: ${i.name}`}
+                            title={
+                              kind === 'weapon'
+                                ? on
+                                  ? `Readied: ${i.name} is at hand. Click to put it away`
+                                  : `Ready ${i.name}: its attacks show when its set is in hand`
+                                : on
+                                  ? `Worn: click to take ${i.name} off`
+                                  : `Put ${i.name} on`
+                            }
+                            onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
+                          />
+                        )}
+                        {live && (
+                          <button
+                            type="button"
+                            className="cs-remove"
+                            aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
+                            title={i.qty > 1 ? `Remove one ${i.name} (of ${i.qty}) from the inventory` : `Remove ${i.name} from the inventory`}
+                            onClick={async () => {
+                              if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
+                                void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
+                            }}
+                          >
+                            <svg viewBox="0 0 10 10" aria-hidden="true">
+                              <path d="M3 3l4 4M7 3l-4 4" />
+                            </svg>
+                          </button>
+                        )}
+                      </span>
                     </div>
                     {w && (
                       <div className="cs-sub">
@@ -1000,7 +1031,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
             )}
           </Panel>
-          {armorOpen && sheet.armorAlerts && <ArmorRulesModal alerts={sheet.armorAlerts} str={sheet.abilities.str} onClose={() => setArmorOpen(false)} />}
+          {rulesFor && <ArmorRulesModal alerts={rulesFor} str={sheet.abilities.str} onClose={() => setRulesFor(null)} />}
           {notesOpen && (
             <NotesModal
               name={sheet.name}

@@ -824,6 +824,11 @@ describe('character stream', () => {
     c.do({ type: 'character.inventory', op: 'wield', hand: 'melee' });
     expect(sheet().attacks.some((a) => a.id.endsWith('-thrown'))).toBe(false);
     expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:battleaxe', on: true, as: 'thrown' })).toMatch(/not thrown/);
+    /* A dart is only thrown; a handaxe may be swung or thrown, and stand in both sets at once. */
+    expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:dart', on: true, as: 'melee' })).toMatch(/not a melee weapon/);
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:handaxe', on: true, as: 'thrown' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:handaxe', on: true, as: 'melee' });
+    expect(sheet().wield).toMatchObject({ melee: ['srd51:weapon:handaxe'], thrown: ['srd51:weapon:dagger', 'srd51:weapon:handaxe'] });
 
     /* Rings: two at once, the oldest making room for a third; a cloak in its own slot. */
     add('srd51:magic:ring-of-protection');
