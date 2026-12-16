@@ -961,14 +961,22 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                       <div className="lb-take">
                         <button
                           type="button"
-                          className="lb-square"
+                          className="lb-square lb-split"
                           title={`${lvCls!.name}: take this level in another class (multiclassing)`}
                           aria-label="Change class"
                           onClick={() => setClassOpen(true)}
                         >
-                          <Emblem classId={lvCls!.id} size={40} />
-                          <span className="lb-plus" aria-hidden>
-                            +
+                          {/* Left, a ghost of some other class; right, the class this level goes to. */}
+                          <span className="lb-half lb-ghost" aria-hidden>
+                            <svg viewBox="0 0 40 40" width="28" height="28">
+                              <path d="M20 3 L35 8 V19 C35 28 28 34 20 37 C12 34 5 28 5 19 V8 Z" />
+                              <text x="20" y="26" textAnchor="middle">
+                                ?
+                              </text>
+                            </svg>
+                          </span>
+                          <span className="lb-half">
+                            <Emblem classId={lvCls!.id} size={28} />
                           </span>
                         </button>
                         <span className="lb-hp-wrap" ref={hpWrap}>

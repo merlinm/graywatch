@@ -7999,6 +7999,41 @@ table.pointbuy .stepper button {
   border-color: var(--gilt-light);
   box-shadow: 0 0 12px rgba(224, 180, 90, 0.45);
 }
+/* The class square split down the middle: another class (a ghost with a question mark) beside this one. */
+.level-banner .lb-square.lb-split {
+  flex-direction: row;
+  gap: 0;
+}
+.level-banner .lb-split .lb-half {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.level-banner .lb-split .lb-half + .lb-half {
+  border-left: 1px solid rgba(224, 180, 90, 0.45);
+}
+.level-banner .lb-ghost svg {
+  opacity: 0.65;
+  transition: opacity 0.15s;
+}
+.level-banner .lb-split:hover .lb-ghost svg,
+.level-banner .lb-split:focus-visible .lb-ghost svg {
+  opacity: 0.85;
+}
+.level-banner .lb-ghost path {
+  fill: rgba(224, 180, 90, 0.08);
+  stroke: var(--gilt-light);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2.5;
+}
+.level-banner .lb-ghost text {
+  fill: var(--gilt-light);
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 700;
+}
 .level-banner .lb-plus {
   position: absolute;
   right: 4px;
