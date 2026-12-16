@@ -8542,6 +8542,9 @@ table.pointbuy .stepper button {
 .topnav .nav-menu {
   margin-left: auto;
 }
+.topnav .nav-menu + .nav-menu {
+  margin-left: 18px;
+}
 .topnav .nav-menu + .who {
   margin-left: 0;
 }
