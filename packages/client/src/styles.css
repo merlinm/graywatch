@@ -5417,11 +5417,6 @@ button.token-row .row-sub {
   font-weight: 700;
   color: var(--crimson);
 }
-.cs-school {
-  font-size: 11px;
-  font-variant: small-caps;
-  color: var(--ink-soft);
-}
 .cs-qty {
   font-weight: 400;
   color: var(--ink-soft);
@@ -5445,6 +5440,28 @@ button.token-row .row-sub {
   color: #7a5a20;
   border-color: #c4a060;
   background: rgba(196, 160, 96, 0.15);
+}
+.cs-play {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid;
+  align-self: center;
+}
+.cs-play.map {
+  border-color: #5f8a50;
+  background: #7fa070;
+}
+.cs-play.table {
+  border-color: #c4a060;
+  background: none;
+}
+.cs-spell .cs-row {
+  gap: 6px;
+}
+.cs-spell .cs-row > b {
+  flex: 1;
 }
 .cs-tag.worn {
   color: var(--crimson);

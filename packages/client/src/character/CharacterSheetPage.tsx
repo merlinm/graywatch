@@ -73,10 +73,14 @@ function Sub({ title, className, children }: { title: string; className: string;
   );
 }
 
-const Tag = ({ map }: { map: boolean }) => (
-  <span className={`cs-tag ${map ? 'map' : 'table'}`} title={map ? 'Played on the map' : 'Settled at the table with the GM'}>
-    {map ? 'on the map' : 'with the GM'}
-  </span>
+/** Where a spell is played, as a dot: green on the map, an amber ring with the GM. */
+const PlayDot = ({ map }: { map: boolean }) => (
+  <span
+    className={`cs-play ${map ? 'map' : 'table'}`}
+    role="img"
+    aria-label={map ? 'Played on the map' : 'Settled at the table with the GM'}
+    title={map ? 'Played on the map' : 'Settled at the table with the GM'}
+  />
 );
 
 export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: number }) {
@@ -572,7 +576,6 @@ function Sheet({
                       <span>
                         {who}
                         <b>{k.prepared.length}</b> spells known{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
-                        {k.pact ? ' · slots come back on a short rest' : ''}
                       </span>
                       {live && owns && (
                         <button type="button" onClick={() => setSpellsOpen(true)}>
@@ -603,21 +606,17 @@ function Sheet({
                     <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
                     <ul className="cs-list">
                       {list.map((s) => (
-                        <li key={s.id}>
+                        <li key={s.id} className="cs-spell">
                           <div className="cs-row">
-                            <b>
+                            <PlayDot map={playable(s)} />
+                            <b title={`${spellMeta(s)}\n${s.summary}`}>
                               {s.name}
                               {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
                             </b>
                             <ConcBadge spell={s} />
-                            <span className="cs-school">{s.school}</span>
-                            <Tag map={playable(s)} />
                             <SpellTextButton spell={s} onOpen={() => setTextOf(s)} />
                             <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
                           </div>
-                          <div className="cs-meta">{spellMeta(s)}</div>
-                          {/* The summary; the SRD's whole text in a pop-out, from the book icon. */}
-                          <div className="cs-sub">{s.summary}</div>
                         </li>
                       ))}
                     </ul>
