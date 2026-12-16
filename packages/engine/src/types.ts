@@ -590,6 +590,38 @@ export interface SavePrompt {
 }
 
 /** A fight about to start, waiting for players' initiative rolls. */
+/** What a hit carries into its damage: the attack as made, the extra damage it earned, and whether it was critical. */
+export interface HitCarry {
+  attackerId: string;
+  targetId: string;
+  attack: Attack;
+  /** Conditional damage the hit earned (Sneak Attack), by id. */
+  extras: string[];
+  crit: boolean;
+  spellId?: string;
+}
+
+/**
+ * A weapon attack whose player rolls their own dice: first the d20s to hit
+ * (`mode` says how many), then, on a hit, the damage, part by part (`parts`:
+ * the dice to roll, already doubled on a critical hit).
+ */
+export interface AttackWait {
+  attackerId: string;
+  targetId: string;
+  /** The attack's id, or the off hand's (its damage without the ability bonus). */
+  attack: string | Attack;
+  name: string;
+  how: 'hasted' | 'offHand' | null;
+  /** The GM's ruling on advantage. */
+  ruled: RollMode | null;
+  mode: RollMode;
+  stage: 'hit' | 'damage';
+  deadline: number | null;
+  carry?: HitCarry;
+  parts?: { dice: string; count: number; type: DamageType; bonus: number }[];
+}
+
 export interface InitiativeWait {
   /** Everyone in the fight, in the order their dice were handed out. */
   participants: string[];
@@ -1020,6 +1052,8 @@ export interface SceneState {
    * last of them has (or the GM rolls the rest). Nobody acts meanwhile.
    */
   initiative?: InitiativeWait | null;
+  /** A weapon attack waiting for its player's dice. */
+  attackWait?: AttackWait | null;
   /** A dying character's death save, waiting for its player to roll it. */
   deathSave?: { creatureId: string; deadline: number | null } | null;
   /** The GM's secret rolls not yet revealed, newest last (at most 20). */
@@ -1239,6 +1273,14 @@ export type SceneIntent =
   | { type: 'death.roll'; creatureId: string; natural?: number[] }
   /** Rolls a death save still waiting: the GM at any time, anyone once it has timed out. */
   | { type: 'death.expire' }
+  /** The waiting attack's d20s to hit: `natural` are the player's own, typed in. */
+  | { type: 'attack.hit'; natural?: number[] }
+  /** The waiting attack's damage: `dice` are the player's own, part by part. */
+  | { type: 'attack.damage'; dice?: number[][] }
+  /** Takes back a waiting attack before its d20 is rolled. */
+  | { type: 'attack.cancel' }
+  /** Rolls what is left of a waiting attack: the GM at any time, anyone once it has timed out. */
+  | { type: 'attack.expire' }
   | { type: 'combat.join'; creatureId: string }
   | { type: 'combat.leave'; creatureId: string }
   | { type: 'combat.reorder'; creatureId: string; index: number }
@@ -1511,6 +1553,8 @@ export type SceneEvent =
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }
   | { type: 'initiative.prompted'; wait: InitiativeWait }
   | { type: 'death.prompted'; creatureId: string; deadline: number | null }
+  | { type: 'attack.waiting'; wait: AttackWait }
+  | { type: 'attack.settled'; attackerId: string; by: 'cancel' | 'timeout' | 'gm' | 'moot' | null }
   /** The waiting death save is settled: rolled (by whom), or moot (no longer dying). */
   | { type: 'death.done'; creatureId: string; by: 'player' | 'entered' | 'timeout' | 'gm' | 'moot' }
   | { type: 'initiative.rolled'; roll: InitiativeRoll; by: 'player' | 'entered' | 'timeout' | 'gm' }
@@ -1583,6 +1627,8 @@ export type SceneEvent =
       mirror?: { natural: number; needed: number; images: number; struck: boolean };
       /** Song of the Wolf: what it added to hit and to damage (in toHit). */
       song?: number;
+      /** The player's own d20s, typed in. */
+      entered?: boolean;
     }
   | {
       type: 'save.rolled';
@@ -1683,6 +1729,7 @@ export type RuleErrorCode =
   | 'save_pending'
   | 'initiative_pending'
   | 'death_pending'
+  | 'attack_pending'
   | 'charmed'
   | 'engine_off';
 

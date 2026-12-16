@@ -315,6 +315,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'death.done':
       s.deathSave = null;
       break;
+    case 'attack.waiting':
+      s.attackWait = structuredClone(e.wait);
+      break;
+    case 'attack.settled':
+      s.attackWait = null;
+      break;
     case 'initiative.prompted':
       s.initiative = structuredClone(e.wait);
       break;
@@ -378,6 +384,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.combat = null;
       s.pending = null;
       s.deathSave = null;
+      s.attackWait = null;
       s.undo = [];
       break;
     case 'spell.repeated': {

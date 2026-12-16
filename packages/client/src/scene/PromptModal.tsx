@@ -3,7 +3,7 @@
  * reactions to answer. The only window over the map; drag it by its title.
  */
 
-import { attackContext, REACTION_TIMEOUT_SEC, rollBy, RuleError, type Board, type SceneState } from '@graywatch/engine';
+import { attackContext, REACTION_TIMEOUT_SEC, rollBy, RuleError, type AttackWait, type Board, type SceneState } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 
 /** The melee attacks a reactor could make against the mover right now. */
@@ -69,12 +69,84 @@ export function PromptModal({
   const death = scene.deathSave ?? null;
   const deathMine = death && !gm && mine(death.creatureId) ? death.creatureId : null;
   const deathGm = death && gm ? death.creatureId : null;
-  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length && !deathMine && !deathGm) return null;
+  /* A weapon attack its player rolls: to hit, then damage. The GM sees it waiting and may roll it. */
+  const aw = scene.attackWait ?? null;
+  const attackMine = aw && !gm && mine(aw.attackerId) ? aw : null;
+  const attackGm = aw && gm ? aw : null;
+  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length && !deathMine && !deathGm && !attackMine && !attackGm) return null;
   const left = pending?.deadline != null ? Math.max(0, Math.ceil((pending.deadline - now) / 1000)) : null;
   const name = (id: string) => board.creatures[id]?.name ?? 'someone';
   /* The GM never types dice in; a player does where their save is theirs to roll by hand. */
   const typed = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'saves') === 'manual';
   const typedDeath = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'checks') === 'manual';
+  /* The player's own attack: to hit (two d20s with advantage or disadvantage), then each part of its damage. */
+  const attackPrompt = (w: AttackWait) => {
+    const typedA = rollBy(scene.settings, board.creatures[w.attackerId]?.controller ?? null, 'attacks') === 'manual';
+    const key = `attack-${w.stage}`;
+    if (w.stage === 'hit') {
+      const two = w.mode !== 'normal';
+      return (
+        <div className="prompt">
+          <p>
+            <b>{name(w.attackerId)}</b> attacks <b>{name(w.targetId)}</b> with {w.name}
+            {two ? ` (${w.mode}: roll two d20s)` : ''}.
+          </p>
+          <div className="buttons">
+            {typedA && <input aria-label="Your d20" size={two ? 6 : 4} placeholder={two ? 'd20 d20' : 'd20'} {...field(key)} />}
+            <button
+              className="primary"
+              onClick={() => {
+                const natural = naturals(take(key));
+                submit({ type: 'attack.hit', ...(typedA && natural.length ? { natural } : {}) });
+              }}
+            >
+              {typedA ? 'Enter to hit' : 'Roll to hit'}
+            </button>
+            <button onClick={() => void submit({ type: 'attack.cancel' })}>Hold</button>
+          </div>
+        </div>
+      );
+    }
+    const parts = w.parts ?? [];
+    return (
+      <div className="prompt">
+        <p>
+          <b>{w.carry?.crit ? 'Critical hit!' : 'Hit!'}</b> {name(w.attackerId)}'s {w.name} on <b>{name(w.targetId)}</b>: roll the damage
+          {w.carry?.crit ? ' (dice doubled)' : ''}.
+        </p>
+        {parts.map((p, k) => (
+          <div key={k} className="buttons damage-part">
+            <span>
+              {p.dice} {p.type}
+              {p.bonus ? ` ${p.bonus < 0 ? '−' : '+'} ${Math.abs(p.bonus)}` : ''}
+            </span>
+            {typedA && (
+              <input
+                aria-label={`Your ${p.dice}`}
+                size={Math.max(4, p.count * 3)}
+                placeholder={p.dice
+                  .split('+')
+                  .flatMap((t) => Array.from({ length: Number(t.split('d')[0]) }, () => 'd' + t.split('d')[1]))
+                  .join(' ')}
+                {...field(`${key}-${k}`)}
+              />
+            )}
+          </div>
+        ))}
+        <div className="buttons">
+          <button
+            className="primary"
+            onClick={() => {
+              const dice = parts.map((_, k) => naturals(take(`${key}-${k}`)));
+              submit({ type: 'attack.damage', ...(typedA ? { dice } : {}) });
+            }}
+          >
+            {typedA ? 'Enter damage' : 'Roll damage'}
+          </button>
+        </div>
+      </div>
+    );
+  };
   const typedInit = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'initiative') === 'manual';
   const naturals = (text: string) =>
     text
@@ -153,6 +225,17 @@ export function PromptModal({
           </div>
         );
       })}
+      {attackMine && attackPrompt(attackMine)}
+      {attackGm && (
+        <div className="prompt">
+          <p>
+            Waiting for <b>{name(attackGm.attackerId)}</b>'s {attackGm.stage === 'hit' ? 'roll to hit' : 'damage roll'} on <b>{name(attackGm.targetId)}</b>.
+          </p>
+          <div className="buttons">
+            <button onClick={() => void submit({ type: 'attack.expire' })}>Roll it now</button>
+          </div>
+        </div>
+      )}
       {deathMine && (
         <div className="prompt">
           <p>

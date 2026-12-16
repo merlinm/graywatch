@@ -14205,3 +14205,14 @@ a.hm-name:hover {
 .typed-check span {
   font-weight: 600;
 }
+
+/* A damage part to roll: its dice and type, and the player's own dice beside them. */
+.damage-part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.damage-part span {
+  min-width: 140px;
+}

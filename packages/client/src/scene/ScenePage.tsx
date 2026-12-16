@@ -572,6 +572,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const w = scene.initiative;
     if (w?.deadline != null && (gm || w.waiting.some(mine)))
       due.push({ key: 'initiative-' + w.deadline, at: w.deadline, intent: { type: 'initiative.expire' } });
+    const aw = scene.attackWait;
+    if (aw?.deadline != null && (gm || mine(aw.attackerId)))
+      due.push({ key: `attack-${aw.stage}-${aw.deadline}`, at: aw.deadline, intent: { type: 'attack.expire' } });
     const d = scene.deathSave;
     if (d?.deadline != null && (gm || mine(d.creatureId))) due.push({ key: 'death-' + d.deadline, at: d.deadline, intent: { type: 'death.expire' } });
     if (!due.length) return;
@@ -608,7 +611,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       strikeNext.current = null;
       return;
     }
-    if (world.scene.pending || world.scene.prompts.length) return;
+    if (world.scene.pending || world.scene.prompts.length || world.scene.attackWait) return;
     /* An off-hand strike waits for the world the attack before it leaves, and goes only if the rules allow it then. */
     if (s.after) {
       if (world === s.after) return;
@@ -633,7 +636,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!a?.traits?.offHand || before.characters[attackerId]?.sheet?.wield?.dual === false) return;
     strikeNext.current = {
       intent: { type: 'attack', attackerId, targetId, attackId: a.traits.offHand.attackId, offHand: true },
-      until: Date.now() + 10_000,
+      /* Long enough for a player rolling their own dice to finish the attack before it. */
+      until: Date.now() + 120_000,
       after: before,
     };
     strikeWhenFree.current();
@@ -1001,6 +1005,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       'save_pending',
       'initiative_pending',
       'death_pending',
+      'attack_pending',
     ];
     if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
     const reach = atk.reachFt ?? 5;

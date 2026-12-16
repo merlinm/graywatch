@@ -65,6 +65,14 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
         .sort((a, b) => b.total - a.total)
         .map((r) => `${name(r.creatureId)} ${r.total}`)
         .join(', ')}`;
+    case 'attack.waiting':
+      return p.wait.stage === 'hit' ? `${name(p.wait.attackerId)} attacks ${name(p.wait.targetId)} with ${p.wait.name}: waiting for the roll` : null;
+    case 'attack.settled':
+      return p.by === 'timeout'
+        ? `Out of time: the server rolls ${name(p.attackerId)}'s attack`
+        : p.by === 'cancel'
+          ? `${name(p.attackerId)} holds the attack`
+          : null;
     case 'death.prompted':
       return `${name(p.creatureId)} must make a death save: waiting for their roll`;
     case 'death.done':
@@ -155,7 +163,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
       const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
       const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
@@ -309,6 +317,8 @@ const KIND_OF: Record<string, LogKind> = {
   'save.prompted': 'saves',
   'death.save': 'saves',
   'death.prompted': 'saves',
+  'attack.waiting': 'attacks',
+  'attack.settled': 'attacks',
   'death.done': 'saves',
   'damage.dealt': 'damage',
   'hp.healed': 'damage',

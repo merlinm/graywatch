@@ -1,5 +1,5 @@
 import { deepEqual } from './equal';
-import { DiceError, keptRolls, rollD20, resolveMode, rollDice, type D20Roll, type RollMode } from './dice';
+import { DiceError, keptRolls, parseDice, rollD20, resolveMode, rollDice, type D20Roll, type RollMode } from './dice';
 import { SRD_CONTENT } from './character';
 import {
   checkPath,
@@ -91,6 +91,8 @@ import {
   type GmSetFields,
   type InitiativeRoll,
   type InitiativeWait,
+  type AttackWait,
+  type HitCarry,
   type LiveEvent,
   type Monster,
   type MonsterFields,
@@ -184,6 +186,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
 
 /* Nobody acts while a fight waits for initiative. */
 const WAIT_FOR_INITIATIVE = new Set<SceneIntent['type']>([...UNDOABLE, 'combat.start', 'combat.join', 'combat.leave', 'combat.end', 'time.advance']);
+/* Nor while a player rolls their own attack's dice (the GM may still end the fight). */
+const WAIT_FOR_ATTACK = new Set<SceneIntent['type']>([...UNDOABLE, 'turn.end', 'gm.turn', 'combat.join', 'combat.leave', 'time.advance']);
 /* Nor while a dying character's player rolls a death save (the GM may still end the fight). */
 const WAIT_FOR_DEATH_SAVE = new Set<SceneIntent['type']>([...UNDOABLE, 'turn.end', 'gm.turn', 'combat.join', 'combat.leave', 'time.advance']);
 
@@ -208,9 +212,14 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
     }
     if (!engineOn(c) && ENGINE_ONLY.has(intent.type)) fail('engine_off', 'the rules engine is off: the GM rules on this by hand');
     if (w.scene.initiative && WAIT_FOR_INITIATIVE.has(intent.type)) fail('initiative_pending', 'waiting for initiative to be rolled');
+    if (w.scene.attackWait && WAIT_FOR_ATTACK.has(intent.type))
+      fail('attack_pending', `waiting for ${view(c, w.scene.attackWait.attackerId).name}'s attack roll`);
     if (w.scene.deathSave && WAIT_FOR_DEATH_SAVE.has(intent.type))
       fail('death_pending', `waiting for ${view(c, w.scene.deathSave.creatureId).name}'s death save`);
     handler!(c, intent);
+    /* An attack waiting on a creature since taken off the map: nothing to roll. */
+    const aw = c.w.scene.attackWait;
+    if (aw && (!creatureOf(c.w, aw.attackerId) || !creatureOf(c.w, aw.targetId))) scene(c, { type: 'attack.settled', attackerId: aw.attackerId, by: 'moot' });
     /* A death save waiting on someone the GM has since healed, stabilised or removed: nothing to roll. */
     const due = c.w.scene.deathSave;
     if (due) {
@@ -724,16 +733,16 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
 }
 
 /** Rolls one attack and its consequences. Turn order and action economy are the caller's business. */
-function resolveAttack(
+/** An attack about to be rolled: the rules' advantage and the GM's ruling, Bracing Shot, and anyone guarding the target. Changes nothing. */
+function prepareAttack(
   c: Ctx,
   attackerId: string,
   targetId: string,
   attackId: string | Attack,
   reaction: boolean,
-  spellId?: string,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | null = null,
-  ruled: RollMode | null = null,
-): 'hit' | 'crit' | 'miss' {
+  spellId: string | undefined,
+  ruled: RollMode | null,
+) {
   const ctx = attackContext(board(c), attackerId, targetId, attackId);
   /* The GM's ruling on advantage stands over the rules'. */
   if (ruled) {
@@ -757,9 +766,10 @@ function resolveAttack(
       damage: ctx.attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + brace!.damage } : d)),
     };
   /* Someone guarding the target (Protection, Hold the Line): disadvantage, for their reaction. Not on an attack already at it. */
+  let guard: Creature | undefined;
   if (!ruled && ctx.mode !== 'disadvantage' && isHostile(attacker, t)) {
     const b = board(c);
-    const guard = c.w.scene.tokenOrder
+    guard = c.w.scene.tokenOrder
       .map((id) => b.creatures[id])
       .find(
         (g): g is Creature =>
@@ -772,11 +782,97 @@ function resolveAttack(
           autoReady(c, g, 'guard'),
       );
     if (guard) {
-      scene(c, { type: 'reaction.used', creatureId: guard.id, name: guard.traits!.guard!.name, forId: t.id });
       ctx.disadvantage = [...ctx.disadvantage, `${guard.name}'s ${guard.traits!.guard!.name}`];
       ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
     }
   }
+  return { ctx, t, attacker, braced, guard };
+}
+
+/** A reaction's timeout from now, as the deadline a player's own roll waits until. */
+function deadlineFrom(c: Ctx): number | null {
+  const t = c.w.scene.settings.reactionTimeoutSec;
+  return t == null ? null : c.now + t * 1000;
+}
+
+/**
+ * A weapon attack its player rolls (Roll button or their own dice): it waits
+ * for them, checked now as it will be rolled. The GM's attacks never wait.
+ */
+function waitForAttack(c: Ctx, a: Creature, targetId: string, attack: string | Attack, how: 'hasted' | 'offHand' | null, ruled: RollMode | null): boolean {
+  if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks') === 'engine') return false;
+  const { ctx } = prepareAttack(c, a.id, targetId, attack, false, undefined, ruled);
+  scene(c, {
+    type: 'attack.waiting',
+    wait: { attackerId: a.id, targetId, attack, name: ctx.attack.name, how, ruled, mode: ctx.mode, stage: 'hit', deadline: deadlineFrom(c) },
+  });
+  return true;
+}
+
+/** The attack waiting at this stage, for whoever controls the attacker; typed dice only where the player rolls by hand. */
+function attackWaiting(c: Ctx, stage: AttackWait['stage'], typed: unknown): AttackWait {
+  const w = c.w.scene.attackWait ?? fail('invalid', 'no attack is waiting');
+  if (w.stage !== stage) fail('invalid', stage === 'hit' ? 'the attack is past its roll to hit' : 'roll to hit first');
+  const a = view(c, w.attackerId);
+  control(c, a);
+  /* The GM never types dice in: rolling for a player's creature, the server rolls. */
+  const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, a.controller, 'attacks');
+  if (typed !== undefined && by !== 'manual') fail('invalid', 'this attack is rolled on the server');
+  if (typed === undefined && by === 'manual') fail('invalid', stage === 'hit' ? 'enter the d20 you rolled' : 'enter the damage dice you rolled');
+  return w;
+}
+
+/** The dice a hit's damage takes, part by part, as the player rolls them: doubled on a critical hit (and the extra die of Brutal Critical). */
+function partsToRoll(c: Ctx, carry: HitCarry): NonNullable<AttackWait['parts']> {
+  return hitParts(c, carry).map((p, i) => {
+    let extra = carry.crit && i === 0 ? (carry.attack.critExtraDice ?? 0) : 0;
+    let count = 0;
+    const terms = parseDice(p.dice).flatMap((t) => {
+      if (!('sides' in t)) return [];
+      const n = (carry.crit && !t.keep ? t.count * 2 : t.count) + (t.keep ? 0 : extra);
+      if (!t.keep) extra = 0;
+      count += n;
+      return [`${n}d${t.sides}`];
+    });
+    return { dice: terms.join('+'), count, type: p.type, bonus: p.bonus };
+  });
+}
+
+/** The d20s a player typed for an attack: one, or two with advantage or disadvantage. */
+function typedRoll(natural: number[], mode: RollMode): D20Roll {
+  const rolls = typedD20s(natural, mode === 'normal' ? 1 : 2);
+  return { mode, rolls: [...rolls], natural: mode === 'advantage' ? Math.max(...rolls) : mode === 'disadvantage' ? Math.min(...rolls) : rolls[0]! };
+}
+
+function resolveAttack(
+  c: Ctx,
+  attackerId: string,
+  targetId: string,
+  attackId: string | Attack,
+  reaction: boolean,
+  spellId?: string,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | null = null,
+  ruled: RollMode | null = null,
+): 'hit' | 'crit' | 'miss' {
+  const { outcome, carry } = attackToHit(c, attackerId, targetId, attackId, reaction, spellId, how, ruled);
+  if (carry) attackDamage(c, carry);
+  return outcome;
+}
+
+/** Rolls to hit (`natural`: the player's own d20s). On a hit, what it carries into its damage. */
+function attackToHit(
+  c: Ctx,
+  attackerId: string,
+  targetId: string,
+  attackId: string | Attack,
+  reaction: boolean,
+  spellId: string | undefined,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | null,
+  ruled: RollMode | null,
+  natural?: number[],
+): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
+  const { ctx, t, attacker, braced, guard } = prepareAttack(c, attackerId, targetId, attackId, reaction, spellId, ruled);
+  if (guard) scene(c, { type: 'reaction.used', creatureId: guard.id, name: guard.traits!.guard!.name, forId: t.id });
   /* Mirror Image: first a d20 for whether the attack goes to a duplicate, by how many are left. An attacker that can't see is not fooled. */
   const mirrorFx = t.effects.find((fx) => (fx.mods.images ?? 0) > 0 && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
   let mirror: { natural: number; needed: number; images: number; struck: boolean } | undefined;
@@ -787,7 +883,7 @@ function resolveAttack(
     mirror = { natural, needed, images, struck: natural >= needed };
   }
   const targetAc = mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac;
-  const roll = d20(c, attacker, ctx.mode);
+  const roll = natural !== undefined ? typedRoll(natural, ctx.mode) : d20(c, attacker, ctx.mode);
   if (ctx.help) scene(c, { type: 'help.ended', helpId: ctx.help.id, reason: 'used' });
   const bonusDice = rollBonusDice(c, attacker.attackDice);
   const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
@@ -818,6 +914,7 @@ function resolveAttack(
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
     ...(mirror ? { mirror } : {}),
     ...(ctx.song ? { song: ctx.song } : {}),
+    ...(natural !== undefined ? { entered: true } : {}),
   });
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
@@ -833,17 +930,29 @@ function resolveAttack(
       if (mirror.images > 1)
         gainEffect(c, targetId, { ...structuredClone(mirrorFx!), id: `${mirrorFx!.id}-`, mods: { ...mirrorFx!.mods, images: mirror.images - 1 } });
     }
-    return 'miss';
+    return { outcome: 'miss', carry: null };
   }
-  if (outcome === 'miss') return outcome;
-  const crit = outcome === 'crit';
+  if (outcome === 'miss') return { outcome, carry: null };
+  return {
+    outcome,
+    carry: { attackerId, targetId, attack: ctx.attack, extras: extras.map((x) => x.id), crit: outcome === 'crit', ...(spellId ? { spellId } : {}) },
+  };
+}
+
+/** A hit's damage, before Reduce's 1d4 off: the attack's own, what the hit earned, and what effects add to a weapon hit. */
+function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
+  const { attackerId, targetId, spellId } = carry;
+  const ctx = { attack: carry.attack };
+  const t = view(c, targetId);
+  const attacker = view(c, attackerId);
+  const extras = (carry.attack.conditional ?? []).filter((x) => carry.extras.includes(x.id));
   const own = ctx.attack.damage[0]?.type;
   /* Hunter's Mark: the attacker's weapon hits on a creature it marked deal more, of the weapon's own type. */
   const me = refOf(c, attackerId);
   const marks = spellId ? [] : t.effects.filter((fx) => fx.mods.mark && fx.caster.id === me.id && fx.caster.sceneId === me.sceneId);
   /* Branding Smite: the attacker's next weapon hit deals more, radiant. */
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
-  const parts = [
+  return [
     ...ctx.attack.damage,
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
@@ -857,6 +966,16 @@ function resolveAttack(
       type: fx.mods.hitDice!.type,
     })),
   ];
+}
+
+/** A hit's damage, then what follows it (Branding Smite, Fire Shield, the attack's riders). `dice`: the player's own, part by part. */
+function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
+  const { attackerId, targetId, spellId, crit } = carry;
+  const ctx = { attack: carry.attack };
+  const t = view(c, targetId);
+  const attacker = view(c, attackerId);
+  const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
+  const parts = hitParts(c, carry);
   /* Reduced: 1d4 less on a weapon hit, taken off the weapon's own damage (it still deals at least 1). */
   if (!spellId && attacker.resize === 'reduce' && parts[0]) {
     const less = rollDice('1d4', c.rng).total;
@@ -869,7 +988,26 @@ function resolveAttack(
   const dodge = t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
   if (dodge) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Uncanny Dodge', forId: null });
   const halve = weak || !!dodge;
-  if (parts.length) dealDamage(c, attackerId, targetId, rollDamage(c, t, parts, crit, ctx.attack, halve), crit);
+  if (parts.length) {
+    /* The player's own dice, typed in, part by part: they stand in for the server's (a reroll of low dice is theirs to make). */
+    const flat = dice?.flat();
+    let k = 0;
+    const typed: Ctx = flat
+      ? {
+          ...c,
+          rng: {
+            int: (sides) => {
+              const n = flat[k++];
+              if (n === undefined || !Number.isInteger(n) || n < 1 || n > sides) fail('invalid', `each die is a whole number from 1 to its sides (d${sides})`);
+              return n!;
+            },
+          },
+        }
+      : c;
+    const records = rollDamage(typed, t, parts, crit, flat ? { ...ctx.attack, rerollBelow: undefined } : ctx.attack, halve);
+    if (flat && k !== flat.length) fail('invalid', `${flat.length - k} dice too many`);
+    dealDamage(c, attackerId, targetId, records, crit);
+  }
   if (smite) brand(c, attackerId, targetId, smite);
   /* Fire Shield: a melee hit from within 5 ft burns (or chills) the attacker back. */
   const shield = t.effects.find((fx) => fx.mods.retaliate && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
@@ -900,7 +1038,6 @@ function resolveAttack(
       op: 'condition',
       condition: cond,
     });
-  return outcome;
 }
 
 /** A drawing touch (Vampiric Touch): the caster regains half the hit points the target lost, temporary ones included. */
@@ -3452,6 +3589,7 @@ const HANDLERS: Handlers = {
       const cut = off.fullDamage || !attack.ability ? 0 : Math.max(0, abilityMod(a.abilities[attack.ability]));
       const weak = { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus - cut } : d)) };
       view(c, i.targetId);
+      if (waitForAttack(c, a, i.targetId, weak, 'offHand', mode)) return;
       resolveAttack(c, a.id, i.targetId, weak, false, undefined, 'offHand', mode);
       return;
     }
@@ -3459,7 +3597,42 @@ const HANDLERS: Handlers = {
     if (!hasted && a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
     if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
     view(c, i.targetId);
+    if (waitForAttack(c, a, i.targetId, i.attackId, hasted ? 'hasted' : null, mode)) return;
     resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted ? 'hasted' : null, mode);
+  },
+
+  'attack.hit'(c, i) {
+    const w = attackWaiting(c, 'hit', i.natural);
+    const { carry } = attackToHit(c, w.attackerId, w.targetId, w.attack, false, undefined, w.how, w.ruled, i.natural);
+    if (!carry) scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: null });
+    else scene(c, { type: 'attack.waiting', wait: { ...w, stage: 'damage', deadline: deadlineFrom(c), carry, parts: partsToRoll(c, carry) } });
+  },
+
+  'attack.damage'(c, i) {
+    const w = attackWaiting(c, 'damage', i.dice);
+    if (i.dice !== undefined) {
+      const parts = w.parts!;
+      if (!Array.isArray(i.dice) || i.dice.length !== parts.length || i.dice.some((d, k) => !Array.isArray(d) || d.length !== parts[k]!.count))
+        fail('invalid', `enter the dice for each part: ${parts.map((p) => p.dice).join(', ')}`);
+    }
+    scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: null });
+    attackDamage(c, w.carry!, i.dice);
+  },
+
+  'attack.cancel'(c) {
+    const w = c.w.scene.attackWait ?? fail('invalid', 'no attack is waiting');
+    control(c, view(c, w.attackerId));
+    if (w.stage !== 'hit') fail('invalid', 'the attack hit: roll its damage');
+    scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: 'cancel' });
+  },
+
+  'attack.expire'(c) {
+    const w = c.w.scene.attackWait ?? fail('invalid', 'no attack is waiting');
+    const late = w.deadline !== null && c.now >= w.deadline;
+    if (c.actor.role !== 'gm' && !late) fail('invalid', 'the attack has not timed out yet');
+    scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: late ? 'timeout' : 'gm' });
+    const carry = w.stage === 'damage' ? w.carry! : attackToHit(c, w.attackerId, w.targetId, w.attack, false, undefined, w.how, w.ruled).carry;
+    if (carry) attackDamage(c, carry);
   },
 
   'attack.roll'(c, i) {

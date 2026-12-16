@@ -461,6 +461,63 @@ describe('reactions: pause and ask, or standing orders', () => {
   });
 });
 
+describe('attacks rolled by players', () => {
+  const rolls = (attacks: 'engine' | 'player' | 'manual') =>
+    ({ saves: 'player', attacks, initiative: 'engine', checks: 'engine', spellDamage: 'engine' }) as const;
+  const sword = { type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' } as const;
+  const fight = (attacks: 'player' | 'manual', hp = 30) => {
+    const t = duel({ hp, settings: { settings: { reactionTimeoutSec: 30, players: { [ana.userId]: rolls(attacks) } } } });
+    t.now = 1000;
+    return t;
+  };
+
+  it('typed dice: the d20 to hit, then the damage, doubled on a critical hit', () => {
+    const t = fight('manual');
+    const w = t.do(sword, [], ana);
+    expect(t.types(w)).toEqual(['attack.waiting']);
+    expect(t.w.scene.attackWait).toMatchObject({ stage: 'hit', mode: 'normal', name: 'Longsword', deadline: 31_000 });
+    expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('attack_pending');
+    expect(t.refuse({ type: 'attack.hit' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'attack.damage', dice: [[3]] }, ana)).toBe('invalid'); /* to hit first */
+    const hit = t.do({ type: 'attack.hit', natural: [20] }, [], ana);
+    expect(ev(hit, 'attack.rolled')).toMatchObject({ outcome: 'crit', entered: true, roll: { natural: 20 } });
+    expect(t.w.scene.attackWait).toMatchObject({ stage: 'damage', parts: [{ dice: '2d8', count: 2, type: 'slashing', bonus: 3 }] });
+    expect(t.refuse({ type: 'attack.cancel' }, ana)).toBe('invalid'); /* it hit */
+    expect(t.refuse({ type: 'attack.damage', dice: [[3]] }, ana)).toBe('invalid'); /* two dice */
+    expect(t.refuse({ type: 'attack.damage', dice: [[3, 9]] }, ana)).toBe('invalid'); /* a d8 */
+    const dmg = t.do({ type: 'attack.damage', dice: [[3, 8]] }, [], ana);
+    expect(t.types(dmg)).toEqual(['attack.settled', 'damage.dealt']);
+    expect(ev(dmg, 'damage.dealt')).toMatchObject({ total: 14 });
+    expect(t.w.scene.attackWait).toBeNull();
+    const sceneEvents = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, sceneEvents)).toEqual(t.w.scene);
+  });
+
+  it('Roll presses: the server rolls each step; a miss ends it; it may be held back before the roll', () => {
+    const t = fight('player');
+    t.do(sword, [], ana);
+    expect(t.refuse({ type: 'attack.hit', natural: [12] }, ana)).toBe('invalid');
+    expect(t.types(t.do({ type: 'attack.cancel' }, [], ana))).toEqual(['attack.settled']);
+    t.do(sword, [], ana);
+    const miss = t.do({ type: 'attack.hit' }, [2], ana);
+    expect(t.types(miss)).toEqual(['attack.rolled', 'attack.settled']);
+    expect(t.w.scene.attackWait).toBeNull();
+  });
+
+  it("the GM or a timeout rolls what is left; the GM's own attacks never wait", () => {
+    const t = fight('player');
+    t.do(sword, [], ana);
+    t.do({ type: 'attack.hit' }, [15], ana);
+    t.now = 40_000;
+    const late = t.do({ type: 'attack.expire' }, [5], ana);
+    expect(ev(late, 'attack.settled')).toMatchObject({ by: 'timeout' });
+    expect(ev(late, 'damage.dealt')).toMatchObject({ total: 8 });
+
+    const g = fight('manual');
+    expect(g.types(g.do(sword, [15, 5]))).toEqual(['attack.rolled', 'damage.dealt']);
+  });
+});
+
 describe('death saves and checks rolled by players', () => {
   const rolls = (checks: 'engine' | 'player' | 'manual') =>
     ({ saves: 'player', attacks: 'engine', initiative: 'engine', checks, spellDamage: 'engine' }) as const;
