@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import {
-  manualAllowed,
+  rollChoices,
   playersRoll,
   type SceneIntent,
   DEFAULT_CAMPAIGN_ROLLS,
@@ -123,6 +123,17 @@ export function PlayerRollsTable({ initial, onSaved }: { initial: RollPrefs; onS
 }
 
 const YES_NO: Record<'yes' | 'no', [string, string]> = { yes: ['Yes', 'Allowed'], no: ['No', 'Not allowed'] };
+const LEVELS: RollBy[] = ['engine', 'player', 'manual'];
+const PICK: Record<RollBy, [string, string]> = {
+  engine: ['Engine', 'The server rolls what is left to you'],
+  player: ['Roll', 'You press Roll; no typed dice'],
+  manual: ['Manual', 'As your account page has it, typed dice and all'],
+};
+const MASK: Record<RollBy, string> = {
+  engine: 'The server rolls what is left to you (where the campaign has you roll, you press Roll).',
+  player: 'You press Roll where your account says Manual.',
+  manual: 'As your account page has it, roll by roll.',
+};
 const yn = (b: boolean): 'yes' | 'no' => (b ? 'yes' : 'no');
 
 const DICE_ICON = (
@@ -135,32 +146,53 @@ const DICE_ICON = (
 type Submit = (intent: SceneIntent) => unknown;
 
 /**
- * A player's manual dice switch over the map, only where typed dice are
- * theirs to choose: on, every roll they make themselves is typed in; off,
- * they press Roll. What the server rolls stays the server's.
+ * A player's dice over the map: a mask over all their rolls in this scene,
+ * never per kind. Engine leaves to the server what is left to them; Roll
+ * has them press Roll in place of typed dice; Manual leaves their
+ * account's choices as they are. A choice the GM or the campaign has taken
+ * away is not offered, and a line says why.
  */
-export function ManualSwitch({ settings, userId, submit }: { settings: SceneSettings; userId: string; submit: Submit }) {
-  if (!manualAllowed(settings)) return null;
-  const free: SceneSettings = { ...settings, manualIn: {} };
-  const mine = ROLL_KINDS.filter((k) => rollBy(free, userId, k) !== 'engine');
-  if (!mine.length) return null;
-  const manual = mine.filter((k) => rollBy(settings, userId, k) === 'manual');
-  const on = manual.length > 0;
-  const names = (ks: RollKind[]) => ks.map((k) => ROLL_NAMES[k].toLowerCase()).join(', ');
+export function PlayerRollPick({ settings, userId, submit }: { settings: SceneSettings; userId: string; submit: Submit }) {
+  const [open, setOpen] = useState(false);
+  if (!playersRoll(settings)) return null;
+  const why = rollChoices(settings);
+  const offered = LEVELS.filter((b) => !why[b]);
+  const cap = settings.rollIn?.[userId] ?? 'manual';
+  /* The mask as it now works: the highest offered at or under the player's. */
+  const shown = [...offered].reverse().find((b) => LEVELS.indexOf(b) <= LEVELS.indexOf(cap)) ?? offered[0];
+  const manual = ROLL_KINDS.some((k) => rollBy(settings, userId, k) === 'manual');
   return (
-    <button
-      className={on ? 'icon manual-on' : 'icon'}
-      aria-label={on ? 'Manual dice on' : 'Manual dice off'}
-      aria-pressed={on}
-      title={
-        on
-          ? `Manual dice: you roll your own and type them in (${names(manual)}). Click to press Roll instead.`
-          : `You press Roll (${names(mine)}). Click to roll your own dice and type them in.`
-      }
-      onClick={() => void submit({ type: 'rolls.manual', on: !on })}
-    >
-      {DICE_ICON}
-    </button>
+    <span className="time-menu rolls-menu">
+      <button
+        className={manual ? 'icon manual-on' : 'icon'}
+        aria-label="Your dice"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-pressed={manual}
+        title={`Your dice: ${shown ? MASK[shown] : 'the server rolls'}`}
+        onClick={() => setOpen(!open)}
+      >
+        {DICE_ICON}
+      </button>
+      {open && (
+        <>
+          <span className="menu-backdrop" onClick={() => setOpen(false)} />
+          <span className="menu rolls-pop" role="dialog" aria-label="Your dice">
+            <b>Your dice</b>
+            {offered.length > 1 && <Seg value={shown!} options={offered} names={PICK} onPick={(v) => void submit({ type: 'rolls.pick', by: v })} />}
+            {offered.length > 1 && shown && <span className="small">{MASK[shown]}</span>}
+            {[...new Set(LEVELS.filter((b) => why[b]).map((b) => why[b]!))].map((w) => (
+              <span key={w} className="muted small">
+                {LEVELS.filter((b) => why[b] === w)
+                  .map((b) => PICK[b][0])
+                  .join(' and ')}
+                : {w}.
+              </span>
+            ))}
+          </span>
+        </>
+      )}
+    </span>
   );
 }
 

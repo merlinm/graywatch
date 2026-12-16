@@ -14182,3 +14182,14 @@ a.hm-name:hover {
 .scene-controls .rolls-menu button.icon.manual-on {
   color: #b3261e;
 }
+.time-menu .menu .roll-seg button.on,
+.time-menu .menu .roll-seg button.on:hover {
+  background: #1b4fa8;
+  color: #fff;
+}
+.rolls-pop > .roll-seg {
+  align-self: flex-start;
+}
+.rolls-pop > .roll-seg button {
+  padding: 4px 16px;
+}

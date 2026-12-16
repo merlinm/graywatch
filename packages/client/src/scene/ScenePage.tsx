@@ -59,7 +59,7 @@ import {
   type World,
   deepEqual,
 } from '@graywatch/engine';
-import { GmRollSwitches, ManualSwitch } from '../rolls';
+import { GmRollSwitches, PlayerRollPick } from '../rolls';
 import { ConcentrationBar } from '../status';
 
 /** The scene's light, as the GM's top bar draws it: a sun, a half moon, a crescent. */
@@ -1801,7 +1801,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           <>
             {!engineOff && (
               <span className="scene-controls" role="toolbar" aria-label="Your dice">
-                <ManualSwitch settings={scene.settings} userId={String(me.accountId)} submit={submit} />
+                <PlayerRollPick settings={scene.settings} userId={String(me.accountId)} submit={submit} />
               </span>
             )}
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>

@@ -392,11 +392,20 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     expect(rollBy({ ...base, rolls: all('player'), playerRollsOff: true }, 'me', 'saves')).toBe('engine');
     expect(rollBy({ ...base, rolls: all('choice'), manualOff: true }, 'me', 'saves')).toBe('player');
     expect(rollBy({ ...base, rolls: all('choice'), manualOff: false }, 'me', 'saves')).toBe('manual');
-    /* The player's switch: every roll they make typed, or none; the server's stay the server's. */
+    /* The player's own mask in play lowers their choices, never raises them. */
+    const capped = (cap: 'engine' | 'player' | 'manual') => ({ ...base, rolls: all('choice'), rollIn: { me: cap } });
+    expect(rollBy(capped('manual'), 'me', 'saves')).toBe('manual');
+    expect(rollBy(capped('manual'), 'me', 'attacks')).toBe('engine');
+    expect(rollBy(capped('player'), 'me', 'saves')).toBe('player');
+    expect(rollBy(capped('player'), 'me', 'initiative')).toBe('player');
+    expect(rollBy(capped('player'), 'me', 'attacks')).toBe('engine');
+    expect(rollBy(capped('engine'), 'me', 'saves')).toBe('engine');
+    /* Where the campaign has them roll, the server is no choice: the Roll button. */
+    expect(rollBy({ ...base, rolls: all('player'), rollIn: { me: 'engine' } }, 'me', 'saves')).toBe('player');
+    /* The switch scenes kept before: typed dice or the Roll button; the server's stay the server's. */
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'initiative')).toBe('manual');
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'attacks')).toBe('engine');
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: false } }, 'me', 'saves')).toBe('player');
-    expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true }, manualOff: true }, 'me', 'initiative')).toBe('player');
     /* Scenes from before: saveRolls stands in for the campaign's say on saves. */
     expect(rollBy({ ...base, players: {}, saveRolls: 'auto' }, 'me', 'saves')).toBe('engine');
     expect(rollBy({ ...base, players: {}, saveRolls: 'entered' }, 'me', 'saves')).toBe('manual');
@@ -427,12 +436,15 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     t.do({ type: 'save.roll', promptId: next }, [12], ana);
 
     /* Switches in play: the player's own, and the GM's over everyone. */
-    expect(t.refuse({ type: 'rolls.manual', on: true }, ana)).toBe('invalid'); /* manual dice are off */
+    expect(t.refuse({ type: 'rolls.pick', by: 'manual' }, ana)).toBe('invalid'); /* manual dice are off */
     expect(t.refuse({ type: 'scene.rollsOff', player: false, manual: true }, ana)).toBe('forbidden');
     t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: true });
-    t.do({ type: 'rolls.manual', on: false }, [], ana);
-    expect(t.w.scene.settings.manualIn).toEqual({ [ana.userId]: false });
-    t.do({ type: 'rolls.manual', on: null }, [], ana);
+    t.do({ type: 'rolls.pick', by: 'engine' }, [], ana);
+    expect(t.w.scene.settings.rollIn).toEqual({ [ana.userId]: 'engine' });
+    t.do({ type: 'rolls.pick', by: null }, [], ana);
+    t.do({ type: 'scene.rollsOff', player: true, manual: false });
+    expect(t.refuse({ type: 'rolls.pick', by: 'player' }, ana)).toBe('invalid'); /* the GM has the server rolling */
+    t.do({ type: 'scene.rollsOff', player: false, manual: false });
     t.do({ type: 'scene.rollsOff', player: true, manual: false });
     t.do({ type: 'turn.end', creatureId: 'w' });
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
