@@ -1296,7 +1296,13 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
               <span className="lu-nav">
                 {luPrev && <button onClick={() => setLuTab(luPrev.id)}>‹ {luPrev.label}</button>}
                 {luNextStep ? (
-                  <button className={`primary ${luDone ? 'proceed' : ''}`} onClick={() => setLuTab(luNextStep.id)}>
+                  /* Only once this step is done: a step with nothing to count (an optional one, the table) always lets you on. */
+                  <button
+                    className={`primary ${luDone ? 'proceed' : ''}`}
+                    disabled={!luDone}
+                    title={luDone ? undefined : 'Finish this step first'}
+                    onClick={() => setLuTab(luNextStep.id)}
+                  >
                     Next: {luNextStep.label} ›
                   </button>
                 ) : luOpen ? (
