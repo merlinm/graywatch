@@ -7233,6 +7233,20 @@ button.primary.big {
   border-color: rgba(43, 29, 18, 0.5);
 }
 
+/* Gated steps: the finished trail behind the current step is gilded, a little darker than the current one; steps not yet open are dimmed. */
+.crumbs.gated button.crumb.past,
+.crumbs.gated button.crumb.past:hover:not(:disabled) {
+  color: #fff1cc;
+  background: linear-gradient(180deg, #a07a34, #7a5a22 60%, #5e431a);
+}
+.crumbs.gated button.crumb.past:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.crumbs.gated button.crumb:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Tabs inside a tab: the Choices tab's sources. */
 .subtabs {
   display: flex;

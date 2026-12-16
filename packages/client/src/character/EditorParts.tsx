@@ -14,10 +14,24 @@ export interface Crumb {
   left: number | null;
 }
 
-/** Tabs as a breadcrumb: each step numbered, ticked when done, the current one lit. */
-export function Crumbs({ crumbs, current, onGo, label }: { crumbs: Crumb[]; current: string; onGo: (id: string) => void; label: string }) {
+/** Tabs as a breadcrumb: each step numbered, ticked when done, the current one lit. Gated, the steps open left to right: none past the first unfinished one, and the trail behind the current step is gilded. */
+export function Crumbs({
+  crumbs,
+  current,
+  onGo,
+  label,
+  gated,
+}: {
+  crumbs: Crumb[];
+  current: string;
+  onGo: (id: string) => void;
+  label: string;
+  gated?: boolean;
+}) {
+  const firstOpen = crumbs.findIndex((c) => c.left);
+  const at = crumbs.findIndex((c) => c.id === current);
   return (
-    <nav className="crumbs" aria-label={label}>
+    <nav className={`crumbs ${gated ? 'gated' : ''}`} aria-label={label}>
       <ol role="tablist">
         {crumbs.map((c, i) => (
           <li key={c.id}>
@@ -26,7 +40,9 @@ export function Crumbs({ crumbs, current, onGo, label }: { crumbs: Crumb[]; curr
               id={`crumb-${c.id}`}
               aria-selected={c.id === current}
               aria-controls={`tab-${c.id}`}
-              className={`crumb ${c.id === current ? 'current' : ''} ${c.left === 0 ? 'done' : c.left ? 'open' : ''}`}
+              className={`crumb ${c.id === current ? 'current' : ''} ${c.left === 0 ? 'done' : c.left ? 'open' : ''} ${gated && i < at ? 'past' : ''}`}
+              disabled={gated && firstOpen >= 0 && i > firstOpen && c.id !== current}
+              title={gated && firstOpen >= 0 && i > firstOpen ? `Finish ${crumbs[firstOpen]!.label} first` : undefined}
               onClick={() => onGo(c.id)}
             >
               <span className="crumb-mark" aria-hidden>

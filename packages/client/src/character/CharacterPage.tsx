@@ -268,7 +268,9 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
 
   /* The subclass, when it comes at 1st level, is a step of its own; what hangs under it stays in Choices. */
   const subclassChoice = derived.choices.find((c) => c.subclass);
-  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass);
+  /* A race's one-of pick (a dragonborn's ancestry) is a step of its own, after the race. */
+  const raceSteps = derived.choices.filter((c) => c.kind === 'option' && /^(race|subrace)\//.test(c.id));
+  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass && !raceSteps.includes(c));
   /* Cantrips and spells are a step of their own; the rest share the Choices step, on tabs. */
   const spellList = picks.filter(isSpellPick);
   const choiceList = picks.filter((c) => !isSpellPick(c));
@@ -295,6 +297,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
   const crumbs: Crumb[] = [
     { id: 'race', label: 'Race', left: build.race ? 0 : 1 },
     ...(subraceStep ? [{ id: 'subrace', label: race!.subraceOptional ? 'Lineage' : 'Subrace', left: build.subrace || race!.subraceOptional ? 0 : 1 }] : []),
+    ...raceSteps.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),
     { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
     ...(subclassChoice ? [{ id: 'subclass', label: 'Subclass', left: open([subclassChoice.id]) }] : []),
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
@@ -337,7 +340,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
         <Portrait characterId={view.characterId} art={view.state.portrait} name={build.details.name.trim() || 'New character'} size={48} submit={setPicture} />
         <h1>{build.details.name.trim() || 'New character'}</h1>
       </div>
-      <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" />
+      <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" gated />
       <div className={`editor-grid ${sheetOpen ? '' : 'sheet-shut'}`}>
         <div className="editor-pane">
           <section
@@ -587,6 +590,18 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
               </div>
             )}
 
+            {raceSteps.map(
+              (c) =>
+                tab === `pick:${c.id}` && (
+                  <div key={c.id} className="choices-step">
+                    <h3>{c.label}</h3>
+                    <Scroller key={c.id} className="choices-scroll" label={c.label}>
+                      <ChoiceList choices={[c]} build={build} sheet={derived.sheet} errors={derived.errors} change={change} />
+                    </Scroller>
+                  </div>
+                ),
+            )}
+
             {SPELL_STEPS.map(
               (k) =>
                 tab === k.id && (
@@ -628,7 +643,12 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
             {at > 0 && <button onClick={() => go(crumbs[at - 1]!.id)}>‹ {crumbs[at - 1]!.label}</button>}
             {error && <span className="error small">{error}</span>}
             {at < crumbs.length - 1 ? (
-              <button className="primary" onClick={() => go(crumbs[at + 1]!.id)}>
+              <button
+                className={`primary ${crumbs[at]!.left ? '' : 'proceed'}`}
+                disabled={!!crumbs[at]!.left}
+                title={crumbs[at]!.left ? 'Finish this step first' : undefined}
+                onClick={() => go(crumbs[at + 1]!.id)}
+              >
                 {crumbs[at + 1]!.label} ›
               </button>
             ) : (
