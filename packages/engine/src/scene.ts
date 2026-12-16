@@ -309,7 +309,19 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
           characters: x.characters.filter((id) => id !== e.tokenId),
         }));
       break;
+    case 'initiative.prompted':
+      s.initiative = structuredClone(e.wait);
+      break;
+    case 'initiative.rolled':
+      if (s.initiative)
+        s.initiative = {
+          ...s.initiative,
+          rolls: [...s.initiative.rolls, structuredClone(e.roll)],
+          waiting: s.initiative.waiting.filter((id) => id !== e.roll.creatureId),
+        };
+      break;
     case 'combat.started':
+      s.initiative = null;
       s.mode = 'combat';
       s.combat = {
         encounterId: e.encounterId ?? null,

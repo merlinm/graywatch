@@ -37,7 +37,17 @@ export function PromptModal({
   submit(intent: object): Promise<boolean>;
 }) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const [entered, setEntered] = useState('');
+  /* Dice typed in, per prompt. */
+  const [typedIn, setTypedIn] = useState<Record<string, string>>({});
+  const field = (key: string) => ({
+    value: typedIn[key] ?? '',
+    onChange: (e: { target: { value: string } }) => setTypedIn((t) => ({ ...t, [key]: e.target.value })),
+  });
+  const take = (key: string) => {
+    const text = typedIn[key] ?? '';
+    setTypedIn(({ [key]: _, ...rest }) => rest);
+    return text;
+  };
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const prompts = scene.prompts.filter((p) => mine(p.creatureId));
@@ -51,11 +61,21 @@ export function PromptModal({
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [ticking]);
-  if (!prompts.length && !reactors.length) return null;
+  const init = scene.initiative ?? null;
+  /* Initiative this person rolls: their own creatures; the GM sees who is still out and can roll the rest. */
+  const initMine = init ? init.waiting.filter((id) => !gm && mine(id)) : [];
+  const initGm = gm && init ? init.waiting : [];
+  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length) return null;
   const left = pending?.deadline != null ? Math.max(0, Math.ceil((pending.deadline - now) / 1000)) : null;
   const name = (id: string) => board.creatures[id]?.name ?? 'someone';
   /* The GM never types dice in; a player does where their save is theirs to roll by hand. */
   const typed = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'saves') === 'manual';
+  const typedInit = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'initiative') === 'manual';
+  const naturals = (text: string) =>
+    text
+      .split(/[ ,/]+/)
+      .filter(Boolean)
+      .map(Number);
 
   return (
     <div
@@ -92,15 +112,11 @@ export function PromptModal({
             <b>{name(p.creatureId)}</b> must make a <b>{p.ability.toUpperCase()} save</b>, DC {p.dc}: {p.label}
           </p>
           <div className="buttons">
-            {typed(p.creatureId) && <input aria-label="Your d20" size={4} value={entered} placeholder="d20" onChange={(e) => setEntered(e.target.value)} />}
+            {typed(p.creatureId) && <input aria-label="Your d20" size={4} placeholder="d20" {...field(p.id)} />}
             <button
               className="primary"
               onClick={() => {
-                const natural = entered
-                  .split(/[ ,/]+/)
-                  .filter(Boolean)
-                  .map(Number);
-                setEntered('');
+                const natural = naturals(take(p.id));
                 submit({ type: 'save.roll', promptId: p.id, ...(typed(p.creatureId) && natural.length ? { natural } : {}) });
               }}
             >
@@ -109,6 +125,39 @@ export function PromptModal({
           </div>
         </div>
       ))}
+      {initMine.map((id) => {
+        const adv = board.creatures[id]?.traits?.initiativeAdvantage;
+        return (
+          <div key={'init-' + id} className="prompt">
+            <p>
+              Roll for initiative! <b>{name(id)}</b>
+              {adv ? ' rolls with advantage' : ''}.
+            </p>
+            <div className="buttons">
+              {typedInit(id) && <input aria-label="Your d20" size={adv ? 6 : 4} {...field('init-' + id)} placeholder={adv ? 'd20 d20' : 'd20'} />}
+              <button
+                className="primary"
+                onClick={() => {
+                  const natural = naturals(take('init-' + id));
+                  submit({ type: 'initiative.roll', creatureId: id, ...(typedInit(id) && natural.length ? { natural } : {}) });
+                }}
+              >
+                {typedInit(id) ? 'Enter initiative' : 'Roll initiative'}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      {initGm.length > 0 && (
+        <div className="prompt">
+          <p>
+            Waiting for initiative from <b>{initGm.map(name).join(', ')}</b>.
+          </p>
+          <div className="buttons">
+            <button onClick={() => void submit({ type: 'initiative.expire' })}>Roll the rest now</button>
+          </div>
+        </div>
+      )}
       {pending &&
         reactors.map((id) => {
           const options = usable(board, id, pending.moverId);

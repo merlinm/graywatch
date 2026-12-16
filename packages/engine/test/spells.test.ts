@@ -463,6 +463,61 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
   });
 });
 
+describe('initiative rolled by players', () => {
+  const rolls = (initiative: 'engine' | 'player' | 'manual') =>
+    ({ saves: 'player', attacks: 'engine', initiative, checks: 'engine', spellDamage: 'engine' }) as const;
+  const bob = player('bob');
+
+  it('waits for the players who roll their own; nobody acts meanwhile; the fight starts with the last roll', () => {
+    const t = new Table({ settings: { reactionTimeoutSec: 30, players: { [ana.userId]: rolls('manual'), [bob.userId]: rolls('player') } } });
+    t.hero('ana', 2, 1);
+    t.hero('bob', 2, 2);
+    t.monster(mob('wolf', 'w'), 5, 1);
+    /* Only the wolf rolls now (d20, tiebreak). */
+    t.now = 1000;
+    const start = t.do({ type: 'combat.start' }, [9, 500]);
+    expect(t.types(start)).toEqual(['initiative.prompted']);
+    expect(t.w.scene.mode).toBe('free');
+    expect(t.w.scene.initiative).toMatchObject({ waiting: ['ana', 'bob'], deadline: 31_000 });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(3, 1)] }, ana)).toBe('initiative_pending');
+    expect(t.refuse({ type: 'initiative.roll', creatureId: 'ana' }, ana)).toBe('invalid'); /* needs her d20 */
+    expect(t.refuse({ type: 'initiative.roll', creatureId: 'ana', natural: [17] }, bob)).toBe('forbidden');
+    expect(t.refuse({ type: 'initiative.expire' }, ana)).toBe('invalid'); /* not timed out */
+    const a = t.do({ type: 'initiative.roll', creatureId: 'ana', natural: [17] }, [700], ana);
+    expect(ev(a, 'initiative.rolled')).toMatchObject({ roll: { creatureId: 'ana', roll: { natural: 17 } }, by: 'entered' });
+    expect(t.refuse({ type: 'initiative.roll', creatureId: 'bob', natural: [3] }, bob)).toBe('invalid'); /* he presses Roll */
+    const b = t.do({ type: 'initiative.roll', creatureId: 'bob' }, [4, 100], bob);
+    expect(t.types(b)).toContain('combat.started');
+    expect(t.w.scene.mode).toBe('combat');
+    expect(t.w.scene.initiative).toBeNull();
+    expect(t.w.scene.combat!.order[0]).toBe('ana');
+    replays(t);
+  });
+
+  it('the GM, or anyone once it times out, has the server roll the rest', () => {
+    const t = new Table({ settings: { reactionTimeoutSec: 30, players: { [ana.userId]: rolls('player') } } });
+    t.hero('ana', 2, 1);
+    t.monster(mob('wolf', 'w'), 5, 1);
+    t.now = 1000;
+    t.do({ type: 'combat.start' }, [9, 500]);
+    t.now = 40_000;
+    const late = t.do({ type: 'initiative.expire' }, [12, 300], ana);
+    expect(ev(late, 'initiative.rolled')).toMatchObject({ by: 'timeout' });
+    expect(t.w.scene.mode).toBe('combat');
+
+    /* With the engine rolling initiative for everyone, the fight starts at once. */
+    const e = new Table({
+      settings: {
+        players: { [ana.userId]: rolls('player') },
+        rolls: { saves: 'choice', attacks: 'choice', initiative: 'engine', checks: 'choice', spellDamage: 'choice' },
+      },
+    });
+    e.hero('ana', 2, 1);
+    e.monster(mob('wolf', 'w'), 5, 1);
+    expect(e.types(e.start([10, 9]))).toContain('combat.started');
+  });
+});
+
 describe('lasting effects', () => {
   it('Bless adds 1d4 to attacks and saves, and needs concentration: damage can break it', () => {
     const t = new Table();

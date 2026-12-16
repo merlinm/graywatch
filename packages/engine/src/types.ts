@@ -589,6 +589,20 @@ export interface SavePrompt {
   deadline: number | null;
 }
 
+/** A fight about to start, waiting for players' initiative rolls. */
+export interface InitiativeWait {
+  /** Everyone in the fight, in the order their dice were handed out. */
+  participants: string[];
+  surprised: string[];
+  encounterId: string | null;
+  /** The rolls in so far (the server's at once; players' as they come). */
+  rolls: InitiativeRoll[];
+  /** The creatures still to roll, by their players. */
+  waiting: string[];
+  /** Epoch ms after which anyone may have the server roll the rest. null = wait. */
+  deadline: number | null;
+}
+
 export type SaveOutcome =
   /** A spell's save: damage (pre-rolled; halved on a success if `half`) and/or an effect taken on a failure. */
   | { op: 'spell'; damage: RolledDamage[]; half: boolean; effect: CreatureEffect | null; push?: { from: Cell; ft: number } }
@@ -999,6 +1013,11 @@ export interface SceneState {
   clock: number;
   /** Saving throws waiting for players to roll. Turn actions wait for them. */
   prompts: SavePrompt[];
+  /**
+   * A fight waiting for players to roll initiative: it starts once the
+   * last of them has (or the GM rolls the rest). Nobody acts meanwhile.
+   */
+  initiative?: InitiativeWait | null;
   /** The GM's secret rolls not yet revealed, newest last (at most 20). */
   secretRolls?: DiceRoll[];
   /** Actions that can be undone, newest last. Cleared when a turn starts and when combat starts or ends. */
@@ -1208,6 +1227,10 @@ export type SceneIntent =
   | { type: 'token.light'; tokenId: string; light: LightKind | null }
   | { type: 'token.remove'; tokenId: string }
   | { type: 'combat.start'; encounterId?: string; participants?: string[]; surprised?: string[] }
+  /** A player rolls their creature's initiative as a fight starts; `natural` with typed dice (two with advantage). */
+  | { type: 'initiative.roll'; creatureId: string; natural?: number[] }
+  /** The server rolls the initiative still waiting (the GM at any time; anyone once it times out). */
+  | { type: 'initiative.expire' }
   | { type: 'combat.join'; creatureId: string }
   | { type: 'combat.leave'; creatureId: string }
   | { type: 'combat.reorder'; creatureId: string; index: number }
@@ -1474,6 +1497,8 @@ export type SceneEvent =
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }
+  | { type: 'initiative.prompted'; wait: InitiativeWait }
+  | { type: 'initiative.rolled'; roll: InitiativeRoll; by: 'player' | 'entered' | 'timeout' | 'gm' }
   | ({ type: 'combat.joined'; order: string[]; turnIndex: number } & InitiativeRoll)
   | { type: 'combat.left'; creatureId: string; order: string[]; turnIndex: number }
   | { type: 'combat.reordered'; creatureId?: string; order: string[]; turnIndex: number }
@@ -1641,6 +1666,7 @@ export type RuleErrorCode =
   | 'no_slot'
   | 'no_ki'
   | 'save_pending'
+  | 'initiative_pending'
   | 'charmed'
   | 'engine_off';
 

@@ -65,6 +65,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
         .sort((a, b) => b.total - a.total)
         .map((r) => `${name(r.creatureId)} ${r.total}`)
         .join(', ')}`;
+    case 'initiative.prompted':
+      return `Roll for initiative! Waiting for ${(p.wait.waiting as string[]).map(name).join(', ')}`;
+    case 'initiative.rolled':
+      return `${name(p.roll.creatureId)} rolls initiative: ${roll(p.roll.roll)}+${p.roll.bonus} = ${p.roll.total}${p.by === 'timeout' || p.by === 'gm' ? ' (rolled by the server)' : p.by === 'entered' ? ' (their own dice)' : ''}`;
     case 'combat.joined':
       return `${name(p.creatureId)} joins combat (initiative ${p.total})`;
     case 'combat.reordered':
@@ -314,6 +318,8 @@ const KIND_OF: Record<string, LogKind> = {
   'condition.added': 'conditions',
   'condition.removed': 'conditions',
   'turn.started': 'turns',
+  'initiative.prompted': 'combat',
+  'initiative.rolled': 'combat',
   'combat.started': 'combat',
   'combat.joined': 'combat',
   'combat.left': 'combat',

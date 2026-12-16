@@ -90,6 +90,7 @@ import {
   type Encounter,
   type GmSetFields,
   type InitiativeRoll,
+  type InitiativeWait,
   type LiveEvent,
   type Monster,
   type MonsterFields,
@@ -181,6 +182,9 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'summon.act',
 ]);
 
+/* Nobody acts while a fight waits for initiative. */
+const WAIT_FOR_INITIATIVE = new Set<SceneIntent['type']>([...UNDOABLE, 'combat.start', 'combat.join', 'combat.leave', 'combat.end', 'time.advance']);
+
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
   const w = structuredClone(world);
   const events: Routed[] = [];
@@ -201,6 +205,7 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
       if (w.map?.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
     }
     if (!engineOn(c) && ENGINE_ONLY.has(intent.type)) fail('engine_off', 'the rules engine is off: the GM rules on this by hand');
+    if (w.scene.initiative && WAIT_FOR_INITIATIVE.has(intent.type)) fail('initiative_pending', 'waiting for initiative to be rolled');
     handler!(c, intent);
     if (UNDOABLE.has(intent.type)) checkpoint(c, world, intent.type);
     if (intent.type !== 'scene.create') revealFog(c, events);
@@ -352,9 +357,26 @@ function d20(c: Ctx, who: Creature, mode: RollMode): D20Roll {
   return { mode, rolls: [...roll.rolls, again], natural, lucky: true };
 }
 
-function rollInitiative(c: Ctx, who: Creature): InitiativeRoll {
-  const roll = rollD20(c.rng, who.traits?.initiativeAdvantage ? 'advantage' : 'normal');
+/** Rolls initiative; `natural` is the player's own d20 (two with advantage), typed in. */
+function rollInitiative(c: Ctx, who: Creature, natural?: number[]): InitiativeRoll {
+  const mode = who.traits?.initiativeAdvantage ? 'advantage' : 'normal';
+  let roll: D20Roll;
+  if (natural !== undefined) {
+    const need = mode === 'normal' ? 1 : 2;
+    if (!Array.isArray(natural) || natural.length !== need || natural.some((n) => !Number.isInteger(n) || n < 1 || n > 20))
+      fail('invalid', `enter ${need === 1 ? 'one d20' : 'two d20s (advantage)'}, each 1-20`);
+    roll = { mode, rolls: [...natural], natural: Math.max(...natural) };
+  } else roll = rollD20(c.rng, mode);
   return { creatureId: who.id, roll, bonus: who.initiativeBonus, total: roll.natural + who.initiativeBonus, tiebreak: c.rng.int(1000) };
+}
+
+/** The fight starts: everyone's initiative in, in the order their dice were handed out. */
+function beginCombat(c: Ctx, w: Pick<InitiativeWait, 'participants' | 'surprised' | 'encounterId' | 'rolls'>) {
+  const rolls = w.participants.map((id) => w.rolls.find((r) => r.creatureId === id)!);
+  const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
+  scene(c, { type: 'combat.started', rolls, order, surprised: [...w.surprised], encounterId: w.encounterId });
+  downedAreProne(c, order);
+  startTurnFrom(c, 0, 1);
 }
 
 function sortOrder(entries: { id: string; total: number; bonus: number; tiebreak: number }[]): string[] {
@@ -3112,11 +3134,41 @@ const HANDLERS: Handlers = {
     const who = ids.map((id) => view(c, id));
     const surprised = i.surprised ?? [];
     if (!Array.isArray(surprised) || surprised.some((id) => !ids.includes(id))) fail('invalid', 'only participants can be surprised');
-    const rolls = who.map((x) => rollInitiative(c, x));
-    const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
-    scene(c, { type: 'combat.started', rolls, order, surprised: sortIds(new Set(surprised)), encounterId: enc?.id ?? null });
-    downedAreProne(c, order);
-    startTurnFrom(c, 0, 1);
+    /* Players who roll their own initiative are waited for; the server rolls everyone else's now. */
+    const theirs = (x: Creature) => engineOn(c) && rollBy(c.w.scene.settings, x.controller, 'initiative') !== 'engine';
+    const rolls = who.filter((x) => !theirs(x)).map((x) => rollInitiative(c, x));
+    const waiting = who.filter(theirs).map((x) => x.id);
+    const wait = { participants: ids, surprised: sortIds(new Set(surprised)), encounterId: enc?.id ?? null, rolls, waiting };
+    if (!waiting.length) return beginCombat(c, wait);
+    const timeout = c.w.scene.settings.reactionTimeoutSec;
+    scene(c, { type: 'initiative.prompted', wait: { ...wait, deadline: timeout === null ? null : c.now + timeout * 1000 } });
+  },
+
+  'initiative.roll'(c, i) {
+    const w = c.w.scene.initiative ?? fail('invalid', 'nobody is rolling initiative');
+    if (!w.waiting.includes(i.creatureId)) fail('invalid', 'that initiative is not waiting');
+    const who = view(c, i.creatureId);
+    control(c, who);
+    /* The GM never types dice in: rolling for a player's creature, the server rolls. */
+    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'initiative');
+    if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this initiative is rolled on the server');
+    if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
+    const r = rollInitiative(c, who, i.natural);
+    scene(c, {
+      type: 'initiative.rolled',
+      roll: r,
+      by: i.natural !== undefined ? 'entered' : c.actor.role === 'gm' && who.controller !== c.actor.userId ? 'gm' : 'player',
+    });
+    const now = c.w.scene.initiative!;
+    if (!now.waiting.length) beginCombat(c, now);
+  },
+
+  'initiative.expire'(c) {
+    const w = c.w.scene.initiative ?? fail('invalid', 'nobody is rolling initiative');
+    if (c.actor.role !== 'gm' && (w.deadline === null || c.now < w.deadline)) fail('invalid', 'initiative has not timed out yet');
+    const late = w.deadline !== null && c.now >= w.deadline;
+    for (const id of w.waiting) scene(c, { type: 'initiative.rolled', roll: rollInitiative(c, view(c, id)), by: late ? 'timeout' : 'gm' });
+    beginCombat(c, c.w.scene.initiative!);
   },
 
   'combat.join'(c, i) {

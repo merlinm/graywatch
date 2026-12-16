@@ -568,6 +568,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     for (const q of scene.prompts)
       if (q.deadline != null && (gm || mine(q.creatureId) || (activeId !== null && mine(activeId))))
         due.push({ key: q.id, at: q.deadline, intent: { type: 'save.expire', promptId: q.id } });
+    const w = scene.initiative;
+    if (w?.deadline != null && (gm || w.waiting.some(mine)))
+      due.push({ key: 'initiative-' + w.deadline, at: w.deadline, intent: { type: 'initiative.expire' } });
     if (!due.length) return;
     const tick = () => {
       const now = Date.now();
@@ -985,7 +988,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
     /* Not now at all (out of combat, not its turn, the engine off, something waiting): no strike offered. */
     const first = decideScene(base, attack, ctx);
-    const NOW_NOT = ['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated', 'reaction_pending', 'save_pending'];
+    const NOW_NOT = ['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated', 'reaction_pending', 'save_pending', 'initiative_pending'];
     if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
     const reach = atk.reachFt ?? 5;
     const spots: Cell[] = [];

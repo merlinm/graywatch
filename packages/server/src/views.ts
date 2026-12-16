@@ -379,6 +379,19 @@ function scrub(type: string, p: Record<string, unknown>, hidden: Set<string>): R
   switch (type) {
     case 'combat.started':
       return { ...p, rolls: (p.rolls as { creatureId: string }[]).filter((r) => !hidden.has(r.creatureId)), order: ids(p.order), surprised: ids(p.surprised) };
+    case 'initiative.prompted': {
+      const w = p.wait as Record<string, unknown>;
+      return {
+        ...p,
+        wait: {
+          ...w,
+          participants: ids(w.participants),
+          surprised: ids(w.surprised),
+          waiting: ids(w.waiting),
+          rolls: (w.rolls as { creatureId: string }[]).filter((r) => !hidden.has(r.creatureId)),
+        },
+      };
+    }
     case 'combat.joined':
     case 'combat.left':
       return hidden.has(p.creatureId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
