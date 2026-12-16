@@ -473,7 +473,12 @@ export interface ItemDef extends Named {
   contents?: string[];
   /** A magic item. Shown on the sheet; its effects are played with the GM. */
   magic?: MagicInfo;
+  /** Where it is worn, for a wondrous item or ring: two rings, one of each other. */
+  slot?: WornSlot;
 }
+export type WornSlot = 'head' | 'neck' | 'shoulders' | 'hands' | 'waist' | 'feet' | 'ring';
+/** How many of a slot can be worn at once. */
+export const slotRoom = (slot: WornSlot) => (slot === 'ring' ? 2 : 1);
 export interface MagicInfo {
   /** "wondrous item", "potion", "weapon (any sword)", ... */
   type: string;
@@ -680,6 +685,10 @@ export interface CharacterBuild {
     armor?: string | null;
     shield?: boolean;
     weapons?: string[];
+    /** The thrown set: weapons readied for throwing (a dagger may stand here and in the melee set). */
+    thrown?: string[];
+    /** Wondrous items and rings put on, each in its slot. */
+    worn?: string[];
     hand?: Wield;
     /** Off: the Attack action leaves the off hand's strike to be chosen. */ dual?: boolean;
   };
@@ -838,7 +847,9 @@ export interface AbilityParts {
   adjust: number;
 }
 /** What is in the hands: the readied melee weapons, the readied ranged one, or none. */
-export type Wield = 'melee' | 'ranged' | 'unarmed';
+export type Wield = 'melee' | 'ranged' | 'thrown' | 'unarmed';
+/** A thrown weapon set apart from the ranged ones: one that is only thrown (a dart). */
+export const throwOnly = (w: WeaponDef) => w.kind === 'ranged' && w.properties.includes('thrown');
 
 /** What is wrong with armor being worn: no proficiency with it, or less Strength than it asks (`need`). */
 export interface ArmorAlert {
@@ -908,6 +919,7 @@ export interface CharacterSheet {
     hand: Wield;
     melee: string[];
     ranged: string[];
+    thrown: string[];
     /** A shield carried but set aside: the hands are full. */ shieldIdle?: boolean;
     /** A weapon in each hand: whether the Attack action brings the off hand's strike along. */ dual?: boolean;
   };
@@ -929,8 +941,10 @@ export interface SheetItem {
   name: string;
   qty: number;
   kind: 'weapon' | 'armor' | 'shield' | 'gear';
-  /** Worn armor, a carried shield, a weapon at hand. */
+  /** Worn armor, a carried shield, a weapon at hand, a wondrous item or ring put on. */
   equipped: boolean;
+  /** Where a wondrous item or ring is worn. */
+  slot?: WornSlot;
 }
 
 export interface SheetCasting {
@@ -1625,40 +1639,74 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const carried = [...inv.keys()].flatMap((id) => content.weapons.filter((w) => w.id === id));
   const readyMelee: WeaponDef[] = [];
   const readyRanged: WeaponDef[] = [];
+  const readyThrown: WeaponDef[] = [];
+  /* Average damage of a die like 1d12: what makes one weapon the better pick. */
+  const avg = (w: WeaponDef) => {
+    const [n, d] = w.damage.split('d').map(Number);
+    return d ? (n! * (d + 1)) / 2 : n!;
+  };
+  const best = (ws: WeaponDef[]) =>
+    [...ws].sort(
+      (a, b) => (shieldCarried ? Number(a.properties.includes('two-handed')) - Number(b.properties.includes('two-handed')) : 0) || avg(b) - avg(a),
+    )[0];
+  /* Into a set where it fits, a pair only where two are carried. */
+  const ready = (set: WeaponDef[], id: string) => {
+    const w = carried.find((x) => x.id === id);
+    if (w && set.filter((x) => x.id === id).length < (inv.get(id) ?? 0) && fitsHands(set, w)) set.push(w);
+  };
   if (build.equipped?.weapons) {
+    /* A dart (thrown, never swung) readied before the thrown set was its own goes there. */
     for (const id of build.equipped.weapons) {
       const w = carried.find((x) => x.id === id);
-      const set = w?.kind === 'ranged' ? readyRanged : readyMelee;
-      /* A pair needs two carried. */
-      const count = [...readyMelee, ...readyRanged].filter((x) => x.id === id).length;
-      if (w && count < (inv.get(id) ?? 0) && fitsHands(set, w)) set.push(w);
+      if (w)
+        ready(
+          build.equipped.thrown
+            ? w.kind === 'ranged'
+              ? throwOnly(w)
+                ? []
+                : readyRanged
+              : readyMelee
+            : throwOnly(w)
+              ? readyThrown
+              : w.kind === 'ranged'
+                ? readyRanged
+                : readyMelee,
+          id,
+        );
     }
   } else {
-    /* Average damage of a die like 1d12: what makes one weapon the better pick. */
-    const avg = (w: WeaponDef) => {
-      const [n, d] = w.damage.split('d').map(Number);
-      return d ? (n! * (d + 1)) / 2 : n!;
-    };
-    const best = (ws: WeaponDef[]) =>
-      [...ws].sort(
-        (a, b) => (shieldCarried ? Number(a.properties.includes('two-handed')) - Number(b.properties.includes('two-handed')) : 0) || avg(b) - avg(a),
-      )[0];
     const melee = best(carried.filter((w) => w.kind === 'melee'));
     if (melee) readyMelee.push(melee);
-    const ranged = best(carried.filter((w) => w.kind === 'ranged'));
+    const ranged = best(carried.filter((w) => w.kind === 'ranged' && !throwOnly(w)));
     if (ranged) readyRanged.push(ranged);
+  }
+  if (build.equipped?.thrown) {
+    for (const id of build.equipped.thrown) if (carried.find((x) => x.id === id)?.properties.includes('thrown')) ready(readyThrown, id);
+  } else if (!readyThrown.length) {
+    /*
+     * None chosen: with no weapons chosen either, the best throwing weapon
+     * carried, one not in the melee hand first; with weapons chosen before
+     * the thrown set was its own, the readied melee one that can be thrown.
+     */
+    const throwing = carried.filter((w) => w.properties.includes('thrown'));
+    const u = build.equipped?.weapons
+      ? readyMelee.find((w) => w.properties.includes('thrown'))
+      : (best(throwing.filter((w) => !readyMelee.some((x) => x.id === w.id))) ?? best(throwing));
+    if (u) readyThrown.push(u);
   }
   const want = build.equipped?.hand;
   const hand: Wield =
-    want === 'unarmed' || (want === 'ranged' && readyRanged.length) || (want === 'melee' && readyMelee.length)
+    want === 'unarmed' || (want === 'ranged' && readyRanged.length) || (want === 'melee' && readyMelee.length) || (want === 'thrown' && readyThrown.length)
       ? want
       : readyMelee.length
         ? 'melee'
         : readyRanged.length
           ? 'ranged'
-          : 'unarmed';
-  const readied: WeaponDef[] = hand === 'melee' ? readyMelee : hand === 'ranged' ? readyRanged : [];
-  const weaponReadied = (id: string) => readyMelee.some((w) => w.id === id) || readyRanged.some((w) => w.id === id);
+          : readyThrown.length
+            ? 'thrown'
+            : 'unarmed';
+  const readied: WeaponDef[] = hand === 'melee' ? readyMelee : hand === 'ranged' ? readyRanged : hand === 'thrown' ? readyThrown : [];
+  const weaponReadied = (id: string) => [...readyMelee, ...readyRanged, ...readyThrown].some((w) => w.id === id);
   /* The shield needs a free hand: two weapons, or a two-handed one of any kind, set it aside. */
   const handsFull = readied.length > 1 || readied.some((w) => w.properties.includes('two-handed'));
   const shield = shieldCarried && !handsFull;
@@ -1744,6 +1792,17 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       };
     };
     const monk = monkWeapon(w) ? { monk: true } : {};
+    /* Thrown: the weapon flies, at its range; a melee weapon thrown keeps its own ability (Strength, or the better with finesse). */
+    if (hand === 'thrown') {
+      const t: Attack =
+        w.kind === 'melee'
+          ? { ...weaponAttack(w, who), id: `${w.id.split(':').pop()}-thrown`, name: `${w.name} (thrown)`, kind: 'ranged', rangeFt: w.rangeFt }
+          : weaponAttack(w, who);
+      delete t.reachFt;
+      if (w.kind === 'ranged' && has('style-archery')) t.toHit += 2;
+      attacks.push({ ...t, ...monk, source: w.id });
+      continue;
+    }
     const main = martial(weaponAttack(w, who));
     if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
     if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
@@ -1753,11 +1812,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (w.versatile && !shieldCarried && readied.length === 1) {
       const two = martial(weaponAttack(w, who, { twoHanded: true }));
       attacks.push({ ...two, ...monk, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
-    }
-    if (w.kind === 'melee' && w.properties.includes('thrown') && w.rangeFt) {
-      const thrown: Attack = { ...weaponAttack(w, who), id: `${main.id}-thrown`, name: `${w.name} (thrown)`, kind: 'ranged', rangeFt: w.rangeFt };
-      delete thrown.reachFt;
-      attacks.push({ ...thrown, source: w.id });
     }
   }
   /* House rule: unarmed only when wielded so, save for a monk's Martial Arts, whose strikes go with a monk weapon. */
@@ -2095,11 +2149,23 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
+  /* Wondrous items and rings put on: carried, with a slot, as many as the slot holds (the latest kept). */
+  const wornGear = new Set<string>();
+  {
+    const room = new Map<WornSlot, number>();
+    for (const id of [...(build.equipped?.worn ?? [])].reverse()) {
+      const slot = content.items.find((x) => x.id === id)?.slot;
+      if (!slot || !inv.has(id) || wornGear.has(id) || (room.get(slot) ?? 0) >= slotRoom(slot)) continue;
+      room.set(slot, (room.get(slot) ?? 0) + 1);
+      wornGear.add(id);
+    }
+  }
   const items: SheetItem[] = [...inv].map(([id, qty]) => {
     const armor = content.armor.find((x) => x.id === id);
     const kind: SheetItem['kind'] = content.weapons.some((x) => x.id === id) ? 'weapon' : armor ? (armor.category === 'shield' ? 'shield' : 'armor') : 'gear';
-    const equipped = kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shieldCarried : kind === 'armor' && worn?.id === id;
-    return { id, name: itemName(id), qty, kind, equipped };
+    const slot = kind === 'gear' ? content.items.find((x) => x.id === id)?.slot : undefined;
+    const equipped = kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shieldCarried : kind === 'armor' ? worn?.id === id : wornGear.has(id);
+    return { id, name: itemName(id), qty, kind, equipped, ...(slot ? { slot } : {}) };
   });
 
   const sheet: CharacterSheet = {
@@ -2107,6 +2173,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       hand,
       melee: readyMelee.map((w) => w.id),
       ranged: readyRanged.map((w) => w.id),
+      thrown: readyThrown.map((w) => w.id),
       ...(shieldCarried && !shield ? { shieldIdle: true } : {}),
       ...(readied.length === 2 ? { dual: build.equipped?.dual !== false } : {}),
     },

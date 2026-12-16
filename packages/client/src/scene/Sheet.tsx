@@ -34,6 +34,7 @@ import { Pips } from '../character/Pips';
 import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
+import { GLYPH } from '../character/EquipSlots';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
@@ -74,10 +75,12 @@ export interface SheetProps {
   editable?: boolean;
 }
 
-/** The three ways to hold: the readied melee weapons, the readied ranged one, or empty hands. */
+/** The ways to hold: the readied melee weapons, the ranged one, the thrown one, or empty hands. */
 const WIELDS: { id: Wield; name: string; path: string }[] = [
   { id: 'melee', name: 'Melee weapon', path: 'M20 4l-1 4.5-8 8-3.5-3.5 8-8zM5.5 13.5l5 5M8 16l-4 4' },
   { id: 'ranged', name: 'Ranged weapon', path: 'M6 3c8 1 14 7 15 15M6 3l15 15M3 21l11-11M10 10h4v4' },
+  /* A thrown set of its own, so the Attack action never has to ask which. */
+  { id: 'thrown', name: 'Thrown weapon', path: GLYPH.thrown },
   {
     id: 'unarmed',
     name: 'Unarmed',
@@ -294,7 +297,7 @@ export function Sheet({
   const itemName = (id: string) => sheet?.items.find((x) => x.id === id)?.name ?? id;
   /* A pair of the same weapon reads "Dagger ×2"; two different ones "Dagger & Handaxe". */
   const pairName = (ids: string[]) => (ids.length === 2 && ids[0] === ids[1] ? `${itemName(ids[0]!)} ×2` : ids.map(itemName).join(' & '));
-  const wieldName = (h: Wield) => (h === 'unarmed' ? 'Unarmed' : pairName((h === 'melee' ? wield?.melee : wield?.ranged) ?? []));
+  const wieldName = (h: Wield) => (h === 'unarmed' ? 'Unarmed' : pairName(wield?.[h] ?? []));
 
   /* The GM's in-place edits of a monster: a name, or a whole number. */
   const edit =
@@ -607,7 +610,7 @@ export function Sheet({
         </h3>
         {wield && (
           <div className="wield" role="group" aria-label="In hand">
-            {WIELDS.filter((w) => (w.id === 'melee' ? wield.melee.length : w.id === 'ranged' ? wield.ranged.length : true)).map((w) => (
+            {WIELDS.filter((w) => w.id === 'unarmed' || wield[w.id]?.length).map((w) => (
               <button
                 key={w.id}
                 type="button"

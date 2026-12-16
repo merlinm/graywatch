@@ -10,17 +10,18 @@ import type { ArmorAlert } from '@graywatch/engine';
 
 const what = (a: ArmorAlert) => (a.kind === 'proficiency' ? 'not proficient' : `needs Strength ${a.need}`);
 
-/** The banner at the top of the inventory. */
+/** The alarm beside the inventory's Add button: an icon only, loud in colour. */
 export function ArmorAlarm({ alerts, onOpen }: { alerts: ArmorAlert[]; onOpen(): void }) {
   const items = [...new Set(alerts.map((a) => a.name))];
   return (
-    <button type="button" className="armor-alarm" onClick={onOpen}>
-      <span className="armor-alarm-icon" aria-hidden>
-        !
-      </span>
-      <span>
-        <b>{items.join(' and ')}</b> worn against the rules: {[...new Set(alerts.map(what))].join(', ')}. <u>What applies</u>
-      </span>
+    <button
+      type="button"
+      className="armor-alarm"
+      aria-label={`${items.join(' and ')} worn against the rules: what applies`}
+      title={`${items.join(' and ')} worn against the rules: ${[...new Set(alerts.map(what))].join(', ')}. Click for what applies.`}
+      onClick={onOpen}
+    >
+      !
     </button>
   );
 }

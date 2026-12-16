@@ -952,7 +952,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const drawn = (a: Creature): { world: World; attacks: Attack[]; draw: 'melee' | 'unarmed' } | null => {
     const ch = world?.characters[a.id];
     const w = ch?.sheet?.wield;
-    if (!world || !ch?.sheet || !w || w.hand !== 'ranged') return null;
+    if (!world || !ch?.sheet || !w || (w.hand !== 'ranged' && w.hand !== 'thrown')) return null;
     const draw = w.melee.length ? ('melee' as const) : ('unarmed' as const);
     const r = deriveSheet({ ...ch.build, equipped: { ...ch.build.equipped, hand: draw } }, { rolled: ch.rolled, levels: ch.levels });
     if (r.errors.length) return null;

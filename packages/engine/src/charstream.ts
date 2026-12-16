@@ -6,6 +6,8 @@ import {
   levelAt,
   maxClassLevel,
   readyWeapon,
+  slotRoom,
+  throwOnly,
   rollAbilityScores,
   SRD_CONTENT,
   withClasses,
@@ -136,7 +138,13 @@ export type CharacterIntent =
    * carry the shield, have a weapon at hand) and unequip.
    */
   | { type: 'character.inventory'; op: 'add' | 'remove'; item: string; qty?: number }
-  | { type: 'character.inventory'; op: 'equip'; item: string; on: boolean }
+  | {
+      type: 'character.inventory';
+      op: 'equip';
+      item: string;
+      on: boolean;
+      /** A weapon's set: a dagger readied to throw. */ as?: 'melee' | 'ranged' | 'thrown';
+    }
   /** The sheet derived afresh from the build, as the rules now read: the server sends it when they change. */
   | { type: 'character.refresh' }
   /** Which readied weapons are in the hands: the melee ones, the ranged one, or none (unarmed). */
@@ -598,7 +606,12 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     out.equipped = {};
     if ('armor' in e) out.equipped.armor = e.armor === null ? null : id(e.armor);
     if (typeof e.shield === 'boolean') out.equipped.shield = e.shield;
-    if (e.hand === 'melee' || e.hand === 'ranged' || e.hand === 'unarmed') out.equipped.hand = e.hand;
+    if (e.hand === 'melee' || e.hand === 'ranged' || e.hand === 'thrown' || e.hand === 'unarmed') out.equipped.hand = e.hand;
+    for (const k of ['thrown', 'worn'] as const)
+      if (Array.isArray(e[k])) {
+        if ((e[k] as unknown[]).length > 50) fail('invalid', `too many ${k} items`);
+        out.equipped[k] = (e[k] as unknown[]).map((v) => id(v) ?? fail('invalid', 'bad item'));
+      }
     if (typeof e.dual === 'boolean') out.equipped.dual = e.dual;
     if (Array.isArray(e.weapons)) {
       if (e.weapons.length > 50) fail('invalid', 'too many weapons at hand');
@@ -1135,8 +1148,9 @@ function inventoryChange(
   }
   if (i.op === 'wield') {
     const w = sheet.wield;
-    if (i.hand === 'melee' ? !w?.melee.length : i.hand === 'ranged' ? !w?.ranged.length : i.hand !== 'unarmed')
-      fail('invalid', i.hand === 'melee' || i.hand === 'ranged' ? `${sheet.name} has no ${i.hand} weapon readied` : 'hand is melee, ranged or unarmed');
+    if (i.hand === 'melee' || i.hand === 'ranged' || i.hand === 'thrown') {
+      if (!w?.[i.hand]?.length) fail('invalid', `${sheet.name} has no ${i.hand} weapon readied`);
+    } else if (i.hand !== 'unarmed') fail('invalid', 'hand is melee, ranged, thrown or unarmed');
     return { ...built, equipped: { ...built.equipped, hand: i.hand } };
   }
   const itemId = typeof i.item === 'string' ? i.item : '';
@@ -1148,7 +1162,10 @@ function inventoryChange(
   const inventory = (built.inventory ?? sheet.items.map((x) => ({ id: x.id, qty: x.qty }))).map((x) => ({ ...x }));
   const equipped = { ...built.equipped };
   const held = sheet.items.find((x) => x.id === itemId);
-  const weaponsAtHand = () => equipped.weapons ?? sheet.items.filter((x) => x.kind === 'weapon' && x.equipped).map((x) => x.id);
+  /* The melee and ranged sets, and the thrown set, as the sheet has them. */
+  const weaponsAtHand = () => equipped.weapons ?? [...(sheet.wield?.melee ?? []), ...(sheet.wield?.ranged ?? [])];
+  const thrownAtHand = () => equipped.thrown ?? sheet.wield?.thrown ?? [];
+  const wornNow = () => equipped.worn ?? sheet.items.filter((x) => x.slot && x.equipped).map((x) => x.id);
   switch (i.op) {
     case 'add': {
       const qty = i.qty ?? 1;
@@ -1169,7 +1186,11 @@ function inventoryChange(
         inventory.splice(inventory.indexOf(at!), 1);
         /* Gone, so no longer worn or at hand. */
         if (equipped.armor === itemId) equipped.armor = null;
-        if (weapon) equipped.weapons = weaponsAtHand().filter((w) => w !== itemId);
+        if (weapon) {
+          equipped.weapons = weaponsAtHand().filter((w) => w !== itemId);
+          equipped.thrown = thrownAtHand().filter((w) => w !== itemId);
+        }
+        if (wornNow().includes(itemId)) equipped.worn = wornNow().filter((w) => w !== itemId);
       }
       break;
     }
@@ -1179,10 +1200,30 @@ function inventoryChange(
       /* What is picked up goes in the hands, and puts away whatever it no longer fits beside: a two-handed weapon, the shield too. */
       const inHands = () => weaponsAtHand().flatMap((id) => content.weapons.filter((w) => w.id === id));
       if (weapon) {
-        const now = inHands().filter((w) => w.id !== itemId);
-        if (!i.on) equipped.weapons = now.map((w) => w.id);
-        else {
+        /* Which set: as asked, else a dart's is the thrown one, else its kind's. */
+        const as = i.as ?? (throwOnly(weapon) ? 'thrown' : weapon.kind);
+        if (as === 'thrown' && !weapon.properties.includes('thrown')) fail('invalid', `${name} is not thrown`);
+        if (as !== 'thrown' && (as !== weapon.kind || throwOnly(weapon))) fail('invalid', `${name} is not a ${as} weapon`);
+        const thrownSet = () => thrownAtHand().flatMap((id) => content.weapons.filter((w) => w.id === id));
+        if (!i.on) {
+          /* Put away: out of the set named, or out of every set. */
+          if (!i.as || as !== 'thrown')
+            equipped.weapons = inHands()
+              .filter((w) => w.id !== itemId)
+              .map((w) => w.id);
+          if (!i.as || as === 'thrown')
+            equipped.thrown = thrownSet()
+              .filter((w) => w.id !== itemId)
+              .map((w) => w.id);
+        } else if (as === 'thrown') {
+          let set = readyWeapon(thrownSet(), weapon);
+          if (set.length === 1 && weapon.properties.includes('light') && (held?.qty ?? 0) >= 2) set = [weapon, weapon];
+          equipped.thrown = set.map((w) => w.id);
+          equipped.weapons = weaponsAtHand();
+          equipped.hand = 'thrown';
+        } else {
           /* The set of its kind takes it in, putting away what it no longer fits beside; it is taken in hand. */
+          const now = inHands().filter((w) => w.id !== itemId);
           const same = now.filter((w) => w.kind === weapon.kind);
           const other = now.filter((w) => w.kind !== weapon.kind);
           let set = readyWeapon(same, weapon);
@@ -1190,6 +1231,7 @@ function inventoryChange(
           const shieldCarried = sheet.items.some((x) => x.kind === 'shield' && x.equipped);
           if (set.length === 1 && weapon.properties.includes('light') && (held?.qty ?? 0) >= 2 && !shieldCarried) set = [weapon, weapon];
           equipped.weapons = [...other, ...set].map((w) => w.id);
+          equipped.thrown = thrownAtHand();
           equipped.hand = weapon.kind;
         }
       } else if (armor?.category === 'shield') {
@@ -1197,6 +1239,16 @@ function inventoryChange(
       } else if (armor) {
         if (i.on) equipped.armor = itemId;
         else if (held!.equipped || equipped.armor === itemId) equipped.armor = null;
+      } else if (held!.slot) {
+        /* Put on: it takes its slot, and the oldest there makes room (rings: two). */
+        const slot = held!.slot;
+        const rest = wornNow().filter((w) => w !== itemId);
+        if (!i.on) equipped.worn = rest;
+        else {
+          const there = rest.filter((w) => sheet.items.find((x) => x.id === w)?.slot === slot);
+          const out = new Set(there.slice(0, Math.max(0, there.length - slotRoom(slot) + 1)));
+          equipped.worn = [...rest.filter((w) => !out.has(w)), itemId];
+        }
       } else fail('invalid', `${name} is not worn or wielded`);
       break;
     }

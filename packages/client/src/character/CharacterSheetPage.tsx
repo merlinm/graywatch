@@ -31,6 +31,7 @@ import { HpModal } from './HpModal';
 import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
 import { SpellFullText } from '../spellFullText';
 import { ArmorAlarm, ArmorBadge, ArmorRulesModal } from './ArmorAlarm';
+import { EquipSlots, GLYPH, Glyph } from './EquipSlots';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { KnownSpellsModal } from './KnownSpellsModal';
@@ -137,6 +138,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const [note, setNote] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [armorOpen, setArmorOpen] = useState(false);
+  /* The breakout of what is worn and held, over the inventory. */
+  const [eqOpen, setEqOpen] = useState(false);
   /* Resources and rests by hand: the server checks them, then the sheet reloads. */
   const act = async (intent: CharacterIntent) => {
     setNote(null);
@@ -795,16 +798,63 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
             title="Inventory"
             className="cs-inventory"
             tools={
-              live &&
-              changes && (
-                <button type="button" onClick={() => setAddOpen(true)}>
-                  Add…
+              <>
+                {/* Armor worn against the rules: said loudly, beside Add, taking no room. */}
+                {sheet.armorAlerts && <ArmorAlarm alerts={sheet.armorAlerts} onOpen={() => setArmorOpen(true)} />}
+                {sheet.wield && (
+                  <span className="cs-hands" role="group" aria-label="In hand">
+                    {(['melee', 'ranged', 'thrown', 'unarmed'] as const)
+                      .filter((h) => h === 'unarmed' || sheet.wield![h]?.length)
+                      .map((h) => {
+                        const ids = h === 'unarmed' ? [] : sheet.wield![h]!;
+                        const nm = (id: string) => sheet.items.find((x) => x.id === id)?.name ?? id;
+                        const what = h === 'unarmed' ? 'Unarmed' : ids.length === 2 && ids[0] === ids[1] ? `${nm(ids[0]!)} ×2` : ids.map(nm).join(' & ');
+                        const lit = sheet.wield!.hand === h;
+                        return (
+                          <button
+                            key={h}
+                            type="button"
+                            className={lit ? 'on' : ''}
+                            aria-pressed={lit}
+                            aria-label={`${h}: ${what}`}
+                            title={lit ? `In hand: ${what}` : `Take in hand: ${what}`}
+                            disabled={!live}
+                            onClick={() => !lit && void act({ type: 'character.inventory', op: 'wield', hand: h })}
+                          >
+                            <Glyph d={GLYPH[h]} />
+                          </button>
+                        );
+                      })}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={`cs-eq-toggle${eqOpen ? ' on' : ''}`}
+                  aria-expanded={eqOpen}
+                  aria-label="What is worn and held"
+                  title="What is worn and held"
+                  onClick={() => setEqOpen(!eqOpen)}
+                >
+                  <Glyph d={GLYPH.armor} />
                 </button>
-              )
+                {live && changes && (
+                  <button type="button" onClick={() => setAddOpen(true)}>
+                    Add…
+                  </button>
+                )}
+              </>
             }
           >
-            {/* Armor worn against the rules: said loudly, above what scrolls. */}
-            {sheet.armorAlerts && <ArmorAlarm alerts={sheet.armorAlerts} onOpen={() => setArmorOpen(true)} />}
+            {eqOpen && (
+              <div className="cs-eq-pop">
+                <EquipSlots
+                  sheet={sheet}
+                  live={!!live}
+                  onHand={(hand) => void act({ type: 'character.inventory', op: 'wield', hand })}
+                  onEquip={(item, on, as) => void act({ type: 'character.inventory', op: 'equip', item, on, ...(as ? { as } : {}) })}
+                />
+              </div>
+            )}
             <ul className="cs-list cs-items">
               {sheet.items.map((i) => {
                 const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
@@ -814,12 +864,12 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                 const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
                 const on =
                   i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
-                const wearable = kind !== 'gear';
+                const wearable = kind !== 'gear' || !!i.slot;
                 const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
                 return (
                   <li key={i.id}>
                     <div className="cs-row">
-                      <b>
+                      <b className="cs-item-name">
                         {i.name}
                         {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
                         {on && unskilled && <NoProf />}
@@ -827,57 +877,37 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                       {on && sheet.armorAlerts?.some((x) => x.item === i.id) && (
                         <ArmorBadge alerts={sheet.armorAlerts.filter((x) => x.item === i.id)} onOpen={() => setArmorOpen(true)} />
                       )}
-                      {on && <span className="cs-tag worn">{kind === 'weapon' ? 'readied' : 'worn'}</span>}
                       {g?.magic && (
                         <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
                           with the GM
                         </span>
                       )}
+                      {wearable && (
+                        <input
+                          type="checkbox"
+                          className="cs-equip"
+                          checked={on}
+                          disabled={!live}
+                          aria-label={`${kind === 'weapon' ? 'Ready' : 'Wear'} ${i.name}`}
+                          title={
+                            kind === 'weapon' ? (on ? 'Readied: click to put away' : 'Ready it: its attacks show') : on ? 'Worn: click to take off' : 'Wear it'
+                          }
+                          onChange={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
+                        />
+                      )}
                       {live && (
-                        <span className="cs-inv-acts">
-                          {wearable && (
-                            <button
-                              type="button"
-                              className="link"
-                              title={
-                                on
-                                  ? 'Put away: no longer worn or at hand'
-                                  : kind === 'weapon'
-                                    ? 'Have it at hand: its attacks show. Two hands hold one weapon, or two light ones; a two-handed weapon puts the shield away'
-                                    : 'Wear it'
-                              }
-                              onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
-                            >
-                              {kind === 'weapon' ? (on ? 'put away' : 'ready') : on ? 'unequip' : 'equip'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="link"
-                            aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
-                            title={i.qty > 1 ? 'Remove one' : 'Remove'}
-                            onClick={async () => {
-                              if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
-                                void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
-                            }}
-                          >
-                            {i.qty > 1 ? '−1' : 'remove'}
-                          </button>
-                          {i.qty > 1 && (
-                            <button
-                              type="button"
-                              className="link"
-                              aria-label={`Remove all ${i.name}`}
-                              title="Remove all"
-                              onClick={async () => {
-                                if (await ask({ title: 'Remove items', body: `Remove all ${i.qty} ${i.name}?`, ok: 'Remove all' }))
-                                  void act({ type: 'character.inventory', op: 'remove', item: i.id });
-                              }}
-                            >
-                              all
-                            </button>
-                          )}
-                        </span>
+                        <button
+                          type="button"
+                          className="cs-remove"
+                          aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
+                          title={i.qty > 1 ? `Remove one (of ${i.qty})` : 'Remove'}
+                          onClick={async () => {
+                            if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
+                              void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
+                          }}
+                        >
+                          ×
+                        </button>
                       )}
                     </div>
                     {w && (

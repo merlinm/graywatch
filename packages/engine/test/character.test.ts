@@ -195,7 +195,12 @@ describe('deriveSheet', () => {
     /* With none readied, the best melee weapon is at hand. */
     expect(r.sheet.attacks.map((a) => a.name)).toEqual(['Greataxe']);
     const spear = deriveSheet({ ...b, equipped: { weapons: ['srd51:weapon:spear'] } }).sheet;
-    expect(spear.attacks.map((a) => a.name)).toEqual(['Spear', 'Spear (two-handed)', 'Spear (thrown)']);
+    expect(spear.attacks.map((a) => a.name)).toEqual(['Spear', 'Spear (two-handed)']);
+    /* Thrown is a set of its own: by default the readied spear, which flies only when the thrown set is in hand. */
+    expect(spear.wield?.thrown).toEqual(['srd51:weapon:spear']);
+    expect(r.sheet.wield?.thrown).toEqual(['srd51:weapon:javelin']);
+    const thrown = deriveSheet({ ...b, equipped: { weapons: ['srd51:weapon:spear'], thrown: ['srd51:weapon:spear'], hand: 'thrown' } }).sheet;
+    expect(thrown.attacks.map((a) => [a.name, a.kind, a.rangeFt])).toEqual([['Spear (thrown)', 'ranged', [20, 60]]]);
     expect(spear.attacks.find((a) => a.name === 'Spear (two-handed)')!.damage[0]!.dice).toBe('1d8');
     /* Two weapons at once only if both are light; the greataxe takes both hands. */
     expect(deriveSheet({ ...b, equipped: { weapons: ['srd51:weapon:greataxe', 'srd51:weapon:spear'] } }).sheet.attacks.map((a) => a.name)).toEqual([
@@ -800,6 +805,45 @@ describe('character stream', () => {
     expect(sheet().armorAlerts).toBeUndefined();
   });
 
+  it('keeps a thrown set apart: darts go there, a dagger readied to throw, and slots for wondrous items', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const sheet = () => c.s.sheet!;
+    const add = (item: string, qty = 1) => c.do({ type: 'character.inventory', op: 'add', item, qty });
+    add('srd51:weapon:dart', 10);
+    add('srd51:weapon:dagger');
+    /* A dart is thrown, never shot: equipping it readies the thrown set, not the ranged one. */
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:dart', on: true });
+    expect(sheet().wield).toMatchObject({ hand: 'thrown', ranged: [], thrown: ['srd51:weapon:dart'] });
+    expect(sheet().attacks.map((a) => a.id)).toEqual(['dart']);
+    /* A dagger readied to throw takes the dart's place there; the battleaxe stays in the melee set. */
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:dagger', on: true, as: 'thrown' });
+    expect(sheet().wield).toMatchObject({ hand: 'thrown', melee: ['srd51:weapon:battleaxe'], thrown: ['srd51:weapon:dagger'] });
+    c.do({ type: 'character.inventory', op: 'wield', hand: 'melee' });
+    expect(sheet().attacks.some((a) => a.id.endsWith('-thrown'))).toBe(false);
+    expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:battleaxe', on: true, as: 'thrown' })).toMatch(/not thrown/);
+
+    /* Rings: two at once, the oldest making room for a third; a cloak in its own slot. */
+    add('srd51:magic:ring-of-protection');
+    add('srd51:magic:ring-of-warmth');
+    add('srd51:magic:ring-of-swimming');
+    add('srd51:magic:cloak-of-protection');
+    const on = () =>
+      sheet()
+        .items.filter((x) => x.slot && x.equipped)
+        .map((x) => x.id.split(':').pop());
+    expect(sheet().items.find((x) => x.id === 'srd51:magic:cloak-of-protection')).toMatchObject({ kind: 'gear', slot: 'shoulders', equipped: false });
+    for (const r of ['ring-of-protection', 'ring-of-warmth', 'ring-of-swimming', 'cloak-of-protection'])
+      c.do({ type: 'character.inventory', op: 'equip', item: `srd51:magic:${r}`, on: true });
+    expect(on()).toEqual(['ring-of-warmth', 'ring-of-swimming', 'cloak-of-protection']);
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:magic:ring-of-warmth', on: false });
+    c.do({ type: 'character.inventory', op: 'remove', item: 'srd51:magic:cloak-of-protection' });
+    expect(on()).toEqual(['ring-of-swimming']);
+    expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:item:holy-symbol', on: true })).toMatch(/not worn/);
+  });
+
   it('changes what is carried after finalizing: add, remove, equip and unequip', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });
@@ -819,6 +863,9 @@ describe('character stream', () => {
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:battleaxe', on: false });
     expect(item('weapon:battleaxe')!.equipped).toBe(false);
     expect(attacks().some((a) => a.startsWith('battleaxe'))).toBe(false);
+    /* The melee hand empty: the thrown set (a handaxe) is taken up. */
+    expect(attacks()).toEqual(['handaxe-thrown']);
+    c.do({ type: 'character.inventory', op: 'wield', hand: 'unarmed' });
     expect(attacks()).toEqual(['unarmed']);
     /* A weapon added once some are put away is not at hand until equipped. */
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:longsword' });
@@ -862,7 +909,13 @@ describe('character stream', () => {
     expect(c.do({ type: 'character.inventory', op: 'wield', hand: 'ranged' })).toMatch(/no ranged weapon readied/);
     c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:shortbow' });
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:shortbow', on: true });
-    expect(sheet().wield).toEqual({ hand: 'ranged', melee: ['srd51:weapon:greataxe'], ranged: ['srd51:weapon:shortbow'], shieldIdle: true });
+    expect(sheet().wield).toEqual({
+      hand: 'ranged',
+      melee: ['srd51:weapon:greataxe'],
+      ranged: ['srd51:weapon:shortbow'],
+      thrown: ['srd51:weapon:handaxe'],
+      shieldIdle: true,
+    });
     expect(attacks()).toEqual(['shortbow']);
     c.do({ type: 'character.inventory', op: 'wield', hand: 'melee' });
     expect(attacks()).toEqual(['greataxe']);
