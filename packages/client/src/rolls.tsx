@@ -128,7 +128,7 @@ const LEVELS: RollBy[] = ['engine', 'player', 'manual'];
 type RollAs = 'account' | RollBy;
 const AS_ORDER: RollAs[] = ['account', 'player', 'engine', 'manual'];
 const AS: Record<RollAs, [string, string]> = {
-  account: ['Per account', 'Each kind of roll as your account page says'],
+  account: ['My settings', 'Each kind of roll as your account page says'],
   player: ['Prompt', 'You press Roll for every roll'],
   engine: ['Engine', 'The server rolls for you'],
   manual: ['Manual', 'You type in your own dice for every roll'],
