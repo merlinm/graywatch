@@ -927,7 +927,15 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                       )}
                       <div>
                         <h3>
-                          Level {sheet.level} {multi ? <span>· {bannerLine}</span> : cls.name}
+                          {/* The race beside the classes; the subrace too with one class (several leave it out, for room). */}
+                          Level {sheet.level}{' '}
+                          {multi ? (
+                            <span>
+                              · {nameOf(sheet.race)} {bannerLine}
+                            </span>
+                          ) : (
+                            `${sheet.subrace ?? nameOf(sheet.race)} ${cls.name}`
+                          )}
                           {!multi && sheet.subclass ? <span> · {sheet.subclass}</span> : null}
                         </h3>
                         {view.campaign && s.levelsGranted > 0 ? (
