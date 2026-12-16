@@ -845,14 +845,16 @@ export async function submitCharacterIntent(pool: pg.Pool, input: CharacterInput
   /*
    * The rest in two round trips and no transaction: read, judge, commit if
    * the character is still as read. Changed in between (or the same intent
-   * sent twice at once): judged again on what it now is.
+   * sent twice at once): judged again on what it now is, after a short
+   * pause of random length, so that racers spread out.
    */
   for (let attempt = 1; ; attempt++) {
     try {
       return await characterInTx(pool, input);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      if ((code !== '40001' && code !== '23505') || attempt >= 3) throw err;
+      if ((code !== '40001' && code !== '23505') || attempt >= 10) throw err;
+      await new Promise((r) => setTimeout(r, Math.random() * 5 * attempt));
     }
   }
 }
