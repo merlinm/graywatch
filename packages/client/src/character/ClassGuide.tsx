@@ -6,6 +6,7 @@
 
 import { useState, type CSSProperties } from 'react';
 import { Emblem, emblemGlow } from './Emblem';
+import { Scroller } from '../Scroller';
 import { classIntro, progression, spellEntry, type Ability, type ClassDef, type ProgressionRow } from '@graywatch/engine';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -217,21 +218,23 @@ const glowStyle = (glow: string) => ({ '--glow': glow }) as CSSProperties;
 
 /**
  * A class in full, for reading (the class library, a homebrew class's
- * page): its subclasses first, as short cards to pick from, then the class
- * itself, with the picked subclass's features woven into the level table.
+ * page): its subclasses down the left, as short cards to pick from, and the
+ * class itself on the right, with the picked subclass's features woven into
+ * the level table. `fitted`: the two fill the window and scroll on their own.
  */
-export function ClassWithSubclasses({ cls }: { cls: ClassDef }) {
+export function ClassWithSubclasses({ cls, fitted }: { cls: ClassDef; fitted?: boolean }) {
   const pick = subclassPick(cls);
   const [picked, setPicked] = useState(pick?.options[0]?.id);
   const shown = pick?.options.find((o) => o.id === picked);
   return (
-    <>
+    <div className={`class-split ${fitted ? 'fitted' : ''}`}>
       {pick && pick.options.length > 0 && (
-        <>
+        <aside className="class-subs">
           <h2 className="lore-section">
-            {pick.label}s <small>chosen at {ORDINAL[pick.level]} level · pick one to see what it adds in the table</small>
+            {pick.label}s <small>chosen at {ORDINAL[pick.level]} level</small>
           </h2>
-          <div className="lore-grid wide">
+          <p className="class-subs-hint">Pick one to see what it adds in the table.</p>
+          <Scroller className="class-subs-list" label={`${pick.label.toLowerCase()}s`}>
             {pick.options.map((o) => (
               <article key={o.id} className={`lore-card sub ${o.id === picked ? 'on' : ''}`} style={glowStyle(emblemGlow(cls.id, o.id))}>
                 <button className="lore-card-head" aria-pressed={o.id === picked} onClick={() => setPicked(o.id)}>
@@ -247,12 +250,12 @@ export function ClassWithSubclasses({ cls }: { cls: ClassDef }) {
                 </button>
               </article>
             ))}
-          </div>
-        </>
+          </Scroller>
+        </aside>
       )}
-      <div className="card lore-detail" style={glowStyle(emblemGlow(cls.id))}>
+      <div className="card lore-detail class-main" style={glowStyle(emblemGlow(cls.id))}>
         <ClassCallout cls={cls} sub={shown ? { id: shown.id, label: shown.label } : undefined} />
       </div>
-    </>
+    </div>
   );
 }

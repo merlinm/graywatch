@@ -72,11 +72,11 @@ export function ClassLibraryPage({ classSlug }: { classSlug?: string | undefined
 /** A class's page: its subclasses to pick from, then the class with the picked one in its level table. */
 function ClassPage({ cls }: { cls: ClassDef }) {
   return (
-    <div className="page lore-page">
+    <div className="page wide lore-page class-page fitted">
       <p className="lore-back">
         <a href="#/classes">← All classes</a>
       </p>
-      <ClassWithSubclasses cls={cls} />
+      <ClassWithSubclasses cls={cls} fitted />
     </div>
   );
 }

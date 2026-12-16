@@ -12863,3 +12863,154 @@ a.hm-name:hover {
 .lore-card.sub .lore-card-head {
   cursor: pointer;
 }
+
+/*
+ * A class's page: its subclasses down the left, the class and its level
+ * table on the right. Fitted (the library), both fill the window and
+ * scroll on their own.
+ */
+.page.wide.class-page.fitted {
+  max-width: 1440px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 12px;
+}
+.class-page.fitted .lore-back {
+  flex: none;
+  margin: 0 0 8px;
+}
+.class-split {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.class-split.fitted {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.class-subs {
+  flex: 0 0 330px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.class-split:not(.fitted) .class-subs {
+  max-height: 80vh;
+}
+.class-subs .lore-section {
+  flex: none;
+  margin: 0;
+}
+.class-subs-hint {
+  flex: none;
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: #b8a585;
+}
+.class-subs-list {
+  flex: 1;
+  min-height: 0;
+}
+.class-subs-list .scroller-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 6px;
+}
+.class-subs-list .lore-card.sub {
+  flex: none;
+}
+.class-main {
+  flex: 1;
+  min-width: 0;
+}
+.class-split.fitted .class-main {
+  overflow-y: auto;
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .page.wide.class-page.fitted {
+    height: auto;
+  }
+  .class-split,
+  .class-split.fitted {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .class-subs {
+    flex-basis: auto;
+    max-height: 50vh;
+  }
+}
+
+/* A list that scrolls by gilt arrows (Scroller.tsx), its scrollbar hidden and its edges fading where it goes on. */
+.scroller {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.scroller-box {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.scroller-box::-webkit-scrollbar {
+  display: none;
+}
+.scroller.more-down .scroller-box {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+}
+.scroller.more-up .scroller-box {
+  mask-image: linear-gradient(to top, #000 calc(100% - 48px), transparent);
+}
+.scroller.more-up.more-down .scroller-box {
+  mask-image: linear-gradient(to bottom, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+.scroller-arrow,
+.scroller-arrow:hover:not(:disabled),
+.scroller-arrow:focus {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 40%, #3a2a1a, #1d130b);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.scroller-arrow[hidden] {
+  display: none;
+}
+.scroller-arrow.up {
+  top: -4px;
+}
+.scroller-arrow.down {
+  bottom: -4px;
+}
+.scroller-arrow svg {
+  width: 18px;
+  height: 9px;
+  fill: none;
+  stroke: var(--gilt);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scroller-arrow:hover:not(:disabled) {
+  border-color: var(--gilt);
+  box-shadow:
+    0 0 10px rgba(226, 179, 74, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.6);
+}
