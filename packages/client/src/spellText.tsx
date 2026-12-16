@@ -5,6 +5,7 @@
  */
 
 import { spellEntry, type SpellEntry } from '@graywatch/engine';
+import { SpellFullText } from './spellFullText';
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -99,7 +100,10 @@ export function SharedSpell({ who, spellId }: { who: string; spellId: string }) 
         <b>{s.name}</b> <ConcBadge spell={s} /> <span className="ss-kind">{spellKind(s)}</span>
       </div>
       <div className="ss-meta">{spellMeta(s)}</div>
-      <div className="ss-text">{s.summary}</div>
+      {/* Shared to be read: the whole of it, at once. */}
+      <div className="ss-text">
+        <SpellFullText spell={s} />
+      </div>
       <div className="ss-by">shared by {who}</div>
     </div>
   );

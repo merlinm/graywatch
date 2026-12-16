@@ -2170,7 +2170,7 @@
     "durationRounds": 10,
     "target": { "kind": "creatures", "count": 6, "upTo": true, "withinFtOfEachOther": 40 },
     "steps": [{ "op": "save", "ability": "wis", "half": false, "effect": { "mods": { "slowed": true, "acBonus": -2 }, "repeatSave": true } }],
-    "summary": "Up to six creatures within 40 ft of each other make a Wisdom save or are slowed: -2 AC, -2 on Dexterity saves, -2 to hit, and no reactions. Each repeats the save at the end of its turns.",
+    "summary": "Up to six creatures within 40 ft of each other make a Wisdom save or are slowed. House rule: slowed is -2 AC, -2 on Dexterity saves, -2 to hit, and no reactions. Each repeats the save at the end of its turns.",
     "classes": ["sorcerer", "wizard"]
   },
   {

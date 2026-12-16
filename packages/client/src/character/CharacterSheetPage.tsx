@@ -29,6 +29,7 @@ import { Portrait } from './Portrait';
 import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
+import { SpellFullText } from '../spellFullText';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { KnownSpellsModal } from './KnownSpellsModal';
@@ -174,6 +175,14 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const details = st.build.details;
   /* Every spell the character has: those the engine plays on the map, and those settled with the GM. */
   const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spellEntry(id)).filter((s): s is SpellEntry => !!s), [sheet]);
+  /* The spells whose SRD text is open under their row. */
+  const [fullOpen, setFullOpen] = useState<Set<string>>(new Set());
+  const toggleFull = (id: string) =>
+    setFullOpen((o) => {
+      const n = new Set(o);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
   const byLevel = useMemo(() => {
     const m = new Map<number, SpellEntry[]>();
     for (const s of [...spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))) m.set(s.level, [...(m.get(s.level) ?? []), s]);
@@ -688,7 +697,18 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                             <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
                           </div>
                           <div className="cs-meta">{spellMeta(s)}</div>
-                          <div className="cs-sub">{s.summary}</div>
+                          {/* The summary; the SRD's whole text under it on asking. */}
+                          <div className="cs-sub">
+                            {s.summary}{' '}
+                            <button type="button" className="link" aria-expanded={fullOpen.has(s.id)} onClick={() => toggleFull(s.id)}>
+                              {fullOpen.has(s.id) ? 'Less' : 'Full text'}
+                            </button>
+                          </div>
+                          {fullOpen.has(s.id) && (
+                            <div className="cs-full">
+                              <SpellFullText spell={s} />
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>

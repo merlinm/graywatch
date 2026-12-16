@@ -13639,3 +13639,46 @@ a.hm-name:hover {
   border-radius: 999px;
   font-weight: 600;
 }
+
+/* A spell in the SRD's words: the library's open entry, the sheet's Full text, a spell in the log. */
+.spell-full p {
+  margin: 4px 0;
+}
+/* The text takes the size of wherever it is shown, not the page's paragraphs. */
+.spell-full :is(p, li, td, th) {
+  font-size: inherit;
+  line-height: inherit;
+}
+.spell-full ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.spell-full .house-note {
+  padding: 4px 8px;
+  border-left: 3px solid var(--gilt);
+  background: rgba(201, 162, 75, 0.12);
+}
+.spell-full .srd-table {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 0.95em;
+}
+.spell-full .srd-table th,
+.spell-full .srd-table td {
+  padding: 2px 8px;
+  border-bottom: 1px solid rgba(120, 90, 50, 0.25);
+  text-align: left;
+  vertical-align: top;
+}
+.cs-full {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #4a3826;
+}
+.srd-credit {
+  margin-top: 14px;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ink-soft);
+}

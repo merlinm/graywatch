@@ -7,6 +7,7 @@
 import { playable, SPELL_LIST, type SpellEntry } from '@graywatch/engine';
 import { useMemo, useState } from 'react';
 import { ConcBadge, ShareSpell, spellKind, spellMeta } from '../spellText';
+import { SpellFullText } from '../spellFullText';
 
 const isOriginal = (s: SpellEntry) => s.id.startsWith('original:');
 const titled = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -96,7 +97,7 @@ export function SpellLibrary({ onShare }: { onShare?: (spellId: string) => void 
                   {isOpen ? (
                     <div className="sl-body">
                       <div className="sl-meta">{spellMeta(s)}</div>
-                      <p>{s.summary}</p>
+                      <SpellFullText spell={s} />
                       <div className="sl-tags">
                         {isOriginal(s) && <span className="source-tag">Graywatch original</span>}
                         <span className="sl-classes">{s.classes.map(titled).join(', ')}</span>
@@ -112,6 +113,7 @@ export function SpellLibrary({ onShare }: { onShare?: (spellId: string) => void 
         </section>
       ))}
       {!shown.length && <p className="muted">No spell matches.</p>}
+      <p className="srd-credit">Spell descriptions from the System Reference Document 5.1 by Wizards of the Coast LLC, CC-BY-4.0.</p>
     </div>
   );
 }
