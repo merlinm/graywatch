@@ -313,7 +313,7 @@ async function sendMapPicture(
  * panel shows it): time spent waiting on the database and how many
  * queries that took, and time in all.
  */
-const timing = new AsyncLocalStorage<{ t0: number; db: number; n: number }>();
+const timing = new AsyncLocalStorage<{ t0: number; db: number; n: number; each: string[] }>();
 /* Responses whose browser takes gzip. */
 const gzipOk = new WeakSet<http.ServerResponse>();
 /* Smaller than this, a body goes as it is. */
@@ -324,7 +324,7 @@ function send(res: http.ServerResponse, status: number, body: unknown, headers: 
   const json = JSON.stringify(body);
   const t = timing.getStore();
   const head: Record<string, string> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers };
-  if (t) head['server-timing'] = `db;dur=${t.db.toFixed(1)};desc="${t.n} queries", app;dur=${(performance.now() - t.t0).toFixed(1)}`;
+  if (t) head['server-timing'] = [`db;dur=${t.db.toFixed(1)};desc="${t.n} queries"`, ...t.each, `app;dur=${(performance.now() - t.t0).toFixed(1)}`].join(', ');
   if (gzipOk.has(res) && json.length >= GZIP_FROM) {
     res.writeHead(status, { ...head, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
     return res.end(gzipSync(json, { level: 4 }));
@@ -370,10 +370,15 @@ export function createGateway(opts: GatewayOptions): Gateway {
     const t = timing.getStore();
     const r = query(...a);
     if (t && r instanceof Promise) {
-      t.n++;
+      const q = ++t.n;
       const start = performance.now();
       const done = () => {
-        t.db += performance.now() - start;
+        const ms = performance.now() - start;
+        t.db += ms;
+        /* Each query on its own: the database function it calls, else its first words. */
+        const sql = typeof a[0] === 'string' ? a[0] : String((a[0] as { text?: unknown } | undefined)?.text ?? '');
+        const what = (/gw\.(\w+)/.exec(sql)?.[1] ?? sql.replace(/\s+/g, ' ').slice(0, 40)).replace(/["\\]/g, '');
+        if (t.each.length < 20) t.each.push(`q${q};dur=${ms.toFixed(1)};desc="${what}"`);
       };
       r.then(done, done);
     }
@@ -1178,7 +1183,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
     const path = url.pathname.slice(5).split('/').filter(Boolean);
     timing
-      .run({ t0: performance.now(), db: 0, n: 0 }, () => api(req, res, path, url))
+      .run({ t0: performance.now(), db: 0, n: 0, each: [] }, () => api(req, res, path, url))
       .catch((err: unknown) => {
         if (err instanceof HttpError) return send(res, err.status, { ok: false, code: err.code, message: err.message });
         const coded = err as { code?: string; message?: string };
