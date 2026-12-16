@@ -24,7 +24,7 @@ import {
   type ResourceKey,
   type SpellEntry,
 } from '@graywatch/engine';
-import { ApiError, api, session, type CharacterView, type Me } from '../api';
+import { ApiError, api, session, type CharacterView, type Me, type SubmitResult } from '../api';
 import { Portrait } from './Portrait';
 import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
@@ -122,10 +122,29 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
         <a href={`#/character/${characterId}`}>Back to making it</a>
       </div>
     );
-  return <Sheet me={me} view={view} sheet={sheet} characterId={characterId} reload={load} />;
+  /* The character as an intent left it: the answer carries it, so no second request. */
+  const settle = (r: SubmitResult) => {
+    if (r.ok && r.character) setView((v) => v && { ...v, state: r.character! });
+    else void load();
+  };
+  return <Sheet me={me} view={view} sheet={sheet} characterId={characterId} reload={load} settle={settle} />;
 }
 
-function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: CharacterView; sheet: CharacterSheet; characterId: number; reload(): void }) {
+function Sheet({
+  me,
+  view,
+  sheet,
+  characterId,
+  reload,
+  settle,
+}: {
+  me: Me;
+  view: CharacterView;
+  sheet: CharacterSheet;
+  characterId: number;
+  reload(): void;
+  settle(r: SubmitResult): void;
+}) {
   const [hpOpen, setHpOpen] = useState(false);
   /* Which casting's spells are being prepared (one per class that prepares). */
   const [prepOpen, setPrepOpen] = useState<number | null>(null);
@@ -162,16 +181,17 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
     try {
       const r = await session.submit(me.accountId, { characterId }, intent);
       if (!r.ok) setNote(r.message);
+      settle(r);
     } catch (err) {
       setNote((err as Error).message);
+      reload();
     }
-    reload();
   };
   const spend = (resource: ResourceKey, used: number) => act({ type: 'character.resource', resource, used });
   /* The picture: on the sheet, its edit page and its token on every map. */
   const setPicture = async (intent: CharacterIntent): Promise<string | null> => {
     const r = await session.submit(me.accountId, { characterId }, intent);
-    reload();
+    settle(r);
     return r.ok ? null : r.message;
   };
   /* A feature's uses, ticked where the feature is listed as well as under "Features you spend". */
@@ -281,7 +301,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
           onAdd={async (item, qty) => {
             try {
               const r = await session.submit(me.accountId, { characterId }, { type: 'character.inventory', op: 'add', item, qty });
-              reload();
+              settle(r);
               return r.ok ? null : r.message;
             } catch (err) {
               return (err as Error).message;

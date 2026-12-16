@@ -99,6 +99,8 @@ export type SubmitResult =
       sceneId?: number;
       /** An intent on a scene: the scene as it left it (as the page reads it), so the page needn't fetch it again. */
       view?: Pick<SceneView, 'scene' | 'characters'>;
+      /** An intent on a character: the character as it left it, so its page needn't fetch it again. */
+      character?: CharacterState;
     }
   | { ok: false; code: string; message: string; replayed: boolean };
 

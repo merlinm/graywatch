@@ -74,6 +74,8 @@ export type SubmitResult =
       events: StoredEvent[];
       replayed: boolean;
       /** The scene as the intent left it, with its characters and the actor's role: when it was judged on a held copy. */
+      /** The character as a character's intent left it, so its page needn't ask again. */
+      character?: CharacterState;
       view?: { scene: SceneState; characters: Record<string, CharacterState>; role: 'gm' | 'player' };
     }
   | { ok: false; code: string; message: string; replayed: boolean };
@@ -216,7 +218,11 @@ export async function campaignRules(db: Db, campaignId: number): Promise<Campaig
   if (!isKey(campaignId)) return null;
   const r = await db.query<{ settings: Partial<CampaignRules> }>('SELECT settings FROM gw.campaign WHERE campaign_id = $1', [campaignId]);
   const s = r.rows[0]?.settings;
-  if (!s) return null;
+  return s ? rulesOf(s) : null;
+}
+
+/** A campaign's rules from its stored settings, the defaults filling what is not set. */
+function rulesOf(s: Partial<CampaignRules>): CampaignRules {
   const pick = <K extends keyof CampaignRules>(k: K): CampaignRules[K] => (s[k] ?? DEFAULT_RULES[k]) as CampaignRules[K];
   return {
     abilityMethods: pick('abilityMethods'),
@@ -279,7 +285,7 @@ function outcomeOf(p: PriorRow | null, x: Intended): SubmitResult | null {
   return { ok: true, events: p.events, replayed: true };
 }
 
-async function refuse(c: pg.PoolClient, x: Intended, code: string, message: string): Promise<SubmitResult> {
+async function refuse(c: Db, x: Intended, code: string, message: string): Promise<SubmitResult> {
   await c.query('SELECT gw.intent_refuse($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [...keyArgs(x), ...targetArgs(x), JSON.stringify(x.intent), code, message]);
   return { ok: false, code, message, replayed: false };
 }
@@ -829,13 +835,26 @@ export async function createScene(
 /* Characters                                                         */
 /* ================================================================== */
 
-export function submitCharacterIntent(pool: pg.Pool, input: CharacterInput): Promise<SubmitResult> {
-  return tx(pool, async (c) => {
-    if (input.intent?.type !== 'character.detach' || !isKey(input.characterId)) return characterInTx(c, input);
-    /* Leaving a campaign leaves its map: the token goes first (step 0), then the character (step 1). */
-    const off = await offTheMap(c, input, input.characterId, 0);
-    return off && !off.ok ? off : characterInTx(c, input, 1);
-  });
+export async function submitCharacterIntent(pool: pg.Pool, input: CharacterInput): Promise<SubmitResult> {
+  if (input.intent?.type === 'character.detach' && isKey(input.characterId))
+    return tx(pool, async (c) => {
+      /* Leaving a campaign leaves its map: the token goes first (step 0), then the character (step 1). */
+      const off = await offTheMap(c, input, input.characterId, 0);
+      return off && !off.ok ? off : characterInTx(c, input, 1);
+    });
+  /*
+   * The rest in two round trips and no transaction: read, judge, commit if
+   * the character is still as read. Changed in between (or the same intent
+   * sent twice at once): judged again on what it now is.
+   */
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await characterInTx(pool, input);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if ((code !== '40001' && code !== '23505') || attempt >= 3) throw err;
+    }
+  }
 }
 
 /*
@@ -853,27 +872,33 @@ async function offTheMap(c: pg.PoolClient, actor: Actor, characterId: number, st
   return sceneInTx(c, { ...actor, campaignId, sceneId: Number(at[2]), intent: { type: 'token.remove', tokenId: String(characterId) }, asGm: true }, step);
 }
 
-async function characterInTx(c: pg.PoolClient, input: CharacterInput, step = 0): Promise<SubmitResult> {
+async function characterInTx(c: Db, input: CharacterInput, step = 0): Promise<SubmitResult> {
   const notFound: SubmitResult = { ok: false, code: 'not_found', message: 'no such character', replayed: false };
   if (!isKey(input.characterId)) return notFound;
   if (!isKey(input.intentNo)) return { ok: false, code: 'invalid', message: 'intents are numbered from 1', replayed: false };
   const x: Intended = { ...input, step, target: { campaignId: null, sceneId: null, characterId: input.characterId } };
-  const row = (await c.query<CharRow>('SELECT * FROM gw.character_lock($1)', [[input.characterId]])).rows[0];
+  /* One round trip: the character, any earlier outcome of this intent, and its campaign's rules with the actor's role there. */
+  const named = input.intent?.type === 'character.attach' ? charKey(input.intent.campaignId) : null;
+  const row = (
+    await c.query<{
+      state: CharacterState | null;
+      last_seq: number;
+      prior: PriorRow | null;
+      settings: Partial<CampaignRules> | null;
+      role: 'gm' | 'player' | null;
+    }>('SELECT * FROM gw.character_open($1, $2, $3, $4, $5, $6)', [input.characterId, input.accountId, input.sessionId, input.intentNo, step, named])
+  ).rows[0];
   if (!row) return notFound;
 
-  const prior = await priorOutcome(c, x);
+  const prior = outcomeOf(row.prior, x);
   if (prior) return prior;
 
   const id = String(input.characterId);
   const state = row.state ?? emptyCharacter(id);
   /* The campaign context is looked up here, never taken from the client. */
-  let campaign: CampaignContext | undefined;
-  const named = input.intent?.type === 'character.attach' ? input.intent.campaignId : state.campaign?.id;
-  const campaignId = charKey(named);
-  if (campaignId !== null) {
-    const rules = await campaignRules(c, campaignId);
-    if (rules) campaign = { id: String(campaignId), rules, actorRole: await roleOf(c, campaignId, input.accountId) };
-  }
+  const campaignId = input.intent?.type === 'character.attach' ? named : charKey(state.campaign?.id);
+  const campaign: CampaignContext | undefined =
+    campaignId !== null && row.settings ? { id: String(campaignId), rules: rulesOf(row.settings), actorRole: row.role } : undefined;
   /* An uploaded class, likewise: the actor's own, as it stands now. */
   const homeClass = input.intent?.type === 'character.useClass' ? await ownClassDef(c, input.accountId, input.intent.classId) : undefined;
   const result = decideCharacter(state, input.intent, {
@@ -884,13 +909,21 @@ async function characterInTx(c: pg.PoolClient, input: CharacterInput, step = 0):
   });
   if (!result.ok) return refuse(c, x, result.error.code, result.error.message);
 
-  const stored = await commit(
-    c,
-    x,
-    result.events.map((event) => ({ stream: 'character', id, event })),
-  );
-  await saveCharacter(c, input.characterId, result.state, result.events);
-  return { ok: true, events: stored, replayed: false };
+  /* One round trip: the intent and its events, and the new snapshot, if the character is still as read. */
+  const rows = (
+    await c.query<StoredRow>('SELECT * FROM gw.character_commit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)', [
+      ...keyArgs(x),
+      input.characterId,
+      row.last_seq,
+      JSON.stringify(x.intent),
+      JSON.stringify(routedRows(result.events.map((event) => ({ stream: 'character' as const, id, event })))),
+      ENGINE_VERSION,
+      JSON.stringify(result.state),
+      JSON.stringify(previewOf(result.state)),
+      JSON.stringify(result.events),
+    ])
+  ).rows;
+  return { ok: true, events: rows.map(storedOf), replayed: false, character: result.state };
 }
 
 /** A draft character's sheet as it would be, for the character list; null once it is made. */
