@@ -765,8 +765,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   if (shut)
     return (
       <section className="card closed-campaign">
-        <h2>{campaignName || 'The campaign'} is closed</h2>
-        <p>The GM has not opened the campaign to players just now. This page shows the map as soon as they do.</p>
+        <h2>{campaignName || 'The campaign'} is offline</h2>
+        <p>The GM is not playing just now. This page shows the map as soon as they start.</p>
         <a href="#/">Back to your characters and campaigns</a>
       </section>
     );

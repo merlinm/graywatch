@@ -78,12 +78,12 @@ const GM_GUIDE: HelpGuide = {
             Put monsters on the map from the <b>Tokens</b> tab on the left (drag one onto the map). Characters in the campaign are placed from there too.
           </p>
           <p>
-            <b>Discord (optional).</b> If your table talks on Discord, the game can post there. Beside <b>Open to players</b> at the top of the campaign page,
-            the cog by <b>Discord</b> opens its settings: in Discord, open the channel's settings, then <b>Integrations → Webhooks → New Webhook</b>, copy its
-            URL and paste it in. Then pick what goes: chat, dice rolled by hand, attack rolls, saves, damage and healing, spells, conditions, turns, combat, and
-            everything else, each on its own. The lines read as the game's log, as players see it (secret rolls and hidden creatures never go); chat goes under
-            the speaker's character and its picture. The Discord lamp is lit while it posts: click it to pause. With chat going to Discord, the game's log hides
-            it; anyone can tick <b>Show chat</b> above the log to see it there too.
+            <b>Discord (optional).</b> If your table talks on Discord, the game can post there. Beside <b>Playing</b> / <b>Offline</b> at the top of the
+            campaign page, the cog by <b>Discord</b> opens its settings: in Discord, open the channel's settings, then{' '}
+            <b>Integrations → Webhooks → New Webhook</b>, copy its URL and paste it in. Then pick what goes: chat, dice rolled by hand, attack rolls, saves,
+            damage and healing, spells, conditions, turns, combat, and everything else, each on its own. The lines read as the game's log, as players see it
+            (secret rolls and hidden creatures never go); chat goes under the speaker's character and its picture. The Discord lamp is lit while it posts: click
+            it to pause. With chat going to Discord, the game's log hides it; anyone can tick <b>Show chat</b> above the log to see it there too.
           </p>
         </>
       ),

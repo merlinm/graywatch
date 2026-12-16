@@ -150,7 +150,7 @@ const MAX_BODY = 1 << 20;
 function allowed(a: SceneAccess | null | undefined, sceneId: number): 'gm' | 'player' {
   if (!a?.role) throw new HttpError(404, 'not_found', 'no such campaign');
   if (a.role !== 'gm') {
-    if (!a.is_open) throw new HttpError(403, 'closed', 'the GM has not opened the campaign to players');
+    if (!a.is_open) throw new HttpError(403, 'closed', 'the campaign is offline');
     if (a.current !== sceneId) throw new HttpError(403, 'forbidden', 'the GM has not opened this map to players');
   }
   return a.role;

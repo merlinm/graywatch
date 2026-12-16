@@ -153,7 +153,7 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
                         {l.background && <img src={listedPicture(l.background)} alt="" draggable={false} />}
                         <span className="hm-chips">
                           {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
-                          <span className={`hm-chip ${l.open ? 'hm-open' : ''}`}>{l.open ? 'Open' : 'Closed'}</span>
+                          <span className={`hm-chip ${l.open ? 'hm-open' : ''}`}>{l.open ? 'Playing' : 'Offline'}</span>
                         </span>
                       </span>
                       <span className="hm-body">
@@ -295,7 +295,7 @@ function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accou
         {picture && <img src={picture} alt="" draggable={false} />}
         <span className="hm-chips">
           <span className="hm-chip">{c.role === 'gm' ? 'GM' : 'Player'}</span>
-          <span className={`hm-chip ${c.open ? 'hm-open' : ''}`}>{c.open ? 'Open' : 'Closed'}</span>
+          <span className={`hm-chip ${c.open ? 'hm-open' : ''}`}>{c.open ? 'Playing' : 'Offline'}</span>
           {c.lookingForPlayers && <span className="hm-chip hm-lfp">Looking for players</span>}
         </span>
         {players > 0 && (
@@ -314,8 +314,7 @@ function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accou
           {c.name}
         </a>
         <span className="hm-line">
-          {live ? `Now: ${live.name}` : c.role === 'gm' ? 'No maps yet' : 'The GM has not opened it yet'} · {players}{' '}
-          {players === 1 ? 'character' : 'characters'}
+          {live ? `Now: ${live.name}` : c.role === 'gm' ? 'No maps yet' : 'Waiting for the GM'} · {players} {players === 1 ? 'character' : 'characters'}
         </span>
         <span className="hm-actions">
           {live && (c.role === 'gm' || c.open) ? (

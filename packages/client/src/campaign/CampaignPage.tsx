@@ -53,10 +53,10 @@ function OpenSwitch({ view, reload, onError }: { view: CampaignView; reload: () 
       disabled={busy || (!view.open && view.scenes.length === 0)}
       title={
         view.open
-          ? 'Players can enter, on the map marked "Players here". Click to close the campaign to them.'
+          ? 'Playing: players can enter, on the map marked "Players here". Click to take the campaign offline.'
           : view.scenes.length
-            ? 'Players see no map. Click to open the campaign to them.'
-            : 'Add a map, then open the campaign to players.'
+            ? 'Offline: players see no map. Click to start playing.'
+            : 'Add a map, then start playing.'
       }
       onClick={() =>
         void run(async () => {
@@ -67,7 +67,7 @@ function OpenSwitch({ view, reload, onError }: { view: CampaignView; reload: () 
         })
       }
     >
-      {view.open ? 'Open to players' : 'Closed to players'}
+      {view.open ? 'Playing' : 'Offline'}
     </button>
   );
 }
@@ -259,7 +259,7 @@ function Play({ view }: { view: CampaignView }) {
           <p className="muted small">The GM chooses the map you play on.</p>
         </>
       ) : !view.open ? (
-        <p className="muted">The campaign is closed: the GM has not opened it to players yet.</p>
+        <p className="muted">The campaign is offline: the GM has not started playing yet.</p>
       ) : (
         <p className="muted">The GM has no map ready yet.</p>
       )}

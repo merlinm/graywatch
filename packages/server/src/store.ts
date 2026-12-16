@@ -569,7 +569,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   ).rows[0];
   if (input.gate) {
     if (!row?.role) throw new SceneDenied(404, 'not_found', 'no such campaign');
-    if (row.role !== 'gm' && !row.is_open) throw new SceneDenied(403, 'closed', 'the GM has not opened the campaign to players');
+    if (row.role !== 'gm' && !row.is_open) throw new SceneDenied(403, 'closed', 'the campaign is offline');
     if (row.role !== 'gm' && row.current !== input.sceneId) throw new SceneDenied(403, 'forbidden', 'the GM has not opened this map to players');
   }
   if (!row) return notFound;
