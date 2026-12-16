@@ -39,6 +39,43 @@ export interface ClassReport {
   problems: { path: string; message: string }[];
   /** What is read but not (yet) played as the file says. */
   warnings: { path: string; message: string }[];
+  /** Each companion a feature brings, in words: its numbers are worked out from the character, so they are given as formulas. */
+  companions?: CompanionReport[];
+}
+
+export interface CompanionReport {
+  level: number;
+  subclass?: string;
+  feature: string;
+  name: string;
+  /** "medium construct" */
+  kind: string;
+  ac: string;
+  hp: string;
+  speed: string;
+  /** "Bite: spell attack, 1d8 + proficiency bonus piercing" */
+  attacks: string[];
+  /** How it acts, how it is made, how long it lasts, how it comes back. */
+  notes: string[];
+}
+
+const ABBR: Record<Ability, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+
+/** An amount in words: "13 + proficiency bonus", "2 + Int + 5 per level". */
+export function amountWords(a: AmountSpec): string {
+  const parts: string[] = [];
+  if (a.base) parts.push(String(a.base));
+  if (a.byLevel)
+    parts.push(
+      `by level (${Object.entries(a.byLevel)
+        .map(([k, n]) => `${n} at ${k}`)
+        .join(', ')})`,
+    );
+  if (a.mod) parts.push(ABBR[a.mod]);
+  if (a.pb) parts.push(a.pb === 1 ? 'proficiency bonus' : `${a.pb} × proficiency bonus`);
+  if (a.perLevel) parts.push(`${a.perLevel} per ${a.characterLevel ? 'character level' : 'level'}`);
+  const w = parts.join(' + ') || '0';
+  return a.atLeast ? `${w} (at least ${a.atLeast})` : w;
 }
 
 export type ClassFileResult = { ok: true; def: ClassDef; key: string; name: string; report: ClassReport } | { ok: false; report: ClassReport };
@@ -598,6 +635,7 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
         report.automated.push({ ...line, how: how.join(', ') });
         const saves = [...cd.attacks, ...(cd.modes ?? []).flatMap((m) => m.attacks)].filter((a) => a.save);
         for (const a of saves) report.gm.push({ ...line, name: `${cd.name}: ${a.name}`, note: 'a save or an area: the GM rules on it from its words' });
+        (report.companions ??= []).push(companionWords(cd, line));
       }
     } else if (v.gm !== undefined) {
       const g = gm(v.gm, `${path}.gm`, id, fname, lv);
@@ -791,6 +829,45 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
       limit: v.limit === undefined ? 1 : (num(v.limit, `${path}.limit`, 1, 6) ?? 1),
       ...(rebuild ? { rebuild } : {}),
       ...(modes ? { modes } : {}),
+    };
+  }
+
+  function companionWords(cd: CompanionDef, line: { level: number; subclass?: string; name: string }): CompanionReport {
+    const atk = (a: CompanionAttackDef) =>
+      a.save
+        ? `${a.name}: ${ABBR[a.save.ability]} save (DC ${a.save.dc === 'spell' ? 'your spell save DC' : a.save.dc}), ${a.dice} ${a.type}${a.save.half ? ', half on a save' : ''}`
+        : `${a.name}: ${a.toHit === 'spell' ? 'your spell attack' : `+(${amountWords(a.toHit)})`} to hit, ${a.dice}${a.plus ? ` + ${amountWords(a.plus)}` : ''} ${a.type}${
+            a.kind === 'ranged' ? `, range ${a.rangeFt} ft` : a.reachFt && a.reachFt > 5 ? `, reach ${a.reachFt} ft` : ''
+          }`;
+    const cost = (c: string) => (c === 'bonus' ? 'your bonus action' : c === 'action' ? 'your action' : 'nothing');
+    const notes = [
+      cd.turn === 'own-turn'
+        ? 'It rolls initiative and takes its own turns.'
+        : `You move it in your turn${cd.actCost !== 'none' ? `; its attacks spend ${cost(cd.actCost)}` : ''}.`,
+      cd.summon.when === 'rest'
+        ? 'Made after a long rest.'
+        : `Made by using the feature (${cost(cd.summon.cost)}${cd.summon.spends ? `, spends ${cd.summon.spends}` : ''}).`,
+      ...(cd.lasts
+        ? [`Lasts ${cd.lasts >= 3600 ? `${cd.lasts / 3600} hour${cd.lasts > 3600 ? 's' : ''}` : `${cd.lasts / 60} minute${cd.lasts > 60 ? 's' : ''}`}.`]
+        : []),
+      ...(cd.rebuild ? [`Rebuilt with ${cost(cd.rebuild.cost)} and ${cd.rebuild.spends === 'spell-slot' ? 'a spell slot' : cd.rebuild.spends}.`] : []),
+      ...(cd.limit > 1 ? [`Up to ${cd.limit} at once.`] : []),
+      ...(cd.immune.length ? [`Immune to ${cd.immune.join(', ')}.`] : []),
+      ...(cd.conditionImmune.length ? [`Can't be ${cd.conditionImmune.join(' or ')}.`] : []),
+      ...(cd.modes ? [`Modes: ${cd.modes.map((m) => m.name).join(', ')}.`] : []),
+    ];
+    const speeds = [`${cd.speedFt} ft`, ...(cd.flyFt ? [`fly ${cd.flyFt} ft`] : []), ...(cd.swimFt ? [`swim ${cd.swimFt} ft`] : [])];
+    return {
+      level: line.level,
+      ...(line.subclass ? { subclass: line.subclass } : {}),
+      feature: line.name,
+      name: cd.name,
+      kind: `${cd.size} ${cd.creatureType}`,
+      ac: amountWords(cd.ac),
+      hp: amountWords(cd.hp),
+      speed: speeds.join(', '),
+      attacks: cd.attacks.map(atk),
+      notes,
     };
   }
 

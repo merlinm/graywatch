@@ -11964,3 +11964,246 @@ a.chip {
 .class-updates p {
   margin: 0 0 10px;
 }
+
+/* ---------- Library › Homebrew ---------- */
+.homebrew {
+  max-width: 1100px;
+}
+.hb-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.hb-title h1 {
+  margin: 0 0 12px;
+}
+.homebrew .card,
+.homebrew .hb-panel {
+  background: linear-gradient(180deg, #2c1f15, #1d140d);
+  border: 1px solid #6b5130;
+  border-radius: 8px;
+  color: #e8d9b8;
+}
+.homebrew .muted {
+  color: #c9b48a;
+}
+.homebrew a:not(.button):not(.lore-card) {
+  color: #e2b34a;
+}
+.homebrew a.button:not(.primary),
+.homebrew .hb-bar button:not(.link) {
+  background: transparent;
+  border: 1px solid #8a6a2a;
+  color: #e8d9b8;
+}
+.hb-panel {
+  padding: 14px 18px;
+}
+.hb-panel p,
+.hb-panel ol {
+  line-height: 1.5;
+}
+.hb-panel ol {
+  padding-left: 20px;
+  margin: 6px 0 0;
+}
+.hb-h {
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  font-size: 19px;
+  color: #e2b34a;
+}
+.hb-h.bad {
+  color: #e8735a;
+}
+.hb-h.warn {
+  color: #e89a5a;
+}
+.hb-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.hb-cols:not(.top) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+@media (max-width: 760px) {
+  .hb-cols:not(.top) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.hb-drop {
+  border: 2px dashed #8a6a2a;
+  border-radius: 8px;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #e2b34a;
+  text-align: center;
+}
+.hb-drop.over {
+  background: rgba(226, 179, 74, 0.1);
+  border-color: #e2b34a;
+}
+.hb-drop-title {
+  font-size: 19px;
+  color: #f3e8cf;
+}
+.hb-result {
+  margin: 4px 0 18px;
+}
+.hb-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.homebrew .hb-bar.ok {
+  border-color: #5f8a4a;
+}
+.homebrew .hb-bar.bad {
+  border-color: #a0402a;
+}
+.hb-bar-text {
+  flex: 1;
+  min-width: 220px;
+}
+.hb-bar-title {
+  font-size: 20px;
+  color: #f3e8cf;
+}
+.hb-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.hb-counts .card {
+  padding: 10px 14px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+.hb-counts b {
+  display: block;
+  font-size: 28px;
+  font-variant: normal;
+  font-weight: 400;
+}
+.hb-counts .plays {
+  color: #8fc46f;
+}
+.hb-counts .gm {
+  color: #e2b34a;
+}
+.hb-counts .comp {
+  color: #7fb0e8;
+}
+.hb-counts .warn {
+  color: #e89a5a;
+}
+.hb-feat {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid #3a2a1a;
+}
+.hb-tag {
+  font-size: 12px;
+  border-radius: 10px;
+  padding: 0 8px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.hb-tag.plays {
+  background: #2f4a26;
+  color: #d6efc8;
+}
+.hb-tag.gm {
+  background: #5a4316;
+  color: #f6e3b4;
+}
+.hb-tag.comp {
+  background: #243d5c;
+  color: #d4e6fb;
+}
+.hb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hb-item {
+  padding: 8px 0;
+  border-top: 1px solid #3a2a1a;
+}
+.hb-path {
+  display: block;
+  font-size: 12px;
+  color: #a8946f;
+  background: none;
+}
+.homebrew .hb-companion {
+  padding: 14px 18px;
+  border-color: #3f6290;
+}
+.hb-companion-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hb-companion-head .dot {
+  width: 26px;
+  height: 26px;
+}
+.hb-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+  text-align: center;
+}
+.hb-stats > div {
+  border: 1px solid #4a3520;
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.hb-stats b {
+  display: block;
+  font-weight: 400;
+  color: #f3e8cf;
+}
+.hb-stats span {
+  font-variant: small-caps;
+  font-size: 12px;
+  color: #c9b48a;
+}
+.hb-lines {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.hb-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid #4a3520;
+  margin: 8px 0 16px;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  font-size: 19px;
+}
+.hb-tabs span {
+  padding: 6px 0;
+  color: #a8946f;
+}
+.hb-tabs span.on {
+  color: #f3e8cf;
+  border-bottom: 2px solid #e2b34a;
+}

@@ -497,6 +497,19 @@ describe('an uploaded class', () => {
     if (!r.ok) throw new Error(JSON.stringify(r.report.problems));
     expect(r.report.automated.find((a) => a.name === 'Forge Hound')?.how).toContain("its attacks cost the owner's bonus action");
     expect(r.report.gm.map((a) => a.name)).toContain('Forge hound: Hot breath');
+    expect(r.report.companions).toEqual([
+      expect.objectContaining({
+        level: 1,
+        feature: 'Forge Hound',
+        name: 'Forge hound',
+        kind: 'medium construct',
+        ac: '13 + proficiency bonus',
+        hp: '2 + Int + 5 per level',
+        speed: '40 ft',
+        attacks: ['Bite: your spell attack to hit, 1d8 + proficiency bonus piercing', 'Hot breath: Dex save (DC your spell save DC), 2d6 fire, half on a save'],
+      }),
+    ]);
+    expect(r.report.companions![0]!.notes).toContain('You move it in your turn; its attacks spend your bonus action.');
     const content = withClasses(SRD_CONTENT, [r.def]);
     /* Human: Int 9 (-1), Wis 14 (+2); proficiency +2. */
     const s1 = deriveSheet(build(r.def), { levels: [{ classId: r.def.id, hp: 10 }], content }).sheet;

@@ -4,6 +4,7 @@ import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
 import { ClassLibraryPage, FeatLibraryPage, RaceLibraryPage } from './LorePages';
 import { MyClassPage } from './character/MyClasses';
+import { HomebrewPage } from './character/Homebrew';
 import { ItemLibraryPage } from './ItemLibraryPage';
 import { MonsterLibraryPage } from './MonsterLibraryPage';
 import { useCallback, useEffect, useState } from 'react';
@@ -95,6 +96,8 @@ export function App() {
           ) : (
             <RaceLibraryPage key={hash} raceSlug={lore[2]} />
           )
+        ) : hash === '#/homebrew' ? (
+          <HomebrewPage />
         ) : hash === '#/monsters' ? (
           <MonsterLibraryPage />
         ) : hash === '#/campaigns' ? (

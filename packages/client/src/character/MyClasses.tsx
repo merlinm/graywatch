@@ -139,52 +139,17 @@ function UploadButton({ label, onDone }: { label: string; onDone: (r: UploadResu
   );
 }
 
-/** The library's "My classes": upload, the list, and each one's report. */
+/** On the Classes page: the viewer's homebrew classes, uploaded and managed on the Homebrew page. */
 export function MyClasses() {
   const [list, setList] = useState<UploadedClassEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<UploadResult | null>(null);
-  const load = () =>
-    listMyClasses().then(
-      (l) => setList(l),
-      (e: Error) => setError(e.message),
-    );
-  useEffect(() => void load(), []);
+  useEffect(() => void listMyClasses().then(setList, () => undefined), []);
   return (
     <section className="my-classes">
       <h2 className="lore-section">Homebrew classes</h2>
       <p className="lore-lead">
-        Homebrew: a class of your own, written in the <a href={FORMAT_URL}>homebrew format</a>. What the engine can play, it plays; the rest is With GM.
-        Homebrew you upload is yours alone: only your characters can take it, and you answer for what you upload.
+        Classes of your own, in the <a href={FORMAT_URL}>homebrew format</a>: yours alone, for your characters. Upload and manage them on the{' '}
+        <a href="#/homebrew">Homebrew</a> page.
       </p>
-      <div className="row">
-        <UploadButton
-          label="Upload homebrew"
-          onDone={(r) => {
-            setLast(r);
-            if (r.ok) void load();
-          }}
-        />
-      </div>
-      {last && (
-        <div className="card upload-result">
-          <p>
-            {last.ok ? (
-              <>
-                <b>{last.name}</b> is kept{last.version > 1 ? ` as version ${last.version}` : ''}. <a href={`#/classes/yours/${last.key}`}>Open it</a>
-              </>
-            ) : (
-              <b>That file could not be used.</b>
-            )}{' '}
-            <button type="button" className="link" onClick={() => setLast(null)}>
-              Close
-            </button>
-          </p>
-          <ClassReportView report={last.report} />
-        </div>
-      )}
-      {error && <p className="error">{error}</p>}
-      {list && list.length === 0 && <p className="muted">You have not uploaded any homebrew yet.</p>}
       {list && list.length > 0 && (
         <div className="lore-grid">
           {list.map((c) => (
@@ -197,10 +162,6 @@ export function MyClasses() {
               <span className="lore-facts">
                 <span>{c.automated} play by themselves</span>
                 <span>{c.gm} With GM</span>
-                {c.warnings > 0 && <span>{c.warnings} warnings</span>}
-              </span>
-              <span className="lore-foot">
-                version {c.version}, {new Date(c.uploaded).toLocaleDateString()}
               </span>
             </a>
           ))}
@@ -225,7 +186,7 @@ export function MyClassPage({ classKey }: { classKey: string }) {
     if (!k || !confirm(`Remove ${k.name}? Characters that took it keep their copy.`)) return;
     try {
       await api('DELETE', `/classes/${k.key}`);
-      location.hash = '#/classes';
+      location.hash = '#/homebrew';
     } catch (e) {
       setError((e as Error).message);
     }
@@ -241,7 +202,7 @@ export function MyClassPage({ classKey }: { classKey: string }) {
   return (
     <div className="page lore-page">
       <p className="lore-back">
-        <a href="#/classes">← All classes</a>
+        <a href="#/homebrew">← Homebrew</a>
       </p>
       {error && <p className="error">{error}</p>}
       {k && (
