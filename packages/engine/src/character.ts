@@ -961,7 +961,8 @@ export function maxClassLevel(cls: ClassDef): number {
 /** One level of a class or subclass, for a reader: what it brings. */
 export interface ProgressionRow {
   level: number;
-  features: { name: string; summary: string }[];
+  /** `automated`: the engine plays it on the map; otherwise it is settled With GM. */
+  features: { name: string; summary: string; automated: boolean }[];
   /** Choices made at this level ("Fighting style", "Ability score improvement"). */
   choices: string[];
   /** Spells it makes always ready, by id. */
@@ -1006,7 +1007,7 @@ export function progression(cls: ClassDef, subclassId?: string): ProgressionRow[
     const slots = cls.spellcasting?.slots[n - 1] ?? [];
     rows.push({
       level: n,
-      features: (g?.features ?? []).map((f) => ({ name: f.name, summary: f.summary })),
+      features: (g?.features ?? []).map((f) => ({ name: f.name, summary: f.summary, automated: f.automated })),
       choices: ch.filter(milestone).map((c) => c.label),
       spells: [...(g?.spells ?? []), ...(g?.spellList ?? [])],
       slotLevel: slots.reduce((m, k, i) => (k > 0 ? i + 1 : m), 0),

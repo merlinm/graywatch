@@ -13027,3 +13027,28 @@ a.hm-name:hover {
     0 0 10px rgba(226, 179, 74, 0.45),
     0 2px 8px rgba(0, 0, 0, 0.6);
 }
+/* A subclass feature's chip by where it plays: green on the map (by itself), amber With GM; its spells and choices stay purple. */
+.progression .prog-sub.map,
+.prog-key .prog-sub.map {
+  border-color: #3f7a30;
+  background: rgba(80, 150, 60, 0.16);
+  color: #23461a;
+}
+.progression .prog-sub.gm,
+.prog-key .prog-sub.gm {
+  border-color: #b07d1c;
+  background: rgba(226, 179, 74, 0.24);
+  color: #5a3d08;
+}
+.prog-key {
+  margin: 2px 0 6px;
+  color: var(--ink-soft);
+}
+.prog-key .prog-sub {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-weight: 600;
+}

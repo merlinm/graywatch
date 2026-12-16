@@ -125,6 +125,11 @@ function Progression({
       <label className="small callout-toggle">
         <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} /> Show what each feature does
       </label>
+      {sub && (
+        <p className="small prog-key">
+          {sub.label}: <span className="prog-sub map">plays on the map</span> <span className="prog-sub gm">With GM</span>
+        </p>
+      )}
       <table className="progression">
         <thead>
           <tr>
@@ -138,7 +143,13 @@ function Progression({
           {rows.map((r) => {
             const s = sub?.rows.find((x) => x.level === r.level);
             /* The subclass's part of this level: its features, then its choices and spells. */
-            const own = s ? [...s.features, ...extras({ ...s, subclass: undefined }).map((x) => ({ name: x, summary: '' }))] : [];
+            /* A feature's chip says where it plays: on the map (by itself) or With GM; its choices and spells are plain. */
+            const own: { name: string; summary: string; kind: string }[] = s
+              ? [
+                  ...s.features.map((f) => ({ ...f, kind: f.automated ? 'map' : 'gm' })),
+                  ...extras({ ...s, subclass: undefined }).map((x) => ({ name: x, summary: '', kind: 'extra' })),
+                ]
+              : [];
             return (
               <tr key={r.level} className={own.length ? 'sub-row' : undefined}>
                 <td>{ORDINAL[r.level] ?? r.level}</td>
@@ -158,7 +169,7 @@ function Progression({
                       ))}
                       {own.map((f, i) => (
                         <li key={`s${i}`} className="prog-sub-full">
-                          <span className="prog-sub">{f.name}</span> {f.summary}
+                          <span className={`prog-sub ${f.kind}`}>{f.name}</span> {f.summary}
                         </li>
                       ))}
                     </ul>
@@ -171,7 +182,11 @@ function Progression({
                         </span>
                       ))}
                       {own.map((f, i) => (
-                        <span key={`s${i}`} className="prog-sub" title={f.summary ? `${sub!.label}: ${f.summary}` : sub!.label}>
+                        <span
+                          key={`s${i}`}
+                          className={`prog-sub ${f.kind}`}
+                          title={`${sub!.label}${f.kind === 'map' ? ' · plays on the map' : f.kind === 'gm' ? ' · With GM' : ''}${f.summary ? `: ${f.summary}` : ''}`}
+                        >
                           {f.name}
                         </span>
                       ))}
