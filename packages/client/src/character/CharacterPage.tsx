@@ -270,7 +270,10 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
   const subclassChoice = derived.choices.find((c) => c.subclass);
   /* A race's one-of pick (a dragonborn's ancestry) is a step of its own, after the race. */
   const raceSteps = derived.choices.filter((c) => c.kind === 'option' && /^(race|subrace)\//.test(c.id));
-  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass && !raceSteps.includes(c));
+  /* So is one hanging under the subclass (a draconic sorcerer's dragon ancestor), after the subclass. */
+  const subSteps = subclassChoice ? derived.choices.filter((c) => c.kind === 'option' && c.id.startsWith(`${subclassChoice.id}=`) && !isEquipment(c)) : [];
+  const ownSteps = [...raceSteps, ...subSteps];
+  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass && !ownSteps.includes(c));
   /* Cantrips and spells are a step of their own; the rest share the Choices step, on tabs. */
   const spellList = picks.filter(isSpellPick);
   const choiceList = picks.filter((c) => !isSpellPick(c));
@@ -299,7 +302,8 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     ...(subraceStep ? [{ id: 'subrace', label: race!.subraceOptional ? 'Lineage' : 'Subrace', left: build.subrace || race!.subraceOptional ? 0 : 1 }] : []),
     ...raceSteps.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),
     { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
-    ...(subclassChoice ? [{ id: 'subclass', label: 'Subclass', left: open([subclassChoice.id]) }] : []),
+    ...(subclassChoice ? [{ id: 'subclass', label: 'Subclass', left: derived.pending.some((p) => p.id === subclassChoice.id) ? 1 : 0 }] : []),
+    ...subSteps.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
@@ -590,7 +594,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
               </div>
             )}
 
-            {raceSteps.map(
+            {ownSteps.map(
               (c) =>
                 tab === `pick:${c.id}` && (
                   <div key={c.id} className="choices-step">
