@@ -700,13 +700,15 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   ];
   const [luTabPicked, setLuTab] = useState<string | null>(null);
   const luTab = luTabs.some((x) => x.id === luTabPicked) ? luTabPicked! : (luTabs.find((x) => x.left)?.id ?? luTabs[0]!.id);
-  /* A tab finished moves on to the next one still open (if any). */
+  /* A tab finished moves on to the next one still open (if any), a subclass's excepted. */
   const luLeft = luTabs.find((x) => x.id === luTab)?.left ?? null;
   const luLeftWas = useRef({ tab: luTab, left: luLeft });
   useEffect(() => {
     const was = luLeftWas.current;
     luLeftWas.current = { tab: luTab, left: luLeft };
     if (was.tab !== luTab || !was.left || luLeft !== 0) return;
+    /* Not from a subclass: its table is read after the pick, and the tab's tick says it is done. */
+    if (newChoices.find((x) => x.id === luTab)?.subclass) return;
     const at = luTabs.findIndex((x) => x.id === luTab);
     const open = [...luTabs.slice(at + 1), ...luTabs.slice(0, at)].find((x) => x.left);
     if (open) setLuTab(open.id);
