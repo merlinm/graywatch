@@ -5441,6 +5441,12 @@ button.token-row .row-sub {
   border-color: #c4a060;
   background: rgba(196, 160, 96, 0.15);
 }
+/* A spell level's heading, its slots as pips at the right. */
+.cs-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .cs-play {
   flex: none;
   width: 8px;
@@ -5613,8 +5619,7 @@ button.token-row .row-sub {
   align-items: center;
   gap: 3px;
 }
-.cs-uses i,
-.cs-slots i {
+.cs-uses i {
   width: 10px;
   height: 10px;
   border: 1.5px solid var(--crimson);
@@ -5647,18 +5652,6 @@ button.token-row .row-sub {
   font-size: 10px;
   font-variant: small-caps;
   color: var(--ink-soft);
-}
-.cs-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 12px;
-}
-.cs-slots i {
-  margin-left: 4px;
-}
-.cs-slots i.full {
-  background: var(--crimson);
 }
 .cs-profs {
   display: grid;
@@ -13734,7 +13727,34 @@ a.hm-name:hover {
   width: min(560px, calc(100vw - 32px));
 }
 .spell-text-modal h2 {
-  margin-bottom: 2px;
+  margin-bottom: 6px;
+}
+.st-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.st-kind {
+  font-size: 13px;
+  font-style: italic;
+  text-transform: capitalize;
+  color: var(--ink-soft);
+}
+/* What asks for care when casting: concentration, a reaction. */
+.st-emph {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: #fff6e6;
+  background: var(--crimson);
+  border-radius: 8px;
 }
 .spell-text-modal .spell-full {
   margin-top: 10px;

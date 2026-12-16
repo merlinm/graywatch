@@ -29,7 +29,7 @@ import { ApiError, api, session, type CharacterView, type Me, type SubmitResult 
 import { Portrait } from './Portrait';
 import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
-import { ConcBadge, ShareFeature, ShareSpell, spellMeta } from '../spellText';
+import { ConcBadge, ReactionBadge, ShareFeature, ShareSpell, spellMeta } from '../spellText';
 import { SpellTextButton, SpellTextModal } from '../spellFullText';
 import { ArmorAlarm, ArmorBadge, ArmorRulesModal, type GearAlert } from './ArmorAlarm';
 import { EquipSlots, GLYPH, Glyph } from './EquipSlots';
@@ -550,25 +550,6 @@ function Sheet({
                     <span>spell attack</span>
                   </div>
                 </div>
-                {slotLevels.length > 0 && (
-                  <div className="cs-slots">
-                    {slotLevels.map(([l, n]) => {
-                      const used = live?.slotsUsed[l] ?? 0;
-                      return (
-                        <span key={l}>
-                          {ordinal(l)}{' '}
-                          <Pips
-                            className="cs-pips"
-                            max={n}
-                            used={used}
-                            label={`${ordinal(l)}-level slots`}
-                            {...(live ? { onSet: (u: number) => void spend(`slot:${l}`, u) } : {})}
-                          />
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
                 {(sheet.castings ?? (sheet.casting ? [sheet.casting] : [])).map((k, i, all) => {
                   const who = all.length > 1 && k.classId ? `${nameOf(k.classId)}: ` : '';
                   return k.prepares === 'known' ? (
@@ -601,27 +582,42 @@ function Sheet({
                     </div>
                   );
                 })}
-                {byLevel.map(([lvl, list]) => (
-                  <div key={lvl}>
-                    <h3>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level`}</h3>
-                    <ul className="cs-list">
-                      {list.map((s) => (
-                        <li key={s.id} className="cs-spell">
-                          <div className="cs-row">
-                            <PlayDot map={playable(s)} />
-                            <b title={`${spellMeta(s)}\n${s.summary}`}>
-                              {s.name}
-                              {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
-                            </b>
-                            <ConcBadge spell={s} />
-                            <SpellTextButton spell={s} onOpen={() => setTextOf(s)} />
-                            <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+                {/* Each level with its slots as pips, ticked off and back as on the side sheet; a level with slots and no spells of its own too (a warlock's). */}
+                {[...byLevel, ...slotLevels.filter(([l]) => !byLevel.some(([b]) => b === l)).map(([l]) => [l, [] as SpellEntry[]] as const)]
+                  .sort(([a], [b]) => a - b)
+                  .map(([lvl, list]) => (
+                    <div key={lvl}>
+                      <h3 className="cs-level">
+                        <span>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level${list.length ? '' : ' slots'}`}</span>
+                        {lvl > 0 && (sheet.spellcasting?.slots[lvl] ?? 0) > 0 && (
+                          <Pips
+                            className="cs-pips"
+                            max={sheet.spellcasting!.slots[lvl]!}
+                            used={live?.slotsUsed[lvl] ?? 0}
+                            label={`${ordinal(lvl)}-level slots`}
+                            {...(live ? { onSet: (u: number) => void spend(`slot:${lvl}`, u) } : {})}
+                          />
+                        )}
+                      </h3>
+                      <ul className="cs-list">
+                        {list.map((s) => (
+                          <li key={s.id} className="cs-spell">
+                            <div className="cs-row">
+                              <PlayDot map={playable(s)} />
+                              <b title={`${spellMeta(s)}\n${s.summary}`}>
+                                {s.name}
+                                {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
+                              </b>
+                              <ReactionBadge spell={s} />
+                              <ConcBadge spell={s} />
+                              <SpellTextButton spell={s} onOpen={() => setTextOf(s)} />
+                              <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
               </>
             )}
           </Panel>

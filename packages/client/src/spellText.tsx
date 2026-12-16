@@ -112,6 +112,13 @@ export function SharedSpell({ who, spellId }: { who: string; spellId: string }) 
 }
 
 /** The gold eye beside a spell that needs concentration: the same badge as on a concentrating token. */
+/** A spell cast with a reaction: a small badge beside its name. */
+export function ReactionBadge({ spell, size = 15 }: { spell: Pick<SpellEntry, 'castingTime'>; size?: number }) {
+  if (spell.castingTime !== 'reaction') return null;
+  const title = "Reaction: cast in answer to something, on anyone's turn; one reaction a round";
+  return <img className="conc-badge" src="/art/status/reaction.svg" width={size} height={size} alt="reaction" title={title} />;
+}
+
 export function ConcBadge({ spell, size = 15 }: { spell: Pick<SpellEntry, 'concentration'>; size?: number }) {
   if (!spell.concentration) return null;
   const title = 'Concentration: one at a time; damage can break it (a Constitution save), and so can falling to 0 HP or being incapacitated';

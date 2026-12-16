@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "reaction" badge (CC0). A bolt struck back along a turning arrow: an answer on anyone's turn. -->
+<defs><radialGradient id="reaction-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#ffe69a"/><stop offset=".5" stop-color="#c99428"/><stop offset="1" stop-color="#5e3c08"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#reaction-disc)" stroke="#2a1a04" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 38A18.5 18.5 0 0 1 44 15.5" stroke="#1c0f08" stroke-width="6"/><path d="M14.5 38A18.5 18.5 0 0 1 44 15.5" stroke="#fff8e0" stroke-width="2.6"/></g>
+<path d="M41 9.5L50.5 15.5L41.5 21.5Z" fill="#fff8e0" stroke="#1c0f08" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M36 18L24 36H32L27 50L42 29H33.5L38.5 18Z" fill="#c8321e" stroke="#1c0f08" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M35 21.5L28.5 32" stroke="#ffb59a" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

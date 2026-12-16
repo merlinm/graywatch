@@ -9,7 +9,8 @@
  */
 
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import type { SpellEntry } from '@graywatch/engine';
+import { playable, type SpellEntry } from '@graywatch/engine';
+import { ConcBadge, ReactionBadge, spellKind } from './spellText';
 
 interface SrdText {
   text: string[];
@@ -78,6 +79,30 @@ export function SpellTextModal({ spell, meta, onClose }: { spell: SpellEntry; me
     <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="hp-modal spell-text-modal" role="dialog" aria-label={spell.name}>
         <h2>{spell.name}</h2>
+        {/* What kind of spell, where it is played, and what asks for care: concentration, a reaction. */}
+        <div className="st-badges">
+          <span className="st-kind">{spellKind(spell)}</span>
+          {playable(spell) ? (
+            <span className="cs-tag map" title="Played on the map">
+              on the map
+            </span>
+          ) : (
+            <span className="cs-tag table" title="Settled at the table with the GM">
+              with the GM
+            </span>
+          )}
+          {spell.concentration && (
+            <span className="st-emph" title="One at a time; damage can break it (a Constitution save), and so can falling to 0 HP or being incapacitated">
+              <ConcBadge spell={spell} size={13} /> Concentration
+            </span>
+          )}
+          {spell.castingTime === 'reaction' && (
+            <span className="st-emph" title="Cast with your reaction: one a round, on anyone's turn">
+              <ReactionBadge spell={spell} size={13} /> Reaction
+            </span>
+          )}
+          {spell.ritual && <span className="cs-tag table">ritual</span>}
+        </div>
         {meta && <div className="cs-meta">{meta}</div>}
         <SpellFullText spell={spell} />
         <div className="hp-buttons">
