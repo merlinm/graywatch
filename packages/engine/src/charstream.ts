@@ -18,6 +18,7 @@ import {
   type CharacterSheet,
   type Wield,
   type Content,
+  MAX_CLASSES,
 } from './character';
 import { deepEqual } from './equal';
 import type { Rng } from './rng';
@@ -766,6 +767,8 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
         const cls = content.classes.find((c) => c.id === (intent.classId ?? s.levels[0]?.classId));
         if (!cls) fail('invalid', 'unknown class');
+        const have = new Set(s.levels.map((l) => l.classId));
+        if (!have.has(cls!.id) && have.size >= MAX_CLASSES) fail('invalid', `a character has at most ${MAX_CLASSES} classes`);
         const n = s.levels.length + 1;
         const at = levelAt([...s.levels, { classId: cls!.id }], n);
         if (at.classLevel > maxClassLevel(cls!)) fail('invalid', `${cls!.name} level ${at.classLevel} is not available yet`);

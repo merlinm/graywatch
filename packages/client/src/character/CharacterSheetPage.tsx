@@ -27,7 +27,7 @@ import {
 } from '@graywatch/engine';
 import { ApiError, api, session, type CharacterView, type Me, type SubmitResult } from '../api';
 import { Portrait } from './Portrait';
-import { classText, nameOf } from '../home/Home';
+import { classSubText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { ConcBadge, ReactionBadge, ShareFeature, ShareSpell, spellMeta } from '../spellText';
 import { SpellTextButton, SpellTextModal } from '../spellFullText';
@@ -392,8 +392,7 @@ function Sheet({
             <div>
               <h1>{sheet.name}</h1>
               <div className="cs-lineage">
-                Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {classText(sheet)}
-                {sheet.subclass && <> ({sheet.subclass})</>}
+                Level {sheet.level} {sheet.subrace ?? nameOf(sheet.race)} {classSubText(sheet)}
                 {sheet.backgroundName && <> · {sheet.backgroundName}</>}
                 {details.alignment && <> · {details.alignment}</>}
               </div>

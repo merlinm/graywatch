@@ -22,6 +22,16 @@ export const nameOf = (id: string | null | undefined) =>
 export const classText = (x: { classId?: string | null; classes?: { classId: string; level: number }[] | null | undefined }) =>
   x.classes && x.classes.length > 1 ? x.classes.map((k) => `${nameOf(k.classId)} ${k.level}`).join(' / ') : nameOf(x.classId);
 
+/** As classText, with each class's subclass beside it: "Cleric 1 (Life Domain) / Warlock 2 (The Fiend)", or "Wizard (School of Evocation)". */
+export const classSubText = (x: {
+  classId?: string | null;
+  subclass?: string | null;
+  classes?: { classId: string; level: number; subclass?: string | null }[] | null | undefined;
+}) =>
+  x.classes && x.classes.length > 1
+    ? x.classes.map((k) => `${nameOf(k.classId)} ${k.level}${k.subclass ? ` (${k.subclass})` : ''}`).join(' / ')
+    : `${nameOf(x.classId)}${x.subclass ? ` (${x.subclass})` : ''}`;
+
 type Character = Me['characters'][number];
 type Campaign = Me['campaigns'][number];
 type Listed = Me['looking'][number];

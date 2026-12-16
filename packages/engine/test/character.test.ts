@@ -23,6 +23,7 @@ import {
   fromSource,
   itemRarity,
   RARITIES,
+  MAX_CLASSES,
 } from '../src';
 import { GM, sq, Table } from './helpers';
 
@@ -1323,6 +1324,16 @@ describe('multiclassing', () => {
     expect(c.s.sheet!.classes).toBeUndefined();
     expect(Object.keys(c.s.build.choices).some((k) => k.startsWith('cleric@'))).toBe(false);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('takes at most four classes', () => {
+    const c = fighter();
+    for (const id of ['barbarian', 'monk', 'paladin'])
+      expect(Array.isArray(c.do({ type: 'character.levelUp', classId: `srd51:class:${id}`, choices: {}, hp: 'average' }))).toBe(true);
+    expect(c.s.sheet!.classes).toHaveLength(MAX_CLASSES);
+    expect(c.do({ type: 'character.levelUp', classId: 'srd51:class:sorcerer', choices: {}, hp: 'average' })).toBe('invalid: a character has at most 4 classes');
+    /* One of the four, again, is fine. */
+    expect(Array.isArray(c.do({ type: 'character.levelUp', classId: 'srd51:class:monk', choices: {}, hp: 'average' }))).toBe(true);
   });
 
   it('the scores multiclassing asks for only warn; the campaign may turn it off', () => {

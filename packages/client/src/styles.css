@@ -7917,6 +7917,12 @@ table.pointbuy .stepper button {
   display: flex;
   gap: 4px;
 }
+/* Three or four classes: a square of smaller emblems, about the height of one, so the banner keeps its height. */
+.lb-emblems.square {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px;
+}
 .class-step {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

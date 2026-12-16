@@ -1060,6 +1060,9 @@ export function levelAt(levels: readonly { classId: string }[], n: number): { cl
   return { classId, classLevel, prefix: classLevelPrefix(classId, classLevel, classId === levels[0]!.classId) };
 }
 
+/** The most classes a character may have (multiclassing): a house limit, not the SRD's. */
+export const MAX_CLASSES = 4;
+
 /** Does a character meet a class's multiclassing scores? The unmet ones, in words, if not. */
 export function multiclassShortfall(cls: ClassDef, abilities: Record<Ability, number>): string | null {
   const req = Object.entries(cls.multiclass?.requires ?? {}) as [Ability, number][];

@@ -18,6 +18,7 @@ import {
   deriveSheet,
   emptyBuild,
   levelAt,
+  MAX_CLASSES,
   multiclassShortfall,
   progression,
   maxClassLevel,
@@ -850,6 +851,10 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
         .classes!.map((x) => `${classes.find((c) => c.id === x.classId)?.name ?? nameOf(x.classId)} ${x.level}${x.subclass ? ` (${x.subclass})` : ''}`)
         .join(' / ')
     : `${cls?.name ?? ''}`;
+  /* The banner's shorter line: classes and levels, the subclasses left to the summary above. */
+  const bannerLine = multi
+    ? sheet.classes!.map((x) => `${classes.find((c) => c.id === x.classId)?.name ?? nameOf(x.classId)} ${x.level}`).join(' / ')
+    : classLine;
   const edited = JSON.stringify(details) !== JSON.stringify(s.build.details);
 
   const run = async (intent: CharacterIntent, after?: () => void) => {
@@ -911,10 +916,10 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                   <>
                     <div className="level-banner">
                       {multi ? (
-                        <span className="lb-emblems">
+                        <span className={`lb-emblems${mine.length > 2 ? ' square' : ''}`}>
                           {mine.map((id) => {
                             const sub = subclassFor(s, editPreview.choices, id);
-                            return <Emblem key={id} classId={id} {...(sub ? { subclassId: sub } : {})} size={40} />;
+                            return <Emblem key={id} classId={id} {...(sub ? { subclassId: sub } : {})} size={mine.length > 2 ? 30 : 40} />;
                           })}
                         </span>
                       ) : (
@@ -922,13 +927,13 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                       )}
                       <div>
                         <h3>
-                          Level {sheet.level} {multi ? <span>· {classLine}</span> : cls.name}
+                          Level {sheet.level} {multi ? <span>· {bannerLine}</span> : cls.name}
                           {!multi && sheet.subclass ? <span> · {sheet.subclass}</span> : null}
                         </h3>
                         {view.campaign && s.levelsGranted > 0 ? (
                           <p className="lb-granted">Your GM has granted {s.levelsGranted === 1 ? 'a level' : `${s.levelsGranted} levels`}.</p>
                         ) : (
-                          <p className="muted small">{canLevel ? 'Take a level when your GM says so.' : `Level ${next} is not available yet.`}</p>
+                          !canLevel && <p className="muted small">Level {next} is not available yet.</p>
                         )}
                       </div>
                       <div className="lb-actions">
@@ -1106,36 +1111,40 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                             })}
                           </div>
                           <h5 className="class-step-sub">Start a new class (multiclassing)</h5>
-                          <div className="class-tiles" role="radiogroup" aria-label="A new class">
-                            {classes
-                              .filter((c) => !mine.includes(c.id))
-                              .map((c) => {
-                                const short = multiclassShortfall(c, sheet.abilities);
-                                const req = Object.entries(c.multiclass?.requires ?? {})
-                                  .map(([a, n]) => `${a.toUpperCase()} ${n}`)
-                                  .join(c.multiclass?.requiresAny ? ' or ' : ' + ');
-                                return (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={lvCls?.id === c.id}
-                                    className={`class-tile ${lvCls?.id === c.id ? 'on' : ''} ${short ? 'short' : ''}`}
-                                    title={short ? `Outside the rules: ${short}. Your GM decides.` : `Needs ${req}: you have it`}
-                                    onClick={() => (pickClass(c.id), setClassOpen(false))}
-                                  >
-                                    <Emblem classId={c.id} size={28} />
-                                    <span>
-                                      <b>{c.name}</b>
-                                      <small>
-                                        d{c.hitDie} · {req}
-                                        {short ? ' ✗' : ' ✓'}
-                                      </small>
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                          </div>
+                          {mine.length >= MAX_CLASSES ? (
+                            <p className="muted small">A character has at most {MAX_CLASSES} classes.</p>
+                          ) : (
+                            <div className="class-tiles" role="radiogroup" aria-label="A new class">
+                              {classes
+                                .filter((c) => !mine.includes(c.id))
+                                .map((c) => {
+                                  const short = multiclassShortfall(c, sheet.abilities);
+                                  const req = Object.entries(c.multiclass?.requires ?? {})
+                                    .map(([a, n]) => `${a.toUpperCase()} ${n}`)
+                                    .join(c.multiclass?.requiresAny ? ' or ' : ' + ');
+                                  return (
+                                    <button
+                                      key={c.id}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={lvCls?.id === c.id}
+                                      className={`class-tile ${lvCls?.id === c.id ? 'on' : ''} ${short ? 'short' : ''}`}
+                                      title={short ? `Outside the rules: ${short}. Your GM decides.` : `Needs ${req}: you have it`}
+                                      onClick={() => (pickClass(c.id), setClassOpen(false))}
+                                    >
+                                      <Emblem classId={c.id} size={28} />
+                                      <span>
+                                        <b>{c.name}</b>
+                                        <small>
+                                          d{c.hitDie} · {req}
+                                          {short ? ' ✗' : ' ✓'}
+                                        </small>
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          )}
                           <div className="row-actions">
                             <button type="button" onClick={() => setClassOpen(false)}>
                               Close
