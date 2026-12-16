@@ -13670,10 +13670,17 @@ a.hm-name:hover {
   text-align: left;
   vertical-align: top;
 }
-.cs-full {
-  margin: 4px 0 8px;
-  font-size: 12.5px;
-  line-height: 1.4;
+/* A spell's whole text, popped out from the book icon on the character sheet. */
+.hp-modal.spell-text-modal {
+  width: min(560px, calc(100vw - 32px));
+}
+.spell-text-modal h2 {
+  margin-bottom: 2px;
+}
+.spell-text-modal .spell-full {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.45;
   color: #4a3826;
 }
 .srd-credit {

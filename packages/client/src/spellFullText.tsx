@@ -1,7 +1,8 @@
 /*
  * A spell in the SRD's own words (SRD 5.1 by Wizards of the Coast LLC,
  * CC-BY-4.0), where there is room to read it: the spell library's open
- * entry, the character sheet on asking, and a spell shared to the log.
+ * entry, the character sheet's pop-out (its book icon), and a spell shared
+ * to the log.
  * The text loads the first time any of it is shown, apart from the app.
  * A spell Graywatch plays by a house rule says so above the SRD's text;
  * a Graywatch original has no SRD text and shows its summary.
@@ -41,6 +42,50 @@ export function SpellFullText({ spell }: { spell: SpellEntry }) {
       )}
       <Blocks lines={t.text} />
       {t.higher && <Blocks lines={t.higher} lead="At higher levels." />}
+    </div>
+  );
+}
+
+/** A small book: opens a spell's whole text in a pop-out. */
+export function SpellTextButton({ spell, onOpen }: { spell: SpellEntry; onOpen(): void }) {
+  const title = `${spell.name}: the full text`;
+  return (
+    <button
+      type="button"
+      className="share-spell spell-text-btn"
+      title={title}
+      aria-label={title}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>
+        <path d="M1.5 3c1.8-.9 4.2-.9 6 .3v10.2c-1.8-1-4.2-1-6-.2zm13 0c-1.8-.9-4.2-.9-6 .3v10.2c1.8-1 4.2-1 6-.2z" fill="currentColor" />
+      </svg>
+    </button>
+  );
+}
+
+/** A spell's whole text in a pop-out: closes on Esc, a click outside, or Close. */
+export function SpellTextModal({ spell, meta, onClose }: { spell: SpellEntry; meta?: string; onClose(): void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="hp-modal spell-text-modal" role="dialog" aria-label={spell.name}>
+        <h2>{spell.name}</h2>
+        {meta && <div className="cs-meta">{meta}</div>}
+        <SpellFullText spell={spell} />
+        <div className="hp-buttons">
+          <button type="button" className="primary" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

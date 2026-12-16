@@ -29,7 +29,7 @@ import { Portrait } from './Portrait';
 import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
-import { SpellFullText } from '../spellFullText';
+import { SpellTextButton, SpellTextModal } from '../spellFullText';
 import { ArmorAlarm, ArmorBadge, ArmorRulesModal, type GearAlert } from './ArmorAlarm';
 import { EquipSlots, GLYPH, Glyph } from './EquipSlots';
 import { Pips } from './Pips';
@@ -216,14 +216,8 @@ function Sheet({
   const details = st.build.details;
   /* Every spell the character has: those the engine plays on the map, and those settled with the GM. */
   const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spellEntry(id)).filter((s): s is SpellEntry => !!s), [sheet]);
-  /* The spells whose SRD text is open under their row. */
-  const [fullOpen, setFullOpen] = useState<Set<string>>(new Set());
-  const toggleFull = (id: string) =>
-    setFullOpen((o) => {
-      const n = new Set(o);
-      if (!n.delete(id)) n.add(id);
-      return n;
-    });
+  /* The spell whose whole text is open in its pop-out. */
+  const [textOf, setTextOf] = useState<SpellEntry | null>(null);
   const byLevel = useMemo(() => {
     const m = new Map<number, SpellEntry[]>();
     for (const s of [...spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))) m.set(s.level, [...(m.get(s.level) ?? []), s]);
@@ -735,21 +729,12 @@ function Sheet({
                             <ConcBadge spell={s} />
                             <span className="cs-school">{s.school}</span>
                             <Tag map={playable(s)} />
+                            <SpellTextButton spell={s} onOpen={() => setTextOf(s)} />
                             <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
                           </div>
                           <div className="cs-meta">{spellMeta(s)}</div>
-                          {/* The summary; the SRD's whole text under it on asking. */}
-                          <div className="cs-sub">
-                            {s.summary}{' '}
-                            <button type="button" className="link" aria-expanded={fullOpen.has(s.id)} onClick={() => toggleFull(s.id)}>
-                              {fullOpen.has(s.id) ? 'Less' : 'Full text'}
-                            </button>
-                          </div>
-                          {fullOpen.has(s.id) && (
-                            <div className="cs-full">
-                              <SpellFullText spell={s} />
-                            </div>
-                          )}
+                          {/* The summary; the SRD's whole text in a pop-out, from the book icon. */}
+                          <div className="cs-sub">{s.summary}</div>
                         </li>
                       ))}
                     </ul>
@@ -1051,6 +1036,7 @@ function Sheet({
               <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
             )}
           </Panel>
+          {textOf && <SpellTextModal spell={textOf} meta={spellMeta(textOf)} onClose={() => setTextOf(null)} />}
           {rulesFor && <ArmorRulesModal alerts={rulesFor} str={sheet.abilities.str} onClose={() => setRulesFor(null)} />}
           {notesOpen && (
             <NotesModal
