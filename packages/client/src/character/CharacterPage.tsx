@@ -45,7 +45,7 @@ import { ClassCallout, LevelTable, SubclassCallout, subclassPick } from './Class
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
 import { Crumbs, Steady, SubTabs, TileGrid, Traits, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
-import { Portrait } from './Portrait';
+import { Portrait, TokenCard } from './Portrait';
 import { nameOf } from '../home/Home';
 import { SheetPreview } from './SheetPreview';
 import { LevelLedger, subclassFor } from './LevelLedger';
@@ -148,33 +148,12 @@ type Submit = (intent: CharacterIntent) => Promise<string | null>;
 
 function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Submit; reload: () => Promise<void> }) {
   const [build, setBuild] = useState<CharacterBuild>(() => withDefaults({ ...emptyBuild(), ...view.state.build }));
-  const [saved, setSaved] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef(build);
+  const [finishing, setFinishing] = useState(false);
   const derived = useMemo(() => deriveSheet(build), [build]);
 
-  const save = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    setSaved('saving');
-    const err = await submit({ type: 'character.saveDraft', build: latest.current });
-    setError(err);
-    setSaved(err ? 'unsaved' : 'saved');
-    return !err;
-  }, [submit]);
-
-  const change = (f: (b: CharacterBuild) => CharacterBuild) => {
-    setBuild((b) => {
-      const n = withDefaults(f(structuredClone(b)));
-      latest.current = n;
-      return n;
-    });
-    setSaved('unsaved');
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(save, 700);
-  };
-  useEffect(() => () => void (timer.current && (clearTimeout(timer.current), save())), [save]);
+  /* The build lives on this page while it is made; it is sent once, when the character is finished. */
+  const change = (f: (b: CharacterBuild) => CharacterBuild) => setBuild((b) => withDefaults(f(structuredClone(b))));
 
   const dropChoices = (b: CharacterBuild, ...prefixes: string[]) => {
     for (const k of Object.keys(b.choices)) if (prefixes.some((p) => k.startsWith(p))) delete b.choices[k];
@@ -205,10 +184,18 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const [bgPreview, setBgPreview] = useState<string | null>(null);
   const open = (prefixes: string[]) => derived.pending.filter((p) => prefixes.some((x) => p.id.startsWith(x))).length;
   const finish = async () => {
-    if (!(await save())) return;
-    const err = await submit({ type: 'character.finalize' });
+    setFinishing(true);
+    setError(null);
+    const err = (await submit({ type: 'character.saveDraft', build })) ?? (await submit({ type: 'character.finalize' }));
+    setFinishing(false);
     if (err) setError(err);
     else await reload();
+  };
+  /* A new picture (header or Finish card): sent at once, its own intent; the build on this page is kept. */
+  const setPicture: Submit = async (i) => {
+    const e = await submit(i);
+    await reload();
+    return e;
   };
 
   /* The subclass, when it comes at 1st level, is a step of its own; what hangs under it stays in Choices. */
@@ -261,21 +248,8 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   return (
     <div className="page wide editor fitted">
       <div className="editor-head">
-        <Portrait
-          characterId={view.characterId}
-          art={view.state.portrait}
-          name={build.details.name.trim() || 'New character'}
-          size={48}
-          submit={async (i) => {
-            const e = await submit(i);
-            await reload();
-            return e;
-          }}
-        />
+        <Portrait characterId={view.characterId} art={view.state.portrait} name={build.details.name.trim() || 'New character'} size={48} submit={setPicture} />
         <h1>{build.details.name.trim() || 'New character'}</h1>
-        <span className={`save-state ${saved}`} role="status">
-          {saved === 'saved' ? 'Draft saved' : saved === 'saving' ? 'Saving…' : 'Unsaved changes'}
-        </span>
       </div>
       <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" />
       <div className={`editor-grid ${sheetOpen ? '' : 'sheet-shut'}`}>
@@ -538,11 +512,17 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
             {tab === 'finish' && (
               <div className="finish">
-                <h3>Name & story</h3>
-                <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
-                <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
-                <p className="muted small">Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.</p>
-                <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
+                <div className="finish-main">
+                  <h3>Name & story</h3>
+                  <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
+                  <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
+                  <p className="muted small">
+                    Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.
+                  </p>
+                  <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
+                </div>
+                {/* The picture: on the sheet and as its token on every map. */}
+                <TokenCard characterId={view.characterId} art={view.state.portrait} name={build.details.name.trim() || 'New character'} submit={setPicture} />
               </div>
             )}
           </section>
@@ -559,7 +539,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
               /* It burns once nothing is left to choose. */
               <button
                 className="primary ignite"
-                disabled={!derived.complete || saved === 'saving'}
+                disabled={!derived.complete || finishing}
                 title={derived.complete ? undefined : 'Finish opens once nothing is left to choose.'}
                 onClick={finish}
               >

@@ -1582,6 +1582,83 @@ table.pointbuy th[scope='row'] {
 .finish {
   margin: 16px 0 40px;
 }
+/* The Finish step: name and story on the left, the token card in a column of its own on the right. */
+.editor-section .finish {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .editor-section .finish {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.token-card-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+/* As the home page's grey "Click to create" cards, on the parchment. */
+.token-card-wrap button.token-card,
+.token-card-wrap button.token-card:hover:not(:disabled),
+.token-card-wrap button.token-card:focus {
+  width: 100%;
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 12px;
+  border: 2px dashed #a89070;
+  border-radius: 10px;
+  background: rgba(90, 70, 48, 0.06);
+  color: #6b5a44;
+  box-shadow: none;
+  cursor: pointer;
+}
+.token-card-wrap button.token-card:hover:not(:disabled) {
+  background: rgba(90, 70, 48, 0.12);
+  border-color: #8a6a3a;
+}
+.token-card b {
+  font-size: 17px;
+}
+.token-card-sub {
+  font-size: 13px;
+  font-style: italic;
+  text-align: center;
+}
+.token-card-face {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 50px;
+  font-weight: 300;
+  color: #d6d2cb;
+  border: 3px solid #7d7a75;
+  background: radial-gradient(circle at 40% 35%, #6d6a66, #45423f);
+  transition: border-color 0.12s;
+}
+.token-card:hover .token-card-face {
+  border-color: #e2b34a;
+}
+.token-card.has-art .token-card-face {
+  border-color: var(--gilt);
+}
+.token-card-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .problems {
   background: #fdf3df;
   border-radius: 4px;

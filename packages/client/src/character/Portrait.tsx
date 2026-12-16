@@ -18,10 +18,10 @@ interface Props {
   submit?: (intent: CharacterIntent) => Promise<string | null>;
 }
 
-export function Portrait({ characterId, art, name, size, submit }: Props) {
+/** Picking, uploading and setting (or removing) the picture, shared by the round portrait and the token card. */
+function usePicture(characterId: number, art: string | null | undefined, submit: Props['submit']) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const initial = name.trim().charAt(0).toUpperCase() || '?';
   const change = async (remove: boolean) => {
     if (!submit) return;
     const file = remove ? null : await pickImage();
@@ -37,6 +37,12 @@ export function Portrait({ characterId, art, name, size, submit }: Props) {
       setBusy(false);
     }
   };
+  return { busy, error, change };
+}
+
+export function Portrait({ characterId, art, name, size, submit }: Props) {
+  const { busy, error, change } = usePicture(characterId, art, submit);
+  const initial = name.trim().charAt(0).toUpperCase() || '?';
   const face = art ? <img src={artUrl(art, null, characterId)} alt="" draggable={false} /> : <span aria-hidden="true">{initial}</span>;
   return (
     <div className="portrait-wrap">
@@ -72,6 +78,39 @@ export function Portrait({ characterId, art, name, size, submit }: Props) {
       )}
       {error && (
         <span className="error portrait-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The picture as a card, as the home page's "Click to create" ones: a grey
+ * token with a plus until a picture is added, then the picture itself.
+ */
+export function TokenCard({ characterId, art, name, submit }: Omit<Props, 'size'> & { submit: NonNullable<Props['submit']> }) {
+  const { busy, error, change } = usePicture(characterId, art, submit);
+  return (
+    <div className="token-card-wrap">
+      <button
+        type="button"
+        className={`token-card${art ? ' has-art' : ''}`}
+        disabled={busy}
+        onClick={() => void change(false)}
+        aria-label={art ? `Change ${name}'s portrait` : `Add a portrait of ${name}`}
+      >
+        <span className="token-card-face">{art ? <img src={artUrl(art, null, characterId)} alt="" draggable={false} /> : '+'}</span>
+        <b>{busy ? 'Uploading…' : art ? 'Change portrait' : 'Add a portrait'}</b>
+        <span className="token-card-sub">on the sheet, and its token on every map</span>
+      </button>
+      {art && (
+        <button type="button" className="link token-card-remove" disabled={busy} onClick={() => void change(true)}>
+          Remove picture
+        </button>
+      )}
+      {error && (
+        <span className="error small" role="alert">
           {error}
         </span>
       )}
