@@ -392,16 +392,19 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     expect(rollBy({ ...base, rolls: all('player'), playerRollsOff: true }, 'me', 'saves')).toBe('engine');
     expect(rollBy({ ...base, rolls: all('choice'), manualOff: true }, 'me', 'saves')).toBe('player');
     expect(rollBy({ ...base, rolls: all('choice'), manualOff: false }, 'me', 'saves')).toBe('manual');
-    /* The player's own mask in play lowers their choices, never raises them. */
-    const capped = (cap: 'engine' | 'player' | 'manual') => ({ ...base, rolls: all('choice'), rollIn: { me: cap } });
-    expect(rollBy(capped('manual'), 'me', 'saves')).toBe('manual');
-    expect(rollBy(capped('manual'), 'me', 'attacks')).toBe('engine');
-    expect(rollBy(capped('player'), 'me', 'saves')).toBe('player');
-    expect(rollBy(capped('player'), 'me', 'initiative')).toBe('player');
-    expect(rollBy(capped('player'), 'me', 'attacks')).toBe('engine');
-    expect(rollBy(capped('engine'), 'me', 'saves')).toBe('engine');
+    /* The player's own choice in play sets every kind, as far as the campaign and the GM allow. */
+    const as = (by: 'engine' | 'player' | 'manual') => ({ ...base, rolls: all('choice'), rollAs: { me: by } });
+    expect(rollBy(as('manual'), 'me', 'attacks')).toBe('manual');
+    expect(rollBy(as('player'), 'me', 'saves')).toBe('player');
+    expect(rollBy(as('player'), 'me', 'attacks')).toBe('player');
+    expect(rollBy(as('engine'), 'me', 'saves')).toBe('engine');
+    /* Manual dice taken away since: back to the account's choices. */
+    expect(rollBy({ ...as('manual'), manualOff: true }, 'me', 'attacks')).toBe('engine');
+    expect(rollBy({ ...as('manual'), rolls: { ...all('choice'), attacks: 'engine' } }, 'me', 'attacks')).toBe('engine');
     /* Where the campaign has them roll, the server is no choice: the Roll button. */
-    expect(rollBy({ ...base, rolls: all('player'), rollIn: { me: 'engine' } }, 'me', 'saves')).toBe('player');
+    expect(rollBy({ ...base, rolls: all('player'), rollAs: { me: 'engine' } }, 'me', 'saves')).toBe('player');
+    /* The cap scenes kept before is no longer read. */
+    expect(rollBy({ ...base, rolls: all('choice'), rollIn: { me: 'engine' } }, 'me', 'saves')).toBe('manual');
     /* The switch scenes kept before: typed dice or the Roll button; the server's stay the server's. */
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'initiative')).toBe('manual');
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'attacks')).toBe('engine');
@@ -436,14 +439,14 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     t.do({ type: 'save.roll', promptId: next }, [12], ana);
 
     /* Switches in play: the player's own, and the GM's over everyone. */
-    expect(t.refuse({ type: 'rolls.pick', by: 'manual' }, ana)).toBe('invalid'); /* manual dice are off */
+    expect(t.refuse({ type: 'rolls.as', by: 'manual' }, ana)).toBe('invalid'); /* manual dice are off */
     expect(t.refuse({ type: 'scene.rollsOff', player: false, manual: true }, ana)).toBe('forbidden');
     t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: true });
-    t.do({ type: 'rolls.pick', by: 'engine' }, [], ana);
-    expect(t.w.scene.settings.rollIn).toEqual({ [ana.userId]: 'engine' });
-    t.do({ type: 'rolls.pick', by: null }, [], ana);
+    t.do({ type: 'rolls.as', by: 'engine' }, [], ana);
+    expect(t.w.scene.settings.rollAs).toEqual({ [ana.userId]: 'engine' });
+    t.do({ type: 'rolls.as', by: null }, [], ana);
     t.do({ type: 'scene.rollsOff', player: true, manual: false });
-    expect(t.refuse({ type: 'rolls.pick', by: 'player' }, ana)).toBe('invalid'); /* the GM has the server rolling */
+    expect(t.refuse({ type: 'rolls.as', by: 'player' }, ana)).toBe('invalid'); /* the GM has the server rolling */
     t.do({ type: 'scene.rollsOff', player: false, manual: false });
     t.do({ type: 'scene.rollsOff', player: true, manual: false });
     t.do({ type: 'turn.end', creatureId: 'w' });

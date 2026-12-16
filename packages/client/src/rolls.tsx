@@ -124,15 +124,20 @@ export function PlayerRollsTable({ initial, onSaved }: { initial: RollPrefs; onS
 
 const YES_NO: Record<'yes' | 'no', [string, string]> = { yes: ['Yes', 'Allowed'], no: ['No', 'Not allowed'] };
 const LEVELS: RollBy[] = ['engine', 'player', 'manual'];
-const PICK: Record<RollBy, [string, string]> = {
-  engine: ['Engine', 'The server rolls what is left to you'],
-  player: ['Roll', 'You press Roll; no typed dice'],
-  manual: ['Manual', 'As your account page has it, typed dice and all'],
+/* The player's choice in play: their account's, or one way for every roll. */
+type RollAs = 'account' | RollBy;
+const AS_ORDER: RollAs[] = ['account', 'player', 'engine', 'manual'];
+const AS: Record<RollAs, [string, string]> = {
+  account: ['Per account', 'Each kind of roll as your account page says'],
+  player: ['Prompt', 'You press Roll for every roll'],
+  engine: ['Engine', 'The server rolls for you'],
+  manual: ['Manual', 'You type in your own dice for every roll'],
 };
-const MASK: Record<RollBy, string> = {
-  engine: 'The server rolls what is left to you (where the campaign has you roll, you press Roll).',
-  player: 'You press Roll where your account says Manual.',
-  manual: 'As your account page has it, roll by roll.',
+const AS_TEXT: Record<RollAs, string> = {
+  account: 'Each kind of roll as your account page says.',
+  player: 'You press Roll for every roll.',
+  engine: 'The server rolls for you (where the campaign has you roll, you press Roll).',
+  manual: 'You type in your own dice for every roll.',
 };
 const yn = (b: boolean): 'yes' | 'no' => (b ? 'yes' : 'no');
 
@@ -156,10 +161,9 @@ export function PlayerRollPick({ settings, userId, submit }: { settings: SceneSe
   const [open, setOpen] = useState(false);
   if (!playersRoll(settings)) return null;
   const why = rollChoices(settings);
-  const offered = LEVELS.filter((b) => !why[b]);
-  const cap = settings.rollIn?.[userId] ?? 'manual';
-  /* The mask as it now works: the highest offered at or under the player's. */
-  const shown = [...offered].reverse().find((b) => LEVELS.indexOf(b) <= LEVELS.indexOf(cap)) ?? offered[0];
+  const offered = AS_ORDER.filter((b) => b === 'account' || !why[b]);
+  const picked = settings.rollAs?.[userId];
+  const shown: RollAs = picked && offered.includes(picked) ? picked : 'account';
   const manual = ROLL_KINDS.some((k) => rollBy(settings, userId, k) === 'manual');
   return (
     <span className="time-menu rolls-menu">
@@ -169,7 +173,7 @@ export function PlayerRollPick({ settings, userId, submit }: { settings: SceneSe
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-pressed={manual}
-        title={`Your dice: ${shown ? MASK[shown] : 'the server rolls'}`}
+        title={`Your dice: ${AS_TEXT[shown]}`}
         onClick={() => setOpen(!open)}
       >
         {DICE_ICON}
@@ -179,12 +183,12 @@ export function PlayerRollPick({ settings, userId, submit }: { settings: SceneSe
           <span className="menu-backdrop" onClick={() => setOpen(false)} />
           <span className="menu rolls-pop" role="dialog" aria-label="Your dice">
             <b>Your dice</b>
-            {offered.length > 1 && <Seg value={shown!} options={offered} names={PICK} onPick={(v) => void submit({ type: 'rolls.pick', by: v })} />}
-            {offered.length > 1 && shown && <span className="small">{MASK[shown]}</span>}
+            <Seg value={shown} options={offered} names={AS} onPick={(v) => void submit({ type: 'rolls.as', by: v === 'account' ? null : v })} />
+            <span className="small">{AS_TEXT[shown]}</span>
             {[...new Set(LEVELS.filter((b) => why[b]).map((b) => why[b]!))].map((w) => (
               <span key={w} className="muted small">
                 {LEVELS.filter((b) => why[b] === w)
-                  .map((b) => PICK[b][0])
+                  .map((b) => AS[b][0])
                   .join(' and ')}
                 : {w}.
               </span>

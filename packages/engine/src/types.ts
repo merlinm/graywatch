@@ -772,10 +772,12 @@ export interface SceneSettings {
   playerRollsOff?: boolean;
   manualOff?: boolean;
   /**
-   * Each player's own mask in play, over all their rolls (never per kind):
-   * at most the server ('engine'), at most the Roll button ('player'), or
-   * as their account's choices say ('manual', or missing). It only lowers.
+   * Each player's own choice in play, over all their rolls (never per kind):
+   * the server, the Roll button or typed dice for every roll, as far as the
+   * campaign and the GM allow; missing, as their account says, kind by kind.
    */
+  rollAs?: Record<string, RollBy>;
+  /** A cap scenes kept for a few hours before rollAs (it only lowered): no longer read. */
   rollIn?: Record<string, RollBy>;
   /** A switch scenes kept for a while before rollIn: on, typed dice; off, the Roll button. */
   manualIn?: Record<string, boolean>;
@@ -846,19 +848,18 @@ export function rollBy(settings: SceneSettings, controller: string | null, kind:
   /* Where the campaign has players roll, a player who leaves it to the server presses Roll all the same. */
   let by: RollBy = say === 'player' && mine === 'engine' ? 'player' : mine;
   if (settings.playerRollsOff) return 'engine';
-  /* The player's own mask in play lowers what they chose, never raises it (where the campaign has them roll, the server is no choice). */
-  const cap = settings.rollIn?.[controller];
-  if (cap) {
-    if (LEVEL[by] > LEVEL[cap]) by = cap === 'engine' && say === 'player' ? 'player' : cap;
-  } else {
+  /* The player's own choice in play, over every kind (where the campaign has them roll, the server is no choice: the Roll button). */
+  const picked = settings.rollAs?.[controller];
+  /* Manual dice the GM or the campaign has since taken away: back to the account's choices. */
+  const as = picked === 'manual' && !manualAllowed(settings) ? undefined : picked;
+  if (as) by = as === 'engine' && say === 'player' ? 'player' : as;
+  else {
     const sw = settings.manualIn?.[controller];
     if (sw === true && by === 'player') by = 'manual';
     if (sw === false && by === 'manual') by = 'player';
   }
   return by === 'manual' && !manualAllowed(settings) ? 'player' : by;
 }
-
-const LEVEL: Record<RollBy, number> = { engine: 0, player: 1, manual: 2 };
 
 /** What a player may pick in play, and why not where they may not: the GM's switches, or the campaign's say. */
 export function rollChoices(settings: SceneSettings): Record<RollBy, string | null> {
@@ -1233,7 +1234,8 @@ export type SceneIntent =
   /** The GM's switches for this scene: players' rolls off, manual dice off (each takes a choice away). */
   | { type: 'scene.rollsOff'; player: boolean; manual: boolean }
   /** A player's choice in this scene, for every roll left to them: the server, the Roll button, typed dice; or back to their account's (null). */
-  | { type: 'rolls.pick'; by: RollBy | null }
+  /** The player's own choice in play, over all their rolls; null: as their account says. */
+  | { type: 'rolls.as'; by: RollBy | null }
   /**
    * The rules engine on or off (GM only; on by default). Off, the server
    * rolls nothing for anyone: see SceneState.engine.
@@ -1536,6 +1538,7 @@ export type SceneEvent =
   | { type: 'scene.rollsOff'; player: boolean; manual: boolean }
   | { type: 'rolls.manual'; userId: string; on: boolean | null }
   | { type: 'rolls.picked'; userId: string; by: RollBy | null }
+  | { type: 'rolls.chosen'; userId: string; by: RollBy | null }
   | { type: 'scene.engine'; on: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
   /** An attack made by hand (the engine off): it spends the action, as advice only. */

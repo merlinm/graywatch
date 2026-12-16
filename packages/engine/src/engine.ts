@@ -2904,13 +2904,13 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'scene.rollsOff', player: i.player, manual: i.manual });
   },
 
-  'rolls.pick'(c, i) {
+  'rolls.as'(c, i) {
     if (c.actor.role === 'gm') fail('forbidden', 'the GM rolls on the server');
     if (i.by !== null && i.by !== 'engine' && i.by !== 'player' && i.by !== 'manual') fail('invalid', 'by is engine, player, manual or null');
     const why = i.by === null ? null : rollChoices(c.w.scene.settings)[i.by];
     if (why) fail('invalid', why);
-    if ((c.w.scene.settings.rollIn?.[c.actor.userId] ?? null) === i.by) fail('invalid', 'nothing changes');
-    scene(c, { type: 'rolls.picked', userId: c.actor.userId, by: i.by });
+    if ((c.w.scene.settings.rollAs?.[c.actor.userId] ?? null) === i.by) fail('invalid', 'nothing changes');
+    scene(c, { type: 'rolls.chosen', userId: c.actor.userId, by: i.by });
   },
 
   'rolls.mine'(c, i) {
