@@ -37,6 +37,7 @@ import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
 import { NoProf } from './NoProf';
 import { StatusStrip } from '../status';
+import { ask } from '../dialog';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -828,9 +829,10 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                             className="link"
                             aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
                             title={i.qty > 1 ? 'Remove one' : 'Remove'}
-                            onClick={() =>
-                              (i.qty > 1 || window.confirm(`Remove ${i.name}?`)) && void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 })
-                            }
+                            onClick={async () => {
+                              if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
+                                void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
+                            }}
                           >
                             {i.qty > 1 ? '−1' : 'remove'}
                           </button>
@@ -840,9 +842,10 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                               className="link"
                               aria-label={`Remove all ${i.name}`}
                               title="Remove all"
-                              onClick={() =>
-                                window.confirm(`Remove all ${i.qty} ${i.name}?`) && void act({ type: 'character.inventory', op: 'remove', item: i.id })
-                              }
+                              onClick={async () => {
+                                if (await ask({ title: 'Remove items', body: `Remove all ${i.qty} ${i.name}?`, ok: 'Remove all' }))
+                                  void act({ type: 'character.inventory', op: 'remove', item: i.id });
+                              }}
                             >
                               all
                             </button>

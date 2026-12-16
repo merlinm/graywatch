@@ -12739,3 +12739,48 @@ a.hm-name:hover {
   background: rgba(139, 30, 30, 0.35);
   border-color: #c0392b;
 }
+
+/* The app's own confirm window (dialog.tsx), over everything. */
+.ask-backdrop {
+  z-index: 300;
+}
+.ask-modal p {
+  margin: 0 0 8px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.ask-type {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.ask-modal button.ask-danger {
+  color: #fff4e8;
+  background: #8b2e22;
+  border-color: #5e1b12;
+}
+.ask-modal button.ask-danger:hover:not(:disabled) {
+  background: #a83a2b;
+}
+.ask-modal button.ask-danger:disabled {
+  opacity: 0.45;
+}
+
+/* The character card's level, small, over its race and class. */
+.hm-level {
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 0.12em;
+  color: #e2b34a;
+}
+.homepage .hm-line {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.homepage .hm-char .hm-line {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

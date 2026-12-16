@@ -27,6 +27,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { pickImage, upload } from '../art';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
+import { ask } from '../dialog';
 
 /** A map as GET /maps/<owner>/<id> gives it. */
 interface StoredMap {
@@ -268,7 +269,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     }
   };
   const remove = async () => {
-    if (!confirm(`Delete “${stored.name}” for good? This cannot be undone.`)) return;
+    if (!(await ask({ title: 'Delete map', body: `Delete “${stored.name}” for good? This cannot be undone.`, ok: 'Delete', danger: true }))) return;
     try {
       await api('DELETE', `/maps/${owner}/${mapId}`);
       location.hash = '#/maps';
@@ -276,8 +277,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       setError((err as Error).message);
     }
   };
-  const revert = () => {
-    if (!saved || !confirm('Throw away your changes since the last save? (Undo brings them back.)')) return;
+  const revert = async () => {
+    if (!saved || !(await ask({ title: 'Revert', body: 'Throw away your changes since the last save? (Undo brings them back.)', ok: 'Revert' }))) return;
     step();
     setDraft(saved);
   };

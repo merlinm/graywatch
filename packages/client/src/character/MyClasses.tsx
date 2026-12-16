@@ -10,6 +10,7 @@ import type { ClassDef, ClassReport } from '@graywatch/engine';
 import { api } from '../api';
 import { ClassCallout } from './ClassGuide';
 import { Emblem, emblemGlow } from './Emblem';
+import { ask } from '../dialog';
 
 export interface UploadedClassEntry {
   key: string;
@@ -185,7 +186,7 @@ export function MyClassPage({ classKey }: { classKey: string }) {
     );
   useEffect(() => void load(), [classKey]);
   const remove = async () => {
-    if (!k || !confirm(`Remove ${k.name}? Characters that took it keep their copy.`)) return;
+    if (!k || !(await ask({ title: 'Remove class', body: `Remove ${k.name}? Characters that took it keep their copy.`, ok: 'Remove', danger: true }))) return;
     try {
       await api('DELETE', `/classes/${k.key}`);
       location.hash = '#/homebrew';

@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import { TERRAIN_COLORS } from './Board';
 import { DoorIcon } from './DoorIcon';
 import type { RaisedLimit } from './raised';
+import { ask } from '../dialog';
 
 export type MapMode = 'picture' | 'terrain' | 'overlay';
 
@@ -328,8 +329,16 @@ function FogPanel(f: FogControls) {
           className="small"
           disabled={!f.revealed}
           title="Forget everything revealed: the party sees only what it sees from where it stands, as on entering the scene"
-          onClick={() => {
-            if (confirm('Reset the fog? Everything revealed is forgotten; the party sees only what it sees from where it stands now.')) f.onReset();
+          onClick={async () => {
+            if (
+              await ask({
+                title: 'Reset the fog',
+                body: 'Everything revealed is forgotten; the party sees only what it sees from where it stands now.',
+                ok: 'Reset fog',
+                danger: true,
+              })
+            )
+              f.onReset();
           }}
         >
           Reset fog

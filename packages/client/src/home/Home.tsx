@@ -13,6 +13,7 @@ import { installPackage } from '../lore/packages';
 import { deleteCampaign } from '../campaign/deleteCampaign';
 import { readBackup, restoreCharacter } from './restore';
 import { homeKey, homeName } from '../character/MyClasses';
+import { ask } from '../dialog';
 
 export const nameOf = (id: string | null | undefined) =>
   id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? (homeKey(id) ? homeName(id) : id)) : '';
@@ -202,7 +203,15 @@ function CharacterCard({
       onError(`${name} is in ${campaignName(c.joined.campaignId) ?? 'a campaign'}: leave it first, from the character's page, then delete it.`);
       return;
     }
-    if (!confirm(`Delete ${name} for good? Download a backup first if you may want it back.`)) return;
+    if (
+      !(await ask({
+        title: 'Delete character',
+        body: `Delete ${name} for good? Download a backup first (the ⋯ menu) if you may want it back.`,
+        ok: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
     onError(null);
     try {
       await api('DELETE', `/characters/${c.characterId}`);
@@ -220,6 +229,10 @@ function CharacterCard({
           ? { text: `In ${campaignName(c.joined.campaignId) ?? 'a campaign'}`, kind: 'in' }
           : { text: 'Free', kind: 'free' };
   const what = [c.race ? nameOf(c.race) : '', classText(c)].filter(Boolean).join(' ');
+  /* On the card: the total level has its own line, so classes go without theirs. */
+  const short = [c.race ? nameOf(c.race) : '', c.classes && c.classes.length > 1 ? c.classes.map((k) => nameOf(k.classId)).join(' / ') : nameOf(c.classId)]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className="hm-card hm-char">
       <button className="hm-trash" aria-label={`Delete ${c.name || 'this character'}`} data-tip="Delete…" onClick={() => void remove()}>
@@ -238,7 +251,10 @@ function CharacterCard({
       <a className="hm-char-link" href={`#/character/${c.characterId}`}>
         <Token c={c} size={112} />
         <b className="hm-name">{c.name || 'Unnamed character'}</b>
-        <span className="hm-line">{c.status === 'draft' ? what || 'Not finished' : `Level ${c.level} ${what}`}</span>
+        {c.level > 0 && <span className="hm-level">Level {c.level}</span>}
+        <span className="hm-line" title={what}>
+          {short || (c.status === 'draft' ? 'Not finished' : '')}
+        </span>
         {c.hp !== null && c.maxHp !== null && (
           <span className="hm-hp">
             HP {c.hp} / {c.maxHp}

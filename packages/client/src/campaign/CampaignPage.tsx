@@ -9,6 +9,7 @@
 import { LoreManager } from '../lore/LoreManager';
 import { useLore } from '../lore/useLore';
 import { deleteCampaign } from './deleteCampaign';
+import { ask } from '../dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
@@ -163,12 +164,15 @@ function MapDetail({
     });
   };
   /* Deleted for good, with its tokens and log; characters on it step off and stay in the campaign. */
-  const remove = () => {
+  const remove = async () => {
     const who = here && view.open ? ' The players are on it now: they will be on no map until you show them another.' : '';
     if (
-      !confirm(
-        `Delete “${scene.name}” from the campaign for good? Its tokens, fights and log go with it; characters on it step off and stay in the campaign.${who} The map in the library is not touched. This cannot be undone.`,
-      )
+      !(await ask({
+        title: 'Delete scene',
+        body: `Delete “${scene.name}” from the campaign for good? Its tokens, fights and log go with it; characters on it step off and stay in the campaign.${who} The map in the library is not touched. This cannot be undone.`,
+        ok: 'Delete scene',
+        danger: true,
+      }))
     )
       return;
     return run(async () => {
@@ -620,9 +624,12 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   };
   const removeMember = async (m: { accountId: number; displayName: string }) => {
     if (
-      !confirm(
-        `Remove ${m.displayName} from “${view!.name}”? Their characters leave its maps and the campaign; the characters themselves are kept. It is no longer offered to them on their home page; an invite link lets them back in.`,
-      )
+      !(await ask({
+        title: 'Remove player',
+        body: `Remove ${m.displayName} from “${view!.name}”? Their characters leave its maps and the campaign; the characters themselves are kept. It is no longer offered to them on their home page; an invite link lets them back in.`,
+        ok: 'Remove',
+        danger: true,
+      }))
     )
       return;
     setBusy(true);

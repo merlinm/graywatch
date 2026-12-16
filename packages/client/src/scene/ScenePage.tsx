@@ -93,6 +93,7 @@ import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
 import { useLore } from '../lore/useLore';
 import { Sheet } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, followThroughNow, provocation, spellOptions, type Option } from './targeting';
+import { ask } from '../dialog';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
 const TOOLS: { tool: Tool; label: string; key: string; icon: string; gmOnly?: boolean }[] = [
@@ -1107,9 +1108,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* Pictures belong to their campaign: a copy taken elsewhere comes without its picture. */
     if (clip) void place(clip.stats, clip.campaignId === campaignId || clip.art?.startsWith('builtin/') ? clip.art : null, p, clip.hidden, clip.side);
   };
-  const removeToken = (id: string) => {
+  const removeToken = async (id: string) => {
     const t = board?.creatures[id];
-    if (t && confirm(`Remove ${t.name} from the map?${t.kind === 'monster' ? ' Its stats and hit points go with it.' : ''}`))
+    if (
+      t &&
+      (await ask({
+        title: 'Remove from the map',
+        body: `Remove ${t.name} from the map?${t.kind === 'monster' ? ' Its stats and hit points go with it.' : ''}`,
+        ok: 'Remove',
+        danger: true,
+      }))
+    )
       void submit({ type: 'token.remove', tokenId: id });
   };
   const picked = gm && selected ? board?.creatures[selected] : undefined;
@@ -2056,8 +2065,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 className="link"
                 disabled={!scene.heights}
                 title="Take every height away"
-                onClick={() => {
-                  if (confirm('Make the whole map flat again?')) void submit({ type: 'scene.flatten' });
+                onClick={async () => {
+                  if (await ask({ title: 'Flat map', body: 'Make the whole map flat again? Every height is taken away.', ok: 'Make it flat', danger: true }))
+                    void submit({ type: 'scene.flatten' });
                 }}
               >
                 Flat map

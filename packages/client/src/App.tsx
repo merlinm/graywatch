@@ -8,6 +8,7 @@ import { HomebrewPage } from './character/Homebrew';
 import { ItemLibraryPage } from './ItemLibraryPage';
 import { MonsterLibraryPage } from './MonsterLibraryPage';
 import { useCallback, useEffect, useState } from 'react';
+import { DialogHost } from './dialog';
 import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
 import { CharacterPage } from './character/CharacterPage';
@@ -123,6 +124,7 @@ export function App() {
           <Home me={me} reloadMe={load} />
         )}
       </main>
+      <DialogHost />
     </div>
   );
 }

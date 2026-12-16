@@ -9,6 +9,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { statusOf, type Board, type Encounter as EncounterRoster, type SceneState } from '@graywatch/engine';
 import { StatusBadges } from '../status';
+import { ask } from '../dialog';
 
 /* Small line icons for the roster's buttons (24-unit boxes, drawn in the text colour). */
 const ICON: Record<string, ReactNode> = {
@@ -518,8 +519,10 @@ function RosterDialog({
           {!running && (
             <button
               className="danger"
-              onClick={() => {
-                if (confirm(`Delete the encounter “${e.name}”? Its tokens stay on the map.`)) {
+              onClick={async () => {
+                if (
+                  await ask({ title: 'Delete encounter', body: `Delete the encounter “${e.name}”? Its tokens stay on the map.`, ok: 'Delete', danger: true })
+                ) {
                   onDeleted();
                   void submit({ type: 'encounter.delete', encounterId: e.id });
                 }

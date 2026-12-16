@@ -14,6 +14,7 @@ import { LoreBlocks, parseLore } from './LoreText';
 import { LoreViewer, type LoreRef } from './LoreViewer';
 import { installPackage } from './packages';
 import { loreTitle, type useLore } from './useLore';
+import { ask } from '../dialog';
 
 const TEXT = /\.(md|markdown|txt)$/i;
 
@@ -275,8 +276,10 @@ export function LoreManager({ me, view, reload, lore }: { me: Me; view: Campaign
                     <button
                       className="link danger-link"
                       disabled={busy}
-                      onClick={() => {
-                        if (confirm(`Delete “${shown.title}”? Players it was shown to lose it too.`))
+                      onClick={async () => {
+                        if (
+                          await ask({ title: 'Delete lore', body: `Delete “${shown.title}”? Players it was shown to lose it too.`, ok: 'Delete', danger: true })
+                        )
                           void run(async () => void (await api('DELETE', `/campaigns/${campaignId}/lore/${shown.id}`)));
                       }}
                     >

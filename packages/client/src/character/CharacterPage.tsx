@@ -52,6 +52,7 @@ import { LevelLedger, subclassFor } from './LevelLedger';
 import { FeatCards } from './FeatModal';
 import { SpellCards } from './SpellCards';
 import { homeKey, listMyClasses, readMyClass, type UploadedClassEntry } from './MyClasses';
+import { ask } from '../dialog';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -809,10 +810,16 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                             className="link"
                             disabled={busy}
                             title="Takes back the last level: its hit points, hit die and choices"
-                            onClick={() =>
-                              window.confirm(`Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`) &&
-                              void run({ type: 'character.levelDown' })
-                            }
+                            onClick={async () => {
+                              if (
+                                await ask({
+                                  title: 'Level down',
+                                  body: `Go back to level ${s.levels.length - 1}? The choices made at level ${s.levels.length} are undone.`,
+                                  ok: 'Level down',
+                                })
+                              )
+                                void run({ type: 'character.levelDown' });
+                            }}
                           >
                             Level down to {s.levels.length - 1}
                           </button>
