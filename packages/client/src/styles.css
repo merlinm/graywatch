@@ -8036,6 +8036,49 @@ table.pointbuy .stepper button {
     box-shadow: 0 0 0 2px var(--gilt-light);
   }
 }
+/* The last button, once everything is chosen: it burns, a flickering fire round it. */
+.levelup-foot button.primary.ignite:not(:disabled) {
+  background: linear-gradient(180deg, #e9842c, #b8401a);
+  border-color: #ffb45a;
+  color: #fff8e8;
+  text-shadow: 0 1px 2px rgba(80, 20, 0, 0.7);
+  animation: ignite-flicker 1.6s ease-in-out infinite;
+}
+@keyframes ignite-flicker {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px #ffcf7a,
+      0 0 8px 1px rgba(255, 140, 40, 0.6),
+      0 -4px 14px rgba(255, 70, 20, 0.35);
+  }
+  30% {
+    box-shadow:
+      0 0 0 2px #ffe0a0,
+      0 0 16px 3px rgba(255, 160, 50, 0.85),
+      0 -8px 22px rgba(255, 80, 20, 0.6);
+  }
+  55% {
+    box-shadow:
+      0 0 0 1px #ffcf7a,
+      0 0 11px 2px rgba(255, 120, 30, 0.7),
+      0 -5px 16px rgba(240, 60, 10, 0.45);
+  }
+  80% {
+    box-shadow:
+      0 0 0 2px #ffe0a0,
+      0 0 20px 4px rgba(255, 170, 60, 0.9),
+      0 -10px 26px rgba(255, 90, 20, 0.65);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .levelup-foot button.primary.ignite:not(:disabled) {
+    animation: none;
+    box-shadow:
+      0 0 0 2px #ffe0a0,
+      0 0 14px 3px rgba(255, 140, 40, 0.75);
+  }
+}
 .lu-none {
   margin: 0 0 12px;
   padding: 10px 14px;

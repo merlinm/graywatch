@@ -1246,7 +1246,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                   </button>
                 ) : (
                   <button
-                    className="primary"
+                    className="primary ignite"
                     disabled={
                       busy || !preview?.complete || (!!swap && !swap.to) || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= lvCls.hitDie))
                     }
