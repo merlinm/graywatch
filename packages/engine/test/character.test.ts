@@ -772,6 +772,34 @@ describe('character stream', () => {
     expect(c.do({ type: 'character.refresh' }, { actor: { userId: 'u-other' } })).toMatch(/forbidden/);
   });
 
+  it('lets armor be worn without proficiency or the Strength for it, and says so', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Pip' });
+    c.do({ type: 'character.saveDraft', build: halfElfRogue() });
+    c.do({ type: 'character.finalize' });
+    const sheet = () => c.s.sheet!;
+    expect(sheet().armorAlerts).toBeUndefined();
+    /* A rogue in plate: allowed, with Strength 8 against plate's 15. */
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:armor:plate' });
+    expect(c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:plate', on: true })).toHaveLength(1);
+    expect(sheet().armorWorn).toBe('srd51:armor:plate');
+    expect(sheet().ac.value).toBe(18);
+    expect(sheet().armorAlerts).toEqual([
+      { item: 'srd51:armor:plate', name: 'Plate armor', kind: 'proficiency' },
+      { item: 'srd51:armor:plate', name: 'Plate armor', kind: 'strength', need: 15 },
+    ]);
+    /* A shield is left aside unless put on by hand; then it counts, and is said too. */
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:armor:shield' });
+    expect(sheet().shield).toBe(false);
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: true });
+    expect(sheet().shield).toBe(true);
+    expect(sheet().ac.value).toBe(20);
+    expect(sheet().armorAlerts?.map((x) => x.item)).toContain('srd51:armor:shield');
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:plate', on: false });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: false });
+    expect(sheet().armorAlerts).toBeUndefined();
+  });
+
   it('changes what is carried after finalizing: add, remove, equip and unequip', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });

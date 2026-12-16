@@ -13682,3 +13682,87 @@ a.hm-name:hover {
   font-style: italic;
   color: var(--ink-soft);
 }
+
+/* Armor worn against the rules: a loud banner pinned atop the inventory. */
+.armor-alarm {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 6px 0 8px;
+  padding: 8px 12px;
+  border: 2px solid #7a1010;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #c0392b, #96281b);
+  color: #fff6e8;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px rgba(255, 196, 64, 0.65),
+    0 3px 10px rgba(120, 10, 10, 0.45);
+  animation: armor-pulse 2.4s ease-in-out infinite;
+}
+.armor-alarm:hover {
+  filter: brightness(1.08);
+}
+.armor-alarm u {
+  white-space: nowrap;
+  color: #ffd98a;
+}
+.armor-alarm-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffcf4a;
+  color: #7a1010;
+  font-weight: 900;
+  font-size: 17px;
+}
+@keyframes armor-pulse {
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(255, 196, 64, 0.9),
+      0 3px 14px rgba(160, 20, 20, 0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .armor-alarm {
+    animation: none;
+  }
+}
+.armor-badge {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid #7a1010;
+  border-radius: 10px;
+  background: #c0392b;
+  color: #fff6e8;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.armor-rules {
+  max-width: 480px;
+}
+.armor-rules h3 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+  color: #7a1010;
+}
+.armor-rules ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.45;
+}

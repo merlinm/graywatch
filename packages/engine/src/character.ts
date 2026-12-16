@@ -840,6 +840,14 @@ export interface AbilityParts {
 /** What is in the hands: the readied melee weapons, the readied ranged one, or none. */
 export type Wield = 'melee' | 'ranged' | 'unarmed';
 
+/** What is wrong with armor being worn: no proficiency with it, or less Strength than it asks (`need`). */
+export interface ArmorAlert {
+  item: string;
+  name: string;
+  kind: 'proficiency' | 'strength';
+  need?: number;
+}
+
 export interface CharacterSheet {
   name: string;
   level: number;
@@ -874,6 +882,8 @@ export interface CharacterSheet {
   ac: { value: number; breakdown: string };
   armorWorn: string | null;
   shield: boolean;
+  /** Armor or a shield worn against the rules: without proficiency, or without the Strength for it. Allowed, and said loudly. */
+  armorAlerts?: ArmorAlert[];
   languages: string[];
   tools: string[];
   toolExpertise: string[];
@@ -1602,7 +1612,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     worn = ownedArmor.filter(proficientArmor).sort((a, b) => armorAc(b) - armorAc(a))[0] ?? null;
   }
   const shieldDef = content.armor.find((a) => a.category === 'shield');
-  const shieldCarried = !!shieldDef && inv.has(shieldDef.id) && acc.armorProf.has('shield') && build.equipped?.shield !== false;
+  /* Without proficiency, a shield is carried only when put on by hand (and said loudly); otherwise left aside. */
+  const shieldProf = acc.armorProf.has('shield');
+  const shieldCarried = !!shieldDef && inv.has(shieldDef.id) && build.equipped?.shield !== false && (shieldProf || build.equipped?.shield === true);
   /*
    * Readied weapons: a melee set and a ranged set, each one weapon or two
    * light ones (one in each hand). With none chosen, the best of each kind
@@ -1655,7 +1667,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   if (worn) {
     acValue = armorAc(worn);
     parts.push(`${worn.name} ${worn.base}` + (worn.dexMax === 0 ? '' : ` + Dex ${Math.min(mods.dex, worn.dexMax ?? 99)}`));
-    if (!proficientArmor(worn)) errors.push({ path: 'equipped.armor', message: `not proficient with ${worn.name}` });
   } else if (has('unarmored-defense-barbarian')) {
     acValue = 10 + mods.dex + mods.con;
     parts.push(`10 + Dex ${mods.dex} + Con ${mods.con} (Unarmored Defense)`);
@@ -1697,6 +1708,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     parts.push(`${f.name} ${b.value}`);
   }
 
+  /* Armor worn against the rules is allowed; the sheet says so, and the player plays its rules. */
+  const armorAlerts: ArmorAlert[] = [];
+  if (worn && !proficientArmor(worn)) armorAlerts.push({ item: worn.id, name: worn.name, kind: 'proficiency' });
+  if (shield && !shieldProf) armorAlerts.push({ item: shieldDef!.id, name: shieldDef!.name, kind: 'proficiency' });
+  if (worn && worn.strength > abilities.str && !has('dwarf-speed')) armorAlerts.push({ item: worn.id, name: worn.name, kind: 'strength', need: worn.strength });
   /* Speed: heavy armor without the Strength for it costs 10 ft, except for dwarves. */
   let speedFt = race?.speedFt ?? 30;
   if (worn && worn.strength > abilities.str && !has('dwarf-speed')) speedFt -= 10;
@@ -2126,6 +2142,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     ac: { value: acValue, breakdown: parts.join(' + ') },
     armorWorn: worn?.id ?? null,
     shield,
+    ...(armorAlerts.length ? { armorAlerts } : {}),
     languages: [...acc.languages.keys()].sort(),
     tools: [...acc.tools.keys()].sort(),
     toolExpertise: acc.expertise.filter((e) => acc.tools.has(e)),

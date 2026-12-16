@@ -30,6 +30,7 @@ import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
 import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
 import { SpellFullText } from '../spellFullText';
+import { ArmorAlarm, ArmorBadge, ArmorRulesModal } from './ArmorAlarm';
 import { Pips } from './Pips';
 import { PrepareModal } from './PrepareModal';
 import { KnownSpellsModal } from './KnownSpellsModal';
@@ -135,6 +136,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
   const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [armorOpen, setArmorOpen] = useState(false);
   /* Resources and rests by hand: the server checks them, then the sheet reloads. */
   const act = async (intent: CharacterIntent) => {
     setNote(null);
@@ -801,6 +803,8 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               )
             }
           >
+            {/* Armor worn against the rules: said loudly, above what scrolls. */}
+            {sheet.armorAlerts && <ArmorAlarm alerts={sheet.armorAlerts} onOpen={() => setArmorOpen(true)} />}
             <ul className="cs-list cs-items">
               {sheet.items.map((i) => {
                 const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
@@ -820,6 +824,9 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
                         {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
                         {on && unskilled && <NoProf />}
                       </b>
+                      {on && sheet.armorAlerts?.some((x) => x.item === i.id) && (
+                        <ArmorBadge alerts={sheet.armorAlerts.filter((x) => x.item === i.id)} onOpen={() => setArmorOpen(true)} />
+                      )}
                       {on && <span className="cs-tag worn">{kind === 'weapon' ? 'readied' : 'worn'}</span>}
                       {g?.magic && (
                         <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
@@ -963,6 +970,7 @@ function Sheet({ me, view, sheet, characterId, reload }: { me: Me; view: Charact
               <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
             )}
           </Panel>
+          {armorOpen && sheet.armorAlerts && <ArmorRulesModal alerts={sheet.armorAlerts} str={sheet.abilities.str} onClose={() => setArmorOpen(false)} />}
           {notesOpen && (
             <NotesModal
               name={sheet.name}
