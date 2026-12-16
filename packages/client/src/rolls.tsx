@@ -200,9 +200,9 @@ export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; 
         <>
           <span className="menu-backdrop" onClick={() => setOpen(false)} />
           <span className="menu rolls-pop" role="dialog" aria-label="Players' dice">
-            <b>Players&rsquo; dice, for now</b>
+            <b>Players can:</b>
             <span className="roll-row">
-              <span>Players roll</span>
+              <span title="Players roll their own dice instead of the server rolling for them">Disable engine rolling</span>
               <Seg
                 value={yn(players)}
                 options={['yes', 'no']}
@@ -212,7 +212,7 @@ export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; 
             </span>
             {campaignManual && (
               <span className="roll-row">
-                <span>Manual dice</span>
+                <span title="Players roll real dice and type in what they show">Roll manually</span>
                 <Seg
                   value={yn(manual)}
                   options={['yes', 'no']}
