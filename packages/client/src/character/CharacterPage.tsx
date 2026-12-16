@@ -252,7 +252,12 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
-    ...(spellList.length ? [{ id: 'spells', label: 'Spells', left: spellList.filter((c) => derived.pending.some((p) => p.id === c.id)).length }] : []),
+    /* Cantrips and spells, each a step of its own when the class has them. */
+    ...SPELL_STEPS.filter((k) => spellList.some((c) => c.kind === k.kind)).map((k) => ({
+      id: k.id,
+      label: k.label,
+      left: spellList.filter((c) => c.kind === k.kind && derived.pending.some((p) => p.id === c.id)).length,
+    })),
     /* The last step: name and story, then Finish character at its foot. */
     { id: 'finish', label: 'Finish', left: build.details.name.trim() ? 0 : 1 },
   ];
@@ -521,13 +526,22 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
               </div>
             )}
 
-            {tab === 'spells' && (
-              <div className="choices-step">
-                <h3>Spells</h3>
-                <Scroller className="choices-scroll" label="Spells">
-                  <ChoiceList choices={spellList} build={build} sheet={derived.sheet} errors={derived.errors} change={change} />
-                </Scroller>
-              </div>
+            {SPELL_STEPS.map(
+              (k) =>
+                tab === k.id && (
+                  <div key={k.id} className="choices-step">
+                    <h3>{k.label}</h3>
+                    <Scroller key={k.id} className="choices-scroll" label={k.label}>
+                      <ChoiceList
+                        choices={spellList.filter((c) => c.kind === k.kind)}
+                        build={build}
+                        sheet={derived.sheet}
+                        errors={derived.errors}
+                        change={change}
+                      />
+                    </Scroller>
+                  </div>
+                ),
             )}
 
             {tab === 'finish' && (
@@ -1597,6 +1611,11 @@ const SKILL_ABILITY: Record<string, string> = Object.fromEntries(SRD_CONTENT.ski
 
 /** The Choices tab's sub-tab a choice sits in: where it comes from, with spells apart. */
 const isSpellPick = (c: ChoicePoint) => c.kind === 'cantrip' || c.kind === 'spell';
+/** The builder's spell steps: cantrips, then spells. */
+const SPELL_STEPS = [
+  { id: 'cantrips', label: 'Cantrips', kind: 'cantrip' },
+  { id: 'spells', label: 'Spells', kind: 'spell' },
+] as const;
 /* Languages, from wherever they come (race, background, class), gather on a tab of their own, last. */
 const groupOf = (c: ChoicePoint) => (c.kind === 'language' ? 'Languages' : sourceOf(c.id));
 function choiceGroups(choices: ChoicePoint[], pending: { id: string }[], langs: LanguagePick | null): Crumb[] {

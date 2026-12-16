@@ -1654,6 +1654,51 @@ table.pointbuy th[scope='row'] {
 .token-card.has-art .token-card-face {
   border-color: var(--gilt);
 }
+/* The portrait cropper: the picture dragged and zoomed under a round window. */
+.crop-modal {
+  width: min(380px, calc(100vw - 32px));
+}
+.crop-view {
+  position: relative;
+  margin: 8px auto 12px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: #2a2420;
+  border: 3px solid var(--gilt);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.crop-view:active {
+  cursor: grabbing;
+}
+.crop-view img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+.crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.crop-zoom input {
+  flex: 1;
+  accent-color: var(--crimson);
+}
+.crop-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.crop-gap {
+  flex: 1;
+}
+.token-card-links {
+  display: flex;
+  gap: 14px;
+}
 .token-card-face img {
   width: 100%;
   height: 100%;
@@ -13229,6 +13274,9 @@ a.hm-name:hover {
 /* The app's own confirm window (dialog.tsx), over everything. */
 .ask-backdrop {
   z-index: 300;
+  /* Centred on the screen, as the other small dialogs. */
+  align-items: center;
+  --modal-top: 12px;
 }
 .ask-modal p {
   margin: 0 0 8px;
