@@ -12632,3 +12632,78 @@ a.hm-name:hover {
 .hm-chip.hm-closed {
   top: 38px;
 }
+/* Home: two panels side by side, each fitted to the window and scrolling on its own. */
+.page.wide.homepage.fitted {
+  max-width: 1600px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  gap: 8px;
+}
+.hm-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.hm-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #3d2c1c;
+  border-radius: 14px;
+  background: rgba(20, 13, 8, 0.45);
+  padding: 14px 16px 0;
+}
+.hm-panel > .hm-head {
+  flex: none;
+}
+.hm-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 4px 16px;
+}
+.hm-looking {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid #3d2c1c;
+}
+.hm-looking h3 {
+  margin: 0;
+  color: #e2b34a;
+  font-size: 22px;
+}
+.hm-trash {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  color: #8d7b5f;
+  cursor: pointer;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hm-trash:hover,
+.homepage .hm-camp-trash:hover {
+  color: #f0a08a;
+}
+.homepage .hm-camp-trash {
+  border-radius: 8px;
+  cursor: pointer;
+  color: #c9b590;
+}
+@media (max-width: 900px) {
+  .page.wide.homepage.fitted {
+    height: auto;
+  }
+  .hm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

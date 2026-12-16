@@ -10,6 +10,7 @@ import { SRD_CONTENT } from '@graywatch/engine';
 import { api, session, type CampaignPackageInfo, type Me } from '../api';
 import { artUrl, thumbUrl } from '../art';
 import { installPackage } from '../lore/packages';
+import { deleteCampaign } from '../campaign/deleteCampaign';
 import { readBackup, restoreCharacter } from './restore';
 import { homeKey, homeName } from '../character/MyClasses';
 
@@ -92,80 +93,91 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   const closed = me.campaigns.filter(folded);
 
   return (
-    <div className="page wide homepage">
+    <div className="page wide homepage fitted">
       {error && <p className="error">{error}</p>}
-
-      <section>
-        <div className="hm-head">
-          <h2>Your characters</h2>
-          <span className="hm-count">{me.characters.length || ''}</span>
-          <button className="link hm-aside" disabled={busy} title="Bring back a character from a backup file, as a new copy" onClick={restore}>
-            Restore from a backup…
-          </button>
-        </div>
-        <div className="hm-cards">
-          <button className="hm-card hm-blank hm-char" disabled={busy} onClick={() => void newCharacter()}>
-            <span className="hm-blank-token">+</span>
-            <b>Click to create</b>
-            <span className="hm-sub">a new character</span>
-          </button>
-          {me.characters.map((c) => (
-            <CharacterCard key={c.characterId} c={c} campaignName={campaignName} />
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="hm-head">
-          <h2>Your campaigns</h2>
-          <span className="hm-count">{open.length || ''}</span>
-        </div>
-        {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} />}
-        <div className="hm-cards">
-          {!making && (
-            <button className="hm-card hm-blank hm-camp" onClick={() => setMaking(true)}>
-              <span className="hm-blank-map">+</span>
-              <b>Click to create</b>
-              <span className="hm-sub">a campaign, or start from a pack</span>
-            </button>
-          )}
-          {(showClosed ? [...open, ...closed] : open).map((c) => (
-            <CampaignCard key={c.campaignId} c={c} />
-          ))}
-        </div>
-        {closed.length > 0 && (
-          <button className="link hm-fold" onClick={() => setShowClosed(!showClosed)}>
-            {showClosed ? '▾' : '▸'} Closed to players · {closed.length}
-          </button>
-        )}
-      </section>
-
-      {me.looking.length > 0 && (
-        <section className="hm-looking">
+      <div className="hm-grid">
+        <section className="hm-panel">
           <div className="hm-head">
-            <h2>Looking for players</h2>
-            <span className="hm-sub">Campaigns whose GM has opened them to anyone. Click one to join.</span>
+            <h2>Your characters</h2>
+            <span className="hm-count">{me.characters.length || ''}</span>
           </div>
-          <div className="hm-cards">
-            {me.looking.map((l) => (
-              <button key={l.campaignId} className="hm-card hm-camp hm-listed" onClick={() => setJoining(l)}>
-                <span className="hm-banner" style={tint(l.campaignId)}>
-                  {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
-                </span>
-                <span className="hm-body">
-                  <b className="hm-name">{l.name}</b>
-                  <span className="hm-line">
-                    {l.players === 0 ? 'No players yet' : `${l.players} ${l.players === 1 ? 'player' : 'players'} so far`}
-                    {l.approvalRequired ? ' · the GM approves' : ''}
-                  </span>
-                  <span className="button hm-join">{l.approvalRequired ? 'Ask to join' : 'Join'}</span>
-                </span>
+          <div className="hm-scroll">
+            <div className="hm-cards">
+              <button className="hm-card hm-blank hm-char" disabled={busy} onClick={() => void newCharacter()}>
+                <span className="hm-blank-token">+</span>
+                <b>Click to create</b>
+                <span className="hm-sub">a new character</span>
               </button>
-            ))}
+              <button className="hm-card hm-blank hm-char" disabled={busy} title="Bring back a character from a backup file, as a new copy" onClick={restore}>
+                <span className="hm-blank-token">
+                  <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                    <path d="M12 3v12M7 10l5 5 5-5M4 19h16" />
+                  </svg>
+                </span>
+                <b>Restore</b>
+                <span className="hm-sub">a character from a backup file</span>
+              </button>
+              {me.characters.map((c) => (
+                <CharacterCard key={c.characterId} c={c} campaignName={campaignName} onDeleted={reloadMe} onError={setError} />
+              ))}
+            </div>
           </div>
-          <p className="hm-sub">Campaigns you are already in, or have been removed from, are not listed.</p>
         </section>
-      )}
+
+        <section className="hm-panel">
+          <div className="hm-head">
+            <h2>Your campaigns</h2>
+            <span className="hm-count">{open.length || ''}</span>
+          </div>
+          <div className="hm-scroll">
+            {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} />}
+            <div className="hm-cards">
+              {!making && (
+                <button className="hm-card hm-blank hm-camp" onClick={() => setMaking(true)}>
+                  <span className="hm-blank-map">+</span>
+                  <b>Click to create</b>
+                  <span className="hm-sub">a campaign, or start from a pack</span>
+                </button>
+              )}
+              {(showClosed ? [...open, ...closed] : open).map((c) => (
+                <CampaignCard key={c.campaignId} c={c} accountId={me.accountId} onDeleted={reloadMe} onError={setError} />
+              ))}
+            </div>
+            {closed.length > 0 && (
+              <button className="link hm-fold" onClick={() => setShowClosed(!showClosed)}>
+                {showClosed ? '▾' : '▸'} Closed to players · {closed.length}
+              </button>
+            )}
+
+            {me.looking.length > 0 && (
+              <div className="hm-looking">
+                <div className="hm-head">
+                  <h3>Looking for players</h3>
+                  <span className="hm-sub">Campaigns whose GM has opened them to anyone. Click one to join.</span>
+                </div>
+                <div className="hm-cards">
+                  {me.looking.map((l) => (
+                    <button key={l.campaignId} className="hm-card hm-camp hm-listed" onClick={() => setJoining(l)}>
+                      <span className="hm-banner" style={tint(l.campaignId)}>
+                        {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
+                      </span>
+                      <span className="hm-body">
+                        <b className="hm-name">{l.name}</b>
+                        <span className="hm-line">
+                          {l.players === 0 ? 'No players yet' : `${l.players} ${l.players === 1 ? 'player' : 'players'} so far`}
+                          {l.approvalRequired ? ' · the GM approves' : ''}
+                        </span>
+                        <span className="button hm-join">{l.approvalRequired ? 'Ask to join' : 'Join'}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="hm-sub">Campaigns you are already in, or have been removed from, are not listed.</p>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
 
       {joining && (
         <JoinDialog
@@ -182,8 +194,33 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   );
 }
 
-function CharacterCard({ c, campaignName }: { c: Character; campaignName: (id: number | null) => string | undefined }) {
+function CharacterCard({
+  c,
+  campaignName,
+  onDeleted,
+  onError,
+}: {
+  c: Character;
+  campaignName: (id: number | null) => string | undefined;
+  onDeleted: () => void;
+  onError: (m: string | null) => void;
+}) {
   const [menu, setMenu] = useState(false);
+  const remove = async () => {
+    const name = c.name || 'this unnamed character';
+    if (c.joined) {
+      onError(`${name} is in ${campaignName(c.joined.campaignId) ?? 'a campaign'}: leave it first, from the character's page, then delete it.`);
+      return;
+    }
+    if (!confirm(`Delete ${name} for good? Download a backup first if you may want it back.`)) return;
+    onError(null);
+    try {
+      await api('DELETE', `/characters/${c.characterId}`);
+      onDeleted();
+    } catch (err) {
+      onError((err as Error).message);
+    }
+  };
   const tag =
     c.status === 'draft'
       ? { text: 'Draft: not finished', kind: 'draft' }
@@ -195,6 +232,9 @@ function CharacterCard({ c, campaignName }: { c: Character; campaignName: (id: n
   const what = [c.race ? nameOf(c.race) : '', classText(c)].filter(Boolean).join(' ');
   return (
     <div className="hm-card hm-char">
+      <button className="hm-trash" aria-label={`Delete ${c.name || 'this character'}`} data-tip="Delete…" onClick={() => void remove()}>
+        <TrashIcon />
+      </button>
       <button className="hm-more" aria-label={`More for ${c.name || 'this character'}`} aria-expanded={menu} onClick={() => setMenu(!menu)}>
         ⋯
       </button>
@@ -220,7 +260,15 @@ function CharacterCard({ c, campaignName }: { c: Character; campaignName: (id: n
   );
 }
 
-function CampaignCard({ c }: { c: Campaign }) {
+function TrashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accountId: number; onDeleted: () => void; onError: (m: string | null) => void }) {
   /* The map the players are on; players are only ever sent there. */
   const live = c.scenes.find((s) => s.sceneId === c.currentSceneId) ?? c.scenes[0];
   const picture = live?.background ? thumbUrl(artUrl(live.background, c.campaignId)) : null;
@@ -254,12 +302,29 @@ function CampaignCard({ c }: { c: Campaign }) {
         <span className="hm-actions">
           {live && (c.role === 'gm' || c.open) ? (
             <a className="button primary" href={`#/scene/${c.campaignId}/${live.sceneId}`}>
-              {c.role === 'gm' ? `Enter ${live.name}` : 'Enter the campaign'}
+              Enter
             </a>
           ) : (
             <a className="button primary" href={`#/campaign/${c.campaignId}`}>
               Campaign page
             </a>
+          )}
+          {c.role === 'gm' && (
+            <button
+              className="hm-gear hm-camp-trash"
+              aria-label={`Delete ${c.name}`}
+              data-tip="Delete… (type its name)"
+              onClick={async () => {
+                onError(null);
+                try {
+                  if (await deleteCampaign(accountId, c)) onDeleted();
+                } catch (err) {
+                  onError((err as Error).message);
+                }
+              }}
+            >
+              <TrashIcon />
+            </button>
           )}
           <a className="button hm-gear" href={`#/campaign/${c.campaignId}`} aria-label={`${c.name}: campaign page`} data-tip="Campaign page">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

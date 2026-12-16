@@ -826,6 +826,14 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (!file) throw new HttpError(404, 'not_found', 'no such character of yours');
       return send(res, 200, file, { 'content-disposition': `attachment; filename="${backupFileName(file.name)}"` });
     }
+    /* The owner deletes a character for good; not while it is in a campaign. */
+    if (method === 'DELETE' && path[0] === 'characters' && path.length === 2) {
+      const r = await pool.query<{ r: string }>('SELECT gw.character_delete($1, $2) AS r', [accountId, posInt(path[1], 'character')]);
+      const outcome = r.rows[0]?.r;
+      if (outcome === 'not_found') throw new HttpError(404, 'not_found', 'no such character of yours');
+      if (outcome === 'in_campaign') throw new HttpError(409, 'invalid', 'the character is in a campaign: leave it first, from its page');
+      return send(res, 200, { deleted: true });
+    }
     if (method === 'GET' && path[0] === 'characters' && path.length === 2) {
       const v = await characterView(pool, posInt(path[1], 'character'), accountId);
       if (!v) throw new HttpError(404, 'not_found', 'no such character');

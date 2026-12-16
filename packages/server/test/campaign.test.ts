@@ -304,3 +304,21 @@ describe('campaigns looking for players', () => {
     expect(await joinListed(carol)).toBe(true);
   });
 });
+
+describe('deleting a character', () => {
+  it('goes for good for its owner, and not while it is in a campaign', async () => {
+    const del = async (who: Client, id: number) => (await pool.query<{ r: string }>('SELECT gw.character_delete($1, $2) AS r', [who.accountId, id])).rows[0]!.r;
+    const { characterId } = await createCharacter(pool, { ...alice.actor(), name: 'Doomed' });
+    expect(await act(characterId, alice, { type: 'character.saveDraft', build: build() })).toMatchObject({ ok: true });
+    expect(await act(characterId, alice, { type: 'character.finalize' })).toMatchObject({ ok: true });
+    expect(await act(characterId, alice, { type: 'character.attach', campaignId: String(campaign) })).toMatchObject({ ok: true });
+
+    expect(await del(bob, characterId)).toBe('not_found');
+    expect(await del(alice, characterId)).toBe('in_campaign');
+    expect(await act(characterId, alice, { type: 'character.detach' })).toMatchObject({ ok: true });
+    expect(await del(alice, characterId)).toBe('ok');
+    expect(await loadCharacter(pool, characterId)).toBeNull();
+    expect((await pool.query('SELECT count(*)::INT AS n FROM gw.character_event WHERE character_id = $1', [characterId])).rows[0].n).toBe(0);
+    expect(await del(alice, characterId)).toBe('not_found');
+  });
+});
