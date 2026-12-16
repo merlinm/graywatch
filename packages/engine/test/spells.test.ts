@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   findPath,
+  rollBy,
+  DEFAULT_CAMPAIGN_ROLLS,
   canReact,
   saveContext,
   applyCharacter,
@@ -365,6 +367,63 @@ describe('saving throws: rolled by the server, or by the player', () => {
     t.start([1, 20]);
     t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
     expect(t.refuse({ type: 'save.roll', promptId: t.w.scene.prompts[0]!.id, natural: [20] }, ana)).toBe('invalid');
+  });
+});
+
+describe('roll settings: the campaign decides, or leaves it to each player', () => {
+  it('works out who rolls from the campaign, the player and the manual switch', () => {
+    const all = (v: 'engine' | 'player' | 'choice') => ({ saves: v, attacks: v, initiative: v, checks: v, spellDamage: v });
+    const prefs = { saves: 'manual', attacks: 'engine', initiative: 'player', checks: 'engine', spellDamage: 'engine' } as const;
+    const base = { reactionTimeoutSec: null, monsterReactions: 'ask' as const, players: { me: prefs } };
+    /* Player's choice: as the player says; the defaults for anyone who has not said. */
+    expect(rollBy({ ...base, rolls: all('choice') }, 'me', 'saves')).toBe('manual');
+    expect(rollBy({ ...base, rolls: all('choice') }, 'me', 'initiative')).toBe('player');
+    expect(rollBy({ ...base, rolls: all('choice') }, 'other', 'saves')).toBe('player');
+    expect(rollBy({ ...base, rolls: all('choice') }, 'other', 'attacks')).toBe('engine');
+    /* The campaign's engine wins; its player has them roll, even one who would leave it to the server. */
+    expect(rollBy({ ...base, rolls: all('engine') }, 'me', 'saves')).toBe('engine');
+    expect(rollBy({ ...base, rolls: all('player') }, 'me', 'attacks')).toBe('player');
+    expect(rollBy({ ...base, rolls: all('player') }, 'me', 'saves')).toBe('manual');
+    /* No manual dice in this campaign: the Roll button instead. */
+    expect(rollBy({ ...base, rolls: all('choice'), manualRolls: false }, 'me', 'saves')).toBe('player');
+    /* Creatures the GM runs roll on the server. */
+    expect(rollBy({ ...base, rolls: all('player') }, null, 'saves')).toBe('engine');
+    /* Scenes from before: saveRolls stands in for the campaign's say on saves. */
+    expect(rollBy({ ...base, players: {}, saveRolls: 'auto' }, 'me', 'saves')).toBe('engine');
+    expect(rollBy({ ...base, players: {}, saveRolls: 'entered' }, 'me', 'saves')).toBe('manual');
+  });
+
+  it("follows the GM's settings and each player's own, set on the scene", () => {
+    const t = new Table();
+    t.hero('ana', 2, 1);
+    t.monster(mob('wolf', 'w'), 3, 1);
+    t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: true });
+    expect(t.refuse({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: true }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'rolls.mine', rolls: { saves: 'manual' } as never })).toBe('forbidden');
+    expect(t.refuse({ type: 'rolls.mine', rolls: { saves: 'dice' } as never }, ana)).toBe('invalid');
+    t.do({ type: 'rolls.mine', rolls: { saves: 'manual', attacks: 'engine', initiative: 'engine', checks: 'engine', spellDamage: 'engine' } }, [], ana);
+    t.start([1, 20]);
+    t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
+    const id = t.w.scene.prompts[0]!.id;
+    expect(t.refuse({ type: 'save.roll', promptId: id }, ana)).toBe('invalid'); /* needs the die */
+    t.do({ type: 'save.roll', promptId: id, natural: [18] }, [], ana);
+
+    /* The GM turns manual dice off: Ana's next save is a Roll button. */
+    t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: false });
+    t.do({ type: 'turn.end', creatureId: 'w' });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
+    const next = t.w.scene.prompts[0]!.id;
+    expect(t.refuse({ type: 'save.roll', promptId: next, natural: [18] }, ana)).toBe('invalid');
+    t.do({ type: 'save.roll', promptId: next }, [12], ana);
+
+    /* The campaign rolls saves on the server: no prompt at all. */
+    t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS, saves: 'engine' }, manual: true });
+    t.do({ type: 'turn.end', creatureId: 'w' });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    const bite = t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2, 10]);
+    expect(t.types(bite)).toEqual(['attack.rolled', 'damage.dealt', 'save.rolled']);
+    replays(t);
   });
 });
 

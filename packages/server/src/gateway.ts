@@ -34,6 +34,8 @@ import {
   type SceneIntent,
   LOG_KIND_IDS,
   type LogKind,
+  rollPrefsOf,
+  campaignRollsOf,
 } from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -50,6 +52,8 @@ import {
   renameAccount,
   setDiceRolls,
   setNumbersAt,
+  setRollPrefs,
+  setCampaignRolls,
   loadMap,
   loadScene,
   openSession,
@@ -551,6 +555,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (v !== 'map' && v !== 'initiative') throw new HttpError(400, 'invalid', 'numbersAt is map or initiative');
       await setNumbersAt(pool, accountId, v);
       return send(res, 200, { numbersAt: v });
+    }
+    /* Who rolls the account's dice, where a campaign leaves it to the player. */
+    if (route === 'PUT /account/rolls') {
+      const rolls = rollPrefsOf((await readJson(req)).rolls);
+      if (!rolls) throw new HttpError(400, 'invalid', 'rolls gives engine, player or manual for each kind of roll');
+      await setRollPrefs(pool, accountId, rolls);
+      return send(res, 200, { rolls });
     }
     if (route === 'GET /maps/library') return send(res, 200, { maps: MAP_LIBRARY });
     /* A built-in map as a file, as a scene opened on it would give it. */
@@ -1071,6 +1082,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
           throw new HttpError(400, 'invalid', 'lookingForPlayers and approvalRequired are true or false');
         await pool.query('SELECT gw.campaign_joining_set($1, $2, $3)', [campaignId, body.lookingForPlayers, body.approvalRequired]);
         return send(res, 200, { lookingForPlayers: body.lookingForPlayers, approvalRequired: body.approvalRequired });
+      }
+      /* The GM's say on who rolls: for each kind of roll, and whether players may type in their own dice. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'rolls') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM changes who rolls');
+        const body = await readJson(req);
+        const rolls = campaignRollsOf(body.rolls);
+        if (!rolls || typeof body.manual !== 'boolean')
+          throw new HttpError(400, 'invalid', 'rolls gives engine, player or choice for each kind; manual is true or false');
+        await setCampaignRolls(pool, accountId, campaignId, rolls, body.manual);
+        return send(res, 200, { rolls, manual: body.manual });
       }
       /* Anyone joins, as a player, a campaign looking for players; not one they were removed from. */
       if (method === 'POST' && path.length === 3 && path[2] === 'join') {

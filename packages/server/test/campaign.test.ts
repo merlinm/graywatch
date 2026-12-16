@@ -11,6 +11,8 @@ import {
   loadScene,
   removeMember,
   roleOf,
+  setCampaignRolls,
+  setRollPrefs,
   submitCharacterIntent,
   submitSceneIntent,
   verifyStream,
@@ -323,5 +325,46 @@ describe('deleting a character', () => {
     expect(await loadCharacter(pool, characterId)).toBeNull();
     expect((await pool.query('SELECT count(*)::INT AS n FROM gw.character_event WHERE character_id = $1', [characterId])).rows[0].n).toBe(0);
     expect(await del(alice, characterId)).toBe('not_found');
+  });
+});
+
+describe('who rolls', () => {
+  it("keeps the campaign's say and each player's own choices, and every open scene hears of a change", async () => {
+    expect((await campaignRules(pool, other))!.rolls).toEqual({
+      saves: 'choice',
+      attacks: 'choice',
+      initiative: 'choice',
+      checks: 'choice',
+      spellDamage: 'choice',
+    });
+    expect((await campaignRules(pool, other))!.manualRolls).toBe(true);
+    const mine = { saves: 'manual', attacks: 'engine', initiative: 'player', checks: 'engine', spellDamage: 'engine' } as const;
+    await setRollPrefs(pool, alice.accountId, mine);
+    expect((await home(pool, alice.accountId))!.rollPrefs).toEqual(mine);
+
+    /* A scene made now starts with the campaign's say and Alice's choices. */
+    const map = mapFromRows(['######', '#....#', '######'], { scale: 5 });
+    const { sceneId } = await createScene(pool, { campaignId: other, ...gm.actor(), fog: false, name: 'Rolls', map });
+    let s = (await loadScene(pool, other, sceneId))!;
+    expect(s.settings.players?.[String(alice.accountId)]).toEqual(mine);
+    expect(s.settings.rolls?.saves).toBe('choice');
+
+    /* The GM rolls saves on the server and turns typed dice off: the scene follows. */
+    await setCampaignRolls(
+      pool,
+      gm.accountId,
+      other,
+      { saves: 'engine', attacks: 'player', initiative: 'choice', checks: 'choice', spellDamage: 'choice' },
+      false,
+    );
+    expect((await campaignRules(pool, other))!.manualRolls).toBe(false);
+    s = (await loadScene(pool, other, sceneId))!;
+    expect(s.settings.rolls).toMatchObject({ saves: 'engine', attacks: 'player' });
+    expect(s.settings.manualRolls).toBe(false);
+
+    /* Alice changes her mind: the scene follows; the same again changes nothing. */
+    await setRollPrefs(pool, alice.accountId, { ...mine, attacks: 'manual' });
+    expect((await loadScene(pool, other, sceneId))!.settings.players?.[String(alice.accountId)]?.attacks).toBe('manual');
+    await setRollPrefs(pool, alice.accountId, { ...mine, attacks: 'manual' });
   });
 });

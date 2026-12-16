@@ -55,6 +55,9 @@ import { monster as monsterDef, monsterInit } from './content';
 import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
+  campaignRollsOf,
+  rollBy,
+  rollPrefsOf,
   ABILITIES,
   CONDITIONS,
   DAMAGE_TYPES,
@@ -597,9 +600,9 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
 }
 
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
-  const mode = c.w.scene.settings.saveRolls ?? 'auto';
+  const mode = rollBy(c.w.scene.settings, target.controller, 'saves');
   const threats = threatsOf(c, target.id, then);
-  if (mode === 'auto' || target.controller === null || target.summon || saveContext(target, ability, threats).autoFail) {
+  if (mode === 'engine' || target.controller === null || target.summon || saveContext(target, ability, threats).autoFail) {
     const success = rollSave(c, target, ability, dc, label, 'server', undefined, threats);
     saveOutcome(c, target.id, success, then, sourceId, ability);
     return;
@@ -2656,6 +2659,20 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'scene.pathfinding', on: i.on });
   },
 
+  'scene.rolls'(c, i) {
+    gmOnly(c);
+    const rolls = campaignRollsOf(i.rolls) ?? fail('invalid', 'rolls gives engine, player or choice for each kind of roll');
+    if (typeof i.manual !== 'boolean') fail('invalid', 'manual is true or false');
+    scene(c, { type: 'scene.rolls', rolls, manual: i.manual });
+  },
+
+  'rolls.mine'(c, i) {
+    if (c.actor.role === 'gm') fail('forbidden', 'the GM rolls on the server');
+    const rolls = rollPrefsOf(i.rolls) ?? fail('invalid', 'rolls gives engine, player or manual for each kind of roll');
+    if (deepEqual(rolls, c.w.scene.settings.players?.[c.actor.userId] ?? null)) fail('invalid', 'nothing changes');
+    scene(c, { type: 'rolls.set', userId: c.actor.userId, rolls });
+  },
+
   'scene.engine'(c, i) {
     gmOnly(c);
     if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
@@ -3631,9 +3648,10 @@ const HANDLERS: Handlers = {
   'save.roll'(c, i) {
     const p = c.w.scene.prompts.find((x) => x.id === i.promptId) ?? fail('invalid', 'that save is not waiting');
     control(c, view(c, p.creatureId));
-    const mode = c.w.scene.settings.saveRolls;
-    if (i.natural !== undefined && mode !== 'entered') fail('invalid', 'this campaign rolls dice on the server');
-    if (i.natural === undefined && mode === 'entered' && c.actor.role !== 'gm') fail('invalid', 'enter the d20 you rolled');
+    /* The GM never types dice in: rolling for a player's creature, the server rolls. */
+    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, view(c, p.creatureId).controller, 'saves');
+    if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this save is rolled on the server');
+    if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
     answerPrompt(
       c,
       p,

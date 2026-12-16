@@ -4,7 +4,7 @@
  * with the same number, so the server never applies an intent twice.
  */
 
-import type { CharacterIntent, CharacterState, GridMap, SceneIntent, SceneState } from '@graywatch/engine';
+import type { RollPrefs, CharacterIntent, CharacterState, GridMap, SceneIntent, SceneState } from '@graywatch/engine';
 
 export class ApiError extends Error {
   constructor(
@@ -35,6 +35,8 @@ export interface Me {
   diceRolls: 'none' | 'mine' | 'all';
   /** Where this account sees damage and healing numbers: over the creature on the map, or (in a fight) over its tile in the turn order. */
   numbersAt: 'map' | 'initiative';
+  /** Who rolls this account's dice, where a campaign leaves it to the player. */
+  rollPrefs: RollPrefs;
   campaigns: {
     campaignId: number;
     name: string;

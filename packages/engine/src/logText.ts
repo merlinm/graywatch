@@ -261,6 +261,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.paused ? 'GM: the fog stays put for now' : 'GM: the fog clears as you explore again';
     case 'fog.reset':
       return 'GM: the fog covers everything again';
+    case 'scene.rolls':
+      return "GM: the campaign's roll settings changed";
     case 'scene.lit':
       return `GM: the light is now ${p.level === 'dark' ? 'darkness' : p.level}`;
     default:

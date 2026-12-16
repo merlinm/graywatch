@@ -1,11 +1,13 @@
 /*
  * The account page: the name every other player sees, the account's own
  * choice (not the sign-in provider's), unique on the server; and which
- * dice roll on the map, and where damage numbers rise.
+ * dice roll on the map, where damage numbers rise, and who rolls the
+ * account's dice where a campaign leaves it to the player.
  */
 
 import { useState } from 'react';
 import { ApiError, api, type Me } from './api';
+import { PlayerRollsTable } from './rolls';
 
 /* A new account's name until its player chooses one. */
 export const unchosenName = (name: string) => /^Adventurer( \d+)?$/.test(name);
@@ -128,6 +130,14 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
           ))}
         </div>
         {numbersNote && <p className="error">{numbersNote}</p>}
+      </section>
+      <section className="card">
+        <h2>Who rolls your dice</h2>
+        <p className="muted small">
+          For your characters&rsquo; rolls, where a campaign leaves it to you. Engine: the server rolls at once. Player: you press Roll. Manual: you roll your
+          own dice and type in what they show (where the campaign allows it). The GM&rsquo;s campaign settings come first.
+        </p>
+        <PlayerRollsTable initial={me.rollPrefs} onSaved={reloadMe} />
       </section>
     </div>
   );

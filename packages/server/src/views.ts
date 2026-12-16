@@ -4,7 +4,16 @@
  */
 
 import { unpackScene } from './packScene';
-import { linkedCharacterIds, sceneCharacterIds, type CharacterState, type GridMap, type SceneState } from '@graywatch/engine';
+import {
+  DEFAULT_ROLL_PREFS,
+  rollPrefsOf,
+  type RollPrefs,
+  linkedCharacterIds,
+  sceneCharacterIds,
+  type CharacterState,
+  type GridMap,
+  type SceneState,
+} from '@graywatch/engine';
 import type pg from 'pg';
 import { loadMap, loadScene } from './store';
 
@@ -17,6 +26,8 @@ export interface Home {
   diceRolls: 'none' | 'mine' | 'all';
   /** Where this account sees damage and healing numbers: over the creature on the map, or (in a fight) over its tile in the turn order. */
   numbersAt: 'map' | 'initiative';
+  /** Who rolls this account's dice, where a campaign leaves it to the player. */
+  rollPrefs: RollPrefs;
   campaigns: {
     campaignId: number;
     name: string;
@@ -56,8 +67,8 @@ export interface Home {
 
 export async function home(db: Db, accountId: number): Promise<Home | null> {
   const a = (
-    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all'; numbers_at: 'map' | 'initiative' }>(
-      'SELECT display_name, dice_rolls, numbers_at FROM gw.account WHERE account_id = $1',
+    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all'; numbers_at: 'map' | 'initiative'; roll_prefs: unknown }>(
+      'SELECT display_name, dice_rolls, numbers_at, roll_prefs FROM gw.account WHERE account_id = $1',
       [accountId],
     )
   ).rows[0];
@@ -147,6 +158,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     displayName: a.display_name,
     diceRolls: a.dice_rolls,
     numbersAt: a.numbers_at,
+    rollPrefs: rollPrefsOf(a.roll_prefs ?? {}) ?? { ...DEFAULT_ROLL_PREFS },
     campaigns: campaigns.map((c) => ({
       campaignId: c.campaign_id,
       name: c.name,

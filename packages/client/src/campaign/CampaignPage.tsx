@@ -6,6 +6,7 @@
  * the lore shown to them. The page opens on the first tab.
  */
 
+import { CampaignRollsBox } from '../rolls';
 import { LoreManager } from '../lore/LoreManager';
 import { useLore } from '../lore/useLore';
 import { deleteCampaign } from './deleteCampaign';
@@ -737,6 +738,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
               </div>
             )}
             {gm && <JoiningBox view={view} reload={load} onError={setError} />}
+            {gm && <CampaignRollsBox campaignId={view.campaignId} settings={view.settings} reload={load} onError={setError} />}
           </section>
 
           <section className="card camp-chars">

@@ -123,6 +123,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.pathfinding':
       s.pathfinding = e.on;
       break;
+    case 'scene.rolls':
+      s.settings = { ...s.settings, rolls: { ...e.rolls }, manualRolls: e.manual };
+      break;
+    case 'rolls.set':
+      s.settings = { ...s.settings, players: { ...s.settings.players, [e.userId]: { ...e.rolls } } };
+      break;
     case 'scene.engine':
       s.engine = e.on;
       break;

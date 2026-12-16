@@ -57,7 +57,9 @@ import {
   type SceneIntent,
   type SpellDef,
   type World,
+  deepEqual,
 } from '@graywatch/engine';
+import { RollsMenu } from '../rolls';
 import { ConcentrationBar } from '../status';
 
 /** The scene's light, as the GM's top bar draws it: a sun, a half moon, a crescent. */
@@ -538,6 +540,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     },
     [me.accountId, campaignId, sceneId, addLog, reload],
   );
+
+  /*
+   * A player's roll choices, as their account has them, go to the scene once
+   * on opening it, where it has others (they joined after it was made).
+   * Later changes reach it from the server.
+   */
+  const rollsSent = useRef(false);
+  useEffect(() => {
+    if (!view || view.role !== 'player' || rollsSent.current) return;
+    rollsSent.current = true;
+    if (!deepEqual(view.scene.settings.players?.[String(me.accountId)] ?? null, me.rollPrefs)) void submit({ type: 'rolls.mine', rolls: me.rollPrefs }, true);
+  }, [view, me.accountId, me.rollPrefs, submit]);
 
   /*
    * Timeouts: once a reaction or a save prompt is past its deadline, the
@@ -1784,6 +1798,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </span>
         ) : (
           <>
+            {!engineOff && (
+              <span className="scene-controls" role="toolbar" aria-label="Your dice">
+                <RollsMenu settings={scene.settings} userId={String(me.accountId)} initial={me.rollPrefs} />
+              </span>
+            )}
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
             {scene.locked && <span className="chip">movement locked</span>}
             {engineOff ? (

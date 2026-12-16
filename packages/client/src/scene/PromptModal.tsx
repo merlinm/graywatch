@@ -3,7 +3,7 @@
  * reactions to answer. The only window over the map; drag it by its title.
  */
 
-import { attackContext, REACTION_TIMEOUT_SEC, RuleError, type Board, type SceneState } from '@graywatch/engine';
+import { attackContext, REACTION_TIMEOUT_SEC, rollBy, RuleError, type Board, type SceneState } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 
 /** The melee attacks a reactor could make against the mover right now. */
@@ -54,7 +54,8 @@ export function PromptModal({
   if (!prompts.length && !reactors.length) return null;
   const left = pending?.deadline != null ? Math.max(0, Math.ceil((pending.deadline - now) / 1000)) : null;
   const name = (id: string) => board.creatures[id]?.name ?? 'someone';
-  const typed = scene.settings.saveRolls === 'entered' && !gm;
+  /* The GM never types dice in; a player does where their save is theirs to roll by hand. */
+  const typed = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'saves') === 'manual';
 
   return (
     <div
@@ -91,7 +92,7 @@ export function PromptModal({
             <b>{name(p.creatureId)}</b> must make a <b>{p.ability.toUpperCase()} save</b>, DC {p.dc}: {p.label}
           </p>
           <div className="buttons">
-            {typed && <input aria-label="Your d20" size={4} value={entered} placeholder="d20" onChange={(e) => setEntered(e.target.value)} />}
+            {typed(p.creatureId) && <input aria-label="Your d20" size={4} value={entered} placeholder="d20" onChange={(e) => setEntered(e.target.value)} />}
             <button
               className="primary"
               onClick={() => {
@@ -100,10 +101,10 @@ export function PromptModal({
                   .filter(Boolean)
                   .map(Number);
                 setEntered('');
-                submit({ type: 'save.roll', promptId: p.id, ...(typed && natural.length ? { natural } : {}) });
+                submit({ type: 'save.roll', promptId: p.id, ...(typed(p.creatureId) && natural.length ? { natural } : {}) });
               }}
             >
-              Roll the save
+              {typed(p.creatureId) ? 'Enter the save' : 'Roll the save'}
             </button>
           </div>
         </div>

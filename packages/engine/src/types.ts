@@ -690,12 +690,85 @@ export interface SceneSettings {
   /** Standing order for monster reactions; 'ask' prompts the GM. */
   monsterReactions: StandingOrder;
   /**
-   * Who rolls player characters' saving throws. 'auto': the server, at once.
-   * 'player': the player presses roll (the server rolls the die then).
-   * 'entered': the player rolls real dice and enters the d20.
-   * Monsters' saves are always rolled at once.
+   * Who rolls player characters' saving throws, as scenes made before the
+   * roll settings kept it: 'auto' the server at once, 'player' the player
+   * presses roll, 'entered' the player types the d20. `rolls` takes over
+   * once set; see rollBy.
    */
-  saveRolls: 'auto' | 'player' | 'entered';
+  saveRolls?: 'auto' | 'player' | 'entered';
+  /** The campaign's say on who rolls each kind of roll (missing: as saveRolls says, else player's choice). */
+  rolls?: CampaignRolls;
+  /** Whether players may type in their own dice where they roll (one switch for every kind; missing: yes). */
+  manualRolls?: boolean;
+  /** Each player's own choice (by account id), where the campaign leaves it to them. */
+  players?: Record<string, RollPrefs>;
+}
+
+/**
+ * The kinds of roll a player may make themselves: saving throws, attack and
+ * damage rolls, initiative, ability checks with death saves, and the damage
+ * of spells that call for a save.
+ */
+export type RollKind = 'saves' | 'attacks' | 'initiative' | 'checks' | 'spellDamage';
+export const ROLL_KINDS: RollKind[] = ['saves', 'attacks', 'initiative', 'checks', 'spellDamage'];
+/** Who rolls: the server at once, the player pressing Roll (the server rolls then), or the player's own dice typed in. */
+export type RollBy = 'engine' | 'player' | 'manual';
+/** The campaign's say: the server always, the player always (pressing Roll), or as each player chooses. */
+export type CampaignRoll = 'engine' | 'player' | 'choice';
+export type RollPrefs = Record<RollKind, RollBy>;
+export type CampaignRolls = Record<RollKind, CampaignRoll>;
+export const DEFAULT_ROLL_PREFS: RollPrefs = { saves: 'player', attacks: 'engine', initiative: 'engine', checks: 'engine', spellDamage: 'engine' };
+export const DEFAULT_CAMPAIGN_ROLLS: CampaignRolls = { saves: 'choice', attacks: 'choice', initiative: 'choice', checks: 'choice', spellDamage: 'choice' };
+
+/** A roll prefs object as sent: every kind present and valid, or null. */
+export function rollPrefsOf(v: unknown): RollPrefs | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const out = {} as RollPrefs;
+  for (const k of ROLL_KINDS) {
+    const x = o[k] ?? DEFAULT_ROLL_PREFS[k];
+    if (x !== 'engine' && x !== 'player' && x !== 'manual') return null;
+    out[k] = x;
+  }
+  return out;
+}
+
+/** A campaign's roll rules as sent: every kind present and valid, or null. */
+export function campaignRollsOf(v: unknown): CampaignRolls | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const out = {} as CampaignRolls;
+  for (const k of ROLL_KINDS) {
+    const x = o[k] ?? DEFAULT_CAMPAIGN_ROLLS[k];
+    if (x !== 'engine' && x !== 'player' && x !== 'choice') return null;
+    out[k] = x;
+  }
+  return out;
+}
+
+/** The campaign's say on one kind, from a scene's settings (older scenes kept only saveRolls). */
+export function campaignRoll(settings: SceneSettings, kind: RollKind): CampaignRoll {
+  const r = settings.rolls?.[kind];
+  if (r) return r;
+  if (kind === 'saves' && settings.saveRolls === 'auto') return 'engine';
+  return 'choice';
+}
+
+/**
+ * Who rolls a kind of roll for a creature run by this account: the campaign
+ * decides, or leaves it to the player. Creatures the GM runs (no
+ * controller) always roll on the server.
+ */
+export function rollBy(settings: SceneSettings, controller: string | null, kind: RollKind): RollBy {
+  if (controller === null) return 'engine';
+  const say = campaignRoll(settings, kind);
+  if (say === 'engine') return 'engine';
+  /* A scene from before the roll settings, set to typed dice: the player types them unless they chose otherwise. */
+  const legacy = kind === 'saves' && settings.saveRolls === 'entered' && !settings.rolls ? 'manual' : undefined;
+  const mine = settings.players?.[controller]?.[kind] ?? legacy ?? DEFAULT_ROLL_PREFS[kind];
+  /* Where the campaign has players roll, a player who leaves it to the server presses Roll all the same. */
+  const by: RollBy = say === 'player' && mine === 'engine' ? 'player' : mine;
+  return by === 'manual' && settings.manualRolls === false ? 'player' : by;
 }
 
 /** Ground height. Lower ground is drawn smaller, as seen from above. */
@@ -1031,6 +1104,10 @@ export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string; /** Start with fog of war: by default as the server says (on). */ fog?: boolean }
   | { type: 'scene.lock'; locked: boolean }
   | { type: 'scene.pathfinding'; on: boolean }
+  /** The campaign's roll rules (GM only), as the campaign now has them. */
+  | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
+  /** A player's own roll choices, for the creatures they run (players only). */
+  | { type: 'rolls.mine'; rolls: RollPrefs }
   /**
    * The rules engine on or off (GM only; on by default). Off, the server
    * rolls nothing for anyone: see SceneState.engine.
@@ -1302,6 +1379,8 @@ export type SceneEvent =
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean }
   | { type: 'scene.pathfinding'; on: boolean }
+  | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
+  | { type: 'rolls.set'; userId: string; rolls: RollPrefs }
   | { type: 'scene.engine'; on: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
   /** An attack made by hand (the engine off): it spends the action, as advice only. */

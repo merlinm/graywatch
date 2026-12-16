@@ -19,6 +19,12 @@ import {
   decideCharacter,
   decideScene,
   DEFAULT_RULES,
+  DEFAULT_ROLL_PREFS,
+  campaignRollsOf,
+  rollPrefsOf,
+  type CampaignRolls,
+  type RollPrefs,
+  type SceneSettings,
   deriveSheet,
   emptyCharacter,
   emptyScene,
@@ -235,8 +241,47 @@ function rulesOf(s: Partial<CampaignRules>): CampaignRules {
     multiclassing: pick('multiclassing'),
     monsterHp: pick('monsterHp'),
     reactionTimeoutSec: 'reactionTimeoutSec' in s ? (s.reactionTimeoutSec ?? null) : DEFAULT_RULES.reactionTimeoutSec,
-    saveRolls: pick('saveRolls'),
+    rolls: campaignRollsOf(s.rolls ?? {}) ?? DEFAULT_RULES.rolls,
+    manualRolls: s.manualRolls !== false,
   };
+}
+
+/*
+ * Who rolls: an account's own choices, or a campaign's say (the GM's).
+ * Each scene keeps its copy, so each open scene where the change counts
+ * hears of it, as an intent of the account that made it.
+ */
+export async function setRollPrefs(pool: pg.Pool, accountId: number, prefs: RollPrefs): Promise<void> {
+  const scenes = (
+    await pool.query<{ campaign_id: number; scene_id: number }>('SELECT * FROM gw.account_set_roll_prefs($1, $2)', [accountId, JSON.stringify(prefs)])
+  ).rows;
+  await tellScenes(pool, accountId, scenes, { type: 'rolls.mine', rolls: prefs });
+}
+
+export async function setCampaignRolls(pool: pg.Pool, accountId: number, campaignId: number, rolls: CampaignRolls, manual: boolean): Promise<void> {
+  const scenes = (
+    await pool.query<{ campaign_id: number; scene_id: number }>('SELECT $1::BIGINT AS campaign_id, scene_id FROM gw.campaign_rolls_set($1, $2, $3)', [
+      campaignId,
+      JSON.stringify(rolls),
+      manual,
+    ])
+  ).rows;
+  await tellScenes(pool, accountId, scenes, { type: 'scene.rolls', rolls, manual });
+}
+
+async function tellScenes(pool: pg.Pool, accountId: number, scenes: { campaign_id: number; scene_id: number }[], intent: SceneIntent): Promise<void> {
+  if (!scenes.length) return;
+  const sessionId = await openSession(pool, accountId);
+  let intentNo = 0;
+  /* A scene that already has it refuses ("nothing changes"): nothing to do there. */
+  for (const r of scenes)
+    await submitSceneIntent(pool, { accountId, sessionId, intentNo: ++intentNo, campaignId: Number(r.campaign_id), sceneId: Number(r.scene_id), intent });
+}
+
+/** An account's own roll choices, every kind filled in. */
+export async function rollPrefsFor(db: Db, accountId: number): Promise<RollPrefs> {
+  const v = (await db.query<{ roll_prefs: unknown }>('SELECT roll_prefs FROM gw.account WHERE account_id = $1', [accountId])).rows[0]?.roll_prefs;
+  return rollPrefsOf(v ?? {}) ?? { ...DEFAULT_ROLL_PREFS };
 }
 
 /* ================================================================== */
@@ -600,12 +645,26 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   const map = typeof mapId === 'string' ? await loadMap(c, mapId) : null;
   const world: World = { scene: state, characters: Object.fromEntries(chars.map((r) => [String(r.character_id), r.state])), map };
 
-  let create:
-    { campaignId: string; settings: { reactionTimeoutSec: number | null; saveRolls: CampaignRules['saveRolls'] }; clock: number; fog: boolean } | undefined;
+  let create: { campaignId: string; settings: Partial<SceneSettings>; clock: number; fog: boolean } | undefined;
   if (input.intent?.type === 'scene.create') {
     const rules = (await campaignRules(c, input.campaignId)) ?? DEFAULT_RULES;
     const clock = (await c.query<{ clock: number }>('SELECT clock FROM gw.campaign WHERE campaign_id = $1', [input.campaignId])).rows[0]?.clock ?? 0;
-    create = { campaignId: String(input.campaignId), settings: { reactionTimeoutSec: rules.reactionTimeoutSec, saveRolls: rules.saveRolls }, clock, fog: true };
+    /* Each player's own roll choices come along; one who joins later sends theirs on opening the scene. */
+    const players = (
+      await c.query<{ account_id: number; roll_prefs: unknown }>(
+        `SELECT m.account_id, a.roll_prefs
+           FROM gw.campaign_member m
+           JOIN gw.account a ON a.account_id = m.account_id
+          WHERE m.campaign_id = $1 AND m.role = 'player'`,
+        [input.campaignId],
+      )
+    ).rows.map((r) => [String(r.account_id), rollPrefsOf(r.roll_prefs ?? {}) ?? { ...DEFAULT_ROLL_PREFS }] as const);
+    create = {
+      campaignId: String(input.campaignId),
+      settings: { reactionTimeoutSec: rules.reactionTimeoutSec, rolls: rules.rolls, manualRolls: rules.manualRolls, players: Object.fromEntries(players) },
+      clock,
+      fog: true,
+    };
   }
 
   const result = decideScene(world, input.intent, {

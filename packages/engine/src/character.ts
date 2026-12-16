@@ -33,6 +33,8 @@ import {
   type DamageType,
   type SaveThreat,
   type Spellcasting,
+  DEFAULT_CAMPAIGN_ROLLS,
+  type CampaignRolls,
 } from './types';
 
 /* ================================================================== */
@@ -782,8 +784,10 @@ export interface CampaignRules {
   monsterHp: 'descriptive' | 'exact';
   /** Reaction and save prompt timeout in seconds; null waits for an answer. */
   reactionTimeoutSec: number | null;
-  /** Who rolls player characters' saving throws: the server at once, the player pressing roll, or the player entering a real die. */
-  saveRolls: 'auto' | 'player' | 'entered';
+  /** Who rolls each kind of roll for players' characters: the server, the player, or as each player chooses. */
+  rolls: CampaignRolls;
+  /** Whether players may type in their own dice where they roll. */
+  manualRolls: boolean;
 }
 
 export const DEFAULT_RULES: CampaignRules = {
@@ -797,7 +801,8 @@ export const DEFAULT_RULES: CampaignRules = {
   multiclassing: true,
   monsterHp: 'descriptive',
   reactionTimeoutSec: 60,
-  saveRolls: 'player',
+  rolls: DEFAULT_CAMPAIGN_ROLLS,
+  manualRolls: true,
 };
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
