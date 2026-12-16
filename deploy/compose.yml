@@ -12,6 +12,9 @@ services:
     command: ['--address=0.0.0.0', '--port=5432', '${CLOUDSQL_INSTANCE:-}']
     restart: unless-stopped
     mem_limit: 128m
+    # As for graywatch below: when this proxy runs, its connections are the ones that cross to the database.
+    sysctls:
+      net.ipv4.tcp_slow_start_after_idle: 0
 
   graywatch:
     build:
@@ -33,3 +36,8 @@ services:
       - ./certs:/certs:ro
     mem_limit: 512m
     restart: unless-stopped
+    # Keep a connection's send window across the pauses between clicks: a
+    # character's intent sends some 20 KB to the database, which after a
+    # pause would otherwise take several round trips instead of one.
+    sysctls:
+      net.ipv4.tcp_slow_start_after_idle: 0

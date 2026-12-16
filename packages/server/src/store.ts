@@ -922,11 +922,18 @@ async function characterInTx(c: Db, input: CharacterInput, step = 0): Promise<Su
       ENGINE_VERSION,
       JSON.stringify(result.state),
       JSON.stringify(previewOf(result.state)),
-      JSON.stringify(result.events),
+      JSON.stringify(result.events.filter((e) => SAVE_EVENTS.has(e.type))),
     ])
   ).rows;
   return { ok: true, events: rows.map(storedOf), replayed: false, character: result.state };
 }
+
+/*
+ * The events gw.character_save acts on (a campaign's roster); the rest it
+ * passes over, so they need not go to it twice: they already went with the
+ * intent, and a character's events can be large (an edit carries its sheet).
+ */
+const SAVE_EVENTS = new Set(['character.attached', 'character.approved', 'character.detached']);
 
 /** A draft character's sheet as it would be, for the character list; null once it is made. */
 function previewOf(s: CharacterState) {
