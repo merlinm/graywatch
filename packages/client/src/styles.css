@@ -4222,30 +4222,95 @@ table.pointbuy td.bonus-choice button {
 }
 
 /* ---------- encounters (GM) ---------- */
-/* A roster row: the name and numbers, then a strip of icon buttons under them. */
+/* A roster row: the name, then its numbers with the icon buttons to their right; ▲▼ at the left in a fight. */
 .rows li.enc-row {
-  flex-wrap: wrap;
-  row-gap: 0;
-  padding-bottom: 3px;
+  align-items: stretch;
+  padding: 3px 4px;
+}
+.enc-row .init-move {
+  justify-content: center;
+}
+.enc-main {
+  flex: 1;
+  min-width: 0;
+}
+button.enc-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: none;
+  background: none;
+  padding: 1px 2px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+button.enc-open:hover {
+  text-decoration: underline;
+}
+.enc-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 2px;
+}
+.enc-nums {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: #6b6253;
 }
 .enc-tools {
-  flex-basis: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
-  padding-left: 18px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+/* Instant tooltips for the roster's icons and badges (the words are also their aria-labels). */
+.encounter [data-tip] {
+  position: relative;
+}
+.encounter [data-tip]:hover::after,
+.encounter [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
+  width: max-content;
+  max-width: 220px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: #22160e;
+  color: #f3e8cf;
+  font: 12px/1.3 var(--serif, serif);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+.encounter .init-move [data-tip]:hover::after,
+.encounter .enc-open[data-tip]:hover::after,
+.encounter .ac-badge[data-tip]:hover::after {
+  right: auto;
+  left: 0;
 }
 .enc-seg {
   display: inline-flex;
   border: 1px solid #c9b48a;
   border-radius: 5px;
-  overflow: hidden;
-  margin-right: 4px;
+  margin-right: 2px;
 }
 .enc-seg .enc-tool {
   border: none;
   border-radius: 0;
+}
+.enc-seg .enc-tool:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.enc-seg .enc-tool:last-child {
+  border-radius: 0 4px 4px 0;
 }
 .enc-seg .enc-tool + .enc-tool {
   border-left: 1px solid #c9b48a;
@@ -5962,6 +6027,10 @@ textarea:focus {
 }
 .rows li.active {
   background-color: rgba(201, 162, 74, 0.32);
+}
+.rows li.enc-row .enc-open,
+.rows li.enc-row .init-move button {
+  background: none;
 }
 .time-menu .menu button,
 .ctx-item {

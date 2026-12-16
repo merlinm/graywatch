@@ -321,9 +321,9 @@ const GM_GUIDE: HelpGuide = {
               with their characters and end their own turns.
             </li>
             <li>
-              <b>In the roster:</b> type a new initiative, or use the up and down arrows, to move someone in the order. The other icons under each name (hover
-              for their words): a monster's attitude (enemy, neutral, friendly) and the player who runs it; the eye hides it from the players or reveals it; ▶
-              gives it the turn. To take a creature out of the fight, or bring in one that joins late, untick or tick it in <b>Edit roster</b>.
+              <b>In the roster:</b> use ▲▼ at a row's left to move someone in the order. The icons beside its hit points (hover for their words): a monster's
+              side (enemy, neutral, friendly, or run by a player); the eye hides it from the players or reveals it; ▶ gives it the turn. To take a creature out
+              of the fight, or bring in one that joins late, untick or tick it in <b>Edit roster</b>.
             </li>
             <li>
               <b>End combat</b> when it is over; the scene goes back to exploring. <b>Finish encounter</b> files it under Finished in the pulldown (it can be

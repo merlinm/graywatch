@@ -51,8 +51,6 @@ const ICON: Record<string, ReactNode> = {
       <path d="M8 8l4 4-4 4M12 12H3" />
     </>
   ),
-  up: <path d="M6 15l6-6 6 6" />,
-  down: <path d="M6 9l6 6 6-6" />,
   roster: <path d="M4 6h10M4 12h10M4 18h6M17 13l3 3-5 5h-3v-3z" />,
 };
 
@@ -77,7 +75,7 @@ function Icon({ name }: { name: string }) {
 /** One of the roster's icon buttons: its words in a tooltip and for screen readers. */
 function Tool({ icon, label, on, cls, onClick }: { icon: string; label: string; on?: boolean; cls?: string; onClick(): void }) {
   return (
-    <button type="button" className={`enc-tool ${cls ?? ''} ${on ? 'on' : ''}`} aria-label={label} title={label} aria-pressed={on} onClick={onClick}>
+    <button type="button" className={`enc-tool ${cls ?? ''} ${on ? 'on' : ''}`} aria-label={label} data-tip={label} aria-pressed={on} onClick={onClick}>
       <Icon name={icon} />
     </button>
   );
@@ -149,93 +147,84 @@ export function Encounter({
     const roster = c.kind === 'monster' ? rosterOf(id) : undefined;
     return (
       <li key={id} className={`enc-row ${id === activeId ? 'active' : ''}`}>
-        <button className="row" onClick={() => onOpen(id)}>
-          <span className="row-name">
+        {combat && fighting && (
+          <span className="init-move">
+            <button
+              aria-label={`Move ${c.name} up`}
+              data-tip="Earlier in the order"
+              disabled={idx === 0}
+              onClick={() => submit({ type: 'combat.reorder', creatureId: id, index: idx - 1 })}
+            >
+              ▲
+            </button>
+            <button
+              aria-label={`Move ${c.name} down`}
+              data-tip="Later in the order"
+              disabled={idx === combat.order.length - 1}
+              onClick={() => submit({ type: 'combat.reorder', creatureId: id, index: idx + 1 })}
+            >
+              ▼
+            </button>
+          </span>
+        )}
+        <div className="enc-main">
+          <button className="enc-open" data-tip="Open its sheet" onClick={() => onOpen(id)}>
             <i className={`dot ${c.side}`} />
             {c.name}
             {c.hidden && <small className="muted"> hidden</small>}
             {c.kind === 'monster' && c.controller && <small className="played-tag"> {playedBy(c.controller)}'s</small>}
-          </span>
-          <span className="row-num">{!fighting && fightHere && (combat?.initiative[id] ?? '')}</span>
-          <span className="row-sub">
-            {c.hp}/{c.maxHp} HP{' '}
-            <span className="ac-badge" title={`Armor Class ${c.ac}`}>
-              AC {c.ac}
+          </button>
+          <div className="enc-line">
+            <span className="enc-nums">
+              {c.hp}/{c.maxHp} HP{' '}
+              <span className="ac-badge" data-tip={`Armor Class ${c.ac}`}>
+                AC {c.ac}
+              </span>
+              <StatusBadges entries={statusOf(c, scene.clock, c.inCombat)} size={15} />
+              {!shown && roster ? ` · ${roster.name}` : ''}
+              {!shown && combat?.order.includes(id) ? ' · fighting' : ''}
             </span>
-            <StatusBadges entries={statusOf(c, scene.clock, c.inCombat)} size={15} />
-            {!shown && roster ? ` · ${roster.name}` : ''}
-            {!shown && combat?.order.includes(id) ? ' · fighting' : ''}
-          </span>
-        </button>
-        {combat && fighting && (
-          <input
-            key={`${id}:${combat.initiative[id]}`}
-            className="init-num"
-            type="number"
-            aria-label={`${c.name}'s initiative`}
-            title="Initiative: change it to move the creature to its place"
-            defaultValue={combat.initiative[id]}
-            onBlur={(ev) => {
-              const n = Number(ev.currentTarget.value);
-              if (ev.currentTarget.value !== '' && Number.isInteger(n) && n !== combat.initiative[id])
-                void submit({ type: 'gm.set', targetId: id, set: { initiative: n } });
-            }}
-            onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
-          />
-        )}
-        <div className="enc-tools">
-          {c.kind === 'monster' && (
-            <span className="enc-seg" role="group" aria-label={`${c.name}'s attitude`}>
-              {ATTITUDES.map((a) => (
-                <Tool
-                  key={a.side}
-                  icon={a.side}
-                  cls={a.side}
-                  label={a.label}
-                  on={!c.controller && c.side === a.side}
-                  onClick={() => submit({ type: 'gm.set', targetId: id, set: { side: a.side, ...(c.controller ? { controller: null } : {}) } })}
-                />
-              ))}
+            <span className="enc-tools">
+              {c.kind === 'monster' && (
+                <span className="enc-seg" role="group" aria-label={`${c.name}'s side`}>
+                  {ATTITUDES.map((a) => (
+                    <Tool
+                      key={a.side}
+                      icon={a.side}
+                      cls={a.side}
+                      label={a.label}
+                      on={!c.controller && c.side === a.side}
+                      onClick={() => submit({ type: 'gm.set', targetId: id, set: { side: a.side, ...(c.controller ? { controller: null } : {}) } })}
+                    />
+                  ))}
+                  {players.length > 0 && (
+                    <Tool
+                      icon="player"
+                      cls="player"
+                      label={c.controller ? `Played by ${playedBy(c.controller)}: change who plays it` : 'Hand it to a player to run (a summons, a hireling)'}
+                      on={!!c.controller}
+                      onClick={() => setPickFor(id)}
+                    />
+                  )}
+                </span>
+              )}
+              <Tool
+                icon={c.hidden ? 'hidden' : 'eye'}
+                label={c.hidden ? 'Hidden from the players: reveal it' : 'Seen by the players: hide it'}
+                on={c.hidden}
+                onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
+              />
+              {combat && fightHere && fighting && id !== activeId && (
+                <Tool icon="turn" label="Give it the turn" onClick={() => submit({ type: 'gm.turn', creatureId: id })} />
+              )}
+              {combat && looseFight && !shown && fighting && combat.order.length > 1 && (
+                <Tool icon="out" label="Take it out of the fight (it stays on the map)" onClick={() => submit({ type: 'combat.leave', creatureId: id })} />
+              )}
+              {combat && looseFight && !shown && !fighting && (
+                <Tool icon="in" label="Bring it into the fight (rolls its initiative)" onClick={() => submit({ type: 'combat.join', creatureId: id })} />
+              )}
             </span>
-          )}
-          {c.kind === 'monster' && players.length > 0 && (
-            <Tool
-              icon="player"
-              cls="player"
-              label={c.controller ? `Played by ${playedBy(c.controller)}: change who plays it` : 'Hand it to a player to run (a summons, a hireling)'}
-              on={!!c.controller}
-              onClick={() => setPickFor(id)}
-            />
-          )}
-          <Tool
-            icon={c.hidden ? 'hidden' : 'eye'}
-            label={c.hidden ? 'Hidden from the players: reveal it' : 'Seen by the players: hide it'}
-            on={c.hidden}
-            onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
-          />
-          {combat && fighting && (
-            <>
-              <Tool
-                icon="up"
-                label="Earlier in the initiative order"
-                onClick={() => idx > 0 && submit({ type: 'combat.reorder', creatureId: id, index: idx - 1 })}
-              />
-              <Tool
-                icon="down"
-                label="Later in the initiative order"
-                onClick={() => idx < combat.order.length - 1 && submit({ type: 'combat.reorder', creatureId: id, index: idx + 1 })}
-              />
-            </>
-          )}
-          {combat && fightHere && fighting && id !== activeId && (
-            <Tool icon="turn" label="Give it the turn" onClick={() => submit({ type: 'gm.turn', creatureId: id })} />
-          )}
-          {combat && looseFight && !shown && fighting && combat.order.length > 1 && (
-            <Tool icon="out" label="Take it out of the fight (it stays on the map)" onClick={() => submit({ type: 'combat.leave', creatureId: id })} />
-          )}
-          {combat && looseFight && !shown && !fighting && (
-            <Tool icon="in" label="Bring it into the fight (rolls its initiative)" onClick={() => submit({ type: 'combat.join', creatureId: id })} />
-          )}
+          </div>
         </div>
       </li>
     );
