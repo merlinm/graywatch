@@ -175,6 +175,30 @@ export function MyClasses() {
 }
 
 /** One of the viewer's uploaded classes: the class as the builder shows it, its report, a new version, removal. */
+/** A homebrew class in the class library: its subclasses and level table, as a built-in class shows; managing it is on the Homebrew page. */
+export function MyClassView({ classKey }: { classKey: string }) {
+  const [k, setK] = useState<UploadedClass | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      void readMyClass(classKey).then(
+        (x) => setK(x),
+        (e: Error) => setError(e.message),
+      ),
+    [classKey],
+  );
+  return (
+    <div className="page wide lore-page class-page fitted">
+      <p className="lore-back">
+        <a href="#/classes">← All classes</a>
+      </p>
+      {error && <p className="error">{error}</p>}
+      {k && <ClassWithSubclasses key={k.version} cls={k.def} fitted />}
+    </div>
+  );
+}
+
+/** A homebrew class on the Homebrew page: the class, and its upload, download, removal and what the engine made of it. */
 export function MyClassPage({ classKey }: { classKey: string }) {
   const [k, setK] = useState<UploadedClass | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,51 +227,65 @@ export function MyClassPage({ classKey }: { classKey: string }) {
     URL.revokeObjectURL(a.href);
   };
   return (
-    <div className="page lore-page">
+    <div className="page wide lore-page class-page fitted">
       <p className="lore-back">
         <a href="#/homebrew">← Homebrew</a>
       </p>
       {error && <p className="error">{error}</p>}
       {k && (
-        <>
-          <ClassWithSubclasses key={k.version} cls={k.def} />
-          <p className="muted small">
-            Homebrew, yours alone: version {k.version}, uploaded {new Date(k.uploaded).toLocaleString()}. A character keeps the version it took until you move
-            it up from its page.
-          </p>
-          <div className="hb-class-actions">
-            <UploadButton
-              label="Upload a new version"
-              onDone={(r) => {
-                setLast(r);
-                if (r.ok) void load();
-              }}
-            />
-            <button type="button" onClick={download}>
-              Download the file
-            </button>
-            <button type="button" className="link hb-remove" onClick={() => void remove()}>
-              Remove
-            </button>
-          </div>
-          {last && !last.ok && (
-            <div className="card upload-result">
-              <p>
-                <b>That file could not be used.</b>
+        <ClassWithSubclasses
+          key={k.version}
+          cls={k.def}
+          fitted
+          side={
+            <>
+              <p className="muted small">
+                Homebrew, yours alone: version {k.version}, uploaded {new Date(k.uploaded).toLocaleString()}. A character keeps the version it took until you
+                move it up from its page.
               </p>
-              <ClassReportView report={last.report} />
-            </div>
-          )}
-          {last?.ok && last.key !== k.key && (
-            <p className="muted">
-              That file is another class, {last.name}: <a href={`#/classes/yours/${last.key}`}>open it</a>.
-            </p>
-          )}
-          <h2 className="lore-section">What the engine made of it</h2>
-          <div className="card lore-detail">
-            <ClassReportView report={k.report} />
-          </div>
-        </>
+              <div className="hb-class-actions">
+                <UploadButton
+                  label="Upload a new version"
+                  onDone={(r) => {
+                    setLast(r);
+                    if (r.ok) void load();
+                  }}
+                />
+                <button type="button" onClick={download}>
+                  Download the file
+                </button>
+                <button type="button" className="link hb-remove" onClick={() => void remove()}>
+                  Remove
+                </button>
+              </div>
+            </>
+          }
+          before={
+            <>
+              {last && !last.ok && (
+                <div className="card upload-result">
+                  <p>
+                    <b>That file could not be used.</b>
+                  </p>
+                  <ClassReportView report={last.report} />
+                </div>
+              )}
+              {last?.ok && last.key !== k.key && (
+                <p className="muted">
+                  That file is another class, {last.name}: <a href={`#/homebrew/classes/${last.key}`}>open it</a>.
+                </p>
+              )}
+            </>
+          }
+          after={
+            <>
+              <h2 className="lore-section">What the engine made of it</h2>
+              <div className="card lore-detail">
+                <ClassReportView report={k.report} />
+              </div>
+            </>
+          }
+        />
       )}
     </div>
   );

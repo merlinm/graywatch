@@ -189,7 +189,7 @@ function Result({ r, file, fileName, onClose }: { r: UploadResult; file: unknown
           </div>
           {r.version > 1 && <div className="muted small">Characters on an earlier version keep it until they move up from their page.</div>}
         </div>
-        <a className="button" href={`#/classes/yours/${r.key}`}>
+        <a className="button" href={`#/homebrew/classes/${r.key}`}>
           Open the class
         </a>
         <a className="button primary" href="#/">
@@ -317,7 +317,7 @@ export function HomebrewPage() {
       {list && list.length > 0 && (
         <div className="lore-grid">
           {list.map((c) => (
-            <a key={c.key} className="lore-card" href={`#/classes/yours/${c.key}`} style={{ '--glow': emblemGlow(c.id) } as CSSProperties}>
+            <a key={c.key} className="lore-card" href={`#/homebrew/classes/${c.key}`} style={{ '--glow': emblemGlow(c.id) } as CSSProperties}>
               <span className="lore-emblem">
                 <Emblem classId={c.id} size={76} />
               </span>

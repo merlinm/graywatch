@@ -8,9 +8,9 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { classIntro, FACTIONS, raceIntro, type FactionId, SRD_CONTENT, type Ability, type ClassDef, type FeatDef, type RaceDef } from '@graywatch/engine';
 import { ClassWithSubclasses, OriginalBadge, subclassPick } from './character/ClassGuide';
-import { MyClasses } from './character/MyClasses';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './character/Emblem';
 import { Traits } from './character/EditorParts';
+import { MyClasses } from './character/MyClasses';
 
 const ABILITY_SHORT: Record<Ability, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 const ORDINAL = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;

@@ -36,11 +36,13 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/account') return [{ label: 'Your account' }];
   if (hash === '#/monsters') return [{ label: 'Monsters' }];
   if (hash === '#/homebrew') return [{ label: 'Homebrew' }];
+  const hb = /^#\/homebrew\/classes\/([a-z0-9-]+)$/.exec(hash);
+  if (hb) return [{ label: 'Homebrew', href: '#/homebrew' }, { label: homeName(hb[1]!) }];
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?(?:\/([a-z0-9-]+))?$/.exec(hash);
   if (lore) {
     const top = lore[1] === 'classes' ? 'Classes' : 'Races';
     if (!lore[2]) return [{ label: top }];
-    if (lore[2] === 'yours' && lore[3]) return [{ label: 'Homebrew', href: '#/homebrew' }, { label: homeName(lore[3]) }];
+    if (lore[2] === 'yours' && lore[3]) return [{ label: 'Classes', href: '#/classes' }, { label: homeName(lore[3]) }];
     const list = lore[1] === 'classes' ? SRD_CONTENT.classes : SRD_CONTENT.races;
     const name = list.find((x) => x.id.split(':').pop() === lore[2])?.name ?? lore[2];
     return [{ label: top, href: `#/${lore[1]}` }, { label: name }];

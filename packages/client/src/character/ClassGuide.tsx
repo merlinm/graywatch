@@ -4,7 +4,7 @@
  * same content the sheet is built from, so the table never drifts from play.
  */
 
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Emblem, emblemGlow } from './Emblem';
 import { Scroller } from '../Scroller';
 import { classIntro, progression, spellEntry, type Ability, type ClassDef, type ProgressionRow } from '@graywatch/engine';
@@ -221,40 +221,63 @@ const glowStyle = (glow: string) => ({ '--glow': glow }) as CSSProperties;
  * page): its subclasses down the left, as short cards to pick from, and the
  * class itself on the right, with the picked subclass's features woven into
  * the level table. `fitted`: the two fill the window and scroll on their own.
+ * `side` goes atop the left column; `before` and `after` around the class
+ * on the right, scrolling with it (a homebrew class's controls and report).
  */
-export function ClassWithSubclasses({ cls, fitted }: { cls: ClassDef; fitted?: boolean }) {
+export function ClassWithSubclasses({
+  cls,
+  fitted,
+  side,
+  before,
+  after,
+}: {
+  cls: ClassDef;
+  fitted?: boolean;
+  side?: ReactNode;
+  before?: ReactNode;
+  after?: ReactNode;
+}) {
   const pick = subclassPick(cls);
   const [picked, setPicked] = useState(pick?.options[0]?.id);
   const shown = pick?.options.find((o) => o.id === picked);
   return (
     <div className={`class-split ${fitted ? 'fitted' : ''}`}>
-      {pick && pick.options.length > 0 && (
+      {(side || (pick && pick.options.length > 0)) && (
         <aside className="class-subs">
-          <h2 className="lore-section">
-            {pick.label}s <small>chosen at {ORDINAL[pick.level]} level</small>
-          </h2>
-          <p className="class-subs-hint">Pick one to see what it adds in the table.</p>
-          <Scroller className="class-subs-list" label={`${pick.label.toLowerCase()}s`}>
-            {pick.options.map((o) => (
-              <article key={o.id} className={`lore-card sub ${o.id === picked ? 'on' : ''}`} style={glowStyle(emblemGlow(cls.id, o.id))}>
-                <button className="lore-card-head" aria-pressed={o.id === picked} onClick={() => setPicked(o.id)}>
-                  <span className="lore-emblem">
-                    <Emblem classId={cls.id} subclassId={o.id} size={60} />
-                  </span>
-                  <span className="lore-head-text">
-                    <span className="lore-name">
-                      {o.label} <OriginalBadge source={o.source} />
-                    </span>
-                    {o.summary && <span className="lore-tagline">{o.summary}</span>}
-                  </span>
-                </button>
-              </article>
-            ))}
-          </Scroller>
+          {side && <div className="class-side">{side}</div>}
+          {pick && pick.options.length > 0 && (
+            <>
+              <h2 className="lore-section">
+                {pick.label}s <small>chosen at {ORDINAL[pick.level]} level</small>
+              </h2>
+              <p className="class-subs-hint">Pick one to see what it adds in the table.</p>
+              <Scroller className="class-subs-list" label={`${pick.label.toLowerCase()}s`}>
+                {pick.options.map((o) => (
+                  <article key={o.id} className={`lore-card sub ${o.id === picked ? 'on' : ''}`} style={glowStyle(emblemGlow(cls.id, o.id))}>
+                    <button className="lore-card-head" aria-pressed={o.id === picked} onClick={() => setPicked(o.id)}>
+                      <span className="lore-emblem">
+                        <Emblem classId={cls.id} subclassId={o.id} size={60} />
+                      </span>
+                      <span className="lore-head-text">
+                        <span className="lore-name">
+                          {o.label} <OriginalBadge source={o.source} />
+                        </span>
+                        {o.summary && <span className="lore-tagline">{o.summary}</span>}
+                      </span>
+                    </button>
+                  </article>
+                ))}
+              </Scroller>
+            </>
+          )}
         </aside>
       )}
-      <div className="card lore-detail class-main" style={glowStyle(emblemGlow(cls.id))}>
-        <ClassCallout cls={cls} sub={shown ? { id: shown.id, label: shown.label } : undefined} />
+      <div className="class-main">
+        {before}
+        <div className="card lore-detail" style={glowStyle(emblemGlow(cls.id))}>
+          <ClassCallout cls={cls} sub={shown ? { id: shown.id, label: shown.label } : undefined} />
+        </div>
+        {after}
       </div>
     </div>
   );
