@@ -11,6 +11,7 @@ import {
   playable,
   spellEntry,
   actionUseKey,
+  actionUses,
   type Ability,
   type Attack,
   toolUse,
@@ -194,7 +195,7 @@ export function Sheet({
   /* A monster's own actions (a breath weapon) are listed apart from its spells. */
   const spells = known.filter((s) => !s.monsterAction);
   const actions = known.filter((s) => s.monsterAction);
-  const actionLeft = (s: SpellEntry) => (s.perDay ?? 1) - (c.usesSpent?.[actionUseKey(s.id)] ?? 0);
+  const actionLeft = (s: SpellEntry) => (actionUses(s) || 1) - (c.usesSpent?.[actionUseKey(s.id)] ?? 0);
   const slotLevels = (c.spellcasting?.slots ?? []).map((n, l) => (l > 0 && n > 0 ? l : 0)).filter((l) => l > 0);
   const levels = [...new Set([...spells.map((s) => s.level), ...slotLevels])].sort((a, b) => a - b);
   /* Post a spell's description to the log: for whoever controls the creature, or the GM. */
@@ -714,7 +715,15 @@ export function Sheet({
               .map((s) => {
                 const active = action?.kind === 'cast' && action.spellId === s.id;
                 const left = actionLeft(s);
-                const state = s.recharge ? (left > 0 ? 'ready' : `recharge ${s.recharge}–6`) : `${left}/${s.perDay ?? 1} a day`;
+                /* A character's own (a dragonborn's breath) shows its DC: 8 + Constitution modifier + proficiency bonus. */
+                const dc = s.dc ? null : c.spellcasting?.bySpell?.[s.id]?.saveDc;
+                const state = s.recharge
+                  ? left > 0
+                    ? 'ready'
+                    : `recharge ${s.recharge}–6`
+                  : s.perRest
+                    ? `ready${dc ? ` · DC ${dc}` : ''}`
+                    : `${left}/${s.perDay ?? 1} a day`;
                 return (
                   <li key={s.id}>
                     <button

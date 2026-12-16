@@ -44,6 +44,7 @@ import {
   spellArea,
   spellEntry,
   actionUseKey,
+  actionUses,
   targetCount,
   type DamageSpec,
   type EffectSpec,
@@ -1730,8 +1731,10 @@ function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, ca
     sp,
     specs.map((d) => d.type),
   );
+  /* A dragonborn's breath grows with the character's level. */
+  const grows = sp.growsAt ? sp.growsAt.levels.filter((l) => caster.spellcasting!.casterLevel >= l).length : 0;
   const rolled = specs.map((d, i) => {
-    const dice = scaleDice(d.dice, tier, d.perSlot, slot - sp.level);
+    const dice = scaleDice(scaleDice(d.dice, tier, d.perSlot, slot - sp.level), 1, sp.growsAt?.dice, grows);
     const r = rollDice(dice, c.rng);
     const bonus = (d.bonus ?? 0) + (i === 0 ? extra.bonus : 0);
     return { type: d.type, dice, rolls: keptRolls(r), bonus, raw: Math.max(0, r.total + bonus) };
@@ -1790,12 +1793,16 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot cast right now`);
   const sc = who.spellcasting;
   if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
-  if (sp.recharge || sp.perDay) {
+  if (actionUses(sp)) {
     const used = who.usesSpent?.[actionUseKey(sp.id)] ?? 0;
-    if (used >= (sp.perDay ?? 1))
+    if (used >= actionUses(sp))
       fail(
         'no_slot',
-        sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} ${sp.perDay === 1 ? 'once' : `${sp.perDay} times`} today`,
+        sp.recharge
+          ? `${sp.name} has not recharged yet`
+          : sp.perRest
+            ? `${who.name} has used ${sp.name}: it comes back after a short or long rest`
+            : `${who.name} has used ${sp.name} ${sp.perDay === 1 ? 'once' : `${sp.perDay} times`} today`,
       );
   }
   if (inFight && sp.castingTime === 'longer') fail('wrong_mode', `${sp.name} takes ${sp.castingText ?? 'too long'} to cast: not in the middle of combat`);
@@ -1933,7 +1940,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(pool ? { pool } : {}),
   });
   if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
-  if (sp.recharge || sp.perDay) {
+  if (actionUses(sp)) {
     const key = actionUseKey(sp.id);
     live(c, caster.id, { type: 'uses.spent', targetId: caster.id, featureId: key, used: (caster.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
   }
@@ -2253,8 +2260,8 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   const sc = who.spellcasting;
   if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
   const key = actionUseKey(sp.id);
-  if ((sp.recharge || sp.perDay) && (who.usesSpent?.[key] ?? 0) >= (sp.perDay ?? 1))
-    fail('no_slot', sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} as often as it can today`);
+  if (actionUses(sp) && (who.usesSpent?.[key] ?? 0) >= actionUses(sp))
+    fail('no_slot', sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} as often as it can before resting`);
   let slot = 0;
   if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
@@ -2278,8 +2285,7 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   const cost = fighting && sp.castingTime !== 'longer' ? sp.castingTime : 'none';
   scene(c, { type: 'spell.cast', casterId: who.id, spellId: sp.id, slot, cost, targets: area ? [] : ids, point, toward, area });
   if (slot > 0) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
-  if (sp.recharge || sp.perDay)
-    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: (who.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
+  if (actionUses(sp)) live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: (who.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
   if (!sp.concentration) return;
   if (who.concentratingOn) endConcentration(c, who.id, `${who.name} cast ${sp.name}`);
   const zone = sp.steps.find((st): st is Extract<SpellStep, { op: 'zone' }> => st.op === 'zone');

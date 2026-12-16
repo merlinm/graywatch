@@ -2,6 +2,7 @@ import originalSpellsJson from './content/original/spells.json';
 import spellsJson from './content/srd51/spells.json';
 import monsterActionsJson from './content/srd51/monster-actions.json';
 import originalMonsterActionsJson from './content/original/monster-actions.json';
+import racesJson from './content/srd51/races.json';
 import { coveredCells, lineOfEffect, stopsSpells, withinFt } from './grid';
 import { RuleError, type Ability, type Board, type Cell, type Condition, type Creature, type DamageType, type EffectMods, type GridMap } from './types';
 
@@ -243,6 +244,10 @@ export interface SpellEntry {
   toHit?: number;
   recharge?: number;
   perDay?: number;
+  /** Used this many times, then back after a short or long rest (a dragonborn's breath). */
+  perRest?: number;
+  /** Its damage grows by `dice` at each of these character levels (a dragonborn's breath: 2d6, then 3d6 at 6th…). */
+  growsAt?: { levels: number[]; dice: string };
 }
 
 /** A spell the engine plays on the map. */
@@ -261,10 +266,51 @@ export const playable = (s: SpellEntry): s is SpellDef => !!s.target && !!s.step
 
 export const SPELLS: readonly SpellDef[] = SPELL_LIST.filter(playable);
 
-/** Monsters' own actions played like spells (breath weapons): on no class list, never in the spell library. */
-export const MONSTER_ACTIONS: readonly SpellDef[] = ([...monsterActionsJson, ...originalMonsterActionsJson] as SpellEntry[])
-  .filter(playable)
-  .map((a) => ({ ...a, monsterAction: true }));
+/** The action a dragonborn of this draconic ancestry breathes. */
+export const breathId = (ancestry: string) => `srd51:action:dragonborn-breath-${ancestry}`;
+
+/** A dragonborn's breath, one per ancestry, from the shape, damage type and save the race's ancestry choice gives. */
+function breaths(): SpellDef[] {
+  type Breath = { type: DamageType; shape: 'line' | 'cone'; size: number[]; save: Ability };
+  type Option = { id: string; grants?: { features?: { id: string; data?: Breath }[] } };
+  const race = (racesJson as { id: string; choices?: { id: string; options?: Option[] }[] }[]).find((r) => r.id === 'srd51:race:dragonborn');
+  const options = race?.choices?.find((c) => c.id === 'ancestry')?.options ?? [];
+  return options.flatMap((o) => {
+    const b = o.grants?.features?.find((f) => f.id === 'breath-weapon')?.data;
+    if (!b) return [];
+    const target: TargetSpec = b.shape === 'line' ? { kind: 'line', lengthFt: b.size[1]!, widthFt: b.size[0]! } : { kind: 'cone', lengthFt: b.size[0]! };
+    const where = b.shape === 'line' ? `a ${b.size[0]} by ${b.size[1]} ft line` : `a ${b.size[0]} ft cone`;
+    const save = b.save === 'dex' ? 'Dexterity' : 'Constitution';
+    return [
+      {
+        id: breathId(o.id),
+        name: 'Breath Weapon',
+        level: 0,
+        school: 'evocation',
+        castingTime: 'action' as const,
+        rangeFt: 'self' as const,
+        concentration: false,
+        durationRounds: null,
+        classes: [],
+        target,
+        steps: [{ op: 'save' as const, ability: b.save, half: true, damage: [{ dice: '2d6', type: b.type }] }],
+        perRest: 1,
+        growsAt: { levels: [6, 11, 16], dice: '1d6' },
+        monsterAction: true,
+        summary: `${b.type[0]!.toUpperCase()}${b.type.slice(1)} in ${where}: ${save} save (DC 8 + Constitution modifier + proficiency bonus), 2d6 ${b.type}, half on a success; 3d6 at 6th level, 4d6 at 11th, 5d6 at 16th. Once, then back after a short or long rest.`,
+      },
+    ];
+  });
+}
+
+/** Monsters' own actions played like spells (breath weapons), and a dragonborn's breath: on no class list, never in the spell library. */
+export const MONSTER_ACTIONS: readonly SpellDef[] = [
+  ...([...monsterActionsJson, ...originalMonsterActionsJson] as SpellEntry[]).filter(playable).map((a) => ({ ...a, monsterAction: true })),
+  ...breaths(),
+];
+
+/** How many times an action with limited uses can be used before it comes back (recharge, per day, per rest): 0 when unlimited. */
+export const actionUses = (s: SpellEntry) => (s.recharge || s.perDay || s.perRest ? (s.perDay ?? s.perRest ?? 1) : 0);
 
 const sid = (id: string) => (id.includes(':') ? id : `srd51:spell:${id}`);
 /** A spell the engine plays, or undefined. */

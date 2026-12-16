@@ -149,8 +149,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Acid, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "acid", "shape": "line", "size": [5, 30], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-black", "type": "acid", "shape": "line", "size": [5, 30], "save": "dex" }
                 }
               ]
             }
@@ -165,8 +165,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Lightning, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "lightning", "shape": "line", "size": [5, 30], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-blue", "type": "lightning", "shape": "line", "size": [5, 30], "save": "dex" }
                 }
               ]
             }
@@ -181,8 +181,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Fire, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "fire", "shape": "line", "size": [5, 30], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-brass", "type": "fire", "shape": "line", "size": [5, 30], "save": "dex" }
                 }
               ]
             }
@@ -197,8 +197,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Lightning, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "lightning", "shape": "line", "size": [5, 30], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-bronze", "type": "lightning", "shape": "line", "size": [5, 30], "save": "dex" }
                 }
               ]
             }
@@ -213,8 +213,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Acid, 5 by 30 ft line, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "acid", "shape": "line", "size": [5, 30], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-copper", "type": "acid", "shape": "line", "size": [5, 30], "save": "dex" }
                 }
               ]
             }
@@ -229,8 +229,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Fire, 15 ft cone, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "fire", "shape": "cone", "size": [15], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-gold", "type": "fire", "shape": "cone", "size": [15], "save": "dex" }
                 }
               ]
             }
@@ -245,8 +245,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Poison, 15 ft cone, Con save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "poison", "shape": "cone", "size": [15], "save": "con" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-green", "type": "poison", "shape": "cone", "size": [15], "save": "con" }
                 }
               ]
             }
@@ -261,8 +261,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Fire, 15 ft cone, Dex save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "fire", "shape": "cone", "size": [15], "save": "dex" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-red", "type": "fire", "shape": "cone", "size": [15], "save": "dex" }
                 }
               ]
             }
@@ -277,8 +277,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Cold, 15 ft cone, Con save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "cold", "shape": "cone", "size": [15], "save": "con" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-silver", "type": "cold", "shape": "cone", "size": [15], "save": "con" }
                 }
               ]
             }
@@ -293,8 +293,8 @@
                   "id": "breath-weapon",
                   "name": "Breath Weapon",
                   "summary": "Cold, 15 ft cone, Con save, 2d6; once per short or long rest.",
-                  "automated": false,
-                  "data": { "type": "cold", "shape": "cone", "size": [15], "save": "con" }
+                  "automated": true,
+                  "data": { "action": "srd51:action:dragonborn-breath-white", "type": "cold", "shape": "cone", "size": [15], "save": "con" }
                 }
               ]
             }

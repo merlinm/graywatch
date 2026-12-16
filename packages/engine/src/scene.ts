@@ -13,8 +13,10 @@ import {
   type SceneLogEvent,
   type SceneState,
   type SpellZone,
+  type Spellcasting,
   type Token,
 } from './types';
+import { abilityMod } from './rules';
 import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
 
@@ -513,6 +515,23 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
 /* Views: what the rules see.                                          */
 /* ================================================================== */
 
+/**
+ * The actions a character's features give, played like spells (a
+ * dragonborn's breath): held with its spells, each at DC 8 + Constitution
+ * modifier + proficiency bonus. A character with no spells gets them alone.
+ */
+function withActions(sheet: CharacterSheet): Spellcasting | null {
+  const sc = sheet.spellcasting ? structuredClone(sheet.spellcasting) : null;
+  const actions = [...new Set(sheet.features.flatMap((f) => (f.data?.action ? [f.data.action] : [])))];
+  if (!actions.length) return sc;
+  const con = abilityMod(sheet.abilities.con);
+  const own = { ability: 'con' as const, saveDc: 8 + sheet.profBonus + con, attackBonus: sheet.profBonus + con };
+  const out: Spellcasting = sc ?? { ...own, casterLevel: sheet.level, spells: [], slots: Array(10).fill(0) };
+  out.spells = [...new Set([...out.spells, ...actions])];
+  out.bySpell = { ...out.bySpell, ...Object.fromEntries(actions.map((id) => [id, own])) };
+  return out;
+}
+
 /** A character's combat stats, straight from its sheet. */
 export function characterStats(sheet: CharacterSheet): CreatureStats {
   return {
@@ -534,7 +553,7 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     immune: sheet.immune ?? [],
     vulnerable: [],
     conditionImmune: sheet.conditionImmune ?? [],
-    spellcasting: sheet.spellcasting ? structuredClone(sheet.spellcasting) : null,
+    spellcasting: withActions(sheet),
     ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
     ...(sheet.darkvisionFt ? { darkvisionFt: sheet.darkvisionFt } : {}),
     ...(sheet.features.some((f) => f.id === 'ki' && f.uses) ? { kiMax: sheet.features.find((f) => f.id === 'ki')!.uses!.max } : {}),

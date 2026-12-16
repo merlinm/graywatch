@@ -142,6 +142,8 @@ export interface FeatureData {
   packTactics?: boolean;
   /** More weapons (by id) that count as monk weapons for this character (Kengo Weapons). */
   monkWeapons?: string[];
+  /** An action played like a spell that the feature gives (a dragonborn's breath: an id in MONSTER_ACTIONS), by Constitution. */
+  action?: string;
   /** Kengo Disciple's techniques (CreatureTraits.kengo); features at later levels add to them. */
   kengo?: KengoTraits;
   immune?: DamageType[];
