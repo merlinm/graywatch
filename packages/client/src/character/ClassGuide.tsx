@@ -4,8 +4,8 @@
  * same content the sheet is built from, so the table never drifts from play.
  */
 
-import { useState } from 'react';
-import { Emblem } from './Emblem';
+import { useState, type CSSProperties } from 'react';
+import { Emblem, emblemGlow } from './Emblem';
 import { classIntro, progression, spellEntry, type Ability, type ClassDef, type ProgressionRow } from '@graywatch/engine';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -35,9 +35,14 @@ const ORDINAL = [
 const proficiency = (level: number) => 2 + Math.floor((level - 1) / 4);
 const tidy = (s: string) => s.split(':').pop()!.replace(/-/g, ' ');
 
-export function ClassCallout({ cls, preview }: { cls: ClassDef; preview?: boolean }) {
+/**
+ * `sub`: a subclass whose features are woven into the level table, marked
+ * out so what it adds is easy to pick out (the class library).
+ */
+export function ClassCallout({ cls, preview, sub }: { cls: ClassDef; preview?: boolean; sub?: { id: string; label: string } | undefined }) {
   const intro = classIntro(cls.id);
   const rows = progression(cls);
+  const subRows = sub ? progression(cls, sub.id) : undefined;
   const casting = cls.spellcasting;
   return (
     <div className={`class-callout ${preview ? 'preview' : ''}`} aria-live="polite">
@@ -80,13 +85,15 @@ export function ClassCallout({ cls, preview }: { cls: ClassDef; preview?: boolea
           </>
         )}
       </dl>
-      <Progression rows={rows} casting={!!casting} />
+      <Progression rows={rows} casting={!!casting} sub={sub && subRows ? { label: sub.label, rows: subRows } : undefined} />
     </div>
   );
 }
 
+/** A subclass for a player choosing one: the class's level table, with what this subclass adds marked at its levels. */
 export function SubclassCallout({ cls, subclassId, label, summary }: { cls: ClassDef; subclassId: string; label: string; summary?: string }) {
-  const rows = progression(cls, subclassId);
+  const rows = progression(cls);
+  const subRows = progression(cls, subclassId);
   return (
     <div className="class-callout" aria-live="polite">
       <div className="callout-head with-emblem">
@@ -96,12 +103,21 @@ export function SubclassCallout({ cls, subclassId, label, summary }: { cls: Clas
           {summary && <span className="muted"> {summary}</span>}
         </div>
       </div>
-      <Progression rows={rows} casting={false} />
+      <Progression rows={rows} casting={!!cls.spellcasting} sub={{ label, rows: subRows }} />
     </div>
   );
 }
 
-function Progression({ rows, casting }: { rows: ProgressionRow[]; casting: boolean }) {
+function Progression({
+  rows,
+  casting,
+  sub,
+}: {
+  rows: ProgressionRow[];
+  casting: boolean;
+  /** A subclass's own rows, shown in the class's at their levels. */
+  sub?: { label: string; rows: ProgressionRow[] } | undefined;
+}) {
   const [full, setFull] = useState(false);
   return (
     <>
@@ -118,36 +134,53 @@ function Progression({ rows, casting }: { rows: ProgressionRow[]; casting: boole
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.level}>
-              <td>{ORDINAL[r.level] ?? r.level}</td>
-              <td>+{proficiency(r.level)}</td>
-              <td>
-                {full ? (
-                  <ul className="plain">
-                    {r.features.map((f, i) => (
-                      <li key={i}>
-                        <b>{f.name}.</b> {f.summary}
-                      </li>
-                    ))}
-                    {extras(r).map((x) => (
-                      <li key={x} className="muted">
-                        {x}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  [...r.features.map((f) => f.name), ...extras(r)].map((x, i, all) => (
-                    <span key={i} title={r.features[i]?.summary}>
-                      {x}
-                      {i < all.length - 1 ? ', ' : ''}
-                    </span>
-                  ))
-                )}
-              </td>
-              {casting && <td>{r.slotLevel ? ORDINAL[r.slotLevel] : '—'}</td>}
-            </tr>
-          ))}
+          {rows.map((r) => {
+            const s = sub?.rows.find((x) => x.level === r.level);
+            /* The subclass's part of this level: its features, then its choices and spells. */
+            const own = s ? [...s.features, ...extras({ ...s, subclass: undefined }).map((x) => ({ name: x, summary: '' }))] : [];
+            return (
+              <tr key={r.level} className={own.length ? 'sub-row' : undefined}>
+                <td>{ORDINAL[r.level] ?? r.level}</td>
+                <td>+{proficiency(r.level)}</td>
+                <td>
+                  {full ? (
+                    <ul className="plain">
+                      {r.features.map((f, i) => (
+                        <li key={i}>
+                          <b>{f.name}.</b> {f.summary}
+                        </li>
+                      ))}
+                      {extras(r).map((x) => (
+                        <li key={x} className="muted">
+                          {x}
+                        </li>
+                      ))}
+                      {own.map((f, i) => (
+                        <li key={`s${i}`} className="prog-sub-full">
+                          <span className="prog-sub">{f.name}</span> {f.summary}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <>
+                      {[...r.features.map((f) => f.name), ...extras(r)].map((x, i, all) => (
+                        <span key={i} title={r.features[i]?.summary}>
+                          {x}
+                          {i < all.length - 1 ? ', ' : ''}
+                        </span>
+                      ))}
+                      {own.map((f, i) => (
+                        <span key={`s${i}`} className="prog-sub" title={f.summary ? `${sub!.label}: ${f.summary}` : sub!.label}>
+                          {f.name}
+                        </span>
+                      ))}
+                    </>
+                  )}
+                </td>
+                {casting && <td>{r.slotLevel ? ORDINAL[r.slotLevel] : '—'}</td>}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </>
@@ -161,4 +194,65 @@ function extras(r: ProgressionRow): string[] {
     ...r.choices.map((c) => `choose: ${c.charAt(0).toLowerCase()}${c.slice(1)}`),
     ...(r.spells.length ? [`spells: ${r.spells.map((id) => spellEntry(id)?.name ?? id).join(', ')}`] : []),
   ];
+}
+
+/** The level a class picks its subclass, the choice's label, and its options. */
+export function subclassPick(cls: ClassDef) {
+  for (const [n, l] of Object.entries(cls.levels)) {
+    const pick = l.choices.find((c) => c.subclass);
+    if (pick) return { level: Number(n), label: pick.label, options: pick.options ?? [] };
+  }
+  return null;
+}
+
+export function OriginalBadge({ source }: { source?: string | undefined }) {
+  return source === 'original' ? (
+    <span className="lore-badge" title="Made for Graywatch, not from the SRD">
+      Graywatch
+    </span>
+  ) : null;
+}
+
+const glowStyle = (glow: string) => ({ '--glow': glow }) as CSSProperties;
+
+/**
+ * A class in full, for reading (the class library, a homebrew class's
+ * page): its subclasses first, as short cards to pick from, then the class
+ * itself, with the picked subclass's features woven into the level table.
+ */
+export function ClassWithSubclasses({ cls }: { cls: ClassDef }) {
+  const pick = subclassPick(cls);
+  const [picked, setPicked] = useState(pick?.options[0]?.id);
+  const shown = pick?.options.find((o) => o.id === picked);
+  return (
+    <>
+      {pick && pick.options.length > 0 && (
+        <>
+          <h2 className="lore-section">
+            {pick.label}s <small>chosen at {ORDINAL[pick.level]} level · pick one to see what it adds in the table</small>
+          </h2>
+          <div className="lore-grid wide">
+            {pick.options.map((o) => (
+              <article key={o.id} className={`lore-card sub ${o.id === picked ? 'on' : ''}`} style={glowStyle(emblemGlow(cls.id, o.id))}>
+                <button className="lore-card-head" aria-pressed={o.id === picked} onClick={() => setPicked(o.id)}>
+                  <span className="lore-emblem">
+                    <Emblem classId={cls.id} subclassId={o.id} size={60} />
+                  </span>
+                  <span className="lore-head-text">
+                    <span className="lore-name">
+                      {o.label} <OriginalBadge source={o.source} />
+                    </span>
+                    {o.summary && <span className="lore-tagline">{o.summary}</span>}
+                  </span>
+                </button>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="card lore-detail" style={glowStyle(emblemGlow(cls.id))}>
+        <ClassCallout cls={cls} sub={shown ? { id: shown.id, label: shown.label } : undefined} />
+      </div>
+    </>
+  );
 }

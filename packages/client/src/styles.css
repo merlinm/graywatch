@@ -12831,3 +12831,35 @@ a.hm-name:hover {
 .homepage .hm-listed:hover .hm-join {
   background: linear-gradient(180deg, #b8332a, #8a1d17);
 }
+
+/*
+ * A class's level table with a subclass woven in: its levels tinted, its
+ * features as chips in its own colour, so what it adds stands out.
+ */
+.progression tr.sub-row td {
+  background: rgba(122, 60, 150, 0.08);
+}
+.progression tr.sub-row td:first-child {
+  box-shadow: inset 3px 0 0 #7a3c96;
+}
+.progression .prog-sub {
+  display: inline-block;
+  margin: 1px 0 1px 6px;
+  padding: 0 8px;
+  border: 1px solid #7a3c96;
+  border-radius: 999px;
+  background: rgba(122, 60, 150, 0.14);
+  color: #4a1f5e;
+  font-weight: 600;
+}
+.progression .prog-sub-full .prog-sub {
+  margin-left: 0;
+}
+/* The subclass picked on a class's page. */
+.lore-card.sub.on {
+  outline: 2px solid #e2b34a;
+  outline-offset: 2px;
+}
+.lore-card.sub .lore-card-head {
+  cursor: pointer;
+}

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ClassDef, ClassReport } from '@graywatch/engine';
 import { api } from '../api';
-import { ClassCallout } from './ClassGuide';
+import { ClassWithSubclasses } from './ClassGuide';
 import { Emblem, emblemGlow } from './Emblem';
 import { ask } from '../dialog';
 
@@ -210,9 +210,7 @@ export function MyClassPage({ classKey }: { classKey: string }) {
       {error && <p className="error">{error}</p>}
       {k && (
         <>
-          <div className="card lore-detail">
-            <ClassCallout cls={k.def} />
-          </div>
+          <ClassWithSubclasses key={k.version} cls={k.def} />
           <p className="muted small">
             Homebrew, yours alone: version {k.version}, uploaded {new Date(k.uploaded).toLocaleString()}. A character keeps the version it took until you move
             it up from its page.
