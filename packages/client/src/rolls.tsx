@@ -35,7 +35,7 @@ export const ROLL_NAMES: Record<RollKind, string> = {
 };
 
 /* So far only saving throws follow these settings; the other kinds are rolled on the server until they do. */
-const LIVE: RollKind[] = ['saves', 'initiative', 'checks', 'attacks'];
+const LIVE: RollKind[] = ['saves', 'initiative', 'checks', 'attacks', 'spellDamage'];
 const soon = (k: RollKind) => (LIVE.includes(k) ? null : <small className="roll-soon">coming</small>);
 
 const BY: Record<RollBy, [string, string]> = {

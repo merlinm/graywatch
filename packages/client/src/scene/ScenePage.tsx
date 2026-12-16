@@ -572,6 +572,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const w = scene.initiative;
     if (w?.deadline != null && (gm || w.waiting.some(mine)))
       due.push({ key: 'initiative-' + w.deadline, at: w.deadline, intent: { type: 'initiative.expire' } });
+    const cw = scene.castWait;
+    if (cw?.deadline != null && (gm || mine(cw.casterId))) due.push({ key: `cast-${cw.deadline}`, at: cw.deadline, intent: { type: 'cast.expire' } });
     const aw = scene.attackWait;
     if (aw?.deadline != null && (gm || mine(aw.attackerId)))
       due.push({ key: `attack-${aw.stage}-${aw.deadline}`, at: aw.deadline, intent: { type: 'attack.expire' } });
@@ -611,7 +613,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       strikeNext.current = null;
       return;
     }
-    if (world.scene.pending || world.scene.prompts.length || world.scene.attackWait) return;
+    if (world.scene.pending || world.scene.prompts.length || world.scene.attackWait || world.scene.castWait) return;
     /* An off-hand strike waits for the world the attack before it leaves, and goes only if the rules allow it then. */
     if (s.after) {
       if (world === s.after) return;
@@ -1006,6 +1008,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       'initiative_pending',
       'death_pending',
       'attack_pending',
+      'cast_pending',
     ];
     if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
     const reach = atk.reachFt ?? 5;

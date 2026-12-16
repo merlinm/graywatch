@@ -622,6 +622,20 @@ export interface AttackWait {
   parts?: { dice: string; count: number; type: DamageType; bonus: number }[];
 }
 
+/**
+ * A damaging spell whose caster's player rolls their own: the damage is rolled
+ * (or typed in) before anything of the cast happens, then the cast goes ahead
+ * with those dice, saves and all. `parts`: the dice to roll, in order; a part
+ * per target where each takes its own roll (Magic Missile's darts).
+ */
+export interface CastWait {
+  casterId: string;
+  intent: Extract<SceneIntent, { type: 'cast' }>;
+  name: string;
+  deadline: number | null;
+  parts: { dice: string; count: number; type: DamageType; bonus: number; targetId?: string }[];
+}
+
 export interface InitiativeWait {
   /** Everyone in the fight, in the order their dice were handed out. */
   participants: string[];
@@ -1052,6 +1066,8 @@ export interface SceneState {
    * last of them has (or the GM rolls the rest). Nobody acts meanwhile.
    */
   initiative?: InitiativeWait | null;
+  /** A damaging spell waiting for its caster's damage roll. */
+  castWait?: CastWait | null;
   /** A weapon attack waiting for its player's dice. */
   attackWait?: AttackWait | null;
   /** A dying character's death save, waiting for its player to roll it. */
@@ -1281,6 +1297,12 @@ export type SceneIntent =
   | { type: 'attack.cancel' }
   /** Rolls what is left of a waiting attack: the GM at any time, anyone once it has timed out. */
   | { type: 'attack.expire' }
+  /** The waiting spell's damage: `dice` are the player's own, part by part. The cast then goes ahead. */
+  | { type: 'cast.roll'; dice?: number[][] }
+  /** Takes back a spell waiting for its damage roll: nothing was spent. */
+  | { type: 'cast.cancel' }
+  /** Has the server roll a waiting spell's damage and cast it: the GM at any time, anyone once it has timed out. */
+  | { type: 'cast.expire' }
   | { type: 'combat.join'; creatureId: string }
   | { type: 'combat.leave'; creatureId: string }
   | { type: 'combat.reorder'; creatureId: string; index: number }
@@ -1554,6 +1576,8 @@ export type SceneEvent =
   | { type: 'initiative.prompted'; wait: InitiativeWait }
   | { type: 'death.prompted'; creatureId: string; deadline: number | null }
   | { type: 'attack.waiting'; wait: AttackWait }
+  | { type: 'cast.waiting'; wait: CastWait }
+  | { type: 'cast.settled'; casterId: string; by: 'cancel' | 'timeout' | 'gm' | 'moot' | null }
   | { type: 'attack.settled'; attackerId: string; by: 'cancel' | 'timeout' | 'gm' | 'moot' | null }
   /** The waiting death save is settled: rolled (by whom), or moot (no longer dying). */
   | { type: 'death.done'; creatureId: string; by: 'player' | 'entered' | 'timeout' | 'gm' | 'moot' }
@@ -1730,6 +1754,7 @@ export type RuleErrorCode =
   | 'initiative_pending'
   | 'death_pending'
   | 'attack_pending'
+  | 'cast_pending'
   | 'charmed'
   | 'engine_off';
 

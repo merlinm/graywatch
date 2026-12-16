@@ -518,6 +518,64 @@ describe('initiative rolled by players', () => {
   });
 });
 
+describe('spell damage rolled by players', () => {
+  const rolls = (spellDamage: 'engine' | 'player' | 'manual') =>
+    ({ saves: 'player', attacks: 'engine', initiative: 'engine', checks: 'engine', spellDamage }) as const;
+  const table = (by: 'player' | 'manual') => {
+    const t = new Table({ settings: { reactionTimeoutSec: 30, players: { [wiz.userId]: rolls(by) } } });
+    t.hero('wiz', 1, 1, { spellcasting: WIZARD });
+    t.monster(mob('goblin', 'g1'), 2, 1);
+    t.monster(mob('goblin', 'g2'), 4, 1);
+    t.start([15, 1, 1]);
+    t.now = 1000;
+    return t;
+  };
+  const hands = { type: 'cast', casterId: 'wiz', spellId: 'burning-hands', toward: sq(8, 1) } as const;
+
+  it('typed: the damage before anything happens, then the cast and its saves go ahead with it', () => {
+    const t = table('manual');
+    const w = t.do(hands, [], wiz);
+    expect(t.types(w)).toEqual(['cast.waiting']);
+    expect(t.w.scene.castWait).toMatchObject({ name: 'Burning Hands', deadline: 31_000, parts: [{ dice: '3d6', count: 3, type: 'fire' }] });
+    expect(t.c('wiz').slotsUsed[1]).toBe(0); /* nothing spent yet */
+    expect(t.refuse({ type: 'turn.end', creatureId: 'wiz' }, wiz)).toBe('cast_pending');
+    expect(t.refuse({ type: 'cast.roll' }, wiz)).toBe('invalid');
+    expect(t.refuse({ type: 'cast.roll', dice: [[4, 4]] }, wiz)).toBe('invalid');
+    expect(t.refuse({ type: 'cast.roll', dice: [[4, 4, 7]] }, wiz)).toBe('invalid');
+    /* 4+4+4 = 12, then the goblins' Dex saves: g1 5 (fails), g2 15 (saves). */
+    const r = t.do({ type: 'cast.roll', dice: [[4, 4, 4]] }, [5, 15], wiz);
+    expect(t.types(r).slice(0, 3)).toEqual(['cast.settled', 'spell.cast', 'slot.used']);
+    expect(t.c('g1').hp).toBe(0);
+    expect(t.c('g2').hp).toBe(1);
+    expect(t.w.scene.castWait).toBeNull();
+    replays(t);
+  });
+
+  it('Roll has the server roll it; Magic Missile asks a roll per dart; the spell may be held back', () => {
+    const t = table('player');
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'magic-missile', targets: ['g1', 'g2', 'g1'] }, [], wiz);
+    expect(t.w.scene.castWait!.parts.map((p) => [p.dice, p.targetId, p.bonus])).toEqual([
+      ['1d4', 'g1', 1],
+      ['1d4', 'g2', 1],
+      ['1d4', 'g1', 1],
+    ]);
+    expect(t.types(t.do({ type: 'cast.cancel' }, [], wiz))).toEqual(['cast.settled']);
+    t.do(hands, [], wiz);
+    expect(t.refuse({ type: 'cast.roll', dice: [[1, 1, 1]] }, wiz)).toBe('invalid');
+    expect(t.types(t.do({ type: 'cast.roll' }, [1, 1, 1, 20, 20], wiz))).toContain('spell.cast');
+  });
+
+  it('the GM, or anyone after the timeout, has the server cast it', () => {
+    const t = table('player');
+    t.do(hands, [], wiz);
+    expect(t.refuse({ type: 'cast.expire' }, wiz)).toBe('invalid');
+    t.now = 40_000;
+    const r = t.do({ type: 'cast.expire' }, [1, 1, 1, 20, 20], wiz);
+    expect(ev(r, 'cast.settled')).toMatchObject({ by: 'timeout' });
+    expect(t.types(r)).toContain('spell.cast');
+  });
+});
+
 describe('lasting effects', () => {
   it('Bless adds 1d4 to attacks and saves, and needs concentration: damage can break it', () => {
     const t = new Table();

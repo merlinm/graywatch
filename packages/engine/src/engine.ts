@@ -93,6 +93,7 @@ import {
   type InitiativeWait,
   type AttackWait,
   type HitCarry,
+  type CastWait,
   type LiveEvent,
   type Monster,
   type MonsterFields,
@@ -144,6 +145,8 @@ interface Ctx extends SceneDecideContext {
   now: number;
   w: World;
   emit(r: Routed): void;
+  /** A player's own spell damage dice, typed in: spell damage rolls take them in turn. */
+  spellDice?: Rng;
 }
 
 /** Actions the GM can take back (within the current turn). */
@@ -186,6 +189,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
 
 /* Nobody acts while a fight waits for initiative. */
 const WAIT_FOR_INITIATIVE = new Set<SceneIntent['type']>([...UNDOABLE, 'combat.start', 'combat.join', 'combat.leave', 'combat.end', 'time.advance']);
+/* Nor while a player rolls their own spell's damage. */
+const WAIT_FOR_CAST = new Set<SceneIntent['type']>([...UNDOABLE, 'turn.end', 'gm.turn', 'combat.join', 'combat.leave', 'time.advance']);
 /* Nor while a player rolls their own attack's dice (the GM may still end the fight). */
 const WAIT_FOR_ATTACK = new Set<SceneIntent['type']>([...UNDOABLE, 'turn.end', 'gm.turn', 'combat.join', 'combat.leave', 'time.advance']);
 /* Nor while a dying character's player rolls a death save (the GM may still end the fight). */
@@ -212,11 +217,15 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
     }
     if (!engineOn(c) && ENGINE_ONLY.has(intent.type)) fail('engine_off', 'the rules engine is off: the GM rules on this by hand');
     if (w.scene.initiative && WAIT_FOR_INITIATIVE.has(intent.type)) fail('initiative_pending', 'waiting for initiative to be rolled');
+    if (w.scene.castWait && WAIT_FOR_CAST.has(intent.type)) fail('cast_pending', `waiting for ${view(c, w.scene.castWait.casterId).name}'s spell damage`);
     if (w.scene.attackWait && WAIT_FOR_ATTACK.has(intent.type))
       fail('attack_pending', `waiting for ${view(c, w.scene.attackWait.attackerId).name}'s attack roll`);
     if (w.scene.deathSave && WAIT_FOR_DEATH_SAVE.has(intent.type))
       fail('death_pending', `waiting for ${view(c, w.scene.deathSave.creatureId).name}'s death save`);
     handler!(c, intent);
+    /* A spell waiting on a caster since taken off the map: nothing to cast. */
+    const cw = c.w.scene.castWait;
+    if (cw && !creatureOf(c.w, cw.casterId)) scene(c, { type: 'cast.settled', casterId: cw.casterId, by: 'moot' });
     /* An attack waiting on a creature since taken off the map: nothing to roll. */
     const aw = c.w.scene.attackWait;
     if (aw && (!creatureOf(c.w, aw.attackerId) || !creatureOf(c.w, aw.targetId))) scene(c, { type: 'attack.settled', attackerId: aw.attackerId, by: 'moot' });
@@ -1911,27 +1920,64 @@ function spellExtras(caster: Creature, sp: SpellDef, types: DamageType[], first 
   return { bonus: all.reduce((n, x) => n + x.bonus, 0), dice: all.flatMap((x) => (x.dice ? [x.dice] : [])) };
 }
 
-function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): RolledDamage[] {
+/** A spell's damage dice as cast: scaled for the slot and the caster's level, with what features add. */
+function spellDamageDice(specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): { dice: string; type: DamageType; bonus: number }[] {
   const tier = sp.cantripScaling ? cantripTier(caster.spellcasting!.casterLevel) : 1;
   const extra = spellExtras(
     caster,
     sp,
     specs.map((d) => d.type),
   );
-  /* A dragonborn's breath grows with the character's level. */
   const grows = sp.growsAt ? sp.growsAt.levels.filter((l) => caster.spellcasting!.casterLevel >= l).length : 0;
-  const rolled = specs.map((d, i) => {
-    const dice = scaleDice(scaleDice(d.dice, tier, d.perSlot, slot - sp.level), 1, sp.growsAt?.dice, grows);
-    const r = rollDice(dice, c.rng);
-    const bonus = (d.bonus ?? 0) + (i === 0 ? extra.bonus : 0);
-    return { type: d.type, dice, rolls: keptRolls(r), bonus, raw: Math.max(0, r.total + bonus) };
+  return [
+    ...specs.map((d, i) => ({
+      dice: scaleDice(scaleDice(d.dice, tier, d.perSlot, slot - sp.level), 1, sp.growsAt?.dice, grows),
+      type: d.type,
+      bonus: (d.bonus ?? 0) + (i === 0 ? extra.bonus : 0),
+    })),
+    ...(specs[0] ? extra.dice.map((dice) => ({ dice, type: specs[0]!.type, bonus: 0 })) : []),
+  ];
+}
+
+/** How many dice an expression rolls. */
+function diceCount(expr: string): number {
+  return parseDice(expr).reduce((n, t) => n + ('sides' in t ? t.count : 0), 0);
+}
+
+function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): RolledDamage[] {
+  /* The player's own dice where they rolled them. */
+  const rng = c.spellDice ?? c.rng;
+  return spellDamageDice(specs, sp, slot, caster).map((d) => {
+    const r = rollDice(d.dice, rng);
+    return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
   });
-  /* A feature's own dice (an uploaded class's), of the spell's first type. */
-  for (const dice of specs[0] ? extra.dice : []) {
-    const r = rollDice(dice, c.rng);
-    rolled.push({ type: specs[0]!.type, dice, rolls: keptRolls(r), bonus: 0, raw: Math.max(0, r.total) });
-  }
-  return rolled;
+}
+
+/**
+ * A damaging spell its caster's player rolls (Roll button or their own dice):
+ * it waits for the damage before anything of it happens. The GM's never waits.
+ */
+function waitForSpellDamage(c: Ctx, plan: CastPlan, intent: Extract<SceneIntent, { type: 'cast' }>): boolean {
+  const { sp, caster, slot } = plan;
+  if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, caster.controller, 'spellDamage') === 'engine') return false;
+  const live = (id: string) => {
+    const x = creatureOf(c.w, id);
+    return !!x && isAlive(x) && !x.death.dead;
+  };
+  const parts: CastWait['parts'] = sp.steps.flatMap((st) => {
+    const one = (targetId?: string) =>
+      spellDamageDice(st.op === 'save' || st.op === 'damage' ? (st.damage ?? []) : [], sp, slot, caster).map((d) => ({
+        ...d,
+        count: diceCount(d.dice),
+        ...(targetId ? { targetId } : {}),
+      }));
+    if (st.op === 'save' && st.damage?.length && [...new Set(plan.targets)].some(live)) return one();
+    if (st.op === 'damage') return plan.targets.filter(live).flatMap((id) => one(id));
+    return [];
+  });
+  if (!parts.length) return false;
+  scene(c, { type: 'cast.waiting', wait: { casterId: caster.id, intent: structuredClone(intent), name: sp.name, deadline: deadlineFrom(c), parts } });
+  return true;
 }
 
 /** What an uploaded class's healing features add to this spell's healing, cast with a slot. */
@@ -3935,7 +3981,51 @@ const HANDLERS: Handlers = {
 
   cast(c, i) {
     if (!engineOn(c)) return castByHand(c, i);
-    castSpell(c, planCast(c, i));
+    const plan = planCast(c, i);
+    if (waitForSpellDamage(c, plan, i)) return;
+    castSpell(c, plan);
+  },
+
+  'cast.roll'(c, i) {
+    const w = c.w.scene.castWait ?? fail('invalid', 'no spell is waiting');
+    const caster = view(c, w.casterId);
+    control(c, caster);
+    /* The GM never types dice in: rolling for a player's creature, the server rolls. */
+    const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, caster.controller, 'spellDamage');
+    if (i.dice !== undefined && by !== 'manual') fail('invalid', 'this damage is rolled on the server');
+    if (i.dice === undefined && by === 'manual') fail('invalid', 'enter the damage dice you rolled');
+    let rng: Rng | undefined;
+    if (i.dice !== undefined) {
+      if (!Array.isArray(i.dice) || i.dice.length !== w.parts.length || i.dice.some((d, k) => !Array.isArray(d) || d.length !== w.parts[k]!.count))
+        fail('invalid', `enter the dice for each part: ${w.parts.map((p) => p.dice).join(', ')}`);
+      const flat = i.dice.flat();
+      let k = 0;
+      rng = {
+        int: (sides) => {
+          const n = flat[k++];
+          if (n === undefined || !Number.isInteger(n) || n < 1 || n > sides) fail('invalid', `each die is a whole number from 1 to its sides (d${sides})`);
+          return n!;
+        },
+      };
+    }
+    scene(c, { type: 'cast.settled', casterId: w.casterId, by: null });
+    castSpell(rng ? { ...c, spellDice: rng } : c, planCast(c, w.intent));
+  },
+
+  'cast.cancel'(c) {
+    const w = c.w.scene.castWait ?? fail('invalid', 'no spell is waiting');
+    control(c, view(c, w.casterId));
+    scene(c, { type: 'cast.settled', casterId: w.casterId, by: 'cancel' });
+  },
+
+  'cast.expire'(c) {
+    const w = c.w.scene.castWait ?? fail('invalid', 'no spell is waiting');
+    const late = w.deadline !== null && c.now >= w.deadline;
+    if (c.actor.role !== 'gm' && !late) fail('invalid', 'the spell has not timed out yet');
+    scene(c, { type: 'cast.settled', casterId: w.casterId, by: late ? 'timeout' : 'gm' });
+    /* Cast as its caster's player would have: whoever closes it out. */
+    const as: Ctx = { ...c, actor: { userId: view(c, w.casterId).controller ?? c.actor.userId, role: 'player' } };
+    castSpell(as, planCast(as, w.intent));
   },
 
   'save.roll'(c, i) {

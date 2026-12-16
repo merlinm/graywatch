@@ -3,7 +3,7 @@
  * reactions to answer. The only window over the map; drag it by its title.
  */
 
-import { attackContext, REACTION_TIMEOUT_SEC, rollBy, RuleError, type AttackWait, type Board, type SceneState } from '@graywatch/engine';
+import { attackContext, REACTION_TIMEOUT_SEC, rollBy, RuleError, type AttackWait, type Board, type CastWait, type SceneState } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 
 /** The melee attacks a reactor could make against the mover right now. */
@@ -69,11 +69,16 @@ export function PromptModal({
   const death = scene.deathSave ?? null;
   const deathMine = death && !gm && mine(death.creatureId) ? death.creatureId : null;
   const deathGm = death && gm ? death.creatureId : null;
+  /* A damaging spell its caster's player rolls: its damage first, then the cast goes ahead. */
+  const cw = scene.castWait ?? null;
+  const castMine = cw && !gm && mine(cw.casterId) ? cw : null;
+  const castGm = cw && gm ? cw : null;
   /* A weapon attack its player rolls: to hit, then damage. The GM sees it waiting and may roll it. */
   const aw = scene.attackWait ?? null;
   const attackMine = aw && !gm && mine(aw.attackerId) ? aw : null;
   const attackGm = aw && gm ? aw : null;
-  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length && !deathMine && !deathGm && !attackMine && !attackGm) return null;
+  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length && !deathMine && !deathGm && !attackMine && !attackGm && !castMine && !castGm)
+    return null;
   const left = pending?.deadline != null ? Math.max(0, Math.ceil((pending.deadline - now) / 1000)) : null;
   const name = (id: string) => board.creatures[id]?.name ?? 'someone';
   /* The GM never types dice in; a player does where their save is theirs to roll by hand. */
@@ -114,25 +119,7 @@ export function PromptModal({
           <b>{w.carry?.crit ? 'Critical hit!' : 'Hit!'}</b> {name(w.attackerId)}'s {w.name} on <b>{name(w.targetId)}</b>: roll the damage
           {w.carry?.crit ? ' (dice doubled)' : ''}.
         </p>
-        {parts.map((p, k) => (
-          <div key={k} className="buttons damage-part">
-            <span>
-              {p.dice} {p.type}
-              {p.bonus ? ` ${p.bonus < 0 ? '−' : '+'} ${Math.abs(p.bonus)}` : ''}
-            </span>
-            {typedA && (
-              <input
-                aria-label={`Your ${p.dice}`}
-                size={Math.max(4, p.count * 3)}
-                placeholder={p.dice
-                  .split('+')
-                  .flatMap((t) => Array.from({ length: Number(t.split('d')[0]) }, () => 'd' + t.split('d')[1]))
-                  .join(' ')}
-                {...field(`${key}-${k}`)}
-              />
-            )}
-          </div>
-        ))}
+        {damageRows(parts, key, typedA)}
         <div className="buttons">
           <button
             className="primary"
@@ -143,6 +130,53 @@ export function PromptModal({
           >
             {typedA ? 'Enter damage' : 'Roll damage'}
           </button>
+        </div>
+      </div>
+    );
+  };
+  /* The dice of a damage roll, part by part, with a field for each part's dice where the player types their own. */
+  const damageRows = (parts: { dice: string; count: number; type: string; bonus: number; targetId?: string }[], key: string, typed: boolean) =>
+    parts.map((p, k) => (
+      <div key={k} className="buttons damage-part">
+        <span>
+          {p.dice} {p.type}
+          {p.bonus ? ` ${p.bonus < 0 ? '−' : '+'} ${Math.abs(p.bonus)}` : ''}
+          {p.targetId ? ` at ${name(p.targetId)}` : ''}
+        </span>
+        {typed && (
+          <input
+            aria-label={`Your ${p.dice}`}
+            size={Math.max(4, p.count * 3)}
+            placeholder={p.dice
+              .split('+')
+              .flatMap((t) => Array.from({ length: Number(t.split('d')[0]) }, () => 'd' + t.split('d')[1]))
+              .join(' ')}
+            {...field(`${key}-${k}`)}
+          />
+        )}
+      </div>
+    ));
+  /* The caster's own spell damage, rolled before the cast goes ahead. */
+  const castPrompt = (w: CastWait) => {
+    const typedC = rollBy(scene.settings, board.creatures[w.casterId]?.controller ?? null, 'spellDamage') === 'manual';
+    const key = 'cast';
+    return (
+      <div className="prompt">
+        <p>
+          <b>{name(w.casterId)}</b> casts <b>{w.name}</b>: roll its damage.
+        </p>
+        {damageRows(w.parts, key, typedC)}
+        <div className="buttons">
+          <button
+            className="primary"
+            onClick={() => {
+              const dice = w.parts.map((_, k) => naturals(take(`${key}-${k}`)));
+              submit({ type: 'cast.roll', ...(typedC ? { dice } : {}) });
+            }}
+          >
+            {typedC ? 'Enter damage' : 'Roll damage'}
+          </button>
+          <button onClick={() => void submit({ type: 'cast.cancel' })}>Hold</button>
         </div>
       </div>
     );
@@ -225,6 +259,17 @@ export function PromptModal({
           </div>
         );
       })}
+      {castMine && castPrompt(castMine)}
+      {castGm && (
+        <div className="prompt">
+          <p>
+            Waiting for <b>{name(castGm.casterId)}</b>'s damage roll for {castGm.name}.
+          </p>
+          <div className="buttons">
+            <button onClick={() => void submit({ type: 'cast.expire' })}>Roll it now</button>
+          </div>
+        </div>
+      )}
       {attackMine && attackPrompt(attackMine)}
       {attackGm && (
         <div className="prompt">

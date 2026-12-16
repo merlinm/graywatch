@@ -65,6 +65,14 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
         .sort((a, b) => b.total - a.total)
         .map((r) => `${name(r.creatureId)} ${r.total}`)
         .join(', ')}`;
+    case 'cast.waiting':
+      return `${name(p.wait.casterId)} casts ${p.wait.name}: waiting for the damage roll`;
+    case 'cast.settled':
+      return p.by === 'timeout'
+        ? `Out of time: the server rolls ${name(p.casterId)}'s spell damage`
+        : p.by === 'cancel'
+          ? `${name(p.casterId)} holds the spell`
+          : null;
     case 'attack.waiting':
       return p.wait.stage === 'hit' ? `${name(p.wait.attackerId)} attacks ${name(p.wait.targetId)} with ${p.wait.name}: waiting for the roll` : null;
     case 'attack.settled':
@@ -318,6 +326,8 @@ const KIND_OF: Record<string, LogKind> = {
   'death.save': 'saves',
   'death.prompted': 'saves',
   'attack.waiting': 'attacks',
+  'cast.waiting': 'spells',
+  'cast.settled': 'spells',
   'attack.settled': 'attacks',
   'death.done': 'saves',
   'damage.dealt': 'damage',
