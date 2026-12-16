@@ -737,6 +737,12 @@ function RaceCallout({ race, sub, preview }: { race: RaceDef; sub?: SubraceDef |
 /* ------------------------------------------------------- finished character */
 
 function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; me: Me; submit: Submit; reload: () => Promise<void> }) {
+  /* A new picture (header or Name & story card): sent at once, its own intent. */
+  const setPicture: Submit = async (i) => {
+    const e = await submit(i);
+    await reload();
+    return e;
+  };
   const s = view.state;
   const sheet = s.sheet!;
   const classes = useMemo(() => withClasses(SRD_CONTENT, s.build.classes).classes, [s.build.classes]);
@@ -882,17 +888,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   return (
     <div className="page wide editor fitted">
       <div className="editor-head">
-        <Portrait
-          characterId={view.characterId}
-          art={view.state.portrait}
-          name={sheet.name}
-          size={48}
-          submit={async (i) => {
-            const e = await submit(i);
-            await reload();
-            return e;
-          }}
-        />
+        <Portrait characterId={view.characterId} art={view.state.portrait} name={sheet.name} size={48} submit={setPicture} />
         <h1>{sheet.name}</h1>
         <span className="muted">
           Level {sheet.level} {nameOf(sheet.race)} {multi ? classLine : (cls?.name ?? nameOf(sheet.classId))}
@@ -1282,12 +1278,16 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
             )}
 
             {tab === 'story' && (
-              <>
-                <h3>Name & story</h3>
-                <NameField value={details.name} onChange={(name) => setDetails((x) => ({ ...x, name }))} />
-                <DetailsFields details={details} onChange={(d) => setDetails((x) => ({ ...x, ...d }))} />
-                <SaveDetails />
-              </>
+              /* As the new character's Finish step: name and story, and the portrait in a column of its own. */
+              <div className="finish">
+                <div className="finish-main">
+                  <h3>Name & story</h3>
+                  <NameField value={details.name} onChange={(name) => setDetails((x) => ({ ...x, name }))} />
+                  <DetailsFields details={details} onChange={(d) => setDetails((x) => ({ ...x, ...d }))} />
+                  <SaveDetails />
+                </div>
+                <TokenCard characterId={view.characterId} art={view.state.portrait} name={sheet.name} submit={setPicture} />
+              </div>
             )}
             {tab === 'campaign' && (
               <>
