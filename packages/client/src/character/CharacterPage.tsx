@@ -700,19 +700,17 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   ];
   const [luTabPicked, setLuTab] = useState<string | null>(null);
   const luTab = luTabs.some((x) => x.id === luTabPicked) ? luTabPicked! : (luTabs.find((x) => x.left)?.id ?? luTabs[0]!.id);
-  /* A tab finished moves on to the next one still open (if any), a subclass's excepted. */
-  const luLeft = luTabs.find((x) => x.id === luTab)?.left ?? null;
-  const luLeftWas = useRef({ tab: luTab, left: luLeft });
+  /* The tab shown stays until another is clicked (finishing it does not move on); a new level-up starts afresh. */
   useEffect(() => {
-    const was = luLeftWas.current;
-    luLeftWas.current = { tab: luTab, left: luLeft };
-    if (was.tab !== luTab || !was.left || luLeft !== 0) return;
-    /* Not from a subclass: its table is read after the pick, and the tab's tick says it is done. */
-    if (newChoices.find((x) => x.id === luTab)?.subclass) return;
-    const at = luTabs.findIndex((x) => x.id === luTab);
-    const open = [...luTabs.slice(at + 1), ...luTabs.slice(0, at)].find((x) => x.left);
-    if (open) setLuTab(open.id);
-  });
+    if (!levelling) setLuTab(null);
+    else if (luTabPicked !== luTab) setLuTab(luTab);
+  }, [levelling, luTab, luTabPicked]);
+  /* The level's steps, one at a time, with Previous and Next: nothing moves on by itself. On the last step, a choice still open is offered before Become. */
+  const luAt = luTabs.findIndex((x) => x.id === luTab);
+  const luPrev = luAt > 0 ? luTabs[luAt - 1] : undefined;
+  const luNextStep = luTabs[luAt + 1];
+  const luOpen = luTabs.find((x) => x.left);
+  const luDone = !luTabs[luAt]?.left;
   /* The hit point cards float until one is picked, or a click lands elsewhere. */
   const hpWrap = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -740,6 +738,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
     setSwap(null);
     setLevelChoices({});
     setEntered('');
+    setLuTab(null);
   };
   const multi = (sheet.classes?.length ?? 1) > 1;
   const classLine = multi
@@ -1043,7 +1042,18 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                         </div>
                       </div>
                     )}
-                    <SubTabs tabs={luTabs} current={luTab} onGo={setLuTab} />
+                    {luTabs.length > 1 && (
+                      <div className="lu-steps" aria-label="Steps">
+                        <span className="lu-pips" aria-hidden>
+                          {luTabs.map((x, i) => (
+                            <i key={x.id} className={`${i === luAt ? 'at' : ''} ${x.left ? 'open' : x.left === 0 ? 'done' : ''}`} />
+                          ))}
+                        </span>
+                        <span>
+                          Step {luAt + 1} of {luTabs.length}: <b>{luTabs[luAt]?.label}</b>
+                        </span>
+                      </div>
+                    )}
                     <div className="lu-body">
                       {luTab === 'table' ? (
                         <>
@@ -1232,25 +1242,44 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
           {tab === 'level' && levelling && lvCls && (
             <div className="pane-foot levelup-foot">
               <button onClick={() => (setLevelling(false), setLevelChoices({}), setTakeId(null), setSwap(null))}>Cancel</button>
-              <button
-                className="primary"
-                disabled={
-                  busy || !preview?.complete || (!!swap && !swap.to) || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= lvCls.hitDie))
-                }
-                onClick={() =>
-                  run(
-                    { type: 'character.levelUp', choices: levelChoices, hp: hpIntent, ...(takeId ? { classId: takeId } : {}), ...(swap?.to ? { swap } : {}) },
-                    () => {
-                      setLevelling(false);
-                      setLevelChoices({});
-                      setTakeId(null);
-                      setSwap(null);
-                    },
-                  )
-                }
-              >
-                Become level {next}
-              </button>
+              <span className="lu-nav">
+                {luPrev && <button onClick={() => setLuTab(luPrev.id)}>‹ {luPrev.label}</button>}
+                {luNextStep ? (
+                  <button className={`primary ${luDone ? 'proceed' : ''}`} onClick={() => setLuTab(luNextStep.id)}>
+                    Next: {luNextStep.label} ›
+                  </button>
+                ) : luOpen ? (
+                  <button className="primary proceed" onClick={() => setLuTab(luOpen.id)}>
+                    Back to {luOpen.label} ›
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={
+                      busy || !preview?.complete || (!!swap && !swap.to) || (hp === 'entered' && !(Number(entered) >= 1 && Number(entered) <= lvCls.hitDie))
+                    }
+                    onClick={() =>
+                      run(
+                        {
+                          type: 'character.levelUp',
+                          choices: levelChoices,
+                          hp: hpIntent,
+                          ...(takeId ? { classId: takeId } : {}),
+                          ...(swap?.to ? { swap } : {}),
+                        },
+                        () => {
+                          setLevelling(false);
+                          setLevelChoices({});
+                          setTakeId(null);
+                          setSwap(null);
+                        },
+                      )
+                    }
+                  >
+                    Become level {next}
+                  </button>
+                )}
+              </span>
             </div>
           )}
         </div>

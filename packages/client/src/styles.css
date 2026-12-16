@@ -7964,13 +7964,77 @@ table.pointbuy .stepper button {
   z-index: 3;
   flex: none;
 }
-.levelup > .subtabs {
-  flex: none;
-}
 .levelup > .lu-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+/* Where the level-up is: a pip a step (gold here, green done, red open), and its name. */
+.lu-steps {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 10px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.lu-steps b {
+  color: var(--ink);
+  font-family: var(--serif);
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  font-size: 16px;
+}
+.lu-pips {
+  display: flex;
+  gap: 5px;
+}
+.lu-pips i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--gilt-dark);
+  background: rgba(120, 80, 30, 0.15);
+}
+.lu-pips i.done {
+  background: #3f7a30;
+  border-color: #3f7a30;
+}
+.lu-pips i.open {
+  background: rgba(160, 40, 40, 0.55);
+  border-color: var(--crimson);
+}
+.lu-pips i.at {
+  box-shadow: 0 0 0 2px var(--gilt-light);
+  transform: scale(1.25);
+}
+.levelup-foot .lu-nav {
+  display: flex;
+  gap: 10px;
+}
+/* The foot's button while a choice is still open: it glows, and takes you there. */
+.levelup-foot button.primary.proceed {
+  animation: proceed-glow 2s ease-in-out infinite;
+}
+@keyframes proceed-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px var(--gilt),
+      0 0 6px rgba(224, 180, 90, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--gilt-light),
+      0 0 18px rgba(224, 180, 90, 0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .levelup-foot button.primary.proceed {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--gilt-light);
+  }
 }
 .lu-none {
   margin: 0 0 12px;
