@@ -12707,3 +12707,18 @@ a.hm-name:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* A campaign card's badges, in one row along its top: role and Closed at the left, Looking for players at the right. */
+.hm-chips {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+.hm-chips .hm-chip {
+  position: static;
+}
+.hm-chips .hm-lfp {
+  margin-left: auto;
+}

@@ -48,7 +48,6 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
-  const [showClosed, setShowClosed] = useState(false);
   const [joining, setJoining] = useState<Listed | null>(null);
 
   const newCharacter = async () => {
@@ -87,10 +86,6 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   };
 
   const campaignName = (id: number | null) => me.campaigns.find((c) => c.campaignId === id)?.name;
-  /* The GM's campaigns closed to players and not looking for any (in the making, or old) fold away; the rest show. */
-  const folded = (c: Campaign) => c.role === 'gm' && !c.open && !c.lookingForPlayers;
-  const open = me.campaigns.filter((c) => !folded(c));
-  const closed = me.campaigns.filter(folded);
 
   return (
     <div className="page wide homepage fitted">
@@ -127,7 +122,7 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
         <section className="hm-panel">
           <div className="hm-head">
             <h2>Your campaigns</h2>
-            <span className="hm-count">{open.length || ''}</span>
+            <span className="hm-count">{me.campaigns.length || ''}</span>
           </div>
           <div className="hm-scroll">
             {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} />}
@@ -139,15 +134,10 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
                   <span className="hm-sub">a campaign, or start from a pack</span>
                 </button>
               )}
-              {(showClosed ? [...open, ...closed] : open).map((c) => (
+              {me.campaigns.map((c) => (
                 <CampaignCard key={c.campaignId} c={c} accountId={me.accountId} onDeleted={reloadMe} onError={setError} />
               ))}
             </div>
-            {closed.length > 0 && (
-              <button className="link hm-fold" onClick={() => setShowClosed(!showClosed)}>
-                {showClosed ? '▾' : '▸'} Closed to players · {closed.length}
-              </button>
-            )}
 
             {me.looking.length > 0 && (
               <div className="hm-looking">
@@ -277,9 +267,11 @@ function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accou
     <div className="hm-card hm-camp">
       <span className="hm-banner" style={picture ? undefined : tint(c.campaignId)}>
         {picture && <img src={picture} alt="" draggable={false} />}
-        <span className="hm-chip">{c.role === 'gm' ? 'GM' : 'Player'}</span>
-        {c.lookingForPlayers && <span className="hm-chip hm-lfp">Looking for players</span>}
-        {!c.open && <span className="hm-chip hm-closed">Closed</span>}
+        <span className="hm-chips">
+          <span className="hm-chip">{c.role === 'gm' ? 'GM' : 'Player'}</span>
+          {!c.open && <span className="hm-chip">Closed</span>}
+          {c.lookingForPlayers && <span className="hm-chip hm-lfp">Looking for players</span>}
+        </span>
         {players > 0 && (
           <span className="hm-party">
             {c.party.slice(0, 6).map((p) => (
