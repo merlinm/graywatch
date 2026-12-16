@@ -92,6 +92,17 @@ describe('dice roller and chat', () => {
     expect(t.refuse({ type: 'feature.share', creatureId: 'ana', featureId: f.id }, player('bob'))).toBe('forbidden');
   });
 
+  it("shares a character's attack to the log: to hit, damage, reach or range", () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    const a = t.w.characters.ana!.sheet!.attacks[0]!;
+    const e = ev(t.do({ type: 'attack.share', creatureId: 'ana', attackId: a.id }, [], ana), 'feature.shared');
+    expect(e).toMatchObject({ type: 'feature.shared', creatureId: 'ana', featureId: `attack:${a.id}`, name: a.name });
+    expect(e.summary).toMatch(/^[+-]\d+ to hit · \d+d\d+.* · (reach|range) /);
+    expect(t.refuse({ type: 'attack.share', creatureId: 'ana', attackId: 'banana' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'attack.share', creatureId: 'ana', attackId: a.id }, player('bob'))).toBe('forbidden');
+  });
+
   it('chats, and replays', () => {
     const t = new Table();
     expect(ev(t.do({ type: 'chat', text: '  hello there ' }, [], ana), 'chat.said')).toEqual({ type: 'chat.said', by: 'u-ana', text: 'hello there' });

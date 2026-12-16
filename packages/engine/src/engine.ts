@@ -3846,6 +3846,24 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'feature.shared', by: c.actor.userId, creatureId: who.id, featureId: f.id, name: f.name, summary: f.summary });
   },
 
+  'attack.share'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    const a = c.w.characters[who.id]?.sheet?.attacks.find((x) => x.id === i.attackId) ?? fail('invalid', `${who.name} has no such attack`);
+    const sign = (n: number) => (n < 0 ? `${n}` : `+${n}`);
+    const damage = a.damage.map((d) => `${d.dice}${d.bonus ? sign(d.bonus) : ''} ${d.type}`).join(' + ');
+    const reach = a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
+    /* Told as a feature is: its name and, for a summary, how it hits. */
+    scene(c, {
+      type: 'feature.shared',
+      by: c.actor.userId,
+      creatureId: who.id,
+      featureId: `attack:${a.id}`,
+      name: a.name,
+      summary: `${sign(a.toHit)} to hit · ${damage} · ${reach}`,
+    });
+  },
+
   'feature.use'(c, i) {
     const seen = view(c, i.creatureId);
     const features = c.w.characters[seen.id]?.sheet?.features ?? [];

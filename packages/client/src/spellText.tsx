@@ -57,17 +57,19 @@ export function ShareSpell({ spell, onShare, why }: { spell: SpellEntry; onShare
   );
 }
 
-/** The same speech bubble, for a class or race feature. */
-export function ShareFeature({ name, onShare }: { name: string; onShare(): void }) {
+/** The same speech bubble, for a feature or an attack; without onShare it is greyed out, saying why. */
+export function ShareFeature({ name, onShare, why }: { name: string; onShare?: (() => void) | undefined; why?: string }) {
+  const title = onShare ? `Post ${name} to the table's chat` : (why ?? 'Not at a table');
   return (
     <button
       type="button"
       className="share-spell"
-      title={`Post ${name} to the table's chat`}
-      aria-label={`Post ${name} to the table's chat`}
+      title={title}
+      aria-label={title}
+      disabled={!onShare}
       onClick={(e) => {
         e.stopPropagation();
-        onShare();
+        onShare?.();
       }}
     >
       <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>

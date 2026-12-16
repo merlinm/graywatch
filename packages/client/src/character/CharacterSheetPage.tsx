@@ -19,6 +19,7 @@ import {
   statusOf,
   type Ability,
   type CharacterIntent,
+  type SceneIntent,
   type Condition,
   type CharacterSheet,
   type ResourceKey,
@@ -28,7 +29,7 @@ import { ApiError, api, session, type CharacterView, type Me, type SubmitResult 
 import { Portrait } from './Portrait';
 import { classText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
-import { ConcBadge, ShareSpell, spellMeta } from '../spellText';
+import { ConcBadge, ShareFeature, ShareSpell, spellMeta } from '../spellText';
 import { SpellTextButton, SpellTextModal } from '../spellFullText';
 import { ArmorAlarm, ArmorBadge, ArmorRulesModal, type GearAlert } from './ArmorAlarm';
 import { EquipSlots, GLYPH, Glyph } from './EquipSlots';
@@ -254,17 +255,16 @@ function Sheet({
   const scene = st.sceneId ? st.sceneId.split('.') : null;
   /* A spell's "to chat" button posts to the map the character stands on. */
   const shareWhy = scene ? undefined : `${sheet.name} is not on a map: place the token to post to its table`;
-  const share = (s: SpellEntry) =>
+  const post = (name: string, intent: SceneIntent) =>
     scene
       ? async () => {
-          const r = await session.submit(
-            me.accountId,
-            { campaignId: Number(scene[0]), sceneId: Number(scene[1]) },
-            { type: 'spell.share', creatureId: String(characterId), spellId: s.id },
-          );
-          setNote(r.ok ? `${s.name} posted to the table's chat` : r.message);
+          const r = await session.submit(me.accountId, { campaignId: Number(scene[0]), sceneId: Number(scene[1]) }, intent);
+          setNote(r.ok ? `${name} posted to the table's chat` : r.message);
         }
       : undefined;
+  const share = (s: SpellEntry) => post(s.name, { type: 'spell.share', creatureId: String(characterId), spellId: s.id });
+  const shareFeature = (f: { id: string; name: string }) => post(f.name, { type: 'feature.share', creatureId: String(characterId), featureId: f.id });
+  const shareAttack = (a: { id: string; name: string }) => post(a.name, { type: 'attack.share', creatureId: String(characterId), attackId: a.id });
 
   return (
     <div className="cs-page">
@@ -637,6 +637,7 @@ function Sheet({
                       {a.notProficient && <NoProf />}
                     </b>
                     <span className="cs-hit">{fmt(a.toHit)}</span>
+                    <ShareFeature name={a.name} onShare={shareAttack(a)} why={shareWhy} />
                   </div>
                   <div className="cs-sub">
                     {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
@@ -670,6 +671,7 @@ function Sheet({
                               with the GM
                             </span>
                           )}
+                          <ShareFeature name={f.name} onShare={shareFeature(f)} why={shareWhy} />
                         </div>
                         <div className="cs-sub">{f.summary}</div>
                       </li>
@@ -708,6 +710,7 @@ function Sheet({
                       <b>{f.name}</b>
                       <UsesOf f={f} />
                       {!f.automated && <span className="cs-tag table">with the GM</span>}
+                      <ShareFeature name={f.name} onShare={shareFeature(f)} why={shareWhy} />
                     </div>
                     <div className="cs-sub">{f.summary}</div>
                   </li>

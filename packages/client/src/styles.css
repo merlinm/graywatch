@@ -5460,7 +5460,8 @@ button.token-row .row-sub {
 .cs-spell .cs-row {
   gap: 6px;
 }
-.cs-spell .cs-row > b {
+.cs-spell .cs-row > b,
+.cs-features .cs-row > b {
   flex: 1;
 }
 .cs-tag.worn {

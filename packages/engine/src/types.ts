@@ -1193,6 +1193,8 @@ export type SceneIntent =
   /** Posts a spell's description to the table's log: from a creature one controls, or (none) from oneself, as from the spell library. */
   | { type: 'spell.share'; creatureId?: string | null; spellId: string }
   | { type: 'feature.share'; creatureId: string; featureId: string }
+  /** Posts one of a character's attacks to the log: its to-hit, damage and reach or range, as its sheet gives them. */
+  | { type: 'attack.share'; creatureId: string; attackId: string }
   /**
    * Use a feature the GM rules on (an uploaded class's "With GM" feature):
    * in combat it costs what it says (action, bonus action or reaction), it
