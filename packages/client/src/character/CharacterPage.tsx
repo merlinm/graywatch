@@ -311,6 +311,19 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
   ];
   /* A step that went away (a race with no subraces) falls back to the one before it. */
   const tab = crumbs.some((c) => c.id === tabWanted) ? tabWanted : tabWanted === 'subrace' ? 'race' : 'class';
+  /* On a spell step, its picks grouped by where they come from. */
+  const spellKind = SPELL_STEPS.find((k) => k.id === tab)?.kind;
+  const spellGroups = (
+    spellKind
+      ? choiceGroups(
+          spellList.filter((c) => c.kind === spellKind),
+          derived.pending,
+          null,
+        )
+      : []
+  ).sort((a, b) => Number(!a.id.startsWith('Class')) - Number(!b.id.startsWith('Class')));
+  const [spellTab, setSpellTab] = useState<string | null>(null);
+  const spellSub = spellGroups.find((g) => g.id === spellTab) ?? spellGroups[0];
   const at = crumbs.findIndex((c) => c.id === tab);
   const go = (id: string) => {
     setTab(id);
@@ -579,9 +592,11 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                 tab === k.id && (
                   <div key={k.id} className="choices-step">
                     <h3>{k.label}</h3>
-                    <Scroller key={k.id} className="choices-scroll" label={k.label}>
+                    {/* Picks from more than one source (a high elf's wizard cantrip beside the class's) each get a tab, so none hides below a long list. */}
+                    {spellGroups.length > 1 && <SubTabs tabs={spellGroups} current={spellSub!.id} onGo={setSpellTab} />}
+                    <Scroller key={`${k.id}/${spellSub?.id}`} className="choices-scroll" label={k.label}>
                       <ChoiceList
-                        choices={spellList.filter((c) => c.kind === k.kind)}
+                        choices={spellList.filter((c) => c.kind === k.kind && (!spellSub || groupOf(c) === spellSub.id))}
                         build={build}
                         sheet={derived.sheet}
                         errors={derived.errors}
