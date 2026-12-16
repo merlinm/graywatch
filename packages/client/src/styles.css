@@ -5465,8 +5465,15 @@ button.token-row .row-sub {
 }
 .cs-spell .cs-row {
   gap: 6px;
+  align-items: center;
 }
-.cs-spell .cs-row > b,
+/* The badges sit by the name; the book and chat buttons keep to the right. */
+.cs-spell .cs-row .spell-text-btn {
+  margin-left: auto;
+}
+.cs-spell .cs-row .quick-tip {
+  margin-left: -3px;
+}
 .cs-features .cs-row > b {
   flex: 1;
 }
@@ -10789,6 +10796,30 @@ button.link.danger-link {
   paint-order: stroke;
   font-weight: bold;
   text-anchor: middle;
+}
+/* A badge's quick tooltip: QuickTip in spellText.tsx. */
+.quick-tip {
+  display: inline-flex;
+  align-items: center;
+}
+.quick-tip .conc-badge {
+  vertical-align: 0;
+}
+.quick-tip-box {
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 10000;
+  max-width: 260px;
+  padding: 5px 8px;
+  border: 1px solid rgba(138, 106, 42, 0.7);
+  border-radius: 4px;
+  background: #fbf5e6;
+  color: #2a2116;
+  font:
+    12px/1.35 system-ui,
+    sans-serif;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
 }
 /* A concentration spell's badge, beside its name wherever spells are listed. */
 .conc-badge {
