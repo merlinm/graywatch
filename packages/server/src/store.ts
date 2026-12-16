@@ -994,7 +994,8 @@ export async function deleteScene(pool: pg.Pool, actor: Actor, campaignId: numbe
 /*
  * The GM removes a player from the campaign, under one intent number: each
  * of the player's characters leaves its map and the campaign, two steps
- * each, then the player goes. Not the GM. A retry finds them gone.
+ * each, then the player goes, remembered so the campaign is not offered
+ * to them again. Not the GM. A retry finds them gone.
  */
 export async function removeMember(pool: pg.Pool, actor: Actor, campaignId: number, accountId: number): Promise<void> {
   return tx(pool, async (c) => {
@@ -1017,7 +1018,7 @@ export async function removeMember(pool: pg.Pool, actor: Actor, campaignId: numb
       const r = await characterInTx(c, { ...actor, characterId, intent: { type: 'character.detach', reason: 'player removed by the GM' } }, step++);
       if (!r.ok) throw coded(r.message, r.code);
     }
-    await c.query('DELETE FROM gw.campaign_member WHERE campaign_id = $1 AND account_id = $2 AND role = $3', [campaignId, accountId, 'player']);
+    await c.query('SELECT gw.campaign_member_remove($1, $2)', [campaignId, accountId]);
   });
 }
 

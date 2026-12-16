@@ -45,8 +45,14 @@ export interface Me {
     /** Open to the players; closed, they see no map. */
     open: boolean;
     /** Every map for the GM; for a player, only the current one while open. */
-    scenes: { sceneId: number; name: string; status: string; mode: string }[];
+    scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null }[];
+    /** Listed on everyone's home page for players to join. */
+    lookingForPlayers: boolean;
+    /** The characters playing in it, for their tokens on its card. */
+    party: { characterId: number; name: string; portrait: string | null }[];
   }[];
+  /** Other GMs' campaigns looking for players: not ones this account is in, or was removed from. */
+  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean }[];
   characters: {
     characterId: number;
     name: string;
@@ -57,6 +63,11 @@ export interface Me {
     hp: number | null;
     maxHp: number | null;
     joined: { campaignId: number; status: 'pending' | 'approved' } | null;
+    /** Its picture, as on its token. */
+    portrait: string | null;
+    race: string | null;
+    classId: string | null;
+    classes: { classId: string; level: number }[] | null;
   }[];
 }
 
@@ -152,6 +163,8 @@ export interface CampaignView {
   role: 'gm' | 'player';
   settings: Record<string, unknown>;
   inviteCode: string | null;
+  /** Listed on everyone's home page for players to join. */
+  lookingForPlayers: boolean;
   members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
   characters: {
     characterId: number;

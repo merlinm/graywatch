@@ -1048,6 +1048,21 @@ export function createGateway(opts: GatewayOptions): Gateway {
         const c = await pool.query<{ current: number | null }>('SELECT gw.campaign_current($1) AS current', [campaignId]);
         return send(res, 200, { open: body.open, currentSceneId: c.rows[0]?.current ?? null });
       }
+      /* The GM's joining settings: listed on everyone's home page, and whether characters wait for approval. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'joining') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM changes how players join');
+        const body = await readJson(req);
+        if (typeof body.lookingForPlayers !== 'boolean' || typeof body.approvalRequired !== 'boolean')
+          throw new HttpError(400, 'invalid', 'lookingForPlayers and approvalRequired are true or false');
+        await pool.query('SELECT gw.campaign_joining_set($1, $2, $3)', [campaignId, body.lookingForPlayers, body.approvalRequired]);
+        return send(res, 200, { lookingForPlayers: body.lookingForPlayers, approvalRequired: body.approvalRequired });
+      }
+      /* Anyone joins, as a player, a campaign looking for players; not one they were removed from. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'join') {
+        const r = await pool.query<{ ok: boolean }>('SELECT gw.campaign_join_listed($1, $2) AS ok', [campaignId, accountId]);
+        if (!r.rows[0]?.ok) throw new HttpError(404, 'not_found', 'this campaign is not looking for players');
+        return send(res, 200, { campaignId });
+      }
       /* The GM turns the invite link on (a fresh code each time) or off. */
       if (method === 'POST' && path.length === 3 && path[2] === 'invite') {
         if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM manages invites');

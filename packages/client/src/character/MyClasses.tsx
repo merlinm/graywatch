@@ -216,7 +216,7 @@ export function MyClassPage({ classKey }: { classKey: string }) {
             Homebrew, yours alone: version {k.version}, uploaded {new Date(k.uploaded).toLocaleString()}. A character keeps the version it took until you move
             it up from its page.
           </p>
-          <div className="row">
+          <div className="hb-class-actions">
             <UploadButton
               label="Upload a new version"
               onDone={(r) => {
@@ -227,7 +227,7 @@ export function MyClassPage({ classKey }: { classKey: string }) {
             <button type="button" onClick={download}>
               Download the file
             </button>
-            <button type="button" className="link danger" onClick={() => void remove()}>
+            <button type="button" className="link hb-remove" onClick={() => void remove()}>
               Remove
             </button>
           </div>
@@ -245,7 +245,9 @@ export function MyClassPage({ classKey }: { classKey: string }) {
             </p>
           )}
           <h2 className="lore-section">What the engine made of it</h2>
-          <ClassReportView report={k.report} />
+          <div className="card lore-detail">
+            <ClassReportView report={k.report} />
+          </div>
         </>
       )}
     </div>

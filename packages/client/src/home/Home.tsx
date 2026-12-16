@@ -1,13 +1,14 @@
 /*
- * The page after sign-in: your characters and your campaigns. Characters
- * belong to the account and join one campaign at a time; anyone can start a
- * campaign and run it as GM.
+ * The page after sign-in: your characters and your campaigns, as cards, and
+ * campaigns of other GMs that are looking for players. Characters belong to
+ * the account and join one campaign at a time; anyone can start a campaign
+ * and run it as GM.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import { api, session, type CampaignPackageInfo, type Me } from '../api';
-import { deleteCampaign } from '../campaign/deleteCampaign';
+import { artUrl, thumbUrl } from '../art';
 import { installPackage } from '../lore/packages';
 import { readBackup, restoreCharacter } from './restore';
 import { homeKey, homeName } from '../character/MyClasses';
@@ -19,23 +20,35 @@ export const nameOf = (id: string | null | undefined) =>
 export const classText = (x: { classId?: string | null; classes?: { classId: string; level: number }[] | null | undefined }) =>
   x.classes && x.classes.length > 1 ? x.classes.map((k) => `${nameOf(k.classId)} ${k.level}`).join(' / ') : nameOf(x.classId);
 
+type Character = Me['characters'][number];
+type Campaign = Me['campaigns'][number];
+type Listed = Me['looking'][number];
+
+/* A campaign card's colour when it has no map picture to show: steady for each campaign. */
+const tint = (id: number): CSSProperties => {
+  const h = (id * 67) % 360;
+  return { background: `linear-gradient(150deg, hsl(${h} 32% 30%), hsl(${(h + 20) % 360} 30% 15%))` };
+};
+
+/** A character's round token, with its picture (or initial); the ring fills with its hit points. */
+function Token({ c, size }: { c: { characterId: number; name: string; portrait: string | null; hp?: number | null; maxHp?: number | null }; size: number }) {
+  const hurt = c.hp != null && c.maxHp ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 1;
+  const initial = c.name.trim().charAt(0).toUpperCase() || '?';
+  return (
+    <span className="hm-token" style={{ width: size, height: size, background: `conic-gradient(#e2b34a 0 ${hurt * 100}%, #5a4630 ${hurt * 100}% 100%)` }}>
+      <span className="hm-face" style={{ fontSize: size * 0.4 }}>
+        {c.portrait ? <img src={artUrl(c.portrait, null, c.characterId)} alt="" draggable={false} /> : initial}
+      </span>
+    </span>
+  );
+}
+
 export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [campaignName, setCampaignName] = useState('');
   const [making, setMaking] = useState(false);
-  /* The built-in campaigns one can start from; '' starts a blank one. */
-  const [packs, setPacks] = useState<CampaignPackageInfo[]>([]);
-  const [from, setFrom] = useState('');
-  const pack = packs.find((p) => p.id === from);
-
-  useEffect(() => {
-    if (making && !packs.length)
-      api<{ packages: CampaignPackageInfo[] }>('GET', '/packages').then(
-        (r) => setPacks(r.packages),
-        () => {},
-      );
-  }, [making, packs.length]);
+  const [showClosed, setShowClosed] = useState(false);
+  const [joining, setJoining] = useState<Listed | null>(null);
 
   const newCharacter = async () => {
     setBusy(true);
@@ -72,148 +85,317 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
     input.click();
   };
 
-  const newCampaign = async () => {
+  const campaignName = (id: number | null) => me.campaigns.find((c) => c.campaignId === id)?.name;
+  /* The GM's campaigns closed to players and not looking for any (in the making, or old) fold away; the rest show. */
+  const folded = (c: Campaign) => c.role === 'gm' && !c.open && !c.lookingForPlayers;
+  const open = me.campaigns.filter((c) => !folded(c));
+  const closed = me.campaigns.filter(folded);
+
+  return (
+    <div className="page wide homepage">
+      {error && <p className="error">{error}</p>}
+
+      <section>
+        <div className="hm-head">
+          <h2>Your characters</h2>
+          <span className="hm-count">{me.characters.length || ''}</span>
+          <button className="link hm-aside" disabled={busy} title="Bring back a character from a backup file, as a new copy" onClick={restore}>
+            Restore from a backup…
+          </button>
+        </div>
+        <div className="hm-cards">
+          <button className="hm-card hm-blank hm-char" disabled={busy} onClick={() => void newCharacter()}>
+            <span className="hm-blank-token">+</span>
+            <b>Click to create</b>
+            <span className="hm-sub">a new character</span>
+          </button>
+          {me.characters.map((c) => (
+            <CharacterCard key={c.characterId} c={c} campaignName={campaignName} />
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="hm-head">
+          <h2>Your campaigns</h2>
+          <span className="hm-count">{open.length || ''}</span>
+        </div>
+        {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} />}
+        <div className="hm-cards">
+          {!making && (
+            <button className="hm-card hm-blank hm-camp" onClick={() => setMaking(true)}>
+              <span className="hm-blank-map">+</span>
+              <b>Click to create</b>
+              <span className="hm-sub">a campaign, or start from a pack</span>
+            </button>
+          )}
+          {(showClosed ? [...open, ...closed] : open).map((c) => (
+            <CampaignCard key={c.campaignId} c={c} />
+          ))}
+        </div>
+        {closed.length > 0 && (
+          <button className="link hm-fold" onClick={() => setShowClosed(!showClosed)}>
+            {showClosed ? '▾' : '▸'} Closed to players · {closed.length}
+          </button>
+        )}
+      </section>
+
+      {me.looking.length > 0 && (
+        <section className="hm-looking">
+          <div className="hm-head">
+            <h2>Looking for players</h2>
+            <span className="hm-sub">Campaigns whose GM has opened them to anyone. Click one to join.</span>
+          </div>
+          <div className="hm-cards">
+            {me.looking.map((l) => (
+              <button key={l.campaignId} className="hm-card hm-camp hm-listed" onClick={() => setJoining(l)}>
+                <span className="hm-banner" style={tint(l.campaignId)}>
+                  {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
+                </span>
+                <span className="hm-body">
+                  <b className="hm-name">{l.name}</b>
+                  <span className="hm-line">
+                    {l.players === 0 ? 'No players yet' : `${l.players} ${l.players === 1 ? 'player' : 'players'} so far`}
+                    {l.approvalRequired ? ' · the GM approves' : ''}
+                  </span>
+                  <span className="button hm-join">{l.approvalRequired ? 'Ask to join' : 'Join'}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="hm-sub">Campaigns you are already in, or have been removed from, are not listed.</p>
+        </section>
+      )}
+
+      {joining && (
+        <JoinDialog
+          listed={joining}
+          me={me}
+          onClose={() => setJoining(null)}
+          onJoined={() => {
+            setJoining(null);
+            reloadMe();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CharacterCard({ c, campaignName }: { c: Character; campaignName: (id: number | null) => string | undefined }) {
+  const [menu, setMenu] = useState(false);
+  const tag =
+    c.status === 'draft'
+      ? { text: 'Draft: not finished', kind: 'draft' }
+      : c.joined?.status === 'pending'
+        ? { text: `Waiting for GM · ${campaignName(c.joined.campaignId) ?? 'a campaign'}`, kind: 'wait' }
+        : c.joined
+          ? { text: `In ${campaignName(c.joined.campaignId) ?? 'a campaign'}`, kind: 'in' }
+          : { text: 'Free', kind: 'free' };
+  const what = [c.race ? nameOf(c.race) : '', classText(c)].filter(Boolean).join(' ');
+  return (
+    <div className="hm-card hm-char">
+      <button className="hm-more" aria-label={`More for ${c.name || 'this character'}`} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+        ⋯
+      </button>
+      {menu && (
+        <div className="hm-menu" onMouseLeave={() => setMenu(false)}>
+          <a href={`/api/characters/${c.characterId}/backup`} download onClick={() => setMenu(false)}>
+            Download backup
+          </a>
+        </div>
+      )}
+      <a className="hm-char-link" href={`#/character/${c.characterId}`}>
+        <Token c={c} size={112} />
+        <b className="hm-name">{c.name || 'Unnamed character'}</b>
+        <span className="hm-line">{c.status === 'draft' ? what || 'Not finished' : `Level ${c.level} ${what}`}</span>
+        {c.hp !== null && c.maxHp !== null && (
+          <span className="hm-hp">
+            HP {c.hp} / {c.maxHp}
+          </span>
+        )}
+        <span className={`hm-tag ${tag.kind}`}>{tag.text}</span>
+      </a>
+    </div>
+  );
+}
+
+function CampaignCard({ c }: { c: Campaign }) {
+  /* The map the players are on; players are only ever sent there. */
+  const live = c.scenes.find((s) => s.sceneId === c.currentSceneId) ?? c.scenes[0];
+  const picture = live?.background ? thumbUrl(artUrl(live.background, c.campaignId)) : null;
+  const players = c.party.length;
+  return (
+    <div className="hm-card hm-camp">
+      <span className="hm-banner" style={picture ? undefined : tint(c.campaignId)}>
+        {picture && <img src={picture} alt="" draggable={false} />}
+        <span className="hm-chip">{c.role === 'gm' ? 'GM' : 'Player'}</span>
+        {c.lookingForPlayers && <span className="hm-chip hm-lfp">Looking for players</span>}
+        {!c.open && <span className="hm-chip hm-closed">Closed</span>}
+        {players > 0 && (
+          <span className="hm-party">
+            {c.party.slice(0, 6).map((p) => (
+              <span key={p.characterId} title={p.name}>
+                <Token c={p} size={30} />
+              </span>
+            ))}
+            {players > 6 && <span className="hm-more-party">+{players - 6}</span>}
+          </span>
+        )}
+      </span>
+      <span className="hm-body">
+        <a className="hm-name" href={`#/campaign/${c.campaignId}`}>
+          {c.name}
+        </a>
+        <span className="hm-line">
+          {live ? `Now: ${live.name}` : c.role === 'gm' ? 'No maps yet' : 'The GM has not opened it yet'} · {players}{' '}
+          {players === 1 ? 'character' : 'characters'}
+        </span>
+        <span className="hm-actions">
+          {live && (c.role === 'gm' || c.open) ? (
+            <a className="button primary" href={`#/scene/${c.campaignId}/${live.sceneId}`}>
+              {c.role === 'gm' ? `Enter ${live.name}` : 'Enter the campaign'}
+            </a>
+          ) : (
+            <a className="button primary" href={`#/campaign/${c.campaignId}`}>
+              Campaign page
+            </a>
+          )}
+          <a className="button hm-gear" href={`#/campaign/${c.campaignId}`} aria-label={`${c.name}: campaign page`} data-tip="Campaign page">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" />
+            </svg>
+          </a>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function NewCampaign({ accountId, onCancel }: { accountId: number; onCancel: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  /* The built-in campaigns one can start from; '' starts a blank one. */
+  const [packs, setPacks] = useState<CampaignPackageInfo[]>([]);
+  const [from, setFrom] = useState('');
+  const pack = packs.find((p) => p.id === from);
+  useEffect(() => {
+    api<{ packages: CampaignPackageInfo[] }>('GET', '/packages').then(
+      (r) => setPacks(r.packages),
+      () => {},
+    );
+  }, []);
+  const create = async () => {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: campaignName.trim() || pack?.title });
-      if (pack) await installPackage(me.accountId, r.campaignId, pack.id);
+      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: name.trim() || pack?.title });
+      if (pack) await installPackage(accountId, r.campaignId, pack.id);
       location.hash = `#/campaign/${r.campaignId}`;
     } catch (err) {
       setError((err as Error).message);
-    } finally {
       setBusy(false);
     }
   };
-
-  const campaignName_ = (id: number | null) => me.campaigns.find((c) => c.campaignId === id)?.name;
-
   return (
-    <div className="page wide">
+    <form
+      className="hm-new"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void create();
+      }}
+    >
+      <label>
+        Start from{' '}
+        <select value={from} onChange={(e) => setFrom(e.target.value)}>
+          <option value="">A blank campaign</option>
+          {packs.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title} (levels {p.levels})
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Campaign name <input autoFocus value={name} maxLength={80} placeholder={pack?.title} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <button className="primary" disabled={busy || !(name.trim() || pack)}>
+        {busy && pack ? 'Setting up…' : 'Create'}
+      </button>
+      <button type="button" className="link" onClick={onCancel}>
+        cancel
+      </button>
+      {pack && <p className="small">{pack.summary} Its handouts, GM guides and maps come with it; you reveal the handouts in play.</p>}
+      <p className="hm-sub">You will be its GM. Invite players from the campaign page, or list it as looking for players.</p>
       {error && <p className="error">{error}</p>}
-      <div className="home">
-        <section>
-          <div className="section-head">
-            <h2>Your characters</h2>
-            <div className="row-actions">
-              <button disabled={busy} title="Bring back a character from a backup file, as a new copy" onClick={restore}>
-                Restore from backup…
-              </button>
-              <button className="primary" disabled={busy} onClick={newCharacter}>
-                New character
-              </button>
-            </div>
-          </div>
-          {me.characters.length === 0 && <p className="muted">No characters yet. Make one, then bring it to a campaign.</p>}
-          <ul className="cards">
-            {me.characters.map((c) => (
-              <li key={c.characterId}>
-                <a className="card link-card" href={`#/character/${c.characterId}`}>
-                  <strong>{c.name || 'Unnamed character'}</strong>
-                  <span className="muted">
-                    {c.status === 'draft' ? 'Draft: not finished' : `Level ${c.level}`}
-                    {c.hp !== null && ` · ${c.hp}/${c.maxHp} HP`}
-                  </span>
-                  {c.joined && (
-                    <span className={`tag ${c.joined.status === 'pending' ? 'warn' : ''}`}>
-                      {c.joined.status === 'pending' ? 'waiting to join' : 'playing in'} {campaignName_(c.joined.campaignId) ?? 'a campaign'}
-                    </span>
-                  )}
-                </a>
-                <a className="backup-link small" href={`/api/characters/${c.characterId}/backup`} download>
-                  Download backup
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
+    </form>
+  );
+}
 
-        <section>
-          <div className="section-head">
-            <h2>Your campaigns</h2>
-            {!making && (
-              <button disabled={busy} onClick={() => setMaking(true)}>
-                New campaign
-              </button>
-            )}
-          </div>
-          {making && (
-            <form
-              className="card inline-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                newCampaign();
-              }}
-            >
-              <label>
-                Start from{' '}
-                <select value={from} onChange={(e) => setFrom(e.target.value)}>
-                  <option value="">A blank campaign</option>
-                  {packs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title} (levels {p.levels})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Campaign name{' '}
-                <input autoFocus value={campaignName} maxLength={80} placeholder={pack?.title} onChange={(e) => setCampaignName(e.target.value)} />
-              </label>
-              <button className="primary" disabled={busy || !(campaignName.trim() || pack)}>
-                {busy && pack ? 'Setting up…' : 'Create'}
-              </button>
-              <button type="button" className="link" onClick={() => setMaking(false)}>
-                cancel
-              </button>
-              {pack && <p className="small">{pack.summary} Its handouts, GM guides and maps come with it; you reveal the handouts in play.</p>}
-              <p className="muted">You will be its GM. Invite players from the campaign page.</p>
-            </form>
-          )}
-          {me.campaigns.length === 0 && !making && <p className="muted">You are in no campaigns yet. A GM can send you an invite link, or start your own.</p>}
-          <ul className="cards">
-            {me.campaigns.map((c) => {
-              /* The map the players are on; players are only ever sent there. */
-              const live = c.scenes.find((s) => s.sceneId === c.currentSceneId) ?? c.scenes[0];
-              return (
-                <li key={c.campaignId} className="card">
-                  <div className="section-head">
-                    <a href={`#/campaign/${c.campaignId}`}>
-                      <strong>{c.name}</strong>
-                    </a>
-                    <span className="tag">{c.role === 'gm' ? 'GM' : 'player'}</span>
-                    {!c.open && <span className="tag muted">closed</span>}
-                  </div>
-                  <div className="row-actions">
-                    {live && (
-                      <a className="button primary" href={`#/scene/${c.campaignId}/${live.sceneId}`}>
-                        {c.role === 'gm' ? `Enter ${live.name}` : 'Enter the campaign'}
-                      </a>
-                    )}
-                    {!live && c.role === 'player' && !c.open && <span className="muted small">The GM has not opened it to players yet.</span>}
-                    <a href={`#/campaign/${c.campaignId}`}>Campaign page</a>
-                    {c.role === 'gm' && (
-                      <button
-                        className="link danger-link"
-                        disabled={busy}
-                        onClick={async () => {
-                          setError(null);
-                          try {
-                            if (await deleteCampaign(me.accountId, c)) reloadMe();
-                          } catch (err) {
-                            setError((err as Error).message);
-                          }
-                        }}
-                      >
-                        Delete…
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+/** Joining a listed campaign: which character goes (a free one, or a new one made for it). */
+function JoinDialog({ listed, me, onClose, onJoined }: { listed: Listed; me: Me; onClose: () => void; onJoined: () => void }) {
+  const free = me.characters.filter((c) => c.status === 'active' && !c.joined);
+  const taken = me.characters.filter((c) => c.status === 'active' && c.joined);
+  const [picked, setPicked] = useState<number | 'new'>(free[0]?.characterId ?? 'new');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pickedName = picked === 'new' ? 'a new character' : (free.find((c) => c.characterId === picked)?.name ?? '');
+  const join = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('POST', `/campaigns/${listed.campaignId}/join`);
+      if (picked === 'new') {
+        const r = await session.submit(me.accountId, { newCharacter: true }, { type: 'character.create', name: '' });
+        if (!r.ok) throw new Error(r.message);
+        location.hash = `#/character/${r.characterId}`;
+        return;
+      }
+      const r = await session.submit(me.accountId, { characterId: picked }, { type: 'character.attach', campaignId: String(listed.campaignId) });
+      if (!r.ok) throw new Error(r.message);
+      onJoined();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="hm-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="hm-dialog" role="dialog" aria-label={`Join ${listed.name}`}>
+        <h2>Join {listed.name}</h2>
+        <p className="hm-sub">
+          {listed.gmName ? `GM ${listed.gmName} · ` : ''}
+          {listed.players === 0 ? 'no players yet' : `${listed.players} ${listed.players === 1 ? 'player' : 'players'} so far`}
+        </p>
+        <p>Which character joins?</p>
+        <div className="hm-pick">
+          {free.map((c) => (
+            <button key={c.characterId} className={picked === c.characterId ? 'on' : ''} onClick={() => setPicked(c.characterId)}>
+              <Token c={c} size={60} />
+              <b>{c.name}</b>
+              <span>Level {c.level}</span>
+            </button>
+          ))}
+          <button className={picked === 'new' ? 'on' : ''} onClick={() => setPicked('new')}>
+            <span className="hm-blank-token small">+</span>
+            <b>New…</b>
+            <span>Make one for it</span>
+          </button>
+        </div>
+        <p className="hm-sub">
+          {taken.length > 0 &&
+            `${taken.length === 1 ? 'One of your characters is' : `${taken.length} of your characters are`} in other campaigns: a character plays in one at a time. `}
+          {listed.approvalRequired ? 'The GM approves your character; until then its card says Waiting for GM.' : 'Your character joins at once.'}{' '}
+          {picked === 'new' ? 'You join now, and make the character next; bring it in from its page.' : ''}
+        </p>
+        {error && <p className="error">{error}</p>}
+        <div className="hm-dialog-foot">
+          <button onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={busy} onClick={() => void join()}>
+            {listed.approvalRequired ? 'Ask to join' : 'Join'} with {pickedName}
+          </button>
+        </div>
       </div>
     </div>
   );

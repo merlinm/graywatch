@@ -27,8 +27,14 @@ export interface Home {
     /** Open to the players; closed, they see no map. */
     open: boolean;
     /** Every map for the GM; for a player, only the current one while open. */
-    scenes: { sceneId: number; name: string; status: string; mode: string }[];
+    scenes: { sceneId: number; name: string; status: string; mode: string; background: string | null }[];
+    /** Listed on everyone's home page for players to join. */
+    lookingForPlayers: boolean;
+    /** The characters playing in it, for their tokens on its card. */
+    party: { characterId: number; name: string; portrait: string | null }[];
   }[];
+  /** Other GMs' campaigns looking for players: not ones this account is in, or was removed from. */
+  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean }[];
   characters: {
     characterId: number;
     name: string;
@@ -40,6 +46,11 @@ export interface Home {
     maxHp: number | null;
     /** The campaign the character belongs to, waiting for approval or approved. */
     joined: { campaignId: number; status: 'pending' | 'approved' } | null;
+    /** Its picture, as on its token. */
+    portrait: string | null;
+    race: string | null;
+    classId: string | null;
+    classes: { classId: string; level: number }[] | null;
   }[];
 }
 
@@ -52,8 +63,16 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
   ).rows[0];
   if (!a) return null;
   const campaigns = (
-    await db.query<{ campaign_id: number; name: string; role: 'gm' | 'player'; clock: number; current: number | null; is_open: boolean }>(
-      `SELECT c.campaign_id, c.name, m.role, c.clock, gw.campaign_current(c.campaign_id) AS current, c.is_open
+    await db.query<{
+      campaign_id: number;
+      name: string;
+      role: 'gm' | 'player';
+      clock: number;
+      current: number | null;
+      is_open: boolean;
+      looking_for_players: boolean;
+    }>(
+      `SELECT c.campaign_id, c.name, m.role, c.clock, gw.campaign_current(c.campaign_id) AS current, c.is_open, c.looking_for_players
        FROM gw.campaign_member m
        JOIN gw.campaign c ON c.campaign_id = m.campaign_id
        WHERE m.account_id = $1
@@ -62,8 +81,8 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     )
   ).rows;
   const scenes = (
-    await db.query<{ campaign_id: number; scene_id: number; name: string; status: string; mode: string }>(
-      `SELECT s.campaign_id, s.scene_id, s.name, s.status, s.mode
+    await db.query<{ campaign_id: number; scene_id: number; name: string; status: string; mode: string; background: string | null }>(
+      `SELECT s.campaign_id, s.scene_id, s.name, s.status, s.mode, s.state->>'background' AS background
        FROM gw.scene s
        JOIN gw.campaign_member m ON m.campaign_id = s.campaign_id
        WHERE m.account_id = $1
@@ -83,14 +102,38 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       max_hp: number | null;
       joined_id: number | null;
       joined_status: 'pending' | 'approved' | null;
+      portrait: string | null;
+      race: string | null;
+      class_id: string | null;
+      classes: { classId: string; level: number }[] | null;
     }>(
       `SELECT ch.character_id, ch.name, ch.status, ch.level, ch.campaign_id, ch.scene_id, ch.hp, ch.max_hp,
-         cc.campaign_id AS joined_id, cc.status AS joined_status
+         cc.campaign_id AS joined_id, cc.status AS joined_status, ch.state->>'portrait' AS portrait,
+         coalesce(ch.state->'sheet'->>'race', ch.build->>'race') AS race,
+         coalesce(ch.state->'sheet'->>'classId', ch.build->>'classId') AS class_id,
+         ch.state->'sheet'->'classes' AS classes
        FROM gw.character ch
        LEFT JOIN gw.campaign_character cc
          ON cc.character_id = ch.character_id AND cc.status IN ('pending', 'approved')
        WHERE ch.account_id = $1
        ORDER BY ch.character_id`,
+      [accountId],
+    )
+  ).rows;
+  const party = (
+    await db.query<{ campaign_id: number; character_id: number; name: string; portrait: string | null }>(
+      `SELECT cc.campaign_id, ch.character_id, ch.name, ch.state->>'portrait' AS portrait
+       FROM gw.campaign_member m
+       JOIN gw.campaign_character cc ON cc.campaign_id = m.campaign_id AND cc.status = 'approved'
+       JOIN gw.character ch ON ch.character_id = cc.character_id
+       WHERE m.account_id = $1
+       ORDER BY cc.campaign_id, ch.name`,
+      [accountId],
+    )
+  ).rows;
+  const looking = (
+    await db.query<{ campaign_id: number; name: string; gm_name: string | null; players: number; approval_required: boolean }>(
+      'SELECT * FROM gw.campaigns_looking($1)',
       [accountId],
     )
   ).rows;
@@ -108,7 +151,16 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       open: c.is_open,
       scenes: scenes
         .filter((s) => s.campaign_id === c.campaign_id && (c.role === 'gm' || (c.is_open && s.scene_id === c.current)))
-        .map((s) => ({ sceneId: s.scene_id, name: s.name, status: s.status, mode: s.mode })),
+        .map((s) => ({ sceneId: s.scene_id, name: s.name, status: s.status, mode: s.mode, background: s.background })),
+      lookingForPlayers: c.looking_for_players,
+      party: party.filter((p) => p.campaign_id === c.campaign_id).map((p) => ({ characterId: p.character_id, name: p.name, portrait: p.portrait })),
+    })),
+    looking: looking.map((l) => ({
+      campaignId: Number(l.campaign_id),
+      name: l.name,
+      gmName: l.gm_name,
+      players: l.players,
+      approvalRequired: l.approval_required,
     })),
     characters: characters.map((c) => ({
       characterId: c.character_id,
@@ -120,6 +172,10 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       hp: c.hp,
       maxHp: c.max_hp,
       joined: c.joined_id ? { campaignId: c.joined_id, status: c.joined_status! } : null,
+      portrait: c.portrait,
+      race: c.race,
+      classId: c.class_id,
+      classes: Array.isArray(c.classes) ? c.classes.map((k) => ({ classId: k.classId, level: k.level })) : null,
     })),
   };
 }
@@ -333,6 +389,8 @@ export interface CampaignView {
   settings: Record<string, unknown>;
   /** Only for the GM; null when invites are off. */
   inviteCode: string | null;
+  /** Listed on everyone's home page for players to join. */
+  lookingForPlayers: boolean;
   members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
   characters: {
     characterId: number;
@@ -374,8 +432,10 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
       role: 'gm' | 'player' | null;
       current: number | null;
       is_open: boolean;
+      looking_for_players: boolean;
     }>(
-      `SELECT c.name, c.settings, c.invite_code, gw.member_role(c.campaign_id, $2) AS role, gw.campaign_current(c.campaign_id) AS current, c.is_open
+      `SELECT c.name, c.settings, c.invite_code, gw.member_role(c.campaign_id, $2) AS role, gw.campaign_current(c.campaign_id) AS current, c.is_open,
+         c.looking_for_players
        FROM gw.campaign c
        WHERE c.campaign_id = $1`,
       [campaignId, accountId],
@@ -434,6 +494,7 @@ export async function campaignView(db: Db, campaignId: number, accountId: number
     role: c.role,
     settings: c.settings,
     inviteCode: c.role === 'gm' ? c.invite_code : null,
+    lookingForPlayers: c.looking_for_players,
     members: members.map((m) => ({ accountId: m.account_id, displayName: m.display_name, role: m.role })),
     characters: characters.map((x) => ({
       characterId: x.character_id,

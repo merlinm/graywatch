@@ -619,7 +619,12 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
     setBusy(false);
   };
   const removeMember = async (m: { accountId: number; displayName: string }) => {
-    if (!confirm(`Remove ${m.displayName} from “${view!.name}”? Their characters leave its maps and the campaign; the characters themselves are kept.`)) return;
+    if (
+      !confirm(
+        `Remove ${m.displayName} from “${view!.name}”? Their characters leave its maps and the campaign; the characters themselves are kept. It is no longer offered to them on their home page; an invite link lets them back in.`,
+      )
+    )
+      return;
     setBusy(true);
     try {
       const r = await session.submit(me.accountId, { campaignId, removeMember: true }, { type: 'campaign.removeMember', accountId: m.accountId });
@@ -724,6 +729,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
                 </p>
               </div>
             )}
+            {gm && <JoiningBox view={view} reload={load} onError={setError} />}
           </section>
 
           <section className="card camp-chars">
@@ -887,6 +893,36 @@ export function InvitePage({ code, reloadMe }: { code: string; reloadMe: () => v
         )}
         <p className="muted small">After joining, bring one of your characters or make a new one.</p>
       </section>
+    </div>
+  );
+}
+
+/** The GM's joining settings: listed on everyone's home page for players to join, and whether characters wait for approval. */
+function JoiningBox({ view, reload, onError }: { view: CampaignView; reload: () => void; onError: (m: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const approval = view.settings.approvalRequired !== false;
+  const save = async (lookingForPlayers: boolean, approvalRequired: boolean) => {
+    setBusy(true);
+    onError(null);
+    try {
+      await api('POST', `/campaigns/${view.campaignId}/joining`, { lookingForPlayers, approvalRequired });
+      reload();
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="camp-joining">
+      <label className="check">
+        <input type="checkbox" checked={view.lookingForPlayers} disabled={busy} onChange={(e) => void save(e.target.checked, approval)} />
+        Looking for players: list it on everyone's home page, to join without an invite
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={approval} disabled={busy} onChange={(e) => void save(view.lookingForPlayers, e.target.checked)} />
+        Characters that join wait for my approval
+      </label>
     </div>
   );
 }

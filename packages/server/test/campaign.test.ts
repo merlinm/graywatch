@@ -1,6 +1,8 @@
 import { mapFromRows, scriptedRng, type CharacterBuild, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { home } from '../src/views';
 import {
+  campaignRules,
   createCampaign,
   createCharacter,
   createScene,
@@ -258,5 +260,47 @@ describe('players', () => {
     expect(await verifyStream(pool, { stream: 'scene', campaignId: campaign, sceneId })).toMatchObject({ ok: true });
     /* A retry of the same intent finds them gone. */
     await removeMember(pool, { ...gm.actor(gm.last) }, campaign, bob.accountId);
+  });
+});
+
+describe('campaigns looking for players', () => {
+  it('lists them on home pages; anyone joins; a removed player is not offered it again until invited', async () => {
+    const carol = await signIn(pool, 'Carol');
+    const listed = await createCampaign(pool, gm.accountId, 'Open Table');
+    const lookingFor = async (who: Client) => (await home(pool, who.accountId))!.looking.map((l) => l.campaignId);
+    const joinListed = async (who: Client) =>
+      (await pool.query<{ ok: boolean }>('SELECT gw.campaign_join_listed($1, $2) AS ok', [listed, who.accountId])).rows[0]!.ok;
+
+    expect(await lookingFor(carol)).not.toContain(listed);
+    expect(await joinListed(carol)).toBe(false);
+
+    await pool.query('SELECT gw.campaign_joining_set($1, $2, $3)', [listed, true, false]);
+    expect((await home(pool, carol.accountId))!.looking).toContainEqual({
+      campaignId: listed,
+      name: 'Open Table',
+      gmName: 'GM',
+      players: 0,
+      approvalRequired: false,
+    });
+    expect(await lookingFor(gm)).not.toContain(listed);
+    expect((await campaignRules(pool, listed))!.approvalRequired).toBe(false);
+
+    expect(await joinListed(carol)).toBe(true);
+    expect(await roleOf(pool, listed, carol.accountId)).toBe('player');
+    expect(await lookingFor(carol)).not.toContain(listed);
+    expect((await home(pool, carol.accountId))!.campaigns.find((c) => c.campaignId === listed)).toMatchObject({ lookingForPlayers: true, party: [] });
+
+    await removeMember(pool, gm.actor(), listed, carol.accountId);
+    expect(await roleOf(pool, listed, carol.accountId)).toBeNull();
+    expect(await lookingFor(carol)).not.toContain(listed);
+    expect(await joinListed(carol)).toBe(false);
+
+    /* The GM's invite link lets them back in. */
+    await pool.query('SELECT gw.campaign_invite_set($1, $2)', [listed, 'open-table-code']);
+    await pool.query('SELECT * FROM gw.invite_accept($1, $2)', ['open-table-code', carol.accountId]);
+    expect(await roleOf(pool, listed, carol.accountId)).toBe('player');
+    await pool.query('SELECT gw.campaign_member_remove($1, $2)', [listed, carol.accountId]);
+    await pool.query('SELECT * FROM gw.invite_accept($1, $2)', ['open-table-code', carol.accountId]);
+    expect(await joinListed(carol)).toBe(true);
   });
 });
