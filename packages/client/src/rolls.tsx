@@ -1,14 +1,17 @@
 /*
- * Who rolls the dice: each player's own choices (the Account page, and the
- * dice button over the map), and each campaign's say on them (the GM's, on
- * the campaign page). A campaign rolls a kind on the server, has players
- * roll it, or leaves it to each; and says, as one switch, whether players
- * may type in their own dice.
+ * Who rolls the dice: each player's own choices (the Account page), each
+ * campaign's say on them (the GM's, on the campaign page), and the switches
+ * over the map in play (a player's manual dice; the GM's players' rolls and
+ * manual dice). A campaign rolls a kind on the server, has players roll it,
+ * or leaves it to each; and says, as one yes or no, whether players may type
+ * in their own dice.
  */
 
 import { useState } from 'react';
 import {
-  campaignRoll,
+  manualAllowed,
+  playersRoll,
+  type SceneIntent,
   DEFAULT_CAMPAIGN_ROLLS,
   DEFAULT_ROLL_PREFS,
   ROLL_KINDS,
@@ -119,63 +122,107 @@ export function PlayerRollsTable({ initial, onSaved }: { initial: RollPrefs; onS
   );
 }
 
+const YES_NO: Record<'yes' | 'no', [string, string]> = { yes: ['Yes', 'Allowed'], no: ['No', 'Not allowed'] };
+const yn = (b: boolean): 'yes' | 'no' => (b ? 'yes' : 'no');
+
+const DICE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9zM3.5 7.5 12 12.5l8.5-5M12 12.5v9" />
+    <path d="M12 6.2v.01M7.6 10.4v.01M16.4 10.4v.01" strokeWidth="2.6" />
+  </svg>
+);
+
+type Submit = (intent: SceneIntent) => unknown;
+
 /**
- * The dice button over the map, for a player where the campaign lets them
- * type in their own dice: lit while any of their rolls is manual; it opens
- * their choices for the kinds the campaign leaves to players.
+ * A player's manual dice switch over the map, only where typed dice are
+ * theirs to choose: on, every roll they make themselves is typed in; off,
+ * they press Roll. What the server rolls stays the server's.
  */
-export function RollsMenu({ settings, userId, initial }: { settings: SceneSettings; userId: string; initial: RollPrefs }) {
+export function ManualSwitch({ settings, userId, submit }: { settings: SceneSettings; userId: string; submit: Submit }) {
+  if (!manualAllowed(settings)) return null;
+  const free: SceneSettings = { ...settings, manualIn: {} };
+  const mine = ROLL_KINDS.filter((k) => rollBy(free, userId, k) !== 'engine');
+  if (!mine.length) return null;
+  const manual = mine.filter((k) => rollBy(settings, userId, k) === 'manual');
+  const on = manual.length > 0;
+  const names = (ks: RollKind[]) => ks.map((k) => ROLL_NAMES[k].toLowerCase()).join(', ');
+  return (
+    <button
+      className={on ? 'icon manual-on' : 'icon'}
+      aria-label={on ? 'Manual dice on' : 'Manual dice off'}
+      aria-pressed={on}
+      title={
+        on
+          ? `Manual dice: you roll your own and type them in (${names(manual)}). Click to press Roll instead.`
+          : `You press Roll (${names(mine)}). Click to roll your own dice and type them in.`
+      }
+      onClick={() => void submit({ type: 'rolls.manual', on: !on })}
+    >
+      {DICE_ICON}
+    </button>
+  );
+}
+
+/**
+ * The GM's dice switches over the map, where players roll anything
+ * themselves: players' rolls off (the server rolls everything) and manual
+ * dice off (a Roll button instead), for this scene. They take a choice away;
+ * turned back on, everyone's own choices stand again.
+ */
+export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; submit: Submit }) {
   const [open, setOpen] = useState(false);
-  const { prefs, choose, note } = usePlayerRolls(settings.players?.[userId] ?? initial);
-  if (settings.manualRolls === false) return null;
-  const kinds = ROLL_KINDS.filter((k) => campaignRoll(settings, k) !== 'engine');
-  if (!kinds.length) return null;
-  /* As the scene has it (once the server passes the change on), else as just chosen. */
-  const shown: SceneSettings = { ...settings, players: { ...settings.players, [userId]: prefs } };
-  const manual = kinds.filter((k) => rollBy(shown, userId, k) === 'manual');
+  if (!playersRoll(settings)) return null;
+  const players = !settings.playerRollsOff;
+  const campaignManual = settings.manualRolls !== false;
+  const manual = campaignManual && !settings.manualOff;
+  const limited = !players || (campaignManual && !manual);
   return (
     <span className="time-menu rolls-menu">
       <button
-        className={manual.length ? 'icon manual-on' : 'icon'}
-        aria-label="Who rolls your dice"
+        className={limited ? 'icon manual-on' : 'icon'}
+        aria-label="Players' dice"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-pressed={manual.length > 0}
+        aria-pressed={limited}
         title={
-          manual.length
-            ? `Manual dice: ${manual.map((k) => ROLL_NAMES[k].toLowerCase()).join(', ')}. Click to change.`
-            : 'Roll your own dice: choose which rolls you type in'
+          !players
+            ? "Players' rolls are off: the server rolls everything. Click to change."
+            : limited
+              ? 'Manual dice are off: players press Roll. Click to change.'
+              : "Players' dice: switch off their rolls, or their manual dice, for now"
         }
         onClick={() => setOpen(!open)}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9zM3.5 7.5 12 12.5l8.5-5M12 12.5v9" />
-          <path d="M12 6.2v.01M7.6 10.4v.01M16.4 10.4v.01" strokeWidth="2.6" />
-        </svg>
+        {DICE_ICON}
       </button>
       {open && (
         <>
           <span className="menu-backdrop" onClick={() => setOpen(false)} />
-          <span className="menu rolls-pop" role="dialog" aria-label="Who rolls your dice">
-            <b>Who rolls your dice</b>
-            {kinds.map((k) => {
-              const say = campaignRoll(settings, k);
-              return (
-                <span key={k} className="roll-row">
-                  <span>
-                    {ROLL_NAMES[k]} {soon(k)}
-                  </span>
-                  <Seg
-                    value={say === 'player' && prefs[k] === 'engine' ? 'player' : prefs[k]}
-                    options={say === 'player' ? ['player', 'manual'] : ['engine', 'player', 'manual']}
-                    names={BY}
-                    onPick={(v) => void choose(k, v)}
-                  />
-                </span>
-              );
-            })}
-            <span className="muted small">Your choice for all your campaigns, as on your account page.</span>
-            {note && <span className="error small">{note}</span>}
+          <span className="menu rolls-pop" role="dialog" aria-label="Players' dice">
+            <b>Players&rsquo; dice, for now</b>
+            <span className="roll-row">
+              <span>Players roll</span>
+              <Seg
+                value={yn(players)}
+                options={['yes', 'no']}
+                names={YES_NO}
+                onPick={(v) => void submit({ type: 'scene.rollsOff', player: v === 'no', manual: !!settings.manualOff })}
+              />
+            </span>
+            {campaignManual && (
+              <span className="roll-row">
+                <span>Manual dice</span>
+                <Seg
+                  value={yn(manual)}
+                  options={['yes', 'no']}
+                  names={YES_NO}
+                  disabled={!players}
+                  onPick={(v) => void submit({ type: 'scene.rollsOff', player: !players, manual: v === 'no' })}
+                />
+              </span>
+            )}
+            <span className="muted small">Off takes the choice away from players in this scene; back on, their own choices stand again.</span>
           </span>
         </>
       )}
@@ -236,11 +283,11 @@ export function CampaignRollsBox({
             />
           </div>
         ))}
+        <div className="roll-row">
+          <span title="Players may roll their own dice and type in what they show">Manual rolls</span>
+          <Seg value={yn(manual)} options={['yes', 'no']} names={YES_NO} disabled={busy} onPick={(v) => void save(rolls, v === 'yes')} />
+        </div>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={manual} disabled={busy} onChange={(e) => void save(rolls, e.target.checked)} />
-        Players may roll their own dice and type them in (manual rolls)
-      </label>
     </div>
   );
 }

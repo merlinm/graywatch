@@ -702,6 +702,15 @@ export interface SceneSettings {
   manualRolls?: boolean;
   /** Each player's own choice (by account id), where the campaign leaves it to them. */
   players?: Record<string, RollPrefs>;
+  /**
+   * The GM's switches for this scene, over every kind: players' rolls off
+   * (the server rolls everything) or manual dice off (a Roll button
+   * instead). They take a choice away; they never make one.
+   */
+  playerRollsOff?: boolean;
+  manualOff?: boolean;
+  /** Each player's manual dice switch in this scene: on, they type every roll they make; off, they press Roll; missing, as their choices say. */
+  manualIn?: Record<string, boolean>;
 }
 
 /**
@@ -767,8 +776,23 @@ export function rollBy(settings: SceneSettings, controller: string | null, kind:
   const legacy = kind === 'saves' && settings.saveRolls === 'entered' && !settings.rolls ? 'manual' : undefined;
   const mine = settings.players?.[controller]?.[kind] ?? legacy ?? DEFAULT_ROLL_PREFS[kind];
   /* Where the campaign has players roll, a player who leaves it to the server presses Roll all the same. */
-  const by: RollBy = say === 'player' && mine === 'engine' ? 'player' : mine;
-  return by === 'manual' && settings.manualRolls === false ? 'player' : by;
+  let by: RollBy = say === 'player' && mine === 'engine' ? 'player' : mine;
+  if (settings.playerRollsOff) return 'engine';
+  /* The player's switch in play: every roll they make typed in, or none. */
+  const sw = settings.manualIn?.[controller];
+  if (sw === true && by === 'player') by = 'manual';
+  if (sw === false && by === 'manual') by = 'player';
+  return by === 'manual' && !manualAllowed(settings) ? 'player' : by;
+}
+
+/** Whether typed dice may be used in the scene: the campaign allows them and the GM has not switched them off. */
+export function manualAllowed(settings: SceneSettings): boolean {
+  return settings.manualRolls !== false && !settings.manualOff && !settings.playerRollsOff;
+}
+
+/** Whether any player rolls anything themselves here (the GM's dice switches have something to switch). */
+export function playersRoll(settings: SceneSettings): boolean {
+  return ROLL_KINDS.some((k) => campaignRoll(settings, k) !== 'engine');
 }
 
 /** Ground height. Lower ground is drawn smaller, as seen from above. */
@@ -1108,6 +1132,10 @@ export type SceneIntent =
   | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
   /** A player's own roll choices, for the creatures they run (players only). */
   | { type: 'rolls.mine'; rolls: RollPrefs }
+  /** The GM's switches for this scene: players' rolls off, manual dice off (each takes a choice away). */
+  | { type: 'scene.rollsOff'; player: boolean; manual: boolean }
+  /** A player's manual dice switch in this scene: on, off, or back to their choices (null). */
+  | { type: 'rolls.manual'; on: boolean | null }
   /**
    * The rules engine on or off (GM only; on by default). Off, the server
    * rolls nothing for anyone: see SceneState.engine.
@@ -1381,6 +1409,8 @@ export type SceneEvent =
   | { type: 'scene.pathfinding'; on: boolean }
   | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
   | { type: 'rolls.set'; userId: string; rolls: RollPrefs }
+  | { type: 'scene.rollsOff'; player: boolean; manual: boolean }
+  | { type: 'rolls.manual'; userId: string; on: boolean | null }
   | { type: 'scene.engine'; on: boolean }
   | { type: 'scene.backgrounded'; art: string | null }
   /** An attack made by hand (the engine off): it spends the action, as advice only. */

@@ -56,6 +56,7 @@ import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
   campaignRollsOf,
+  manualAllowed,
   rollBy,
   rollPrefsOf,
   ABILITIES,
@@ -2664,6 +2665,22 @@ const HANDLERS: Handlers = {
     const rolls = campaignRollsOf(i.rolls) ?? fail('invalid', 'rolls gives engine, player or choice for each kind of roll');
     if (typeof i.manual !== 'boolean') fail('invalid', 'manual is true or false');
     scene(c, { type: 'scene.rolls', rolls, manual: i.manual });
+  },
+
+  'scene.rollsOff'(c, i) {
+    gmOnly(c);
+    if (typeof i.player !== 'boolean' || typeof i.manual !== 'boolean') fail('invalid', 'player and manual are true or false');
+    const st = c.w.scene.settings;
+    if (!!st.playerRollsOff === i.player && !!st.manualOff === i.manual) fail('invalid', 'nothing changes');
+    scene(c, { type: 'scene.rollsOff', player: i.player, manual: i.manual });
+  },
+
+  'rolls.manual'(c, i) {
+    if (c.actor.role === 'gm') fail('forbidden', 'the GM rolls on the server');
+    if (i.on !== null && typeof i.on !== 'boolean') fail('invalid', 'on is true, false or null');
+    if (i.on === true && !manualAllowed(c.w.scene.settings)) fail('invalid', 'manual dice are not allowed here');
+    if ((c.w.scene.settings.manualIn?.[c.actor.userId] ?? null) === i.on) fail('invalid', 'nothing changes');
+    scene(c, { type: 'rolls.manual', userId: c.actor.userId, on: i.on });
   },
 
   'rolls.mine'(c, i) {

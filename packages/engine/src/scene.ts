@@ -126,6 +126,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.rolls':
       s.settings = { ...s.settings, rolls: { ...e.rolls }, manualRolls: e.manual };
       break;
+    case 'scene.rollsOff':
+      s.settings = { ...s.settings, playerRollsOff: e.player, manualOff: e.manual };
+      break;
+    case 'rolls.manual': {
+      const manualIn = { ...s.settings.manualIn };
+      if (e.on === null) delete manualIn[e.userId];
+      else manualIn[e.userId] = e.on;
+      s.settings = { ...s.settings, manualIn };
+      break;
+    }
     case 'rolls.set':
       s.settings = { ...s.settings, players: { ...s.settings.players, [e.userId]: { ...e.rolls } } };
       break;

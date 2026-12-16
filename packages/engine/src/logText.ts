@@ -261,6 +261,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.paused ? 'GM: the fog stays put for now' : 'GM: the fog clears as you explore again';
     case 'fog.reset':
       return 'GM: the fog covers everything again';
+    case 'scene.rollsOff':
+      return p.player
+        ? 'GM: the server rolls every roll for now'
+        : p.manual
+          ? 'GM: no typed dice for now; players press Roll'
+          : "GM: players' rolls are back to their own choices";
     case 'scene.rolls':
       return "GM: the campaign's roll settings changed";
     case 'scene.lit':
