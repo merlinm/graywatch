@@ -215,6 +215,8 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
   const [subracePreview, setSubracePreview] = useState<string | null>(null);
   const [subclassPreview, setSubclassPreview] = useState<string | null>(null);
   const [raceGroup, setRaceGroup] = useState<'classic' | 'beast'>(race?.source === 'original' ? 'beast' : 'classic');
+  /* The class step's tabs, as the race step's: opens on the group of the class picked. */
+  const [classGroup, setClassGroup] = useState<'classic' | 'original' | 'homebrew'>(build.classId && homeKey(build.classId) ? 'homebrew' : 'classic');
   const [sheetOpen, setSheetOpen] = useState(() => localStorage.getItem('gw.builderSheet') !== 'closed');
   const toggleSheet = () =>
     setSheetOpen((o) => {
@@ -365,6 +367,21 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             {tab === 'class' && (
               <PickStep
                 title="Choose your class"
+                tools={
+                  <div className="seg race-groups" role="radiogroup" aria-label="Classes">
+                    {(
+                      [
+                        ['classic', 'Classic'],
+                        ['original', 'Graywatch originals'],
+                        ['homebrew', 'Homebrew'],
+                      ] as const
+                    ).map(([g, label]) => (
+                      <button key={g} role="radio" aria-checked={classGroup === g} className={classGroup === g ? 'on' : ''} onClick={() => setClassGroup(g)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                }
                 side={(() => {
                   /* Hovering a class shows it; otherwise the one picked. */
                   const shown = classes.find((c) => c.id === classPreview) ?? cls;
@@ -386,10 +403,16 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                   );
                 })()}
               >
+                {classGroup === 'original' && <p className="muted">None yet: classes of Graywatch's own will be here.</p>}
+                {classGroup === 'homebrew' && myClasses.length === 0 && !(build.classes ?? []).some((c) => homeKey(c.id)) && (
+                  <p className="muted">
+                    No homebrew classes yet. Upload one on the <a href="#/homebrew">Homebrew</a> page.
+                  </p>
+                )}
                 <TileGrid
                   label="Class"
                   tiles={[
-                    ...SRD_CONTENT.classes.map((c) => ({
+                    ...(classGroup === 'classic' ? SRD_CONTENT.classes : []).map((c) => ({
                       id: c.id,
                       label: c.name,
                       note: classIntro(c.id)?.tagline,
@@ -397,10 +420,13 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
                       glow: emblemGlow(c.id),
                     })),
                     /* Uploaded classes: the owner's own, and any the character took that its owner no longer has. */
-                    ...[
-                      ...myClasses.map((c) => ({ id: c.id, name: c.name })),
-                      ...(build.classes ?? []).filter((c) => !myClasses.some((m) => m.id === c.id)).map((c) => ({ id: c.id, name: c.name })),
-                    ].map((c) => ({
+                    ...(classGroup === 'homebrew'
+                      ? [
+                          ...myClasses.map((c) => ({ id: c.id, name: c.name })),
+                          ...(build.classes ?? []).filter((c) => !myClasses.some((m) => m.id === c.id)).map((c) => ({ id: c.id, name: c.name })),
+                        ]
+                      : []
+                    ).map((c) => ({
                       id: c.id,
                       label: c.name,
                       tag: 'Homebrew',
