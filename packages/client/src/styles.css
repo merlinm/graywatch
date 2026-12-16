@@ -12722,3 +12722,20 @@ a.hm-name:hover {
 .hm-chips .hm-lfp {
   margin-left: auto;
 }
+/* Delete buttons on the home cards: red, so they read as what they are. */
+.homepage .hm-trash,
+.homepage .hm-camp-trash {
+  color: #e2705a;
+}
+.homepage .hm-camp-trash {
+  border-color: #8b2e22;
+  background: rgba(139, 30, 30, 0.18);
+}
+.homepage .hm-trash:hover,
+.homepage .hm-camp-trash:hover {
+  color: #ff9b85;
+}
+.homepage .hm-camp-trash:hover {
+  background: rgba(139, 30, 30, 0.35);
+  border-color: #c0392b;
+}
