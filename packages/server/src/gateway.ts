@@ -73,7 +73,6 @@ import {
   characterPictureRole,
   ImageError,
   PICTURE_LIMITS,
-  MAX_UPLOAD,
   mapImage,
   putCampaignAsset,
   putCharacterAsset,
@@ -134,8 +133,8 @@ export interface GatewayOptions {
   discordPost?: DiscordPost;
   /** Where the site is reached from outside (https://…), for links Discord fetches (token pictures). */
   publicUrl?: string | null;
-  /** Map picture sizes; missing: PICTURE_LIMITS. */
-  mapLimits?: PictureLimits;
+  /** Picture sizes; missing: PICTURE_LIMITS. */
+  pictureLimits?: PictureLimits;
 }
 
 export interface Gateway {
@@ -229,7 +228,7 @@ const sizeText = (n: number) => (n >= 1 << 20 ? `${+(n / (1 << 20)).toFixed(1)} 
 async function readImage(req: http.IncomingMessage, use: 'token' | 'map', crop: Crop | undefined, maps: PictureLimits): Promise<Image> {
   const chunks: Buffer[] = [];
   let size = 0;
-  const max = use === 'map' ? maps.maxUpload : MAX_UPLOAD;
+  const max = use === 'map' ? maps.mapUpload : maps.tokenUpload;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
     if (size > max) throw new HttpError(413, 'too_large', `pictures can be at most ${sizeText(max)}`);
@@ -237,7 +236,7 @@ async function readImage(req: http.IncomingMessage, use: 'token' | 'map', crop: 
   }
   if (!size) throw new HttpError(400, 'invalid', 'send the picture as the request body');
   try {
-    return await (use === 'map' ? mapImage(Buffer.concat(chunks), crop, maps.maxStored) : tokenImage(Buffer.concat(chunks)));
+    return await (use === 'map' ? mapImage(Buffer.concat(chunks), crop, maps.mapStored) : tokenImage(Buffer.concat(chunks), maps.tokenStored));
   } catch (err) {
     if (err instanceof ImageError) throw new HttpError(400, 'invalid', err.message);
     throw err;
@@ -373,8 +372,8 @@ const TYPES: Record<string, string> = {
 
 export function createGateway(opts: GatewayOptions): Gateway {
   const { pool } = opts;
-  const mapLimits = opts.mapLimits ?? PICTURE_LIMITS;
-  const readPicture = (req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop) => readImage(req, use, crop, mapLimits);
+  const pictureLimits = opts.pictureLimits ?? PICTURE_LIMITS;
+  const readPicture = (req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop) => readImage(req, use, crop, pictureLimits);
   const discord = createDiscordRelay(pool, opts.discordPost, opts.publicUrl?.replace(/\/+$/, '') ?? null);
   /* Time spent waiting on the database, for the request that asked. */
   const query = pool.query.bind(pool) as (...a: unknown[]) => unknown;
@@ -1031,7 +1030,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         for (const l of pkg.lore) {
           if (l.kind === 'text') await putLore(pool, campaignId, { title: l.title, body: readFileSync(l.file, 'utf8'), gmOnly: l.gmOnly, packageRef: l.ref });
           else {
-            const assetId = await putCampaignAsset(pool, campaignId, await mapImage(readFileSync(l.file), undefined, mapLimits.maxStored), 'lore');
+            const assetId = await putCampaignAsset(pool, campaignId, await mapImage(readFileSync(l.file), undefined, pictureLimits.mapStored), 'lore');
             await putLore(pool, campaignId, { title: l.title, assetId, gmOnly: l.gmOnly, packageRef: l.ref });
           }
         }

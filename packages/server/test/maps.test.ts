@@ -72,7 +72,7 @@ describe('map intake and map files', () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
     const made = (await gm.call('POST', '/api/maps', { name: 'Huge', widthFt: 30, heightFt: 20 })).body;
-    const big = await gm.raw('POST', `/api/maps/${made.accountId}/${made.mapId}/picture`, Buffer.alloc(PICTURE_LIMITS.maxUpload + 1), 'image/png');
+    const big = await gm.raw('POST', `/api/maps/${made.accountId}/${made.mapId}/picture`, Buffer.alloc(PICTURE_LIMITS.mapUpload + 1), 'image/png');
     expect([big.status, ((await big.json()) as any).message]).toEqual([413, 'pictures can be at most 10 MB']);
   });
 

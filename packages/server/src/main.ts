@@ -85,7 +85,7 @@ if (!!certFile !== !!keyFile) {
 const readTls = () => ({ cert: readFileSync(certFile!), key: readFileSync(keyFile!) });
 const tls = certFile ? readTls() : null;
 
-/* Map pictures: GRAYWATCH_MAP_UPLOAD_MB the most an upload may be, GRAYWATCH_MAP_STORED_MB the most a picture kept may be (re-encoded to fit). */
+/* Pictures: GRAYWATCH_*_UPLOAD_MB the most an upload may be, GRAYWATCH_*_STORED_MB the most a picture kept may be (re-encoded to fit). */
 const megabytes = (name: string, fallback: number): number => {
   const v = env[name];
   if (v === undefined || v === '') return fallback;
@@ -96,9 +96,11 @@ const megabytes = (name: string, fallback: number): number => {
   }
   return Math.round(mb * (1 << 20));
 };
-const mapLimits = {
-  maxUpload: megabytes('GRAYWATCH_MAP_UPLOAD_MB', PICTURE_LIMITS.maxUpload),
-  maxStored: megabytes('GRAYWATCH_MAP_STORED_MB', PICTURE_LIMITS.maxStored),
+const pictureLimits = {
+  mapUpload: megabytes('GRAYWATCH_MAP_UPLOAD_MB', PICTURE_LIMITS.mapUpload),
+  mapStored: megabytes('GRAYWATCH_MAP_STORED_MB', PICTURE_LIMITS.mapStored),
+  tokenUpload: megabytes('GRAYWATCH_TOKEN_UPLOAD_MB', PICTURE_LIMITS.tokenUpload),
+  tokenStored: megabytes('GRAYWATCH_TOKEN_STORED_MB', PICTURE_LIMITS.tokenStored),
 };
 
 const gateway = createGateway({
@@ -109,7 +111,7 @@ const gateway = createGateway({
   staticDir: env.GRAYWATCH_STATIC_DIR ?? null,
   publicUrl: env.GRAYWATCH_PUBLIC_URL ?? null,
   secureCookies: env.GRAYWATCH_SECURE === '1' || !!tls,
-  mapLimits,
+  pictureLimits,
 });
 if (tls) {
   /* Certificates are renewed every couple of months: look for a new one hourly. */

@@ -3,6 +3,7 @@
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PICTURE_LIMITS, tokenImage } from '../src/assets';
 import { createGateway } from '../src/gateway';
 import { libraryMap } from '../src/mapLibrary';
 import { seedDemo } from '../src/seed';
@@ -97,6 +98,24 @@ describe('token pictures', () => {
     expect([got.status, got.headers.get('content-type')]).toEqual([200, 'image/webp']);
     expect((await outsider.raw('GET', `/api/characters/${id}/pictures/1`)).status).toBe(404);
     expect((await alice.raw('GET', `/api/characters/${id}/pictures/9`)).status).toBe(404);
+  });
+
+  it('keeps a token picture within the stored size by lowering its quality, and refuses uploads past the cap', async () => {
+    /* Noise hardly compresses, so a 256 px square of it is the biggest a token picture gets. */
+    const noise = Buffer.alloc(600 * 600 * 3);
+    for (let i = 0; i < noise.length; i++) noise[i] = (i * 2654435761) >>> 24;
+    const pic = await sharp(noise, { raw: { width: 600, height: 600, channels: 3 } })
+      .png()
+      .toBuffer();
+    const roomy = await tokenImage(pic, 1 << 20);
+    const kept = await tokenImage(pic, roomy.bytes.length >> 1);
+    expect(kept.bytes.length).toBeLessThanOrEqual(roomy.bytes.length >> 1);
+    expect((await sharp(kept.bytes).metadata()).width).toBe(256);
+
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const big = await gm.raw('POST', '/api/campaigns/1/assets', Buffer.alloc(PICTURE_LIMITS.tokenUpload + 1), 'image/png');
+    expect([big.status, ((await big.json()) as any).message]).toEqual([413, 'pictures can be at most 2 MB']);
   });
 
   it('draws an SVG upload into a WebP, and never serves the SVG itself', async () => {
