@@ -693,7 +693,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
    */
   const luTabs: Crumb[] = [
     ...newChoices.map((c) => ({ id: c.id, label: c.label, left: Math.max(0, c.count - c.picked.length) })),
-    ...(tradable.length ? [{ id: 'trade', label: 'Trade a pick', left: null }] : []),
+    ...(tradable.length ? [{ id: 'trade', label: 'Release a pick (optional)', left: null }] : []),
+    ...(swap ? [{ id: 'take', label: 'Take instead', left: swap.to ? 0 : 1 }] : []),
     { id: 'table', label: `${lvCls?.name ?? 'Class'} table`, left: null },
   ];
   const [luTabPicked, setLuTab] = useState<string | null>(null);
@@ -962,7 +963,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                       </div>
                     </div>
                     {classOpen && (
-                      <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setClassOpen(false)}>
+                      <div className="hp-backdrop centered" onPointerDown={(e) => e.target === e.currentTarget && setClassOpen(false)}>
                         <div
                           className="hp-modal class-modal"
                           role="dialog"
@@ -1057,15 +1058,15 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                       ) : luTab === 'trade' ? (
                         <div className="level-swap">
                           <p className="muted small">
-                            {lvCls!.name} may let go of one pick as it gains a level, for another it can take now. You need not: pick one to let go, then what
-                            takes its place; pick it again to keep it after all.
+                            {lvCls!.name} may let go of one pick as it gains a level, for another it can take now. This is optional: release one and choose what
+                            takes its place in the next tab; click it again to keep it after all.
                           </p>
                           {/* Each step drawn as its choice is (spell cards, option cards, a grid), from the choice's own kind. */}
                           <ChoiceList
                             free
                             choices={tradable.map((c) => ({
                               ...c,
-                              label: `Let go of one: ${c.label.toLowerCase()}`,
+                              label: `Release one: ${c.label.toLowerCase()}`,
                               count: 1,
                               options: c.options.filter((o) => c.picked.includes(o.id)),
                             }))}
@@ -1081,23 +1082,32 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                               const moved = tradable.find((c) => (b.choices[c.id]?.[0] ?? '') !== (swap?.choice === c.id ? swap.from : ''));
                               const from = moved && b.choices[moved.id]?.[0];
                               if (moved) setSwap(from ? { choice: moved.id, from, to: '' } : null);
+                              if (from) setLuTab('take');
                             }}
                           />
                           {swap && (
-                            <ChoiceList
-                              choices={(() => {
-                                const c = tradable.find((x) => x.id === swap.choice)!;
-                                return [{ ...c, label: `Take instead: ${c.label.toLowerCase()}`, count: 1, options: tradeTo }];
-                              })()}
-                              build={{ ...levelBuild, choices: { [swap.choice]: swap.to ? [swap.to] : [] } }}
-                              sheet={preview!.sheet}
-                              errors={[]}
-                              change={(f) => {
-                                const b = f({ ...structuredClone(levelBuild), choices: { [swap.choice]: swap.to ? [swap.to] : [] } });
-                                setSwap({ ...swap, to: b.choices[swap.choice]?.[0] ?? '' });
-                              }}
-                            />
+                            <div className="row-actions">
+                              <button type="button" onClick={() => setSwap(null)}>
+                                Keep every pick
+                              </button>
+                            </div>
                           )}
+                        </div>
+                      ) : luTab === 'take' && swap ? (
+                        <div className="level-swap">
+                          <ChoiceList
+                            choices={(() => {
+                              const c = tradable.find((x) => x.id === swap.choice)!;
+                              return [{ ...c, label: `Take instead: ${c.label.toLowerCase()}`, count: 1, options: tradeTo }];
+                            })()}
+                            build={{ ...levelBuild, choices: { [swap.choice]: swap.to ? [swap.to] : [] } }}
+                            sheet={preview!.sheet}
+                            errors={[]}
+                            change={(f) => {
+                              const b = f({ ...structuredClone(levelBuild), choices: { [swap.choice]: swap.to ? [swap.to] : [] } });
+                              setSwap({ ...swap, to: b.choices[swap.choice]?.[0] ?? '' });
+                            }}
+                          />
                         </div>
                       ) : (
                         <ChoiceList
@@ -1638,7 +1648,13 @@ function ChoiceList({
         const picked = build.choices[c.id] ?? [];
         const clashes = errors.filter((e) => e.path === c.id && e.option);
         const clash = (id: string) => clashes.find((e) => e.option === id);
-        const status = clashes.length ? `change ${clashes.length}` : picked.length === c.count ? '✓' : `choose ${c.count - picked.length} more`;
+        const status = clashes.length
+          ? `change ${clashes.length}`
+          : picked.length === c.count
+            ? '✓'
+            : free
+              ? 'optional'
+              : `choose ${c.count - picked.length} more`;
         return (
           <div key={c.id} className={`choice ${picked.length === c.count && !clashes.length ? 'done' : ''}`}>
             {showHead && <h4>{head}</h4>}
@@ -1650,7 +1666,7 @@ function ChoiceList({
                   <i key={i} className={i < picked.length ? 'on' : ''} />
                 ))}
               </span>
-              <span className={status === '✓' ? 'choice-done' : 'need'}>{status === '✓' ? 'done' : status}</span>
+              <span className={status === '✓' ? 'choice-done' : status === 'optional' ? 'muted small' : 'need'}>{status === '✓' ? 'done' : status}</span>
             </div>
             {clashes.map((e) => (
               <div key={e.option} className="clash-note">

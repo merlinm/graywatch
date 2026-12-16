@@ -7834,6 +7834,11 @@ table.pointbuy .stepper button {
 }
 
 /* Option cards (invocations, pact boons, metamagic): one already had, or out of picks, greys out. */
+/* A window that needs no room above it (the class to take a level in) sits in the middle of the screen. */
+.hp-backdrop.centered {
+  align-items: center;
+  --modal-top: 12px;
+}
 .hp-modal.class-modal {
   width: min(760px, calc(100vw - 32px));
 }
