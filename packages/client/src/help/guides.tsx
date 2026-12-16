@@ -309,24 +309,25 @@ const GM_GUIDE: HelpGuide = {
           <ol>
             <li>
               <b>Make an encounter:</b> right-click a monster and choose <b>New encounter with it</b>, or add one from the Encounter tab's pulldown; add more
-              monsters with <b>Add to …</b> on their right-click menu or the roster's <b>Add a monster…</b>. The party's characters are in it unless you leave
-              some out.
+              monsters with <b>Add to …</b> on their right-click menu, or tick them in <b>Edit roster</b> (the list icon on the encounter's card), where you
+              also rename or delete it. The party's characters are in it unless you leave some out.
             </li>
             <li>
-              <b>Start</b> rolls initiative for everyone in it and the fight begins. The initiative strip runs across the top of the map: the creature whose
-              turn it is stands out, and pointing at one lights its token up on the map.
+              <b>Start combat</b> rolls initiative for everyone in it and the fight begins. The initiative strip runs across the top of the map: the creature
+              whose turn it is stands out, and pointing at one lights its token up on the map.
             </li>
             <li>
               <b>Run your monsters</b> on their turns: drag to move (and onto an enemy to attack), or right-click for attacks and spells. Players do the same
               with their characters and end their own turns.
             </li>
             <li>
-              <b>In the roster:</b> type a new initiative to move someone in the order. The icons under each name (hover for their words): a monster's attitude
-              (enemy, neutral, friendly) and the player who runs it; the eye hides it from the players or reveals it; ▶ gives it the turn; the door takes it out
-              of the fight (it stays on the map), or brings in one that joins late.
+              <b>In the roster:</b> type a new initiative, or use the up and down arrows, to move someone in the order. The other icons under each name (hover
+              for their words): a monster's attitude (enemy, neutral, friendly) and the player who runs it; the eye hides it from the players or reveals it; ▶
+              gives it the turn. To take a creature out of the fight, or bring in one that joins late, untick or tick it in <b>Edit roster</b>.
             </li>
             <li>
-              <b>End combat</b> when it is over; the scene goes back to exploring.
+              <b>End combat</b> when it is over; the scene goes back to exploring. <b>Finish encounter</b> files it under Finished in the pulldown (it can be
+              reopened), and the Encounter tab then opens on the next unfinished one.
             </li>
           </ol>
           <p>

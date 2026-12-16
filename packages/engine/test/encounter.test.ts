@@ -127,6 +127,25 @@ describe('encounters', () => {
   });
 });
 
+describe('finishing an encounter', () => {
+  it('marks it finished, refuses a start or a finish mid-fight, and reopens', () => {
+    const t = room();
+    t.do({ type: 'encounter.create', monsters: ['g1'] });
+    t.do({ type: 'combat.start', encounterId: 'e1' }, [15, 1, 10, 2, 5, 3]);
+    expect(t.refuse({ type: 'encounter.finish', encounterId: 'e1', finished: true })).toBe('wrong_mode');
+    t.do({ type: 'combat.end' });
+    t.do({ type: 'encounter.finish', encounterId: 'e1', finished: true });
+    expect(roster(t, 'e1')).toMatchObject({ finished: true });
+    expect(t.refuse({ type: 'combat.start', encounterId: 'e1' })).toBe('wrong_mode');
+    t.do({ type: 'encounter.finish', encounterId: 'e1', finished: false });
+    expect(roster(t, 'e1')).not.toHaveProperty('finished');
+    t.do({ type: 'combat.start', encounterId: 'e1' }, [15, 1, 10, 2, 5, 3]);
+    expect(t.refuse({ type: 'encounter.finish', encounterId: 'e1', finished: 'yes' as unknown as boolean })).toBe('invalid');
+    const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+});
+
 describe('initiative order', () => {
   it('the GM moves a creature in the order; whose turn it is stays put, and later arrivals keep the arrangement', () => {
     const t = room();

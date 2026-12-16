@@ -3054,6 +3054,7 @@ const HANDLERS: Handlers = {
     inMode(c, 'free');
     if (i.encounterId !== undefined && i.participants !== undefined) fail('invalid', 'start an encounter or list participants, not both');
     const enc = i.encounterId !== undefined ? encounterOf(c, i.encounterId) : null;
+    if (enc?.finished) fail('wrong_mode', `${enc.name} is finished: reopen it first`);
     /*
      * Roll in a fixed order (the given list, else placement order), never
      * object-key order: JSONB storage reorders keys, and replays must hand
@@ -3135,6 +3136,16 @@ const HANDLERS: Handlers = {
     const e = encounterOf(c, i.encounterId);
     if (runningId(c) === e.id) fail('wrong_mode', `${e.name} is being fought: end combat first`);
     scene(c, { type: 'encounter.deleted', encounterId: e.id });
+  },
+
+  'encounter.finish'(c, i) {
+    gmOnly(c);
+    if (typeof i.finished !== 'boolean') fail('invalid', 'finished is true or false');
+    const e = encounterOf(c, i.encounterId);
+    if (i.finished && runningId(c) === e.id) fail('wrong_mode', `${e.name} is being fought: end combat first`);
+    const after: Encounter = { ...e, finished: true };
+    if (!i.finished) delete after.finished;
+    scene(c, { type: 'encounter.updated', encounter: after });
   },
 
   'encounter.add'(c, i) {

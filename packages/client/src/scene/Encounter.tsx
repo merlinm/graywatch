@@ -6,7 +6,7 @@
  * controls (undo, movement lock, time) are in the top bar.
  */
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { statusOf, type Board, type Encounter as EncounterRoster, type SceneState } from '@graywatch/engine';
 import { StatusBadges } from '../status';
 
@@ -22,8 +22,8 @@ const ICON: Record<string, ReactNode> = {
   party: <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />,
   player: (
     <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+      <circle cx="16.5" cy="7.5" r="3.5" />
+      <path d="M10.5 21c.8-3.6 3-5.5 6-5.5s5.2 1.9 6 5.5M2 12.5h7M6 9.5l3 3-3 3" />
     </>
   ),
   eye: (
@@ -51,6 +51,9 @@ const ICON: Record<string, ReactNode> = {
       <path d="M8 8l4 4-4 4M12 12H3" />
     </>
   ),
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  roster: <path d="M4 6h10M4 12h10M4 18h6M17 13l3 3-5 5h-3v-3z" />,
 };
 
 function Icon({ name }: { name: string }) {
@@ -98,8 +101,6 @@ export function Encounter({
   scene,
   board,
   activeId,
-  view,
-  onView,
   onOpen,
   submit,
   playedBy,
@@ -108,9 +109,6 @@ export function Encounter({
   scene: SceneState;
   board: Board;
   activeId: string | null;
-  /** ENTIRE_MAP or an encounter id. */
-  view: string;
-  onView(view: string): void;
   onOpen(id: string): void;
   submit(intent: object): Promise<boolean>;
   /** The player's name for a monster a player runs (a summons, a hireling). */
@@ -121,6 +119,18 @@ export function Encounter({
   const combat = scene.combat;
   const encounters = scene.encounters ?? [];
   const running = combat?.encounterId ? encounters.find((e) => e.id === combat.encounterId) : undefined;
+  /*
+   * What the panel shows: the GM's pick, else the encounter being fought,
+   * else the first one not finished, else the entire map. The panel is
+   * drawn afresh each time its tab opens, so it opens on that default.
+   */
+  const [picked, setPicked] = useState<string | null>(null);
+  const fightId = combat?.encounterId ?? null;
+  useEffect(() => {
+    if (fightId) setPicked(null);
+  }, [fightId]);
+  const auto = running ?? encounters.find((e) => !e.finished);
+  const view = picked === ENTIRE_MAP ? ENTIRE_MAP : (encounters.find((e) => e.id === picked)?.id ?? auto?.id ?? ENTIRE_MAP);
   const shown = encounters.find((e) => e.id === view);
   /* A fight started without an encounter (older scenes) shows on the entire map. */
   const looseFight = !!combat && !running;
@@ -129,6 +139,7 @@ export function Encounter({
   /* The monster whose player is being picked, in a small dialog. */
   const [pickFor, setPickFor] = useState<string | null>(null);
   const picking = pickFor ? board.creatures[pickFor] : undefined;
+  const [editing, setEditing] = useState(false);
 
   const row = (id: string) => {
     const c = board.creatures[id];
@@ -138,26 +149,6 @@ export function Encounter({
     const roster = c.kind === 'monster' ? rosterOf(id) : undefined;
     return (
       <li key={id} className={`enc-row ${id === activeId ? 'active' : ''}`}>
-        {combat && fighting && (
-          <span className="init-move">
-            <button
-              aria-label={`Move ${c.name} up`}
-              title="Earlier in the order"
-              disabled={idx === 0}
-              onClick={() => submit({ type: 'combat.reorder', creatureId: id, index: idx - 1 })}
-            >
-              ▲
-            </button>
-            <button
-              aria-label={`Move ${c.name} down`}
-              title="Later in the order"
-              disabled={idx === combat.order.length - 1}
-              onClick={() => submit({ type: 'combat.reorder', creatureId: id, index: idx + 1 })}
-            >
-              ▼
-            </button>
-          </span>
-        )}
         <button className="row" onClick={() => onOpen(id)}>
           <span className="row-name">
             <i className={`dot ${c.side}`} />
@@ -167,7 +158,10 @@ export function Encounter({
           </span>
           <span className="row-num">{!fighting && fightHere && (combat?.initiative[id] ?? '')}</span>
           <span className="row-sub">
-            {c.hp}/{c.maxHp} HP · AC {c.ac}
+            {c.hp}/{c.maxHp} HP{' '}
+            <span className="ac-badge" title={`Armor Class ${c.ac}`}>
+              AC {c.ac}
+            </span>
             <StatusBadges entries={statusOf(c, scene.clock, c.inCombat)} size={15} />
             {!shown && roster ? ` · ${roster.name}` : ''}
             {!shown && combat?.order.includes(id) ? ' · fighting' : ''}
@@ -219,13 +213,27 @@ export function Encounter({
             on={c.hidden}
             onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
           />
+          {combat && fighting && (
+            <>
+              <Tool
+                icon="up"
+                label="Earlier in the initiative order"
+                onClick={() => idx > 0 && submit({ type: 'combat.reorder', creatureId: id, index: idx - 1 })}
+              />
+              <Tool
+                icon="down"
+                label="Later in the initiative order"
+                onClick={() => idx < combat.order.length - 1 && submit({ type: 'combat.reorder', creatureId: id, index: idx + 1 })}
+              />
+            </>
+          )}
           {combat && fightHere && fighting && id !== activeId && (
             <Tool icon="turn" label="Give it the turn" onClick={() => submit({ type: 'gm.turn', creatureId: id })} />
           )}
-          {combat && fightHere && fighting && combat.order.length > 1 && (
+          {combat && looseFight && !shown && fighting && combat.order.length > 1 && (
             <Tool icon="out" label="Take it out of the fight (it stays on the map)" onClick={() => submit({ type: 'combat.leave', creatureId: id })} />
           )}
-          {combat && fightHere && !fighting && (
+          {combat && looseFight && !shown && !fighting && (
             <Tool icon="in" label="Bring it into the fight (rolls its initiative)" onClick={() => submit({ type: 'combat.join', creatureId: id })} />
           )}
         </div>
@@ -233,58 +241,122 @@ export function Encounter({
     );
   };
 
-  const fightRows = combat && fightHere && (
-    <>
-      <h3>Round {combat.round}</h3>
-      <ul className="rows">{combat.order.map(row)}</ul>
-    </>
-  );
-  const others = combat && fightHere ? scene.tokenOrder.filter((id) => !combat.order.includes(id)) : [];
+  const others = combat && looseFight ? scene.tokenOrder.filter((id) => !combat.order.includes(id)) : [];
+
+  const members = shown ? scene.tokenOrder.filter((id) => board.creatures[id] && inEncounter(shown, id, board.creatures[id]!.kind)) : [];
+  const count = (kind: 'monster' | 'character') => members.filter((id) => board.creatures[id]!.kind === kind).length;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const open = encounters.filter((e) => !e.finished);
+  const done = encounters.filter((e) => e.finished);
+  const label = (e: EncounterRoster) => `${e.name}${running?.id === e.id ? ' · fighting' : ''}`;
 
   return (
     <div className="encounter">
       <div className="enc-pick">
         <select
           aria-label="Encounter"
-          value={shown ? shown.id : ENTIRE_MAP}
+          value={view}
           onChange={(ev) => {
             const v = ev.currentTarget.value;
             if (v === '+') {
-              onView(`e${(scene.encounterSeq ?? 0) + 1}`);
+              setPicked(`e${(scene.encounterSeq ?? 0) + 1}`);
               void submit({ type: 'encounter.create' });
-            } else onView(v);
+            } else setPicked(v);
           }}
         >
-          <option value={ENTIRE_MAP}>Entire map{looseFight ? ' (fighting)' : ''}</option>
-          {encounters.map((e) => (
+          {open.map((e) => (
             <option key={e.id} value={e.id}>
-              {e.name}
-              {running?.id === e.id ? ' (fighting)' : ''}
+              {label(e)}
             </option>
           ))}
-          <option value="+">New encounter…</option>
+          {done.length > 0 && (
+            <optgroup label="Finished">
+              {done.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="Other">
+            <option value={ENTIRE_MAP}>Entire map{looseFight ? ' · fighting' : ''}</option>
+            <option value="+">New encounter…</option>
+          </optgroup>
         </select>
       </div>
 
       {shown ? (
         <>
-          <Roster scene={scene} board={board} e={shown} running={running?.id === shown.id} submit={submit} onDeleted={() => onView(ENTIRE_MAP)} />
-          {fightRows}
-          {others.length > 0 && (
-            <>
-              <h3>On the map, not fighting</h3>
-              <ul className="rows">{others.map(row)}</ul>
-            </>
+          <div className={`enc-card ${fightHere ? 'running' : ''} ${shown.finished ? 'finished' : ''}`}>
+            <div className="enc-head">
+              <h3 className="enc-title">{shown.name}</h3>
+              <Tool icon="roster" label="Edit roster: name, who is in it, delete" onClick={() => setEditing(true)} />
+            </div>
+            <div className="muted small">
+              {plural(count('monster'), 'monster')} · {plural(count('character'), 'character')}
+              {fightHere && combat ? ` · round ${combat.round}` : ''}
+              {shown.finished ? ' · finished' : ''}
+            </div>
+            <div className="buttons">
+              {fightHere ? (
+                <button className="primary" onClick={() => submit({ type: 'combat.end' })}>
+                  End combat
+                </button>
+              ) : shown.finished ? (
+                <button onClick={() => submit({ type: 'encounter.finish', encounterId: shown.id, finished: false })}>Reopen</button>
+              ) : (
+                <>
+                  <button
+                    className="primary"
+                    disabled={!!combat}
+                    title={combat ? 'Another fight is on' : 'Roll initiative for this roster'}
+                    onClick={() => submit({ type: 'combat.start', encounterId: shown.id })}
+                  >
+                    Start combat
+                  </button>
+                  <button
+                    title="It is over: the panel opens on the next encounter from now on"
+                    onClick={() => {
+                      setPicked(null);
+                      void submit({ type: 'encounter.finish', encounterId: shown.id, finished: true });
+                    }}
+                  >
+                    Finish encounter
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {fightHere && combat ? (
+            <ul className="rows">{combat.order.map(row)}</ul>
+          ) : members.length > 0 ? (
+            <ul className="rows">{members.map(row)}</ul>
+          ) : (
+            <p className="muted small">No one in it yet: open Edit roster to add monsters.</p>
+          )}
+          {editing && (
+            <RosterDialog
+              scene={scene}
+              board={board}
+              e={shown}
+              running={fightHere}
+              submit={submit}
+              onClose={() => setEditing(false)}
+              onDeleted={() => (setEditing(false), setPicked(null))}
+            />
           )}
         </>
       ) : (
         <>
-          {looseFight && (
-            <div className="buttons">
-              <button onClick={() => submit({ type: 'combat.end' })}>End combat</button>
-            </div>
+          {looseFight && combat && (
+            <>
+              <div className="buttons">
+                <button onClick={() => submit({ type: 'combat.end' })}>End combat</button>
+              </div>
+              <h3>Round {combat.round}</h3>
+              <ul className="rows">{combat.order.map(row)}</ul>
+            </>
           )}
-          {fightRows}
           {looseFight ? (
             others.length > 0 && (
               <>
@@ -358,13 +430,14 @@ export function Encounter({
   );
 }
 
-/* One prepared encounter: its name, its monsters and its characters. */
-function Roster({
+/* The roster of one encounter, in a dialog: its name, who is in it, and Delete. */
+function RosterDialog({
   scene,
   board,
   e,
   running,
   submit,
+  onClose,
   onDeleted,
 }: {
   scene: SceneState;
@@ -372,42 +445,90 @@ function Roster({
   e: EncounterRoster;
   running: boolean;
   submit(intent: object): Promise<boolean>;
+  onClose(): void;
   onDeleted(): void;
 }) {
   const encounters = scene.encounters ?? [];
   const on = scene.tokenOrder.map((id) => board.creatures[id]).filter((c) => !!c);
   const monsters = on.filter((c) => c.kind === 'monster');
   const characters = on.filter((c) => c.kind === 'character');
-  const addable = monsters.filter((c) => !e.monsters.includes(c.id));
+  const order = running ? (scene.combat?.order ?? []) : [];
   const rename = (name: string) => {
     if (name.trim() && name.trim() !== e.name) void submit({ type: 'encounter.rename', encounterId: e.id, name });
   };
+  const tick = (id: string, kind: 'monster' | 'character') => {
+    const inIt = inEncounter(e, id, kind);
+    const other = kind === 'monster' && !inIt ? encounters.find((x) => x.monsters.includes(id)) : undefined;
+    const name = board.creatures[id]?.name ?? id;
+    return (
+      <li key={id} className="enc-tick">
+        <label>
+          <input
+            type="checkbox"
+            checked={inIt}
+            onChange={() => submit({ type: inIt ? 'encounter.remove' : 'encounter.add', encounterId: e.id, creatureId: id })}
+          />
+          <i className={`dot ${board.creatures[id]?.side ?? ''}`} />
+          {name}
+        </label>
+        {other ? (
+          <small className="muted">in {other.name}</small>
+        ) : running && inIt && !order.includes(id) ? (
+          <button className="link" onClick={() => submit({ type: 'combat.join', creatureId: id })}>
+            bring into the fight
+          </button>
+        ) : null}
+      </li>
+    );
+  };
   return (
-    <div className={`enc-card ${running ? 'running' : ''}`}>
-      <div className="enc-head">
+    <div className="enc-modal-back" onClick={onClose}>
+      <div className="enc-modal enc-roster" role="dialog" aria-label={`Edit roster: ${e.name}`} onClick={(ev) => ev.stopPropagation()}>
+        <div className="enc-head">
+          <h3 className="enc-title">Edit roster</h3>
+          <button className="link" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <label className="enc-label" htmlFor="enc-name">
+          Name
+        </label>
         <input
+          id="enc-name"
           key={e.name}
           className="enc-name"
-          aria-label="Encounter name"
           defaultValue={e.name}
           maxLength={60}
           onBlur={(ev) => rename(ev.currentTarget.value)}
           onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
         />
-        {running ? (
-          <button onClick={() => submit({ type: 'combat.end' })}>End combat</button>
+        <div className="enc-label">Monsters on the map</div>
+        {monsters.length === 0 ? (
+          <p className="muted small">No monsters on the map.</p>
         ) : (
-          <>
+          <ul className="enc-ticks">{monsters.map((c) => tick(c.id, 'monster'))}</ul>
+        )}
+        <div className="enc-label">
+          Characters
+          <label className="enc-all">
+            <input
+              type="checkbox"
+              checked={e.allCharacters}
+              onChange={(ev) => submit({ type: 'encounter.characters', encounterId: e.id, all: ev.currentTarget.checked })}
+            />
+            all players
+          </label>
+        </div>
+        {characters.length === 0 ? (
+          <p className="muted small">No characters on the map.</p>
+        ) : (
+          <ul className="enc-ticks">{characters.map((c) => tick(c.id, 'character'))}</ul>
+        )}
+        {running && <p className="muted small">Unticking takes it out of the turn order; ticking brings it in.</p>}
+        <div className="buttons enc-roster-foot">
+          {!running && (
             <button
-              className="primary"
-              disabled={!!scene.combat}
-              title={scene.combat ? 'Another fight is on' : 'Roll initiative for this roster'}
-              onClick={() => submit({ type: 'combat.start', encounterId: e.id })}
-            >
-              Start
-            </button>
-            <button
-              className="link"
+              className="danger"
               onClick={() => {
                 if (confirm(`Delete the encounter “${e.name}”? Its tokens stay on the map.`)) {
                   onDeleted();
@@ -415,74 +536,13 @@ function Roster({
                 }
               }}
             >
-              delete
+              Delete encounter
             </button>
-          </>
-        )}
-      </div>
-      <div className="enc-label">Monsters</div>
-      <div className="chips">
-        {e.monsters.length === 0 && <span className="muted">none yet</span>}
-        {e.monsters.map((id) => (
-          <span key={id} className="chip">
-            {board.creatures[id]?.name ?? id}
-            <button
-              className="chip-x"
-              aria-label={`Remove ${board.creatures[id]?.name ?? id}`}
-              onClick={() => submit({ type: 'encounter.remove', encounterId: e.id, creatureId: id })}
-            >
-              ×
-            </button>
-          </span>
-        ))}
-      </div>
-      {addable.length > 0 && (
-        <select
-          className="enc-add"
-          aria-label={`Add a monster to ${e.name}`}
-          value=""
-          onChange={(ev) => ev.currentTarget.value && submit({ type: 'encounter.add', encounterId: e.id, creatureId: ev.currentTarget.value })}
-        >
-          <option value="">Add a monster…</option>
-          {addable.map((c) => {
-            const other = encounters.find((x) => x.monsters.includes(c.id));
-            return (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.hidden ? ' (hidden)' : ''}
-                {other ? ` (from ${other.name})` : ''}
-              </option>
-            );
-          })}
-        </select>
-      )}
-      <div className="enc-label">
-        Characters
-        <label className="enc-all">
-          <input
-            type="checkbox"
-            checked={e.allCharacters}
-            onChange={(ev) => submit({ type: 'encounter.characters', encounterId: e.id, all: ev.currentTarget.checked })}
-          />
-          all players
-        </label>
-      </div>
-      <div className="chips">
-        {characters.length === 0 && <span className="muted">no characters on the map</span>}
-        {characters.map((c) => {
-          const inIt = inEncounter(e, c.id, 'character');
-          return (
-            <button
-              key={c.id}
-              className={`chip toggle ${inIt ? '' : 'out'}`}
-              aria-pressed={inIt}
-              title={inIt ? 'Leave out of this encounter' : 'Take into this encounter'}
-              onClick={() => submit({ type: inIt ? 'encounter.remove' : 'encounter.add', encounterId: e.id, creatureId: c.id })}
-            >
-              {c.name} {inIt ? '×' : '+'}
-            </button>
-          );
-        })}
+          )}
+          <button className="primary" onClick={onClose}>
+            Done
+          </button>
+        </div>
       </div>
     </div>
   );

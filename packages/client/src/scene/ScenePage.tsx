@@ -78,7 +78,7 @@ import { throwsFor } from './dice';
 import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
-import { ENTIRE_MAP, Encounter, inEncounter } from './Encounter';
+import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import type { RaisedLimit } from './raised';
 import { Tokens, TOKEN_DRAG } from './Tokens';
@@ -207,8 +207,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [marks, setMarks] = useState<Mark[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
   const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
-  /* What the GM's encounter panel shows: the entire map or an encounter. */
-  const [encView, setEncView] = useState<string>(ENTIRE_MAP);
   const [timeMenu, setTimeMenu] = useState(false);
   const [lightMenu, setLightMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
@@ -468,12 +466,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const diceMode = me.diceRolls ?? 'mine';
   showsDice.current = diceMode === 'none' ? null : diceMode === 'all' ? () => true : (cid, by) => (cid ? answersFor(cid) : by === String(me.accountId));
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
-
-  /* When an encounter's fight starts, the encounter panel shows it. */
-  const fightId = combat?.encounterId ?? null;
-  useEffect(() => {
-    if (fightId) setEncView(fightId);
-  }, [fightId]);
 
   /* A new turn: the strip scrolls back to show whose it is, in the middle where it can be. */
   useEffect(() => {
@@ -1878,8 +1870,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       scene={scene}
                       board={board}
                       activeId={activeId}
-                      view={encView}
-                      onView={setEncView}
                       submit={submit}
                       playedBy={logCtx.who}
                       players={(view?.members ?? []).filter((m) => m.role === 'player').map((m) => ({ id: String(m.accountId), name: m.displayName }))}

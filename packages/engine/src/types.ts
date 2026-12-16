@@ -554,6 +554,8 @@ export interface Encounter {
   monsters: string[];
   allCharacters: boolean;
   characters: string[];
+  /** Set by the GM once it is over: the encounter panel then opens on the next one. */
+  finished?: boolean;
 }
 
 export interface CombatState {
@@ -1085,6 +1087,7 @@ export type SceneIntent =
   | { type: 'encounter.add'; encounterId: string; creatureId: string }
   | { type: 'encounter.remove'; encounterId: string; creatureId: string }
   | { type: 'encounter.characters'; encounterId: string; all: boolean }
+  | { type: 'encounter.finish'; encounterId: string; finished: boolean }
   | { type: 'combat.end' }
   | { type: 'move'; creatureId: string; path: Cell[] }
   /**
