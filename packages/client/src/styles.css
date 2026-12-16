@@ -5289,18 +5289,16 @@ button.token-row .row-sub {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(300px, 1fr) 1.1fr 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  /* The effects panel takes what it needs; the inventory the rest. */
+  grid-template-rows: 1fr auto;
   grid-template-areas:
-    'abil act spell inv'
-    'abil act feat story';
+    'abil feat spell inv'
+    'abil feat spell story';
   gap: 14px;
   padding: 14px 18px 18px;
 }
 .cs-abilities {
   grid-area: abil;
-}
-.cs-actions {
-  grid-area: act;
 }
 .cs-spells {
   grid-area: spell;
@@ -5707,9 +5705,8 @@ button.token-row .row-sub {
     grid-auto-rows: minmax(260px, 46vh);
     grid-template-areas:
       'abil abil'
-      'act spell'
-      'feat inv'
-      'story story';
+      'feat spell'
+      'inv story';
   }
   /* The left panel goes full width; its subpanels sit side by side and nothing in it scrolls. */
   .cs-abilities > .cs-body {
@@ -13671,6 +13668,20 @@ a.hm-name:hover {
   vertical-align: top;
 }
 /* A spell's whole text, popped out from the book icon on the character sheet. */
+.hp-modal.cs-read-modal {
+  width: min(560px, calc(100vw - 32px));
+}
+.cs-read-modal h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.cs-read-modal p {
+  white-space: pre-wrap;
+  margin: 0 0 8px;
+}
 .hp-modal.spell-text-modal {
   width: min(560px, calc(100vw - 32px));
 }

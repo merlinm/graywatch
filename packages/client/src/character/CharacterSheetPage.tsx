@@ -52,20 +52,6 @@ const label = (id: string) =>
   SRD_CONTENT.weapons.find((s) => s.id === id)?.name ??
   words(id);
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
-/** The actions anyone can take in combat; "map" ones are played on the map, the rest are settled with the GM. */
-const STANDARD_ACTIONS: { name: string; text: string; map: boolean; needs?: 'spells' }[] = [
-  { name: 'Attack', text: 'Make a weapon attack, or more than one if a feature says so.', map: true },
-  { name: 'Cast a Spell', text: 'Cast a spell whose casting time is one action.', map: true, needs: 'spells' },
-  { name: 'Dash', text: 'Gain extra movement equal to your speed for this turn.', map: true },
-  { name: 'Disengage', text: 'Your movement provokes no opportunity attacks for the rest of the turn.', map: true },
-  { name: 'Dodge', text: 'Until your next turn, attacks against you that you can see have disadvantage, and your Dexterity saves have advantage.', map: true },
-  { name: 'Help', text: 'Give an ally advantage on their next check, or on their next attack against a creature within 5 ft of you.', map: false },
-  { name: 'Hide', text: 'Try to hide, with a Dexterity (Stealth) check.', map: false },
-  { name: 'Ready', text: 'Pick a trigger and an action; when the trigger happens, take the action as your reaction.', map: false },
-  { name: 'Search', text: 'Look for something, with a Wisdom (Perception) or Intelligence (Investigation) check.', map: false },
-  { name: 'Use an Object', text: 'Use an object that takes an action, or handle a second object this turn.', map: false },
-];
-
 function Panel({ title, className, tools, children }: { title: string; className: string; tools?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className={`cs-panel ${className}`} aria-label={title}>
@@ -156,6 +142,7 @@ function Sheet({
   const [addOpen, setAddOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   /* The rules for gear used against them: all of it, or one item's. */
   const [rulesFor, setRulesFor] = useState<GearAlert[] | null>(null);
   /* The breakout of what is worn and held, over the inventory. */
@@ -194,16 +181,19 @@ function Sheet({
     settle(r);
     return r.ok ? null : r.message;
   };
-  /* A feature's uses, ticked where the feature is listed as well as under "Features you spend". */
+  /* A feature's uses, ticked on its row in Attacks & Features. */
   const UsesOf = ({ f }: { f: CharacterSheet['features'][number] }) =>
     f.uses ? (
-      <Pips
-        className="cs-pips cs-inline"
-        max={f.uses.max}
-        used={live?.usesSpent?.[f.id] ?? 0}
-        label={f.name}
-        {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
-      />
+      <span className="cs-uses" title={`Uses: ${f.uses.max} per ${f.uses.per} rest`}>
+        <Pips
+          className="cs-pips cs-inline"
+          max={f.uses.max}
+          used={live?.usesSpent?.[f.id] ?? 0}
+          label={f.name}
+          {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
+        />
+        <small>/{f.uses.per} rest</small>
+      </span>
     ) : null;
   const st = view.state;
   const live = st.live;
@@ -224,11 +214,6 @@ function Sheet({
     return [...m.entries()];
   }, [spells]);
   const slotLevels = (sheet.spellcasting?.slots ?? []).map((n, l) => [l, n] as const).filter(([l, n]) => l > 0 && n > 0);
-  const bonusSpells = spells.filter((s) => s.castingTime === 'bonus');
-  /* Features whose text says how they are used: "Bonus action, …" or "Reaction: …". */
-  const bonusFeatures = sheet.features.filter((f) => /^bonus action\b/i.test(f.summary));
-  const reactionFeatures = sheet.features.filter((f) => /^reaction\b/i.test(f.summary));
-  const usable = sheet.features.filter((f) => f.uses);
   /* Features grouped by where they come from; race and subrace are one lineage. */
   const group = (source: string) => {
     const g = source.split('/')[0]!.replace(/@.*/, '');
@@ -541,109 +526,6 @@ function Sheet({
             </Sub>
           </Panel>
 
-          <Panel title="Actions" className="cs-actions">
-            <h3>Attacks{(sheet.attacksPerAction ?? 1) > 1 ? ` · ${sheet.attacksPerAction} per Attack action` : ''}</h3>
-            <ul className="cs-list">
-              {sheet.attacks.map((a) => (
-                <li key={a.id}>
-                  <div className="cs-row">
-                    <b>
-                      {a.name}
-                      {a.notProficient && <NoProf />}
-                    </b>
-                    <span className="cs-hit">{fmt(a.toHit)}</span>
-                  </div>
-                  <div className="cs-sub">
-                    {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
-                    {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
-                  </div>
-                </li>
-              ))}
-              {sheet.attacks.length === 0 && <li className="cs-none">No attacks.</li>}
-            </ul>
-            <h3>Actions</h3>
-            <ul className="cs-list">
-              {STANDARD_ACTIONS.filter((x) => x.needs !== 'spells' || spells.length > 0).map((x) => (
-                <li key={x.name}>
-                  <div className="cs-row">
-                    <b>{x.name}</b>
-                    <Tag map={x.map} />
-                  </div>
-                  <div className="cs-sub">{x.text}</div>
-                </li>
-              ))}
-            </ul>
-            {bonusSpells.length + bonusFeatures.length > 0 && (
-              <>
-                <h3>Bonus actions</h3>
-                <ul className="cs-list">
-                  {bonusFeatures.map((f) => (
-                    <li key={f.id}>
-                      <div className="cs-row">
-                        <b>{f.name}</b>
-                        <UsesOf f={f} />
-                        <Tag map={f.automated} />
-                      </div>
-                      <div className="cs-sub">{f.summary}</div>
-                    </li>
-                  ))}
-                  {bonusSpells.map((s) => (
-                    <li key={s.id}>
-                      <div className="cs-row">
-                        <b>{s.name}</b>
-                        <ConcBadge spell={s} />
-                        <Tag map={playable(s)} />
-                        <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
-                      </div>
-                      <div className="cs-sub">Cast as a bonus action. {s.summary}</div>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <h3>Reactions</h3>
-            <ul className="cs-list">
-              <li>
-                <div className="cs-row">
-                  <b>Opportunity attack</b>
-                  <Tag map />
-                </div>
-                <div className="cs-sub">When a creature you can see leaves your reach, make one melee attack against it.</div>
-              </li>
-              {reactionFeatures.map((f) => (
-                <li key={f.id}>
-                  <div className="cs-row">
-                    <b>{f.name}</b>
-                    <UsesOf f={f} />
-                    <Tag map={f.automated} />
-                  </div>
-                  <div className="cs-sub">{f.summary}</div>
-                </li>
-              ))}
-            </ul>
-            {usable.length > 0 && <h3>Features you spend</h3>}
-            <ul className="cs-list">
-              {usable.map((f) => (
-                <li key={f.id}>
-                  <div className="cs-row">
-                    <b>{f.name}</b>
-                    <span className="cs-uses">
-                      <Pips
-                        className="cs-pips"
-                        max={f.uses!.max}
-                        used={live?.usesSpent?.[f.id] ?? 0}
-                        label={f.name}
-                        {...(live ? { onSet: (n: number) => void spend(`feature:${f.id}`, n) } : {})}
-                      />
-                      <small>/{f.uses!.per} rest</small>
-                    </span>
-                  </div>
-                  <div className="cs-sub">{f.summary}</div>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
           <Panel title="Spells" className="cs-spells">
             {!sheet.spellcasting || spells.length === 0 ? (
               <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
@@ -744,7 +626,26 @@ function Sheet({
             )}
           </Panel>
 
-          <Panel title="Features & Feats" className="cs-features">
+          <Panel title="Attacks & Features" className="cs-features">
+            <h3>Attacks{(sheet.attacksPerAction ?? 1) > 1 ? ` · ${sheet.attacksPerAction} per Attack action` : ''}</h3>
+            <ul className="cs-list">
+              {sheet.attacks.map((a) => (
+                <li key={a.id}>
+                  <div className="cs-row">
+                    <b>
+                      {a.name}
+                      {a.notProficient && <NoProf />}
+                    </b>
+                    <span className="cs-hit">{fmt(a.toHit)}</span>
+                  </div>
+                  <div className="cs-sub">
+                    {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
+                    {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
+                  </div>
+                </li>
+              ))}
+              {sheet.attacks.length === 0 && <li className="cs-none">No attacks.</li>}
+            </ul>
             {sources.map((src) => (
               <div key={src}>
                 <h3>
@@ -763,6 +664,7 @@ function Sheet({
                       <li key={f.id}>
                         <div className="cs-row">
                           <b>{f.name}</b>
+                          <UsesOf f={f} />
                           {!f.automated && (
                             <span className="cs-tag table" title="Shown on the sheet; the GM rules on it">
                               with the GM
@@ -804,6 +706,7 @@ function Sheet({
                   <li key={f.id}>
                     <div className="cs-row">
                       <b>{f.name}</b>
+                      <UsesOf f={f} />
                       {!f.automated && <span className="cs-tag table">with the GM</span>}
                     </div>
                     <div className="cs-sub">{f.summary}</div>
@@ -976,11 +879,19 @@ function Sheet({
             title="Miscellaneous"
             className="cs-story"
             tools={
-              mine ? (
-                <button type="button" className="cs-tool" onClick={() => setNotesOpen(true)}>
-                  {st.notes ? 'Edit notes…' : 'Add notes…'}
+              <>
+                <button type="button" className="cs-tool" onClick={() => setStoryOpen(true)} title="Appearance and backstory">
+                  Story…
                 </button>
-              ) : undefined
+                <button
+                  type="button"
+                  className="cs-tool"
+                  onClick={() => setNotesOpen(true)}
+                  title={mine ? 'Your notes on this character' : "The owner's notes"}
+                >
+                  Notes…
+                </button>
+              </>
             }
           >
             <h3>Effects</h3>
@@ -1005,40 +916,37 @@ function Sheet({
             ) : (
               <p className="cs-none">Nothing on {sheet.name} now.</p>
             )}
-            <h3>Story</h3>
-            {details.appearance && (
-              <>
-                <h4>Appearance</h4>
-                <p>{details.appearance}</p>
-              </>
-            )}
-            {details.backstory && (
-              <>
-                <h4>Backstory</h4>
-                <p className="cs-backstory">{details.backstory}</p>
-              </>
-            )}
-            {!details.appearance && !details.backstory && (
-              <p className="cs-none">
-                No story written yet.
-                {owns && (
-                  <>
-                    {' '}
-                    <a href={`#/character/${characterId}`}>Add appearance and backstory</a>.
-                  </>
-                )}
-              </p>
-            )}
-            <h3>Notes</h3>
-            {st.notes ? (
-              <p className="cs-notes">{st.notes}</p>
-            ) : (
-              <p className="cs-none">{mine ? 'None yet: Add notes… keeps whatever you want to remember.' : 'None.'}</p>
-            )}
           </Panel>
           {textOf && <SpellTextModal spell={textOf} meta={spellMeta(textOf)} onClose={() => setTextOf(null)} />}
           {rulesFor && <ArmorRulesModal alerts={rulesFor} str={sheet.abilities.str} onClose={() => setRulesFor(null)} />}
-          {notesOpen && (
+          {storyOpen && (
+            <ReadModal title={`${sheet.name}: story`} onClose={() => setStoryOpen(false)}>
+              {details.appearance && (
+                <>
+                  <h3>Appearance</h3>
+                  <p>{details.appearance}</p>
+                </>
+              )}
+              {details.backstory && (
+                <>
+                  <h3>Backstory</h3>
+                  <p className="cs-backstory">{details.backstory}</p>
+                </>
+              )}
+              {!details.appearance && !details.backstory && <p className="cs-none">No story written yet.</p>}
+              {owns && (
+                <p>
+                  <a href={`#/character/${characterId}`}>{details.appearance || details.backstory ? 'Edit' : 'Add'} appearance and backstory</a>
+                </p>
+              )}
+            </ReadModal>
+          )}
+          {notesOpen && !mine && (
+            <ReadModal title={`${sheet.name}: notes`} onClose={() => setNotesOpen(false)}>
+              {st.notes ? <p className="cs-notes">{st.notes}</p> : <p className="cs-none">None.</p>}
+            </ReadModal>
+          )}
+          {notesOpen && mine && (
             <NotesModal
               name={sheet.name}
               notes={st.notes ?? ''}
@@ -1057,6 +965,28 @@ function Sheet({
 }
 
 /** The player's notes on their character: free text, saved whole. */
+/** Text to read in a pop-out: closes on Esc, a click outside, or Close. */
+function ReadModal({ title, onClose, children }: { title: string; onClose(): void; children: React.ReactNode }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="hp-modal cs-read-modal" role="dialog" aria-label={title}>
+        <h2>{title}</h2>
+        {children}
+        <div className="hp-buttons">
+          <button type="button" className="primary" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function NotesModal({ name, notes, onSave, onClose }: { name: string; notes: string; onSave(notes: string): Promise<string | null>; onClose(): void }) {
   const [text, setText] = useState(notes);
   const [error, setError] = useState<string | null>(null);
