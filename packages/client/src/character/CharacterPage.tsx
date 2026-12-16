@@ -686,16 +686,13 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   /* Picks this class may trade as it gains the level: what it has now, and what the new level offers. */
   const tradable = levelling && lvCls ? editPreview.choices.filter((c) => c.swap === lvCls.id && c.picked.length) : [];
   const tradeTo = swap ? (preview?.choices.find((c) => c.id === swap.choice)?.options ?? []).filter((o) => !s.build.choices[swap.choice]?.includes(o.id)) : [];
-  /* The level's choices one at a time: a tab for each (with the choices that hang under it), a trade if the class allows one, and the class's table. */
-  const groupOfChoice = (id: string) => id.split('=')[0]!;
+  /*
+   * The level's choices one at a time: a tab for each, a choice an option
+   * opens (a subclass's own pick) getting its own once that option is picked;
+   * a trade if the class allows one; and the class's table.
+   */
   const luTabs: Crumb[] = [
-    ...newChoices
-      .filter((c) => !c.id.includes('='))
-      .map((c) => ({
-        id: c.id,
-        label: c.label,
-        left: newChoices.filter((x) => groupOfChoice(x.id) === c.id).reduce((n, x) => n + Math.max(0, x.count - x.picked.length), 0),
-      })),
+    ...newChoices.map((c) => ({ id: c.id, label: c.label, left: Math.max(0, c.count - c.picked.length) })),
     ...(tradable.length ? [{ id: 'trade', label: 'Trade a pick', left: null }] : []),
     { id: 'table', label: `${lvCls?.name ?? 'Class'} table`, left: null },
   ];
@@ -1104,7 +1101,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                         </div>
                       ) : (
                         <ChoiceList
-                          choices={newChoices.filter((x) => groupOfChoice(x.id) === luTab)}
+                          choices={newChoices.filter((x) => x.id === luTab)}
                           build={levelBuild}
                           sheet={preview!.sheet}
                           errors={preview!.errors}
