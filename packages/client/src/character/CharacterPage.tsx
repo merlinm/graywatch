@@ -1072,7 +1072,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                         <div className="level-swap">
                           <p className="muted small">
                             {lvCls!.name} may let go of one pick as it gains a level, for another it can take now. This is optional: release one and choose what
-                            takes its place in the next tab; click it again to keep it after all.
+                            takes its place in the next step; click it again to keep it after all.
                           </p>
                           {/* Each step drawn as its choice is (spell cards, option cards, a grid), from the choice's own kind. */}
                           <ChoiceList
@@ -1095,16 +1095,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                               const moved = tradable.find((c) => (b.choices[c.id]?.[0] ?? '') !== (swap?.choice === c.id ? swap.from : ''));
                               const from = moved && b.choices[moved.id]?.[0];
                               if (moved) setSwap(from ? { choice: moved.id, from, to: '' } : null);
-                              if (from) setLuTab('take');
                             }}
                           />
-                          {swap && (
-                            <div className="row-actions">
-                              <button type="button" onClick={() => setSwap(null)}>
-                                Keep every pick
-                              </button>
-                            </div>
-                          )}
                         </div>
                       ) : luTab === 'take' && swap ? (
                         <div className="level-swap">
@@ -1661,8 +1653,10 @@ function ChoiceList({
     const owned = c.kind === 'option' && !!feature && sheet.features.some((f) => f.id === feature);
     return skill || lang || tool || spell || owned;
   };
-  const set = (c: ChoicePoint, picked: string[]) =>
+  const set = (c: ChoicePoint, next: string[]) =>
     change((b) => {
+      /* Offered picks (free) toggle: a second click on the one chosen lets it go again. */
+      const picked = free && c.count === 1 && next.length === 1 && (b.choices[c.id] ?? []).includes(next[0]!) ? [] : next;
       /* Changing an option drops the choices that hung under the old one. */
       for (const old of b.choices[c.id] ?? [])
         if (!picked.includes(old)) for (const k of Object.keys(b.choices)) if (k.startsWith(`${c.id}=${old}/`)) delete b.choices[k];
