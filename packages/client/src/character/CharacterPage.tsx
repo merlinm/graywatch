@@ -1734,7 +1734,7 @@ function ChoiceList({
                   />
                 </Scroller>
                 <div className="sub-split-main">
-                  <Steady group={c.id}>
+                  <Steady group={c.id} hold={preview?.choice === c.id}>
                     {(() => {
                       /* The subclass pointed at, or the one picked: what it brings level by level. */
                       const id = preview?.choice === c.id ? preview.option : picked[0];

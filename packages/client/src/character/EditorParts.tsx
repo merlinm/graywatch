@@ -124,12 +124,19 @@ export function TileGrid({
  * pointed at) at the tallest it has been, so it never shrinks under the
  * pointer. Otherwise, scrolled to the bottom, a shorter callout pulls the
  * page up, another tile slides under the pointer, its callout swaps in, and
- * the screen jitters. A new `group` (another choice) starts afresh.
+ * the screen jitters. A new `group` (another choice) starts afresh; `hold`
+ * false (the pointer is not on the tiles) lets it take its own height.
  */
-export function Steady({ group, children }: { group: string; children: ReactNode }) {
+export function Steady({ group, hold = true, children }: { group: string; hold?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const tallest = useRef(0);
   const [min, setMin] = useState(0);
+  /* A new group, or the pointer gone from the tiles (the jitter is only theirs): back to its own height, so a shorter callout (features folded away) does not leave empty room. */
+  useEffect(() => {
+    if (hold) return;
+    tallest.current = 0;
+    setMin(0);
+  }, [hold]);
   useEffect(() => {
     tallest.current = 0;
     setMin(0);
@@ -139,7 +146,7 @@ export function Steady({ group, children }: { group: string; children: ReactNode
     if (!el) return;
     const watch = new ResizeObserver(() => {
       const h = (el as HTMLElement).offsetHeight;
-      if (h > tallest.current) setMin((tallest.current = h));
+      if (hold && h > tallest.current) setMin((tallest.current = h));
     });
     watch.observe(el);
     return () => watch.disconnect();
