@@ -6894,6 +6894,9 @@ table.progression {
   border-collapse: collapse;
   font-size: 12.5px;
 }
+table.progression th {
+  white-space: nowrap;
+}
 table.progression th,
 table.progression td {
   padding: 3px 6px;
@@ -6938,6 +6941,34 @@ table.progression li + li {
 }
 .option-grid button.with-emblem > .emblem {
   grid-row: span 3;
+}
+/* A subclass's callout: its name, and what it is in a line, a touch larger than the table under it. */
+.callout-head.sub-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.callout-head.sub-head .sub-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.callout-head.sub-head .prog-key-chips {
+  margin-left: auto;
+  font-size: 13px;
+}
+.callout-head.sub-head b {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--crimson);
+}
+.callout-head.sub-head .sub-summary {
+  font-style: italic;
+  font-size: 15px;
+  color: var(--ink);
 }
 .callout-head.with-emblem {
   display: flex;
@@ -7133,6 +7164,80 @@ button.primary.big {
 }
 .tile-grid.small {
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+/* A subclass pick: the subclasses down the left, the class's table with the one picked on the right. */
+.sub-split {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.sub-split-list .tile-grid.wide {
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 4px 6px;
+}
+.sub-split-main .class-callout {
+  margin-top: 0;
+}
+/* In the level-up tab it fills the pane: the list and the table each scroll on their own. */
+.lu-body:has(.sub-split) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lu-body:has(.sub-split) > * {
+  flex: none;
+}
+.lu-body:has(.sub-split) > .choices,
+.lu-body .choices:has(.sub-split) > .choice {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lu-body .choice > .sub-split {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.lu-body .sub-split > .sub-split-list,
+.lu-body .sub-split > .sub-split-main {
+  min-height: 0;
+  max-height: 100%;
+}
+.lu-body .sub-split > .sub-split-main {
+  overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .sub-split {
+    grid-template-columns: 1fr;
+  }
+  .sub-split-list {
+    position: static;
+    max-height: none;
+  }
+}
+/* Short and wide: the name with its small icon beside it. */
+.tile-grid.wide {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.tile-grid.wide > .tile {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+}
+.tile-grid.wide .tile-name {
+  font-size: 14px;
+  line-height: 1.15;
+  min-width: 0;
+}
+.tile-grid.wide .tile-icon {
+  flex: none;
 }
 .tile {
   --glow: #e0b45a;
@@ -13153,13 +13258,13 @@ a.hm-name:hover {
 }
 /* A subclass feature's chip by where it plays: green on the map (by itself), amber With GM; its spells and choices stay purple. */
 .progression .prog-sub.map,
-.prog-key .prog-sub.map {
+.prog-key-chips .prog-sub.map {
   border-color: #3f7a30;
   background: rgba(80, 150, 60, 0.16);
   color: #23461a;
 }
 .progression .prog-sub.gm,
-.prog-key .prog-sub.gm {
+.prog-key-chips .prog-sub.gm {
   border-color: #b07d1c;
   background: rgba(226, 179, 74, 0.24);
   color: #5a3d08;
@@ -13168,7 +13273,7 @@ a.hm-name:hover {
   margin: 2px 0 6px;
   color: var(--ink-soft);
 }
-.prog-key .prog-sub {
+.prog-key-chips .prog-sub {
   display: inline-block;
   margin-left: 4px;
   padding: 0 8px;

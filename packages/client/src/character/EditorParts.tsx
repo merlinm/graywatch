@@ -67,7 +67,11 @@ export interface Tile {
   title?: string;
 }
 
-/** Big picks as game tiles: lift and glow on hover, a pulsing gilt frame and a ribbon once chosen. */
+/**
+ * Big picks as game tiles: lift and glow on hover, a pulsing gilt frame and a ribbon once chosen.
+ * `wide`: short tiles in a row (a subclass among a class's few), the name with a small icon beside it,
+ * no note (it shows on hover) and no ribbon: the gilt frame says it is chosen.
+ */
 export function TileGrid({
   tiles,
   value,
@@ -81,8 +85,9 @@ export function TileGrid({
   onPick: (id: string) => void;
   onPreview?: (id: string | null) => void;
   label: string;
-  size?: 'normal' | 'small';
+  size?: 'normal' | 'small' | 'wide';
 }) {
+  const wide = size === 'wide';
   return (
     <div className={`tile-grid ${size}`} role="radiogroup" aria-label={label} onMouseLeave={() => onPreview?.(null)}>
       {tiles.map((t) => {
@@ -93,7 +98,7 @@ export function TileGrid({
             role="radio"
             aria-checked={on}
             disabled={t.disabled}
-            title={t.title ?? t.note}
+            title={t.title ?? (wide && t.tag ? [t.note, t.tag].filter(Boolean).join(' · ') : t.note)}
             className={`tile ${on ? 'chosen' : ''} ${t.icon ? '' : 'plain'}`}
             style={t.glow ? ({ '--glow': t.glow } as CSSProperties) : undefined}
             onClick={() => (onPick(t.id), onPreview?.(null))}
@@ -101,11 +106,12 @@ export function TileGrid({
             onFocus={() => onPreview?.(t.id)}
             onBlur={() => onPreview?.(null)}
           >
-            {t.icon && <span className="tile-icon">{t.icon}</span>}
+            {t.icon && !wide && <span className="tile-icon">{t.icon}</span>}
             <span className="tile-name">{t.label}</span>
-            {t.tag && <span className="tile-tag">{t.tag}</span>}
-            {t.note && <span className="tile-note">{t.note}</span>}
-            {on && <span className="tile-ribbon">Chosen</span>}
+            {t.icon && wide && <span className="tile-icon">{t.icon}</span>}
+            {t.tag && !wide && <span className="tile-tag">{t.tag}</span>}
+            {t.note && !wide && <span className="tile-note">{t.note}</span>}
+            {on && !wide && <span className="tile-ribbon">Chosen</span>}
           </button>
         );
       })}

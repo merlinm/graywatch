@@ -97,14 +97,14 @@ export function SubclassCallout({ cls, subclassId, label, summary }: { cls: Clas
   const subRows = progression(cls, subclassId);
   return (
     <div className="class-callout" aria-live="polite">
-      <div className="callout-head with-emblem">
-        <Emblem classId={cls.id} subclassId={subclassId} size={72} />
-        <div>
+      <div className="callout-head sub-head">
+        <div className="sub-title">
           <b>{label}</b>
-          {summary && <span className="muted"> {summary}</span>}
+          <ProgKey />
         </div>
+        {summary && <span className="sub-summary">{summary}</span>}
       </div>
-      <Progression rows={rows} casting={!!cls.spellcasting} sub={{ label, rows: subRows }} />
+      <Progression rows={rows} casting={!!cls.spellcasting} sub={{ label, rows: subRows }} keyShown />
     </div>
   );
 }
@@ -132,6 +132,7 @@ function Progression({
   casting,
   sub,
   mark,
+  keyShown,
 }: {
   rows: ProgressionRow[];
   casting: boolean;
@@ -139,6 +140,8 @@ function Progression({
   sub?: { label: string; rows: ProgressionRow[] } | undefined;
   /** A character's place in the table: the levels it has, and the one it is taking. */
   mark?: { have: number; taking: number };
+  /** The chips' key is shown elsewhere (beside the subclass's name). */
+  keyShown?: boolean;
 }) {
   const [full, setFull] = useState(false);
   return (
@@ -146,9 +149,9 @@ function Progression({
       <label className="small callout-toggle">
         <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} /> Show what each feature does
       </label>
-      {sub && (
+      {sub && !keyShown && (
         <p className="small prog-key">
-          {sub.label}: <span className="prog-sub map">plays on the map</span> <span className="prog-sub gm">With GM</span>
+          {sub.label}: <ProgKey />
         </p>
       )}
       <table className="progression">
@@ -227,6 +230,20 @@ function Progression({
         </tbody>
       </table>
     </>
+  );
+}
+
+/** What the subclass chips' colours mean. */
+function ProgKey() {
+  return (
+    <span className="prog-key-chips">
+      <span className="prog-sub map" title="Played out on the map by itself">
+        plays on the map
+      </span>{' '}
+      <span className="prog-sub gm" title="Your GM applies it">
+        With GM
+      </span>
+    </span>
   );
 }
 

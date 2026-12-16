@@ -41,7 +41,7 @@ import {
   type LevelHp,
 } from '@graywatch/engine';
 import { FactionTag } from '../LorePages';
-import { ClassCallout, LevelTable, SubclassCallout } from './ClassGuide';
+import { ClassCallout, LevelTable, SubclassCallout, subclassPick } from './ClassGuide';
 import { Emblem, emblemGlow, RaceEmblem, raceGlow } from './Emblem';
 import { Crumbs, Steady, SubTabs, TileGrid, Traits, type Crumb } from './EditorParts';
 import { ApiError, api, session, type CharacterView, type Me } from '../api';
@@ -53,6 +53,7 @@ import { FeatCards } from './FeatModal';
 import { SpellCards } from './SpellCards';
 import { homeKey, listMyClasses, readMyClass, type UploadedClassEntry } from './MyClasses';
 import { ask } from '../dialog';
+import { Scroller } from '../Scroller';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -1121,7 +1122,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                           }}
                         />
                       )}
-                      {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={preview.pending.map((p) => p.label)} />}
+                      {/* What is still to choose shows on the tabs (their red counts); only real problems are listed here. */}
+                      {preview && <Problems errors={preview.errors.map((e) => e.message)} pending={[]} />}
                       {preview && preview.warnings.length > 0 && (
                         <div className="warnings">
                           <b>Outside the rules</b> (your GM decides):
@@ -1637,7 +1639,10 @@ function ChoiceList({
       return b;
     });
   const [preview, setPreview] = useState<{ choice: string; option: string } | null>(null);
-  const cls = withClasses(SRD_CONTENT, build.classes).classes.find((c) => c.id === build.classId);
+  /* The class a subclass pick belongs to: the one whose subclasses it offers (a multiclassed character's second class, say), not the first class. */
+  const allClasses = withClasses(SRD_CONTENT, build.classes).classes;
+  const classOf = (c: ChoicePoint) =>
+    allClasses.find((k) => subclassPick(k)?.options.some((o) => c.options.some((x) => x.id === o.id))) ?? allClasses.find((k) => k.id === build.classId);
   let last = '';
   return (
     <div className="choices" onMouseLeave={() => setPreview(null)}>
@@ -1708,21 +1713,41 @@ function ChoiceList({
               />
             ) : c.asi && c.kind === 'option' ? (
               <FeatCards options={c.options} value={picked[0]} scores={sheet.abilities} label={c.label} onPick={(id) => set(c, [id])} />
-            ) : c.subclass && cls ? (
-              <TileGrid
-                label={c.label}
-                tiles={c.options.map((o) => ({
-                  id: o.id,
-                  label: o.label,
-                  note: o.note,
-                  tag: o.source === 'original' ? 'Graywatch original' : undefined,
-                  icon: <Emblem classId={cls.id} subclassId={o.id} size={56} />,
-                  glow: emblemGlow(cls.id, o.id),
-                }))}
-                value={picked[0]}
-                onPick={(id) => set(c, [id])}
-                onPreview={(id) => setPreview(id ? { choice: c.id, option: id } : null)}
-              />
+            ) : c.subclass && classOf(c) ? (
+              /* Subclasses down the left (the gilt scroller when they run long), what the one picked or pointed at brings, level by level, on the right. */
+              <div className="sub-split">
+                <Scroller className="sub-split-list" label={c.label}>
+                  <TileGrid
+                    size="wide"
+                    label={c.label}
+                    tiles={c.options.map((o) => ({
+                      id: o.id,
+                      label: o.label,
+                      note: o.note,
+                      tag: o.source === 'original' ? 'Graywatch original' : undefined,
+                      icon: <Emblem classId={classOf(c)!.id} subclassId={o.id} size={30} />,
+                      glow: emblemGlow(classOf(c)!.id, o.id),
+                    }))}
+                    value={picked[0]}
+                    onPick={(id) => set(c, [id])}
+                    onPreview={(id) => setPreview(id ? { choice: c.id, option: id } : null)}
+                  />
+                </Scroller>
+                <div className="sub-split-main">
+                  <Steady group={c.id}>
+                    {(() => {
+                      /* The subclass pointed at, or the one picked: what it brings level by level. */
+                      const id = preview?.choice === c.id ? preview.option : picked[0];
+                      const o = c.options.find((x) => x.id === id);
+                      return o ? (
+                        <SubclassCallout cls={classOf(c)!} subclassId={o.id} label={o.label} summary={o.note} />
+                      ) : (
+                        <p className="muted small">Point at one to see what it brings at each level.</p>
+                      );
+                    })()}
+                  </Steady>
+                </div>
+              </div>
             ) : c.kind === 'option' && c.options.some((o) => o.note) ? (
               <OptionCards
                 label={c.label}
@@ -1764,20 +1789,6 @@ function ChoiceList({
                   );
                 })}
               </div>
-            )}
-            {c.subclass && cls && (
-              <Steady group={c.id}>
-                {(() => {
-                  /* The subclass pointed at, or the one picked: what it brings level by level. */
-                  const id = preview?.choice === c.id ? preview.option : picked[0];
-                  const o = c.options.find((x) => x.id === id);
-                  return o ? (
-                    <SubclassCallout cls={cls} subclassId={o.id} label={o.label} summary={o.note} />
-                  ) : (
-                    <p className="muted small">Point at one to see what it brings at each level.</p>
-                  );
-                })()}
-              </Steady>
             )}
           </div>
         );
