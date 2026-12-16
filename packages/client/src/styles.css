@@ -733,22 +733,6 @@ button.icon[aria-pressed='true'] {
 .dot.neutral {
   background: #7fb3e0;
 }
-/* A monster's attitude in the Encounter list. */
-select.attitude {
-  align-self: center;
-  font-size: 12px;
-  padding: 1px 2px;
-  margin-left: 4px;
-}
-select.attitude.foe {
-  color: #a3271f;
-}
-select.attitude.neutral {
-  color: #3d7ab8;
-}
-select.attitude.party {
-  color: #1b4fa8;
-}
 .inspect {
   position: absolute;
   top: 52px;
@@ -4238,11 +4222,99 @@ table.pointbuy td.bonus-choice button {
 }
 
 /* ---------- encounters (GM) ---------- */
-.row-links {
+/* A roster row: the name and numbers, then a strip of icon buttons under them. */
+.rows li.enc-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-bottom: 3px;
+}
+.enc-tools {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding-left: 18px;
+}
+.enc-seg {
+  display: inline-flex;
+  border: 1px solid #c9b48a;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-right: 4px;
+}
+.enc-seg .enc-tool {
+  border: none;
+  border-radius: 0;
+}
+.enc-seg .enc-tool + .enc-tool {
+  border-left: 1px solid #c9b48a;
+}
+button.enc-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: #6b5a3e;
+}
+button.enc-tool:hover {
+  background: rgba(201, 162, 74, 0.25);
+  color: #2b1c12;
+}
+button.enc-tool.on {
+  background: #6b5a3e;
+  color: #fff;
+}
+button.enc-tool.foe.on {
+  background: #b0302a;
+}
+button.enc-tool.neutral.on {
+  background: #4d86bf;
+}
+button.enc-tool.party.on {
+  background: #1b4fa8;
+}
+button.enc-tool.player.on {
+  background: #6b4f9a;
+}
+.enc-modal-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 12, 6, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.enc-modal {
+  background: #f6eedb;
+  border: 1px solid #8a6a2a;
+  border-radius: 8px;
+  padding: 14px 16px;
+  width: min(320px, 90vw);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+.enc-modal h3 {
+  margin: 0 0 4px;
+}
+.enc-modal-list {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  font-size: 12px;
+  gap: 4px;
+  margin: 8px 0;
+}
+.enc-modal-list button {
+  text-align: left;
+  padding: 7px 10px;
+}
+.enc-modal-list button.on {
+  background: #6b4f9a;
+  color: #fff;
 }
 .enc-pick select {
   width: 100%;

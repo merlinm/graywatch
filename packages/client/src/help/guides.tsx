@@ -321,9 +321,9 @@ const GM_GUIDE: HelpGuide = {
               with their characters and end their own turns.
             </li>
             <li>
-              <b>In the roster:</b> type a new initiative to move someone in the order; <b>give turn</b> hands the turn to someone; <b>take out</b> removes a
-              creature from the fight (it stays on the map); <b>bring in</b> rolls initiative for one that joins late; <b>hide</b> and <b>reveal</b> decide what
-              players can see.
+              <b>In the roster:</b> type a new initiative to move someone in the order. The icons under each name (hover for their words): a monster's attitude
+              (enemy, neutral, friendly) and the player who runs it; the eye hides it from the players or reveals it; ▶ gives it the turn; the door takes it out
+              of the fight (it stays on the map), or brings in one that joins late.
             </li>
             <li>
               <b>End combat</b> when it is over; the scene goes back to exploring.

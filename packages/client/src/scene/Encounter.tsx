@@ -6,8 +6,85 @@
  * controls (undo, movement lock, time) are in the top bar.
  */
 
+import { useState, type ReactNode } from 'react';
 import { statusOf, type Board, type Encounter as EncounterRoster, type SceneState } from '@graywatch/engine';
 import { StatusBadges } from '../status';
+
+/* Small line icons for the roster's buttons (24-unit boxes, drawn in the text colour). */
+const ICON: Record<string, ReactNode> = {
+  foe: <path d="M5 4l9 9M4 9l5 5M19 4l-9 9M20 9l-5 5M7 17l-3 3M17 17l3 3" />,
+  neutral: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <path d="M8.5 12h7" />
+    </>
+  ),
+  party: <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />,
+  player: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  hidden: (
+    <>
+      <path d="M2 12s4-7 10-7c2 0 4 .8 5.5 1.8M22 12s-4 7-10 7c-2 0-4-.8-5.5-1.8" />
+      <path d="M4 20L20 4" />
+    </>
+  ),
+  turn: <path d="M7 4l12 8-12 8z" />,
+  out: (
+    <>
+      <path d="M10 4H5v16h5" />
+      <path d="M14 8l4 4-4 4M18 12H9" />
+    </>
+  ),
+  in: (
+    <>
+      <path d="M14 4h5v16h-5" />
+      <path d="M8 8l4 4-4 4M12 12H3" />
+    </>
+  ),
+};
+
+function Icon({ name }: { name: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {ICON[name]}
+    </svg>
+  );
+}
+
+/** One of the roster's icon buttons: its words in a tooltip and for screen readers. */
+function Tool({ icon, label, on, cls, onClick }: { icon: string; label: string; on?: boolean; cls?: string; onClick(): void }) {
+  return (
+    <button type="button" className={`enc-tool ${cls ?? ''} ${on ? 'on' : ''}`} aria-label={label} title={label} aria-pressed={on} onClick={onClick}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+const ATTITUDES = [
+  { side: 'foe', label: 'Enemy: hostile to the party' },
+  { side: 'neutral', label: "Neutral: hostile to no one (no opportunity attacks either way, doesn't block)" },
+  { side: 'party', label: "Friendly: on the party's side" },
+] as const;
 
 /** What the panel shows: the entire map, or an encounter's id. */
 export const ENTIRE_MAP = 'map';
@@ -49,6 +126,9 @@ export function Encounter({
   const looseFight = !!combat && !running;
   const fightHere = shown ? running?.id === shown.id : looseFight;
   const rosterOf = (id: string) => encounters.find((e) => e.monsters.includes(id));
+  /* The monster whose player is being picked, in a small dialog. */
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const picking = pickFor ? board.creatures[pickFor] : undefined;
 
   const row = (id: string) => {
     const c = board.creatures[id];
@@ -57,7 +137,7 @@ export function Encounter({
     const fighting = idx >= 0;
     const roster = c.kind === 'monster' ? rosterOf(id) : undefined;
     return (
-      <li key={id} className={id === activeId ? 'active' : ''}>
+      <li key={id} className={`enc-row ${id === activeId ? 'active' : ''}`}>
         {combat && fighting && (
           <span className="init-move">
             <button
@@ -93,31 +173,6 @@ export function Encounter({
             {!shown && combat?.order.includes(id) ? ' · fighting' : ''}
           </span>
         </button>
-        {c.kind === 'monster' && (
-          <select
-            className={`attitude ${c.side}`}
-            aria-label={`${c.name}'s attitude`}
-            title="Enemy: hostile to the party. Neutral: hostile to no one (no opportunity attacks either way, doesn't block). Friendly: on the party's side. Played by: a player moves it and takes its turns (a summons, a hireling)."
-            value={c.controller ? `p:${c.controller}` : c.side}
-            onChange={(ev) => {
-              const v = ev.currentTarget.value;
-              void submit({
-                type: 'gm.set',
-                targetId: id,
-                set: v.startsWith('p:') ? { controller: v.slice(2), side: 'party' } : { side: v, ...(c.controller ? { controller: null } : {}) },
-              });
-            }}
-          >
-            <option value="foe">Enemy</option>
-            <option value="neutral">Neutral</option>
-            <option value="party">Friendly</option>
-            {players.map((p) => (
-              <option key={p.id} value={`p:${p.id}`}>
-                Played by {p.name}
-              </option>
-            ))}
-          </select>
-        )}
         {combat && fighting && (
           <input
             key={`${id}:${combat.initiative[id]}`}
@@ -134,38 +189,46 @@ export function Encounter({
             onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
           />
         )}
-        <span className="row-links">
-          <button
-            className="link"
-            title={c.hidden ? 'Let the players see it' : 'Hide it from the players'}
-            onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
-          >
-            {c.hidden ? 'reveal' : 'hide'}
-          </button>
-          {combat && fightHere && (
-            <>
-              {fighting && id !== activeId && (
-                <button className="link" onClick={() => submit({ type: 'gm.turn', creatureId: id })}>
-                  give turn
-                </button>
-              )}
-              {fighting && combat.order.length > 1 && (
-                <button className="link" title="Take it out of the fight; it stays on the map" onClick={() => submit({ type: 'combat.leave', creatureId: id })}>
-                  take out
-                </button>
-              )}
-              {!fighting && (
-                <button
-                  className="link"
-                  title="Roll its initiative and bring it into the fight"
-                  onClick={() => submit({ type: 'combat.join', creatureId: id })}
-                >
-                  bring in
-                </button>
-              )}
-            </>
+        <div className="enc-tools">
+          {c.kind === 'monster' && (
+            <span className="enc-seg" role="group" aria-label={`${c.name}'s attitude`}>
+              {ATTITUDES.map((a) => (
+                <Tool
+                  key={a.side}
+                  icon={a.side}
+                  cls={a.side}
+                  label={a.label}
+                  on={!c.controller && c.side === a.side}
+                  onClick={() => submit({ type: 'gm.set', targetId: id, set: { side: a.side, ...(c.controller ? { controller: null } : {}) } })}
+                />
+              ))}
+            </span>
           )}
-        </span>
+          {c.kind === 'monster' && players.length > 0 && (
+            <Tool
+              icon="player"
+              cls="player"
+              label={c.controller ? `Played by ${playedBy(c.controller)}: change who plays it` : 'Hand it to a player to run (a summons, a hireling)'}
+              on={!!c.controller}
+              onClick={() => setPickFor(id)}
+            />
+          )}
+          <Tool
+            icon={c.hidden ? 'hidden' : 'eye'}
+            label={c.hidden ? 'Hidden from the players: reveal it' : 'Seen by the players: hide it'}
+            on={c.hidden}
+            onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
+          />
+          {combat && fightHere && fighting && id !== activeId && (
+            <Tool icon="turn" label="Give it the turn" onClick={() => submit({ type: 'gm.turn', creatureId: id })} />
+          )}
+          {combat && fightHere && fighting && combat.order.length > 1 && (
+            <Tool icon="out" label="Take it out of the fight (it stays on the map)" onClick={() => submit({ type: 'combat.leave', creatureId: id })} />
+          )}
+          {combat && fightHere && !fighting && (
+            <Tool icon="in" label="Bring it into the fight (rolls its initiative)" onClick={() => submit({ type: 'combat.join', creatureId: id })} />
+          )}
+        </div>
       </li>
     );
   };
@@ -237,6 +300,35 @@ export function Encounter({
             </>
           )}
         </>
+      )}
+
+      {picking && (
+        <div className="enc-modal-back" onClick={() => setPickFor(null)}>
+          <div className="enc-modal" role="dialog" aria-label={`Who plays ${picking.name}`} onClick={(ev) => ev.stopPropagation()}>
+            <h3>Who plays {picking.name}?</h3>
+            <p className="muted small">A player moves it and takes its turns: a summons, a hireling. It joins the party's side.</p>
+            <div className="enc-modal-list">
+              <button
+                className={!picking.controller ? 'on' : ''}
+                onClick={() => (setPickFor(null), void submit({ type: 'gm.set', targetId: picking.id, set: { controller: null } }))}
+              >
+                You (the GM)
+              </button>
+              {players.map((p) => (
+                <button
+                  key={p.id}
+                  className={picking.controller === p.id ? 'on' : ''}
+                  onClick={() => (setPickFor(null), void submit({ type: 'gm.set', targetId: picking.id, set: { controller: p.id, side: 'party' } }))}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <div className="buttons">
+              <button onClick={() => setPickFor(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {(scene.prompts.length > 0 || scene.pending) && (
