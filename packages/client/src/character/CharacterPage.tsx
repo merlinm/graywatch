@@ -97,7 +97,7 @@ const factionOf = (raceId: string) => {
   return f && FACTIONS[f].name;
 };
 
-export function CharacterPage({ me, characterId }: { me: Me; characterId: number }) {
+export function CharacterPage({ me, characterId, reloadMe }: { me: Me; characterId: number; reloadMe?: () => void }) {
   const [view, setView] = useState<CharacterView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -136,7 +136,7 @@ export function CharacterPage({ me, characterId }: { me: Me; characterId: number
       </p>
     );
   return view.state.status === 'draft' ? (
-    <DraftEditor view={view} submit={submit} reload={load} />
+    <DraftEditor view={view} submit={submit} reload={load} reloadMe={reloadMe} />
   ) : (
     <FinishedCharacter view={view} me={me} submit={submit} reload={load} />
   );
@@ -146,7 +146,7 @@ type Submit = (intent: CharacterIntent) => Promise<string | null>;
 
 /* ---------------------------------------------------------------- draft */
 
-function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Submit; reload: () => Promise<void> }) {
+function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; submit: Submit; reload: () => Promise<void>; reloadMe?: () => void }) {
   const [build, setBuild] = useState<CharacterBuild>(() => withDefaults({ ...emptyBuild(), ...view.state.build }));
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -190,6 +190,26 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     setFinishing(false);
     if (err) setError(err);
     else await reload();
+  };
+  /* Cancel: the new character is let go (its draft deleted) and it is back to the home page. */
+  const cancel = async () => {
+    if (
+      !(await ask({
+        title: 'Cancel this character',
+        body: 'Stop making this character? What you chose so far is let go.',
+        ok: 'Cancel character',
+        cancel: 'Keep making it',
+        danger: true,
+      }))
+    )
+      return;
+    try {
+      await api('DELETE', `/characters/${view.characterId}`);
+      reloadMe?.();
+      location.hash = '#/';
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
   /* A new picture (header or Finish card): sent at once, its own intent; the build on this page is kept. */
   const setPicture: Submit = async (i) => {
@@ -527,9 +547,8 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             )}
           </section>
           <div className="pane-foot">
-            <button disabled={at <= 0} onClick={() => go(crumbs[at - 1]!.id)}>
-              ‹ {crumbs[at - 1]?.label ?? 'Back'}
-            </button>
+            <button onClick={() => void cancel()}>Cancel</button>
+            {at > 0 && <button onClick={() => go(crumbs[at - 1]!.id)}>‹ {crumbs[at - 1]!.label}</button>}
             {error && <span className="error small">{error}</span>}
             {at < crumbs.length - 1 ? (
               <button className="primary" onClick={() => go(crumbs[at + 1]!.id)}>

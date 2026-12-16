@@ -86,7 +86,7 @@ export function App() {
         ) : fullSheet ? (
           <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />
         ) : character ? (
-          <CharacterPage key={hash} me={me} characterId={Number(character[1])} />
+          <CharacterPage key={hash} me={me} characterId={Number(character[1])} reloadMe={load} />
         ) : campaign ? (
           <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
         ) : tokens ? (

@@ -12705,12 +12705,50 @@ a.chip {
   font: inherit;
   text-align: center;
   transition:
-    transform 0.12s,
+    border-color 0.12s,
     box-shadow 0.12s;
 }
-.hm-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+/* Pointed at, a card stays put and catches a gold fire: a flickering glow round it. */
+.hm-card:hover,
+.hm-card:has(:focus-visible) {
+  border-color: #e2b34a;
+  animation: hm-gold-fire 1.8s ease-in-out infinite;
+}
+@keyframes hm-gold-fire {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(255, 214, 120, 0.7),
+      0 0 9px 1px rgba(240, 180, 60, 0.55),
+      0 -3px 14px rgba(255, 140, 30, 0.3);
+  }
+  30% {
+    box-shadow:
+      0 0 0 1px rgba(255, 228, 150, 0.9),
+      0 0 16px 3px rgba(250, 196, 70, 0.75),
+      0 -6px 20px rgba(255, 150, 40, 0.5);
+  }
+  55% {
+    box-shadow:
+      0 0 0 1px rgba(255, 214, 120, 0.75),
+      0 0 12px 2px rgba(240, 175, 55, 0.6),
+      0 -4px 16px rgba(250, 130, 30, 0.38);
+  }
+  80% {
+    box-shadow:
+      0 0 0 1px rgba(255, 228, 150, 0.9),
+      0 0 18px 3px rgba(252, 200, 80, 0.8),
+      0 -7px 22px rgba(255, 155, 45, 0.52);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-card:hover,
+  .hm-card:has(:focus-visible) {
+    animation: none;
+    box-shadow:
+      0 0 0 1px rgba(255, 228, 150, 0.9),
+      0 0 14px 3px rgba(250, 196, 70, 0.7);
+  }
 }
 .hm-char {
   width: 184px;
@@ -13103,7 +13141,9 @@ a.hm-name:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 4px 16px;
+  /* Room for a card's glow, which the scroll would clip; the margin keeps the cards where they were. */
+  padding: 16px 16px 24px;
+  margin: -12px -12px -8px;
 }
 .hm-looking {
   margin-top: 26px;
@@ -13119,8 +13159,9 @@ a.hm-name:hover {
   position: absolute;
   top: 6px;
   left: 6px;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 0;
   background: none;
   color: #8d7b5f;
@@ -13129,6 +13170,11 @@ a.hm-name:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+/* The bin keeps its size: the button's padding must not squeeze it. */
+.hm-trash svg,
+.hm-camp-trash svg {
+  flex: none;
 }
 .hm-trash:hover,
 .homepage .hm-camp-trash:hover {
