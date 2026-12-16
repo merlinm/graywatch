@@ -18,6 +18,7 @@
 
 import { readFileSync, watchFile } from 'node:fs';
 import pg from 'pg';
+import { PICTURE_LIMITS } from './assets';
 import { createGateway } from './gateway';
 import { parseAllow, type GoogleOptions } from './google';
 import { migrate } from './migrate';
@@ -84,6 +85,22 @@ if (!!certFile !== !!keyFile) {
 const readTls = () => ({ cert: readFileSync(certFile!), key: readFileSync(keyFile!) });
 const tls = certFile ? readTls() : null;
 
+/* Map pictures: GRAYWATCH_MAP_UPLOAD_MB the most an upload may be, GRAYWATCH_MAP_STORED_MB the most a picture kept may be (re-encoded to fit). */
+const megabytes = (name: string, fallback: number): number => {
+  const v = env[name];
+  if (v === undefined || v === '') return fallback;
+  const mb = Number(v);
+  if (!(mb > 0)) {
+    console.error(`${name} must be a number of megabytes above 0, e.g. 1 or 0.5`);
+    process.exit(1);
+  }
+  return Math.round(mb * (1 << 20));
+};
+const mapLimits = {
+  maxUpload: megabytes('GRAYWATCH_MAP_UPLOAD_MB', PICTURE_LIMITS.maxUpload),
+  maxStored: megabytes('GRAYWATCH_MAP_STORED_MB', PICTURE_LIMITS.maxStored),
+};
+
 const gateway = createGateway({
   pool,
   devSignIn,
@@ -92,6 +109,7 @@ const gateway = createGateway({
   staticDir: env.GRAYWATCH_STATIC_DIR ?? null,
   publicUrl: env.GRAYWATCH_PUBLIC_URL ?? null,
   secureCookies: env.GRAYWATCH_SECURE === '1' || !!tls,
+  mapLimits,
 });
 if (tls) {
   /* Certificates are renewed every couple of months: look for a new one hourly. */

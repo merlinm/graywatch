@@ -72,13 +72,14 @@ import {
   characterAsset,
   characterPictureRole,
   ImageError,
-  MAX_MAP_UPLOAD,
+  PICTURE_LIMITS,
   MAX_UPLOAD,
   mapImage,
   putCampaignAsset,
   putCharacterAsset,
   tokenImage,
   type Crop,
+  type PictureLimits,
   type Image,
   keptThumb,
   thumbOf,
@@ -133,6 +134,8 @@ export interface GatewayOptions {
   discordPost?: DiscordPost;
   /** Where the site is reached from outside (https://…), for links Discord fetches (token pictures). */
   publicUrl?: string | null;
+  /** Map picture sizes; missing: PICTURE_LIMITS. */
+  mapLimits?: PictureLimits;
 }
 
 export interface Gateway {
@@ -220,18 +223,21 @@ function cropOf(url: URL): Crop | undefined {
   return { x, y, w, h, of: { w: ow, h: oh }, ...(ft ? { ft: { w: ft[0], h: ft[1] } } : {}) };
 }
 
-async function readImage(req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop): Promise<Image> {
+/** Bytes as people say them: 10 MB, 1.5 MB, 800 KB. */
+const sizeText = (n: number) => (n >= 1 << 20 ? `${+(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+
+async function readImage(req: http.IncomingMessage, use: 'token' | 'map', crop: Crop | undefined, maps: PictureLimits): Promise<Image> {
   const chunks: Buffer[] = [];
   let size = 0;
-  const max = use === 'map' ? MAX_MAP_UPLOAD : MAX_UPLOAD;
+  const max = use === 'map' ? maps.maxUpload : MAX_UPLOAD;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > max) throw new HttpError(413, 'too_large', `pictures can be at most ${max >> 20} MB`);
+    if (size > max) throw new HttpError(413, 'too_large', `pictures can be at most ${sizeText(max)}`);
     chunks.push(chunk as Buffer);
   }
   if (!size) throw new HttpError(400, 'invalid', 'send the picture as the request body');
   try {
-    return await (use === 'map' ? mapImage(Buffer.concat(chunks), crop) : tokenImage(Buffer.concat(chunks)));
+    return await (use === 'map' ? mapImage(Buffer.concat(chunks), crop, maps.maxStored) : tokenImage(Buffer.concat(chunks)));
   } catch (err) {
     if (err instanceof ImageError) throw new HttpError(400, 'invalid', err.message);
     throw err;
@@ -367,6 +373,8 @@ const TYPES: Record<string, string> = {
 
 export function createGateway(opts: GatewayOptions): Gateway {
   const { pool } = opts;
+  const mapLimits = opts.mapLimits ?? PICTURE_LIMITS;
+  const readPicture = (req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop) => readImage(req, use, crop, mapLimits);
   const discord = createDiscordRelay(pool, opts.discordPost, opts.publicUrl?.replace(/\/+$/, '') ?? null);
   /* Time spent waiting on the database, for the request that asked. */
   const query = pool.query.bind(pool) as (...a: unknown[]) => unknown;
@@ -643,7 +651,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
       if (method === 'POST' && path[3] === 'picture' && path.length === 4) {
         if (owner !== accountId) throw new HttpError(403, 'forbidden', 'only its owner changes a map');
-        if (!(await setStoredMapPicture(pool, accountId, mapId, await readImage(req, 'map', cropOf(url)))))
+        if (!(await setStoredMapPicture(pool, accountId, mapId, await readPicture(req, 'map', cropOf(url)))))
           throw new HttpError(404, 'not_found', 'no such map of yours');
         return send(res, 200, await storedMap(pool, accountId, owner, mapId));
       }
@@ -835,7 +843,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (method === 'GET' && path.length === 4) return sendImage(res, await characterAsset(pool, characterId, posInt(path[3], 'picture')));
       if (method === 'POST' && path.length === 3) {
         if (role === 'player') throw new HttpError(403, 'forbidden', "only the owner or the GM changes a character's picture");
-        return send(res, 200, { art: `p${await putCharacterAsset(pool, characterId, await readImage(req))}` });
+        return send(res, 200, { art: `p${await putCharacterAsset(pool, characterId, await readPicture(req))}` });
       }
     }
     /* A character's backup file, for its owner: restored as a new character from the home page. */
@@ -877,7 +885,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
           if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM adds pictures');
           const kind = path.length === 4 ? 'map' : 'token';
           const crop = kind === 'map' ? cropOf(url) : undefined;
-          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readImage(req, kind, crop), kind)}` });
+          return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readPicture(req, kind, crop), kind)}` });
         }
         /* GET .../assets: the list, for the token library page. */
         if (method === 'GET' && path.length === 3) return send(res, 200, { pictures: await campaignAssets(pool, campaignId) });
@@ -971,7 +979,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         }
         if (method === 'POST' && path.length === 4 && path[3] === 'picture') {
           gmOnly();
-          const assetId = await putCampaignAsset(pool, campaignId, await readImage(req, 'map'), 'lore');
+          const assetId = await putCampaignAsset(pool, campaignId, await readPicture(req, 'map'), 'lore');
           return send(res, 200, { id: await put({ title: url.searchParams.get('title'), assetId, gmOnly: url.searchParams.get('gmOnly') === '1' }) });
         }
         if (loreId !== undefined) {
@@ -990,7 +998,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
           /* Its picture replaced. */
           if (method === 'POST' && path.length === 5 && path[4] === 'picture') {
             gmOnly();
-            const assetId = await putCampaignAsset(pool, campaignId, await readImage(req, 'map'), 'lore');
+            const assetId = await putCampaignAsset(pool, campaignId, await readPicture(req, 'map'), 'lore');
             return send(res, 200, { id: await put({ loreId, assetId }) });
           }
           if (method === 'DELETE' && path.length === 4) {
@@ -1023,7 +1031,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         for (const l of pkg.lore) {
           if (l.kind === 'text') await putLore(pool, campaignId, { title: l.title, body: readFileSync(l.file, 'utf8'), gmOnly: l.gmOnly, packageRef: l.ref });
           else {
-            const assetId = await putCampaignAsset(pool, campaignId, await mapImage(readFileSync(l.file)), 'lore');
+            const assetId = await putCampaignAsset(pool, campaignId, await mapImage(readFileSync(l.file), undefined, mapLimits.maxStored), 'lore');
             await putLore(pool, campaignId, { title: l.title, assetId, gmOnly: l.gmOnly, packageRef: l.ref });
           }
         }

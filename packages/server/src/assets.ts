@@ -13,8 +13,16 @@ import sharp from 'sharp';
 type Db = pg.Pool | pg.PoolClient;
 
 export const MAX_UPLOAD = 8 << 20;
-/** Map pictures are bigger: up to 20 MB in, at most 4096 px on the long side out. */
-export const MAX_MAP_UPLOAD = 20 << 20;
+/**
+ * Map pictures: how big an upload may be, and how big the picture kept may
+ * be (re-encoded smaller until it fits). Set from the environment
+ * (GRAYWATCH_MAP_UPLOAD_MB, GRAYWATCH_MAP_STORED_MB); these are the defaults.
+ */
+export interface PictureLimits {
+  maxUpload: number;
+  maxStored: number;
+}
+export const PICTURE_LIMITS: PictureLimits = { maxUpload: 10 << 20, maxStored: 1 << 20 };
 const MAP_SIDE = 4096;
 const SIZE = 256;
 const FORMATS = new Set(['png', 'jpeg', 'webp', 'gif', 'svg']);
@@ -109,14 +117,48 @@ export interface Crop {
 /** Pixels a foot in a map picture made to a map's size (100 a 5 ft square), within MAP_SIDE. */
 export const FT_PX = 20;
 
+/*
+ * A map picture encoded to fit `max` bytes: first at the usual quality, then
+ * lower, then smaller (a picture's bytes go roughly with its area), never
+ * under MIN_SIDE on its long side. The last try is kept even if over.
+ */
+const MIN_SIDE = 1024;
+async function fitWebp(img: sharp.Sharp, max: number): Promise<Buffer> {
+  const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+  const raw = { width: info.width, height: info.height, channels: info.channels };
+  const long = Math.max(info.width, info.height);
+  let bytes = await sharp(data, { raw }).webp({ quality: 82 }).toBuffer();
+  if (bytes.length <= max) return bytes;
+  bytes = await sharp(data, { raw }).webp({ quality: 70 }).toBuffer();
+  let side = long;
+  for (let tries = 0; bytes.length > max && side > MIN_SIDE && tries < 4; tries++) {
+    side = Math.max(MIN_SIDE, Math.floor(side * Math.min(0.9, Math.sqrt(max / bytes.length) * 0.95)));
+    bytes = await sharp(data, { raw }).resize(side, side, { fit: 'inside' }).webp({ quality: 70 }).toBuffer();
+  }
+  return bytes;
+}
+
 /**
  * Turns an upload into a map picture: its own shape (or the part cropped),
- * shrunk to fit 4096 px if larger. A crop may fall between pixels (the GM
+ * shrunk to fit 4096 px if larger, and then to fit `maxStored` bytes. A crop may fall between pixels (the GM
  * lines the grid up finely): the picture is scaled to its finished size
  * first and cut there, so the part kept is exact to a pixel of the result.
  * Throws ImageError.
  */
-export async function mapImage(upload: Buffer, crop?: Crop): Promise<Image> {
+export function mapImage(upload: Buffer, crop?: Crop, maxStored = PICTURE_LIMITS.maxStored): Promise<Image> {
+  const run = mapWork.then(() => makeMapImage(upload, crop, maxStored));
+  mapWork = run.catch(() => undefined);
+  return run;
+}
+
+/*
+ * Map pictures are made one at a time: a large one takes a few seconds and
+ * a couple of hundred MB while it is decoded and fitted, and several at once
+ * (by accident or on purpose) could run the server out of memory.
+ */
+let mapWork: Promise<unknown> = Promise.resolve();
+
+async function makeMapImage(upload: Buffer, crop: Crop | undefined, maxStored: number): Promise<Image> {
   let bytes: Buffer;
   try {
     let img = await open(upload, 200_000_000, MAP_SIDE);
@@ -145,7 +187,7 @@ export async function mapImage(upload: Buffer, crop?: Crop): Promise<Image> {
       const scaled = await img.rotate().resize(RW, RH, { fit: 'fill' }).toBuffer();
       img = sharp(scaled, { limitInputPixels: 200_000_000 }).extract({ left, top, width, height });
     } else img = img.rotate();
-    bytes = await img.resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    bytes = await fitWebp(img.resize(MAP_SIDE, MAP_SIDE, { fit: 'inside', withoutEnlargement: true }), maxStored);
   } catch (err) {
     if (err instanceof ImageError) throw err;
     throw new ImageError('that is not a picture this server can read');

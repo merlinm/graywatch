@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
+import { mapImage, PICTURE_LIMITS } from '../src/assets';
 import { createGateway } from '../src/gateway';
 import { verifyStream } from '../src/store';
 import { seedDemo } from '../src/seed';
@@ -53,6 +54,28 @@ class Browser {
 }
 
 describe('map intake and map files', () => {
+  it('keeps a map picture within the stored size, lower quality first and then smaller, and refuses uploads past the cap', async () => {
+    /* Noise hardly compresses: a 2000 px square of it is some megabytes as WebP. */
+    const side = 2000;
+    const noise = Buffer.alloc(side * side * 3);
+    for (let i = 0; i < noise.length; i++) noise[i] = (i * 2654435761) >>> 24;
+    const pic = await sharp(noise, { raw: { width: side, height: side, channels: 3 } })
+      .png()
+      .toBuffer();
+    const roomy = await mapImage(pic, undefined, 50 << 20);
+    expect((await sharp(roomy.bytes).metadata()).width).toBe(side);
+    const kept = await mapImage(pic, undefined, 300_000);
+    expect(kept.bytes.length).toBeLessThanOrEqual(300_000);
+    const meta = await sharp(kept.bytes).metadata();
+    expect([meta.format, meta.width! < side, meta.width]).toEqual(['webp', true, meta.height]);
+
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const made = (await gm.call('POST', '/api/maps', { name: 'Huge', widthFt: 30, heightFt: 20 })).body;
+    const big = await gm.raw('POST', `/api/maps/${made.accountId}/${made.mapId}/picture`, Buffer.alloc(PICTURE_LIMITS.maxUpload + 1), 'image/png');
+    expect([big.status, ((await big.json()) as any).message]).toEqual([413, 'pictures can be at most 10 MB']);
+  });
+
   it('keeps only the part of a picture the GM crops to', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');
