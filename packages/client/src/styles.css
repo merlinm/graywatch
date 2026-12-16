@@ -13668,6 +13668,36 @@ a.hm-name:hover {
   vertical-align: top;
 }
 /* A spell's whole text, popped out from the book icon on the character sheet. */
+/* The purse on the sheet's Miscellaneous panel, and its pop-out. */
+.cs-purse {
+  align-self: flex-start;
+  padding: 2px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: rgba(201, 162, 74, 0.15);
+  border: 1px solid rgba(138, 106, 42, 0.45);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.cs-purse:hover:not(:disabled) {
+  background: rgba(201, 162, 74, 0.3);
+}
+.cs-purse:disabled {
+  cursor: default;
+}
+.hp-modal.gold-modal {
+  width: min(320px, calc(100vw - 32px));
+}
+.gold-field {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.gold-field input {
+  width: 9ch;
+  font-size: 18px;
+  text-align: right;
+}
 .hp-modal.cs-read-modal {
   width: min(560px, calc(100vw - 32px));
 }

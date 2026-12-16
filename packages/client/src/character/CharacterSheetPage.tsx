@@ -143,6 +143,7 @@ function Sheet({
   const [note, setNote] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [goldOpen, setGoldOpen] = useState(false);
   /* The rules for gear used against them: all of it, or one item's. */
   const [rulesFor, setRulesFor] = useState<GearAlert[] | null>(null);
   /* The breakout of what is worn and held, over the inventory. */
@@ -781,97 +782,99 @@ function Sheet({
               </div>
             )}
             <ul className="cs-list cs-items">
-              {sheet.items.map((i) => {
-                const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
-                const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
-                const g = SRD_CONTENT.items.find((x) => x.id === i.id);
-                /* Sheets saved before items said what they were: work it out. */
-                const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
-                const on =
-                  i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
-                const wearable = kind !== 'gear' || !!i.slot;
-                const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
-                return (
-                  <li key={i.id}>
-                    <div className="cs-row">
-                      <b className="cs-item-name">
-                        {i.name}
-                        {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
-                        {on && unskilled && <NoProf />}
-                      </b>
-                      {on && sheet.armorAlerts?.some((x) => x.item === i.id) && (
-                        <ArmorBadge
-                          alerts={sheet.armorAlerts.filter((x) => x.item === i.id)}
-                          onOpen={() => setRulesFor(sheet.armorAlerts!.filter((x) => x.item === i.id))}
-                        />
-                      )}
-                      {g?.magic && (
-                        <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
-                          with the GM
-                        </span>
-                      )}
-                      <span className="cs-row-ctl">
-                        {wearable && (
-                          <button
-                            type="button"
-                            role="checkbox"
-                            className={`cs-equip${on ? ' on' : ''}`}
-                            aria-checked={on}
-                            disabled={!live}
-                            aria-label={`${kind === 'weapon' ? 'Readied' : 'Worn'}: ${i.name}`}
-                            title={
-                              kind === 'weapon'
-                                ? on
-                                  ? `Readied: ${i.name} is at hand. Click to put it away`
-                                  : `Ready ${i.name}: its attacks show when its set is in hand`
-                                : on
-                                  ? `Worn: click to take ${i.name} off`
-                                  : `Put ${i.name} on`
-                            }
-                            onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
+              {sheet.items
+                .filter((i) => i.id !== GOLD)
+                .map((i) => {
+                  const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
+                  const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
+                  const g = SRD_CONTENT.items.find((x) => x.id === i.id);
+                  /* Sheets saved before items said what they were: work it out. */
+                  const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
+                  const on =
+                    i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
+                  const wearable = kind !== 'gear' || !!i.slot;
+                  const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
+                  return (
+                    <li key={i.id}>
+                      <div className="cs-row">
+                        <b className="cs-item-name">
+                          {i.name}
+                          {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
+                          {on && unskilled && <NoProf />}
+                        </b>
+                        {on && sheet.armorAlerts?.some((x) => x.item === i.id) && (
+                          <ArmorBadge
+                            alerts={sheet.armorAlerts.filter((x) => x.item === i.id)}
+                            onOpen={() => setRulesFor(sheet.armorAlerts!.filter((x) => x.item === i.id))}
                           />
                         )}
-                        {live && (
-                          <button
-                            type="button"
-                            className="cs-remove"
-                            aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
-                            title={i.qty > 1 ? `Remove one ${i.name} (of ${i.qty}) from the inventory` : `Remove ${i.name} from the inventory`}
-                            onClick={async () => {
-                              if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
-                                void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
-                            }}
-                          >
-                            <svg viewBox="0 0 10 10" aria-hidden="true">
-                              <path d="M3 3l4 4M7 3l-4 4" />
-                            </svg>
-                          </button>
+                        {g?.magic && (
+                          <span className="cs-tag table" title="Its magic is not worked out on the sheet; the GM rules on it">
+                            with the GM
+                          </span>
                         )}
-                      </span>
-                    </div>
-                    {w && (
-                      <div className="cs-sub">
-                        {w.damage} {w.type}
-                        {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
+                        <span className="cs-row-ctl">
+                          {wearable && (
+                            <button
+                              type="button"
+                              role="checkbox"
+                              className={`cs-equip${on ? ' on' : ''}`}
+                              aria-checked={on}
+                              disabled={!live}
+                              aria-label={`${kind === 'weapon' ? 'Readied' : 'Worn'}: ${i.name}`}
+                              title={
+                                kind === 'weapon'
+                                  ? on
+                                    ? `Readied: ${i.name} is at hand. Click to put it away`
+                                    : `Ready ${i.name}: its attacks show when its set is in hand`
+                                  : on
+                                    ? `Worn: click to take ${i.name} off`
+                                    : `Put ${i.name} on`
+                              }
+                              onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
+                            />
+                          )}
+                          {live && (
+                            <button
+                              type="button"
+                              className="cs-remove"
+                              aria-label={`Remove ${i.qty > 1 ? 'one ' : ''}${i.name}`}
+                              title={i.qty > 1 ? `Remove one ${i.name} (of ${i.qty}) from the inventory` : `Remove ${i.name} from the inventory`}
+                              onClick={async () => {
+                                if (i.qty > 1 || (await ask({ title: 'Remove item', body: `Remove ${i.name}?`, ok: 'Remove' })))
+                                  void act({ type: 'character.inventory', op: 'remove', item: i.id, qty: 1 });
+                              }}
+                            >
+                              <svg viewBox="0 0 10 10" aria-hidden="true">
+                                <path d="M3 3l4 4M7 3l-4 4" />
+                              </svg>
+                            </button>
+                          )}
+                        </span>
                       </div>
-                    )}
-                    {a && (
-                      <div className="cs-sub">
-                        {a.category === 'shield' ? `+${a.base} AC` : `AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`} ·{' '}
-                        {a.category}
-                        {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
-                      </div>
-                    )}
-                    {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
-                    {g?.magic && (
-                      <div className="cs-sub">
-                        <i>{magicLine(g.magic)}</i> · {g.magic.summary}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-              {sheet.items.length === 0 && <li className="cs-none">Nothing carried.</li>}
+                      {w && (
+                        <div className="cs-sub">
+                          {w.damage} {w.type}
+                          {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
+                        </div>
+                      )}
+                      {a && (
+                        <div className="cs-sub">
+                          {a.category === 'shield' ? `+${a.base} AC` : `AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`} ·{' '}
+                          {a.category}
+                          {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
+                        </div>
+                      )}
+                      {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
+                      {g?.magic && (
+                        <div className="cs-sub">
+                          <i>{magicLine(g.magic)}</i> · {g.magic.summary}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              {sheet.items.every((i) => i.id === GOLD) && <li className="cs-none">Nothing carried.</li>}
             </ul>
           </Panel>
 
@@ -894,6 +897,16 @@ function Sheet({
               </>
             }
           >
+            <h3>Purse</h3>
+            <button
+              type="button"
+              className="cs-purse"
+              disabled={!changes || !live}
+              onClick={() => setGoldOpen(true)}
+              title={changes && live ? 'Change the gold' : 'Gold carried'}
+            >
+              <b>{(sheet.items.find((i) => i.id === GOLD)?.qty ?? 0).toLocaleString()}</b> gp
+            </button>
             <h3>Effects</h3>
             {live && statusOf(live, null).length > 0 ? (
               <div className="cs-effects">
@@ -919,6 +932,18 @@ function Sheet({
           </Panel>
           {textOf && <SpellTextModal spell={textOf} meta={spellMeta(textOf)} onClose={() => setTextOf(null)} />}
           {rulesFor && <ArmorRulesModal alerts={rulesFor} str={sheet.abilities.str} onClose={() => setRulesFor(null)} />}
+          {goldOpen && (
+            <GoldModal
+              name={sheet.name}
+              gold={sheet.items.find((i) => i.id === GOLD)?.qty ?? 0}
+              onSave={async (qty) => {
+                const r = await session.submit(me.accountId, { characterId }, { type: 'character.inventory', op: 'set', item: GOLD, qty });
+                settle(r);
+                return r.ok ? null : r.message;
+              }}
+              onClose={() => setGoldOpen(false)}
+            />
+          )}
           {storyOpen && (
             <ReadModal title={`${sheet.name}: story`} onClose={() => setStoryOpen(false)}>
               {details.appearance && (
@@ -965,6 +990,67 @@ function Sheet({
 }
 
 /** The player's notes on their character: free text, saved whole. */
+/** The gold carried (a counted item, gold pieces); other coins can come later. */
+const GOLD = 'srd51:item:gp';
+
+/** The purse: how much gold there is now. Closes on Esc, a click outside, or Cancel. */
+function GoldModal({ name, gold, onSave, onClose }: { name: string; gold: number; onSave(qty: number): Promise<string | null>; onClose(): void }) {
+  const [text, setText] = useState(String(gold));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const qty = /^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : null;
+  return (
+    <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        className="hp-modal gold-modal"
+        role="dialog"
+        aria-label={`Gold: ${name}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy || qty === null) return;
+          if (qty === gold) return onClose();
+          setBusy(true);
+          void onSave(qty).then((err) => {
+            setBusy(false);
+            if (err) setError(err);
+            else onClose();
+          });
+        }}
+      >
+        <h2>
+          Purse <span>· {name}</span>
+        </h2>
+        <label className="gold-field">
+          <input
+            autoFocus
+            inputMode="numeric"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            aria-label="Gold pieces"
+          />
+          gold pieces
+        </label>
+        {qty === null && <p className="error">A whole number, 0 to 999,999.</p>}
+        {error && <p className="error">{error}</p>}
+        <div className="hp-buttons">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="primary" disabled={busy || qty === null}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 /** Text to read in a pop-out: closes on Esc, a click outside, or Close. */
 function ReadModal({ title, onClose, children }: { title: string; onClose(): void; children: React.ReactNode }) {
   useEffect(() => {

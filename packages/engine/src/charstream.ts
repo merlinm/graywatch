@@ -138,6 +138,8 @@ export type CharacterIntent =
    * carry the shield, have a weapon at hand) and unequip.
    */
   | { type: 'character.inventory'; op: 'add' | 'remove'; item: string; qty?: number }
+  /** How many of an item there are now, 0 to 999,999 (0 takes it away): the purse's gold. */
+  | { type: 'character.inventory'; op: 'set'; item: string; qty: number }
   | {
       type: 'character.inventory';
       op: 'equip';
@@ -1176,6 +1178,22 @@ function inventoryChange(
       else inventory.push({ id: itemId, qty });
       break;
     }
+    case 'set': {
+      const qty = i.qty;
+      if (!Number.isInteger(qty) || qty < 0 || qty > 999_999) fail('invalid', 'set 0 to 999,999');
+      /* Counted things only: weapons and armor are added and removed, so what is at hand follows. */
+      if (weapon || armor) fail('invalid', `${name} is added or removed, not set`);
+      const at = inventory.find((x) => x.id === itemId);
+      if (at) at.qty = qty;
+      else if (qty === 0) break;
+      else if (inventory.length >= 200) fail('invalid', 'too many kinds of item');
+      else inventory.push({ id: itemId, qty });
+      if (qty === 0) {
+        inventory.splice(inventory.indexOf(at!), 1);
+        if (wornNow().includes(itemId)) equipped.worn = wornNow().filter((w) => w !== itemId);
+      }
+      break;
+    }
     case 'remove': {
       const at = inventory.find((x) => x.id === itemId);
       if (!at) fail('invalid', `${sheet.name} has no ${name}`);
@@ -1253,7 +1271,7 @@ function inventoryChange(
       break;
     }
     default:
-      fail('invalid', 'op is add, remove, equip, wield or dual');
+      fail('invalid', 'op is add, remove, set, equip, wield or dual');
   }
   return { ...built, inventory, equipped };
 }

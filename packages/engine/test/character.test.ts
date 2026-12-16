@@ -948,6 +948,22 @@ describe('character stream', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('sets the gold in the purse, and only counted things', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const gold = () => c.s.sheet!.items.find((x) => x.id === 'srd51:item:gp')?.qty;
+    c.do({ type: 'character.inventory', op: 'set', item: 'srd51:item:gp', qty: 2500 });
+    expect(gold()).toBe(2500);
+    c.do({ type: 'character.inventory', op: 'set', item: 'srd51:item:gp', qty: 0 });
+    expect(gold()).toBeUndefined();
+    c.do({ type: 'character.inventory', op: 'set', item: 'srd51:item:gp', qty: 7 });
+    expect(gold()).toBe(7);
+    expect(c.do({ type: 'character.inventory', op: 'set', item: 'srd51:item:gp', qty: -1 })).toMatch(/0 to 999,999/);
+    expect(c.do({ type: 'character.inventory', op: 'set', item: 'srd51:weapon:handaxe', qty: 5 })).toMatch(/not set/);
+  });
+
   it('takes conditions and effects off by hand, and keeps the player’s notes', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });
