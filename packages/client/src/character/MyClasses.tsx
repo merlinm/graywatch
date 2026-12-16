@@ -145,7 +145,9 @@ export function MyClasses() {
   useEffect(() => void listMyClasses().then(setList, () => undefined), []);
   return (
     <section className="my-classes">
-      <h2 className="lore-section">Homebrew classes</h2>
+      <h2 className="lore-section">
+        Homebrew <small>yours alone</small>
+      </h2>
       <p className="lore-lead">
         Classes of your own, in the <a href={FORMAT_URL}>homebrew format</a>: yours alone, for your characters. Upload and manage them on the{' '}
         <a href="#/homebrew">Homebrew</a> page.

@@ -12210,3 +12210,8 @@ a.chip {
   color: #f3e8cf;
   border-bottom: 2px solid #e2b34a;
 }
+
+/* Classes page: the Homebrew group's links, readable on the dark page. */
+.my-classes a:not(.lore-card) {
+  color: #e2b34a;
+}

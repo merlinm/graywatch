@@ -50,6 +50,9 @@ function OriginalBadge({ source }: { source?: string | undefined }) {
 /* Classes                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Built-in classes: all from the SRD for now. Graywatch's own would carry `source: 'original'`, as races do. */
+const CLASSIC_CLASSES = SRD_CONTENT.classes;
+
 export function ClassLibraryPage({ classSlug }: { classSlug?: string | undefined }) {
   const cls = classSlug ? SRD_CONTENT.classes.find((c) => slug(c.id) === classSlug) : undefined;
   if (classSlug && cls) return <ClassPage cls={cls} />;
@@ -57,8 +60,11 @@ export function ClassLibraryPage({ classSlug }: { classSlug?: string | undefined
     <div className="page lore-page">
       <h1>Classes</h1>
       <p className="lore-lead">What each class does at the table, and the paths it can take. Pick one to read all about it.</p>
+      <h2 className="lore-section">
+        Classic <small>from the 5e SRD</small>
+      </h2>
       <div className="lore-grid">
-        {SRD_CONTENT.classes.map((c) => {
+        {CLASSIC_CLASSES.map((c) => {
           const intro = classIntro(c.id);
           const pick = subclassPick(c);
           return (
@@ -83,6 +89,10 @@ export function ClassLibraryPage({ classSlug }: { classSlug?: string | undefined
           );
         })}
       </div>
+      <h2 className="lore-section">
+        Graywatch originals <small>made for Graywatch</small>
+      </h2>
+      <p className="lore-lead">None yet: classes of Graywatch's own will be here.</p>
       <MyClasses />
     </div>
   );
