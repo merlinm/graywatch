@@ -60,10 +60,14 @@ const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const CUSTOM_BG = 'graywatch:background:custom';
 /* The backgrounds offered: the SRD's. A background of your own goes in the backstory. */
 const BACKGROUNDS = SRD_CONTENT.backgrounds.filter((b) => b.id !== CUSTOM_BG);
-/** Starting equipment choices, at any depth ("class/equip-2=weapon-shield/weapon"). */
 /** The tile for no lineage, where a lineage is optional. */
 const CLASSIC = '';
-const isEquipment = (id: string) => /(^|\/)equip-\d/.test(id);
+/**
+ * Starting equipment choices, at any depth ("class/equip-2=weapon-shield/weapon"),
+ * and any weapon pick: it only hands over an item (a warlock's own simple
+ * weapon), never a proficiency, so it is defaulted and changed later from the inventory.
+ */
+const isEquipment = (c: ChoicePoint) => /(^|\/)equip-\d/.test(c.id) || c.kind === 'weapon';
 
 /**
  * The build with the defaults the page no longer asks for: the first
@@ -80,7 +84,7 @@ function withDefaults(b: CharacterBuild): CharacterBuild {
   if (!n.abilities) n.abilities = { method: 'point-buy', base: Object.fromEntries(ABILITIES.map((a) => [a, 8])) as Record<Ability, number> };
   /* Picking an option can open a nested choice (a martial weapon): go round until none is left. */
   for (let round = 0; round < 5; round++) {
-    const open = deriveSheet(n).choices.filter((c) => isEquipment(c.id) && (n.choices[c.id]?.length ?? 0) < c.count && c.options.length > 0);
+    const open = deriveSheet(n).choices.filter((c) => isEquipment(c) && (n.choices[c.id]?.length ?? 0) < c.count && c.options.length > 0);
     if (!open.length) break;
     for (const c of open) n.choices[c.id] = c.allowDuplicates ? Array(c.count).fill(c.options[0]!.id) : c.options.slice(0, c.count).map((o) => o.id);
   }
@@ -209,13 +213,12 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
 
   /* The subclass, when it comes at 1st level, is a step of its own; what hangs under it stays in Choices. */
   const subclassChoice = derived.choices.find((c) => c.subclass);
-  const choiceList = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c.id) && !c.subclass);
+  const choiceList = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass);
   const groups = choiceGroups(choiceList, derived.pending);
   const [tabWanted, setTab] = useState('race');
   const [subTab, setSubTab] = useState<string | null>(null);
   const sub = groups.find((g) => g.id === subTab) ?? groups[0];
   const [subracePreview, setSubracePreview] = useState<string | null>(null);
-  const [subclassPreview, setSubclassPreview] = useState<string | null>(null);
   const [raceGroup, setRaceGroup] = useState<'classic' | 'beast'>(race?.source === 'original' ? 'beast' : 'classic');
   /* The class step's tabs, as the race step's: opens on the group of the class picked. */
   const [classGroup, setClassGroup] = useState<'classic' | 'original' | 'homebrew'>(build.classId && homeKey(build.classId) ? 'homebrew' : 'classic');
@@ -235,8 +238,8 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
-    { id: 'story', label: 'Name & story', left: build.details.name.trim() ? 0 : 1 },
-    { id: 'finish', label: 'Finish', left: null },
+    /* The last step: name and story, then Finish character at its foot. */
+    { id: 'finish', label: 'Finish', left: build.details.name.trim() ? 0 : 1 },
   ];
   /* A step that went away (a race with no subraces) falls back to the one before it. */
   const tab = crumbs.some((c) => c.id === tabWanted) ? tabWanted : tabWanted === 'subrace' ? 'race' : 'class';
@@ -245,15 +248,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
     setTab(id);
     document.getElementById('editor-tab')?.scrollTo({ top: 0 });
   };
-  const pickSubclass = (c: ChoicePoint, id: string) =>
-    change((b) => {
-      /* Changing it drops the choices that hung under the old one. */
-      for (const old of b.choices[c.id] ?? []) if (old !== id) for (const k of Object.keys(b.choices)) if (k.startsWith(`${c.id}=${old}/`)) delete b.choices[k];
-      b.choices[c.id] = [id];
-      return b;
-    });
   const RACE_GROUPS = { classic: SRD_CONTENT.races.filter((r) => r.source !== 'original'), beast: SRD_CONTENT.races.filter((r) => r.source === 'original') };
-  const shownSheet = sheetOpen || tab === 'finish';
 
   return (
     <div className="page wide editor fitted">
@@ -275,7 +270,7 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
         </span>
       </div>
       <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" />
-      <div className={`editor-grid ${shownSheet ? '' : 'sheet-shut'}`}>
+      <div className={`editor-grid ${sheetOpen ? '' : 'sheet-shut'}`}>
         <div className="editor-pane">
           <section
             className={`editor-section tab-panel ${['race', 'subrace', 'class', 'subclass', 'background'].includes(tab) ? 'pick-panel' : ''}`}
@@ -444,34 +439,10 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             )}
 
             {tab === 'subclass' && subclassChoice && cls && (
-              <PickStep
-                title={subclassChoice.label}
-                side={(() => {
-                  /* The subclass pointed at, or the one picked: what it brings level by level. */
-                  const id = subclassPreview ?? build.choices[subclassChoice.id]?.[0];
-                  const o = subclassChoice.options.find((x) => x.id === id);
-                  return o ? (
-                    <SubclassCallout cls={cls} subclassId={o.id} label={o.label} summary={o.note} />
-                  ) : (
-                    <p className="muted small">Point at one to see what it brings at each level.</p>
-                  );
-                })()}
-              >
-                <TileGrid
-                  label={subclassChoice.label}
-                  tiles={subclassChoice.options.map((o) => ({
-                    id: o.id,
-                    label: o.label,
-                    note: o.note,
-                    tag: o.source === 'original' ? 'Graywatch original' : undefined,
-                    icon: <Emblem classId={cls.id} subclassId={o.id} size={48} />,
-                    glow: emblemGlow(cls.id, o.id),
-                  }))}
-                  value={build.choices[subclassChoice.id]?.[0]}
-                  onPick={(id) => pickSubclass(subclassChoice, id)}
-                  onPreview={setSubclassPreview}
-                />
-              </PickStep>
+              /* The same split as the level-up's: subclasses down the left, the class's table with the one picked on the right. */
+              <div className="sub-step">
+                <ChoiceList choices={[subclassChoice]} build={build} sheet={derived.sheet} errors={derived.errors} change={change} />
+              </div>
             )}
 
             {tab === 'abilities' && (
@@ -515,44 +486,35 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             )}
 
             {tab === 'choices' && (
-              <>
+              <div className="choices-step">
                 <h3>Choices</h3>
                 {groups.length === 0 ? (
                   <p className="muted">Pick a race, class and background first; their choices appear here.</p>
                 ) : (
                   <>
                     <SubTabs tabs={groups} current={sub!.id} onGo={setSubTab} />
-                    {/* Ability score choices (a half-elf's +1s) sit in the point buy table; starting equipment is filled in. */}
-                    <ChoiceList
-                      choices={choiceList.filter((c) => groupOf(c) === sub!.id)}
-                      build={build}
-                      sheet={derived.sheet}
-                      errors={derived.errors}
-                      change={change}
-                    />
+                    {/* The tab's picks scroll under the tabs, with the gilt arrows when they run long. Ability score choices (a half-elf's +1s) sit in the point buy table; starting equipment is filled in. */}
+                    <Scroller key={sub!.id} className="choices-scroll" label={sub!.label}>
+                      <ChoiceList
+                        choices={choiceList.filter((c) => groupOf(c) === sub!.id)}
+                        build={build}
+                        sheet={derived.sheet}
+                        errors={derived.errors}
+                        change={change}
+                      />
+                    </Scroller>
                   </>
                 )}
-              </>
-            )}
-
-            {tab === 'story' && (
-              <>
-                <h3>Name & story</h3>
-                <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
-                <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
-              </>
+              </div>
             )}
 
             {tab === 'finish' && (
               <div className="finish">
-                <h3>Finish</h3>
+                <h3>Name & story</h3>
+                <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
+                <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
                 <p className="muted small">Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.</p>
                 <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
-                {error && <p className="error">{error}</p>}
-                <button className="primary big" disabled={!derived.complete || saved === 'saving'} onClick={finish}>
-                  Finish character
-                </button>
-                {!derived.complete && <span className="muted"> Finish opens once nothing is left to choose.</span>}
               </div>
             )}
           </section>
@@ -560,21 +522,29 @@ function DraftEditor({ view, submit, reload }: { view: CharacterView; submit: Su
             <button disabled={at <= 0} onClick={() => go(crumbs[at - 1]!.id)}>
               ‹ {crumbs[at - 1]?.label ?? 'Back'}
             </button>
-            {error && tab !== 'finish' && <span className="error small">{error}</span>}
-            {at < crumbs.length - 1 && (
+            {error && <span className="error small">{error}</span>}
+            {at < crumbs.length - 1 ? (
               <button className="primary" onClick={() => go(crumbs[at + 1]!.id)}>
                 {crumbs[at + 1]!.label} ›
+              </button>
+            ) : (
+              /* It burns once nothing is left to choose. */
+              <button
+                className="primary ignite"
+                disabled={!derived.complete || saved === 'saving'}
+                title={derived.complete ? undefined : 'Finish opens once nothing is left to choose.'}
+                onClick={finish}
+              >
+                Finish character
               </button>
             )}
           </div>
         </div>
-        {shownSheet ? (
+        {sheetOpen ? (
           <aside className="editor-sheet">
-            {tab !== 'finish' && (
-              <button className="sheet-toggle" aria-label="Hide the character sheet" title="Hide the sheet" onClick={toggleSheet}>
-                ›
-              </button>
-            )}
+            <button className="sheet-toggle" aria-label="Hide the character sheet" title="Hide the sheet" onClick={toggleSheet}>
+              ›
+            </button>
             <SheetPreview sheet={derived.sheet} />
           </aside>
         ) : (
@@ -1599,11 +1569,13 @@ const sourceOf = (id: string) =>
 const SKILL_ABILITY: Record<string, string> = Object.fromEntries(SRD_CONTENT.skills.map((k) => [k.id, k.ability.toUpperCase()]));
 
 /** The Choices tab's sub-tab a choice sits in: where it comes from, with spells apart. */
-const groupOf = (c: ChoicePoint) => (c.kind === 'cantrip' || c.kind === 'spell' ? 'Spells' : sourceOf(c.id));
+/* Spells, and languages from wherever they come (race, background, class), each gather on a tab of their own. */
+const groupOf = (c: ChoicePoint) => (c.kind === 'cantrip' || c.kind === 'spell' ? 'Spells' : c.kind === 'language' ? 'Languages' : sourceOf(c.id));
+const LAST_GROUPS = ['Languages', 'Spells'];
 function choiceGroups(choices: ChoicePoint[], pending: { id: string }[]): Crumb[] {
   const ids: string[] = [];
   for (const c of choices) if (!ids.includes(groupOf(c))) ids.push(groupOf(c));
-  ids.sort((a, b) => Number(a === 'Spells') - Number(b === 'Spells'));
+  ids.sort((a, b) => LAST_GROUPS.indexOf(a) - LAST_GROUPS.indexOf(b));
   return ids.map((id) => ({
     id,
     label: id,

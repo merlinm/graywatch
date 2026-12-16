@@ -7180,33 +7180,64 @@ button.primary.big {
 .sub-split-main .class-callout {
   margin-top: 0;
 }
-/* In the level-up tab it fills the pane: the list and the table each scroll on their own. */
-.lu-body:has(.sub-split) {
+/* The builder's Choices step fits the pane: the tabs stay put, the picks under them scroll by the gilt arrows. */
+.editor-section.tab-panel:has(> .choices-step) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.lu-body:has(.sub-split) > * {
-  flex: none;
-}
-.lu-body:has(.sub-split) > .choices,
-.lu-body .choices:has(.sub-split) > .choice {
+.choices-step {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.lu-body .choice > .sub-split {
+.choices-step > * {
+  flex: none;
+}
+.choices-step > .choices-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.choices-scroll .scroller-box {
+  padding: 2px 2px 10px;
+}
+/* In the level-up tab and the builder's subclass step it fills the pane: the list and the table each scroll on their own. */
+.editor-section.tab-panel:has(> .sub-step) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sub-step {
+  flex: 1;
+  min-height: 0;
+}
+:is(.lu-body, .sub-step):has(.sub-split) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+:is(.lu-body, .sub-step):has(.sub-split) > * {
+  flex: none;
+}
+:is(.lu-body, .sub-step):has(.sub-split) > .choices,
+:is(.lu-body, .sub-step) .choices:has(.sub-split) > .choice {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+:is(.lu-body, .sub-step) .choice > .sub-split {
   flex: 1;
   min-height: 0;
   align-items: stretch;
 }
-.lu-body .sub-split > .sub-split-list,
-.lu-body .sub-split > .sub-split-main {
+:is(.lu-body, .sub-step) .sub-split > .sub-split-list,
+:is(.lu-body, .sub-step) .sub-split > .sub-split-main {
   min-height: 0;
   max-height: 100%;
 }
-.lu-body .sub-split > .sub-split-main {
+:is(.lu-body, .sub-step) .sub-split > .sub-split-main {
   overflow-y: auto;
 }
 @media (max-width: 900px) {
@@ -8036,8 +8067,8 @@ table.pointbuy .stepper button {
     box-shadow: 0 0 0 2px var(--gilt-light);
   }
 }
-/* The last button, once everything is chosen: it burns, a flickering fire round it. */
-.levelup-foot button.primary.ignite:not(:disabled) {
+/* The last button (Become level N, Finish character), once everything is chosen: it burns, a flickering fire round it. */
+button.primary.ignite:not(:disabled) {
   background: linear-gradient(180deg, #e9842c, #b8401a);
   border-color: #ffb45a;
   color: #fff8e8;
@@ -8072,7 +8103,7 @@ table.pointbuy .stepper button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .levelup-foot button.primary.ignite:not(:disabled) {
+  button.primary.ignite:not(:disabled) {
     animation: none;
     box-shadow:
       0 0 0 2px #ffe0a0,
