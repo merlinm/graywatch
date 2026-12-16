@@ -461,6 +461,73 @@ describe('reactions: pause and ask, or standing orders', () => {
   });
 });
 
+describe('death saves and checks rolled by players', () => {
+  const rolls = (checks: 'engine' | 'player' | 'manual') =>
+    ({ saves: 'player', attacks: 'engine', initiative: 'engine', checks, spellDamage: 'engine' }) as const;
+  /** Goblin g acts first and drops ana (5 hp); her death save then waits for her. */
+  function dying(checks: 'player' | 'manual') {
+    const t = new Table({ settings: { reactionTimeoutSec: 30, players: { [ana.userId]: rolls(checks) } } });
+    t.hero('ana', 2, 1, { hp: 5 });
+    t.monster(goblin('g'), 3, 1);
+    t.start([5, 15]);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 6]);
+    t.now = 1000;
+    const turn = t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.types(turn)).toEqual(['turn.started', 'death.prompted']);
+    expect(t.w.scene.deathSave).toEqual({ creatureId: 'ana', deadline: 31_000 });
+    return t;
+  }
+
+  it('the turn waits for the death save the player types in', () => {
+    const t = dying('manual');
+    expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('death_pending');
+    expect(t.refuse({ type: 'death.roll', creatureId: 'ana' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'death.roll', creatureId: 'ana', natural: [21] }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'death.expire' }, ana)).toBe('invalid'); /* not timed out */
+    const r = t.do({ type: 'death.roll', creatureId: 'ana', natural: [14] }, [], ana);
+    expect(t.types(r)).toEqual(['death.done', 'death.save']);
+    expect(ev(r, 'death.save')).toMatchObject({ roll: { natural: 14 }, entered: true, successes: 1 });
+    expect(t.w.scene.deathSave).toBeNull();
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    const sceneEvents = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, sceneEvents)).toEqual(t.w.scene);
+  });
+
+  it('Roll has the server roll it; the GM or a timeout rolls it for them', () => {
+    const t = dying('player');
+    expect(t.refuse({ type: 'death.roll', creatureId: 'ana', natural: [14] }, ana)).toBe('invalid');
+    expect(ev(t.do({ type: 'death.roll', creatureId: 'ana' }, [3], ana), 'death.save')).toMatchObject({ failures: 1 });
+
+    const g = dying('player');
+    expect(ev(g.do({ type: 'death.expire' }, [12]), 'death.done')).toMatchObject({ by: 'gm' });
+    const late = dying('player');
+    late.now = 40_000;
+    expect(ev(late.do({ type: 'death.expire' }, [12], ana), 'death.done')).toMatchObject({ by: 'timeout' });
+  });
+
+  it('a death save waiting on someone healed meanwhile is moot', () => {
+    const t = dying('player');
+    const r = t.do({ type: 'gm.set', targetId: 'ana', set: { hp: 3 } }, [], GM);
+    expect(ev(r, 'death.done')).toMatchObject({ by: 'moot' });
+    expect(t.w.scene.deathSave).toBeNull();
+  });
+
+  it('a check rolled by hand takes the typed d20s', () => {
+    const t = new Table({ settings: { players: { [ana.userId]: rolls('manual') } } });
+    t.hero('ana', 2, 1);
+    const check = { creatureId: 'ana', kind: 'ability', key: 'str' } as const;
+    expect(t.refuse({ type: 'roll', check }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'roll', check, mode: 'advantage', natural: [12] }, ana)).toBe('invalid');
+    const r = t.do({ type: 'roll', check, mode: 'advantage', natural: [12, 5] }, [], ana);
+    expect(ev(r, 'dice.rolled')).toMatchObject({ entered: true, total: 12 + Math.floor((t.c('ana').abilities.str - 10) / 2) });
+    /* The GM rolls on the server, and a player who rolls on the server types nothing. */
+    expect(ev(t.do({ type: 'roll', check }, [7], GM), 'dice.rolled').entered).toBeUndefined();
+    const e = new Table();
+    e.hero('ana', 2, 1);
+    expect(e.refuse({ type: 'roll', check, natural: [7] }, ana)).toBe('invalid');
+  });
+});
+
 describe('dropping to 0 hit points', () => {
   /** Goblin g at 3,1 acts first against ana (5 hp) at 2,1. */
   function ambush(over: HeroOptions = {}) {

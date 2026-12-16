@@ -58,6 +58,7 @@ import {
   type SpellDef,
   type World,
   deepEqual,
+  rollBy,
 } from '@graywatch/engine';
 import { GmRollSwitches, PlayerRollPick } from '../rolls';
 import { ConcentrationBar } from '../status';
@@ -571,6 +572,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const w = scene.initiative;
     if (w?.deadline != null && (gm || w.waiting.some(mine)))
       due.push({ key: 'initiative-' + w.deadline, at: w.deadline, intent: { type: 'initiative.expire' } });
+    const d = scene.deathSave;
+    if (d?.deadline != null && (gm || mine(d.creatureId))) due.push({ key: 'death-' + d.deadline, at: d.deadline, intent: { type: 'death.expire' } });
     if (!due.length) return;
     const tick = () => {
       const now = Date.now();
@@ -988,7 +991,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
     /* Not now at all (out of combat, not its turn, the engine off, something waiting): no strike offered. */
     const first = decideScene(base, attack, ctx);
-    const NOW_NOT = ['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated', 'reaction_pending', 'save_pending', 'initiative_pending'];
+    const NOW_NOT = [
+      'wrong_mode',
+      'not_your_turn',
+      'engine_off',
+      'forbidden',
+      'incapacitated',
+      'reaction_pending',
+      'save_pending',
+      'initiative_pending',
+      'death_pending',
+    ];
     if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
     const reach = atk.reachFt ?? 5;
     const spots: Cell[] = [];
@@ -1486,6 +1499,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       inCombat={!!combat && actor.inCombat}
       isTurn={activeId === actor.id}
       engineOff={engineOff}
+      typed={(kind) => !gm && !engineOff && rollBy(scene.settings, actor.controller, kind) === 'manual'}
       action={action}
       gm={gm}
       editable={gm}

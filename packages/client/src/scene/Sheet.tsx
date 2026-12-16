@@ -73,6 +73,8 @@ export interface SheetProps {
   engineOff?: boolean;
   /** The GM may change this monster's stats: clicking the name, HP, AC or speed edits it in place. */
   editable?: boolean;
+  /** The player rolls these by hand: a click asks for the d20 rather than rolling it. */
+  typed?(kind: 'checks' | 'saves'): boolean;
 }
 
 /** The ways to hold: the readied melee weapons, the ranged one, the thrown one, or empty hands. */
@@ -164,6 +166,7 @@ export function Sheet({
   nameOf,
   engineOff = false,
   editable = false,
+  typed = () => false,
 }: SheetProps) {
   /* The open spell level, one at a time: all closed each time the sheet comes back to the panel. */
   const [reactOpen, setReactOpen] = useState(false);
@@ -220,10 +223,31 @@ export function Sheet({
         (h) => `Helped by ${nameOf({ id: h.helperId, sceneId: null })}: advantage on your next ability check (skills and tools too). Rolling a check uses it.`,
       ),
   ];
+  /* A check or save rolled by hand: which, and the dice typed so far. */
+  const [typing, setTyping] = useState<{ kind: 'ability' | 'save' | 'skill' | 'tool'; key: string; mode: RollMode } | null>(null);
+  const [typedText, setTypedText] = useState('');
+  useEffect(() => setTyping(null), [c.id]);
   const roll = (kind: 'ability' | 'save' | 'skill' | 'tool', key: string) => {
     if (!canAct) return;
+    if (typed(kind === 'save' ? 'saves' : 'checks')) {
+      setTyping({ kind, key, mode: rollMode });
+      setTypedText('');
+      return;
+    }
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
     setRollMode('normal');
+  };
+  const enterTyped = () => {
+    if (!typing) return;
+    const natural = typedText
+      .split(/[ ,/]+/)
+      .filter(Boolean)
+      .map(Number);
+    void submit({ type: 'roll', check: { creatureId: c.id, kind: typing.kind, key: typing.key }, mode: typing.mode, natural }).then((ok) => {
+      if (ok === false) return;
+      setTyping(null);
+      setRollMode('normal');
+    });
   };
   /* In combat a spell needs its turn and the action it takes still unspent: no aiming one that cannot be cast. */
   const cantCast = (s: { name: string; castingTime: string }): string | null => {
@@ -880,6 +904,38 @@ export function Sheet({
             </span>
           )}
         </h3>
+        {typing && (
+          <form
+            className="typed-check"
+            onSubmit={(e) => {
+              e.preventDefault();
+              enterTyped();
+            }}
+          >
+            <span>
+              {typing.kind === 'skill'
+                ? `${SRD_CONTENT.skills.find((s) => s.id === typing.key)?.name ?? typing.key} check`
+                : typing.kind === 'tool'
+                  ? `${SRD_CONTENT.tools.find((x) => x.id === typing.key.split('/')[0])?.name ?? 'Tool'} check`
+                  : `${typing.key.toUpperCase()} ${typing.kind === 'save' ? 'save' : 'check'}`}
+              {typing.mode !== 'normal' ? ` (${typing.mode === 'advantage' ? 'adv' : 'dis'}: both dice)` : ''}
+            </span>
+            <input
+              autoFocus
+              aria-label="Your d20"
+              size={typing.mode === 'normal' ? 4 : 6}
+              placeholder={typing.mode === 'normal' ? 'd20' : 'd20 d20'}
+              value={typedText}
+              onChange={(e) => setTypedText(e.target.value)}
+            />
+            <button type="submit" className="primary">
+              Enter
+            </button>
+            <button type="button" onClick={() => setTyping(null)}>
+              Cancel
+            </button>
+          </form>
+        )}
         <div className="abilities">
           {ABILITIES.map((a: Ability) => {
             const save = sheet ? sheet.saves[a] : mod(c.abilities[a]) + (c.saveProfs.includes(a) ? c.profBonus : 0);

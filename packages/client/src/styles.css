@@ -14193,3 +14193,15 @@ a.hm-name:hover {
 .rolls-pop > .roll-seg button {
   padding: 4px 16px;
 }
+
+/* A check or save rolled by hand: the d20 typed in under the heading. */
+.typed-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  flex-wrap: wrap;
+}
+.typed-check span {
+  font-weight: 600;
+}

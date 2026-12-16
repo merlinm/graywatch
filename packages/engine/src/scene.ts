@@ -309,6 +309,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
           characters: x.characters.filter((id) => id !== e.tokenId),
         }));
       break;
+    case 'death.prompted':
+      s.deathSave = { creatureId: e.creatureId, deadline: e.deadline };
+      break;
+    case 'death.done':
+      s.deathSave = null;
+      break;
     case 'initiative.prompted':
       s.initiative = structuredClone(e.wait);
       break;
@@ -371,6 +377,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.mode = 'free';
       s.combat = null;
       s.pending = null;
+      s.deathSave = null;
       s.undo = [];
       break;
     case 'spell.repeated': {

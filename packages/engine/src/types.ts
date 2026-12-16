@@ -696,6 +696,8 @@ export interface DiceRoll {
   terms: RolledTerm[];
   total: number;
   secret: boolean;
+  /** The player's own dice, typed in. */
+  entered?: boolean;
 }
 
 export interface SceneSettings {
@@ -1018,6 +1020,8 @@ export interface SceneState {
    * last of them has (or the GM rolls the rest). Nobody acts meanwhile.
    */
   initiative?: InitiativeWait | null;
+  /** A dying character's death save, waiting for its player to roll it. */
+  deathSave?: { creatureId: string; deadline: number | null } | null;
   /** The GM's secret rolls not yet revealed, newest last (at most 20). */
   secretRolls?: DiceRoll[];
   /** Actions that can be undone, newest last. Cleared when a turn starts and when combat starts or ends. */
@@ -1231,6 +1235,10 @@ export type SceneIntent =
   | { type: 'initiative.roll'; creatureId: string; natural?: number[] }
   /** The server rolls the initiative still waiting (the GM at any time; anyone once it times out). */
   | { type: 'initiative.expire' }
+  /** The dying character's death save: `natural` is the player's own d20, typed in. */
+  | { type: 'death.roll'; creatureId: string; natural?: number[] }
+  /** Rolls a death save still waiting: the GM at any time, anyone once it has timed out. */
+  | { type: 'death.expire' }
   | { type: 'combat.join'; creatureId: string }
   | { type: 'combat.leave'; creatureId: string }
   | { type: 'combat.reorder'; creatureId: string; index: number }
@@ -1335,6 +1343,8 @@ export type SceneIntent =
       check?: { creatureId: string; kind: 'ability' | 'save' | 'skill' | 'tool'; /** A tool's is `<tool>/<ability>`. */ key: string };
       /** Advantage or disadvantage on a check's d20. */
       mode?: RollMode;
+      /** A check's d20s rolled by hand, typed in (two with advantage or disadvantage). */
+      natural?: number[];
       label?: string;
       /** Seen by the GM only until revealed. GM only. */
       secret?: boolean;
@@ -1404,6 +1414,8 @@ export type LiveEvent =
       creatureId: string;
       cause: 'roll' | 'damage';
       roll: D20Roll | null;
+      /** The player's own d20, typed in. */
+      entered?: boolean;
       successes: number;
       failures: number;
     }
@@ -1498,6 +1510,9 @@ export type SceneEvent =
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }
   | { type: 'initiative.prompted'; wait: InitiativeWait }
+  | { type: 'death.prompted'; creatureId: string; deadline: number | null }
+  /** The waiting death save is settled: rolled (by whom), or moot (no longer dying). */
+  | { type: 'death.done'; creatureId: string; by: 'player' | 'entered' | 'timeout' | 'gm' | 'moot' }
   | { type: 'initiative.rolled'; roll: InitiativeRoll; by: 'player' | 'entered' | 'timeout' | 'gm' }
   | ({ type: 'combat.joined'; order: string[]; turnIndex: number } & InitiativeRoll)
   | { type: 'combat.left'; creatureId: string; order: string[]; turnIndex: number }
@@ -1667,6 +1682,7 @@ export type RuleErrorCode =
   | 'no_ki'
   | 'save_pending'
   | 'initiative_pending'
+  | 'death_pending'
   | 'charmed'
   | 'engine_off';
 

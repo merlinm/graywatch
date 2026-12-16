@@ -184,6 +184,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
 
 /* Nobody acts while a fight waits for initiative. */
 const WAIT_FOR_INITIATIVE = new Set<SceneIntent['type']>([...UNDOABLE, 'combat.start', 'combat.join', 'combat.leave', 'combat.end', 'time.advance']);
+/* Nor while a dying character's player rolls a death save (the GM may still end the fight). */
+const WAIT_FOR_DEATH_SAVE = new Set<SceneIntent['type']>([...UNDOABLE, 'turn.end', 'gm.turn', 'combat.join', 'combat.leave', 'time.advance']);
 
 export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideContext): SceneDecideResult {
   const w = structuredClone(world);
@@ -206,7 +208,15 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
     }
     if (!engineOn(c) && ENGINE_ONLY.has(intent.type)) fail('engine_off', 'the rules engine is off: the GM rules on this by hand');
     if (w.scene.initiative && WAIT_FOR_INITIATIVE.has(intent.type)) fail('initiative_pending', 'waiting for initiative to be rolled');
+    if (w.scene.deathSave && WAIT_FOR_DEATH_SAVE.has(intent.type))
+      fail('death_pending', `waiting for ${view(c, w.scene.deathSave.creatureId).name}'s death save`);
     handler!(c, intent);
+    /* A death save waiting on someone the GM has since healed, stabilised or removed: nothing to roll. */
+    const due = c.w.scene.deathSave;
+    if (due) {
+      const who = creatureOf(c.w, due.creatureId);
+      if (!who || who.hp > 0 || who.death.stable || who.death.dead) scene(c, { type: 'death.done', creatureId: due.creatureId, by: 'moot' });
+    }
     if (UNDOABLE.has(intent.type)) checkpoint(c, world, intent.type);
     if (intent.type !== 'scene.create') revealFog(c, events);
   } catch (err) {
@@ -966,7 +976,13 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     }
     /* As it is now: a song may have healed it. */
     const now = creatureOf(c.w, id)!;
-    if (now.kind === 'character' && now.hp === 0 && !now.death.stable) deathSave(c, now);
+    if (now.kind === 'character' && now.hp === 0 && !now.death.stable) {
+      /* Where the player rolls their own, the turn waits for it. */
+      if (engineOn(c) && rollBy(c.w.scene.settings, now.controller, 'checks') !== 'engine') {
+        const t = c.w.scene.settings.reactionTimeoutSec;
+        scene(c, { type: 'death.prompted', creatureId: id, deadline: t == null ? null : c.now + t * 1000 });
+      } else deathSave(c, now);
+    }
     return;
   }
 }
@@ -994,11 +1010,19 @@ function recharge(c: Ctx, who: Creature) {
   }
 }
 
-function deathSave(c: Ctx, who: Creature) {
-  const roll = rollD20(c.rng);
+/** The d20s a player typed in: `need` of them, each 1-20. */
+function typedD20s(natural: unknown, need: number): number[] {
+  if (!Array.isArray(natural) || natural.length !== need || natural.some((n) => !Number.isInteger(n) || n < 1 || n > 20))
+    fail('invalid', `enter ${need === 1 ? 'one d20' : 'two d20s (advantage or disadvantage)'}, each 1-20`);
+  return natural as number[];
+}
+
+function deathSave(c: Ctx, who: Creature, natural?: number[]) {
+  const roll: D20Roll = natural !== undefined ? { mode: 'normal', rolls: typedD20s(natural, 1), natural: natural[0]! } : rollD20(c.rng);
+  const entered = natural !== undefined ? { entered: true } : {};
   let { successes, failures } = who.death;
   if (roll.natural === 20) {
-    live(c, who.id, { type: 'death.save', creatureId: who.id, cause: 'roll', roll, successes, failures });
+    live(c, who.id, { type: 'death.save', creatureId: who.id, cause: 'roll', roll, ...entered, successes, failures });
     heal(c, who, 1);
     return;
   }
@@ -1007,7 +1031,7 @@ function deathSave(c: Ctx, who: Creature) {
   else failures += 1;
   successes = Math.min(3, successes);
   failures = Math.min(3, failures);
-  live(c, who.id, { type: 'death.save', creatureId: who.id, cause: 'roll', roll, successes, failures });
+  live(c, who.id, { type: 'death.save', creatureId: who.id, cause: 'roll', roll, ...entered, successes, failures });
   if (failures >= 3) live(c, who.id, { type: 'death.outcome', creatureId: who.id, outcome: 'dead' });
   else if (successes >= 3) live(c, who.id, { type: 'death.outcome', creatureId: who.id, outcome: 'stable' });
 }
@@ -3163,6 +3187,32 @@ const HANDLERS: Handlers = {
     if (!now.waiting.length) beginCombat(c, now);
   },
 
+  'death.roll'(c, i) {
+    const due = c.w.scene.deathSave ?? fail('invalid', 'no death save is waiting');
+    if (due.creatureId !== i.creatureId) fail('invalid', 'that death save is not waiting');
+    const who = view(c, i.creatureId);
+    control(c, who);
+    /* The GM never types dice in: rolling for a player's creature, the server rolls. */
+    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'checks');
+    if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this death save is rolled on the server');
+    if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
+    if (i.natural !== undefined) typedD20s(i.natural, 1);
+    scene(c, {
+      type: 'death.done',
+      creatureId: who.id,
+      by: i.natural !== undefined ? 'entered' : c.actor.role === 'gm' && who.controller !== c.actor.userId ? 'gm' : 'player',
+    });
+    deathSave(c, view(c, who.id), i.natural);
+  },
+
+  'death.expire'(c) {
+    const due = c.w.scene.deathSave ?? fail('invalid', 'no death save is waiting');
+    const late = due.deadline !== null && c.now >= due.deadline;
+    if (c.actor.role !== 'gm' && !late) fail('invalid', 'the death save has not timed out yet');
+    scene(c, { type: 'death.done', creatureId: due.creatureId, by: late ? 'timeout' : 'gm' });
+    deathSave(c, view(c, due.creatureId));
+  },
+
   'initiative.expire'(c) {
     const w = c.w.scene.initiative ?? fail('invalid', 'nobody is rolling initiative');
     if (c.actor.role !== 'gm' && (w.deadline === null || c.now < w.deadline)) fail('invalid', 'initiative has not timed out yet');
@@ -3875,9 +3925,23 @@ const HANDLERS: Handlers = {
       if (typeof i.dice !== 'string') fail('invalid', 'give dice (like 2d6+3) or a check');
       expr = i.dice!.trim();
     }
+    /* A check the player rolls by hand: their d20s (two with advantage or disadvantage) stand in for the server's. */
+    let rng = c.rng;
+    let entered = false;
+    if (
+      i.check &&
+      c.actor.role !== 'gm' &&
+      rollBy(c.w.scene.settings, view(c, i.check.creatureId).controller, i.check.kind === 'save' ? 'saves' : 'checks') === 'manual' &&
+      engineOn(c)
+    ) {
+      const dice = typedD20s(i.natural, mode === 'normal' ? 1 : 2);
+      let k = 0;
+      rng = { int: () => dice[k++]! };
+      entered = true;
+    } else if (i.natural !== undefined) fail('invalid', 'this roll is made on the server');
     let r: ReturnType<typeof rollDice>;
     try {
-      r = rollDice(expr, c.rng);
+      r = rollDice(expr, rng);
     } catch (err) {
       if (err instanceof DiceError) fail('invalid', err.message);
       throw err;
@@ -3892,6 +3956,7 @@ const HANDLERS: Handlers = {
       terms: r!.terms,
       total: r!.total,
       secret,
+      ...(entered ? { entered } : {}),
     });
     /* A helped ability check (not a save) uses the help, whatever mode it was rolled in. */
     if (i.check && i.check.kind !== 'save')

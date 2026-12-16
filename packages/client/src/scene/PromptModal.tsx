@@ -65,11 +65,16 @@ export function PromptModal({
   /* Initiative this person rolls: their own creatures; the GM sees who is still out and can roll the rest. */
   const initMine = init ? init.waiting.filter((id) => !gm && mine(id)) : [];
   const initGm = gm && init ? init.waiting : [];
-  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length) return null;
+  /* A dying character's death save: their player rolls it; the GM may roll it for them. */
+  const death = scene.deathSave ?? null;
+  const deathMine = death && !gm && mine(death.creatureId) ? death.creatureId : null;
+  const deathGm = death && gm ? death.creatureId : null;
+  if (!prompts.length && !reactors.length && !initMine.length && !initGm.length && !deathMine && !deathGm) return null;
   const left = pending?.deadline != null ? Math.max(0, Math.ceil((pending.deadline - now) / 1000)) : null;
   const name = (id: string) => board.creatures[id]?.name ?? 'someone';
   /* The GM never types dice in; a player does where their save is theirs to roll by hand. */
   const typed = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'saves') === 'manual';
+  const typedDeath = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'checks') === 'manual';
   const typedInit = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'initiative') === 'manual';
   const naturals = (text: string) =>
     text
@@ -148,6 +153,35 @@ export function PromptModal({
           </div>
         );
       })}
+      {deathMine && (
+        <div className="prompt">
+          <p>
+            <b>{name(deathMine)}</b> is dying: roll a <b>death save</b> (10 or more succeeds).
+          </p>
+          <div className="buttons">
+            {typedDeath(deathMine) && <input aria-label="Your d20" size={4} placeholder="d20" {...field('death-' + deathMine)} />}
+            <button
+              className="primary"
+              onClick={() => {
+                const natural = naturals(take('death-' + deathMine));
+                submit({ type: 'death.roll', creatureId: deathMine, ...(typedDeath(deathMine) && natural.length ? { natural } : {}) });
+              }}
+            >
+              {typedDeath(deathMine) ? 'Enter the death save' : 'Roll the death save'}
+            </button>
+          </div>
+        </div>
+      )}
+      {deathGm && (
+        <div className="prompt">
+          <p>
+            Waiting for <b>{name(deathGm)}</b>'s death save.
+          </p>
+          <div className="buttons">
+            <button onClick={() => void submit({ type: 'death.expire' })}>Roll it now</button>
+          </div>
+        </div>
+      )}
       {initGm.length > 0 && (
         <div className="prompt">
           <p>

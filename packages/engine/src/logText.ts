@@ -65,6 +65,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
         .sort((a, b) => b.total - a.total)
         .map((r) => `${name(r.creatureId)} ${r.total}`)
         .join(', ')}`;
+    case 'death.prompted':
+      return `${name(p.creatureId)} must make a death save: waiting for their roll`;
+    case 'death.done':
+      return p.by === 'timeout' ? `Out of time: the server rolls ${name(p.creatureId)}'s death save` : null;
     case 'initiative.prompted':
       return `Roll for initiative! Waiting for ${(p.wait.waiting as string[]).map(name).join(', ')}`;
     case 'initiative.rolled':
@@ -166,7 +170,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'damage.dealt':
       return `${name(p.targetId)} takes ${p.total} damage${p.parts.length ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP left` : ''}`;
     case 'dice.rolled':
-      return `${p.creatureId ? name(p.creatureId) : who(p.by)}${p.label ? `, ${p.label}` : ''}: ${rolled(p as never)}`;
+      return `${p.creatureId ? name(p.creatureId) : who(p.by)}${p.label ? `, ${p.label}` : ''}: ${rolled(p as never)}${p.entered ? ' (their own dice)' : ''}`;
     case 'roll.revealed':
       return `GM reveals${p.roll.label ? ` ${p.roll.label}` : ' a roll'}${p.roll.creatureId ? ` (${name(p.roll.creatureId)})` : ''}: ${rolled(p.roll)}`;
     case 'spell.shared':
@@ -198,7 +202,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'creature.downed':
       return p.dying ? `${name(p.creatureId)} falls, dying` : `${name(p.creatureId)} is down`;
     case 'death.save':
-      return `${name(p.creatureId)} death save: ${p.roll ? roll(p.roll) : p.cause} (${p.successes} successes, ${p.failures} failures)`;
+      return `${name(p.creatureId)} death save: ${p.roll ? roll(p.roll) : p.cause}${p.entered ? ' (their own dice)' : ''} (${p.successes} successes, ${p.failures} failures)`;
     case 'death.outcome':
       return p.outcome === 'stable' ? `${name(p.creatureId)} is stable` : `${name(p.creatureId)} dies`;
     case 'vitals.set':
@@ -304,6 +308,8 @@ const KIND_OF: Record<string, LogKind> = {
   'save.rolled': 'saves',
   'save.prompted': 'saves',
   'death.save': 'saves',
+  'death.prompted': 'saves',
+  'death.done': 'saves',
   'damage.dealt': 'damage',
   'hp.healed': 'damage',
   'tempHp.gained': 'damage',
