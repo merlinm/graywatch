@@ -334,7 +334,8 @@ button.icon[aria-pressed='true'] {
   will-change: transform;
   box-shadow: none;
 }
-.zoomer.moving * {
+/* And the rest of the page's looping animations (portrait effects, the turn badge) wait too: the graphics card is the board's alone for that moment. */
+html.map-moving * {
   animation-play-state: paused !important;
 }
 .zoomer canvas,
@@ -10909,17 +10910,13 @@ button.link.danger-link {
   padding: 3px 12px;
   border-radius: 999px;
 }
-/* A creature holding a spell: its gold ring turns slowly. */
+/*
+ * A creature holding a spell: its gold ring. It stands still: anything
+ * moving inside the board's SVG has the browser paint the board again at
+ * every frame, which is what kept a weak graphics card busy while idle.
+ */
 .token-conc {
-  animation: token-conc-spin 6s linear infinite;
-  transform-box: fill-box;
-  transform-origin: center;
   filter: drop-shadow(0 0 3px #f3cd5a);
-}
-@keyframes token-conc-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .token-more {
   fill: #fff;
@@ -14811,18 +14808,29 @@ a.hm-name:hover {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   vertical-align: middle;
+  position: relative;
+}
+/* Its glow breathes by fading a layer of its own: the browser only blends it, painting nothing anew each frame. */
+.turn-badge::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 8px rgba(232, 185, 35, 0.8);
+  pointer-events: none;
+  will-change: opacity;
   animation: turn-glow 2.4s ease-in-out infinite alternate;
 }
 @keyframes turn-glow {
   from {
-    box-shadow: 0 0 0 rgba(232, 185, 35, 0);
+    opacity: 0;
   }
   to {
-    box-shadow: 0 0 8px rgba(232, 185, 35, 0.8);
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .turn-badge {
+  .turn-badge::after {
     animation: none;
   }
 }

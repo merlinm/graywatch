@@ -2178,13 +2178,21 @@ export function Board(props: BoardProps) {
       return;
     }
     el.classList.add('moving');
+    document.documentElement.classList.add('map-moving');
     if (settle.current !== null) clearTimeout(settle.current);
     settle.current = window.setTimeout(() => {
       settle.current = null;
       el.classList.remove('moving');
+      document.documentElement.classList.remove('map-moving');
     }, 250);
   }, [offset, zoom]);
-  useEffect(() => () => void (settle.current !== null && clearTimeout(settle.current)), []);
+  useEffect(
+    () => () => {
+      if (settle.current !== null) clearTimeout(settle.current);
+      document.documentElement.classList.remove('map-moving');
+    },
+    [],
+  );
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
   /* The map editor's line or room being drawn, grid corner to grid corner. */
@@ -2848,6 +2856,7 @@ export function Board(props: BoardProps) {
        * on a layer of their own, glide with the board.
        */
       zoomer.current?.classList.add('moving', 'zooming');
+      document.documentElement.classList.add('map-moving');
       v.classList.add('zooming');
       if (quiet !== null) clearTimeout(quiet);
       quiet = window.setTimeout(() => {
