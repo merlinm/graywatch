@@ -133,9 +133,20 @@ function LogTab({
   const [showChat, setShowChat] = useState(() => localStorage.getItem('gw.showChat') === '1');
   const shown = discordChat && !showChat ? log.filter((e) => e.type !== 'chat.said') : log;
   const list = useRef<HTMLUListElement>(null);
+  /*
+   * New lines keep the log at its foot while it is there; scrolled up to
+   * read, it stays put. Keyed on the newest line, not the count: the log
+   * holds the last 400, so a full one stays the same length.
+   */
+  const atFoot = useRef(true);
+  const newest = shown[shown.length - 1]?.gpos;
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [shown.length]);
+    if (atFoot.current) list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [newest, shown.length]);
+  const onScroll = () => {
+    const l = list.current;
+    if (l) atFoot.current = l.scrollHeight - l.scrollTop - l.clientHeight < 24;
+  };
   const send = async () => {
     const t = text.trim();
     if (!t) return;
@@ -159,7 +170,7 @@ function LogTab({
           Show chat (it goes to Discord)
         </label>
       )}
-      <ul ref={list} className="log" aria-live="polite">
+      <ul ref={list} className="log" aria-live="polite" onScroll={onScroll}>
         {shown.map((e) => (
           <Entry key={e.gpos} e={e} ctx={ctx} gm={gm} secretIds={secretIds} submit={submit} openLore={openLore} />
         ))}

@@ -66,7 +66,7 @@ describe('the scene: everything on the map just is', () => {
 });
 
 describe('free movement (outside combat)', () => {
-  it('lets friends overlap freely, even on one spot; foes may not overlap at all', () => {
+  it('lets friends overlap freely, even on one spot; foes by a foot at most', () => {
     const t = new Table();
     t.hero('ana', 1, 1);
     t.hero('bo', 1, 4);
@@ -78,14 +78,17 @@ describe('free movement (outside combat)', () => {
     expect(t.c('ana').pos).toEqual(at(bx + 3, by));
     t.do({ type: 'move', creatureId: 'ana', path: [at(bx, by)] }, [], ana);
     expect(t.c('ana').pos).toEqual(at(bx, by));
-    /* A goblin's base may not be overlapped by a hero's, even a little; touching is fine. */
+    /* A goblin's base may be overlapped by a hero's by a foot (4 ft apart), no more (3 ft apart). */
     const g = t.c('g').pos;
-    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [at(40, by), at(g.x + 4, g.y)] }, ana)).toBe('blocked');
-    t.do({ type: 'move', creatureId: 'ana', path: [at(40, by), at(g.x + 5, g.y)] }, [], ana);
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [at(40, by), at(g.x + 3, g.y)] }, ana)).toBe('blocked');
+    t.do({ type: 'move', creatureId: 'ana', path: [at(40, by), at(g.x + 4, g.y)] }, [], ana);
+    expect(t.c('ana').pos).toEqual(at(g.x + 4, g.y));
+    t.do({ type: 'move', creatureId: 'ana', path: [at(g.x + 5, g.y)] }, [], ana);
     /* Placing follows the same rule, by the side the new token takes. */
     t.do({ type: 'token.place', monster: goblin('g2'), pos: at(g.x - 3, g.y) });
     t.do({ type: 'token.place', monster: goblin('g3'), pos: at(g.x, g.y) });
-    expect(t.refuse({ type: 'token.place', monster: goblin('g4'), pos: at(g.x + 8, g.y + 3) })).toBe('occupied');
+    expect(t.refuse({ type: 'token.place', monster: goblin('g4'), pos: at(g.x + 7, g.y + 2) })).toBe('occupied');
+    t.do({ type: 'token.place', monster: goblin('g5'), pos: at(g.x + 9, g.y) });
   });
 
   it('players move their own tokens with no speed limit; walls and creatures still block', () => {

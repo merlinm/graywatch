@@ -405,6 +405,15 @@ export function overlaps(a: Body, b: Body): boolean {
   return 4 * dist2(a.pos, b.pos) < sum * sum;
 }
 
+/** How far bases not on one side may overlap (house rule): a foot, so tokens may crowd a little in a melee. */
+export const CROWD_FT = 1;
+
+/** Are two bases in each other's way: overlapping by more than CROWD_FT? */
+export function crowds(a: Body, b: Body): boolean {
+  const sum = a.sizeFt + b.sizeFt - 2 * CROWD_FT;
+  return sum > 0 && 4 * dist2(a.pos, b.pos) < sum * sum;
+}
+
 /**
  * Distances between creatures. A creature's distance to another is the gap
  * between their bases plus half a square (2.5 ft). This keeps the feel of a
@@ -456,13 +465,14 @@ export function meleeReach(c: Creature): number | null {
 
 /**
  * Living creatures (other than `self`) in the way of a base of diameter `d`
- * at `pos`. Bases may not overlap, except for creatures on the same side as
- * `side` (when given): friends may overlap freely, even stand on one spot.
+ * at `pos`. Bases may overlap by no more than CROWD_FT, except for creatures
+ * on the same side as `side` (when given): friends may overlap freely, even
+ * stand on one spot.
  * Walls and the map's edge still bound them (fits, checkPath).
  */
 export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string, side?: Side): Creature[] {
   return Object.values(board.creatures)
-    .filter((o) => o.id !== selfId && !o.ethereal && isAlive(o) && o.side !== side && overlaps({ pos, sizeFt: d }, o))
+    .filter((o) => o.id !== selfId && !o.ethereal && isAlive(o) && o.side !== side && crowds({ pos, sizeFt: d }, o))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -709,7 +719,7 @@ export function pushTo(board: Board, c: Creature, from: Cell, ft: number): { to:
     else if (wall) stoppedBy = wall.name;
     else if (straddles(board, p, c.sizeFt) || !heightStepOk(board, at, p)) stoppedBy = 'a drop';
     else {
-      const other = Object.values(board.creatures).find((o) => o.id !== c.id && !o.ethereal && isAlive(o) && overlaps({ pos: p, sizeFt: c.sizeFt }, o));
+      const other = Object.values(board.creatures).find((o) => o.id !== c.id && !o.ethereal && isAlive(o) && crowds({ pos: p, sizeFt: c.sizeFt }, o));
       if (other) stoppedBy = other.name;
     }
     if (stoppedBy) break;
@@ -999,14 +1009,14 @@ function buildGround(board: Board, sizeFt: number): Ground {
 function walking(board: Board, c: Creature, ground = climbs(board, c)) {
   const { width, height } = board.map;
   const g = groundFor(ground, c.sizeFt);
-  /* Points a hostile's base would overlap (as blockedAt): marked once, around each hostile. */
+  /* Points where a hostile's base would be in the way (overlapping by more than CROWD_FT, as occupantsAt): marked once, around each hostile. */
   const foe = new Uint8Array(width * height);
   for (const o of Object.values(board.creatures)) {
     if (o.id === c.id || o.ethereal || !isAlive(o) || !isHostile(c, o)) continue;
     const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
     for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
       for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)
-        if (overlaps({ pos: { x, y }, sizeFt: c.sizeFt }, o)) foe[y * width + x] = 1;
+        if (crowds({ pos: { x, y }, sizeFt: c.sizeFt }, o)) foe[y * width + x] = 1;
   }
   const crawl = c.conditions.includes('prone') ? 1 : 0;
   /* Overgrowth on the map's own difficult ground: laid over a copy, as it comes and goes with spells. */
@@ -1066,7 +1076,7 @@ export function walkCosts(board: Board, creatureId: string, maxCostFt: number): 
  *
  * The ground (where a base fits, which steps heights allow, what is
  * connected) comes from groundFor, so a search only looks at creatures: a
- * point is open if the base fits and no hostile's base overlaps it. A
+ * point is open if the base fits and no hostile's base is in its way. A
  * target on ground not connected to the start fails at once, and the search
  * never goes past what the budget could pay for.
  */

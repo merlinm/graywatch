@@ -232,8 +232,8 @@ describe('casting', () => {
     const r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'thunderwave', toward: sq(8, 1) }, [1, 1, 5, 15], wiz);
     expect(ev(r, 'spell.cast')).toMatchObject({ area: ['g1', 'g2'], toward: sq(8, 1) });
     expect([t.c('g1').hp, t.c('g2').hp, t.c('g3').hp]).toEqual([5, 6, 7]);
-    /* g1 goes east until g2 is in the way; g2 saved and stays. */
-    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g1', from: sq(2, 1), to: { x: 17, y: 7 }, ft: 5, stoppedBy: 'Goblin #2' });
+    /* g1 goes east until g2 is in the way (their bases may overlap by a foot); g2 saved and stays. */
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g1', from: sq(2, 1), to: { x: 18, y: 7 }, ft: 6, stoppedBy: 'Goblin #2' });
     expect(t.c('g2').pos).toEqual(sq(4, 1));
     expect(r.filter((x) => x.event.type === 'pushed')).toHaveLength(1);
   });
