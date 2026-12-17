@@ -143,6 +143,8 @@ export interface BoardProps {
   walks?: Walk[];
   /** Under fog: whether the viewer sees a creature where it is on its walk (not seen, it is not drawn there). */
   walkSeen?: (cr: Creature) => boolean;
+  /** Whether a move of this creature now plays as a walk: then a dropped token stays where it stood, to walk from there. */
+  walksFor?: (id: string) => boolean;
   /** The viewer turns to the map (a press, the wheel): what is playing out jumps to its end. */
   hurry?: () => void;
   /** Objects placed on the map that the viewer may see (lights). */
@@ -260,7 +262,7 @@ export interface Walk {
 export const walkEnd = (w: Walk): Cell => w.cells[w.cells.length - 1]!;
 
 /** Where a walk has got to at a time: along its path at a steady pace, easing in and out at its ends. */
-function walkAt(w: Walk, now: number): Cell {
+export function walkAt(w: Walk, now: number): Cell {
   const t = (now - w.start) / w.duration;
   if (t >= 1) return walkEnd(w);
   if (t <= 0) return w.cells[0]!;
@@ -3339,7 +3341,7 @@ export function Board(props: BoardProps) {
       setStriking(null);
       const id = g.id;
       const { targetId, plan } = g.strike;
-      const mark = plan.path.length ? { id, to: plan.to } : null;
+      const mark = plan.path.length && !props.walksFor?.(id) ? { id, to: plan.to } : null;
       if (mark) setLanding(mark);
       void Promise.resolve(props.onStrike(id, targetId, plan)).finally(() => setLanding((l) => (l === mark ? null : l)));
       return;
@@ -3349,7 +3351,7 @@ export function Board(props: BoardProps) {
       if (g.id && g.plan) {
         const id = g.id;
         const to = g.plan.path[g.plan.path.length - 1];
-        const mark = to ? { id, to } : null;
+        const mark = to && !props.walksFor?.(id) ? { id, to } : null;
         setLanding(mark);
         void Promise.resolve(props.onDrop(id, g.plan.path)).finally(() => setLanding((l) => (l === mark ? null : l)));
       }

@@ -76,7 +76,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkEnd, type StrikePlan, type Tool, type Walk } from './Board';
+import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkAt, walkEnd, type StrikePlan, type Tool, type Walk } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
@@ -366,12 +366,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     for (const w of done) if (creatures[w.creatureId]) creatures[w.creatureId] = { ...creatures[w.creatureId]!, pos: walkEnd(w) };
     return { ...b, creatures };
   };
+  /* Whether a creature's moves play as walks now: in an encounter, along a path (pathfinding and the rules engine on). */
+  const walks_ = (id: string) => {
+    if (!walking.current.pathfinding || engineOffRef.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const cr = staged()?.creatures[id];
+    return !!cr && cr.inCombat && !cr.ethereal;
+  };
   /* A move the table watches: in an encounter, along its path. */
   const walkOf = (e: StoredEvent): Walk | null => {
-    if (e.type !== 'moved' || !walking.current.pathfinding || engineOffRef.current) return null;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-    const cr = staged()?.creatures[e.payload.creatureId];
-    if (!cr || !cr.inCombat || cr.ethereal || !e.payload.path?.length) return null;
+    if (e.type !== 'moved' || !walks_(e.payload.creatureId) || !e.payload.path?.length) return null;
+    const cr = staged()!.creatures[e.payload.creatureId]!;
     const cells = [e.payload.from, ...e.payload.path];
     const ft = Math.max(1, Number(e.payload.costFt) || 0);
     return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: Math.min(2500, Math.max(400, ft * WALK_MS_PER_FT)) };
@@ -522,24 +526,80 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [asPlayers, setAsPlayers] = useState(false);
   const fogOn = !!view?.scene.fog?.on;
   const light = view?.scene.light ?? 'bright';
+  /*
+   * Where the walkers are now, to the cell: the fog rolls back as the party
+   * walks, and the lights they carry go with them. Looked at each frame,
+   * changed only when a walker reaches another cell, and no more than about
+   * twelve times a second (the party's sight is worked out again each time).
+   */
+  const [walkHere, setWalkHere] = useState<Record<string, Cell>>({});
+  useEffect(() => {
+    if (!walks.length) return void setWalkHere((h) => (Object.keys(h).length ? {} : h));
+    let raf = 0;
+    let shown = '';
+    let last = 0;
+    const tick = () => {
+      const now = Date.now();
+      const here: Record<string, Cell> = {};
+      for (const w of walks) {
+        const p = walkAt(w, now);
+        here[w.creatureId] = { x: Math.round(p.x), y: Math.round(p.y) };
+      }
+      const key = JSON.stringify(here);
+      const over = walks.every((w) => now >= w.start + w.duration);
+      if (key !== shown && (over || now - last >= 80)) {
+        shown = key;
+        last = now;
+        setWalkHere(here);
+      }
+      if (!over || key !== shown) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [walks]);
+  /* The board as the party's eyes have it: walkers where they have got to. */
+  const eyesBoard = useMemo(() => {
+    const ids = Object.keys(walkHere).filter((id) => fullBoard?.creatures[id]);
+    if (!fullBoard || !ids.length) return fullBoard;
+    const creatures = { ...fullBoard.creatures };
+    for (const id of ids) creatures[id] = { ...creatures[id]!, pos: walkHere[id]! };
+    return { ...fullBoard, creatures };
+  }, [fullBoard, walkHere]);
   /* Lights carried, where the map is not in full light. */
-  const lit = useMemo(() => (light !== 'bright' && fullBoard ? lightCells(fullBoard) : null), [light, fullBoard]);
+  const lit = useMemo(() => (light !== 'bright' && eyesBoard ? lightCells(eyesBoard) : null), [light, eyesBoard]);
   const fogView = !gm || asPlayers;
   /*
    * A player sees now through their own tokens (the explored map is the party's). The GM looking as players, or a player with no token here, sees
    * through the whole party.
    */
   const sight = useMemo(() => {
-    if (!fogOn || !fullBoard) return null;
+    if (!fogOn || !eyesBoard) return null;
     const me_ = String(me.accountId);
-    const own = !gm && Object.values(fullBoard.creatures).some((c) => c.side === 'party' && c.controller === me_);
-    return partySight(fullBoard, light, [], lit ?? undefined, own ? (c) => c.controller === me_ : undefined);
-  }, [fogOn, fullBoard, light, lit, gm, me.accountId]);
+    const own = !gm && Object.values(eyesBoard.creatures).some((c) => c.side === 'party' && c.controller === me_);
+    return partySight(eyesBoard, light, [], lit ?? undefined, own ? (c) => c.controller === me_ : undefined);
+  }, [fogOn, eyesBoard, light, lit, gm, me.accountId]);
+  /*
+   * What the party has seen on its walks, until the scene's state has it
+   * explored (it reaches the page when the walks are over): ground passed
+   * stays remembered, not fogged again. Not while the GM has revealing paused.
+   */
+  const trail = useRef<Uint8Array | null>(null);
+  if (!walks.length || !sight || view?.scene.fog?.paused) trail.current = null;
+  else {
+    if (!trail.current || trail.current.length !== sight.length) trail.current = new Uint8Array(sight.length);
+    for (let i = 0; i < sight.length; i++) if (sight[i]) trail.current[i] = 1;
+  }
   const board = useMemo(() => (sight && fullBoard && fogView ? seenBoard(fullBoard, sight) : fullBoard), [sight, fullBoard, fogView]);
   /* What to shade: fog (unexplored, remembered) and the light (dim, dark). */
   const fog = useMemo(
-    () => (view && (sight || lit) ? { cells: viewCells(sight, view.scene.fog?.revealed, lit, light), tint: !fogView } : null),
-    [sight, lit, view, light, fogView],
+    () => {
+      if (!view || !(sight || lit)) return null;
+      const cells = viewCells(sight, view.scene.fog?.revealed, lit, light);
+      const t = trail.current;
+      if (t) for (let i = 0; i < cells.length; i++) if (!cells[i] && t[i]) cells[i] = 1;
+      return { cells, tint: !fogView };
+    },
+    [sight, lit, view, light, fogView] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
   boardRef.current = board;
   /* A walk over, and the scene's state has it where it got to: the board draws it there itself. */
@@ -2141,6 +2201,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             range={rangeShade}
             dice={rolling}
             walks={walks}
+            walksFor={(id) => !freeHand && walks_(id)}
             walkSeen={
               sight && fogView
                 ? (cr) => partyMember(cr) || inSight(sight, board.map, { ...cr, pos: { x: Math.round(cr.pos.x), y: Math.round(cr.pos.y) } })
