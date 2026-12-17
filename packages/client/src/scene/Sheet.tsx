@@ -781,7 +781,21 @@ export function Sheet({
 
       {spells.length > 0 && (
         <section>
-          <h3>Spells{c.spellcasting ? ` · save DC ${c.spellcasting.saveDc}, attack ${fmt(c.spellcasting.attackBonus)}` : ''}</h3>
+          <h3>
+            Spells
+            {c.spellcasting && (
+              <span className="spell-stats">
+                <span className="stat-chip" title="Spell save DC">
+                  <small>DC</small>
+                  <b>{c.spellcasting.saveDc}</b>
+                </span>
+                <span className="stat-chip" title="Spell attack bonus">
+                  <small>Atk</small>
+                  <b>{fmt(c.spellcasting.attackBonus)}</b>
+                </span>
+              </span>
+            )}
+          </h3>
           {levels
             .filter((l) => (l > 0 && (c.spellcasting?.slots[l] ?? 0) > 0) || spells.some((s) => s.level === l && shown(s)))
             .map((l) => (

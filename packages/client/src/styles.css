@@ -14694,3 +14694,37 @@ a.hm-name:hover {
   align-items: center;
   flex: none;
 }
+
+/* The spell save DC and attack bonus beside a sheet's Spells heading: raised chips, the numbers full size and bold. */
+.spell-stats {
+  display: inline-flex;
+  gap: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 8px 3px;
+  border: 1px solid #b89a5e;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fffaf0, #efe2c3);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(60, 40, 10, 0.25);
+  color: #3d2f1c;
+  font-variant: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.stat-chip small {
+  font-size: 10px;
+  font-variant: all-small-caps;
+  letter-spacing: 0.06em;
+  color: #7a6440;
+}
+.stat-chip b {
+  font-size: 15px;
+  line-height: 1;
+  color: #7a1f1f;
+}
