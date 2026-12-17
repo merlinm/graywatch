@@ -15019,3 +15019,63 @@ a.hm-name:hover {
 .sheet-hero button.stat:has(> .stat-shape):hover:not(:disabled) .stat-shape {
   filter: drop-shadow(0 0 6px rgba(241, 211, 138, 0.8)) brightness(1.05);
 }
+.help-spectrum {
+  margin: 18px 0 26px;
+}
+.help-spectrum-ends {
+  display: flex;
+  justify-content: space-between;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: #6b4f2a;
+  font-size: 14px;
+}
+.help-spectrum-bar {
+  height: 10px;
+  margin: 6px 0 0;
+  border-radius: 5px;
+  border: 1px solid #a8875a;
+  background: linear-gradient(90deg, #8b5a2b, #c9a25a 50%, #2f6b2a);
+}
+.help-spectrum ol {
+  position: relative;
+  list-style: none;
+  margin: 0 70px;
+  padding: 0;
+  height: 96px;
+}
+.help-spectrum li {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  width: 150px;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.help-spectrum li::before {
+  content: '';
+  display: block;
+  /* As tall as the bar, and level with it. */
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: -10px auto 8px;
+  border-radius: 50%;
+  background: #f6ecd6;
+  border: 2px solid #6b4f2a;
+}
+.help-spectrum li a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.help-spectrum li b {
+  display: block;
+  font-size: 15px;
+}
+.help-spectrum li span {
+  display: block;
+  font-size: 13px;
+  color: #6b5a44;
+  line-height: 1.25;
+}

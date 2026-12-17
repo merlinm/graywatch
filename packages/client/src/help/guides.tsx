@@ -554,4 +554,346 @@ const HOUSE_RULES: HelpGuide = {
   ],
 };
 
-export const GUIDES: HelpGuide[] = [GM_GUIDE, HOUSE_RULES];
+/* The five stops along the spectrum, drawn at the top of the Play styles guide. */
+const STOPS = [
+  { id: 'by-hand', name: 'All by hand', line: 'Engine off; your dice, your rulings' },
+  { id: 'typed', name: 'Your dice, typed in', line: 'Engine on; players type what they rolled' },
+  { id: 'press', name: 'Press to roll', line: 'Engine on; the Roll button rolls for you' },
+  { id: 'server', name: 'The server rolls', line: 'Engine on; every roll made at once' },
+  { id: 'mixed', name: 'Mix and switch', line: 'Each player, each scene, as it suits' },
+] as const;
+
+function Spectrum() {
+  return (
+    <div className="help-spectrum" aria-label="From all by hand to fully assisted">
+      <div className="help-spectrum-ends">
+        <span>The table keeps the rules</span>
+        <span>Graywatch keeps the rules</span>
+      </div>
+      <div className="help-spectrum-bar" />
+      <ol>
+        {STOPS.slice(0, 4).map((x, i) => (
+          <li key={x.id} style={{ left: `${(i / 3) * 100}%` }}>
+            <a href={helpHref('play-styles', x.id)}>
+              <b>{x.name}</b>
+              <span>{x.line}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const PLAY_STYLES: HelpGuide = {
+  slug: 'play-styles',
+  title: 'Play styles: how much the engine does, and why',
+  blurb:
+    'The thinking behind the engine: from every die rolled by hand to Graywatch keeping all the rules, who each way suits, and why big fights want the help.',
+  sections: [
+    {
+      id: 'spectrum',
+      title: 'The idea',
+      body: (
+        <>
+          <p>
+            A tabletop game has two kinds of work in it. One is <b>judgement</b>: what the monsters want, how the world answers, whether a clever plan should
+            work, what makes a good story. The other is <b>bookkeeping</b>: adding bonuses, keeping initiative in order, counting hit points, remembering that a
+            spell ends at the top of someone's next turn. Only people can do the first. The second is necessary, but it is nobody's favourite part, and the more
+            people and monsters there are, the more of the evening it eats.
+          </p>
+          <p>Graywatch is built on a few beliefs about that split:</p>
+          <ul>
+            <li>
+              <b>The computer should take the bookkeeping, never the judgement.</b> The engine carries out the rules as written (or as our{' '}
+              <See guide="house-rules" section="why">
+                house rules
+              </See>{' '}
+              say) so that the people at the table can spend their attention on each other and on the game.
+            </li>
+            <li>
+              <b>The GM always has the last word.</b> Whatever the engine did, the GM can change it: hit points, positions, conditions, whose turn it is, or the
+              whole engine, switched off for a moment and back on.
+            </li>
+            <li>
+              <b>The table decides how much help it wants.</b> Rolling a real die is part of the fun for many players, and the rules are part of the fun for
+              many GMs. Nobody should have to give that up to play here. So help comes in steps, not all or nothing, and each step can be chosen per campaign,
+              per player and per scene.
+            </li>
+            <li>
+              <b>Nothing is locked in.</b> Moving along the line never changes your maps, characters or campaigns, so a group can start by hand and lean on the
+              engine more as fights grow, or the other way round.
+            </li>
+          </ul>
+          <Spectrum />
+          <p>
+            In practice two settings set where you are. <b>The rules engine</b> (the map screen's top bar) says whether Graywatch carries out the rules at all.{' '}
+            <b>Who rolls</b> (campaign settings, each player's account, and the dice icon on the map's top bar) says, kind by kind, whose hand is on the dice:
+            attack rolls, saving throws, ability checks, initiative and spell damage. The stops below are the common places to stand.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'feel',
+      title: 'Tabletop feel or computer-game feel',
+      body: (
+        <>
+          <p>
+            Where you stand on the line changes more than who rolls the dice. It changes what the evening feels like, and neither end is better: they are
+            different games.
+          </p>
+          <table className="help-table">
+            <thead>
+              <tr>
+                <th />
+                <th>Tabletop feel</th>
+                <th>Computer-game feel</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>The dice</th>
+                <td>In your hand; everyone leans in to see what came up</td>
+                <td>Rolled the moment you act; the result is already on the map</td>
+              </tr>
+              <tr>
+                <th>The rules</th>
+                <td>Talked through, looked up, sometimes bent; the GM rules on the edge cases</td>
+                <td>Carried out the same way every time; what the sheet says is what happens</td>
+              </tr>
+              <tr>
+                <th>The pace</th>
+                <td>Unhurried; the talk between rolls is part of the game</td>
+                <td>Brisk; a turn is a decision and a click, and the next player is up</td>
+              </tr>
+              <tr>
+                <th>The GM</th>
+                <td>Referee, rules lawyer and storyteller at once</td>
+                <td>Storyteller and the monsters' mind; the referee's work is done for them</td>
+              </tr>
+              <tr>
+                <th>Surprises</th>
+                <td>Anything can be tried, and the GM decides how it goes</td>
+                <td>What the engine knows works at once; the rest is for the GM to rule, engine off</td>
+              </tr>
+              <tr>
+                <th>Feels like</th>
+                <td>Friends round a table with a map between them</td>
+                <td>A tactics game with a person running the world</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Most groups end up somewhere in the middle, and many move along the line in a single session: tabletop feel for the conversation in the tavern,
+            computer-game feel for the ambush on the road. The engine switch and the roll settings are there so you can have both without changing tools.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'by-hand',
+      title: 'All by hand',
+      body: (
+        <>
+          <p>
+            <b>Engine off.</b> The map, tokens, fog and character sheets are all there, but Graywatch resolves nothing. Players roll their own dice (or press
+            the sheet's buttons to roll in the log); you say what hits, change hit points, and rule on every spell. See{' '}
+            <See guide="gm" section="engine">
+              The rules engine
+            </See>{' '}
+            for what changes exactly.
+          </p>
+          <h3>Who it suits</h3>
+          <ul>
+            <li>Groups who play round a real table with the map on a screen, and want their own dice.</li>
+            <li>GMs who like to improvise rules, bend them for drama, or run a system variant of their own.</li>
+            <li>Players who come for story and character more than tactics.</li>
+          </ul>
+          <h3>Good for</h3>
+          <p>
+            Intrigue and roleplay-heavy campaigns, theatre-of-the-mind scenes, chases, puzzles, and the odd moment the rules don't fit. It works best with a
+            handful of players and small fights: every number is yours to track.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'typed',
+      title: 'Your dice, typed in',
+      body: (
+        <>
+          <p>
+            <b>Engine on, players type their rolls.</b> A player rolls a real d20 (two with advantage, three with double advantage) and types what came up.
+            Graywatch does the rest: adds the bonuses, compares with the target's armour or the save's difficulty, rolls damage, applies it, and moves the turn
+            along.
+          </p>
+          <h3>Who it suits</h3>
+          <p>
+            Players who won't give up their lucky dice, but are happy not to do the sums. A good bridge for a group coming from the paper table to Graywatch.
+          </p>
+          <h3>Good for</h3>
+          <p>
+            Any campaign, played in the same room or over a call where everyone can see each other roll. It is the slowest of the engine-on stops: each roll
+            waits for someone to type it.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'press',
+      title: 'Press to roll',
+      body: (
+        <>
+          <p>
+            <b>Engine on, players press Roll.</b> When an attack, a save or a check is theirs, the player gets a prompt and presses the button; Graywatch rolls
+            then, in front of everyone, and carries on. The moment of rolling stays the player's, with none of the sums.
+          </p>
+          <h3>Who it suits</h3>
+          <ul>
+            <li>Online groups who still want the suspense of "is it going to hit?" to belong to the player.</li>
+            <li>Newcomers: the sheet shows what is rolled and why, and they learn the rules by watching them play out.</li>
+          </ul>
+          <h3>Good for</h3>
+          <p>
+            Most campaigns, most of the time: dungeon crawls, tactical fights, and long campaigns where the group wants to keep momentum without losing the feel
+            of rolling.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'server',
+      title: 'The server rolls',
+      body: (
+        <>
+          <p>
+            <b>Engine on, everything rolled at once.</b> No prompts: an attack resolves the moment it is made, a fireball's saves are rolled for every creature
+            caught in it, and initiative is set the instant combat starts. (Monsters and other creatures you run always roll this way, whatever the players
+            choose.)
+          </p>
+          <h3>Who it suits</h3>
+          <ul>
+            <li>Tactical players who care about where to stand and what to cast, not about the dice.</li>
+            <li>Groups short on time, or playing at a pace where each turn should take seconds.</li>
+          </ul>
+          <h3>Good for</h3>
+          <p>
+            Big battles, sieges and hordes, one-shots and convention tables, and play-by-post or drop-in games where a player may not be there to press a
+            button.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'mixed',
+      title: 'Mix and switch',
+      body: (
+        <>
+          <p>The stops aren't a choice made once for the whole campaign:</p>
+          <ul>
+            <li>
+              <b>Each player chooses</b> where the campaign leaves it to them: one types their dice, another presses Roll, a third lets the server roll.
+            </li>
+            <li>
+              <b>Each kind of roll</b> can differ: players roll their own saves and initiative, say, while spell damage is rolled at once.
+            </li>
+            <li>
+              <b>You can switch for a scene:</b> the dice icon on the map's top bar can take players' rolls off (the server rolls everything) or take typed dice
+              away, for a big fight; turn it back for the next scene.
+            </li>
+            <li>
+              <b>The engine can go off and on again</b> for one moment (a collapsing bridge, a ruling of your own) and pick up from the map as it stands.
+            </li>
+          </ul>
+          <p>
+            Pathfinding off and free hand sit in between too: the engine keeps the rules but lets moves go in a straight line, or lets you put any token
+            anywhere. See{' '}
+            <See guide="gm" section="pathfinding">
+              Pathfinding off
+            </See>{' '}
+            and{' '}
+            <See guide="gm" section="free-hand">
+              Free hand
+            </See>
+            .
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'scale',
+      title: 'Bigger fights, bigger tables',
+      body: (
+        <>
+          <p>
+            By hand, the work of a fight grows with every creature in it, and most of that work lands on the GM. A round with five characters and fifteen
+            goblins is twenty turns of initiative to keep in order, twenty sets of hit points, and every effect that starts, ends or wants a save on someone's
+            turn. With the engine on, that housekeeping is Graywatch's:
+          </p>
+          <table className="help-table">
+            <thead>
+              <tr>
+                <th>By hand, the GM tracks…</th>
+                <th>With the engine on</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Initiative order, whose turn it is, who was surprised</td>
+                <td>Rolled, sorted and moved on; the bar at the top shows it</td>
+              </tr>
+              <tr>
+                <td>Every creature's hit points, temporary hit points, death saves</td>
+                <td>Applied as damage lands; the token's bar shows it</td>
+              </tr>
+              <tr>
+                <td>Conditions, concentration, spells that last a minute</td>
+                <td>Started, checked and ended on time; badges on the tokens</td>
+              </tr>
+              <tr>
+                <td>An area spell's saves for every creature in it</td>
+                <td>Rolled for each, damage halved or not, in one go</td>
+              </tr>
+              <tr>
+                <td>Movement, difficult ground, who provokes an opportunity attack</td>
+                <td>Paths priced as they are drawn; reactions offered when due</td>
+              </tr>
+              <tr>
+                <td>Spell slots and uses of features</td>
+                <td>Spent and restored with rests, shown as pips</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            What is left for the GM is the part only a person can do: what the monsters want, how the world answers, and the rulings that make a story. That is
+            what lets one GM run a fight with dozens of creatures, or a table of seven or eight players, at a pace where nobody waits long for their turn.
+          </p>
+          <h3>A rough guide</h3>
+          <table className="help-table">
+            <tbody>
+              <tr>
+                <th>A few players, small fights, story first</th>
+                <td>All by hand, or Your dice, typed in</td>
+              </tr>
+              <tr>
+                <th>A regular group, mixed play</th>
+                <td>Press to roll, with each player's own choice</td>
+              </tr>
+              <tr>
+                <th>Large battles, many players, one-shots</th>
+                <td>The server rolls, at least for the fight</td>
+              </tr>
+              <tr>
+                <th>Drop-in or play-by-post</th>
+                <td>The server rolls, so nobody holds the game up</td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      ),
+    },
+  ],
+};
+
+export const GUIDES: HelpGuide[] = [PLAY_STYLES, GM_GUIDE, HOUSE_RULES];
