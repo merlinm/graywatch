@@ -2125,7 +2125,7 @@ const RIGHT_FLICK_PX = 10;
  * Cursors for a right click with a token of the viewer's chosen: the arrow
  * (a left click picks), a slash, and what a right click does: footsteps
  * over open ground (move here), crossed blades over a foe (strike it),
- * struck through with no attack left.
+ * struck through with no attack left, or where it cannot get to.
  */
 const cursorOf = (w: number, svg: string, hot: [number, number], fallback: string) =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='28' viewBox='0 0 ${w} 28'>${svg}</svg>`)}") ${hot[0]} ${hot[1]}, ${fallback}`;
@@ -2142,7 +2142,8 @@ const RIGHT_CURSORS = {
   move: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>`, [2, 2], 'pointer'),
   strike: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG, [2, 2], 'pointer'),
   spent: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG + BLADES_NO, [2, 2], 'pointer'),
-  blocked: 'not-allowed',
+  /* Ground it cannot reach: the footsteps struck through, and a right click there does nothing. */
+  blocked: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>` + BLADES_NO, [2, 2], 'not-allowed'),
 } as const;
 
 type Gesture =
@@ -3359,6 +3360,8 @@ export function Board(props: BoardProps) {
         else if (t.kind === 'strike') sendStrike(rightMover!, t.foe, t.plan);
         return;
       }
+      /* Out of reach: the cursor says so, and nothing happens. */
+      if (t?.kind === 'blocked') return;
       props.onMenu(g.cell, g.id, g.at);
       return;
     }
