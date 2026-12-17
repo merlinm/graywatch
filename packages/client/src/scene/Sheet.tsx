@@ -31,6 +31,8 @@ import {
 } from '@graywatch/engine';
 import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
+import { PortraitFx } from '../character/PortraitFx';
+import { artUrl } from '../art';
 import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
@@ -338,70 +340,98 @@ export function Sheet({
 
   return (
     <div className="sheet">
-      <div className={`sheet-head${character ? ' pc' : ''}`}>
-        <h2>
-          {edit ? <Editable label="name" kind="text" value={c.name} onSave={(v) => edit('name', v)} /> : c.name}
-          {character && classLine && <small className="sheet-class">{classLine}</small>}
-          {/* Whose turn it is: a badge on the one taking it, nothing on the rest (a spent reaction shows under Reactions). */}
-          {inCombat && isTurn && <span className="turn-badge">{canAct ? 'Your turn' : 'Its turn'}</span>}
-        </h2>
-        {!character && <div className="muted">{subtitle}</div>}
+      <div className={character ? 'sheet-hero' : undefined}>
+        {/*
+         * A character's portrait, in its effect: the way to its whole sheet (a new tab), and the turn
+         * badge on it. Its name is on the tab above, so no head line; a monster keeps its name and kind.
+         */}
         {character && (
           <a
-            className="sheet-full"
+            className="sheet-portrait"
             href={`#/character/${character.id}/sheet`}
             target="_blank"
             rel="noreferrer"
-            title={canAct || gm ? 'The whole sheet, in a new tab' : 'The whole sheet, in a new tab (to read)'}
+            title={`${c.name}${classLine ? `, ${classLine}` : ''}: the whole sheet, in a new tab${canAct || gm ? '' : ' (to read)'}`}
           >
-            Sheet ↗
+            <PortraitFx fx={character.build.details.portraitFx}>
+              <span className="sheet-face">
+                {character.portrait ? (
+                  <img src={artUrl(character.portrait, null, character.id)} alt="" draggable={false} />
+                ) : (
+                  <b>
+                    {c.name
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0]!.toUpperCase())
+                      .join('')}
+                  </b>
+                )}
+              </span>
+            </PortraitFx>
+            {inCombat && isTurn && <span className="turn-badge">{canAct ? 'Your turn' : 'Its turn'}</span>}
           </a>
         )}
-      </div>
+        <div className="sheet-hero-main">
+          {!character && (
+            <div className="sheet-head">
+              <h2>
+                {edit ? <Editable label="name" kind="text" value={c.name} onSave={(v) => edit('name', v)} /> : c.name}
+                {/* Whose turn it is: a badge on the one taking it, nothing on the rest. */}
+                {inCombat && isTurn && <span className="turn-badge">{canAct ? 'Your turn' : 'Its turn'}</span>}
+              </h2>
+              <div className="muted">{subtitle}</div>
+            </div>
+          )}
 
-      <div className="vitals">
-        {onHp ? (
-          <button type="button" className="stat hp-stat" onClick={onHp} title="Take damage, heal, or change hit points">
-            <b>
-              {c.hp}/{c.maxHp}
-              {c.tempHp ? <small> +{c.tempHp}</small> : null}
-            </b>
-            <span>HP ✎</span>
-          </button>
-        ) : edit ? (
-          <div className="stat">
-            <b>
-              <Editable label="hit points" value={c.hp} onSave={(v) => edit('hp', v)} />/
-              <Editable label="max hit points" value={c.maxHp} onSave={(v) => edit('maxHp', v)} />
-              {c.tempHp ? <small> +{c.tempHp}</small> : null}
-            </b>
-            <span>HP</span>
-          </div>
-        ) : (
-          <div className="stat">
-            <b>
-              {c.hp}/{c.maxHp}
-              {c.tempHp ? <small> +{c.tempHp}</small> : null}
-            </b>
-            <span>HP</span>
-          </div>
-        )}
-        <div className="stat">
-          <b>{edit ? <Editable label="armor class" value={c.ac} onSave={(v) => edit('ac', v)} /> : c.ac}</b>
-          <span>AC</span>
-        </div>
-        <div className="stat">
-          <b>
-            {edit ? (
-              <Editable label="speed in feet" value={c.speedFt} shown={inCombat ? movementBudget(c) : c.speedFt} onSave={(v) => edit('speedFt', v)} />
-            ) : inCombat ? (
-              movementBudget(c)
+          <div className="vitals">
+            {onHp ? (
+              <button type="button" className="stat hp-stat" onClick={onHp} title="Take damage, heal, or change hit points">
+                <b>
+                  {c.hp}/{c.maxHp}
+                  {c.tempHp ? <small> +{c.tempHp}</small> : null}
+                </b>
+                <span>HP ✎</span>
+              </button>
+            ) : edit ? (
+              <div className="stat">
+                <b>
+                  <Editable label="hit points" value={c.hp} onSave={(v) => edit('hp', v)} />/
+                  <Editable label="max hit points" value={c.maxHp} onSave={(v) => edit('maxHp', v)} />
+                  {c.tempHp ? <small> +{c.tempHp}</small> : null}
+                </b>
+                <span>HP</span>
+              </div>
             ) : (
-              c.speedFt
-            )}{' '}
-            ft
-          </b>
-          <span>{inCombat ? 'move left' : 'speed'}</span>
+              <div className="stat">
+                <b>
+                  {c.hp}/{c.maxHp}
+                  {c.tempHp ? <small> +{c.tempHp}</small> : null}
+                </b>
+                <span>HP</span>
+              </div>
+            )}
+            <div className="stat">
+              <b>{edit ? <Editable label="armor class" value={c.ac} onSave={(v) => edit('ac', v)} /> : c.ac}</b>
+              <span>AC</span>
+            </div>
+            {/* A character's movement left is on the map's bar; a monster's speed stays (the GM edits it here). */}
+            {!character && (
+              <div className="stat">
+                <b>
+                  {edit ? (
+                    <Editable label="speed in feet" value={c.speedFt} shown={inCombat ? movementBudget(c) : c.speedFt} onSave={(v) => edit('speedFt', v)} />
+                  ) : inCombat ? (
+                    movementBudget(c)
+                  ) : (
+                    c.speedFt
+                  )}{' '}
+                  ft
+                </b>
+                <span>{inCombat ? 'move left' : 'speed'}</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

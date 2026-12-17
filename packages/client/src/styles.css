@@ -5098,33 +5098,6 @@ button.token-row .row-sub {
   pointer-events: none;
 }
 /* The character sheet page: parchment panels on a leather ground. */
-.sheet-full {
-  font-size: 12px;
-}
-/* A character's name and the link to its sheet share one line. */
-.sheet-head.pc {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.sheet-head.pc h2 {
-  margin-bottom: 0;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The class and level, small beside the name, on the same line. */
-.sheet-class {
-  margin-left: 8px;
-  font-size: 12px;
-  font-weight: normal;
-  opacity: 0.75;
-}
-.sheet-head.pc .sheet-full {
-  flex: none;
-}
 .cs-page {
   height: 100%;
   display: flex;
@@ -14747,4 +14720,58 @@ a.hm-name:hover {
   .turn-badge {
     animation: none;
   }
+}
+
+/* The side sheet's head for a character: its portrait, in its effect, beside the name and the HP and AC. */
+.sheet-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.sheet-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #7d7a75;
+  background: radial-gradient(circle at 40% 35%, #6d6a66, #45423f);
+  color: #e8e2d6;
+  font-size: 24px;
+}
+.sheet-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sheet-hero-main {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-hero .vitals {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 220px;
+}
+/* The portrait as the way to the whole sheet, the turn badge across its foot. */
+.sheet-portrait {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  flex: none;
+  margin: 10px 4px 6px 10px;
+  border-radius: 50%;
+  text-decoration: none;
+}
+.sheet-portrait:hover .sheet-face,
+.sheet-portrait:focus-visible .sheet-face {
+  border-color: var(--gilt-dark);
+}
+.sheet-portrait .turn-badge {
+  position: absolute;
+  bottom: -6px;
+  z-index: 3;
+  margin: 0;
+  white-space: nowrap;
 }
