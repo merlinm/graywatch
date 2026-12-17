@@ -1313,6 +1313,18 @@ describe('free feats', () => {
     expect(flagged).toEqual(['srd51:weapon:light-crossbow']);
   });
 
+  it("critical ranges that widen stack: Improved Critical and Hawk's Eye make 18-20 with a crossbow", () => {
+    const c = joined([1]);
+    c.do({ type: 'character.rechoose', path: 'free@1/feat', choices: { 'free@1/feat': ['graywatch:feat:hawks-eye'] } });
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:light-crossbow' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:light-crossbow', on: true });
+    const crit = () => c.s.sheet!.attacks.find((a) => a.source === 'srd51:weapon:light-crossbow')!.critOn;
+    expect(crit()).toBe(19);
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    c.do({ type: 'character.levelUp', choices: { 'class@3/archetype': ['champion'] }, hp: 'average' });
+    expect(crit()).toBe(18);
+  });
+
   it('follows the campaign: changed by the GM, gone on leaving, the picks kept for coming back', () => {
     const c = joined([]);
     expect(c.s.build.freeFeats).toBeUndefined();

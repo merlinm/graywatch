@@ -1916,7 +1916,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     else if (r.extra) a.damage = [...a.damage, { dice: r.extra.dice, bonus: 0, type: r.extra.type ?? a.damage[0]?.type ?? 'bludgeoning' }];
     if (r.critDice) a.critExtraDice = (a.critExtraDice ?? 0) + r.critDice;
     if (r.reroll) a.rerollBelow = Math.max(a.rerollBelow ?? 0, r.reroll);
-    if (r.critOn) a.critOn = Math.min(a.critOn ?? 20, r.critOn);
+    /* Each feature that widens the critical range takes its own amount off: they stack (19 and 19 make 18). */
+    if (r.critOn) a.critOn = (a.critOn ?? 20) - (20 - r.critOn);
     if (r.reachFt && a.kind === 'melee') a.reachFt = (a.reachFt ?? 5) + r.reachFt;
   };
   /* A natural weapon's own rider first: another ability goes before the riders every attack shares. */
