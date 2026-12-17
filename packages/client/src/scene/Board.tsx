@@ -2122,9 +2122,9 @@ const RIGHT_CLICK_MS = 200;
 const RIGHT_FLICK_PX = 10;
 
 /*
- * Cursors for a right click with a token of the viewer's chosen: footsteps
- * over open ground (move here); over a foe the arrow, a slash and crossed
- * blades (a left click picks it, a right click strikes it), the blades
+ * Cursors for a right click with a token of the viewer's chosen: the arrow
+ * (a left click picks), a slash, and what a right click does: footsteps
+ * over open ground (move here), crossed blades over a foe (strike it),
  * struck through with no attack left.
  */
 const cursorOf = (w: number, svg: string, hot: [number, number], fallback: string) =>
@@ -2139,7 +2139,7 @@ const BLADES_SVG =
 const BLADES_NO =
   "<line x1='29' y1='25' x2='51' y2='3' stroke='#111' stroke-width='5'/><line x1='29' y1='25' x2='51' y2='3' stroke='#e03131' stroke-width='2.6'/>";
 const RIGHT_CURSORS = {
-  move: cursorOf(28, FEET_SVG, [14, 14], 'pointer'),
+  move: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>`, [2, 2], 'pointer'),
   strike: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG, [2, 2], 'pointer'),
   spent: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG + BLADES_NO, [2, 2], 'pointer'),
   blocked: 'not-allowed',
