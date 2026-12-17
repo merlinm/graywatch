@@ -49,7 +49,7 @@ const SAY: Record<CampaignRoll, [string, string]> = {
   choice: ['Player choice', 'Each player chooses, on their account page'],
 };
 
-function Seg<T extends string>({
+export function Seg<T extends string>({
   value,
   options,
   names,

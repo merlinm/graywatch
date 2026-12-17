@@ -374,6 +374,18 @@ describe('gateway', () => {
     a.ws.close();
     await gm.call('POST', '/api/campaigns/1/current', { sceneId: 1 });
   });
+  it('lets the GM choose how moves show, in an encounter and out of one', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const motion = { combat: { walk: true, speed: 'fast' }, explore: { walk: false, speed: 'slow' } };
+    expect((await alice.call('POST', '/api/campaigns/1/motion', motion)).status).toBe(403);
+    expect((await gm.call('POST', '/api/campaigns/1/motion', { ...motion, explore: { walk: true, speed: 'warp' } })).status).toBe(400);
+    expect((await gm.call('POST', '/api/campaigns/1/motion', motion)).body).toEqual(motion);
+    expect((await alice.call('GET', '/api/campaigns/1')).body.settings.motion).toEqual(motion);
+  });
+
   it('closes the campaign to players, and opens it again on the map the GM is on', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

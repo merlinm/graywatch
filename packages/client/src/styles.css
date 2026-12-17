@@ -14250,6 +14250,19 @@ a.hm-name:hover {
 .camp-rolls .roll-table {
   max-width: 460px;
 }
+/* Movement: walk or instant, and the pace, in an encounter and out of one (CampaignPage). */
+.camp-motion .roll-table {
+  max-width: 520px;
+}
+.camp-motion .roll-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.motion-segs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
 /* Free feats: a toggle for each character level (CampaignPage). */
 .camp-free-feats {
   margin-top: 14px;

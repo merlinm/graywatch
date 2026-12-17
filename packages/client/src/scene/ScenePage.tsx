@@ -80,6 +80,7 @@ import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkAt, walkEnd
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
+import { DEFAULT_MOTION, PACE, motionOf, type Motion } from '../motion';
 import { LINGER_MS, ROLL_MS, placeThrows, seatsFor, type Seat, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
@@ -280,6 +281,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         setMonsterArt(c.monsterArt ?? {});
         setPlayersAt(c.currentSceneId);
         setCampaignOpen(c.open);
+        motion.current = motionOf(c.settings);
       },
       () => undefined,
     );
@@ -368,19 +370,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     for (const w of done) if (creatures[w.creatureId]) creatures[w.creatureId] = { ...creatures[w.creatureId]!, pos: walkEnd(w) };
     return { ...b, creatures };
   };
-  /* Whether a creature's moves play as walks now: in an encounter, along a path (pathfinding and the rules engine on). */
+  /* How the GM has moves show, in an encounter and out of one (from the campaign's settings). */
+  const motion = useRef<Motion>(DEFAULT_MOTION);
+  /* How a creature's moves show now: by whether it is in the fight. */
+  const motionFor = (cr: Creature) => (cr.inCombat ? motion.current.combat : motion.current.explore);
+  /* Whether a creature's moves play as walks now: the GM's choice for in or out of an encounter, along a path (pathfinding and the rules engine on). */
   const walks_ = (id: string) => {
     if (!walking.current.pathfinding || engineOffRef.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const cr = staged()?.creatures[id];
-    return !!cr && cr.inCombat && !cr.ethereal;
+    return !!cr && motionFor(cr).walk && !cr.ethereal;
   };
-  /* A move the table watches: in an encounter, along its path. */
+  /* A move the table watches: along its path, at the GM's pace. */
   const walkOf = (e: StoredEvent): Walk | null => {
     if (e.type !== 'moved' || !walks_(e.payload.creatureId) || !e.payload.path?.length) return null;
     const cr = staged()!.creatures[e.payload.creatureId]!;
     const cells = [e.payload.from, ...e.payload.path];
     const ft = Math.max(1, Number(e.payload.costFt) || 0);
-    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: Math.min(2500, Math.max(400, ft * WALK_MS_PER_FT)) };
+    const k = PACE[motionFor(cr).speed];
+    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: k * Math.min(2500, Math.max(400, ft * WALK_MS_PER_FT)) };
   };
   const show = useCallback(
     (events: StoredEvent[]) => {

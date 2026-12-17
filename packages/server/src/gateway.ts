@@ -1131,6 +1131,22 @@ export function createGateway(opts: GatewayOptions): Gateway {
         await setCampaignRolls(pool, accountId, campaignId, rolls, body.manual);
         return send(res, 200, { rolls, manual: body.manual });
       }
+      /* The GM's say on how moves show: walked or at once, and the pace, in an encounter and out of one. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'motion') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM changes how moves show');
+        const body = await readJson(req);
+        const one = (m: unknown) => {
+          const o = m as { walk?: unknown; speed?: unknown } | null;
+          return o && typeof o.walk === 'boolean' && (o.speed === 'slow' || o.speed === 'medium' || o.speed === 'fast')
+            ? { walk: o.walk, speed: o.speed }
+            : null;
+        };
+        const motion = { combat: one(body.combat), explore: one(body.explore) };
+        if (!motion.combat || !motion.explore)
+          throw new HttpError(400, 'invalid', 'combat and explore each give walk (true or false) and speed (slow, medium or fast)');
+        await pool.query('SELECT gw.campaign_motion_set($1, $2)', [campaignId, JSON.stringify(motion)]);
+        return send(res, 200, motion);
+      }
       /* The GM's free feats: the character levels at which every character in the campaign picks a feat. */
       if (method === 'POST' && path.length === 3 && path[2] === 'free-feats') {
         if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM gives free feats');
