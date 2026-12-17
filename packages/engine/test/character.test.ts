@@ -1302,6 +1302,17 @@ describe('free feats', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('Crossbow Mechanic (taken as one): two bolts in each crossbow and +1 Dexterity, other weapons as they were', () => {
+    const c = joined([1]);
+    const dex = c.s.sheet!.abilities.dex;
+    c.do({ type: 'character.rechoose', path: 'free@1/feat', choices: { 'free@1/feat': ['graywatch:feat:crossbow-mechanic'] } });
+    expect(c.s.sheet!.abilities.dex).toBe(dex + 1);
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:light-crossbow' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:light-crossbow', on: true });
+    const flagged = c.s.sheet!.attacks.filter((a) => a.doubleLoad).map((a) => a.source);
+    expect(flagged).toEqual(['srd51:weapon:light-crossbow']);
+  });
+
   it('follows the campaign: changed by the GM, gone on leaving, the picks kept for coming back', () => {
     const c = joined([]);
     expect(c.s.build.freeFeats).toBeUndefined();

@@ -1505,6 +1505,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       character={view.characters[actor.id] ?? null}
       canAct={mineC(actor)}
       inCombat={!!combat && actor.inCombat}
+      spentLoads={combat?.singleLoaded?.[actor.id] ?? []}
       isTurn={activeId === actor.id}
       engineOff={engineOff}
       typed={(kind) => !gm && !engineOff && rollBy(scene.settings, actor.controller, kind) === 'manual'}
@@ -2204,6 +2205,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <div className="map-endturn">
               <TurnPips
                 c={board.creatures[activeId]!}
+                spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
               />
               <button
@@ -2414,6 +2416,13 @@ const TURN_ACTS = [
   },
 ] as const;
 
+const RELOAD = {
+  id: 'reload' as const,
+  name: 'Reload',
+  title: 'Reload: two bolts into each crossbow again (Crossbow Mechanic)',
+  path: 'M4 12h12M4 8h9M4 16h9M15 5l5 7-5 7',
+};
+
 /* What the creature whose turn it is has left: gems that dim and tick off as the action, bonus action and reaction are spent. */
 /**
  * Damage and healing numbers under the turn order's tiles: each drops out
@@ -2445,15 +2454,33 @@ function StripFloats({ fx, strip, box }: { fx: Fx[]; strip: RefObject<HTMLDivEle
   );
 }
 
-function TurnPips({ c, onAct }: { c: Creature; onAct?(action: 'dash' | 'dodge' | 'disengage', bonus?: boolean): void }) {
+function TurnPips({
+  c,
+  spentLoads = [],
+  onAct,
+}: {
+  c: Creature;
+  /** Crossbow Mechanic: the crossbows that have fired their two bolts this fight. */
+  spentLoads?: string[];
+  onAct?(action: 'dash' | 'dodge' | 'disengage' | 'reload', bonus?: boolean): void;
+}) {
   /* Each action, then its bonus-action twin where a feature allows one (Cunning Action, Control Time). */
-  const acts = TURN_ACTS.flatMap((a) => {
-    const twin = a.id === 'dash' ? c.traits?.bonusDash : a.id === 'disengage' ? c.traits?.bonusDisengage : false;
-    return [
-      { ...a, bonus: false, spent: c.turn.actionUsed },
-      ...(twin ? [{ ...a, bonus: true, title: `${a.name} as a bonus action: ${a.title.split(': ')[1]}`, spent: c.turn.bonusUsed }] : []),
-    ];
-  });
+  const acts: { id: 'dash' | 'dodge' | 'disengage' | 'reload'; name: string; title: string; path: string; bonus: boolean; spent: boolean }[] =
+    TURN_ACTS.flatMap((a) => {
+      const twin = a.id === 'dash' ? c.traits?.bonusDash : a.id === 'disengage' ? c.traits?.bonusDisengage : false;
+      return [
+        { ...a, bonus: false, spent: c.turn.actionUsed },
+        ...(twin ? [{ ...a, bonus: true, title: `${a.name} as a bonus action: ${a.title.split(': ')[1]}`, spent: c.turn.bonusUsed }] : []),
+      ];
+    });
+  /* Crossbow Mechanic: two bolts into each crossbow again, for the action. */
+  if (c.attacks.some((a) => a.doubleLoad))
+    acts.push({
+      ...RELOAD,
+      bonus: false,
+      title: spentLoads.length ? RELOAD.title : 'Your crossbows hold two bolts each',
+      spent: c.turn.actionUsed || !spentLoads.length,
+    });
   const pips: { key: string; glyph: string; label: string; spent: boolean }[] = [
     { key: 'action', glyph: '⚔', label: 'Action', spent: c.turn.actionUsed },
     { key: 'bonus', glyph: '✦', label: 'Bonus action', spent: c.turn.bonusUsed },

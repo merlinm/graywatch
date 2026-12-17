@@ -157,5 +157,22 @@
       ]
     },
     "choices": [{ "id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["con", "cha"] }]
+  },
+  {
+    "id": "graywatch:feat:crossbow-mechanic",
+    "name": "Crossbow Mechanic",
+    "summary": "You have rigged your crossbows to take two bolts: each starts a fight loaded with both, and fired so it is -2 to hit and deals its damage dice once more on a hit. Loading both again takes your action. +1 Dexterity.",
+    "grants": {
+      "features": [
+        {
+          "id": "crossbow-mechanic",
+          "name": "Crossbow Mechanic",
+          "summary": "Each crossbow starts a fight with two bolts: fired so, -2 to hit and its damage dice once more on a hit. Reloading both bolts takes an action.",
+          "automated": true,
+          "data": {}
+        }
+      ],
+      "abilityBonus": { "dex": 1 }
+    }
   }
 ]

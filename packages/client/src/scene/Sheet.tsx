@@ -48,6 +48,8 @@ export interface SheetProps {
   character: CharacterState | null;
   canAct: boolean;
   inCombat: boolean;
+  /** Crossbow Mechanic: the crossbows that have fired their two bolts this fight. */
+  spentLoads?: string[];
   isTurn: boolean;
   action: Action | null;
   gm: boolean;
@@ -152,6 +154,7 @@ export function Sheet({
   character,
   canAct,
   inCombat,
+  spentLoads = [],
   isTurn,
   action,
   gm,
@@ -725,6 +728,9 @@ export function Sheet({
                   <span className="row-num">{fmt(a.toHit)}</span>
                   <span className="row-sub">
                     {damage(a)} · {reach(a)}
+                    {inCombat && a.doubleLoad && !spentLoads.includes(a.id) && (
+                      <span title="Crossbow Mechanic: this shot fires both bolts, -2 to hit and the damage dice once more on a hit"> · two bolts, −2</span>
+                    )}
                   </span>
                 </button>
               </li>

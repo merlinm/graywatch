@@ -882,6 +882,17 @@ function attackToHit(
   natural?: number[],
 ): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
   const { ctx, t, attacker, braced, guard } = prepareAttack(c, attackerId, targetId, attackId, reaction, spellId, ruled);
+  /* Crossbow Mechanic: a crossbow still holding its two bolts fires both. */
+  const load = ctx.attack.doubleLoad && !spellId && c.w.scene.combat ? `${ctx.attack.id}${how === 'offHand' ? ':off' : ''}` : null;
+  const doubled = !!load && !(c.w.scene.combat!.singleLoaded?.[attackerId] ?? []).includes(load);
+  if (doubled) {
+    const own = ctx.attack.damage[0];
+    ctx.attack = {
+      ...ctx.attack,
+      toHit: ctx.attack.toHit - 2,
+      damage: own ? [...ctx.attack.damage, { dice: own.dice, bonus: 0, type: own.type }] : ctx.attack.damage,
+    };
+  }
   if (guard) scene(c, { type: 'reaction.used', creatureId: guard.id, name: guard.traits!.guard!.name, forId: t.id });
   /* Mirror Image: first a d20 for whether the attack goes to a duplicate, by how many are left. An attacker that can't see is not fooled. */
   const mirrorFx = t.effects.find((fx) => (fx.mods.images ?? 0) > 0 && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
@@ -925,6 +936,7 @@ function attackToHit(
     ...(mirror ? { mirror } : {}),
     ...(ctx.song ? { song: ctx.song } : {}),
     ...(natural !== undefined ? { entered: true } : {}),
+    ...(doubled ? { doubleLoaded: load! } : {}),
   });
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
@@ -3562,7 +3574,13 @@ const HANDLERS: Handlers = {
   },
 
   action(c, i) {
-    if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
+    if (!['dash', 'dodge', 'disengage', 'reload'].includes(i.action)) fail('invalid', 'unknown action');
+    if (i.action === 'reload') {
+      const who = view(c, i.creatureId);
+      if (!who.attacks.some((x) => x.doubleLoad)) fail('invalid', `${who.name} has no crossbow to load with two bolts`);
+      if (!c.w.scene.combat?.singleLoaded?.[who.id]?.length) fail('invalid', `${who.name}'s crossbows already hold two bolts`);
+      if (i.bonus) fail('invalid', 'reloading takes the action');
+    }
     if (!engineOn(c)) {
       /* Advice only: it marks the action spent, whoever's turn it is. */
       inMode(c, 'combat');
@@ -3574,7 +3592,6 @@ const HANDLERS: Handlers = {
     }
     const who = acting(c, i.creatureId);
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
-    if (!['dash', 'dodge', 'disengage'].includes(i.action)) fail('invalid', 'unknown action');
     if (i.bonus) {
       const may = i.action === 'dash' ? who.traits?.bonusDash : i.action === 'disengage' ? who.traits?.bonusDisengage : false;
       if (!may) fail('invalid', `${who.name} cannot ${i.action} as a bonus action`);
@@ -3585,7 +3602,7 @@ const HANDLERS: Handlers = {
     if (who.turn.actionUsed) {
       /* Haste's extra action: Dash or Disengage (Dodge is not one it allows). */
       if (!who.hasted || who.turn.hasteUsed) fail('no_action', `${who.name} has already used their action`);
-      if (i.action === 'dodge') fail('no_action', `${who.name}'s hasted action cannot Dodge`);
+      if (i.action === 'dodge' || i.action === 'reload') fail('no_action', `${who.name}'s hasted action cannot ${i.action === 'dodge' ? 'Dodge' : 'reload'}`);
       scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, hasted: true });
       return;
     }

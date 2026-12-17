@@ -348,6 +348,41 @@ describe('two-weapon fighting', () => {
   });
 });
 
+describe('Crossbow Mechanic', () => {
+  const xbow = weaponAttack(weapon('hand-crossbow')!, { abilities, profBonus: 2, proficient: true });
+  const pair = { attacks: [{ ...xbow, doubleLoad: true }], sheet: { traits: { offHand: { attackId: xbow.id } } } };
+
+  it('each crossbow fires two bolts once a fight (-2 to hit, its dice again), then one until an action reloads them', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, pair);
+    t.monster(mob('goblin', 'g', 60), 6, 1);
+    t.start([15, 10]);
+    expect(t.refuse({ type: 'action', creatureId: 'ana', action: 'reload' }, ana)).toBe('invalid');
+    /* Both bolts: d20 15, damage 1d6 4 + 1d6 3 (+1 Dex). */
+    let r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: xbow.id }, [15, 4, 3], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ toHit: xbow.toHit - 2, doubleLoaded: xbow.id });
+    expect(ev(r, 'damage.dealt').total).toBe(4 + 3 + 1);
+    /* The off hand's crossbow holds its own two. */
+    r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: xbow.id, offHand: true }, [15, 2, 5], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ offHand: true, doubleLoaded: `${xbow.id}:off` });
+    expect(ev(r, 'damage.dealt').total).toBe(2 + 5);
+    expect(t.w.scene.combat!.singleLoaded).toEqual({ ana: [xbow.id, `${xbow.id}:off`] });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* One bolt now. */
+    r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: xbow.id }, [15, 4], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ toHit: xbow.toHit });
+    expect(ev(r, 'attack.rolled').doubleLoaded).toBeUndefined();
+    expect(t.refuse({ type: 'action', creatureId: 'ana', action: 'reload' }, ana)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'action', creatureId: 'ana', action: 'reload' }, [], ana);
+    expect(t.w.scene.combat!.singleLoaded?.ana).toBeUndefined();
+    expect(t.c('ana').turn.actionUsed).toBe(true);
+    replays(t);
+  });
+});
+
 describe('Fate Domain', () => {
   const fate = player('fate');
   const HALL = ['#########################', '#.......................#', '#.......................#', '#########################'];

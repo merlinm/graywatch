@@ -129,6 +129,12 @@ export interface Attack {
   rerollBelow?: number;
   /** Extra damage on a hit only sometimes: once a turn, with advantage or an ally at hand, or on a wounded foe. */
   conditional?: ConditionalDamage[];
+  /**
+   * Crossbow Mechanic (a feat): the crossbow holds two bolts at the start of
+   * each fight. Fired so, -2 to hit, and its damage dice once more on a hit;
+   * then one bolt at a time until an action is spent reloading.
+   */
+  doubleLoad?: boolean;
 }
 
 /** Extra damage an attack deals only when its condition holds (Sneak Attack, Colossus Slayer, Divine Strike). */
@@ -572,6 +578,8 @@ export interface CombatState {
   turns: Record<string, TurnBudget>;
   /** Surprised creatures lose their first turn and cannot react until it has passed. */
   surprised: string[];
+  /** By creature: the crossbows that fired their two bolts this fight ("<attack id>", "<attack id>:off" for the off hand's), until reloaded. */
+  singleLoaded?: Record<string, string[]>;
 }
 
 /**
@@ -1327,7 +1335,7 @@ export type SceneIntent =
   | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
   | { type: 'stand'; creatureId: string }
   /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash). */
-  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; bonus?: boolean }
+  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; bonus?: boolean }
   /** The Help action: an enemy within 5 ft (help the next attack on it) or an ally (help its next check). */
   | { type: 'help'; creatureId: string; targetId: string }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
@@ -1607,7 +1615,7 @@ export type SceneEvent =
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */
-  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage'; hasted?: boolean; bonus?: boolean }
+  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; hasted?: boolean; bonus?: boolean }
   /** `action`: it spent the helper's action (in combat). */
   | { type: 'help.given'; help: Help; action: boolean }
   | { type: 'help.ended'; helpId: string; reason: 'used' | 'lapsed' | 'replaced' }
@@ -1659,6 +1667,8 @@ export type SceneEvent =
       song?: number;
       /** The player's own d20s, typed in. */
       entered?: boolean;
+      /** Crossbow Mechanic: the two bolts it held, fired (-2 in toHit, its dice once more on a hit), by its load ("<attack id>" or "<attack id>:off"). */
+      doubleLoaded?: string;
     }
   | {
       type: 'save.rolled';

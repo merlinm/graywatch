@@ -498,6 +498,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
         break;
       }
       turn.actionUsed = true;
+      if (e.action === 'reload' && combat().singleLoaded) delete combat().singleLoaded![e.creatureId];
       if (e.action === 'dash') turn.dashed = true;
       if (e.action === 'dodge') turn.dodging = true;
       if (e.action === 'disengage') turn.disengaged = true;
@@ -505,6 +506,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'attack.rolled': {
       if (e.spellId) break;
+      if (e.doubleLoaded) {
+        const loads = (combat().singleLoaded ??= {});
+        loads[e.attackerId] = [...(loads[e.attackerId] ?? []), e.doubleLoaded];
+      }
       const turn = combat().turns[e.attackerId]!;
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (!e.reaction && !(turn.targets ?? []).includes(e.targetId)) turn.targets = [...(turn.targets ?? []), e.targetId];

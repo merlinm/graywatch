@@ -122,7 +122,9 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'stood':
       return `${name(p.creatureId)} stands up`;
     case 'action.taken':
-      return `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
+      return p.action === 'reload'
+        ? `${name(p.creatureId)} loads two bolts into each crossbow again`
+        : `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
     case 'help.given':
       return p.help.kind === 'attack'
         ? `${name(p.help.helperId)} helps against ${name(p.help.targetId)}: the next ally to attack it has advantage`
@@ -171,7 +173,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
       const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
       const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;

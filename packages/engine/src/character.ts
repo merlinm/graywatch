@@ -1952,6 +1952,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       if (readied.some((w) => w.id === a.source) && !a.id.endsWith('-thrown') && !a.id.endsWith('-2h'))
         ride({ toHit: 1, damage: 1 }, a, { id: 'ambidextrous', name: 'Ambidextrous' });
 
+  /* Crossbow Mechanic (a feat): every crossbow may hold two bolts (Attack.doubleLoad). */
+  if (has('crossbow-mechanic'))
+    for (const a of attacks)
+      if (/crossbow/.test(a.source) && content.weapons.some((w) => w.id === a.source && w.properties.includes('loading'))) a.doubleLoad = true;
+
   /* A feature that grows with its class counts that class's levels, not the character's (Dark One's Blessing, Lay on Hands). */
   const levelFor = (featureId: string) => classLevels.get(featureClass.get(featureId) ?? '') ?? level;
 
