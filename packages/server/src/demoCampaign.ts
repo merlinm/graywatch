@@ -1,0 +1,137 @@
+/*
+ * Each account's own demo battle (content in demo.ts): a private campaign on
+ * the broken lookout, the fight already rolled for initiative. The account
+ * plays one side; the bot account the other: as the GM, the bot plays the
+ * party; as a player, the account plays the character it picked, the bot
+ * the rest and the raiders. Starting again throws the old one away.
+ */
+
+import { monster, MONSTER_ART, monsterInit, ROLL_KINDS, type CampaignRolls, type CharacterIntent, type SceneIntent } from '@graywatch/engine';
+import type pg from 'pg';
+import { DEMO_ENCOUNTER, DEMO_MAP, DEMO_MONSTERS, DEMO_PARTY, DEMO_SCENE, DEMO_TITLE } from './demo';
+import { libraryMap } from './mapLibrary';
+import {
+  createCampaign,
+  createCharacter,
+  createScene,
+  deleteCampaign,
+  joinCampaign,
+  loadScene,
+  openSession,
+  setCampaignRolls,
+  submitCharacterIntent,
+  submitSceneIntent,
+  type Actor,
+} from './store';
+
+export type DemoSide = 'player' | 'gm';
+
+export interface DemoStatus {
+  campaignId: number;
+  sceneId: number;
+  side: DemoSide;
+}
+
+/** The account's demo, if it has one. */
+export async function demoOf(db: pg.Pool | pg.PoolClient, accountId: number): Promise<DemoStatus | null> {
+  const r = (
+    await db.query<{ campaign_id: number; scene_id: number; side: DemoSide }>('SELECT campaign_id, scene_id, side FROM gw.demo WHERE account_id = $1', [
+      accountId,
+    ])
+  ).rows[0];
+  return r ? { campaignId: Number(r.campaign_id), sceneId: r.scene_id, side: r.side } : null;
+}
+
+/** The ready-made characters, for picking one to play. */
+export const demoParty = () => DEMO_PARTY.map((c, i) => ({ pick: i, name: c.build.details.name ?? '', role: c.role }));
+
+const sq = ([x, y]: [number, number]) => ({ x: 5 * x + 2, y: 5 * y + 2 });
+
+async function actorFor(pool: pg.Pool, accountId: number): Promise<() => Actor> {
+  const sessionId = await openSession(pool, accountId);
+  let n = 0;
+  return () => ({ accountId, sessionId, intentNo: ++n });
+}
+
+const ok = (r: { ok: boolean; code?: string; message?: string }, what: string) => {
+  if (!r.ok) throw new Error(`demo: ${what}: ${r.code}: ${r.message}`);
+  return r;
+};
+
+/**
+ * A new demo for the account, in place of any old one: the campaign, the
+ * map, the party and the raiders, the fight begun. `pick`: as a player,
+ * which of the party the account plays.
+ */
+export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide, pick = 0): Promise<DemoStatus> {
+  if (side === 'player' && !(Number.isInteger(pick) && pick >= 0 && pick < DEMO_PARTY.length)) throw new Error('demo: no such character to play');
+  const botId = Number((await pool.query<{ id: number }>('SELECT gw.demo_bot() AS id')).rows[0]!.id);
+  const me = await actorFor(pool, accountId);
+  const bot = await actorFor(pool, botId);
+
+  /* The old demo goes: its campaign (by whoever made it), then its characters. */
+  const old = (
+    await pool.query<{ campaign_id: number; maker: number | null; character_ids: number[] }>(
+      `SELECT d.campaign_id, c.account_id AS maker, d.character_ids
+       FROM gw.demo d
+       LEFT JOIN gw.campaign c ON c.campaign_id = d.campaign_id
+       WHERE d.account_id = $1`,
+      [accountId],
+    )
+  ).rows[0];
+  if (old) {
+    if (old.maker) await deleteCampaign(pool, Number(old.maker) === accountId ? me() : bot(), Number(old.campaign_id));
+    await pool.query('SELECT gw.demo_forget($1)', [old.character_ids]);
+  }
+
+  const gm = side === 'gm' ? me : bot;
+  const campaignId = await createCampaign(pool, gm().accountId, DEMO_TITLE);
+  await pool.query('SELECT gw.campaign_open_set($1, true, NULL)', [campaignId]);
+  await joinCampaign(pool, campaignId, side === 'gm' ? botId : accountId, 'player');
+  /* The server rolls everything: nobody waits on a roll the bot would never press. */
+  const engine = Object.fromEntries(ROLL_KINDS.map((k) => [k, 'engine'])) as CampaignRolls;
+  await setCampaignRolls(pool, gm().accountId, campaignId, engine, false);
+
+  const lib = libraryMap(DEMO_MAP)!;
+  const { sceneId } = await createScene(pool, { ...gm(), campaignId, name: DEMO_SCENE, map: lib.map, background: lib.background, steps: lib.steps });
+  const scene = async (by: () => Actor, intent: SceneIntent) =>
+    ok(await submitSceneIntent(pool, { ...by(), campaignId, sceneId, intent }), intent.type + ' ' + JSON.stringify((intent as { pos?: unknown }).pos ?? ''));
+
+  /* The party: made, taken to 3rd level, joined to the campaign and stood at the foot of the track. */
+  const characterIds: number[] = [];
+  for (const [i, c] of DEMO_PARTY.entries()) {
+    const owner = side === 'player' && i === pick ? me : bot;
+    const { characterId } = await createCharacter(pool, { ...owner(), name: c.build.details.name ?? '' });
+    characterIds.push(characterId);
+    const act = async (by: () => Actor, intent: CharacterIntent) => ok(await submitCharacterIntent(pool, { ...by(), characterId, intent }), intent.type);
+    await act(owner, { type: 'character.saveDraft', build: c.build });
+    await act(owner, { type: 'character.finalize' });
+    for (const l of c.levels) await act(owner, { type: 'character.levelUp', choices: l.choices, hp: l.hp });
+    await act(owner, { type: 'character.attach', campaignId: String(campaignId) });
+    /* The GM's own character joins approved. */
+    if (owner !== gm) await act(gm, { type: 'character.approve' });
+    await scene(gm, { type: 'token.place', characterId: String(characterId), pos: sq(c.at) });
+  }
+
+  /* The raiders in the ruin, and the fight: everyone in it, initiative rolled. */
+  const monsters: string[] = [];
+  for (const [i, m] of DEMO_MONSTERS.entries()) {
+    const def = monster(m.monster)!;
+    const id = `raider${i + 1}`;
+    monsters.push(id);
+    await scene(gm, {
+      type: 'token.place',
+      art: MONSTER_ART[def.id] ?? null,
+      monster: monsterInit(def, { id, ...(m.name ? { name: m.name } : {}) }),
+      pos: sq(m.at),
+    });
+  }
+  await scene(gm, { type: 'encounter.create', name: DEMO_ENCOUNTER, monsters });
+  const encounterId = (await loadScene(pool, campaignId, sceneId))!.encounters?.[0]?.id;
+  await scene(gm, { type: 'combat.start', ...(encounterId ? { encounterId } : {}) });
+  const s = (await loadScene(pool, campaignId, sceneId))!;
+  if (s.initiative) await scene(gm, { type: 'initiative.expire' });
+
+  await pool.query('SELECT gw.demo_set($1, $2, $3, $4, $5)', [accountId, campaignId, sceneId, side, characterIds]);
+  return { campaignId, sceneId, side };
+}

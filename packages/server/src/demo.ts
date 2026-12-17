@@ -152,10 +152,10 @@ export interface DemoMonster {
 
 /** The raiders: a howler leading young lupren and a raider, with a pardin scout. */
 export const DEMO_MONSTERS: DemoMonster[] = [
-  { monster: 'original:monster:lupren-howler', name: 'Grask the Howler', at: [10, 7] },
-  { monster: 'original:monster:lupren-raider', at: [9, 9] },
-  { monster: 'original:monster:lupren-whelp', at: [8, 6] },
+  { monster: 'original:monster:lupren-howler', name: 'Grask the Howler', at: [9, 7] },
+  { monster: 'original:monster:lupren-raider', at: [10, 8] },
+  { monster: 'original:monster:lupren-whelp', at: [7, 6] },
   { monster: 'original:monster:lupren-whelp', at: [11, 5] },
-  { monster: 'original:monster:lupren-whelp', at: [10, 4] },
-  { monster: 'original:monster:pardin-prowler', name: 'Pardin scout', at: [14, 12] },
+  { monster: 'original:monster:lupren-whelp', at: [13, 6] },
+  { monster: 'original:monster:pardin-prowler', name: 'Pardin scout', at: [16, 12] },
 ];

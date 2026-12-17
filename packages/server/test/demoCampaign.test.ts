@@ -1,0 +1,81 @@
+/*
+ * Each account's own demo battle: made on request with the fight begun,
+ * the account on the side it chose and the bot on the other; starting
+ * again throws the old one away.
+ */
+
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createGateway } from '../src/gateway';
+import { seedDemo } from '../src/seed';
+import { loadScene } from '../src/store';
+import { newPool, resetDb } from './db';
+
+const pool = newPool();
+let gateway: ReturnType<typeof createGateway>;
+let base = '';
+
+beforeAll(async () => {
+  await resetDb(pool);
+  await seedDemo(pool);
+  gateway = createGateway({ pool, devSignIn: true });
+  await new Promise<void>((r) => gateway.server.listen(0, '127.0.0.1', r));
+  base = `127.0.0.1:${(gateway.server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  await gateway.close();
+  await pool.end();
+});
+
+async function signIn(name: string) {
+  const accounts = (await (await fetch(`http://${base}/api/dev/accounts`)).json()) as { accountId: number; displayName: string }[];
+  const res = await fetch(`http://${base}/api/dev/signin`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ accountId: accounts.find((x) => x.displayName === name)!.accountId }),
+  });
+  const cookie = res.headers.get('set-cookie')!.split(';')[0]!;
+  return async (method: string, path: string, body?: unknown) => {
+    const r = await fetch(`http://${base}/api${path}`, {
+      method,
+      headers: { cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: r.status, body: (await r.json()) as any };
+  };
+}
+
+describe('the demo battle', () => {
+  it('starts a private fight for the account, and starts it again in place of the old one', async () => {
+    const bob = await signIn('Bob');
+    const first = await bob('GET', '/demo');
+    expect(first.body.demo).toBeNull();
+    expect(first.body.party).toHaveLength(5);
+
+    const asPlayer = (await bob('POST', '/demo', { side: 'player', pick: 3 })).body;
+    expect(asPlayer.side).toBe('player');
+    const s = (await loadScene(pool, asPlayer.campaignId, asPlayer.sceneId))!;
+    expect(s.combat?.order.length).toBe(11);
+    const mine = Object.values(s.tokens).filter((t) => t.kind === 'character');
+    expect(mine).toHaveLength(5);
+    const me = (await bob('GET', '/me')).body;
+    const demo = me.campaigns.find((c: { campaignId: number }) => c.campaignId === asPlayer.campaignId);
+    expect(demo.role).toBe('player');
+    expect(me.characters.map((c: { name: string }) => c.name)).toContain('Tansy Longleap');
+    expect((await bob('GET', '/demo')).body.demo).toEqual(asPlayer);
+
+    /* Again, as the GM: the old campaign and its characters go. */
+    const asGm = (await bob('POST', '/demo', { side: 'gm' })).body;
+    expect(asGm.campaignId).not.toBe(asPlayer.campaignId);
+    const after = (await bob('GET', '/me')).body;
+    expect(after.campaigns.some((c: { campaignId: number }) => c.campaignId === asPlayer.campaignId)).toBe(false);
+    expect(after.campaigns.find((c: { campaignId: number }) => c.campaignId === asGm.campaignId).role).toBe('gm');
+    expect(after.characters.map((c: { name: string }) => c.name)).not.toContain('Tansy Longleap');
+
+    /* The bot is nobody to sign in as. */
+    const accounts = (await (await fetch(`http://${base}/api/dev/accounts`)).json()) as { displayName: string }[];
+    expect(accounts.map((a) => a.displayName)).not.toContain('Graywatch (demo)');
+    expect((await bob('POST', '/demo', { side: 'player', pick: 9 })).status).toBe(400);
+  });
+});

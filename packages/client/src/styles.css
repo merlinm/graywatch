@@ -15244,3 +15244,37 @@ a.hm-name:hover {
   gap: 6px;
   cursor: pointer;
 }
+.welcome-demo {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(122, 31, 18, 0.25);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.welcome-demo h3 {
+  margin: 0 0 4px;
+  color: #7a1f12;
+}
+.welcome-party {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+.welcome-pick {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.welcome-pick.on {
+  background: rgba(230, 184, 74, 0.3);
+}
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

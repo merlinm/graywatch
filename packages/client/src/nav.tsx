@@ -145,6 +145,9 @@ export function HelpMenu({ newTab = false }: { newTab?: boolean }) {
             {g.title}
           </a>
         ))}
+        <a role="menuitem" href="#/welcome" onClick={close}>
+          Welcome and demo battle
+        </a>
         <a role="menuitem" href="/map-format.html" onClick={close} target="_blank" rel="noopener">
           Map format
         </a>

@@ -29,10 +29,12 @@ describe('the demo battle', () => {
     const { map } = plan.plan().build();
     const spots = [...DEMO_PARTY.map((c) => c.at), ...DEMO_MONSTERS.map((m) => m.at)];
     expect(new Set(spots.map((a) => a.join())).size).toBe(spots.length);
-    for (const [x, y] of spots) {
-      const t = map.terrain[(5 * y + 2) * map.width + 5 * x + 2];
-      expect('.,'.includes(t!), `square ${x},${y} is ${t}`).toBe(true);
-    }
+    for (const [x, y] of spots)
+      for (let dy = 0; dy < 5; dy++)
+        for (let dx = 0; dx < 5; dx++) {
+          const t = map.terrain[(5 * y + dy) * map.width + 5 * x + dx];
+          expect('.,'.includes(t!), `square ${x},${y} has ${t}`).toBe(true);
+        }
     for (const m of DEMO_MONSTERS) expect(monster(m.monster), m.monster).toBeTruthy();
   });
 });

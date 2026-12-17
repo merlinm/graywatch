@@ -88,6 +88,8 @@ import {
 } from './assets';
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, libraryMapFile, MAP_LIBRARY } from './mapLibrary';
+import { DEMO_ABOUT } from './demo';
+import { demoOf, demoParty, startDemo } from './demoCampaign';
 import {
   createStoredMap,
   MapSaveError,
@@ -509,7 +511,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (path[0] === 'dev') {
       if (!opts.devSignIn) throw new HttpError(404, 'not_found', 'no such route');
       if (route === 'GET /dev/accounts') {
-        const r = await pool.query<{ account_id: number; display_name: string }>('SELECT account_id, display_name FROM gw.account ORDER BY account_id');
+        const r = await pool.query<{ account_id: number; display_name: string }>(
+          'SELECT account_id, display_name FROM gw.account WHERE NOT bot ORDER BY account_id',
+        );
         return send(
           res,
           200,
@@ -565,6 +569,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (v !== 'map' && v !== 'initiative') throw new HttpError(400, 'invalid', 'numbersAt is map or initiative');
       await setNumbersAt(pool, accountId, v);
       return send(res, 200, { numbersAt: v });
+    }
+    /* The account's demo battle, if it has one, and the characters it can play. */
+    if (route === 'GET /demo') return send(res, 200, { demo: await demoOf(pool, accountId), party: demoParty(), about: DEMO_ABOUT });
+    /* A new demo battle in place of any old one: as the GM, or as a player playing the character picked. */
+    if (route === 'POST /demo') {
+      const b = await readJson(req);
+      if (b.side !== 'player' && b.side !== 'gm') throw new HttpError(400, 'invalid', 'side is player or gm');
+      const pick = b.side === 'player' ? b.pick : 0;
+      if (!Number.isInteger(pick) || (pick as number) < 0 || (pick as number) >= demoParty().length) throw new HttpError(400, 'invalid', 'no such character');
+      return send(res, 200, await startDemo(pool, accountId, b.side, pick as number));
     }
     /* Whether the welcome window opens after signing in. */
     if (route === 'PUT /account/welcome') {

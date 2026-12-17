@@ -130,7 +130,7 @@ export function App() {
           <Home me={me} reloadMe={load} />
         )}
       </main>
-      {!welcomed && welcomeDue(me) && (
+      {(hash === '#/welcome' || (!welcomed && welcomeDue(me))) && (
         <Welcome
           me={me}
           onClose={(changed) => {

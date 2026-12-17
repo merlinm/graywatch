@@ -1,38 +1,122 @@
 /*
  * The welcome window a player sees after signing in, until they tick
- * "Don't show this again" (the account page turns it back on). Once a
- * browser tab has shown it, that tab does not show it again. Closing it
- * leaves them on their campaigns.
+ * "Don't show this again" (the account page turns it back on; the Help
+ * menu opens it any time). Its main offer is the demo battle: the
+ * account's own private fight, as one of the party or as the GM, the bot
+ * playing the other side; continued, or started over. Once a browser tab
+ * has shown it, that tab does not show it again. Closing it leaves the
+ * player on their campaigns.
  */
 
 import { useEffect, useState } from 'react';
-import { api, type Me } from '../api';
+import { ApiError, api, type Me } from '../api';
 
 const SEEN = 'graywatch.welcomed';
 
 /** Whether this tab should open the window for this account. */
 export const welcomeDue = (me: Me) => me.showWelcome && sessionStorage.getItem(SEEN) !== String(me.accountId);
 
+interface Demo {
+  campaignId: number;
+  sceneId: number;
+  side: 'player' | 'gm';
+}
+interface DemoInfo {
+  demo: Demo | null;
+  party: { pick: number; name: string; role: string }[];
+  about: string;
+}
+
 export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) => void }) {
   const [hide, setHide] = useState(false);
-  const close = async () => {
+  const [info, setInfo] = useState<DemoInfo | null>(null);
+  /* Choosing a side for a new demo: shown at once when there is none, after "Start over" when there is. */
+  const [choosing, setChoosing] = useState(false);
+  const [pick, setPick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<DemoInfo>('GET', '/demo')
+      .then(setInfo)
+      .catch(() => setInfo({ demo: null, party: [], about: '' }));
+  }, []);
+  const close = async (to?: string) => {
     sessionStorage.setItem(SEEN, String(me.accountId));
     if (hide) await api('PUT', '/account/welcome', { showWelcome: false }).catch(() => undefined);
+    if (to) location.hash = to;
+    else if (location.hash === '#/welcome') location.hash = '#/';
     onClose(hide);
   };
+  const enter = (d: Demo) => void close(`#/scene/${d.campaignId}/${d.sceneId}`);
+  const start = async (side: 'player' | 'gm') => {
+    setBusy(true);
+    setError(null);
+    try {
+      enter(await api<Demo>('POST', '/demo', side === 'player' ? { side, pick } : { side }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not set up the battle; try again.');
+      setBusy(false);
+    }
+  };
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && void close();
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !busy && void close();
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
+  const demo = info?.demo ?? null;
+  const picking = info && info.party.length > 0 && (choosing || !demo);
   return (
-    <div className="hp-backdrop ask-backdrop" onPointerDown={(e) => e.target === e.currentTarget && void close()}>
+    <div className="hp-backdrop ask-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && void close()}>
       <div className="hp-modal welcome-modal" role="dialog" aria-label="Welcome to Graywatch">
         <h2>Welcome to Graywatch</h2>
         <p>A table for fifth-edition games: maps, characters and fights, with as much or as little of the rules handled for you as your table likes.</p>
-        <p>
-          Your campaigns and characters are on your home page. New here? The{' '}
-          <a href="#/help" onClick={() => void close()}>
+        <section className="welcome-demo">
+          <h3>Try a battle</h3>
+          {info?.about && <p className="muted">{info.about}</p>}
+          {demo && !choosing && (
+            <div className="welcome-actions">
+              <button className="primary" autoFocus onClick={() => enter(demo)}>
+                Continue the battle ({demo.side === 'gm' ? 'as the GM' : 'as a player'})
+              </button>
+              <button onClick={() => setChoosing(true)}>Start over…</button>
+            </div>
+          )}
+          {picking && (
+            <>
+              <p className="small">
+                Play one of the party: the others and the raiders are played for you. Or run the raiders as the GM, with the party played for you.
+                {demo && ' Starting over throws away the battle you have.'}
+              </p>
+              <div className="welcome-party" role="radiogroup" aria-label="Your character">
+                {info.party.map((c) => (
+                  <label key={c.pick} className={`welcome-pick${pick === c.pick ? ' on' : ''}`}>
+                    <input type="radio" name="demo-pick" checked={pick === c.pick} onChange={() => setPick(c.pick)} />
+                    <b>{c.name}</b>
+                    <span className="muted small">{c.role}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="welcome-actions">
+                <button className="primary" disabled={busy} onClick={() => void start('player')}>
+                  Play {info.party[pick]?.name.split(' ')[0]}
+                </button>
+                <button disabled={busy} onClick={() => void start('gm')}>
+                  Run it as the GM
+                </button>
+                {demo && (
+                  <button className="link" disabled={busy} onClick={() => setChoosing(false)}>
+                    Back
+                  </button>
+                )}
+              </div>
+              {busy && <p className="muted small">Setting up the battle…</p>}
+            </>
+          )}
+          {error && <p className="error">{error}</p>}
+        </section>
+        <p className="small">
+          Your campaigns and characters are on your home page. The{' '}
+          <a href="#/help" onClick={() => void close('#/help')}>
             help pages
           </a>{' '}
           explain how play works.
@@ -42,7 +126,7 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
             <input type="checkbox" checked={hide} onChange={(e) => setHide(e.currentTarget.checked)} />
             Don&rsquo;t show this again
           </label>
-          <button className="primary" autoFocus onClick={() => void close()}>
+          <button disabled={busy} onClick={() => void close()}>
             To my campaigns
           </button>
         </div>
