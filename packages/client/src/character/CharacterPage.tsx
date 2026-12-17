@@ -657,6 +657,8 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                     submit={setPicture}
                   />
                   <PortraitFxPicker
+                    art={view.state.portrait}
+                    characterId={view.characterId}
                     value={build.details.portraitFx}
                     onChange={(fx) =>
                       change((b) => {
@@ -1331,6 +1333,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                 <div className="finish-portrait">
                   <TokenCard characterId={view.characterId} art={view.state.portrait} fx={details.portraitFx} name={sheet.name} submit={setPicture} />
                   <PortraitFxPicker
+                    art={view.state.portrait}
+                    characterId={view.characterId}
                     value={details.portraitFx}
                     onChange={(fx) =>
                       setDetails((x) => {

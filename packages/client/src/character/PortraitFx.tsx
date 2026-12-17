@@ -8,7 +8,8 @@
  * keeps the effect's id in its details.
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { artUrl } from '../art';
 
 export interface PortraitFxDef {
   id: string;
@@ -256,34 +257,121 @@ export function PortraitFx({ fx, children }: { fx: string | null | undefined; ch
   );
 }
 
-/** The effects to pick from, each shown on a small disc, and none. */
-export function PortraitFxPicker({ value, onChange }: { value: string | null | undefined; onChange(id: string | null): void }) {
+const THEMES: { kind: PortraitFxDef['kind']; name: string }[] = [
+  { kind: 'fire', name: 'Fire' },
+  { kind: 'ice', name: 'Ice' },
+  { kind: 'nature', name: 'Nature' },
+];
+
+/**
+ * The effect, picked in a callout: a side scroller of the effects by theme, each on the character's own token,
+ * opened from a button under the portrait. A pick shows at once and the callout stays open to compare; outside or Esc closes it.
+ */
+export function PortraitFxPicker({
+  value,
+  onChange,
+  art,
+  characterId,
+}: {
+  value: string | null | undefined;
+  onChange(id: string | null): void;
+  art: string | null | undefined;
+  characterId: number;
+}) {
   const on = portraitFx(value);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    /* Open on the effect in use. */
+    strip.current?.querySelector('.pfx-item.picked')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  const to = (kind: string) => {
+    const el = strip.current?.querySelector<HTMLElement>(`[data-theme="${kind}"]`);
+    if (el && strip.current) strip.current.scrollTo({ left: el.offsetLeft - strip.current.offsetLeft, behavior: 'smooth' });
+  };
+  const page = (dir: number) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: 'smooth' });
+
+  const face = (fx: string | null) => (
+    <PortraitFx fx={fx}>
+      <span className="pfx-face">{art ? <img src={artUrl(art, null, characterId)} alt="" draggable={false} /> : null}</span>
+    </PortraitFx>
+  );
+  const item = (id: string | null, name: string) => (
+    <button
+      key={id ?? 'none'}
+      type="button"
+      role="radio"
+      aria-checked={(on?.id ?? null) === id}
+      className={`pfx-item${(on?.id ?? null) === id ? ' picked' : ''}`}
+      onClick={() => onChange(id)}
+    >
+      {face(id)}
+      <span className="pfx-item-name">{name}</span>
+    </button>
+  );
+
   return (
-    <div className="pfx-picker">
-      <span className="pfx-picker-head">
-        Portrait effect: <b>{on ? on.name : 'none'}</b>
-      </span>
-      <div className="pfx-swatches" role="radiogroup" aria-label="Portrait effect">
-        <button type="button" role="radio" aria-checked={!on} className={`pfx-swatch${on ? '' : ' on'}`} title="None" onClick={() => onChange(null)}>
-          <span className="pfx-disc none" />
-        </button>
-        {PORTRAIT_FX.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="radio"
-            aria-checked={on?.id === f.id}
-            className={`pfx-swatch${on?.id === f.id ? ' on' : ''}`}
-            title={f.name}
-            onClick={() => onChange(f.id)}
-          >
-            <PortraitFx fx={f.id}>
-              <span className="pfx-disc" />
-            </PortraitFx>
-          </button>
-        ))}
-      </div>
+    <div className="pfx-picker" ref={box}>
+      <button type="button" className={`pfx-open${open ? ' active' : ''}`} aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+        <span className="pfx-open-label">Portrait effect</span>
+        <b>{on ? on.name : 'None'}</b>
+        <span className="pfx-open-caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      {open && (
+        <div className="pfx-callout" role="dialog" aria-label="Portrait effect">
+          <div className="pfx-callout-head">
+            <b>Portrait effect</b>
+            <nav className="pfx-themes">
+              {THEMES.map((t) => (
+                <button key={t.kind} type="button" className={`pfx-theme-tab pfx-${t.kind}-tab`} onClick={() => to(t.kind)}>
+                  {t.name}
+                </button>
+              ))}
+            </nav>
+            <button type="button" className="pfx-close" aria-label="Close" onClick={() => setOpen(false)}>
+              ×
+            </button>
+          </div>
+          <div className="pfx-scroller">
+            <button type="button" className="pfx-page prev" aria-label="Scroll left" onClick={() => page(-1)}>
+              ‹
+            </button>
+            <div className="pfx-strip" ref={strip} role="radiogroup" aria-label="Portrait effect">
+              <section className="pfx-theme pfx-theme-none" data-theme="none">
+                <h4>Plain</h4>
+                <div className="pfx-row">{item(null, 'None')}</div>
+              </section>
+              {THEMES.map((t) => (
+                <section key={t.kind} className={`pfx-theme pfx-theme-${t.kind}`} data-theme={t.kind}>
+                  <h4>{t.name}</h4>
+                  <div className="pfx-row">{PORTRAIT_FX.filter((f) => f.kind === t.kind).map((f) => item(f.id, f.name))}</div>
+                </section>
+              ))}
+            </div>
+            <button type="button" className="pfx-page next" aria-label="Scroll right" onClick={() => page(1)}>
+              ›
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
