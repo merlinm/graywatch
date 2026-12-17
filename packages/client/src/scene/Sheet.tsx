@@ -334,7 +334,24 @@ export function Sheet({
     if (s.castingTime === 'bonus' && t.bonusUsed) return `${c.name} has already used their bonus action`;
     return null;
   };
-  /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take. */
+  /*
+   * On its turn in a fight, what the action (or bonus action) it needs is
+   * spent for: listed, greyed out, rather than left out.
+   */
+  const economyGone = (castingTime: string): string | null => {
+    if (engineOff || !inCombat || !isTurn) return null;
+    if (castingTime === 'action' && t.actionUsed) return 'Action used';
+    if (castingTime === 'bonus' && t.bonusUsed) return 'Bonus action used';
+    return null;
+  };
+  /* An attack with none of its action left: the Attack action's swings all made (Haste's one more counted), or the bonus action spent. */
+  const attackGone = (a: Attack): string | null => {
+    if (engineOff || !inCombat || !isTurn) return null;
+    if (a.bonusAction) return t.bonusUsed ? 'Bonus action used' : null;
+    const spent = (t.attacksMade === 0 && t.actionUsed) || t.attacksMade >= c.attacksPerAction;
+    return spent && !(c.hasted && !t.hasteUsed) ? (t.attacksMade === 0 ? 'Action used' : 'No attacks left') : null;
+  };
+  /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take (spent: greyed). */
   const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
   /*
    * Off its turn in a fight, the reaction spells it could cast now (house rule: at any moment) sit in
@@ -365,7 +382,7 @@ export function Sheet({
       : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
-    castableLevel(s.level) && !cantCast(s) && !reactionSpells.some((r) => r.id === s.id);
+    castableLevel(s.level) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);
   const on = (a: Action) =>
     action && JSON.stringify({ ...action, targets: undefined, mode: undefined }) === JSON.stringify({ ...a, targets: undefined, mode: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
@@ -758,6 +775,7 @@ export function Sheet({
         <ul className="rows">
           {c.attacks.map((a) => {
             const picked = !engineOff && !!on({ kind: 'attack', attackId: a.id });
+            const gone = attackGone(a);
             const attack = () => pick({ kind: 'attack', attackId: a.id, ...(gm && hitMode !== 'normal' ? { mode: hitMode } : {}) });
             /*
              * One card, engine on or off: the name, then to hit, damage and reach. At its right, with the engine on,
@@ -765,7 +783,7 @@ export function Sheet({
              */
             return (
               <li key={a.id}>
-                <div className={`row atk-card ${picked ? 'on' : ''}`}>
+                <div className={`row atk-card ${picked ? 'on' : ''} ${gone ? 'spent' : ''}`}>
                   <span className="row-name">
                     {a.name}
                     {a.notProficient && <NoProf />}
@@ -802,10 +820,10 @@ export function Sheet({
                     ) : (
                       <button
                         className={picked ? 'on' : ''}
-                        disabled={!canAct}
+                        disabled={!canAct || !!gone}
                         aria-pressed={picked}
                         aria-label={`Attack with ${a.name}`}
-                        title={`Attack with ${a.name}: then click the target, or drag to it`}
+                        title={gone ? `${gone}: no attack with ${a.name} this turn` : `Attack with ${a.name}: then click the target, or drag to it`}
                         onClick={attack}
                       >
                         <AtkIcon d={ATK_ICONS.hit} />
@@ -826,12 +844,12 @@ export function Sheet({
         </ul>
       </section>
 
-      {actions.some((s) => actionLeft(s) > 0 && !cantCast(s)) && (
+      {actions.some((s) => actionLeft(s) > 0 && (!cantCast(s) || !!economyGone(s.castingTime))) && (
         <section>
           <h3>Special actions</h3>
           <ul className="rows">
             {actions
-              .filter((s) => actionLeft(s) > 0 && !cantCast(s))
+              .filter((s) => actionLeft(s) > 0 && (!cantCast(s) || !!economyGone(s.castingTime)))
               .map((s) => {
                 const active = action?.kind === 'cast' && action.spellId === s.id;
                 const left = actionLeft(s);
@@ -847,9 +865,9 @@ export function Sheet({
                 return (
                   <li key={s.id}>
                     <button
-                      className={`row ${active ? 'on' : ''}`}
-                      disabled={!canAct || !playable(s)}
-                      title={s.summary}
+                      className={`row ${active ? 'on' : ''} ${economyGone(s.castingTime) ? 'spent' : ''}`}
+                      disabled={!canAct || !playable(s) || !!economyGone(s.castingTime)}
+                      title={economyGone(s.castingTime) ? `${economyGone(s.castingTime)}: ${s.summary}` : s.summary}
                       onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: 0, targets: [] })}
                     >
                       <span className="row-name">
@@ -937,7 +955,10 @@ export function Sheet({
                         if (s.variants?.length)
                           return (
                             <li key={s.id}>
-                              <div className={`row ${active ? 'on' : ''}`} title={s.summary}>
+                              <div
+                                className={`row ${active ? 'on' : ''} ${economyGone(s.castingTime) ? 'spent' : ''}`}
+                                title={economyGone(s.castingTime) ? `${economyGone(s.castingTime)}: ${s.summary}` : s.summary}
+                              >
                                 <span className="row-name">
                                   {s.name} <ConcBadge spell={s} size={13} />
                                 </span>
@@ -950,7 +971,7 @@ export function Sheet({
                                       <button
                                         key={v.id}
                                         className={on ? 'on' : ''}
-                                        disabled={!canAct}
+                                        disabled={!canAct || !!economyGone(s.castingTime)}
                                         onClick={() => onAction(on ? null : { kind: 'cast', spellId: s.id, slot, targets: [], variant: v.id })}
                                       >
                                         {v.label}
@@ -965,9 +986,9 @@ export function Sheet({
                         return (
                           <li key={s.id}>
                             <button
-                              className={`row ${active ? 'on' : ''}`}
-                              disabled={!canAct}
-                              title={s.summary}
+                              className={`row ${active ? 'on' : ''} ${economyGone(s.castingTime) ? 'spent' : ''}`}
+                              disabled={!canAct || !!economyGone(s.castingTime)}
+                              title={economyGone(s.castingTime) ? `${economyGone(s.castingTime)}: ${s.summary}` : s.summary}
                               onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot, targets: [] })}
                             >
                               <span className="row-name">

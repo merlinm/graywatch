@@ -926,6 +926,11 @@ button.row.on .row-sub {
 button.row:disabled {
   opacity: 1;
 }
+/* In a fight, what needs an action (or bonus action) already spent this turn: greyed out. */
+.row.spent {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
 .row-name {
   font-weight: 600;
 }
