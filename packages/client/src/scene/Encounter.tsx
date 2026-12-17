@@ -215,8 +215,13 @@ export function Encounter({
                 on={c.hidden}
                 onClick={() => submit({ type: 'gm.set', targetId: id, set: { hidden: !c.hidden } })}
               />
-              {combat && fightHere && fighting && id !== activeId && (
-                <Tool icon="turn" label="Give it the turn" onClick={() => submit({ type: 'gm.turn', creatureId: id })} />
+              {/* On the creature whose turn it is, the same button starts its turn afresh (actions and movement back). */}
+              {combat && fightHere && fighting && (
+                <Tool
+                  icon="turn"
+                  label={id === activeId ? 'Restart its turn (actions, movement and reaction back)' : 'Give it the turn'}
+                  onClick={() => submit({ type: 'gm.turn', creatureId: id })}
+                />
               )}
               {combat && looseFight && !shown && fighting && combat.order.length > 1 && (
                 <Tool icon="out" label="Take it out of the fight (it stays on the map)" onClick={() => submit({ type: 'combat.leave', creatureId: id })} />

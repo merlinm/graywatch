@@ -716,6 +716,15 @@ describe('GM edits', () => {
     t.do({ type: 'gm.turn', creatureId: 'g' });
     expect(t.current).toBe('g');
   });
+
+  it('giving the turn to the creature whose turn it is starts it afresh', () => {
+    const t = duel();
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [2], ana);
+    expect(t.c('ana').turn).toMatchObject({ actionUsed: true, attacksMade: 1 });
+    t.do({ type: 'gm.turn', creatureId: 'ana' });
+    expect(t.current).toBe('ana');
+    expect(t.c('ana').turn).toMatchObject({ actionUsed: false, attacksMade: 0 });
+  });
 });
 
 describe('GM undo', () => {
