@@ -2830,7 +2830,7 @@ export function Board(props: BoardProps) {
     const step = () => {
       const { zoom: z, offset: o } = live.current;
       const far = Math.log(goal / z);
-      const nz = Math.abs(far) < 0.003 ? goal : z * Math.exp(far * 0.3);
+      const nz = Math.abs(far) < 0.003 ? goal : z * Math.exp(far * 0.6);
       const next = { x: anchor.x - ((anchor.x - o.x) * nz) / z, y: anchor.y - ((anchor.y - o.y) * nz) / z };
       live.current = { ...live.current, zoom: nz, offset: next };
       setZoom(nz);
@@ -2844,7 +2844,8 @@ export function Board(props: BoardProps) {
       /* Lines and pages, as some mice send, count as a notch's worth of pixels. */
       const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
       goal = Math.min(4, Math.max(0.25, (frame === null ? live.current.zoom : goal) * Math.exp(-dy * 0.0015)));
-      if (frame === null) frame = requestAnimationFrame(step);
+      /* The first step at once, in the wheel event itself; the rest frame by frame. */
+      if (frame === null) step();
     };
     v.addEventListener('wheel', onWheel, { passive: false });
     return () => {
