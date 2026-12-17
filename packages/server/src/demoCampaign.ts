@@ -30,16 +30,22 @@ export interface DemoStatus {
   campaignId: number;
   sceneId: number;
   side: DemoSide;
+  /** As a player: which of the party the account plays. */
+  pick?: number;
 }
 
 /** The account's demo, if it has one. */
 export async function demoOf(db: pg.Pool | pg.PoolClient, accountId: number): Promise<DemoStatus | null> {
   const r = (
-    await db.query<{ campaign_id: number; scene_id: number; side: DemoSide }>('SELECT campaign_id, scene_id, side FROM gw.demo WHERE account_id = $1', [
-      accountId,
-    ])
+    await db.query<{ campaign_id: number; scene_id: number; side: DemoSide; pick: number | null }>(
+      `SELECT d.campaign_id, d.scene_id, d.side,
+         array_position(d.character_ids, (SELECT c.character_id FROM gw.character c WHERE c.character_id = ANY (d.character_ids) AND c.account_id = d.account_id LIMIT 1)) - 1 AS pick
+       FROM gw.demo d
+       WHERE d.account_id = $1`,
+      [accountId],
+    )
   ).rows[0];
-  return r ? { campaignId: Number(r.campaign_id), sceneId: r.scene_id, side: r.side } : null;
+  return r ? { campaignId: Number(r.campaign_id), sceneId: r.scene_id, side: r.side, ...(r.pick !== null ? { pick: r.pick } : {}) } : null;
 }
 
 /** The ready-made characters, for picking one to play. */
@@ -134,5 +140,5 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
   if (s.initiative) await scene(gm, { type: 'initiative.expire' });
 
   await pool.query('SELECT gw.demo_set($1, $2, $3, $4, $5)', [accountId, campaignId, sceneId, side, characterIds]);
-  return { campaignId, sceneId, side };
+  return { campaignId, sceneId, side, ...(side === 'player' ? { pick } : {}) };
 }

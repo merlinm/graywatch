@@ -82,6 +82,7 @@ import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
+import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
 import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import type { RaisedLimit } from './raised';
@@ -466,6 +467,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const scene = view?.scene;
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
+  /* The account's demo battle: a hint at their first move, and the end of the fight. */
+  const demo = useDemo(campaignId, sceneId);
+  const demoOver = demo ? demoOutcome(fullBoard) : null;
+  const [demoEndShut, setDemoEndShut] = useState(false);
+  const demoActive = demo && activeId ? fullBoard?.creatures[activeId] : undefined;
+  const demoMyMove = !!demoActive && (demo!.demo!.side === 'gm' ? demoActive.kind === 'monster' : demoActive.controller === String(me.accountId));
   /* The account's choice: in a fight, a creature's damage and healing numbers rise under its tile in the turn order, not on the map. */
   const numbersOnStrip = me.numbersAt === 'initiative' && !!combat;
   const onStrip = (f: Fx) => f.kind === 'float' && !!combat?.order.includes(f.creatureId) && !!board?.creatures[f.creatureId];
@@ -1585,6 +1592,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   return (
     <div className="scene-layout">
       {mapHelp && <MapHelp onClose={() => setMapHelp(false)} />}
+      {demo?.demo && demoMyMove && !demoOver && !mapHelp && (
+        <DemoHint demo={demo.demo} name={demoActive!.kind === 'character' ? demoActive!.name : null} onHelp={() => setMapHelp(true)} />
+      )}
+      {demo && demoOver && !demoEndShut && <DemoEnd info={demo} outcome={demoOver} onClose={() => setDemoEndShut(true)} />}
+      {demo && demoOver && demoEndShut && (
+        <button className="demo-again" onClick={() => setDemoEndShut(false)}>
+          {demoOver === 'won' ? 'The raiders are beaten' : 'The party has fallen'}: what next?
+        </button>
+      )}
       {hpModal}
       <header className="topbar">
         <button

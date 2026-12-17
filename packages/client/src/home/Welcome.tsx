@@ -16,15 +16,32 @@ const SEEN = 'graywatch.welcomed';
 /** Whether this tab should open the window for this account. */
 export const welcomeDue = (me: Me) => me.showWelcome && sessionStorage.getItem(SEEN) !== String(me.accountId);
 
-interface Demo {
+export interface Demo {
   campaignId: number;
   sceneId: number;
   side: 'player' | 'gm';
+  /** As a player: which of the party is theirs. */
+  pick?: number;
 }
-interface DemoInfo {
+export interface DemoInfo {
   demo: Demo | null;
   party: { pick: number; name: string; role: string }[];
   about: string;
+}
+
+/** The ready-made party, to choose one to play. */
+export function PartyPicker({ party, pick, onPick }: { party: DemoInfo['party']; pick: number; onPick: (pick: number) => void }) {
+  return (
+    <div className="welcome-party" role="radiogroup" aria-label="Your character">
+      {party.map((c) => (
+        <label key={c.pick} className={`welcome-pick${pick === c.pick ? ' on' : ''}`}>
+          <input type="radio" name="demo-pick" checked={pick === c.pick} onChange={() => onPick(c.pick)} />
+          <b>{c.name}</b>
+          <span className="muted small">{c.role}</span>
+        </label>
+      ))}
+    </div>
+  );
 }
 
 export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) => void }) {
@@ -87,15 +104,7 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
                 Play one of the party: the others and the raiders are played for you. Or run the raiders as the GM, with the party played for you.
                 {demo && ' Starting over throws away the battle you have.'}
               </p>
-              <div className="welcome-party" role="radiogroup" aria-label="Your character">
-                {info.party.map((c) => (
-                  <label key={c.pick} className={`welcome-pick${pick === c.pick ? ' on' : ''}`}>
-                    <input type="radio" name="demo-pick" checked={pick === c.pick} onChange={() => setPick(c.pick)} />
-                    <b>{c.name}</b>
-                    <span className="muted small">{c.role}</span>
-                  </label>
-                ))}
-              </div>
+              <PartyPicker party={info.party} pick={pick} onPick={setPick} />
               <div className="welcome-actions">
                 <button className="primary" disabled={busy} onClick={() => void start('player')}>
                   Play {info.party[pick]?.name.split(' ')[0]}

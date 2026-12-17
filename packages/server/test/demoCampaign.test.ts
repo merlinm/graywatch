@@ -64,6 +64,7 @@ describe('the demo battle', () => {
     expect(demo.role).toBe('player');
     expect(me.characters.map((c: { name: string }) => c.name)).toContain('Tansy Longleap');
     expect((await bob('GET', '/demo')).body.demo).toEqual(asPlayer);
+    expect(asPlayer.pick).toBe(3);
 
     /* Again, as the GM: the old campaign and its characters go. */
     const asGm = (await bob('POST', '/demo', { side: 'gm' })).body;
