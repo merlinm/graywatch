@@ -49,17 +49,18 @@ const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]
 
 /*
  * The roll's mode, as five buttons: double disadvantage, disadvantage,
- * normal, advantage, double advantage. Each sign is drawn (strokes centre
- * exactly, where a font's glyphs sit wherever the font puts them).
+ * normal, advantage, double advantage (a double's two signs on a diagonal,
+ * as wide as one). Each sign is drawn (strokes centre exactly, where a
+ * font's glyphs sit wherever the font puts them).
  */
-const MINUS = (x: number) => `M${x - 4} 12h8`;
-const PLUS = (x: number) => `M${x - 4} 12h8M${x} 8v8`;
+const MINUS = (x: number, y = 12, h = 4) => `M${x - h} ${y}h${2 * h}`;
+const PLUS = (x: number, y = 12, h = 4) => `M${x - h} ${y}h${2 * h}M${x} ${y - h}v${2 * h}`;
 const ROLL_SIGNS: Record<RollMode, { w: number; d: string; tone: string; title: string }> = {
-  'double-disadvantage': { w: 29, d: MINUS(8) + MINUS(21), tone: 'dis', title: 'Double disadvantage: three d20s, the lowest' },
+  'double-disadvantage': { w: 16, d: MINUS(5, 8, 3.5) + MINUS(11, 16, 3.5), tone: 'dis', title: 'Double disadvantage: three d20s, the lowest' },
   disadvantage: { w: 16, d: MINUS(8), tone: 'dis', title: 'Disadvantage: two d20s, the lower' },
   normal: { w: 34, d: PLUS(8) + 'M15 17l4-10' + MINUS(26), tone: 'mid', title: 'Normal: one d20' },
   advantage: { w: 16, d: PLUS(8), tone: 'adv', title: 'Advantage: two d20s, the higher' },
-  'double-advantage': { w: 29, d: PLUS(8) + PLUS(21), tone: 'adv', title: 'Double advantage: three d20s, the highest' },
+  'double-advantage': { w: 16, d: PLUS(4.5, 7.5, 3.5) + PLUS(11.5, 16.5, 3.5), tone: 'adv', title: 'Double advantage: three d20s, the highest' },
 };
 function RollBar({
   label,
