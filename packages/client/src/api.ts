@@ -32,7 +32,7 @@ export interface Me {
   accountId: number;
   displayName: string;
   /** Which dice this account sees roll on the map: none, its own, or everyone's. */
-  diceRolls: 'none' | 'mine' | 'all';
+  diceRolls: 'none' | 'mine' | 'players' | 'everything';
   /** Where this account sees damage and healing numbers: over the creature on the map, or (in a fight) over its tile in the turn order. */
   numbersAt: 'map' | 'initiative';
   /** Who rolls this account's dice, where a campaign leaves it to the player. */

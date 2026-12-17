@@ -78,7 +78,7 @@ import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, type StrikePlan
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
-import { DiceTray, LINGER_MS, ROLL_MS, placeThrows, type Shown } from './DiceTray';
+import { LINGER_MS, ROLL_MS, placeThrows, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
@@ -476,9 +476,21 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The account's choice: in a fight, a creature's damage and healing numbers rise under its tile in the turn order, not on the map. */
   const numbersOnStrip = me.numbersAt === 'initiative' && !!combat;
   const onStrip = (f: Fx) => f.kind === 'float' && !!combat?.order.includes(f.creatureId) && !!board?.creatures[f.creatureId];
-  /* Whose dice roll on the map: a creature's are its player's (a GM's for the monsters); a plain roll is whoever rolled it. */
-  const diceMode = me.diceRolls ?? 'mine';
-  showsDice.current = diceMode === 'none' ? null : diceMode === 'all' ? () => true : (cid, by) => (cid ? answersFor(cid) : by === String(me.accountId));
+  /*
+   * Whose dice roll on the map: a creature's are its player's (a GM's for
+   * the monsters); a plain roll is whoever rolled it. Players adds every
+   * player character's rolls and the dice any player (not a GM) rolls.
+   */
+  const diceMode = me.diceRolls ?? 'players';
+  const playerRolled = (by: string | null) => !!by && !!view?.members.some((m) => String(m.accountId) === by && m.role !== 'gm');
+  showsDice.current =
+    diceMode === 'none'
+      ? null
+      : diceMode === 'everything'
+        ? () => true
+        : diceMode === 'players'
+          ? (cid, by) => (cid ? answersFor(cid) || board?.creatures[cid]?.kind === 'character' : by === String(me.accountId) || playerRolled(by))
+          : (cid, by) => (cid ? answersFor(cid) : by === String(me.accountId));
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
 
   /* A new turn: the strip scrolls back to show whose it is, in the middle where it can be. */
@@ -2010,7 +2022,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         )}
 
         <main className="map-area">
-          <DiceTray shown={rolling} dismiss={(id) => setRolling((r) => r.filter((x) => x.id !== id))} />
           <Board
             map={board.map}
             board={board}
@@ -2027,6 +2038,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             warn={preview.warn}
             area={menuArea ?? preview.area}
             range={rangeShade}
+            dice={rolling}
+            diceAway={(id) => setRolling((r) => r.filter((x) => x.id !== id))}
             fx={numbersOnStrip ? fx.filter((f) => !onStrip(f)) : fx}
             fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}

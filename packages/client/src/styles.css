@@ -11680,12 +11680,15 @@ button.lore-leaf.picture:hover:not(:disabled) {
 }
 
 /* Dice rolling on the map (DiceTray): the server's dice, landing scattered on what they rolled. */
-.dice-tray {
-  position: absolute;
-  inset: 0;
+.dice-layer {
   pointer-events: none;
-  z-index: 30;
-  overflow: hidden;
+  overflow: visible;
+}
+.dice-tray {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .dice-throw {
   position: absolute;

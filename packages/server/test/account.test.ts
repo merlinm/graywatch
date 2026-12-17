@@ -62,9 +62,10 @@ describe('account names', () => {
 
   it('keeps which dice the account sees roll, and where it sees damage numbers', async () => {
     const bob = await signIn('Bob');
-    expect((await bob('GET', '/me')).body.diceRolls).toBe('mine');
-    expect((await bob('PUT', '/account/dice', { diceRolls: 'all' })).body).toEqual({ diceRolls: 'all' });
-    expect((await bob('GET', '/me')).body.diceRolls).toBe('all');
+    expect((await bob('GET', '/me')).body.diceRolls).toBe('players');
+    expect((await bob('PUT', '/account/dice', { diceRolls: 'everything' })).body).toEqual({ diceRolls: 'everything' });
+    expect((await bob('GET', '/me')).body.diceRolls).toBe('everything');
+    expect((await bob('PUT', '/account/dice', { diceRolls: 'all' })).status).toBe(400);
     expect((await bob('PUT', '/account/dice', { diceRolls: 'some' })).status).toBe(400);
     expect((await bob('GET', '/me')).body.numbersAt).toBe('map');
     expect((await bob('PUT', '/account/numbers', { numbersAt: 'initiative' })).body).toEqual({ numbersAt: 'initiative' });

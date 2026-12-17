@@ -33,6 +33,7 @@ import {
 } from '@graywatch/engine';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../socket';
+import { DiceTray, type Lying, type Shown } from './DiceTray';
 import { DoorGlyph } from './DoorIcon';
 import {
   CLASH_HIT_MS,
@@ -135,6 +136,9 @@ export interface BoardProps {
   marks: (Mark & { color: string })[];
   /** Projectiles and floating numbers, while they play. */
   fx: Fx[];
+  /** Dice thrown onto the map, lying under the spell effects; a click puts a throw away. */
+  dice?: Shown[];
+  diceAway?: (id: number) => void;
   /** Objects placed on the map that the viewer may see (lights). */
   objects?: MapObject[];
   /** The GM drags a placed object to a new cell. None: objects stay put. */
@@ -2894,6 +2898,22 @@ export function Board(props: BoardProps) {
     return { x: ((e.clientX - r.left) / r.width) * map.width, y: ((e.clientY - r.top) / r.height) * map.height };
   };
   /*
+   * Where each throw of dice lies: the spot in the view it was thrown to,
+   * turned once into a place on the board, its dice scaled against the zoom
+   * of that moment so they look the same size whatever the zoom.
+   */
+  const lying = useRef(new Map<number, Lying>());
+  const placeDice = (d: Shown): Lying => {
+    const had = lying.current.get(d.id);
+    if (had) return had;
+    const v = viewport.current!.getBoundingClientRect();
+    const p = at({ clientX: v.left + (v.width * d.x) / 100, clientY: v.top + (v.height * d.y) / 100 });
+    const placed = { x: p.x * PX, y: p.y * PX, scale: Math.min(3, Math.max(0.4, 1 / live.current.zoom)) };
+    if (lying.current.size > 40) for (const id of lying.current.keys()) if (!props.dice?.some((x) => x.id === id)) lying.current.delete(id);
+    lying.current.set(d.id, placed);
+    return placed;
+  };
+  /*
    * The shape a drag draws: corners on the 5 ft grid (Alt: any foot). A box
    * from corner to corner, Shift making it square; a circle out from its
    * centre, its radius in whole squares.
@@ -4150,6 +4170,11 @@ export function Board(props: BoardProps) {
               </g>
             )}
             {swords && <Swords x={swords.x} y={swords.y} />}
+            {!!props.dice?.length && (
+              <foreignObject x={0} y={0} width={w} height={h} className="dice-layer">
+                <DiceTray shown={props.dice} place={placeDice} dismiss={props.diceAway ?? (() => undefined)} />
+              </foreignObject>
+            )}
             {fxMarks()}
             {drag?.plan &&
               drag.plan.costFt !== undefined &&

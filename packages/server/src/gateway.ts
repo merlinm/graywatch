@@ -563,7 +563,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
     /* Which dice the account sees roll on the map. */
     if (route === 'PUT /account/dice') {
       const v = (await readJson(req)).diceRolls;
-      if (v !== 'none' && v !== 'mine' && v !== 'all') throw new HttpError(400, 'invalid', 'diceRolls is none, mine or all');
+      if (v !== 'none' && v !== 'mine' && v !== 'players' && v !== 'everything')
+        throw new HttpError(400, 'invalid', 'diceRolls is none, mine, players or everything');
       await setDiceRolls(pool, accountId, v);
       return send(res, 200, { diceRolls: v });
     }

@@ -23,7 +23,7 @@ export interface Home {
   accountId: number;
   displayName: string;
   /** Which dice this account sees roll on the map: none, its own, or everyone's. */
-  diceRolls: 'none' | 'mine' | 'all';
+  diceRolls: 'none' | 'mine' | 'players' | 'everything';
   /** Where this account sees damage and healing numbers: over the creature on the map, or (in a fight) over its tile in the turn order. */
   numbersAt: 'map' | 'initiative';
   /** Who rolls this account's dice, where a campaign leaves it to the player. */
@@ -71,10 +71,13 @@ export interface Home {
 
 export async function home(db: Db, accountId: number): Promise<Home | null> {
   const a = (
-    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all'; numbers_at: 'map' | 'initiative'; roll_prefs: unknown; show_welcome: boolean }>(
-      'SELECT display_name, dice_rolls, numbers_at, roll_prefs, show_welcome FROM gw.account WHERE account_id = $1',
-      [accountId],
-    )
+    await db.query<{
+      display_name: string;
+      dice_rolls: 'none' | 'mine' | 'players' | 'everything';
+      numbers_at: 'map' | 'initiative';
+      roll_prefs: unknown;
+      show_welcome: boolean;
+    }>('SELECT display_name, dice_rolls, numbers_at, roll_prefs, show_welcome FROM gw.account WHERE account_id = $1', [accountId])
   ).rows[0];
   if (!a) return null;
   const campaigns = (

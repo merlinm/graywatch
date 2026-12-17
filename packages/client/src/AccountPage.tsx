@@ -101,15 +101,16 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
       <section className="card">
         <h2>Dice on the map</h2>
         <p className="muted small">
-          When the server rolls in play (attacks, damage, saves, healing, the dice roller), the dice can tumble onto the map and land on what was rolled. Click
-          a throw to put it away.
+          When the server rolls in play (attacks, damage, saves, healing, the dice roller), the dice can tumble onto the map and land on what was rolled; the
+          log says what they were for. Click a throw to put it away.
         </p>
         <div className="dice-choices" role="radiogroup" aria-label="Dice on the map">
           {(
             [
               ['none', 'None', 'No dice: the log and the numbers on the map only.'],
               ['mine', 'Mine', 'Your own characters’ rolls (and, when you run the game, the monsters’).'],
-              ['all', 'Everyone’s', 'Every roll you can see, whoever made it.'],
+              ['players', 'Players', 'Yours, and every player character’s rolls and the dice players roll.'],
+              ['everything', 'Everything', 'Every roll you can see, the monsters’ included.'],
             ] as const
           ).map(([v, label, text]) => (
             <label key={v} className={`dice-choice${dice === v ? ' on' : ''}`}>

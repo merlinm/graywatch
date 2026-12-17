@@ -16,9 +16,16 @@ export const LINGER_MS = 2600;
 export interface Shown extends Throw {
   /** Ms after it appears that its dice start to roll. */
   delay: number;
-  /** Where on the map it lands, in percent of the map's width and height. */
+  /** Where in the view it lands, in percent of the view's width and height; the board turns it into a place on the map as it arrives. */
   x: number;
   y: number;
+}
+
+/** Where a throw lies on the board, in board pixels, and how much its dice are scaled so they look the same size at any zoom. */
+export interface Lying {
+  x: number;
+  y: number;
+  scale: number;
 }
 
 /** The throws of one batch, all rolled at once, each landing in its own stretch of the map. */
@@ -174,7 +181,7 @@ function scatter(n: number): { x: number; y: number }[] {
   });
 }
 
-function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
+function Throwing({ t, at, dismiss }: { t: Shown; at: Lying; dismiss: (id: number) => void }) {
   const dice = t.dice.slice(0, MAX_DICE);
   const spots = useMemo(() => scatter(dice.length), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
   const jitter = useMemo(() => dice.map(() => rnd(0, 120)), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
@@ -182,12 +189,17 @@ function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
     <div
       className={`dice-throw ${t.tone}`}
       style={{
-        left: `${t.x}%`,
-        top: `${t.y}%`,
+        left: `${at.x}px`,
+        top: `${at.y}px`,
+        transform: `scale(${at.scale})`,
         ['--land' as string]: `${t.delay + ROLL_MS}ms`,
         ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms`,
       }}
-      onClick={() => dismiss(t.id)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        dismiss(t.id);
+      }}
       title="Click to put away"
     >
       {dice.map((d, i) => (
@@ -197,12 +209,13 @@ function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
   );
 }
 
-export function DiceTray({ shown, dismiss }: { shown: Shown[]; dismiss: (id: number) => void }) {
+/** The throws lying on the board (drawn by it, under the spell effects). */
+export function DiceTray({ shown, place, dismiss }: { shown: Shown[]; place: (t: Shown) => Lying; dismiss: (id: number) => void }) {
   if (!shown.length) return null;
   return (
     <div className="dice-tray" aria-live="polite">
       {shown.map((t) => (
-        <Throwing key={t.id} t={t} dismiss={dismiss} />
+        <Throwing key={t.id} t={t} at={place(t)} dismiss={dismiss} />
       ))}
     </div>
   );

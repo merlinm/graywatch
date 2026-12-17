@@ -178,7 +178,7 @@ export async function renameAccount(db: Db, accountId: number, name: string): Pr
 }
 
 /* Which dice the account sees roll on the map: none, its own, or everyone's. */
-export type DiceRolls = 'none' | 'mine' | 'all';
+export type DiceRolls = 'none' | 'mine' | 'players' | 'everything';
 export async function setDiceRolls(db: Db, accountId: number, diceRolls: DiceRolls): Promise<void> {
   await db.query('SELECT gw.account_set_dice_rolls($1, $2)', [accountId, diceRolls]);
 }
