@@ -1088,8 +1088,20 @@ export function Sheet({
         <section>
           <h3>Features</h3>
           <ul className="features">
-            {sheet.features.map((f, i) => (
+            {/* Those with something to do (uses to tick, a Use button) first, each group in the sheet's order. */}
+            {[...sheet.features.filter((f) => f.uses || f.gm), ...sheet.features.filter((f) => !f.uses && !f.gm)].map((f, i) => (
               <li key={i} title={f.summary}>
+                {f.uses && (
+                  <span className="feature-pips">
+                    <Pips
+                      className="pips"
+                      max={f.uses.max}
+                      used={character?.live?.usesSpent?.[f.id] ?? 0}
+                      label={f.name}
+                      {...(onResource ? { onSet: (u: number) => onResource(`feature:${f.id}`, u) } : {})}
+                    />
+                  </span>
+                )}
                 {f.name}
                 {!plainFeature(f.id) && (canAct || gm) && (
                   <ShareFeature name={f.name} onShare={() => void submit({ type: 'feature.share', creatureId: c.id, featureId: f.id })} />
@@ -1103,15 +1115,6 @@ export function Sheet({
                   >
                     Use
                   </button>
-                )}
-                {f.uses && (
-                  <Pips
-                    className="pips"
-                    max={f.uses.max}
-                    used={character?.live?.usesSpent?.[f.id] ?? 0}
-                    label={f.name}
-                    {...(onResource ? { onSet: (u: number) => onResource(`feature:${f.id}`, u) } : {})}
-                  />
                 )}
               </li>
             ))}

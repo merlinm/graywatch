@@ -6642,7 +6642,9 @@ button.cs-medal:disabled {
   min-width: 34px;
   text-align: center;
 }
-.features li .pip-row {
+/* A feature's uses: at the right, as a spell level's slots are. */
+.features li .feature-pips {
+  float: right;
   margin-left: 6px;
 }
 /* Rest, left of the hit point tile */
