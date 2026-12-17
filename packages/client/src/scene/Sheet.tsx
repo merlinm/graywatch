@@ -678,7 +678,6 @@ export function Sheet({
                 </svg>
               </button>
             ))}
-            <span className="wield-name">{wieldName(wield.hand)}</span>
             {wield.dual !== undefined && (
               <button
                 type="button"
