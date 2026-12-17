@@ -11,13 +11,23 @@
 import { useEffect, useState } from 'react';
 import { ApiError, api, type Me } from '../api';
 
-const SEEN = 'graywatch.welcomed';
+/*
+ * The window opens only straight after signing in on the sign-in screen:
+ * the screen marks this tab as it signs in (Google's round trip keeps the
+ * tab's session storage), and the first account loaded after takes the
+ * mark away. A new tab, a reload or a visit while signed in has no mark.
+ */
+const SIGNING_IN = 'graywatch.signingIn';
 
-/** Signed out: the next sign-in opens it again. */
-export const forgetWelcome = () => sessionStorage.removeItem(SEEN);
+/** The sign-in screen, as it signs in. */
+export const signingIn = () => sessionStorage.setItem(SIGNING_IN, '1');
 
-/** Whether this tab should open the window for this account. */
-export const welcomeDue = (me: Me) => me.showWelcome && sessionStorage.getItem(SEEN) !== String(me.accountId);
+/** Whether this tab has just signed in; asking takes the mark away. */
+export const justSignedIn = (): boolean => {
+  const was = sessionStorage.getItem(SIGNING_IN) === '1';
+  sessionStorage.removeItem(SIGNING_IN);
+  return was;
+};
 
 export interface Demo {
   campaignId: number;
@@ -61,7 +71,6 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
       .catch(() => setInfo({ demo: null, party: [], about: '' }));
   }, []);
   const close = async (to?: string) => {
-    sessionStorage.setItem(SEEN, String(me.accountId));
     if (hide) await api('PUT', '/account/welcome', { showWelcome: false }).catch(() => undefined);
     if (to) location.hash = to;
     else if (location.hash === '#/welcome') location.hash = '#/';

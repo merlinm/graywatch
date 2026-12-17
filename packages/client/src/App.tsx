@@ -13,7 +13,7 @@ import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
 import { CharacterPage } from './character/CharacterPage';
 import { Home } from './home/Home';
-import { forgetWelcome, Welcome, welcomeDue } from './home/Welcome';
+import { justSignedIn, signingIn, Welcome } from './home/Welcome';
 import { ScenePage } from './scene/ScenePage';
 import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
@@ -38,11 +38,13 @@ export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const hash = useHash();
-  const [welcomed, setWelcomed] = useState(false);
+  /* Straight from the sign-in screen: the welcome window opens (if the account keeps it). */
+  const [greet, setGreet] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setMe(await api<Me>('GET', '/me'));
+      if (justSignedIn()) setGreet(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setMe(null);
       else setError((err as Error).message);
@@ -72,9 +74,7 @@ export function App() {
   const signOut = async () => {
     await api('POST', '/signout');
     session.forget();
-    /* The welcome window opens again at the next sign-in. */
-    forgetWelcome();
-    setWelcomed(false);
+    setGreet(false);
     setMe(null);
   };
   return (
@@ -133,11 +133,11 @@ export function App() {
           <Home me={me} reloadMe={load} />
         )}
       </main>
-      {(hash === '#/welcome' || (!welcomed && welcomeDue(me))) && (
+      {(hash === '#/welcome' || (greet && me.showWelcome)) && (
         <Welcome
           me={me}
           onClose={(changed) => {
-            setWelcomed(true);
+            setGreet(false);
             if (changed) void load();
           }}
         />
@@ -177,7 +177,14 @@ function SignIn({ onDone }: { onDone: () => void }) {
       {methods && !methods.google && !methods.dev && <p className="error">Sign-in is not set up on this server yet.</p>}
       {methods?.google && (
         <p>
-          <a className="button primary google-signin" href={`/api/auth/google?next=${encodeURIComponent(next)}`} onClick={() => session.forget()}>
+          <a
+            className="button primary google-signin"
+            href={`/api/auth/google?next=${encodeURIComponent(next)}`}
+            onClick={() => {
+              session.forget();
+              signingIn();
+            }}
+          >
             Sign in with Google
           </a>
         </p>
@@ -191,6 +198,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
                 key={a.accountId}
                 onClick={async () => {
                   session.forget();
+                  signingIn();
                   await api('POST', '/dev/signin', { accountId: a.accountId });
                   onDone();
                 }}

@@ -65,7 +65,6 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
     setWelcomeNote(null);
     try {
       await api('PUT', '/account/welcome', { showWelcome: v });
-      if (v) sessionStorage.removeItem('graywatch.welcomed');
       reloadMe();
     } catch {
       setWelcome(!v);
