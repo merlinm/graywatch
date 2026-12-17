@@ -84,63 +84,81 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
     return () => removeEventListener('keydown', key);
   });
   const demo = info?.demo ?? null;
+  /* First the choice, battle or campaigns, side by side and alike; the battle's details only once it is chosen. */
+  const [battle, setBattle] = useState(false);
   const picking = info && info.party.length > 0 && (choosing || !demo);
   return (
     <div className="hp-backdrop ask-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && void close()}>
       <div className="hp-modal welcome-modal" role="dialog" aria-label="Welcome to Graywatch">
         <h2>Welcome to Graywatch</h2>
         <p>A table for fifth-edition games: maps, characters and fights, with as much or as little of the rules handled for you as your table likes.</p>
-        <section className="welcome-demo">
-          <h3>Try a battle</h3>
-          {info?.about && <p className="muted">{info.about}</p>}
-          {demo && !choosing && (
-            <div className="welcome-actions">
-              <button className="primary" autoFocus onClick={() => enter(demo)}>
-                Continue the battle ({demo.side === 'gm' ? 'as the GM' : 'as a player'})
-              </button>
-              <button onClick={() => setChoosing(true)}>Start over…</button>
-            </div>
-          )}
-          {picking && (
-            <>
-              <p className="small">
-                Play one of the party: the others and the raiders are played for you. Or run the raiders as the GM, with the party played for you.
-                {demo && ' Starting over throws away the battle you have.'}
-              </p>
-              <PartyPicker party={info.party} pick={pick} onPick={setPick} />
+        {!battle ? (
+          <div className="welcome-choices">
+            <button className="welcome-choice" onClick={() => setBattle(true)}>
+              <b>Try a battle</b>
+              <span>
+                {demo
+                  ? 'Pick up your fight where you left it, or start it over.'
+                  : 'A short fight on a ready-made map: play one of the party, or run the raiders as the GM. The other side plays itself.'}
+              </span>
+            </button>
+            <button className="welcome-choice" onClick={() => void close()}>
+              <b>Go to my campaigns</b>
+              <span>Your campaigns and characters, on your home page.</span>
+            </button>
+          </div>
+        ) : (
+          <section className="welcome-demo">
+            <h3>Try a battle</h3>
+            {info?.about && <p className="muted">{info.about}</p>}
+            {demo && !choosing && (
               <div className="welcome-actions">
-                <button className="primary" disabled={busy} onClick={() => void start('player')}>
-                  Play {info.party[pick]?.name.split(' ')[0]}
+                <button className="primary" autoFocus onClick={() => enter(demo)}>
+                  Continue the battle ({demo.side === 'gm' ? 'as the GM' : 'as a player'})
                 </button>
-                <button disabled={busy} onClick={() => void start('gm')}>
-                  Run it as the GM
+                <button onClick={() => setChoosing(true)}>Start over…</button>
+                <button className="link" onClick={() => setBattle(false)}>
+                  Back
                 </button>
-                {demo && (
-                  <button className="link" disabled={busy} onClick={() => setChoosing(false)}>
+              </div>
+            )}
+            {picking && (
+              <>
+                <p className="small">
+                  Play one of the party: the others and the raiders are played for you. Or run the raiders as the GM, with the party played for you.
+                  {demo && ' Starting over throws away the battle you have.'}
+                </p>
+                <PartyPicker party={info.party} pick={pick} onPick={setPick} />
+                <div className="welcome-actions">
+                  <button className="primary" disabled={busy} onClick={() => void start('player')}>
+                    Play {info.party[pick]?.name.split(' ')[0]}
+                  </button>
+                  <button disabled={busy} onClick={() => void start('gm')}>
+                    Run it as the GM
+                  </button>
+                  <button className="link" disabled={busy} onClick={() => (demo ? setChoosing(false) : setBattle(false))}>
                     Back
                   </button>
-                )}
-              </div>
-              {busy && <p className="muted small">Setting up the battle…</p>}
-            </>
-          )}
-          {error && <p className="error">{error}</p>}
-        </section>
+                </div>
+                {busy && <p className="muted small">Setting up the battle…</p>}
+              </>
+            )}
+            {!info && <p className="muted small">Loading…</p>}
+            {error && <p className="error">{error}</p>}
+          </section>
+        )}
         <p className="small">
-          Your campaigns and characters are on your home page. The{' '}
+          The{' '}
           <a href="#/help" onClick={() => void close('#/help')}>
             help pages
           </a>{' '}
-          explain how play works.
+          explain how play works; this window is under Help any time.
         </p>
         <div className="welcome-foot">
           <label className="welcome-hide">
             <input type="checkbox" checked={hide} onChange={(e) => setHide(e.currentTarget.checked)} />
             Don&rsquo;t show this again
           </label>
-          <button disabled={busy} onClick={() => void close()}>
-            To my campaigns
-          </button>
         </div>
       </div>
     </div>
