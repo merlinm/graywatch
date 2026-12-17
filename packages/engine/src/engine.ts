@@ -303,22 +303,22 @@ const fail = (code: RuleError['code'], msg: string): never => {
 const sortIds = (ids: Iterable<string>) => [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** A check's bonus from the creature: a character's sheet where it has one, else its abilities. */
-function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 'tool', key: string): { bonus: number; name: string } {
+function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 'tool', key: string): { bonus: number; name: string; ability: Ability } {
   const sheet = who.kind === 'character' ? c.w.characters[who.id]?.sheet : null;
   const ability = (k: string) => ((ABILITIES as readonly string[]).includes(k) ? (k as Ability) : fail('invalid', `no ability "${String(k).slice(0, 20)}"`));
   if (kind === 'ability') {
     const a = ability(key);
-    return { bonus: abilityMod(who.abilities[a]), name: `${a.toUpperCase()} check` };
+    return { bonus: abilityMod(who.abilities[a]), name: `${a.toUpperCase()} check`, ability: a };
   }
   if (kind === 'save') {
     const a = ability(key);
     const bonus = sheet ? sheet.saves[a] : abilityMod(who.abilities[a]) + (who.saveProfs.includes(a) ? who.profBonus : 0);
-    return { bonus, name: `${a.toUpperCase()} save` };
+    return { bonus, name: `${a.toUpperCase()} save`, ability: a };
   }
   if (kind === 'skill') {
     const def = SRD_CONTENT.skills.find((s) => s.id === key) ?? fail('invalid', `no skill "${String(key).slice(0, 30)}"`);
     const bonus = sheet?.skills[key]?.bonus ?? abilityMod(who.abilities[def.ability]);
-    return { bonus, name: `${def.name} check` };
+    return { bonus, name: `${def.name} check`, ability: def.ability };
   }
   if (kind === 'tool') {
     /* `<tool>/<ability>`: the GM says which ability fits; proficiency (doubled with expertise) adds the bonus. */
@@ -326,7 +326,7 @@ function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 
     const tool = SRD_CONTENT.tools.find((t) => t.id === toolId) ?? fail('invalid', `no tool "${toolId.slice(0, 30)}"`);
     const a = ability(abilityKey);
     const prof = sheet?.tools.includes(tool.id) ? (sheet.toolExpertise?.includes(tool.id) ? 2 : 1) * sheet.profBonus : 0;
-    return { bonus: (sheet?.mods[a] ?? abilityMod(who.abilities[a])) + prof, name: `${tool.name} (${a.toUpperCase()})` };
+    return { bonus: (sheet?.mods[a] ?? abilityMod(who.abilities[a])) + prof, name: `${tool.name} (${a.toUpperCase()})`, ability: a };
   }
   return fail('invalid', 'kind is ability, save, skill or tool');
 }
@@ -647,6 +647,7 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
   if (conditions.includes('poisoned')) out.add('poison');
   if (conditions.includes('charmed')) out.add('charmed');
   if (conditions.includes('frightened')) out.add('frightened');
+  if (then.op === 'concentration') out.add('concentration');
   return [...out];
 }
 
@@ -4174,13 +4175,16 @@ const HANDLERS: Handlers = {
     let expr: string;
     let label = typeof i.label === 'string' ? i.label.trim().slice(0, 80) || null : null;
     let creatureId: string | null = null;
-    const mode = i.mode ?? 'normal';
+    let mode = i.mode ?? 'normal';
     if (!['normal', 'advantage', 'disadvantage'].includes(mode)) fail('invalid', 'mode is normal, advantage or disadvantage');
     if (i.check) {
       const who = view(c, i.check.creatureId);
       control(c, who);
       creatureId = who.id;
-      const { bonus, name } = checkBonus(c, who, i.check.kind, i.check.key);
+      const { bonus, name, ability } = checkBonus(c, who, i.check.kind, i.check.key);
+      /* A feature's advantage on checks with this ability (Stubborn: Charisma) adds to the mode asked for. */
+      if (i.check.kind !== 'save' && (who.traits?.checkAdvantage ?? []).some((x) => x.abilities.includes(ability)))
+        mode = resolveMode(mode === 'advantage' ? 2 : 1, mode === 'disadvantage' ? 1 : 0);
       const d20 = mode === 'advantage' ? '2d20kh1' : mode === 'disadvantage' ? '2d20kl1' : '1d20';
       expr = `${d20}${bonus < 0 ? '-' : '+'}${Math.abs(bonus)}`;
       label ??= name;

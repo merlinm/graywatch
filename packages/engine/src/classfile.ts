@@ -96,7 +96,7 @@ const CONDITIONS: readonly Condition[] = [
   'stunned',
   'unconscious',
 ];
-const THREATS: readonly SaveThreat[] = ['magic', 'poison', 'charmed', 'frightened'];
+const THREATS: readonly SaveThreat[] = ['magic', 'poison', 'charmed', 'frightened', 'concentration'];
 const BUILTIN_LISTS = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
 const PROPERTIES = ['finesse', 'heavy', 'thrown', 'light', 'reach', 'versatile', 'two-handed', 'ammunition', 'loading', 'simple', 'martial', 'unarmed'];
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;

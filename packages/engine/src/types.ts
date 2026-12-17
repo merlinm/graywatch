@@ -151,6 +151,8 @@ export interface ConditionalDamage {
 export interface CreatureTraits {
   /** Advantage on saves: of these abilities (all when missing), against what (anything when missing). */
   saveAdvantage?: { abilities?: Ability[]; vs?: SaveThreat; unlessBlinded?: boolean; source: string }[];
+  /** Advantage on ability checks (skills and tools too) made with these abilities. */
+  checkAdvantage?: { abilities: Ability[]; source: string }[];
   /** Roll a natural 1 on an attack roll or saving throw again, and use the new roll (Lucky). */
   lucky?: boolean;
   /** Dexterity saves against damage that halves: none on a success, half on a failure. */
@@ -209,7 +211,8 @@ export interface KengoTraits {
   whirlwind?: boolean;
 }
 /** What a save is against, for advantages that only count against some things. */
-export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened';
+/** What a save is against, for features that give advantage on some ('concentration': keeping a spell up after damage). */
+export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concentration';
 
 export type Side = 'party' | 'foe' | 'neutral';
 

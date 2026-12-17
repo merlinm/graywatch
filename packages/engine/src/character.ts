@@ -103,6 +103,8 @@ export interface FeatureData {
   /* What it does in play, on the map (CreatureTraits). */
   /** Advantage on saves: of these abilities (all when missing), against what (anything when missing). */
   saveAdvantage?: { abilities?: Ability[]; vs?: SaveThreat; unlessBlinded?: boolean };
+  /** Advantage on ability checks (skills and tools too) made with these abilities. */
+  checkAdvantage?: Ability[];
   lucky?: boolean;
   evasion?: boolean;
   initiativeAdvantage?: boolean;
@@ -1951,6 +1953,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     const d = f.data;
     if (!d) continue;
     if (d.saveAdvantage) (traits.saveAdvantage ??= []).push({ ...d.saveAdvantage, source: f.name });
+    if (d.checkAdvantage?.length) (traits.checkAdvantage ??= []).push({ abilities: [...d.checkAdvantage], source: f.name });
     if (d.lucky) traits.lucky = true;
     if (d.evasion) traits.evasion = true;
     if (d.initiativeAdvantage) traits.initiativeAdvantage = true;

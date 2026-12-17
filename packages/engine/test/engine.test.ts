@@ -569,6 +569,22 @@ describe('death saves and checks rolled by players', () => {
     expect(t.w.scene.deathSave).toBeNull();
   });
 
+  it('Stubborn: Charisma checks (skills too) at advantage; asked-for disadvantage cancels it', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, { sheet: { traits: { checkAdvantage: [{ abilities: ['cha'], source: 'Stubborn' }] } } });
+    const cha = Math.floor((t.c('ana').abilities.cha - 10) / 2);
+    const roll = (check: { creatureId: string; kind: 'ability' | 'skill'; key: string }, d20s: number[], mode?: 'disadvantage') =>
+      ev(t.do({ type: 'roll', check, ...(mode ? { mode } : {}) }, d20s, ana), 'dice.rolled');
+    expect(roll({ creatureId: 'ana', kind: 'ability', key: 'cha' }, [3, 17])).toMatchObject({ total: 17 + cha });
+    expect(roll({ creatureId: 'ana', kind: 'ability', key: 'cha' }, [3], 'disadvantage')).toMatchObject({
+      total: 3 + cha,
+      expr: expect.stringMatching(/^1d20/),
+    });
+    expect(roll({ creatureId: 'ana', kind: 'skill', key: 'persuasion' }, [4, 16]).expr).toMatch(/^2d20kh1/);
+    /* Not a Charisma check: one d20. */
+    expect(roll({ creatureId: 'ana', kind: 'ability', key: 'str' }, [4]).expr).toMatch(/^1d20/);
+  });
+
   it('a check rolled by hand takes the typed d20s', () => {
     const t = new Table({ settings: { players: { [ana.userId]: rolls('manual') } } });
     t.hero('ana', 2, 1);

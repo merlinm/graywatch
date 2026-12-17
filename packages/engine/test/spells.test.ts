@@ -580,6 +580,22 @@ describe('spell damage rolled by players', () => {
 });
 
 describe('lasting effects', () => {
+  it('Stubborn: advantage on the save to keep concentration', () => {
+    const t = new Table();
+    t.hero('cleric', 2, 1, { spellcasting: CLERIC, sheet: { traits: { saveAdvantage: [{ vs: 'concentration', source: 'Stubborn' }] } } });
+    t.hero('ana', 2, 2);
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.start([15, 10, 1]);
+    t.do({ type: 'cast', casterId: 'cleric', spellId: 'bless', targets: ['cleric', 'ana'] }, [], cleric);
+    t.do({ type: 'turn.end', creatureId: 'cleric' }, [], cleric);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    /* Hit for 5: the Con save's d20s 3 and 18, the better kept, + Bless 1d4 (1): concentration held. */
+    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'cleric', attackId: 'scimitar' }, [15, 3, 3, 18, 1]);
+    expect(ev(hit, 'save.rolled')).toMatchObject({ label: 'concentration on Bless', roll: { mode: 'advantage', natural: 18 }, success: true });
+    expect(t.types(hit)).not.toContain('concentration.ended');
+    replays(t);
+  });
+
   it('Bless adds 1d4 to attacks and saves, and needs concentration: damage can break it', () => {
     const t = new Table();
     t.hero('cleric', 2, 1, { spellcasting: CLERIC });

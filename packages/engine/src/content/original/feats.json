@@ -133,5 +133,29 @@
       ],
       "abilityBonus": { "dex": 1 }
     }
+  },
+  {
+    "id": "graywatch:feat:stubborn",
+    "name": "Stubborn",
+    "summary": "Once you have made up your mind, nothing shakes it: advantage on saves to keep your concentration and on Charisma checks, and +1 to Constitution or Charisma.",
+    "grants": {
+      "features": [
+        {
+          "id": "stubborn",
+          "name": "Stubborn",
+          "summary": "Advantage on saves to keep concentration.",
+          "automated": true,
+          "data": { "saveAdvantage": { "vs": "concentration" } }
+        },
+        {
+          "id": "stubborn-charisma",
+          "name": "Stubborn",
+          "summary": "Advantage on Charisma checks.",
+          "automated": true,
+          "data": { "checkAdvantage": ["cha"] }
+        }
+      ]
+    },
+    "choices": [{ "id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["con", "cha"] }]
   }
 ]
