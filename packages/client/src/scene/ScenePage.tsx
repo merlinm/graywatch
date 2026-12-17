@@ -404,7 +404,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const end = walkEnd(w);
       const from = { ...b, creatures: { ...b.creatures, [cr.id]: { ...cr, pos: here } } };
       const found = here.x === end.x && here.y === end.y ? { path: [], costFt: 0 } : findPath(from, cr.id, end);
-      if (found) return { ...w, cells: [at, ...found.path], start: now, duration: walkMs(cr, found.costFt + Math.hypot(at.x - here.x, at.y - here.y)) };
+      if (found) {
+        /* The old move is settled as the token turns: what waited on its walk (damage, the log) shows now. */
+        const s = stage.current;
+        const due = was.start + was.duration;
+        for (const step of s.steps) if (step.at === due) step.at = now;
+        s.busy = Math.max(now, ...walksRef.current.filter((x) => x.creatureId !== cr.id).map((x) => x.start + x.duration));
+        return { ...w, cells: [at, ...found.path], start: now, duration: walkMs(cr, found.costFt + Math.hypot(at.x - here.x, at.y - here.y)) };
+      }
     }
     const rest = walkRest(was, now);
     return { ...w, cells: [...rest.cells, ...w.cells.slice(1)], start: now, duration: rest.ms + w.duration };
