@@ -91,7 +91,7 @@ export const TERRAIN_COLORS: Record<string, string> = {
 };
 /** A colour '#rrggbb' as its red, green and blue. */
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-export const SIDE_COLORS = { party: '#2f6fd6', foe: '#c23b3b', neutral: '#7fb3e0' };
+export const SIDE_COLORS = { party: '#2f8a3a', foe: '#c23b3b', neutral: '#7fb3e0' };
 /** The sides of raised pieces in the 3D view: walls, doors, obstacles; '' the side of higher ground. */
 const SIDE_FILL: Record<string, string> = { '#': '#5a5562', '+': '#7a4f26', o: '#4f7563', '': '#8a7a62' };
 
