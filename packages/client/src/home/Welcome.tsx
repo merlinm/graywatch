@@ -3,15 +3,18 @@
  * "Don't show this again" (the account page turns it back on; the Help
  * menu opens it any time). Its main offer is the demo battle: the
  * account's own private fight, as one of the party or as the GM, the bot
- * playing the other side; continued, or started over. Once a browser tab
- * has shown it, that tab does not show it again. Closing it leaves the
- * player on their campaigns.
+ * playing the other side; continued, or started over. It opens once per
+ * sign-in (a new tab counts as one): reloading the page does not bring it
+ * back. Closing it leaves the player on their campaigns.
  */
 
 import { useEffect, useState } from 'react';
 import { ApiError, api, type Me } from '../api';
 
 const SEEN = 'graywatch.welcomed';
+
+/** Signed out: the next sign-in opens it again. */
+export const forgetWelcome = () => sessionStorage.removeItem(SEEN);
 
 /** Whether this tab should open the window for this account. */
 export const welcomeDue = (me: Me) => me.showWelcome && sessionStorage.getItem(SEEN) !== String(me.accountId);

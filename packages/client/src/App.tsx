@@ -13,7 +13,7 @@ import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
 import { CharacterPage } from './character/CharacterPage';
 import { Home } from './home/Home';
-import { Welcome, welcomeDue } from './home/Welcome';
+import { forgetWelcome, Welcome, welcomeDue } from './home/Welcome';
 import { ScenePage } from './scene/ScenePage';
 import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
@@ -72,6 +72,9 @@ export function App() {
   const signOut = async () => {
     await api('POST', '/signout');
     session.forget();
+    /* The welcome window opens again at the next sign-in. */
+    forgetWelcome();
+    setWelcomed(false);
     setMe(null);
   };
   return (
