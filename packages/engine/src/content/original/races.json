@@ -135,13 +135,13 @@
         {
           "id": "brackan-bite",
           "name": "Bite",
-          "summary": "Your jaws are a natural weapon: as a bonus action, you can bite a creature within reach for 1d4 piercing damage, with Strength.",
+          "summary": "Your jaws are a natural weapon: as a bonus action, you can bite a creature within reach for 1d8 piercing damage, with Strength.",
           "automated": true,
           "data": {
             "natural": {
               "id": "bite",
               "name": "Bite",
-              "dice": "1d4",
+              "dice": "1d8",
               "type": "piercing",
               "bonus": true
             }
