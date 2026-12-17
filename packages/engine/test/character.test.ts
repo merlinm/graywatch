@@ -1267,6 +1267,47 @@ describe('character backups', () => {
   });
 });
 
+describe('Ambidextrous', () => {
+  /* A dwarf fighter of 4th level with the given style, a dagger and a handaxe in hand, and the given pick at 4th level. */
+  const dual = (style: string, at4: string) => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    const b = dwarfFighter();
+    c.do({ type: 'character.saveDraft', build: { ...b, choices: { ...b.choices, 'class/style': [style] } } });
+    c.do({ type: 'character.finalize' });
+    c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
+    c.do({ type: 'character.levelUp', choices: { 'class@3/archetype': ['champion'] }, hp: 'average' });
+    expect(Array.isArray(c.do({ type: 'character.levelUp', choices: { 'class@4/asi': [at4] }, hp: 'average' }))).toBe(true);
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:weapon:dagger' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:dagger', on: true });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:weapon:handaxe', on: true });
+    const sh = c.s.sheet!;
+    const hit = (id: string) => sh.attacks.find((a) => a.id === id)!;
+    return { sh, dagger: hit('dagger'), handaxe: hit('handaxe') };
+  };
+  const AMBI = 'graywatch:feat:ambidextrous';
+  const HARDY = 'graywatch:feat:hardy-frame';
+
+  it('gives the Two-Weapon Fighting style, and +1 Dexterity', () => {
+    const without = dual('defense', HARDY);
+    expect(without.sh.traits?.offHand).toEqual({ attackId: 'handaxe' });
+    const ambi = dual('defense', AMBI);
+    expect(ambi.sh.traits?.offHand).toEqual({ attackId: 'handaxe', fullDamage: true });
+    expect(ambi.sh.abilities.dex).toBe(without.sh.abilities.dex + 1);
+    expect([ambi.dagger.toHit, ambi.dagger.damage[0]!.bonus]).toEqual([without.dagger.toHit, without.dagger.damage[0]!.bonus]);
+  });
+
+  it('with the style already had: +1 to hit and damage with each weapon while one is held in each hand', () => {
+    const without = dual('two-weapon', HARDY);
+    const ambi = dual('two-weapon', AMBI);
+    expect(ambi.sh.traits?.offHand).toEqual({ attackId: 'handaxe', fullDamage: true });
+    for (const k of ['dagger', 'handaxe'] as const) {
+      expect(ambi[k].toHit).toBe(without[k].toHit + 1);
+      expect(ambi[k].damage[0]!.bonus).toBe(without[k].damage[0]!.bonus + 1);
+    }
+  });
+});
+
 describe('multiclassing', () => {
   const CLERIC = 'srd51:class:cleric';
   const WIZARD = 'srd51:class:wizard';

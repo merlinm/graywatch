@@ -116,5 +116,22 @@
       ],
       "abilityBonus": { "wis": 1 }
     }
+  },
+  {
+    "id": "graywatch:feat:ambidextrous",
+    "name": "Ambidextrous",
+    "summary": "Either hand will do: the Two-Weapon Fighting style, or, if you already have it, +1 to hit and damage with each weapon while you hold one in each hand; and +1 Dexterity.",
+    "grants": {
+      "features": [
+        {
+          "id": "ambidextrous",
+          "name": "Ambidextrous",
+          "summary": "The Two-Weapon Fighting style (your ability modifier on the off-hand attack's damage); if you already have it, +1 to hit and damage with each weapon while you hold one in each hand.",
+          "automated": true,
+          "data": {}
+        }
+      ],
+      "abilityBonus": { "dex": 1 }
+    }
   }
 ]

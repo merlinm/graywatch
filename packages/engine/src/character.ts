@@ -1914,6 +1914,17 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
   }
 
+  /*
+   * Ambidextrous (a feat): the Two-Weapon Fighting style; with the style
+   * already had, +1 to hit and damage with each weapon while one is held in
+   * each hand.
+   */
+  const twoWeaponStyle = has('style-two-weapon') || has('ambidextrous');
+  if (has('ambidextrous') && has('style-two-weapon') && readied.length === 2)
+    for (const a of attacks)
+      if (readied.some((w) => w.id === a.source) && !a.id.endsWith('-thrown') && !a.id.endsWith('-2h'))
+        ride({ toHit: 1, damage: 1 }, a, { id: 'ambidextrous', name: 'Ambidextrous' });
+
   /* A feature that grows with its class counts that class's levels, not the character's (Dark One's Blessing, Lay on Hands). */
   const levelFor = (featureId: string) => classLevels.get(featureClass.get(featureId) ?? '') ?? level;
 
@@ -1923,7 +1934,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   if (readied.length === 2) {
     const off = readied[1]!;
     const offAttack = attacks.find((a) => a.source === off.id && !a.id.endsWith('-thrown') && !a.id.endsWith('-2h'));
-    if (offAttack) traits.offHand = { attackId: offAttack.id, ...(has('style-two-weapon') ? { fullDamage: true } : {}) };
+    if (offAttack) traits.offHand = { attackId: offAttack.id, ...(twoWeaponStyle ? { fullDamage: true } : {}) };
   }
   const ancestor = acc.features.find((f) => typeof f.data?.damageType === 'string')?.data?.damageType as DamageType | undefined;
   for (const f of acc.features) {
