@@ -143,6 +143,8 @@ export interface BoardProps {
   walks?: Walk[];
   /** Under fog: whether the viewer sees a creature where it is on its walk (not seen, it is not drawn there). */
   walkSeen?: (cr: Creature) => boolean;
+  /** A token that may not be moved now (on its walk in an encounter): a right click shows it cannot go, and does nothing. */
+  moveLocked?: (id: string) => boolean;
   /** Whether a move of this creature now plays as a walk: then a dropped token stays where it stood, to walk from there. */
   walksFor?: (id: string) => boolean;
   /** Objects placed on the map that the viewer may see (lights). */
@@ -3153,8 +3155,13 @@ export function Board(props: BoardProps) {
       rightPlans.current = { board, mover: rightMover, key, strike, move: foe ? null : props.planPath(rightMover, cell) };
     }
     const now = rightPlans.current!;
-    if (foe) return now.strike?.plan ? { kind: 'strike' as const, foe, plan: now.strike.plan } : { kind: 'menu' as const };
-    return now.move ? { kind: 'move' as const, path: now.move.path } : { kind: 'blocked' as const };
+    /* On its walk in an encounter: no other move, nor a strike that needs a step first. */
+    const locked = !!props.moveLocked?.(rightMover);
+    if (foe) {
+      if (!now.strike?.plan) return { kind: 'menu' as const };
+      return locked && now.strike.plan.path.length ? { kind: 'blocked' as const } : { kind: 'strike' as const, foe, plan: now.strike.plan };
+    }
+    return now.move && !locked ? { kind: 'move' as const, path: now.move.path } : { kind: 'blocked' as const };
   };
   const [rightAim, setRightAim] = useState<{ kind: keyof typeof RIGHT_CURSORS; foe: string | null } | null>(null);
   const aimAt = (e: React.PointerEvent | null) => {
@@ -3305,7 +3312,7 @@ export function Board(props: BoardProps) {
       g.to = p;
       const lead = board.creatures[g.id];
       if (lead) setGroupDrag({ dx: p.x - lead.pos.x, dy: p.y - lead.pos.y });
-    } else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id)) {
+    } else if (g.id && !props.aiming && props.tool === 'inspect' && props.canDrag(g.id) && !props.moveLocked?.(g.id)) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
       /* Onto a foe: a strike, from the side it came in from. */

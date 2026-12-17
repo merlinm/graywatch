@@ -385,9 +385,34 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* The GM putting a player's token somewhere out of combat: it is just there. */
     if (e.payload.gm && !cr.inCombat) return null;
     const cells = [e.payload.from, ...e.payload.path];
-    const ft = Math.max(1, Number(e.payload.costFt) || 0);
-    const k = PACE[motionFor(cr).speed];
-    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: k * Math.min(2500, Math.max(400, ft * WALK_MS_PER_FT)) };
+    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: walkMs(cr, Number(e.payload.costFt) || 0) };
+  };
+  /* How long a walk of so many feet takes, at the GM's pace. */
+  const walkMs = (cr: Creature, ft: number) => PACE[motionFor(cr).speed] * Math.min(2500, Math.max(400, Math.max(1, ft) * WALK_MS_PER_FT));
+  /*
+   * A new move of a token still walking. Out of combat it cuts the corner:
+   * from where it has got to, it heads for the new end by its own way there
+   * (the rules took both moves whole; only the drawing is shorter). In combat
+   * (where a walking token is not given another move) it walks out the rest first.
+   */
+  const walkOn = (was: Walk, w: Walk, now: number): Walk => {
+    const b = staged();
+    const cr = b?.creatures[w.creatureId];
+    const at = walkAt(was, now);
+    if (b && cr && !cr.inCombat) {
+      const here = { x: Math.round(at.x), y: Math.round(at.y) };
+      const end = walkEnd(w);
+      const from = { ...b, creatures: { ...b.creatures, [cr.id]: { ...cr, pos: here } } };
+      const found = here.x === end.x && here.y === end.y ? { path: [], costFt: 0 } : findPath(from, cr.id, end);
+      if (found) return { ...w, cells: [at, ...found.path], start: now, duration: walkMs(cr, found.costFt + Math.hypot(at.x - here.x, at.y - here.y)) };
+    }
+    const rest = walkRest(was, now);
+    return { ...w, cells: [...rest.cells, ...w.cells.slice(1)], start: now, duration: rest.ms + w.duration };
+  };
+  /* A token of an encounter still on its walk: it is given no other move until the walk is over. */
+  const lockedWalking = (id: string) => {
+    const now = Date.now();
+    return !!boardRef.current?.creatures[id]?.inCombat && walksRef.current.some((w) => w.creatureId === id && now < w.start + w.duration);
   };
   const show = useCallback(
     (events: StoredEvent[]) => {
@@ -428,8 +453,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         shown();
         const now = Date.now();
         const was = walksRef.current.find((x) => x.creatureId === w.creatureId && now < x.start + x.duration);
-        const rest = was ? walkRest(was, now) : null;
-        const walk: Walk = rest ? { ...w, cells: [...rest.cells, ...w.cells.slice(1)], start: now, duration: rest.ms + w.duration } : { ...w, start: now };
+        const walk: Walk = was ? walkOn(was, w, now) : { ...w, start: now };
         walksRef.current = [...walksRef.current.filter((x) => x.creatureId !== w.creatureId), walk];
         setWalks(walksRef.current);
         s.busy = Math.max(s.busy, walk.start + walk.duration);
@@ -2247,6 +2271,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             exactHp={(c) => gm || c.kind !== 'monster'}
             clock={scene.clock}
             canDrag={(id) => (freeHand || mine(id)) && !action}
+            moveLocked={lockedWalking}
             planPath={planPath}
             moveRange={moveRange}
             onHover={setHover}
