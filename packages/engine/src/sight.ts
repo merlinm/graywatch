@@ -90,18 +90,24 @@ export const partyMember = (c: Creature): boolean => c.side === 'party' && (c.ki
 export const partyEyes = (board: Board): Creature[] =>
   Object.values(board.creatures).filter((c) => partyMember(c) && !c.hidden && !c.death.dead && !c.conditions.includes('unconscious'));
 
+/* Where a light reaches, cleared after each use: a map's worth of bytes needn't be made anew for every light. */
+let shineScratch = new Uint8Array(0);
+
 /** Where a light shines: 2 bright, 1 dim, 0 not at all (keeps the brighter of what `out` has). */
 export function shine(map: GridMap, o: Cell, reachOf: { brightFt: number; dimFt: number }, out: Uint8Array): void {
   const { brightFt, dimFt } = reachOf;
   const reach = brightFt + dimFt;
-  const lit = new Uint8Array(out.length);
+  if (shineScratch.length !== out.length) shineScratch = new Uint8Array(out.length);
+  const lit = shineScratch;
   viewshed(map, o, reach, lit);
   const w = map.width;
   const b2 = brightFt * brightFt;
+  /* Read back what the light reached, clearing the scratch as it goes (a look marks nothing past its reach). */
   for (let y = Math.max(0, o.y - reach); y <= Math.min(map.height - 1, o.y + reach); y++)
     for (let x = Math.max(0, o.x - reach); x <= Math.min(w - 1, o.x + reach); x++) {
       const i = y * w + x;
       if (!lit[i]) continue;
+      lit[i] = 0;
       const v = (x - o.x) ** 2 + (y - o.y) ** 2 <= b2 ? 2 : 1;
       if (v > out[i]!) out[i] = v;
     }
@@ -145,17 +151,33 @@ export function partySight(
       extra.filter((e) => e.creature.light).map((e) => ({ light: e.creature.light!, at: e.at })),
     );
   const w = board.map.width;
-  const los = new Uint8Array(out.length);
+  /* The lit cells, and the box around them. */
+  const litAt: number[] = [];
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < shining.length; i++) {
+    if (!shining[i]) continue;
+    litAt.push(i);
+    const x = i % w;
+    const y = (i - x) / w;
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
+  const los = litAt.length ? new Uint8Array(out.length) : null;
   for (const e of looks) {
-    los.fill(0);
-    viewshed(board.map, e.at, Infinity, los);
+    /* By its own eyes: what is in line of sight within its sight (darkvision, or the dim light's own). */
     const dv = Math.max(e.creature.darkvisionFt ?? 0, light === 'dim' ? DIM_SIGHT_FT : DARK_SIGHT_FT);
-    for (let i = 0; i < los.length; i++) {
-      if (!los[i] || out[i]) continue;
-      const dx = (i % w) - e.at.x;
-      const dy = Math.floor(i / w) - e.at.y;
-      if (shining[i] || dx * dx + dy * dy <= dv * dv) out[i] = 1;
-    }
+    viewshed(board.map, e.at, dv, out);
+    if (!los) continue;
+    /* By the lights: the lit cells in line of sight, looking no farther than the farthest of them. */
+    const reach = Math.hypot(Math.max(e.at.x - x0, x1 - e.at.x), Math.max(e.at.y - y0, y1 - e.at.y));
+    los.fill(0);
+    viewshed(board.map, e.at, reach, los);
+    for (const i of litAt) if (los[i]) out[i] = 1;
   }
   return out;
 }
