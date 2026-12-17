@@ -145,8 +145,6 @@ export interface BoardProps {
   walkSeen?: (cr: Creature) => boolean;
   /** Whether a move of this creature now plays as a walk: then a dropped token stays where it stood, to walk from there. */
   walksFor?: (id: string) => boolean;
-  /** The viewer turns to the map (a press, the wheel): what is playing out jumps to its end. */
-  hurry?: () => void;
   /** Objects placed on the map that the viewer may see (lights). */
   objects?: MapObject[];
   /** The GM drags a placed object to a new cell. None: objects stay put. */
@@ -279,6 +277,20 @@ export function walkAt(w: Walk, now: number): Cell {
     d -= legs[i]!;
   }
   return walkEnd(w);
+}
+
+/** What is left of a walk at a time: from where it has got to, through the cells still ahead, and how long it had to go. */
+export function walkRest(w: Walk, now: number): { cells: Cell[]; ms: number } {
+  const ms = Math.max(0, w.start + w.duration - now);
+  const at = walkAt(w, now);
+  if (!ms) return { cells: [walkEnd(w)], ms: 0 };
+  /* The leg it is on: the first whose far end is not yet passed, by distance along the path. */
+  const t = (now - w.start) / w.duration;
+  const legs = w.cells.slice(1).map((p, i) => Math.hypot(p.x - w.cells[i]!.x, p.y - w.cells[i]!.y));
+  let d = legs.reduce((a, b) => a + b, 0) * (0.5 - Math.cos(Math.PI * Math.max(0, t)) / 2);
+  let i = 0;
+  while (i < legs.length - 1 && d > legs[i]!) d -= legs[i++]!;
+  return { cells: [at, ...w.cells.slice(i + 1)], ms };
 }
 
 export interface StrikePlan {
@@ -2353,16 +2365,6 @@ export function Board(props: BoardProps) {
   };
   const [cam, setCam] = useState(() => ({ on: on3d, ...goalOf(on3d, goalTilt, goalYaw, 0) }));
   const live = useRef({ zoom, offset, cam });
-  /* The map is the viewer's first: a press anywhere on it (a pan, a drag, a click) hurries what is playing out to its end. */
-  const hurry = useRef(props.hurry);
-  hurry.current = props.hurry;
-  useEffect(() => {
-    const v = viewport.current;
-    if (!v) return;
-    const onDown = () => hurry.current?.();
-    v.addEventListener('pointerdown', onDown, true);
-    return () => v.removeEventListener('pointerdown', onDown, true);
-  }, []);
   live.current = { zoom, offset, cam };
   const lastFrame = useRef(0);
   /* The easing's next frame, and whether Q or E is turning the board (the easing then stops, so the two never pull against each other). */
@@ -2929,7 +2931,6 @@ export function Board(props: BoardProps) {
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      hurry.current?.();
       const r = v.getBoundingClientRect();
       anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
       /* Lines and pages, as some mice send, count as a notch's worth of pixels. */

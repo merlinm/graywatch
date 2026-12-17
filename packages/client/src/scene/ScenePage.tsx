@@ -76,7 +76,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkAt, walkEnd, type StrikePlan, type Tool, type Walk } from './Board';
+import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkAt, walkEnd, walkRest, type StrikePlan, type Tool, type Walk } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
@@ -330,37 +330,35 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    * waits for it: its effects, dice and log lines, and the scene's new
    * state. Anything the viewer does on the map hurries it all to the end.
    */
-  const stage = useRef<{ steps: { run: () => void; ms: number }[]; timer: number | null }>({ steps: [], timer: null });
+  const stage = useRef<{ steps: { run: () => void; at: number }[]; timer: number | null; busy: number }>({ steps: [], timer: null, busy: 0 });
   const [walks, setWalks] = useState<Walk[]>([]);
   const walksRef = useRef<Walk[]>([]);
   walksRef.current = walks;
   const walking = useRef({ pathfinding: true });
+  /* Each step waits for its time (the end of the walks before it), then runs, in order. */
   const pump = useCallback(() => {
     const s = stage.current;
-    while (s.timer === null && s.steps.length) {
-      const step = s.steps.shift()!;
-      step.run();
-      if (step.ms > 0)
-        s.timer = window.setTimeout(() => {
-          s.timer = null;
-          pump();
-        }, step.ms);
-    }
-  }, []);
-  const hurry = useCallback(() => {
-    const s = stage.current;
-    if (s.timer === null && !s.steps.length) return;
     if (s.timer !== null) clearTimeout(s.timer);
     s.timer = null;
-    setWalks((w) => w.map((x) => ({ ...x, start: Math.min(x.start, Date.now() - x.duration) })));
-    for (const step of s.steps.splice(0)) step.run();
+    while (s.steps.length) {
+      const wait = s.steps[0]!.at - Date.now();
+      if (wait > 0) {
+        s.timer = window.setTimeout(pump, wait);
+        return;
+      }
+      s.steps.shift()!.run();
+    }
   }, []);
   /* A change to what is shown waits its turn on the stage. */
-  const present = useCallback((run: () => void) => {
-    const s = stage.current;
-    if (s.timer === null && !s.steps.length) return run();
-    s.steps.push({ run, ms: 0 });
-  }, []);
+  const present = useCallback(
+    (run: () => void) => {
+      const s = stage.current;
+      if (!s.steps.length && Date.now() >= s.busy) return run();
+      s.steps.push({ run, at: s.busy });
+      pump();
+    },
+    [pump],
+  );
   /* The board as it stands on the stage: a creature that has walked stands where it got to. */
   const staged = () => {
     const b = boardRef.current;
@@ -412,13 +410,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       for (const e of fresh) seen.current.add(e.gpos);
       if (!fresh.length) return;
       if (!live) return void setLog((l) => [...l, ...fresh].sort((a, b) => a.gpos - b.gpos).slice(-400));
-      const steps = stage.current.steps;
+      const s = stage.current;
       let batch: StoredEvent[] = [];
       const shown = () => {
         if (!batch.length) return;
         const b = batch;
         batch = [];
-        steps.push({ run: () => show(b), ms: 0 });
+        s.steps.push({ run: () => show(b), at: s.busy });
       };
       for (const e of fresh) {
         const w = walkOf(e);
@@ -426,14 +424,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           batch.push(e);
           continue;
         }
+        /* A move is never kept waiting: it walks at once, on from where the token has got to if it is still walking. */
         shown();
-        steps.push({
-          run: () => {
-            show([e]);
-            setWalks((ws) => [...ws.filter((x) => x.creatureId !== w.creatureId), { ...w, start: Date.now() }]);
-          },
-          ms: w.duration,
-        });
+        const now = Date.now();
+        const was = walksRef.current.find((x) => x.creatureId === w.creatureId && now < x.start + x.duration);
+        const rest = was ? walkRest(was, now) : null;
+        const walk: Walk = rest ? { ...w, cells: [...rest.cells, ...w.cells.slice(1)], start: now, duration: rest.ms + w.duration } : { ...w, start: now };
+        walksRef.current = [...walksRef.current.filter((x) => x.creatureId !== w.creatureId), walk];
+        setWalks(walksRef.current);
+        s.busy = Math.max(s.busy, walk.start + walk.duration);
+        show([e]);
       }
       shown();
       pump();
@@ -535,7 +535,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return () => clearTimeout(t);
   }, [marks]);
 
-  const fullBoard = useMemo(() => (view?.map ? boardOf({ scene: view.scene, characters: view.characters, map: view.map }) : null), [view]);
+  const rawBoard = useMemo(() => (view?.map ? boardOf({ scene: view.scene, characters: view.characters, map: view.map }) : null), [view]);
+  /* The board; a walker stands where its walk ends (it is drawn on its way there), so what is planned from it starts from there. */
+  const fullBoard = useMemo(() => {
+    if (!rawBoard || !walks.length) return rawBoard;
+    const creatures = { ...rawBoard.creatures };
+    for (const w of walks) if (creatures[w.creatureId]) creatures[w.creatureId] = { ...creatures[w.creatureId]!, pos: walkEnd(w) };
+    return { ...rawBoard, creatures };
+  }, [rawBoard, walks]);
   const gm = view?.role === 'gm';
   /* Fog: what the party sees now, and the board as players see it (others only where in sight). The GM may look as they do. */
   const [asPlayers, setAsPlayers] = useState(false);
@@ -618,17 +625,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [sight, lit, view, light, fogView] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
   boardRef.current = board;
-  /* A walk over, and the scene's state has it where it got to: the board draws it there itself. */
+  /* Walks over by the time the scene's state next changes: it has them where they got to, and the board draws them there itself. */
   useEffect(() => {
-    if (!walks.length || !fullBoard) return;
     const now = Date.now();
-    const left = walks.filter((w) => {
-      const at = fullBoard.creatures[w.creatureId]?.pos;
-      const end = walkEnd(w);
-      return now < w.start + w.duration + 5000 && !(now >= w.start + w.duration && (!at || (at.x === end.x && at.y === end.y)));
-    });
-    if (left.length !== walks.length) setWalks(left);
-  }, [fullBoard, walks]);
+    const left = walksRef.current.filter((w) => now < w.start + w.duration);
+    if (left.length !== walksRef.current.length) {
+      walksRef.current = left;
+      setWalks(left);
+    }
+  }, [rawBoard]);
   gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
@@ -2235,7 +2240,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 ? (cr) => partyMember(cr) || inSight(sight, board.map, { ...cr, pos: { x: Math.round(cr.pos.x), y: Math.round(cr.pos.y) } })
                 : undefined
             }
-            hurry={hurry}
             diceAway={(id) => setRolling((r) => r.filter((x) => x.id !== id))}
             fx={numbersOnStrip ? fx.filter((f) => !onStrip(f)) : fx}
             fog={fog}
