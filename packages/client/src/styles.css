@@ -14832,3 +14832,42 @@ a.hm-name:hover {
 .sheet-hero button.stat:hover:not(:disabled) {
   background: radial-gradient(circle at 35% 30%, #fff8e4, #efdcae 70%, #dcc28a);
 }
+
+/*
+ * The side sheet's HP and AC drawn as things: hit points in a heart, armor class in a shield. The tile
+ * goes clear and the shape (an SVG filling it) carries the parchment and gilt; the text sits on top.
+ */
+.sheet-hero .stat:has(> .stat-shape) {
+  position: relative;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.stat-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+.sheet-hero .stat > :not(.stat-shape) {
+  position: relative;
+  z-index: 1;
+}
+/* The heart's middle sits high (its point is below), the shield's a little high (its foot narrows). */
+.sheet-hero .stat:has(> .stat-shape-heart) {
+  padding-bottom: 12px;
+}
+.sheet-hero .stat:has(> .stat-shape-shield) {
+  padding-bottom: 8px;
+}
+.sheet-hero button.stat:has(> .stat-shape):hover:not(:disabled) {
+  background: none;
+}
+.sheet-hero button.stat:has(> .stat-shape):hover:not(:disabled) .stat-shape {
+  filter: drop-shadow(0 0 6px rgba(241, 211, 138, 0.8)) brightness(1.05);
+}

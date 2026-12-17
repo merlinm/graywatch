@@ -32,6 +32,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
 import { PortraitFx } from '../character/PortraitFx';
+import { StatShape } from '../character/StatShape';
 import { artUrl } from '../art';
 import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
 import type { Action } from './actions';
@@ -392,6 +393,7 @@ export function Sheet({
                   {c.tempHp ? <small> +{c.tempHp}</small> : null}
                 </b>
                 <span>HP ✎</span>
+                {character && <StatShape shape="heart" />}
               </button>
             ) : edit ? (
               <div className="stat">
@@ -401,6 +403,7 @@ export function Sheet({
                   {c.tempHp ? <small> +{c.tempHp}</small> : null}
                 </b>
                 <span>HP</span>
+                {character && <StatShape shape="heart" />}
               </div>
             ) : (
               <div className="stat">
@@ -409,11 +412,13 @@ export function Sheet({
                   {c.tempHp ? <small> +{c.tempHp}</small> : null}
                 </b>
                 <span>HP</span>
+                {character && <StatShape shape="heart" />}
               </div>
             )}
             <div className="stat">
               <b>{edit ? <Editable label="armor class" value={c.ac} onSave={(v) => edit('ac', v)} /> : c.ac}</b>
               <span>AC</span>
+              {character && <StatShape shape="shield" />}
             </div>
             {/* A character's movement left is on the map's bar; a monster's speed stays (the GM edits it here). */}
             {!character && (

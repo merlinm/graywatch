@@ -428,13 +428,13 @@ function Sheet({
                 <small>of {maxHp}</small>
                 {live?.tempHp ? <em>+{live.tempHp} temp</em> : null}
               </button>
-              <figcaption>Hit points</figcaption>
+              <figcaption>HP</figcaption>
             </figure>
             <figure className="cs-medal-wrap" title={sheet.ac.breakdown}>
               <div className="cs-medal shield">
                 <b>{sheet.ac.value}</b>
               </div>
-              <figcaption>Armor class</figcaption>
+              <figcaption>AC</figcaption>
             </figure>
             <figure className="cs-medal-wrap">
               <div className="cs-medal">
