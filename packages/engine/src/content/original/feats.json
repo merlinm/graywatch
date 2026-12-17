@@ -191,5 +191,22 @@
       ]
     },
     "choices": [{ "id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["int", "cha"] }]
+  },
+  {
+    "id": "graywatch:feat:fleet-footed",
+    "name": "Fleet Footed",
+    "summary": "Quick on your feet and quicker off the mark: +10 ft speed, +2 to initiative, and +1 Dexterity.",
+    "grants": {
+      "features": [
+        {
+          "id": "fleet-footed",
+          "name": "Fleet Footed",
+          "summary": "+10 ft speed and +2 to initiative.",
+          "automated": true,
+          "data": { "speedBonus": 10, "initiative": 2 }
+        }
+      ],
+      "abilityBonus": { "dex": 1 }
+    }
   }
 ]

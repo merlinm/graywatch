@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  abilityMod,
   backupOf,
   campaignProblems,
   decideCharacter,
@@ -1323,6 +1324,14 @@ describe('free feats', () => {
     c.do({ type: 'character.levelUp', choices: {}, hp: 'average' });
     c.do({ type: 'character.levelUp', choices: { 'class@3/archetype': ['champion'] }, hp: 'average' });
     expect(crit()).toBe(18);
+  });
+
+  it('Fleet Footed: +10 ft speed, +2 initiative and +1 Dexterity', () => {
+    const c = joined([1]);
+    const { speedFt, initiative, abilities } = c.s.sheet!;
+    c.do({ type: 'character.rechoose', path: 'free@1/feat', choices: { 'free@1/feat': ['graywatch:feat:fleet-footed'] } });
+    const dexUp = abilityMod(abilities.dex + 1) - abilityMod(abilities.dex);
+    expect(c.s.sheet).toMatchObject({ speedFt: speedFt + 10, initiative: initiative + 2 + dexUp, abilities: { dex: abilities.dex + 1 } });
   });
 
   it('follows the campaign: changed by the GM, gone on leaving, the picks kept for coming back', () => {
