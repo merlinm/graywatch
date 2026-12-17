@@ -3554,7 +3554,16 @@ const HANDLERS: Handlers = {
     if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
     if (!pathfinding(c) || who.ethereal) return freeMove(c, who, i.path, false);
     const check = checkPath(board(c), who, i.path);
-    scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: i.path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
+    /* The GM moving a player's token: marked, so the table sees it put there, not walk. */
+    const gm = c.actor.role === 'gm' && who.controller !== null && who.controller !== c.actor.userId;
+    scene(c, {
+      type: 'moved',
+      creatureId: who.id,
+      from: { ...who.pos },
+      path: i.path.map((p) => ({ x: p.x, y: p.y })),
+      costFt: check.costFt,
+      ...(gm ? { gm: true as const } : {}),
+    });
     zonesEntered(c, who.id, who.pos, i.path);
   },
 

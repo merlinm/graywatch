@@ -384,6 +384,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const walkOf = (e: StoredEvent): Walk | null => {
     if (e.type !== 'moved' || !walks_(e.payload.creatureId) || !e.payload.path?.length) return null;
     const cr = staged()!.creatures[e.payload.creatureId]!;
+    /* The GM putting a player's token somewhere out of combat: it is just there. */
+    if (e.payload.gm && !cr.inCombat) return null;
     const cells = [e.payload.from, ...e.payload.path];
     const ft = Math.max(1, Number(e.payload.costFt) || 0);
     const k = PACE[motionFor(cr).speed];
@@ -2222,7 +2224,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             range={rangeShade}
             dice={rolling}
             walks={walks}
-            walksFor={(id) => !freeHand && walks_(id)}
+            walksFor={(id) => {
+              /* The GM's move of a player's token out of combat is a jump: it lands at once. */
+              const cr = board.creatures[id];
+              const jump = gm && !!cr && !cr.inCombat && cr.controller !== null && cr.controller !== String(me.accountId);
+              return !freeHand && !jump && walks_(id);
+            }}
             walkSeen={
               sight && fogView
                 ? (cr) => partyMember(cr) || inSight(sight, board.map, { ...cr, pos: { x: Math.round(cr.pos.x), y: Math.round(cr.pos.y) } })

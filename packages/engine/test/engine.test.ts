@@ -66,6 +66,18 @@ describe('the scene: everything on the map just is', () => {
 });
 
 describe('free movement (outside combat)', () => {
+  it("marks the GM's moves of a player's token, so they show as a jump", () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.monster(goblin('g'), 6, 1);
+    const moved = (r: { event: { type: string } }[]) => r.find((x) => x.event.type === 'moved')!.event as { gm?: true };
+    const a = t.c('ana').pos;
+    const g = t.c('g').pos;
+    expect(moved(t.do({ type: 'move', creatureId: 'ana', path: [{ x: a.x, y: a.y + 5 }] }, [], ana)).gm).toBeUndefined();
+    expect(moved(t.do({ type: 'move', creatureId: 'ana', path: [{ x: a.x, y: a.y }] })).gm).toBe(true);
+    expect(moved(t.do({ type: 'move', creatureId: 'g', path: [{ x: g.x, y: g.y + 5 }] })).gm).toBeUndefined();
+  });
+
   it('lets friends overlap freely, even on one spot; foes by a foot at most', () => {
     const t = new Table();
     t.hero('ana', 1, 1);
