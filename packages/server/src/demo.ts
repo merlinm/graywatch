@@ -169,4 +169,6 @@ export const DEMO_MONSTERS: DemoMonster[] = [
   { monster: 'original:monster:lupren-whelp', at: [11, 5] },
   { monster: 'original:monster:lupren-whelp', at: [13, 6] },
   { monster: 'original:monster:pardin-prowler', name: 'Pardin scout', at: [16, 12] },
+  /* Lying in wait behind the fallen tree, close to where the party comes in. */
+  { monster: 'original:monster:lupren-raider', at: [6, 12] },
 ];
