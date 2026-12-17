@@ -1026,20 +1026,26 @@ div.row {
   font-size: 11px;
   color: #6b6253;
 }
-/* The save: small capitals, its number at their height, on one baseline. */
+/* The save: SAVE in bold small capitals, its number in lining figures, both centred top to bottom. */
 .ability .save {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: 0.35em;
+  gap: 0.4em;
   font-variant: small-caps;
   letter-spacing: 0.06em;
   font-size: 12px;
   line-height: 1;
   padding: 3px 2px;
 }
+.ability .save > span {
+  font-weight: 700;
+}
 .ability .save small {
-  font-size: 10px;
+  font-size: 13px;
+  font-variant: normal;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0;
 }
 .prof {
   font-weight: 700;
