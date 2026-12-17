@@ -529,8 +529,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /*
    * Where the walkers are now, to the cell: the fog rolls back as the party
    * walks, and the lights they carry go with them. Looked at each frame,
-   * changed only when a walker reaches another cell, and no more than about
-   * twelve times a second (the party's sight is worked out again each time).
+   * changed only when a walker reaches another cell, and no more than four
+   * times a second (the party's sight is worked out again each time), and
+   * once more as the walk ends.
    */
   const [walkHere, setWalkHere] = useState<Record<string, Cell>>({});
   useEffect(() => {
@@ -547,7 +548,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       }
       const key = JSON.stringify(here);
       const over = walks.every((w) => now >= w.start + w.duration);
-      if (key !== shown && (over || now - last >= 80)) {
+      if (key !== shown && (over || now - last >= 250)) {
         shown = key;
         last = now;
         setWalkHere(here);

@@ -2121,6 +2121,23 @@ const RIGHT_PAN_PX = 5;
 const RIGHT_CLICK_MS = 200;
 const RIGHT_FLICK_PX = 10;
 
+/* Cursors for a right click with a token of the viewer's chosen: footsteps (move here), crossed blades (strike), struck through (no attack left). */
+const cursorOf = (svg: string, fallback: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'>${svg}</svg>`)}") 14 14, ${fallback}`;
+const FEET_SVG =
+  "<g fill='#fff' stroke='#111' stroke-width='1.6'><path d='M8.5 3c2.4 0 3.4 2.8 3.4 5.6S10.9 14 8.5 14 5 11.4 5 8.6 6.1 3 8.5 3z'/><rect x='6' y='15.2' width='5' height='4.2' rx='2.1'/><path d='M19.5 8c2.4 0 3.5 2.8 3.5 5.6S21.9 19 19.5 19 16 16.4 16 13.6 17.1 8 19.5 8z'/><rect x='17' y='20.2' width='5' height='4.2' rx='2.1'/></g>";
+const BLADES_SVG =
+  "<g transform='translate(2 2)' fill='none' stroke-linecap='round'><path d='M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4' stroke='#111' stroke-width='5'/><path d='M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4' stroke='#fff' stroke-width='2.4'/></g>";
+const RIGHT_CURSORS = {
+  move: cursorOf(FEET_SVG, 'pointer'),
+  strike: cursorOf(BLADES_SVG, 'pointer'),
+  spent: cursorOf(
+    `${BLADES_SVG}<line x1='3' y1='25' x2='25' y2='3' stroke='#111' stroke-width='5'/><line x1='3' y1='25' x2='25' y2='3' stroke='#e03131' stroke-width='2.6'/>`,
+    'not-allowed',
+  ),
+  blocked: 'not-allowed',
+} as const;
+
 type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
@@ -3072,6 +3089,69 @@ export function Board(props: BoardProps) {
     return base?.id ?? null;
   };
 
+  /* A move dropped (or right clicked): sent, the token shown where it lands unless it will walk there. */
+  const sendMove = (id: string, path: Cell[]) => {
+    const to = path[path.length - 1];
+    const mark = to && !props.walksFor?.(id) ? { id, to } : null;
+    setLanding(mark);
+    void Promise.resolve(props.onDrop(id, path)).finally(() => setLanding((l) => (l === mark ? null : l)));
+  };
+  /* A strike dropped (or right clicked): moving beside the foe first, where it must. */
+  const sendStrike = (id: string, targetId: string, plan: StrikePlan) => {
+    const mark = plan.path.length && !props.walksFor?.(id) ? { id, to: plan.to } : null;
+    if (mark) setLanding(mark);
+    void Promise.resolve(props.onStrike!(id, targetId, plan)).finally(() => setLanding((l) => (l === mark ? null : l)));
+  };
+  /*
+   * A token of the viewer's chosen, which they may move: a right click on
+   * the map moves it there, and on a foe strikes it, as dropping a drag
+   * would. On a token (itself, a friend), the menu as ever.
+   */
+  const rightMover =
+    props.selectedId && props.tool === 'inspect' && !props.aiming && board.creatures[props.selectedId] && props.canDrag(props.selectedId)
+      ? props.selectedId
+      : null;
+  const rightPlans = useRef<{
+    board: RulesBoard;
+    mover: string;
+    key: string;
+    strike: { foe: string; plan: StrikePlan | null } | null;
+    move: MovePlan | null;
+  } | null>(null);
+  /* own: the token under the pointer (as it went down, for a click: the map holds the pointer after). */
+  const rightTarget = (e: { clientX: number; clientY: number; target: EventTarget | null }, own = tokenAt(e.target, e)) => {
+    if (!rightMover) return null;
+    const foe = figureAt(e, rightMover) ?? (own && own !== rightMover ? own : null);
+    if (own === rightMover && !foe) return { kind: 'menu' as const };
+    const cell = feet(e);
+    const key = foe ? `foe:${foe}` : `${cell.x},${cell.y}`;
+    const r = rightPlans.current;
+    if (!(r && r.board === board && r.mover === rightMover && r.key === key)) {
+      const strike = foe && props.strikeAt && props.onStrike ? { foe, plan: props.strikeAt(rightMover, foe, board.creatures[rightMover]!.pos) } : null;
+      rightPlans.current = { board, mover: rightMover, key, strike, move: foe ? null : props.planPath(rightMover, cell) };
+    }
+    const now = rightPlans.current!;
+    if (foe) return now.strike?.plan ? { kind: 'strike' as const, foe, plan: now.strike.plan } : { kind: 'menu' as const };
+    return now.move ? { kind: 'move' as const, path: now.move.path } : { kind: 'blocked' as const };
+  };
+  const [rightAim, setRightAim] = useState<{ kind: keyof typeof RIGHT_CURSORS; foe: string | null } | null>(null);
+  const aimAt = (e: React.PointerEvent | null) => {
+    const t = e ? rightTarget(e) : null;
+    const next =
+      t && t.kind !== 'menu' ? { kind: t.kind === 'strike' && !t.plan.canAttack ? ('spent' as const) : t.kind, foe: t.kind === 'strike' ? t.foe : null } : null;
+    if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe) setRightAim(next);
+    if (t?.kind === 'strike') {
+      const name = board.creatures[t.foe]?.name ?? 'it';
+      const title = t.plan.canAttack
+        ? `Right click to ${t.plan.draw ? 'draw and ' : ''}strike ${name} with ${t.plan.attackName}`
+        : `${t.plan.reason ?? 'No action left'}: a right click moves beside ${name} only`;
+      if (striking?.targetId !== t.foe || striking.title !== title) setStriking({ targetId: t.foe, can: t.plan.canAttack, title });
+    } else if (striking && !gesture.current) setStriking(null);
+  };
+  const rightCursor = rightAim ? RIGHT_CURSORS[rightAim.kind] : null;
+  /* Over a token: the strike cursor on the foe a right click would strike. */
+  const tokenCursor = (id: string) => (props.aiming ? 'crosshair' : rightAim?.foe === id && rightCursor ? rightCursor : 'pointer');
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -3162,6 +3242,7 @@ export function Board(props: BoardProps) {
     if (!g) {
       const over = !!props.onMoveObject && props.tool === 'inspect' && !props.aiming && !!objectNear(p);
       if (over !== overObj) setOverObj(over);
+      aimAt(over ? null : e);
       return;
     }
     if (g.kind === 'pan') setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
@@ -3258,6 +3339,13 @@ export function Board(props: BoardProps) {
       if (g.panning && !quick) return;
       if (g.panning) setOffset({ x: g.ox, y: g.oy });
       setDrag(null);
+      const t = rightTarget(e, g.id);
+      if (t && (t.kind === 'move' || t.kind === 'strike')) {
+        setStriking(null);
+        if (t.kind === 'move') sendMove(rightMover!, t.path);
+        else if (t.kind === 'strike') sendStrike(rightMover!, t.foe, t.plan);
+        return;
+      }
       props.onMenu(g.cell, g.id, g.at);
       return;
     }
@@ -3339,22 +3427,12 @@ export function Board(props: BoardProps) {
     if (g.dragging && g.id && g.strike && props.onStrike) {
       setDrag(null);
       setStriking(null);
-      const id = g.id;
-      const { targetId, plan } = g.strike;
-      const mark = plan.path.length && !props.walksFor?.(id) ? { id, to: plan.to } : null;
-      if (mark) setLanding(mark);
-      void Promise.resolve(props.onStrike(id, targetId, plan)).finally(() => setLanding((l) => (l === mark ? null : l)));
+      sendStrike(g.id, g.strike.targetId, g.strike.plan);
       return;
     }
     if (g.dragging) {
       setDrag(null);
-      if (g.id && g.plan) {
-        const id = g.id;
-        const to = g.plan.path[g.plan.path.length - 1];
-        const mark = to && !props.walksFor?.(id) ? { id, to } : null;
-        setLanding(mark);
-        void Promise.resolve(props.onDrop(id, g.plan.path)).finally(() => setLanding((l) => (l === mark ? null : l)));
-      }
+      if (g.id && g.plan) sendMove(g.id, g.plan.path);
       return;
     }
     if (props.tool === 'ping' && !props.aiming) props.onMark(feet(e));
@@ -3418,7 +3496,7 @@ export function Board(props: BoardProps) {
         data-token={cr.id}
         opacity={cr.hidden ? 0.45 : isDead(cr) ? 0.6 : cr.ethereal ? 0.8 : 1}
         className={cr.ethereal ? 'token-ethereal' : undefined}
-        style={{ cursor: props.aiming ? 'crosshair' : 'pointer' }}
+        style={{ cursor: tokenCursor(cr.id) }}
         transform={flatUp(cx, cy)}
       >
         {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
@@ -3555,7 +3633,7 @@ export function Board(props: BoardProps) {
           width: d,
           height: tall,
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
-          cursor: props.aiming ? 'crosshair' : 'pointer',
+          cursor: tokenCursor(cr.id),
           transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${zAt(cr.pos) + (dead ? 0.5 : chosen(cr) ? 2 : 1)}px) rotateZ(${-cam.yaw * k}deg) rotateX(${-cam.tilt * k}deg) translate(${-r}px, ${-r - (tall - r) * k}px)`,
         }}
       >
@@ -3627,7 +3705,7 @@ export function Board(props: BoardProps) {
         title={`${cr.name}: ${exact ? `${cr.hp}/${cr.maxHp} HP, AC ${cr.ac}` : hpBand(cr).label}${dead ? ' (dead)' : ''}${cr.hidden ? ' (hidden)' : ''}`}
         style={{
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
-          cursor: props.aiming ? 'crosshair' : 'pointer',
+          cursor: tokenCursor(cr.id),
           transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${z}px)`,
         }}
       >
@@ -3972,7 +4050,7 @@ export function Board(props: BoardProps) {
             ? 'crosshair'
             : overObj
               ? 'grab'
-              : 'default';
+              : (rightCursor ?? 'default');
   /* The feet the height tool would paint, corner to corner: with the 5 ft brush, whole squares. */
   const paintBox = (from: Cell, to: Cell) => {
     const k = props.paintFt;
@@ -4006,6 +4084,7 @@ export function Board(props: BoardProps) {
       onPointerLeave={() => {
         props.onHover(null);
         setPointer(null);
+        aimAt(null);
       }}
       onAuxClick={(e) => e.preventDefault()}
       onDragOver={(e) => {
