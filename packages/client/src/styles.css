@@ -14929,8 +14929,13 @@ a.hm-name:hover {
   border-bottom: 2px solid var(--gilt-dark);
   box-shadow:
     0 2px 0 #0008,
+    0 4px 8px -4px rgba(60, 30, 0, 0.45),
     inset 0 -1px 0 rgba(255, 220, 150, 0.2);
   overflow: hidden;
+  /* Held at the top while the sheet scrolls under it (the panel's 10px padding above). */
+  position: sticky;
+  top: -10px;
+  z-index: 5;
 }
 .sheet-hero .sheet-portrait {
   margin: 0 4px 0 6px;
