@@ -1010,7 +1010,7 @@ div.row {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4px;
+  padding: 3px 4px;
   line-height: 1.15;
 }
 .ab-name {
@@ -1026,14 +1026,24 @@ div.row {
   font-size: 11px;
   color: #6b6253;
 }
+/* The save: small capitals, its number at their height, on one baseline. */
 .ability .save {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35em;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
   font-size: 12px;
-  padding: 2px;
+  line-height: 1;
+  padding: 3px 2px;
+}
+.ability .save small {
+  font-size: 10px;
 }
 .prof {
   font-weight: 700;
 }
-.ability .save.prof::before,
 .skills .prof span:first-child::before {
   content: '● ';
   color: #1b4fa8;

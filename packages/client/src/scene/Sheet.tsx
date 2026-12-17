@@ -974,10 +974,9 @@ export function Sheet({
             const save = sheet ? sheet.saves[a] : mod(c.abilities[a]) + (c.saveProfs.includes(a) ? c.profBonus : 0);
             return (
               <div key={a} className="ability">
-                <button disabled={!canAct} onClick={() => roll('ability', a)} title={`Roll a ${a.toUpperCase()} check`}>
+                <button disabled={!canAct} onClick={() => roll('ability', a)} title={`Roll a ${a.toUpperCase()} check (score ${c.abilities[a]})`}>
                   <span className="ab-name">{a.toUpperCase()}</span>
                   <span className="ab-mod">{fmt(mod(c.abilities[a]))}</span>
-                  <span className="ab-score">{c.abilities[a]}</span>
                 </button>
                 <button
                   className={`save ${c.saveProfs.includes(a) ? 'prof' : ''}`}
@@ -985,7 +984,8 @@ export function Sheet({
                   onClick={() => roll('save', a)}
                   title={`Roll a ${a.toUpperCase()} save`}
                 >
-                  save {fmt(save)}
+                  <span>save</span>
+                  <small>{fmt(save)}</small>
                 </button>
               </div>
             );
