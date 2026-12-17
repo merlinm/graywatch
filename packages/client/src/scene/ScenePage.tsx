@@ -80,7 +80,7 @@ import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkAt, walkEnd
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
-import { LINGER_MS, ROLL_MS, placeThrows, type Shown } from './DiceTray';
+import { LINGER_MS, ROLL_MS, placeThrows, seatsFor, type Seat, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
@@ -300,6 +300,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    */
   const [rolling, setRolling] = useState<Shown[]>([]);
   const showsDice = useRef<((creatureId: string | null, by: string | null) => boolean) | null>(null);
+  /* Where each thrower sits round the table (kept up to date below). */
+  const seatOf = useRef<(by: string | null) => Seat>(seatsFor([]));
   const diceHeld = useRef<StoredEvent[]>([]);
   const diceTimer = useRef<number | null>(null);
   const rollDice = useCallback((events: StoredEvent[]) => {
@@ -311,7 +313,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const held = diceHeld.current.sort((a, b) => a.gpos - b.gpos);
       diceHeld.current = [];
       if (!boardRef.current || !showsDice.current) return;
-      const made: Shown[] = placeThrows(throwsFor(held, boardRef.current, showsDice.current));
+      const made: Shown[] = placeThrows(throwsFor(held, boardRef.current, showsDice.current), seatOf.current);
       if (!made.length) return;
       setRolling((r) => [...r, ...made].slice(-5));
       for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + 500);
@@ -652,6 +654,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         : diceMode === 'players'
           ? (cid, by) => (cid ? answersFor(cid) || board?.creatures[cid]?.kind === 'character' : by === String(me.accountId) || playerRolled(by))
           : (cid, by) => (cid ? answersFor(cid) : by === String(me.accountId));
+  const playerIds = (view?.members ?? [])
+    .filter((m) => m.role !== 'gm')
+    .map((m) => String(m.accountId))
+    .join(',');
+  useEffect(() => {
+    seatOf.current = seatsFor(playerIds ? playerIds.split(',') : []);
+  }, [playerIds]);
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
 
   /* A new turn: the strip scrolls back to show whose it is, in the middle where it can be. */

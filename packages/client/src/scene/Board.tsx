@@ -3025,8 +3025,20 @@ export function Board(props: BoardProps) {
   const placeDice = (d: Shown): Lying => {
     const had = lying.current.get(d.id);
     if (had) return had;
+    /* The board as it shows: the view, cut to the map where the map is smaller (tilted, the view alone). */
     const v = viewport.current!.getBoundingClientRect();
-    const p = at({ clientX: v.left + (v.width * d.x) / 100, clientY: v.top + (v.height * d.y) / 100 });
+    const m = tilted || cam.yaw ? v : svg.current!.getBoundingClientRect();
+    const left = Math.max(v.left, m.left);
+    const top = Math.max(v.top, m.top);
+    const w = Math.max(0, Math.min(v.right, m.right) - left);
+    const h = Math.max(0, Math.min(v.bottom, m.bottom) - top);
+    /* Kept in from the edge far enough that the whole throw shows. */
+    const inset = Math.min(80, w / 2, h / 2);
+    const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+    const p = at({
+      clientX: clamp(left + (w * d.x) / 100, left + inset, left + w - inset),
+      clientY: clamp(top + (h * d.y) / 100, top + inset, top + h - inset),
+    });
     const placed = { x: p.x * PX, y: p.y * PX, scale: Math.min(3, Math.max(0.4, 1 / live.current.zoom)) };
     if (lying.current.size > 40) for (const id of lying.current.keys()) if (!props.dice?.some((x) => x.id === id)) lying.current.delete(id);
     lying.current.set(d.id, placed);
