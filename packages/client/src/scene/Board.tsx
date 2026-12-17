@@ -2157,6 +2157,30 @@ export function Board(props: BoardProps) {
   /* The pointer within the viewport, for the follower. */
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  /*
+   * While the board pans or zooms it is marked moving: the browser then
+   * slides one layer drawn once, with its big shadow and the looping
+   * glows paused, in place of painting the whole board again each frame.
+   * A moment after it stops, it is drawn again, sharp at the new zoom.
+   */
+  const zoomer = useRef<HTMLDivElement>(null);
+  const settle = useRef<number | null>(null);
+  const viewed = useRef(false);
+  useEffect(() => {
+    const el = zoomer.current;
+    if (!el) return;
+    if (!viewed.current) {
+      viewed.current = true;
+      return;
+    }
+    el.classList.add('moving');
+    if (settle.current !== null) clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      settle.current = null;
+      el.classList.remove('moving');
+    }, 250);
+  }, [offset, zoom]);
+  useEffect(() => () => void (settle.current !== null && clearTimeout(settle.current)), []);
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
   /* The map editor's line or room being drawn, grid corner to grid corner. */
@@ -3869,6 +3893,7 @@ export function Board(props: BoardProps) {
       }}
     >
       <div
+        ref={zoomer}
         className={tilted ? 'zoomer tilted' : 'zoomer'}
         style={{
           width: w,

@@ -321,6 +321,14 @@ button.icon[aria-pressed='true'] {
   transform-origin: 0 0;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
+/* Panning or zooming (Board): one layer slid as drawn, no shadow, the looping glows paused. */
+.zoomer.moving {
+  will-change: transform;
+  box-shadow: none;
+}
+.zoomer.moving * {
+  animation-play-state: paused !important;
+}
 .zoomer canvas,
 .zoomer svg,
 .zoomer .grid-lines {
