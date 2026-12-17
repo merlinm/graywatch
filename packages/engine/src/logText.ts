@@ -34,7 +34,11 @@ const fmtClock = (s: number) => {
   return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 const roll = (r: { rolls: number[]; mode: string } | null) =>
-  r ? (r.rolls.length > 1 ? `${r.mode === 'advantage' ? 'adv' : 'dis'} ${r.rolls.join('/')}` : `${r.rolls[0]}`) : '—';
+  r
+    ? r.rolls.length > 1
+      ? `${r.rolls.length > 2 ? '2×' : ''}${r.mode.endsWith('advantage') && !r.mode.endsWith('disadvantage') ? 'adv' : 'dis'} ${r.rolls.join('/')}`
+      : `${r.rolls[0]}`
+    : '—';
 const spellName = (id: string) => spell(id)?.name ?? id;
 /** "sneak-attack" → "Sneak Attack". */
 const titled = (id: string) => id.replace(/(^|-)(\w)/g, (_, dash: string, c: string) => `${dash ? ' ' : ''}${c.toUpperCase()}`);

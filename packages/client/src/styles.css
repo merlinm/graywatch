@@ -996,6 +996,75 @@ div.row {
 .seg button:last-child {
   border-radius: 0 4px 4px 0;
 }
+/* The roll's mode: five raised buttons, the signs red for disadvantage and green for advantage; the one picked filled. */
+.rollbar {
+  display: inline-flex;
+  gap: 1.5px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.rollbar button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 4px;
+  margin: 0;
+  border: 1px solid #a8875a;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fbf3df, #ecdcb6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 1px 1px rgba(60, 40, 20, 0.25);
+}
+.rollbar button svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.rollbar button.dis {
+  color: #8b1e1e;
+}
+.rollbar button.adv {
+  color: #2f6b2a;
+}
+.rollbar button.mid {
+  color: #3e2f1f;
+}
+.rollbar button.on {
+  background: #8b1e1e;
+  border-color: #6d1414;
+  color: #fff;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.rollbar button.on.adv {
+  background: #2f6b2a;
+  border-color: #22501f;
+}
+.rollbar button.on.mid {
+  background: #5a4630;
+  border-color: #3e2f1f;
+}
+/* Under the pointer: a touch lighter, the picked one keeping its colour (over the page's red for a picked button). */
+.rollbar button:hover:not(:disabled):not(.on) {
+  background: linear-gradient(180deg, #fffaec, #f3e4c2);
+}
+.rollbar button.on:hover:not(:disabled) {
+  background: #9c2424;
+}
+.rollbar button.on.adv:hover:not(:disabled) {
+  background: #387c32;
+}
+.rollbar button.on.mid:hover:not(:disabled) {
+  background: #6a543a;
+}
+/* A mode the creature's features or conditions call for: ringed in amber, the choice left to the player. */
+.rollbar button.hint:not(.on) {
+  box-shadow: inset 0 0 0 2px #d08a00;
+}
 .abilities {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

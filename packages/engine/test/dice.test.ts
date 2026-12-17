@@ -33,6 +33,9 @@ describe('dice notation', () => {
   it('rolls d20 with advantage and disadvantage', () => {
     expect(rollD20(scriptedRng([4, 17]), 'advantage')).toEqual({ mode: 'advantage', rolls: [4, 17], natural: 17 });
     expect(rollD20(scriptedRng([4, 17]), 'disadvantage').natural).toBe(4);
+    /* Double: three dice, the highest or the lowest kept. */
+    expect(rollD20(scriptedRng([4, 17, 9]), 'double-advantage')).toEqual({ mode: 'double-advantage', rolls: [4, 17, 9], natural: 17 });
+    expect(rollD20(scriptedRng([12, 17, 9]), 'double-disadvantage').natural).toBe(9);
     expect(resolveMode(2, 1)).toBe('normal');
     expect(resolveMode(1, 0)).toBe('advantage');
   });
@@ -42,6 +45,8 @@ describe('dice notation', () => {
     expect(d20Chance(0, 30)).toBeCloseTo(0.05);
     expect(d20Chance(20, 2)).toBeCloseTo(0.95);
     expect(d20Chance(5, 15, 'advantage')).toBeCloseTo(1 - 0.45 ** 2);
+    expect(d20Chance(5, 15, 'double-advantage')).toBeCloseTo(1 - 0.45 ** 3);
+    expect(d20Chance(5, 15, 'double-disadvantage')).toBeCloseTo(0.55 ** 3);
   });
 
   it('seeded rng stays in range', () => {

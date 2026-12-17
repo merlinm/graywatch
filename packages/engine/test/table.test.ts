@@ -22,6 +22,18 @@ describe('dice roller and chat', () => {
     expect(save).toMatchObject({ expr: '1d20+4', total: 15, label: 'CON save', creatureId: 'ana' });
     const adv = ev(t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'ability', key: 'str' }, mode: 'advantage' }, [3, 17], ana), 'dice.rolled');
     expect(adv).toMatchObject({ expr: '2d20kh1+3', total: 20, label: 'STR check' });
+    /* Double advantage or disadvantage: three dice, the highest or the lowest. */
+    const adv2 = ev(
+      t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'ability', key: 'str' }, mode: 'double-advantage' }, [3, 17, 9], ana),
+      'dice.rolled',
+    );
+    expect(adv2).toMatchObject({ expr: '3d20kh1+3', total: 20 });
+    const dis2 = ev(
+      t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'ability', key: 'str' }, mode: 'double-disadvantage' }, [13, 17, 9], ana),
+      'dice.rolled',
+    );
+    expect(dis2).toMatchObject({ expr: '3d20kl1+3', total: 12 });
+    expect(t.refuse({ type: 'roll', check: { creatureId: 'ana', kind: 'ability', key: 'str' }, mode: 'triple' as never }, ana)).toBe('invalid');
     const skill = ev(t.do({ type: 'roll', check: { creatureId: 'ana', kind: 'skill', key: 'stealth' } }, [10], ana), 'dice.rolled');
     expect(skill).toMatchObject({ expr: '1d20+1', label: 'Stealth check' });
     /* Only the creature's controller (or the GM) rolls for it. */

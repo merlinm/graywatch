@@ -73,6 +73,9 @@ describe('the engine off', () => {
     /* The attack is spent, as advice. A second press is not refused. */
     expect(t.w.scene.combat!.turns['ana']!.actionUsed).toBe(true);
     t.do({ type: 'attack.roll', creatureId: 'ana', attackId: sword.id }, [10], ana);
+    const low = ev(t.do({ type: 'attack.roll', creatureId: 'ana', attackId: sword.id, mode: 'double-disadvantage' }, [15, 4, 9], ana), 'dice.rolled');
+    expect(low).toMatchObject({ expr: `3d20kl1+${sword.toHit}`, total: 4 + sword.toHit });
+    expect(low.label).toMatch(/to hit \(double disadvantage\)/);
     const dice = Number(sword.damage[0]!.dice.match(/^(\d*)d/)![1] || 1);
     const crit = t.do({ type: 'damage.roll', creatureId: 'ana', attackId: sword.id, crit: true }, Array(dice * 2).fill(2), ana);
     expect(ev(crit, 'dice.rolled').label).toMatch(/critical/);
@@ -168,5 +171,10 @@ describe('the engine off', () => {
     const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: sword, mode: 'advantage' }, [2, 19, 1]);
     expect(ev(r, 'attack.rolled')).toMatchObject({ roll: { mode: 'advantage', rolls: [2, 19], natural: 19 } });
     expect(ev(r, 'attack.rolled').advantage).toContain('the GM ruled advantage');
+    /* Double advantage: three dice, the highest kept. */
+    t.do({ type: 'gm.turn', creatureId: 'ana' });
+    const r2 = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: sword, mode: 'double-advantage' }, [2, 3, 18, 1]);
+    expect(ev(r2, 'attack.rolled')).toMatchObject({ roll: { mode: 'double-advantage', rolls: [2, 3, 18], natural: 18 } });
+    expect(ev(r2, 'attack.rolled').advantage).toContain('the GM ruled double advantage');
   });
 });

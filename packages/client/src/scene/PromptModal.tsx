@@ -3,7 +3,18 @@
  * reactions to answer. The only window over the map; drag it by its title.
  */
 
-import { attackContext, REACTION_TIMEOUT_SEC, rollBy, RuleError, type AttackWait, type Board, type CastWait, type SceneState } from '@graywatch/engine';
+import {
+  attackContext,
+  d20Count,
+  modeName,
+  REACTION_TIMEOUT_SEC,
+  rollBy,
+  RuleError,
+  type AttackWait,
+  type Board,
+  type CastWait,
+  type SceneState,
+} from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 
 /** The melee attacks a reactor could make against the mover right now. */
@@ -89,15 +100,16 @@ export function PromptModal({
     const typedA = rollBy(scene.settings, board.creatures[w.attackerId]?.controller ?? null, 'attacks') === 'manual';
     const key = `attack-${w.stage}`;
     if (w.stage === 'hit') {
-      const two = w.mode !== 'normal';
+      const n = d20Count(w.mode);
+      const two = n > 1;
       return (
         <div className="prompt">
           <p>
             <b>{name(w.attackerId)}</b> attacks <b>{name(w.targetId)}</b> with {w.name}
-            {two ? ` (${w.mode}: roll two d20s)` : ''}.
+            {two ? ` (${modeName(w.mode)}: roll ${n === 2 ? 'two' : 'three'} d20s)` : ''}.
           </p>
           <div className="buttons">
-            {typedA && <input aria-label="Your d20" size={two ? 6 : 4} placeholder={two ? 'd20 d20' : 'd20'} {...field(key)} />}
+            {typedA && <input aria-label="Your d20" size={2 + 2 * n} placeholder={Array(n).fill('d20').join(' ')} {...field(key)} />}
             <button
               className="primary"
               onClick={() => {

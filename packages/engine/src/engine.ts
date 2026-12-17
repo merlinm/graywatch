@@ -1,5 +1,21 @@
 import { deepEqual } from './equal';
-import { DiceError, keptRolls, parseDice, rollD20, resolveMode, rollDice, type D20Roll, type RollMode } from './dice';
+import {
+  d20Count,
+  d20Expr,
+  DiceError,
+  favoured,
+  hindered,
+  isRollMode,
+  keptD20,
+  keptRolls,
+  modeName,
+  parseDice,
+  rollD20,
+  resolveMode,
+  rollDice,
+  type D20Roll,
+  type RollMode,
+} from './dice';
 import { SRD_CONTENT } from './character';
 import {
   checkPath,
@@ -381,7 +397,7 @@ function d20(c: Ctx, who: Creature, mode: RollMode): D20Roll {
   const again = c.rng.int(20);
   const pool = [...roll.rolls];
   pool.splice(pool.indexOf(1), 1, again);
-  const natural = mode === 'advantage' ? Math.max(...pool) : mode === 'disadvantage' ? Math.min(...pool) : again;
+  const natural = keptD20(mode, pool);
   return { mode, rolls: [...roll.rolls, again], natural, lucky: true };
 }
 
@@ -595,10 +611,10 @@ function rollSave(
   if (sure) success = true;
   else if (!sc.autoFail) {
     if (natural) {
-      const need = sc.mode === 'normal' ? 1 : 2;
+      const need = d20Count(sc.mode);
       if (!Array.isArray(natural) || natural.length !== need || natural.some((n) => !Number.isInteger(n) || n < 1 || n > 20))
-        fail('invalid', `enter ${need === 1 ? 'one d20' : `two d20s (${sc.mode})`}, each 1-20`);
-      const pick = sc.mode === 'advantage' ? Math.max(...natural) : Math.min(...natural);
+        fail('invalid', `enter ${need === 1 ? 'one d20' : `${need === 2 ? 'two' : 'three'} d20s (${modeName(sc.mode)})`}, each 1-20`);
+      const pick = keptD20(sc.mode, natural);
       roll = { mode: sc.mode, rolls: [...natural], natural: pick };
     } else roll = d20(c, target, sc.mode);
     bonusDice = rollBonusDice(c, target.saveDice);
@@ -732,8 +748,8 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
   if (x.oncePerTurn && used.includes(x.id)) return false;
   if (x.when === 'wounded') return target.hp < target.maxHp;
   if (x.when === 'advantage-or-ally') {
-    if (mode === 'disadvantage') return false;
-    if (mode === 'advantage') return true;
+    if (hindered(mode)) return false;
+    if (favoured(mode)) return true;
     /* Another creature hostile to the target, able to act, within 5 ft of it. */
     return Object.values(board(c).creatures).some(
       (o) => !o.ethereal && o.id !== attacker.id && o.id !== target.id && isHostile(o, target) && isAlive(o) && !isIncapacitated(o) && withinFt(o, target, 5),
@@ -757,8 +773,8 @@ function prepareAttack(
   /* The GM's ruling on advantage stands over the rules'. */
   if (ruled) {
     ctx.mode = ruled;
-    if (ruled === 'advantage') ctx.advantage = [...ctx.advantage, 'the GM ruled advantage'];
-    if (ruled === 'disadvantage') ctx.disadvantage = [...ctx.disadvantage, 'the GM ruled disadvantage'];
+    if (favoured(ruled)) ctx.advantage = [...ctx.advantage, `the GM ruled ${modeName(ruled)}`];
+    if (hindered(ruled)) ctx.disadvantage = [...ctx.disadvantage, `the GM ruled ${modeName(ruled)}`];
     if (ruled === 'normal') {
       ctx.advantage = [];
       ctx.disadvantage = [];
@@ -777,7 +793,7 @@ function prepareAttack(
     };
   /* Someone guarding the target (Protection, Hold the Line): disadvantage, for their reaction. Not on an attack already at it. */
   let guard: Creature | undefined;
-  if (!ruled && ctx.mode !== 'disadvantage' && isHostile(attacker, t)) {
+  if (!ruled && !hindered(ctx.mode) && isHostile(attacker, t)) {
     const b = board(c);
     guard = c.w.scene.tokenOrder
       .map((id) => b.creatures[id])
@@ -848,10 +864,10 @@ function partsToRoll(c: Ctx, carry: HitCarry): NonNullable<AttackWait['parts']> 
   });
 }
 
-/** The d20s a player typed for an attack: one, or two with advantage or disadvantage. */
+/** The d20s a player typed for an attack: one, two with advantage or disadvantage, three with double. */
 function typedRoll(natural: number[], mode: RollMode): D20Roll {
-  const rolls = typedD20s(natural, mode === 'normal' ? 1 : 2);
-  return { mode, rolls: [...rolls], natural: mode === 'advantage' ? Math.max(...rolls) : mode === 'disadvantage' ? Math.min(...rolls) : rolls[0]! };
+  const rolls = typedD20s(natural, d20Count(mode));
+  return { mode, rolls: [...rolls], natural: keptD20(mode, rolls) };
 }
 
 function resolveAttack(
@@ -3640,12 +3656,7 @@ const HANDLERS: Handlers = {
 
   attack(c, i) {
     if (!engineOn(c)) fail('engine_off', 'the rules engine is off: roll to hit and damage instead');
-    const mode =
-      i.mode === undefined
-        ? null
-        : ['normal', 'advantage', 'disadvantage'].includes(i.mode)
-          ? i.mode
-          : fail('invalid', 'mode is normal, advantage or disadvantage');
+    const mode = i.mode === undefined ? null : isRollMode(i.mode) ? i.mode : fail('invalid', 'mode is normal, advantage, disadvantage or double either');
     if (mode) gmOnly(c);
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
     const a = acting(c, i.attackerId);
@@ -3711,10 +3722,10 @@ const HANDLERS: Handlers = {
   'attack.roll'(c, i) {
     const { who, attack } = handAttack(c, i.creatureId, i.attackId);
     const mode = i.mode ?? 'normal';
-    if (!['normal', 'advantage', 'disadvantage'].includes(mode)) fail('invalid', 'mode is normal, advantage or disadvantage');
-    const d20 = mode === 'advantage' ? '2d20kh1' : mode === 'disadvantage' ? '2d20kl1' : '1d20';
+    if (!isRollMode(mode)) fail('invalid', 'mode is normal, advantage, disadvantage or double either');
+    const d20 = d20Expr(mode);
     const toHit = attack.toHit + (who.weaponBonus ?? 0);
-    handRoll(c, who, `${d20}${toHit < 0 ? '-' : '+'}${Math.abs(toHit)}`, `${attack.name}: to hit${mode === 'normal' ? '' : ` (${mode})`}`);
+    handRoll(c, who, `${d20}${toHit < 0 ? '-' : '+'}${Math.abs(toHit)}`, `${attack.name}: to hit${mode === 'normal' ? '' : ` (${modeName(mode)})`}`);
     /* It spends the attack, as advice: nothing is refused for it. */
     if (!engineOn(c) && c.w.scene.combat?.turns[who.id]) scene(c, { type: 'attack.made', creatureId: who.id, attackId: attack.id });
   },
@@ -4201,8 +4212,8 @@ const HANDLERS: Handlers = {
     let expr: string;
     let label = typeof i.label === 'string' ? i.label.trim().slice(0, 80) || null : null;
     let creatureId: string | null = null;
-    let mode = i.mode ?? 'normal';
-    if (!['normal', 'advantage', 'disadvantage'].includes(mode)) fail('invalid', 'mode is normal, advantage or disadvantage');
+    let mode: RollMode = i.mode ?? 'normal';
+    if (!isRollMode(mode)) fail('invalid', 'mode is normal, advantage, disadvantage or double either');
     if (i.check) {
       const who = view(c, i.check.creatureId);
       control(c, who);
@@ -4210,8 +4221,9 @@ const HANDLERS: Handlers = {
       const { bonus, name, ability } = checkBonus(c, who, i.check.kind, i.check.key);
       /* A feature's advantage on checks with this ability (Stubborn: Charisma) adds to the mode asked for. */
       if (i.check.kind !== 'save' && (who.traits?.checkAdvantage ?? []).some((x) => x.abilities.includes(ability)))
-        mode = resolveMode(mode === 'advantage' ? 2 : 1, mode === 'disadvantage' ? 1 : 0);
-      const d20 = mode === 'advantage' ? '2d20kh1' : mode === 'disadvantage' ? '2d20kl1' : '1d20';
+        /* Any advantage and any disadvantage cancel; advantage on a double stays double. */
+        mode = hindered(mode) ? 'normal' : mode === 'normal' ? 'advantage' : mode;
+      const d20 = d20Expr(mode);
       expr = `${d20}${bonus < 0 ? '-' : '+'}${Math.abs(bonus)}`;
       label ??= name;
     } else {
@@ -4227,7 +4239,7 @@ const HANDLERS: Handlers = {
       rollBy(c.w.scene.settings, view(c, i.check.creatureId).controller, i.check.kind === 'save' ? 'saves' : 'checks') === 'manual' &&
       engineOn(c)
     ) {
-      const dice = typedD20s(i.natural, mode === 'normal' ? 1 : 2);
+      const dice = typedD20s(i.natural, d20Count(mode));
       let k = 0;
       rng = { int: () => dice[k++]! };
       entered = true;

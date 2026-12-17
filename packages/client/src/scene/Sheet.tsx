@@ -25,6 +25,9 @@ import {
   type CreatureRef,
   type ResourceKey,
   type RollMode,
+  d20Count,
+  modeName,
+  ROLL_MODES,
   type SpellEntry,
   type SpellZone,
   type Song,
@@ -43,6 +46,59 @@ const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
 const damage = (a: Attack) => a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
 const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]}'` : `${a.reachFt ?? 5}'`);
+
+/*
+ * The roll's mode, as five buttons: double disadvantage, disadvantage,
+ * normal, advantage, double advantage. Each sign is drawn (strokes centre
+ * exactly, where a font's glyphs sit wherever the font puts them).
+ */
+const MINUS = (x: number) => `M${x - 4} 12h8`;
+const PLUS = (x: number) => `M${x - 4} 12h8M${x} 8v8`;
+const ROLL_SIGNS: Record<RollMode, { w: number; d: string; tone: string; title: string }> = {
+  'double-disadvantage': { w: 29, d: MINUS(8) + MINUS(21), tone: 'dis', title: 'Double disadvantage: three d20s, the lowest' },
+  disadvantage: { w: 16, d: MINUS(8), tone: 'dis', title: 'Disadvantage: two d20s, the lower' },
+  normal: { w: 34, d: PLUS(8) + 'M15 17l4-10' + MINUS(26), tone: 'mid', title: 'Normal: one d20' },
+  advantage: { w: 16, d: PLUS(8), tone: 'adv', title: 'Advantage: two d20s, the higher' },
+  'double-advantage': { w: 29, d: PLUS(8) + PLUS(21), tone: 'adv', title: 'Double advantage: three d20s, the highest' },
+};
+function RollBar({
+  label,
+  title,
+  value,
+  onPick,
+  hints,
+}: {
+  label: string;
+  title?: string;
+  value: RollMode;
+  onPick(m: RollMode): void;
+  /** Why the rules would have it so (a feature, a condition): the button is marked, and says so. */
+  hints?: { advantage: string | null; disadvantage: string | null };
+}) {
+  return (
+    <span className="rollbar" role="group" aria-label={label} title={title}>
+      {ROLL_MODES.map((m) => {
+        const sign = ROLL_SIGNS[m];
+        const hint = m === 'advantage' ? hints?.advantage : m === 'disadvantage' ? hints?.disadvantage : null;
+        return (
+          <button
+            key={m}
+            type="button"
+            className={`${sign.tone} ${value === m ? 'on' : ''} ${hint ? 'hint' : ''}`}
+            aria-pressed={value === m}
+            aria-label={modeName(m)}
+            title={hint ? `${sign.title}. ${hint}` : sign.title}
+            onClick={() => onPick(m)}
+          >
+            <svg viewBox={`0 0 ${sign.w} 24`} width={sign.w * 0.75} height={18} aria-hidden="true">
+              <path d={sign.d} />
+            </svg>
+          </button>
+        );
+      })}
+    </span>
+  );
+}
 
 /* The attack card's buttons: the attack or to hit (a target's rings), damage (a burst), a critical (the burst bigger, filled). */
 const ATK_ICONS = {
@@ -646,18 +702,12 @@ export function Sheet({
         <h3>
           Attacks{c.attacksPerAction > 1 ? ` (${c.attacksPerAction} per action)` : ''}
           {canAct && (engineOff || gm) && (
-            <span
-              className="seg"
-              role="group"
-              aria-label="Attack with"
+            <RollBar
+              label="Attack with"
               title={engineOff ? 'Roll to hit with advantage or disadvantage' : "Your ruling on the next attack's advantage, over the rules'"}
-            >
-              {(['disadvantage', 'normal', 'advantage'] as const).map((m) => (
-                <button key={m} className={hitMode === m ? 'on' : ''} onClick={() => chooseHit(m)}>
-                  {m === 'normal' ? 'normal' : m === 'advantage' ? 'adv' : 'dis'}
-                </button>
-              ))}
-            </span>
+              value={hitMode}
+              onPick={chooseHit}
+            />
           )}
         </h3>
         {wield && (
@@ -939,24 +989,15 @@ export function Sheet({
         <h3>
           Checks and saves
           {canAct && (
-            <span className="seg" role="group" aria-label="Roll with">
-              {(['disadvantage', 'normal', 'advantage'] as const).map((m) => (
-                <button
-                  key={m}
-                  className={`${rollMode === m ? 'on' : ''} ${(m === 'disadvantage' ? disWhy : m === 'advantage' ? advWhy : []).length ? 'hint' : ''}`}
-                  title={
-                    m === 'disadvantage' && disWhy.length
-                      ? `Choose this for:\n${disWhy.join('\n')}`
-                      : m === 'advantage' && advWhy.length
-                        ? `Choose this for a check:\n${advWhy.join('\n')}`
-                        : undefined
-                  }
-                  onClick={() => setRollMode(m)}
-                >
-                  {m === 'normal' ? 'normal' : m === 'advantage' ? 'adv' : 'dis'}
-                </button>
-              ))}
-            </span>
+            <RollBar
+              label="Roll with"
+              value={rollMode}
+              onPick={setRollMode}
+              hints={{
+                advantage: advWhy.length ? `Choose this for a check:\n${advWhy.join('\n')}` : null,
+                disadvantage: disWhy.length ? `Choose this for:\n${disWhy.join('\n')}` : null,
+              }}
+            />
           )}
         </h3>
         {typing && (
@@ -973,13 +1014,13 @@ export function Sheet({
                 : typing.kind === 'tool'
                   ? `${SRD_CONTENT.tools.find((x) => x.id === typing.key.split('/')[0])?.name ?? 'Tool'} check`
                   : `${typing.key.toUpperCase()} ${typing.kind === 'save' ? 'save' : 'check'}`}
-              {typing.mode !== 'normal' ? ` (${typing.mode === 'advantage' ? 'adv' : 'dis'}: both dice)` : ''}
+              {typing.mode !== 'normal' ? ` (${modeName(typing.mode)}: ${d20Count(typing.mode) === 2 ? 'both dice' : 'all three dice'})` : ''}
             </span>
             <input
               autoFocus
               aria-label="Your d20"
-              size={typing.mode === 'normal' ? 4 : 6}
-              placeholder={typing.mode === 'normal' ? 'd20' : 'd20 d20'}
+              size={2 + 2 * d20Count(typing.mode)}
+              placeholder={Array(d20Count(typing.mode)).fill('d20').join(' ')}
               value={typedText}
               onChange={(e) => setTypedText(e.target.value)}
             />

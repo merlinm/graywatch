@@ -108,7 +108,26 @@ export function rollDice(expr: string, rng: Rng, opts: RollOptions = {}): DiceRe
 /** Flat list of every die that counted, for compact event payloads. */
 export const keptRolls = (r: DiceResult): number[] => r.terms.flatMap((t) => ('rolls' in t ? t.kept.map((i) => t.rolls[i]!) : []));
 
-export type RollMode = 'normal' | 'advantage' | 'disadvantage';
+/**
+ * How a d20 is rolled: one die, two keeping the higher (advantage) or the
+ * lower (disadvantage), or three (double advantage or disadvantage: a ruling,
+ * the rules themselves only ever give one of each).
+ */
+export type RollMode = 'normal' | 'advantage' | 'disadvantage' | 'double-advantage' | 'double-disadvantage';
+export const ROLL_MODES: readonly RollMode[] = ['double-disadvantage', 'disadvantage', 'normal', 'advantage', 'double-advantage'];
+export const isRollMode = (m: unknown): m is RollMode => ROLL_MODES.includes(m as RollMode);
+/** How many d20s the mode rolls. */
+export const d20Count = (m: RollMode): number => (m === 'normal' ? 1 : m.startsWith('double-') ? 3 : 2);
+/** Advantage, single or double: the highest die is kept. */
+export const favoured = (m: RollMode): boolean => m === 'advantage' || m === 'double-advantage';
+/** Disadvantage, single or double: the lowest die is kept. */
+export const hindered = (m: RollMode): boolean => m === 'disadvantage' || m === 'double-disadvantage';
+/** The die kept of those rolled. */
+export const keptD20 = (m: RollMode, rolls: number[]): number => (favoured(m) ? Math.max(...rolls) : hindered(m) ? Math.min(...rolls) : rolls[0]!);
+/** The dice expression for a d20 in this mode: 1d20, 2d20kh1, 3d20kl1. */
+export const d20Expr = (m: RollMode): string => (m === 'normal' ? '1d20' : `${d20Count(m)}d20k${favoured(m) ? 'h' : 'l'}1`);
+/** "double advantage", in words. */
+export const modeName = (m: RollMode): string => m.replace('-', ' ');
 
 /** Any advantage and any disadvantage cancel out, however many sources of each. */
 export function resolveMode(adv: number | boolean, dis: number | boolean): RollMode {
@@ -126,11 +145,8 @@ export interface D20Roll {
 }
 
 export function rollD20(rng: Rng, mode: RollMode = 'normal'): D20Roll {
-  const first = rng.int(20);
-  if (mode === 'normal') return { mode, rolls: [first], natural: first };
-  const second = rng.int(20);
-  const natural = mode === 'advantage' ? Math.max(first, second) : Math.min(first, second);
-  return { mode, rolls: [first, second], natural };
+  const rolls = Array.from({ length: d20Count(mode) }, () => rng.int(20));
+  return { mode, rolls, natural: keptD20(mode, rolls) };
 }
 
 /** Probability that d20 + bonus >= target, honouring natural 1 / natural 20. */
@@ -141,7 +157,8 @@ export function d20Chance(bonus: number, target: number, mode: RollMode = 'norma
     if (ok) hits++;
   }
   const p = hits / 20;
-  if (mode === 'advantage') return 1 - (1 - p) ** 2;
-  if (mode === 'disadvantage') return p ** 2;
+  const n = d20Count(mode);
+  if (favoured(mode)) return 1 - (1 - p) ** n;
+  if (hindered(mode)) return p ** n;
   return p;
 }
