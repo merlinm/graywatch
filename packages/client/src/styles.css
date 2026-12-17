@@ -6187,6 +6187,50 @@ textarea:focus {
 .rows .row.on {
   background: rgba(201, 162, 74, 0.35);
 }
+/* An attack: name over to hit, damage and reach, its buttons at the right. */
+.atk-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.atk-card .row-sub {
+  grid-column: 1;
+  grid-row: 2;
+}
+.atk-card .row-sub b {
+  color: #2a2116;
+}
+.atk-acts {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  gap: 4px;
+}
+.atk-acts button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 6px;
+}
+.atk-acts button.on {
+  background: #8b1e1e;
+  border-color: #6d1414;
+  color: #fff;
+}
+.atk-acts svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .map-area {
   background: radial-gradient(ellipse at 50% 40%, rgba(255, 200, 120, 0.06), transparent 70%), linear-gradient(160deg, #241810, #140c07);
 }

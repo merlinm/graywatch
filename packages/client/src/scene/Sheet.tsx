@@ -42,7 +42,19 @@ import { GLYPH } from '../character/EquipSlots';
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
 const damage = (a: Attack) => a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
-const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `${a.reachFt ?? 5} ft`);
+const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]}'` : `${a.reachFt ?? 5}'`);
+
+/* The attack card's buttons: the attack or to hit (a target's rings), damage (claw marks), a critical (a burst). */
+const ATK_ICONS = {
+  hit: 'M12 4.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6M12 2v4M12 18v4M2 12h4M18 12h4',
+  damage: 'M5 17L15 4M9 20L19 7M14 21l6-8',
+  crit: 'M12 2.5l1.9 5.6 5.4-2.3-2.3 5.4 5.5 1.8-5.5 1.9 2.3 5.4-5.4-2.3L12 21.5l-1.9-5.5-5.4 2.3 2.3-5.4-5.5-1.9 5.5-1.8-2.3-5.4 5.4 2.3z',
+} as const;
+const AtkIcon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
 const titleCase = (s: string) => s.replace(/(^|[-\s])(\w)/g, (_, p, ch) => (p === '-' ? ' ' : p) + ch.toUpperCase());
 const tail = (id: string | null) => (id ? titleCase(id.split(':').pop()!) : '');
 
@@ -694,61 +706,71 @@ export function Sheet({
           </div>
         )}
         <ul className="rows">
-          {c.attacks.map((a) =>
-            engineOff ? (
+          {c.attacks.map((a) => {
+            const picked = !engineOff && !!on({ kind: 'attack', attackId: a.id });
+            const attack = () => pick({ kind: 'attack', attackId: a.id, ...(gm && hitMode !== 'normal' ? { mode: hitMode } : {}) });
+            /*
+             * One card, engine on or off: the name, then to hit, damage and reach. At its right, with the engine on,
+             * the attack (picked, then its target clicked, or dragged to); with it off, rolls to the log of to hit, damage and a critical.
+             */
+            return (
               <li key={a.id}>
-                <div className="row">
+                <div className={`row atk-card ${picked ? 'on' : ''}`}>
                   <span className="row-name">
                     {a.name}
                     {a.notProficient && <NoProf />}
                   </span>
-                  <span className="row-num">{fmt(a.toHit)}</span>
+                  <span className="atk-acts" role="group" aria-label={`${a.name}: roll`}>
+                    {engineOff ? (
+                      <>
+                        <button
+                          disabled={!canAct}
+                          aria-label="Roll to hit"
+                          title={`Roll to hit${hitMode === 'normal' ? '' : ` with ${hitMode}`}`}
+                          onClick={() => rollHit(a)}
+                        >
+                          <AtkIcon d={ATK_ICONS.hit} />
+                        </button>
+                        <button
+                          disabled={!canAct || !a.damage.length}
+                          aria-label="Roll damage"
+                          title="Roll damage"
+                          onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id })}
+                        >
+                          <AtkIcon d={ATK_ICONS.damage} />
+                        </button>
+                        <button
+                          disabled={!canAct || !a.damage.length}
+                          aria-label="Roll critical damage"
+                          title="Roll critical damage: every damage die twice"
+                          onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, crit: true })}
+                        >
+                          <AtkIcon d={ATK_ICONS.crit} />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className={picked ? 'on' : ''}
+                        disabled={!canAct}
+                        aria-pressed={picked}
+                        aria-label={`Attack with ${a.name}`}
+                        title={`Attack with ${a.name}: then click the target, or drag to it`}
+                        onClick={attack}
+                      >
+                        <AtkIcon d={ATK_ICONS.hit} />
+                      </button>
+                    )}
+                  </span>
                   <span className="row-sub">
-                    {damage(a)} · {reach(a)}
-                  </span>
-                  <span className="row-forms" role="group" aria-label={`${a.name}: roll`}>
-                    <button disabled={!canAct} title={`Roll to hit${hitMode === 'normal' ? '' : ` with ${hitMode}`}`} onClick={() => rollHit(a)}>
-                      Hit
-                    </button>
-                    <button
-                      disabled={!canAct || !a.damage.length}
-                      title="Roll damage"
-                      onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id })}
-                    >
-                      Damage
-                    </button>
-                    <button
-                      disabled={!canAct || !a.damage.length}
-                      title="Roll critical damage: every damage die twice"
-                      onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, crit: true })}
-                    >
-                      Crit
-                    </button>
-                  </span>
-                </div>
-              </li>
-            ) : (
-              <li key={a.id}>
-                <button
-                  className={`row ${on({ kind: 'attack', attackId: a.id }) ? 'on' : ''}`}
-                  disabled={!canAct}
-                  onClick={() => pick({ kind: 'attack', attackId: a.id, ...(gm && hitMode !== 'normal' ? { mode: hitMode } : {}) })}
-                >
-                  <span className="row-name">
-                    {a.name}
-                    {a.notProficient && <NoProf />}
-                  </span>
-                  <span className="row-num">{fmt(a.toHit)}</span>
-                  <span className="row-sub">
-                    {damage(a)} · {reach(a)}
-                    {inCombat && a.doubleLoad && !spentLoads.includes(a.id) && (
+                    <b>{fmt(a.toHit)}</b> to hit · {damage(a)} · {reach(a)}
+                    {!engineOff && inCombat && a.doubleLoad && !spentLoads.includes(a.id) && (
                       <span title="Crossbow Mechanic: this shot fires both bolts, -2 to hit and the damage dice once more on a hit"> · two bolts, −2</span>
                     )}
                   </span>
-                </button>
+                </div>
               </li>
-            ),
-          )}
+            );
+          })}
         </ul>
       </section>
 
