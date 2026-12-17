@@ -238,6 +238,9 @@ function Sheet({
           const extra = Object.values(sub).flat();
           return {
             path: c.id,
+            /* A feat the campaign gives, besides the class's improvements. */
+            free: c.id.startsWith('free@'),
+            chosen: !!pick,
             level: Number(/@(\d+)/.exec(c.id)?.[1] ?? 0),
             title: feat ? feat.name : pick === 'abilities' && extra.length ? raises(extra) : 'Not chosen',
             detail: feat ? `${feat.summary ?? feat.grants.features?.[0]?.summary ?? ''}${extra.length ? ` (${raises(extra)})` : ''}` : null,
@@ -684,13 +687,19 @@ function Sheet({
                     <div>
                       <div className="cs-row">
                         <b>{i.title}</b>
+                        {i.free && <span className="cs-tag">free feat</span>}
                         {i.gm && <span className="cs-tag table">with the GM</span>}
                       </div>
                       {i.detail && <div className="cs-sub">{i.detail}</div>}
                     </div>
                     {live && owns && (
-                      <button type="button" className="cs-small" onClick={() => setFeatPath(i.path)} aria-label={`Change the level ${i.level} improvement`}>
-                        Change…
+                      <button
+                        type="button"
+                        className="cs-small"
+                        onClick={() => setFeatPath(i.path)}
+                        aria-label={`${i.chosen ? 'Change' : 'Pick'} the level ${i.level} ${i.free ? 'free feat' : 'improvement'}`}
+                      >
+                        {i.chosen ? 'Change…' : 'Pick…'}
                       </button>
                     )}
                   </li>

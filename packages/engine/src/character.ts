@@ -674,6 +674,12 @@ export interface CharacterBuild {
   /** Answers keyed by choice path, e.g. "class/skills" or "class/equip-2=weapon-shield/weapon". */
   choices: Record<string, string[]>;
   /**
+   * The character levels at which its campaign gives a free feat, picked at
+   * "free@<level>/feat". Set by the campaign, not the player; the picks stay
+   * in `choices` when the character leaves, for when it comes back.
+   */
+  freeFeats?: number[];
+  /**
    * Added last to each score, past the cap of 20 if need be: what play does to
    * a character that no rule here knows (a belt of giant strength, a curse, a wish). -10 to +10.
    */
@@ -790,6 +796,8 @@ export interface CampaignRules {
   rolls: CampaignRolls;
   /** Whether players may type in their own dice where they roll. */
   manualRolls: boolean;
+  /** Character levels (1-20) at which each character in the campaign picks a feat for free, besides what its classes give. */
+  freeFeats: number[];
 }
 
 export const DEFAULT_RULES: CampaignRules = {
@@ -805,7 +813,14 @@ export const DEFAULT_RULES: CampaignRules = {
   reactionTimeoutSec: 60,
   rolls: DEFAULT_CAMPAIGN_ROLLS,
   manualRolls: true,
+  freeFeats: [],
 };
+
+/** Free feat levels as given: whole numbers 1-20, each once, in order; null if not a list of them. */
+export function freeFeatLevels(x: unknown): number[] | null {
+  if (!Array.isArray(x) || x.length > 20 || !x.every((n) => Number.isInteger(n) && n >= 1 && n <= 20)) return null;
+  return [...new Set(x as number[])].sort((a, b) => a - b);
+}
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_BUY_COST: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
@@ -1048,6 +1063,9 @@ export function progression(cls: ClassDef, subclassId?: string): ProgressionRow[
   return subclassId === undefined ? rows : rows.filter((r) => r.features.length || r.choices.length || r.spells.length);
 }
 
+/** Where the feat a campaign gives at a character level is picked. */
+export const freeFeatPath = (level: number) => `free@${level}/feat`;
+
 /** Choices made for a class level after 1st are keyed "class@<level>/<choice>". */
 export const levelChoicePrefix = (level: number) => (level === 1 ? 'class/' : `class@${level}/`);
 
@@ -1271,7 +1289,21 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     };
     const picked = build.choices[path] ?? [];
     if (picked.length && picked.every((p) => (ABILITIES as readonly string[]).includes(p))) return { ...scores, id: def.id, asi: true };
-    const feats: OptionDef[] = content.feats.map((f) => {
+    return {
+      id: def.id,
+      label: def.label || 'Ability score improvement or a feat',
+      asi: true,
+      kind: 'option',
+      count: 1,
+      options: [{ id: 'abilities', label: 'Ability score improvement: +2 to one score, or +1 to two', choices: [scores] }, ...featOptions()],
+    };
+  };
+
+  /* A feat the campaign gives at a character level: any feat, and no ability score improvement in its place. */
+  const freeFeat = (n: number): ChoiceDef => ({ id: 'feat', label: `Free feat (level ${n})`, asi: true, kind: 'option', count: 1, options: featOptions() });
+
+  const featOptions = (): OptionDef[] =>
+    content.feats.map((f) => {
       const req = Object.entries(f.requires ?? {}).map(([a, n]) => `${ABILITY_NAMES[a as Ability]} ${n}`);
       return {
         id: f.id,
@@ -1283,15 +1315,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         grants: { ...f.grants, features: (f.grants.features ?? []).map((x) => ({ ...x, data: { ...x.data, feat: true } })) },
       };
     });
-    return {
-      id: def.id,
-      label: def.label || 'Ability score improvement or a feat',
-      asi: true,
-      kind: 'option',
-      count: 1,
-      options: [{ id: 'abilities', label: 'Ability score improvement: +2 to one score, or +1 to two', choices: [scores] }, ...feats],
-    };
-  };
 
   const resolveChoice = (def: ChoiceDef, path: string) => {
     const options = optionsFor(def);
@@ -1457,6 +1480,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
    */
   let subclassName: string | null = null;
   const classLevels = new Map<string, number>();
+  const freeAt = new Set(build.freeFeats ?? []);
   const subclassOf = new Map<string, { id: string; name: string }>();
   /* Where the picks of each source go ("class level 3" → "class@3/"), for the swaps of duplicate proficiencies. */
   const sourcePrefix = new Map<string, string>([['class', 'class/']]);
@@ -1503,6 +1527,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         }
       }
       for (const ch of extra?.choices ?? []) choose(ch, `${prefix}${sub!.id}-${ch.id}`);
+      if (freeAt.has(n)) choose(freeFeat(n), freeFeatPath(n));
     }
     cur = undefined;
   }

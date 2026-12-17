@@ -65,6 +65,8 @@ export function FeatModal({
     const r = deriveSheet({ ...state.build, choices: { ...state.build.choices, [path]: ['abilities'] } }, { levels: state.levels, rolled: state.rolled });
     return r.choices.find((c) => c.id === path)?.options ?? tried.top?.options ?? [];
   }, [state, path, tried.top]);
+  /* A feat the campaign gives: no ability scores in its place. */
+  const free = path.startsWith('free@');
   const unchanged = JSON.stringify(tried.mine) === JSON.stringify({ [path]: [start.pick], ...start.sub });
 
   const save = async () => {
@@ -80,16 +82,20 @@ export function FeatModal({
       <form
         className="hp-modal prep-modal feat-modal"
         role="dialog"
-        aria-label={`Level ${level} improvement: ${name}`}
+        aria-label={`Level ${level} ${free ? 'free feat' : 'improvement'}: ${name}`}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
         <h2>
-          {ordinal(level)} level improvement <span>· {name}</span>
+          {ordinal(level)} level {free ? 'free feat' : 'improvement'} <span>· {name}</span>
         </h2>
-        <p className="hp-hint">Raise your ability scores, or take a feat instead. You can change it again whenever you like.</p>
+        <p className="hp-hint">
+          {free
+            ? 'A feat your campaign gives at this level. You can change it again whenever you like.'
+            : 'Raise your ability scores, or take a feat instead. You can change it again whenever you like.'}
+        </p>
         <div className="prep-list">
           <FeatCards
             options={options}

@@ -739,6 +739,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
             )}
             {gm && <JoiningBox view={view} reload={load} onError={setError} />}
             {gm && <CampaignRollsBox campaignId={view.campaignId} settings={view.settings} reload={load} onError={setError} />}
+            {gm && <FreeFeatsBox view={view} reload={load} onError={setError} />}
           </section>
 
           <section className="card camp-chars">
@@ -926,6 +927,52 @@ export function InvitePage({ code, reloadMe }: { code: string; reloadMe: () => v
 }
 
 /** The GM's joining settings: listed on everyone's home page for players to join, and whether characters wait for approval. */
+/* The character levels at which every character in the campaign picks a feat, besides what its classes give. */
+function FreeFeatsBox({ view, reload, onError }: { view: CampaignView; reload: () => void; onError: (m: string | null) => void }) {
+  const stored = Array.isArray(view.settings.freeFeats) ? (view.settings.freeFeats as number[]) : [];
+  const [levels, setLevels] = useState<number[]>(stored);
+  const [busy, setBusy] = useState(false);
+  const toggle = async (n: number) => {
+    const was = levels;
+    const next = levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b);
+    setLevels(next);
+    setBusy(true);
+    onError(null);
+    try {
+      await api('POST', `/campaigns/${view.campaignId}/free-feats`, { levels: next });
+      reload();
+    } catch (err) {
+      setLevels(was);
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="camp-free-feats">
+      <h3>Free feats</h3>
+      <p className="muted small">
+        Each character picks a feat at the levels marked, besides its class&rsquo;s improvements. Characters past a level get theirs to pick now; a character
+        that leaves loses them, and has its picks back if it returns.
+      </p>
+      <div className="free-feat-levels" role="group" aria-label="Levels with a free feat">
+        {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            className={levels.includes(n) ? 'on' : ''}
+            aria-pressed={levels.includes(n)}
+            disabled={busy}
+            onClick={() => void toggle(n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function JoiningBox({ view, reload, onError }: { view: CampaignView; reload: () => void; onError: (m: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const approval = view.settings.approvalRequired !== false;

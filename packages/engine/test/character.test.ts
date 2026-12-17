@@ -1267,6 +1267,62 @@ describe('character backups', () => {
   });
 });
 
+describe('free feats', () => {
+  const rules = (freeFeats: number[]) => ({ ...DEFAULT_RULES, freeFeats });
+  const joined = (freeFeats: number[]) => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign({ rules: rules(freeFeats) }) });
+    return c;
+  };
+  const ids = (c: Sheet) => c.s.sheet!.features.map((f) => f.id);
+
+  it('offers a feat, and only a feat, at each level the campaign names', () => {
+    const c = joined([1, 3]);
+    expect(c.s.build.freeFeats).toEqual([1, 3]);
+    const d = deriveSheet(c.s.build, { rolled: c.s.rolled, levels: c.s.levels });
+    expect(d.pending.map((p) => p.id)).toEqual(['free@1/feat']);
+    const point = d.choices.find((p) => p.id === 'free@1/feat')!;
+    expect(point).toMatchObject({ label: 'Free feat (level 1)', asi: true });
+    expect(point.options.some((o) => o.id === 'abilities')).toBe(false);
+    expect(point.options.some((o) => o.id === 'srd51:feat:grappler')).toBe(true);
+  });
+
+  it('is picked on the sheet, does not hold up a level, and comes with the level it is given at', () => {
+    const c = joined([1, 2]);
+    /* The 1st-level feat came with joining: it waits on the sheet, not on the next level. */
+    expect(c.do({ type: 'character.levelUp', choices: {}, hp: 'average' })).toMatch(/still to choose: Free feat \(level 2\)/);
+    c.do({ type: 'character.levelUp', choices: { 'free@2/feat': ['graywatch:feat:ambidextrous'] }, hp: 'average' });
+    expect(ids(c)).toContain('ambidextrous');
+    expect(c.do({ type: 'character.rechoose', path: 'free@1/feat', choices: { 'free@1/feat': ['srd51:feat:grappler'] } })).toBeInstanceOf(Array);
+    expect(ids(c)).toEqual(expect.arrayContaining(['grappler', 'ambidextrous']));
+    expect(deriveSheet(c.s.build, { rolled: c.s.rolled, levels: c.s.levels }).pending).toEqual([]);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('follows the campaign: changed by the GM, gone on leaving, the picks kept for coming back', () => {
+    const c = joined([]);
+    expect(c.s.build.freeFeats).toBeUndefined();
+    const gm = { actor: { userId: 'u-gm' }, campaign: campaign({ actorRole: 'gm', rules: rules([1]) }) };
+    expect(c.do({ type: 'character.syncCampaign' }, { actor: { userId: 'u-p2' }, campaign: campaign({ rules: rules([1]) }) })).toMatch(/forbidden/);
+    c.do({ type: 'character.syncCampaign' }, gm);
+    expect(c.do({ type: 'character.syncCampaign' }, gm)).toMatch(/nothing changes/);
+    c.do({ type: 'character.rechoose', path: 'free@1/feat', choices: { 'free@1/feat': ['srd51:feat:grappler'] } });
+    expect(ids(c)).toContain('grappler');
+
+    c.do({ type: 'character.detach' });
+    expect(c.s.build.freeFeats).toBeUndefined();
+    expect(ids(c)).not.toContain('grappler');
+    expect(c.s.build.choices['free@1/feat']).toEqual(['srd51:feat:grappler']);
+
+    c.do({ type: 'character.attach', campaignId: 'camp-1' }, { campaign: campaign({ rules: rules([1]) }) });
+    expect(ids(c)).toContain('grappler');
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+});
+
 describe('Ambidextrous', () => {
   /* A dwarf fighter of 4th level with the given style, a dagger and a handaxe in hand, and the given pick at 4th level. */
   const dual = (style: string, at4: string) => {

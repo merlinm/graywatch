@@ -21,6 +21,7 @@ import {
   DEFAULT_RULES,
   DEFAULT_ROLL_PREFS,
   campaignRollsOf,
+  freeFeatLevels,
   rollPrefsOf,
   type CampaignRolls,
   type RollPrefs,
@@ -243,7 +244,27 @@ function rulesOf(s: Partial<CampaignRules>): CampaignRules {
     reactionTimeoutSec: 'reactionTimeoutSec' in s ? (s.reactionTimeoutSec ?? null) : DEFAULT_RULES.reactionTimeoutSec,
     rolls: campaignRollsOf(s.rolls ?? {}) ?? DEFAULT_RULES.rolls,
     manualRolls: s.manualRolls !== false,
+    freeFeats: freeFeatLevels(s.freeFeats) ?? DEFAULT_RULES.freeFeats,
   };
+}
+
+/*
+ * The GM's free feat levels. Each character in the campaign takes them on,
+ * as an intent of the GM's; one that has them already refuses ("nothing changes").
+ */
+export async function setFreeFeats(pool: pg.Pool, accountId: number, campaignId: number, levels: number[]): Promise<void> {
+  const ids = (await pool.query<{ character_id: number }>('SELECT * FROM gw.campaign_free_feats_set($1, $2)', [campaignId, JSON.stringify(levels)])).rows;
+  if (!ids.length) return;
+  const sessionId = await openSession(pool, accountId);
+  let intentNo = 0;
+  for (const r of ids)
+    await submitCharacterIntent(pool, {
+      accountId,
+      sessionId,
+      intentNo: ++intentNo,
+      characterId: Number(r.character_id),
+      intent: { type: 'character.syncCampaign' },
+    });
 }
 
 /*
@@ -1045,15 +1066,31 @@ export async function deleteCampaign(pool: pg.Pool, actor: Actor, campaignId: nu
     const rows = ids.length ? (await c.query<CharRow>('SELECT * FROM gw.character_lock($1)', [ids])).rows : [];
     for (const [step, row] of rows.entries()) {
       const id = String(row.character_id);
-      const event: CharacterEvent = { type: 'character.campaignDeleted', campaignId: String(campaignId) };
+      const events: CharacterEvent[] = [{ type: 'character.campaignDeleted', campaignId: String(campaignId) }];
+      /* The campaign's free feats go with it; the picks stay in the build. */
+      const st = row.state;
+      if (st.build.freeFeats?.length) {
+        const { freeFeats: _gone, ...build } = st.build;
+        const sheet = st.status === 'active' ? deriveSheet(build, { rolled: st.rolled, levels: st.levels }).sheet : null;
+        events.push({ type: 'character.freeFeats', levels: [], sheet });
+      }
       const x: Intended = {
         ...actor,
         step,
         target: { campaignId: null, sceneId: null, characterId: row.character_id },
         intent: { type: 'campaign.delete', campaignId },
       };
-      await commit(c, x, [{ stream: 'character', id, event }]);
-      await saveCharacter(c, row.character_id, applyCharacter(row.state, event), [event]);
+      await commit(
+        c,
+        x,
+        events.map((event) => ({ stream: 'character' as const, id, event })),
+      );
+      await saveCharacter(
+        c,
+        row.character_id,
+        events.reduce((n, e) => applyCharacter(n, e), st),
+        events,
+      );
     }
     await c.query(`UPDATE gw.campaign_character SET status = 'left', departed = now() WHERE campaign_id = $1 AND status IN ('pending', 'approved')`, [
       campaignId,

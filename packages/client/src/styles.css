@@ -14173,6 +14173,36 @@ a.hm-name:hover {
 .camp-rolls .roll-table {
   max-width: 460px;
 }
+/* Free feats: a toggle for each character level (CampaignPage). */
+.camp-free-feats {
+  margin-top: 14px;
+}
+.camp-free-feats h3 {
+  margin: 0 0 2px;
+}
+.free-feat-levels {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 400px;
+  margin: 8px 0;
+}
+.free-feat-levels button {
+  padding: 3px 0;
+  border: 1px solid #c9bfa8;
+  border-radius: 5px;
+  background: #fffdf8;
+  color: #4a4335;
+  font-size: 12.5px;
+}
+.free-feat-levels button.on {
+  background: #1b4fa8;
+  border-color: #1b4fa8;
+  color: #fff;
+}
+.free-feat-levels button:disabled {
+  opacity: 0.6;
+}
 .rolls-menu .menu.rolls-pop {
   left: 0;
   min-width: 450px;

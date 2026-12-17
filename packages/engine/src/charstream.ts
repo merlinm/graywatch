@@ -3,6 +3,8 @@ import {
   DEFAULT_RULES,
   deriveSheet,
   emptyBuild,
+  freeFeatLevels,
+  freeFeatPath,
   levelAt,
   maxClassLevel,
   readyWeapon,
@@ -111,6 +113,8 @@ export type CharacterIntent =
   | { type: 'character.attach'; campaignId: string }
   | { type: 'character.approve' }
   | { type: 'character.detach'; reason?: string }
+  /** The campaign's free feat levels, as its rules now read, onto the character: by the GM after a change, or by the owner. */
+  | { type: 'character.syncCampaign' }
   | { type: 'character.setReactionOrders'; orders: Partial<Record<ReactionKind, StandingOrder>> }
   /** Take the next level: answers to that level's choices, and how to get its hit points. `classId`: another class to take it in (multiclassing); left out, the first class. */
   | {
@@ -241,6 +245,8 @@ export type CharacterEvent =
   | { type: 'character.detached'; campaignId: string; by: 'owner' | 'gm'; reason: string | null }
   /** Its campaign was deleted: it leaves the campaign, its map, and the spells of that campaign's fights. */
   | { type: 'character.campaignDeleted'; campaignId: string }
+  /** The levels at which its campaign gives a free feat (none: no campaign, or none given), and the sheet as it now reads. */
+  | { type: 'character.freeFeats'; levels: number[]; sheet: CharacterSheet | null }
   | { type: 'character.placed'; sceneId: string }
   | { type: 'character.left'; sceneId: string }
   | { type: 'reactions.set'; orders: Partial<Record<ReactionKind, StandingOrder>> }
@@ -378,6 +384,15 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.build = keepClasses(e.build, n.build);
       n.sheet = structuredClone(e.sheet);
       break;
+    case 'character.freeFeats': {
+      const { freeFeats: _old, ...rest } = n.build;
+      n.build = e.levels.length ? { ...rest, freeFeats: [...e.levels] } : rest;
+      if (e.sheet) {
+        n.sheet = structuredClone(e.sheet);
+        if (n.live) n.live.hp = Math.min(n.live.hp, e.sheet.maxHp + (n.live.maxHpBonus ?? 0) + effectMaxHp(n.live.effects));
+      }
+      break;
+    }
     case 'character.levelledDown': {
       const gone = levelAt(n.levels, e.level + 1).prefix;
       n.build = { ...n.build, choices: Object.fromEntries(Object.entries(n.build.choices).filter(([k]) => !k.startsWith(gone))) };
@@ -665,6 +680,15 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
   const draft = () => {
     if (s.status !== 'draft') fail('wrong_status', 'only a draft can be changed this way');
   };
+  /* The campaign's free feat levels onto the character, with the sheet they make. False: it has them already. */
+  const freeFeatsTo = (given: readonly number[]): boolean => {
+    const levels = freeFeatLevels(given) ?? [];
+    if (deepEqual(levels, s.build.freeFeats ?? [])) return false;
+    const build = { ...s.build, freeFeats: levels };
+    const opts = { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) };
+    emit({ type: 'character.freeFeats', levels, sheet: s.status === 'active' ? deriveSheet(build, opts).sheet : null });
+    return true;
+  };
   try {
     switch (intent?.type) {
       case 'character.create': {
@@ -730,6 +754,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
           status: c!.rules.approvalRequired && c!.actorRole !== 'gm' ? 'pending' : 'approved',
           ...(warnings.length ? { warnings } : {}),
         });
+        freeFeatsTo(c!.rules.freeFeats);
         break;
       }
       case 'character.approve': {
@@ -747,6 +772,14 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (!isOwner && !isGm) fail('forbidden', 'only the owner or the GM can remove a character');
         if (s.sceneId) fail('invalid', 'the character is on a scene; the GM must remove it first');
         emit({ type: 'character.detached', campaignId: s.campaign!.id, by: isOwner ? 'owner' : 'gm', reason: intent.reason?.slice(0, 500) ?? null });
+        freeFeatsTo([]);
+        break;
+      }
+      case 'character.syncCampaign': {
+        const c = ctx.campaign;
+        if (!s.campaign || !c || c.id !== s.campaign.id) fail('invalid', 'character is not in that campaign');
+        if (s.ownerId !== ctx.actor.userId && c!.actorRole !== 'gm') fail('forbidden', 'only the owner or the GM');
+        if (!freeFeatsTo(c!.rules.freeFeats)) fail('invalid', 'nothing changes');
         break;
       }
       case 'character.setReactionOrders': {
@@ -774,7 +807,11 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         if (at.classLevel > maxClassLevel(cls!)) fail('invalid', `${cls!.name} level ${at.classLevel} is not available yet`);
         const prefix = at.prefix;
         const given = intent.choices && typeof intent.choices === 'object' ? intent.choices : {};
-        const choices = sanitizeBuild({ choices: Object.fromEntries(Object.entries(given).filter(([k]) => k.startsWith(prefix))) }).choices;
+        /* This level's own choices, and the free feat the campaign gives at it. */
+        const free = freeFeatPath(n);
+        const choices = sanitizeBuild({
+          choices: Object.fromEntries(Object.entries(given).filter(([k]) => k.startsWith(prefix) || k.startsWith(free))),
+        }).choices;
         if (intent.swap !== undefined) {
           const w = intent.swap;
           if (!w || typeof w !== 'object' || typeof w.choice !== 'string' || typeof w.from !== 'string' || typeof w.to !== 'string')
@@ -798,7 +835,9 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const level: CharacterLevel = { classId: cls!.id, hp: hp!, hpMethod: hpMethod! };
         const r = deriveSheet(build, { rolled: s.rolled, levels: [...s.levels, level], content });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
-        if (r.pending.length) fail('invalid', `still to choose: ${r.pending.map((p) => p.label).join(', ')}`);
+        /* A free feat for an earlier level (the campaign gave it since) is picked on the sheet, and does not hold the level up. */
+        const open = r.pending.filter((p) => !p.id.startsWith('free@') || p.id.startsWith(free));
+        if (open.length) fail('invalid', `still to choose: ${open.map((p) => p.label).join(', ')}`);
         emit({ type: 'character.levelled', level, choices, sheet: r.sheet, hpGain: r.sheet.maxHp - s.sheet!.maxHp });
         break;
       }

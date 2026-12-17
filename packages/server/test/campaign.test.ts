@@ -6,12 +6,14 @@ import {
   createCampaign,
   createCharacter,
   createScene,
+  deleteCampaign,
   joinCampaign,
   loadCharacter,
   loadScene,
   removeMember,
   roleOf,
   setCampaignRolls,
+  setFreeFeats,
   setRollPrefs,
   submitCharacterIntent,
   submitSceneIntent,
@@ -234,6 +236,37 @@ describe('campaigns', () => {
       { campaign_id: campaign, status: 'left' },
       { campaign_id: other, status: 'pending' },
     ]);
+    expect(await verifyStream(pool, { stream: 'character', characterId })).toMatchObject({ ok: true });
+  });
+});
+
+describe('free feats', () => {
+  it("follow the campaign's say onto its characters, and go when the campaign does", async () => {
+    const feats = await createCampaign(pool, gm.accountId, 'Feats');
+    await joinCampaign(pool, feats, alice.accountId, 'player');
+    const { characterId } = await createCharacter(pool, { ...alice.actor(), name: 'Brannoc' });
+    await act(characterId, alice, { type: 'character.saveDraft', build: build() });
+    await act(characterId, alice, { type: 'character.finalize' });
+    await act(characterId, alice, { type: 'character.attach', campaignId: String(feats) });
+    const now = async () => (await loadCharacter(pool, characterId))!;
+    const has = async () => (await now()).sheet!.features.some((f) => f.id === 'grappler');
+
+    await setFreeFeats(pool, gm.accountId, feats, [1]);
+    expect((await campaignRules(pool, feats))!.freeFeats).toEqual([1]);
+    expect((await now()).build.freeFeats).toEqual([1]);
+    const pick = { type: 'character.rechoose', path: 'free@1/feat', choices: { 'free@1/feat': ['srd51:feat:grappler'] } } satisfies CharacterIntent;
+    expect(await act(characterId, alice, pick)).toMatchObject({ ok: true });
+    expect(await has()).toBe(true);
+
+    await setFreeFeats(pool, gm.accountId, feats, []);
+    expect(await has()).toBe(false);
+    await setFreeFeats(pool, gm.accountId, feats, [1]);
+    expect(await has()).toBe(true);
+
+    expect(await deleteCampaign(pool, gm.actor(), feats)).toBe(true);
+    expect(await now()).toMatchObject({ campaign: null, build: { choices: { 'free@1/feat': ['srd51:feat:grappler'] } } });
+    expect((await now()).build.freeFeats).toBeUndefined();
+    expect(await has()).toBe(false);
     expect(await verifyStream(pool, { stream: 'character', characterId })).toMatchObject({ ok: true });
   });
 });

@@ -36,6 +36,7 @@ import {
   type LogKind,
   rollPrefsOf,
   campaignRollsOf,
+  freeFeatLevels,
 } from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -54,6 +55,7 @@ import {
   setNumbersAt,
   setRollPrefs,
   setCampaignRolls,
+  setFreeFeats,
   loadMap,
   loadScene,
   openSession,
@@ -1099,6 +1101,15 @@ export function createGateway(opts: GatewayOptions): Gateway {
           throw new HttpError(400, 'invalid', 'rolls gives engine, player or choice for each kind; manual is true or false');
         await setCampaignRolls(pool, accountId, campaignId, rolls, body.manual);
         return send(res, 200, { rolls, manual: body.manual });
+      }
+      /* The GM's free feats: the character levels at which every character in the campaign picks a feat. */
+      if (method === 'POST' && path.length === 3 && path[2] === 'free-feats') {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM gives free feats');
+        const body = await readJson(req);
+        const levels = freeFeatLevels(body.levels);
+        if (!levels) throw new HttpError(400, 'invalid', 'levels is a list of character levels from 1 to 20');
+        await setFreeFeats(pool, accountId, campaignId, levels);
+        return send(res, 200, { levels });
       }
       /* Anyone joins, as a player, a campaign looking for players; not one they were removed from. */
       if (method === 'POST' && path.length === 3 && path[2] === 'join') {

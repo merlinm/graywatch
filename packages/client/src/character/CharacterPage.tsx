@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ABILITIES,
+  freeFeatPath,
   classIntro,
   raceIntro,
   FACTIONS,
@@ -753,6 +754,8 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const [takeId, setTakeId] = useState<string | null>(null);
   const lvCls = classes.find((c) => c.id === (takeId ?? cls?.id));
   const at = lvCls ? levelAt([...s.levels, { classId: lvCls.id }], next) : null;
+  /* The level's own choices, and the free feat the campaign gives at it. */
+  const ofLevel = (k: string) => !!at && (k.startsWith(at.prefix) || k.startsWith(freeFeatPath(next)));
   /* Classes that can still go up (the content may stop short of 20th), and the cap of 20 in all. */
   const levelOf = (id: string) => s.levels.filter((l) => l.classId === id).length;
   const mine = [...new Set(s.levels.map((l) => l.classId))];
@@ -787,7 +790,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const [adjust, setAdjust] = useState<Partial<Record<Ability, number>>>(s.build.adjust ?? {});
   const adjustPreview = useMemo(() => deriveSheet({ ...s.build, adjust }, { levels: s.levels, rolled: s.rolled }).sheet, [s.build, s.levels, s.rolled, adjust]);
   const adjustEdited = JSON.stringify(adjust) !== JSON.stringify(s.build.adjust ?? {});
-  const newChoices = (at && preview?.choices.filter((c) => c.id.startsWith(at.prefix))) || [];
+  const newChoices = (at && preview?.choices.filter((c) => ofLevel(c.id))) || [];
   /* Picks this class may trade as it gains the level: what it has now, and what the new level offers. */
   const tradable = levelling && lvCls ? editPreview.choices.filter((c) => c.swap === lvCls.id && c.picked.length) : [];
   const tradeTo = swap ? (preview?.choices.find((c) => c.id === swap.choice)?.options ?? []).filter((o) => !s.build.choices[swap.choice]?.includes(o.id)) : [];
@@ -1238,7 +1241,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                           errors={preview!.errors}
                           change={(f) => {
                             const b = f(structuredClone(levelBuild));
-                            setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => !!at && k.startsWith(at.prefix))));
+                            setLevelChoices(Object.fromEntries(Object.entries(b.choices).filter(([k]) => ofLevel(k))));
                           }}
                         />
                       )}
