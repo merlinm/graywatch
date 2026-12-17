@@ -1,4 +1,5 @@
 import { decideCharacter, emptyCharacter, monster, scriptedRng, type CharacterIntent, type CharacterState } from '@graywatch/engine';
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEMO_MAP, DEMO_MONSTERS, DEMO_PARTY } from '../src/demo';
 import { LIBRARY_PLANS } from '../src/maps';
@@ -36,5 +37,12 @@ describe('the demo battle', () => {
           expect('.,'.includes(t!), `square ${x},${y} has ${t}`).toBe(true);
         }
     for (const m of DEMO_MONSTERS) expect(monster(m.monster), m.monster).toBeTruthy();
+  });
+
+  it('gives each of the party a token picture the client ships', () => {
+    for (const c of DEMO_PARTY) {
+      const file = c.art.replace(/^builtin\//, '');
+      expect(existsSync(new URL(`../../client/public/art/${file}`, import.meta.url)), file).toBe(true);
+    }
   });
 });

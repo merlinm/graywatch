@@ -814,6 +814,7 @@ export function Sheet({
                   </span>
                   <span className="row-sub">
                     <b>{fmt(a.toHit)}</b> to hit · {damage(a)} · {reach(a)}
+                    {a.bonusAction && ' · bonus action'}
                     {!engineOff && inCombat && a.doubleLoad && !spentLoads.includes(a.id) && (
                       <span title="Crossbow Mechanic: this shot fires both bolts, -2 to hit and the damage dice once more on a hit"> · two bolts, −2</span>
                     )}

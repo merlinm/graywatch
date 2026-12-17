@@ -322,6 +322,22 @@ describe('attacks', () => {
     expect(d.hpAfter).toBe(0);
   });
 
+  it('makes a bonus-action attack beside the Attack action (a bite)', () => {
+    const sword: Attack = { id: 'sword', name: 'Sword', kind: 'melee', toHit: 5, damage: [{ dice: '1d8', bonus: 3, type: 'slashing' }] };
+    const bite: Attack = { id: 'bite', name: 'Bite', kind: 'melee', toHit: 5, bonusAction: true, damage: [{ dice: '1d4', bonus: 3, type: 'piercing' }] };
+    const t = new Table();
+    t.hero('ana', 2, 1, { attacks: [sword, bite] });
+    t.monster(goblin('g', 40), 3, 1);
+    t.start([15, 10]);
+    /* The bite first: the action is still there for the sword. */
+    expect(ev(t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'bite' }, [15, 2]), 'attack.rolled')).toMatchObject({ bonus: true });
+    expect(t.c('ana').turn).toMatchObject({ bonusUsed: true, actionUsed: false, attacksMade: 0 });
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'sword' }, [15, 4]);
+    expect(t.c('ana').turn).toMatchObject({ bonusUsed: true, actionUsed: true, attacksMade: 1 });
+    /* One bonus action a turn. */
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'bite' }, GM, [15, 2])).toBe('no_action');
+  });
+
   it('runs on-hit saving throws (wolf knocks prone)', () => {
     const t = new Table();
     t.hero('ana', 2, 1);

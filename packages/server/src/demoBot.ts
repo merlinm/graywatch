@@ -218,7 +218,7 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
 
   const options: Option[] = canAct
     ? [
-        ...me.attacks.map((a) => attackOption(me, a)),
+        ...me.attacks.filter((a) => !a.bonusAction).map((a) => attackOption(me, a)),
         ...(me.spellcasting?.spells ?? []).flatMap((id) => {
           const sp = SPELL.get(id);
           const o = sp && spellOption(me, sp);
@@ -236,6 +236,15 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
       if (fine(intent)) return intent;
     }
   }
+
+  /* An attack that takes the bonus action (a bite), at whoever is at hand. */
+  if (!t.bonusUsed)
+    for (const a of me.attacks.filter((x) => x.bonusAction))
+      for (const f of foes) {
+        if (distanceFt(me, f) > (a.reachFt ?? 5) + 2) continue;
+        const bite: SceneIntent = { type: 'attack', attackerId: me.id, targetId: f.id, attackId: a.id };
+        if (fine(bite)) return bite;
+      }
 
   /* Nothing in reach: close in (melee) or get a clear shot (ranged), then try again. */
   if (canAct && options.length && budget >= 5) {

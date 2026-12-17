@@ -647,6 +647,7 @@ function Sheet({
                   <div className="cs-sub">
                     {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
                     {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
+                    {a.bonusAction && ' · bonus action'}
                   </div>
                 </li>
               ))}

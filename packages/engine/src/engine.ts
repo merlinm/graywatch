@@ -825,7 +825,14 @@ function deadlineFrom(c: Ctx): number | null {
  * A weapon attack its player rolls (Roll button or their own dice): it waits
  * for them, checked now as it will be rolled. The GM's attacks never wait.
  */
-function waitForAttack(c: Ctx, a: Creature, targetId: string, attack: string | Attack, how: 'hasted' | 'offHand' | null, ruled: RollMode | null): boolean {
+function waitForAttack(
+  c: Ctx,
+  a: Creature,
+  targetId: string,
+  attack: string | Attack,
+  how: 'hasted' | 'offHand' | 'bonus' | null,
+  ruled: RollMode | null,
+): boolean {
   if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks') === 'engine') return false;
   const { ctx } = prepareAttack(c, a.id, targetId, attack, false, undefined, ruled);
   scene(c, {
@@ -877,7 +884,7 @@ function resolveAttack(
   attackId: string | Attack,
   reaction: boolean,
   spellId?: string,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | null = null,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | null = null,
   ruled: RollMode | null = null,
 ): 'hit' | 'crit' | 'miss' {
   const { outcome, carry } = attackToHit(c, attackerId, targetId, attackId, reaction, spellId, how, ruled);
@@ -893,7 +900,7 @@ function attackToHit(
   attackId: string | Attack,
   reaction: boolean,
   spellId: string | undefined,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | null,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | null,
   ruled: RollMode | null,
   natural?: number[],
 ): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
@@ -3675,6 +3682,15 @@ const HANDLERS: Handlers = {
       view(c, i.targetId);
       if (waitForAttack(c, a, i.targetId, weak, 'offHand', mode)) return;
       resolveAttack(c, a.id, i.targetId, weak, false, undefined, 'offHand', mode);
+      return;
+    }
+    /* An attack the body makes as a bonus action (a brackan's bite): not part of the Attack action. */
+    const chosen = a.attacks.find((x) => x.id === i.attackId);
+    if (chosen?.bonusAction) {
+      if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+      view(c, i.targetId);
+      if (waitForAttack(c, a, i.targetId, chosen.id, 'bonus', mode)) return;
+      resolveAttack(c, a.id, i.targetId, chosen.id, false, undefined, 'bonus', mode);
       return;
     }
     const hasted = spent && a.hasted && !a.turn.hasteUsed;

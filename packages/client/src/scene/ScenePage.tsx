@@ -996,7 +996,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    */
   const meleeOf = (a: Creature) => {
     const picked = action?.kind === 'attack' && actor?.id === a.id ? a.attacks.find((x) => x.id === action.attackId && x.kind === 'melee') : undefined;
-    return picked ?? a.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed') ?? a.attacks.find((x) => x.kind === 'melee') ?? null;
+    /* By default the weapon, not an attack that takes the bonus action (a bite): that one is picked on purpose. */
+    return (
+      picked ??
+      a.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed' && !x.bonusAction) ??
+      a.attacks.find((x) => x.kind === 'melee' && !x.bonusAction) ??
+      null
+    );
   };
   /* A character with its ranged weapon in hand, as it would be with the melee one drawn (or none): the world and attacks then. */
   const drawn = (a: Creature): { world: World; attacks: Attack[]; draw: 'melee' | 'unarmed' } | null => {
@@ -1015,7 +1021,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* A bow in hand: the strike draws the readied melee weapon first (else fists), and is tried as if drawn. */
     const d = drawn(a);
     const base = d?.world ?? world;
-    const atk = d ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed') ?? d.attacks.find((x) => x.kind === 'melee')) : meleeOf(a);
+    const atk = d
+      ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed' && !x.bonusAction) ?? d.attacks.find((x) => x.kind === 'melee' && !x.bonusAction))
+      : meleeOf(a);
     if (!atk) return null;
     const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
     const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };

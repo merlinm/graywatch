@@ -114,6 +114,7 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
     await act(owner, { type: 'character.finalize' });
     for (const l of c.levels) await act(owner, { type: 'character.levelUp', choices: l.choices, hp: l.hp });
     if (c.hand) await act(owner, { type: 'character.inventory', op: 'wield', hand: c.hand });
+    await act(owner, { type: 'character.portrait', art: c.art });
     await act(owner, { type: 'character.attach', campaignId: String(campaignId) });
     /* The GM's own character joins approved. */
     if (owner !== gm) await act(gm, { type: 'character.approve' });

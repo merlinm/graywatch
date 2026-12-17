@@ -59,6 +59,9 @@ describe('the demo battle', () => {
     expect(s.combat?.order.length).toBe(11);
     const mine = Object.values(s.tokens).filter((t) => t.kind === 'character');
     expect(mine).toHaveLength(5);
+    /* Each with its picture. */
+    const pictures = (await pool.query("SELECT state->>'portrait' AS p FROM gw.character WHERE character_id = ANY($1)", [mine.map((t) => Number(t.id))])).rows;
+    expect(pictures.every((r) => r.p?.startsWith('builtin/'))).toBe(true);
     const me = (await bob('GET', '/me')).body;
     const demo = me.campaigns.find((c: { campaignId: number }) => c.campaignId === asPlayer.campaignId);
     expect(demo.role).toBe('player');

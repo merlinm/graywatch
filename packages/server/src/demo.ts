@@ -22,6 +22,8 @@ export interface DemoCharacter {
   levels: { choices: Record<string, string[]>; hp: LevelHp }[];
   /** Where it stands when the battle starts: square (5 ft) column and row. */
   at: [number, number];
+  /** Its picture, on its sheet and token: a built-in one (public/art). */
+  art: string;
   /** What it has in hand when the battle starts; missing: its melee weapon. */
   hand?: 'ranged';
 }
@@ -45,6 +47,7 @@ const build = (b: CharacterBuild, choices: Record<string, string[]>, prepared?: 
 export const DEMO_PARTY: DemoCharacter[] = [
   {
     role: 'Fighter: sword and shield, in the thick of it',
+    art: 'builtin/brackan-shieldguard.svg',
     at: [9, 17],
     build: build(hearthling('brackan', 'shepherd-brackan', 'fighter', { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 }, 'Garrick Thornfield'), {
       'race/language': ['elvish'],
@@ -64,6 +67,7 @@ export const DEMO_PARTY: DemoCharacter[] = [
   },
   {
     role: 'Rogue: quick blade and bow, strikes where it hurts',
+    art: 'builtin/whisken-scamp.svg',
     hand: 'ranged',
     at: [11, 17],
     build: build(hearthling('whisken', 'field-whisken', 'rogue', { str: 8, dex: 15, con: 14, int: 12, wis: 13, cha: 10 }, 'Nell Brightwhisker'), {
@@ -82,6 +86,7 @@ export const DEMO_PARTY: DemoCharacter[] = [
   },
   {
     role: 'Cleric: heals the hurt, and calls down holy fire',
+    art: 'builtin/felari-temple-seer.svg',
     at: [9, 18],
     build: build(
       hearthling('felari', 'temple-felari', 'cleric', { str: 13, dex: 12, con: 14, int: 8, wis: 15, cha: 10 }, 'Sister Maren Ashby'),
@@ -106,6 +111,7 @@ export const DEMO_PARTY: DemoCharacter[] = [
   },
   {
     role: 'Wizard: frail, but strikes from afar with fire and force',
+    art: 'builtin/bramblin-thistle-druid.svg',
     at: [11, 18],
     build: build(
       hearthling('bramblin', 'meadow-bramblin', 'wizard', { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 }, 'Tansy Longleap'),
@@ -128,6 +134,7 @@ export const DEMO_PARTY: DemoCharacter[] = [
   },
   {
     role: 'Ranger: an archer who marks the quarry',
+    art: 'builtin/felari-lynx-ranger.svg',
     hand: 'ranged',
     at: [10, 19],
     build: build(hearthling('felari', 'lynx-felari', 'ranger', { str: 12, dex: 15, con: 13, int: 10, wis: 14, cha: 8 }, 'Ash Redfern'), {

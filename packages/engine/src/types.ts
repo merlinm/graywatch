@@ -113,6 +113,8 @@ export interface Attack {
   toHit: number;
   /** Melee reach in feet (default 5). */
   reachFt?: number;
+  /** Made as a bonus action, not as part of the Attack action (a brackan's bite). */
+  bonusAction?: boolean;
   /** Ranged: [normal, long] in feet. */
   rangeFt?: [number, number];
   damage: DamagePart[];
@@ -629,7 +631,7 @@ export interface AttackWait {
   /** The attack's id, or the off hand's (its damage without the ability bonus). */
   attack: string | Attack;
   name: string;
-  how: 'hasted' | 'offHand' | null;
+  how: 'hasted' | 'offHand' | 'bonus' | null;
   /** The GM's ruling on advantage. */
   ruled: RollMode | null;
   mode: RollMode;
@@ -1649,6 +1651,8 @@ export type SceneEvent =
       whirlwind?: boolean;
       /** The off hand's attack, a bonus action (two-weapon fighting). */
       offHand?: boolean;
+      /** An attack made as a bonus action of its own (Attack.bonusAction). */
+      bonus?: boolean;
       braced?: boolean;
       /** A ranged weapon attack from higher ground: the bonus it added (in toHit). */
       highGround?: number;

@@ -1132,7 +1132,10 @@ describe('Beast-folk races', () => {
     expect(mouse.speedFt).toBe(25);
     expect(mouse.traits?.noMagicSleep).toBe(true);
 
-    expect(deriveSheet(build('original:race:brackan', 'original:subrace:courser-brackan')).sheet.speedFt).toBe(35);
+    const dog = deriveSheet(build('original:race:brackan', 'original:subrace:courser-brackan')).sheet;
+    expect(dog.speedFt).toBe(35);
+    /* The bite is a bonus action of its own. */
+    expect(dog.attacks.find((a) => a.id === 'bite')).toMatchObject({ bonusAction: true, damage: [{ dice: '1d4', type: 'piercing' }] });
     expect(deriveSheet(build('original:race:reynar', 'original:subrace:frost-reynar')).sheet.resist).toContain('cold');
     expect(deriveSheet(build('original:race:reynar', 'original:subrace:ember-reynar')).sheet.spellcasting?.spells).toContain('srd51:spell:minor-illusion');
   });

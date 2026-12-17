@@ -141,6 +141,8 @@ export interface FeatureData {
     rangeFt?: number;
     /** A rider of its own, on this attack only. */
     rider?: WeaponRider;
+    /** Made as a bonus action, not with the Attack action. */
+    bonus?: boolean;
   };
   /** Advantage on attacks against a creature one of its allies stands within 5 ft of (CreatureTraits.packTactics). */
   packTactics?: boolean;
@@ -1885,6 +1887,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       toHit: mod + prof,
       ...(n.rangeFt ? { rangeFt: [n.rangeFt, n.rangeFt * 4] as [number, number] } : { reachFt: 5 }),
       damage: [{ dice: n.dice, bonus: mod, type: n.type }],
+      ...(n.bonus ? { bonusAction: true } : {}),
       source: 'natural',
     };
     attacks.push(a);
