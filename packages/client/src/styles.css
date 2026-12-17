@@ -14750,10 +14750,6 @@ a.hm-name:hover {
   flex: 1;
   min-width: 0;
 }
-.sheet-hero .vitals {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 220px;
-}
 /* The portrait as the way to the whole sheet, the turn badge across its foot. */
 .sheet-portrait {
   position: relative;
@@ -14781,7 +14777,8 @@ a.hm-name:hover {
  */
 .sheet-hero {
   margin: -10px -14px 14px;
-  padding: 10px 14px 14px;
+  /* Even above and below: the portrait sits in the middle of the banner. */
+  padding: 10px 14px;
   background:
     radial-gradient(ellipse at 30% 0%, rgba(255, 200, 120, 0.12), transparent 60%),
     repeating-linear-gradient(37deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 5px),
@@ -14798,8 +14795,26 @@ a.hm-name:hover {
 .sheet-hero .sheet-face {
   border-color: #8a6a3a;
 }
+/* HP and AC: squares the portrait's height, level with its middle. */
 .sheet-hero .vitals {
-  margin-top: 0;
+  margin: 0;
+  grid-template-columns: repeat(2, 78px);
+  gap: 10px;
+  max-width: none;
+}
+.sheet-hero .stat {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 78px;
+  justify-content: center;
+  align-items: center;
+}
+/* The number and its label together in the middle, HP and AC alike. */
+.sheet-hero .stat > b,
+.sheet-hero .stat > span {
+  margin: 0;
+  line-height: 1.25;
 }
 .sheet-hero .stat {
   border: 1px solid var(--gilt-dark);
