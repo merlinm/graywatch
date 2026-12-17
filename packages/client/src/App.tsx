@@ -13,6 +13,7 @@ import { ApiError, api, session, type Me } from './api';
 import { CampaignPage, InvitePage } from './campaign/CampaignPage';
 import { CharacterPage } from './character/CharacterPage';
 import { Home } from './home/Home';
+import { Welcome, welcomeDue } from './home/Welcome';
 import { ScenePage } from './scene/ScenePage';
 import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
@@ -37,6 +38,7 @@ export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const hash = useHash();
+  const [welcomed, setWelcomed] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -128,6 +130,15 @@ export function App() {
           <Home me={me} reloadMe={load} />
         )}
       </main>
+      {!welcomed && welcomeDue(me) && (
+        <Welcome
+          me={me}
+          onClose={(changed) => {
+            setWelcomed(true);
+            if (changed) void load();
+          }}
+        />
+      )}
       <DialogHost />
     </div>
   );

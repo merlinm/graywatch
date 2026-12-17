@@ -53,6 +53,7 @@ import {
   renameAccount,
   setDiceRolls,
   setNumbersAt,
+  setShowWelcome,
   setRollPrefs,
   setCampaignRolls,
   setFreeFeats,
@@ -564,6 +565,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (v !== 'map' && v !== 'initiative') throw new HttpError(400, 'invalid', 'numbersAt is map or initiative');
       await setNumbersAt(pool, accountId, v);
       return send(res, 200, { numbersAt: v });
+    }
+    /* Whether the welcome window opens after signing in. */
+    if (route === 'PUT /account/welcome') {
+      const v = (await readJson(req)).showWelcome;
+      if (typeof v !== 'boolean') throw new HttpError(400, 'invalid', 'showWelcome is true or false');
+      await setShowWelcome(pool, accountId, v);
+      return send(res, 200, { showWelcome: v });
     }
     /* Who rolls the account's dice, where a campaign leaves it to the player. */
     if (route === 'PUT /account/rolls') {

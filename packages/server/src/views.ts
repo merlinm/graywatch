@@ -28,6 +28,8 @@ export interface Home {
   numbersAt: 'map' | 'initiative';
   /** Who rolls this account's dice, where a campaign leaves it to the player. */
   rollPrefs: RollPrefs;
+  /** Shows the welcome window after signing in. */
+  showWelcome: boolean;
   campaigns: {
     campaignId: number;
     name: string;
@@ -69,8 +71,8 @@ export interface Home {
 
 export async function home(db: Db, accountId: number): Promise<Home | null> {
   const a = (
-    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all'; numbers_at: 'map' | 'initiative'; roll_prefs: unknown }>(
-      'SELECT display_name, dice_rolls, numbers_at, roll_prefs FROM gw.account WHERE account_id = $1',
+    await db.query<{ display_name: string; dice_rolls: 'none' | 'mine' | 'all'; numbers_at: 'map' | 'initiative'; roll_prefs: unknown; show_welcome: boolean }>(
+      'SELECT display_name, dice_rolls, numbers_at, roll_prefs, show_welcome FROM gw.account WHERE account_id = $1',
       [accountId],
     )
   ).rows[0];
@@ -163,6 +165,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     diceRolls: a.dice_rolls,
     numbersAt: a.numbers_at,
     rollPrefs: rollPrefsOf(a.roll_prefs ?? {}) ?? { ...DEFAULT_ROLL_PREFS },
+    showWelcome: a.show_welcome,
     campaigns: campaigns.map((c) => ({
       campaignId: c.campaign_id,
       name: c.name,

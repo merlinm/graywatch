@@ -72,6 +72,14 @@ describe('account names', () => {
     expect((await bob('PUT', '/account/numbers', { numbersAt: 'tokens' })).status).toBe(400);
   });
 
+  it('shows the welcome window until the account turns it off', async () => {
+    const bob = await signIn('Bob');
+    expect((await bob('GET', '/me')).body.showWelcome).toBe(true);
+    expect((await bob('PUT', '/account/welcome', { showWelcome: false })).body).toEqual({ showWelcome: false });
+    expect((await bob('GET', '/me')).body.showWelcome).toBe(false);
+    expect((await bob('PUT', '/account/welcome', { showWelcome: 'no' })).status).toBe(400);
+  });
+
   it('gives a new account a free name', async () => {
     const a = await createAccount(pool, 'Adventurer');
     const b = await createAccount(pool, 'adventurer');

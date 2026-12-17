@@ -37,6 +37,8 @@ export interface Me {
   numbersAt: 'map' | 'initiative';
   /** Who rolls this account's dice, where a campaign leaves it to the player. */
   rollPrefs: RollPrefs;
+  /** Shows the welcome window after signing in. */
+  showWelcome: boolean;
   campaigns: {
     campaignId: number;
     name: string;

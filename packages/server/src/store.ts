@@ -184,6 +184,10 @@ export async function setDiceRolls(db: Db, accountId: number, diceRolls: DiceRol
 }
 
 /* Where the account sees damage and healing numbers: on the map, or (in a fight) on the turn order. */
+export async function setShowWelcome(db: Db, accountId: number, show: boolean): Promise<void> {
+  await db.query('SELECT gw.account_set_show_welcome($1, $2)', [accountId, show]);
+}
+
 export type NumbersAt = 'map' | 'initiative';
 export async function setNumbersAt(db: Db, accountId: number, numbersAt: NumbersAt): Promise<void> {
   await db.query('SELECT gw.account_set_numbers_at($1, $2)', [accountId, numbersAt]);

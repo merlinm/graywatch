@@ -58,6 +58,20 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
       setNumbersNote('Could not save; try again.');
     }
   };
+  const [welcome, setWelcome] = useState(me.showWelcome);
+  const [welcomeNote, setWelcomeNote] = useState<string | null>(null);
+  const chooseWelcome = async (v: boolean) => {
+    setWelcome(v);
+    setWelcomeNote(null);
+    try {
+      await api('PUT', '/account/welcome', { showWelcome: v });
+      if (v) sessionStorage.removeItem('graywatch.welcomed');
+      reloadMe();
+    } catch {
+      setWelcome(!v);
+      setWelcomeNote('Could not save; try again.');
+    }
+  };
   const tidy = name.trim().replace(/\s+/g, ' ');
   return (
     <div className="page account-page">
@@ -138,6 +152,14 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
           own dice and type in what they show (where the campaign allows it). The GM can override these choices at the campaign level and during play.
         </p>
         <PlayerRollsTable initial={me.rollPrefs} onSaved={reloadMe} />
+      </section>
+      <section className="card">
+        <h2>Welcome window</h2>
+        <label className="welcome-hide">
+          <input type="checkbox" checked={welcome} onChange={(e) => void chooseWelcome(e.currentTarget.checked)} />
+          Show the welcome window when I sign in
+        </label>
+        {welcomeNote && <p className="error">{welcomeNote}</p>}
       </section>
     </div>
   );
