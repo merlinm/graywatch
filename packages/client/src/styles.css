@@ -14775,3 +14775,45 @@ a.hm-name:hover {
   margin: 0;
   white-space: nowrap;
 }
+/*
+ * The side sheet's head for a character, as the whole sheet's banner: the portrait and the HP and AC
+ * on the dark leather, edge to edge under the tabs, a gilt rule beneath it, the tiles parchment.
+ */
+.sheet-hero {
+  margin: -10px -14px 14px;
+  padding: 10px 14px 14px;
+  background:
+    radial-gradient(ellipse at 30% 0%, rgba(255, 200, 120, 0.12), transparent 60%),
+    repeating-linear-gradient(37deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-53deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px), linear-gradient(160deg, #3a2618, #24160d 60%, #1a0f08);
+  border-bottom: 2px solid var(--gilt-dark);
+  box-shadow:
+    0 2px 0 #0008,
+    inset 0 -1px 0 rgba(255, 220, 150, 0.2);
+  overflow: hidden;
+}
+.sheet-hero .sheet-portrait {
+  margin: 0 4px 0 6px;
+}
+.sheet-hero .sheet-face {
+  border-color: #8a6a3a;
+}
+.sheet-hero .vitals {
+  margin-top: 0;
+}
+.sheet-hero .stat {
+  border: 1px solid var(--gilt-dark);
+  border-radius: 6px;
+  background: radial-gradient(circle at 35% 30%, #fbf1d6, #e7d3a4 70%, #d4b980);
+  box-shadow:
+    0 0 0 1px #2a1a0e,
+    0 0 0 2px rgba(201, 162, 74, 0.6),
+    0 3px 8px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+}
+.sheet-hero .stat span {
+  color: var(--ink-soft);
+}
+.sheet-hero button.stat:hover:not(:disabled) {
+  background: radial-gradient(circle at 35% 30%, #fff8e4, #efdcae 70%, #dcc28a);
+}
