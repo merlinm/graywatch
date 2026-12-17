@@ -1,22 +1,35 @@
 /*
- * Dice rolling over the map: each throw the server just made, its dice
- * tumbling in and landing on the faces it rolled, then what they came to.
- * A d6 is a cube; the others are their shapes, spinning, their numbers
- * flickering until they land. A click on a throw puts it away.
+ * Dice rolling on the map: each throw the server just made, its dice
+ * tumbling in together and landing scattered on the faces they rolled,
+ * what they came to written under them. A d6 is a cube; the others are
+ * their shapes, spinning, their numbers flickering until they land. A
+ * click on a throw puts it away.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ShownDie, Throw } from './dice';
 
 /** How long dice tumble, and how long a throw stays once landed. */
 export const ROLL_MS = 900;
 export const LINGER_MS = 2600;
-/** Between one throw's start and the next's, in one batch. */
-export const STAGGER_MS = 380;
 
 export interface Shown extends Throw {
   /** Ms after it appears that its dice start to roll. */
   delay: number;
+  /** Where on the map it lands, in percent of the map's width and height. */
+  x: number;
+  y: number;
+}
+
+/** The throws of one batch, all rolled at once, each landing in its own stretch of the map. */
+export function placeThrows(throws: Throw[]): Shown[] {
+  const n = throws.length;
+  return throws.map((t, i) => ({
+    ...t,
+    delay: 0,
+    x: 25 + ((i + 0.5) / n) * 50 + rnd(-4, 4),
+    y: rnd(38, 62),
+  }));
 }
 
 /* Where each face of a d6 sits, and the turn that brings it face up (to the viewer). */
@@ -43,16 +56,18 @@ const shapeFor = (sides: number) => SHAPES[sides] ?? SHAPES[sides === 100 ? 10 :
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const spin = () => 360 * Math.round(rnd(1, 3)) * (Math.random() < 0.5 ? -1 : 1);
 
-/* The die's flight: in from the left, two bounces, a short slide (the same for every kind). */
+/* The die's flight: in from a side, two bounces, a short slide (the same for every kind). */
 function throwIn(el: HTMLElement, delay: number) {
-  const dx = rnd(-70, -50);
+  const a = rnd(0, 2 * Math.PI);
+  const dx = Math.cos(a) * rnd(60, 90);
+  const dy = Math.sin(a) * rnd(40, 70);
   return el.animate(
     [
-      { offset: 0, transform: `translate(${dx}px, -14px) scale(1.35)`, opacity: 0 },
+      { offset: 0, transform: `translate(${dx}px, ${dy - 14}px) scale(1.35)`, opacity: 0 },
       { offset: 0.12, opacity: 1 },
-      { offset: 0.45, transform: `translate(${dx * 0.25}px, 0) scale(1)` },
-      { offset: 0.62, transform: `translate(${dx * 0.12}px, -6px) scale(1.12)` },
-      { offset: 0.8, transform: `translate(${dx * 0.04}px, 0) scale(1)` },
+      { offset: 0.45, transform: `translate(${dx * 0.25}px, ${dy * 0.25}px) scale(1)` },
+      { offset: 0.62, transform: `translate(${dx * 0.12}px, ${dy * 0.12 - 6}px) scale(1.12)` },
+      { offset: 0.8, transform: `translate(${dx * 0.04}px, ${dy * 0.04}px) scale(1)` },
       { offset: 1, transform: 'translate(0, 0) scale(1)', opacity: 1 },
     ],
     { duration: ROLL_MS, delay, fill: 'both', easing: 'linear' },
@@ -132,10 +147,14 @@ function Poly({ sides, value, delay }: { sides: number; value: number; delay: nu
   );
 }
 
-function Die({ die, delay }: { die: ShownDie; delay: number }) {
+function Die({ die, delay, at }: { die: ShownDie; delay: number; at: { x: number; y: number } }) {
   const mark = die.sides === 20 && !die.dropped ? (die.value === 20 ? ' nat20' : die.value === 1 ? ' nat1' : '') : '';
   return (
-    <span className={`die d${die.sides}${die.dropped ? ' dropped' : ''}${mark}`} title={`d${die.sides}: ${die.value}`}>
+    <span
+      className={`die d${die.sides}${die.dropped ? ' dropped' : ''}${mark}`}
+      title={`d${die.sides}: ${die.value}`}
+      style={{ left: `${at.x}px`, top: `${at.y}px` }}
+    >
       {die.sides === 6 ? <Cube value={die.value} delay={delay} /> : <Poly sides={die.sides} value={die.value} delay={delay} />}
     </span>
   );
@@ -144,29 +163,55 @@ function Die({ die, delay }: { die: ShownDie; delay: number }) {
 /** At most this many dice in one throw are drawn; the rest are summed in the result. */
 const MAX_DICE = 12;
 
+/* Where each die of a throw comes to rest round its spot: a loose spiral, a little off true. */
+function scatter(n: number): { x: number; y: number }[] {
+  const turn = 2.4;
+  const start = rnd(0, 2 * Math.PI);
+  return Array.from({ length: n }, (_, i) => {
+    const r = n === 1 ? 0 : 20 + 15 * Math.sqrt(i) + rnd(-5, 5);
+    const a = start + i * turn + rnd(-0.3, 0.3);
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.75 };
+  });
+}
+
+function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
+  const dice = t.dice.slice(0, MAX_DICE);
+  const spots = useMemo(() => scatter(dice.length), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  const jitter = useMemo(() => dice.map(() => rnd(0, 120)), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  const low = Math.max(0, ...spots.map((s) => s.y));
+  return (
+    <div
+      className={`dice-throw ${t.tone}`}
+      style={{
+        left: `${t.x}%`,
+        top: `${t.y}%`,
+        ['--land' as string]: `${t.delay + ROLL_MS}ms`,
+        ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms`,
+        ['--low' as string]: `${low + 28}px`,
+      }}
+      onClick={() => dismiss(t.id)}
+      title="Click to put away"
+    >
+      {dice.map((d, i) => (
+        <Die key={i} die={d} delay={t.delay + jitter[i]!} at={spots[i]!} />
+      ))}
+      <div className="dt-caption">
+        <span className="dt-label">{t.label}</span>
+        <span className="dt-result">
+          {t.result}
+          {t.dice.length > MAX_DICE && <span className="dt-more"> (+{t.dice.length - MAX_DICE} dice)</span>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function DiceTray({ shown, dismiss }: { shown: Shown[]; dismiss: (id: number) => void }) {
   if (!shown.length) return null;
   return (
     <div className="dice-tray" aria-live="polite">
       {shown.map((t) => (
-        <div
-          key={t.id}
-          className={`dice-throw ${t.tone}`}
-          style={{ ['--land' as string]: `${t.delay + ROLL_MS}ms`, ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms` }}
-          onClick={() => dismiss(t.id)}
-          title="Click to put away"
-        >
-          <div className="dt-label">{t.label}</div>
-          <div className="dt-row">
-            <div className="dt-dice">
-              {t.dice.slice(0, MAX_DICE).map((d, i) => (
-                <Die key={i} die={d} delay={t.delay + Math.min(i, 8) * 45} />
-              ))}
-              {t.dice.length > MAX_DICE && <span className="dt-more">+{t.dice.length - MAX_DICE}</span>}
-            </div>
-            <div className="dt-result">{t.result}</div>
-          </div>
-        </div>
+        <Throwing key={t.id} t={t} dismiss={dismiss} />
       ))}
     </div>
   );

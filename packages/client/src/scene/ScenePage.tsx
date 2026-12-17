@@ -78,7 +78,7 @@ import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, type StrikePlan
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
-import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
+import { DiceTray, LINGER_MS, ROLL_MS, placeThrows, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
@@ -307,7 +307,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const held = diceHeld.current.sort((a, b) => a.gpos - b.gpos);
       diceHeld.current = [];
       if (!boardRef.current || !showsDice.current) return;
-      const made: Shown[] = throwsFor(held, boardRef.current, showsDice.current).map((t, i) => ({ ...t, delay: i * STAGGER_MS }));
+      const made: Shown[] = placeThrows(throwsFor(held, boardRef.current, showsDice.current));
       if (!made.length) return;
       setRolling((r) => [...r, ...made].slice(-5));
       for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + 500);
