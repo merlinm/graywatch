@@ -59,9 +59,22 @@ export function App() {
   if (me === null) return <SignIn onDone={load} />;
 
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
-  if (scene) return <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />;
+  /* The full-window pages draw their own frame; the confirm window goes with them, or their questions are never shown. */
+  if (scene)
+    return (
+      <>
+        <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />
+        <DialogHost />
+      </>
+    );
   const mapPage = /^#\/map\/(\d+)\/(\d+)$/.exec(hash);
-  if (mapPage) return <MapEditorPage key={hash} owner={Number(mapPage[1])} mapId={Number(mapPage[2])} />;
+  if (mapPage)
+    return (
+      <>
+        <MapEditorPage key={hash} owner={Number(mapPage[1])} mapId={Number(mapPage[2])} />
+        <DialogHost />
+      </>
+    );
   const fullSheet = /^#\/character\/(\d+)\/sheet$/.exec(hash);
   const character = /^#\/character\/(\d+)$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
