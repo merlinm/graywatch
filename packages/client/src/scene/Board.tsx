@@ -2840,8 +2840,14 @@ export function Board(props: BoardProps) {
       if (nz === z) return;
       const next = { x: mx - ((mx - o.x) * nz) / z, y: my - ((my - o.y) * nz) / z };
       live.current = { ...live.current, zoom: nz, offset: next };
-      /* The viewport too: the 3D view's labels, on a layer of their own, glide with the board. */
-      zoomer.current?.classList.add('zooming');
+      /*
+       * Marked moving here, before the scale changes (not only after React
+       * renders it): the board is a layer of its own already when the new
+       * scale comes, so the browser scales it as drawn and draws it again
+       * only once the wheel stops. The viewport too: the 3D view's labels,
+       * on a layer of their own, glide with the board.
+       */
+      zoomer.current?.classList.add('moving', 'zooming');
       v.classList.add('zooming');
       if (quiet !== null) clearTimeout(quiet);
       quiet = window.setTimeout(() => {
