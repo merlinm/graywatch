@@ -407,22 +407,12 @@ export function Sheet({
         </div>
       </div>
 
-      {/* Nothing to say (another's turn with the engine off, or a turn not mine to end): no empty row. */}
-      {inCombat && (isTurn || engineOff ? canAct && isTurn : true) && (
+      {/* Another's turn: said here. Ending one's own turn is on the map's bar, not on the sheet. */}
+      {inCombat && !isTurn && !engineOff && (
         <div className="turn">
-          {isTurn || engineOff ? (
-            <>
-              {canAct && isTurn && (
-                <button className="primary end" onClick={() => submit({ type: 'turn.end', creatureId: c.id })}>
-                  End turn
-                </button>
-              )}
-            </>
-          ) : (
-            <span className="muted">
-              Not {c.name}'s turn{t.reactionUsed ? ' · reaction used' : ''}
-            </span>
-          )}
+          <span className="muted">
+            Not {c.name}'s turn{t.reactionUsed ? ' · reaction used' : ''}
+          </span>
         </div>
       )}
 
