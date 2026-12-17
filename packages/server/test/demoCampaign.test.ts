@@ -57,6 +57,11 @@ describe('the demo battle', () => {
     expect(asPlayer.side).toBe('player');
     const s = (await loadScene(pool, asPlayer.campaignId, asPlayer.sceneId))!;
     expect(s.combat?.order.length).toBe(11);
+    /* The newcomer's character has the first turn. */
+    const tansy = s.combat!.order[s.combat!.turnIndex]!;
+    expect(s.combat!.turnIndex).toBe(0);
+    const named = (await pool.query('SELECT name FROM gw.character WHERE character_id = $1', [Number(tansy)])).rows[0];
+    expect(named?.name).toBe('Tansy Longleap');
     const mine = Object.values(s.tokens).filter((t) => t.kind === 'character');
     expect(mine).toHaveLength(5);
     /* Each with its picture. */
@@ -72,6 +77,9 @@ describe('the demo battle', () => {
     /* Again, as the GM: the old campaign and its characters go. */
     const asGm = (await bob('POST', '/demo', { side: 'gm' })).body;
     expect(asGm.campaignId).not.toBe(asPlayer.campaignId);
+    /* As the GM, a raider has the first turn. */
+    const g = (await loadScene(pool, asGm.campaignId, asGm.sceneId))!;
+    expect(g.combat!.order[g.combat!.turnIndex]).toMatch(/^raider/);
     const after = (await bob('GET', '/me')).body;
     expect(after.campaigns.some((c: { campaignId: number }) => c.campaignId === asPlayer.campaignId)).toBe(false);
     expect(after.campaigns.find((c: { campaignId: number }) => c.campaignId === asGm.campaignId).role).toBe('gm');

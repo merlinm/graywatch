@@ -139,6 +139,13 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
   await scene(gm, { type: 'combat.start', ...(encounterId ? { encounterId } : {}) });
   const s = (await loadScene(pool, campaignId, sceneId))!;
   if (s.initiative) await scene(gm, { type: 'initiative.expire' });
+  /* The newcomer goes first: their character, or as the GM the first raider in the order. */
+  const order = (await loadScene(pool, campaignId, sceneId))!.combat?.order ?? [];
+  const first = side === 'player' ? String(characterIds[pick]) : order.find((id) => monsters.includes(id));
+  if (first && order[0] !== first) {
+    await scene(gm, { type: 'combat.reorder', creatureId: first, index: 0 });
+    await scene(gm, { type: 'gm.turn', creatureId: first });
+  }
 
   await pool.query('SELECT gw.demo_set($1, $2, $3, $4, $5)', [accountId, campaignId, sceneId, side, characterIds]);
   return { campaignId, sceneId, side, ...(side === 'player' ? { pick } : {}) };
