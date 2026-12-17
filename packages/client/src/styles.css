@@ -6216,6 +6216,16 @@ textarea:focus {
   margin: 0;
   border-radius: 6px;
 }
+/* A critical: the damage burst, bigger and filled with fire. */
+.atk-acts button.crit svg {
+  width: 23px;
+  height: 23px;
+  fill: #e0892e;
+  stroke: #7a2410;
+}
+.atk-acts button.crit:disabled svg {
+  fill: none;
+}
 .atk-acts button.on {
   background: #8b1e1e;
   border-color: #6d1414;
