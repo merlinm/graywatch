@@ -14278,22 +14278,7 @@ a.hm-name:hover {
   z-index: -1;
   background: radial-gradient(circle, transparent 54%, color-mix(in srgb, var(--fx-a) 75%, transparent) 63%, transparent 72%);
   filter: blur(3px);
-  animation: pfx-flicker 1.7s ease-in-out infinite alternate;
-}
-.pfx-fire::after {
-  inset: -20% -10% -6%;
-  z-index: -1;
-  border-radius: 50% 50% 46% 46%;
-  background:
-    radial-gradient(ellipse 7% 16% at 10% 58%, var(--fx-b), transparent 70%), radial-gradient(ellipse 7% 17% at 22% 34%, var(--fx-a), transparent 70%),
-    radial-gradient(ellipse 6% 15% at 36% 18%, var(--fx-b), transparent 70%), radial-gradient(ellipse 7% 16% at 50% 12%, var(--fx-a), transparent 70%),
-    radial-gradient(ellipse 6% 15% at 64% 18%, var(--fx-b), transparent 70%), radial-gradient(ellipse 7% 17% at 78% 34%, var(--fx-a), transparent 70%),
-    radial-gradient(ellipse 7% 16% at 90% 58%, var(--fx-b), transparent 70%), radial-gradient(ellipse 26% 16% at 50% 86%, var(--fx-a), transparent 70%);
-  background-size: 100% 200%;
-  filter: blur(3px);
-  opacity: 0.45;
-  mix-blend-mode: screen;
-  animation: pfx-lick 2.4s linear infinite;
+  animation: pfx-flicker 4.5s ease-in-out infinite alternate;
 }
 .pfx-ice::before {
   inset: -10%;
@@ -14321,30 +14306,19 @@ a.hm-name:hover {
   mix-blend-mode: screen;
   animation: pfx-turn 7s linear infinite;
 }
+/* The glow under the flames: a slow, gentle swell, never a flash. */
 @keyframes pfx-flicker {
   0% {
-    opacity: 0.55;
-    transform: scale(0.97);
-  }
-  40% {
-    opacity: 0.8;
-    transform: scale(1.02);
-  }
-  70% {
-    opacity: 0.6;
+    opacity: 0.62;
     transform: scale(0.99);
   }
-  100% {
-    opacity: 0.85;
-    transform: scale(1.04);
-  }
-}
-@keyframes pfx-lick {
-  0% {
-    background-position: 0 100%;
+  50% {
+    opacity: 0.72;
+    transform: scale(1.015);
   }
   100% {
-    background-position: 0 -100%;
+    opacity: 0.66;
+    transform: scale(1.005);
   }
 }
 @keyframes pfx-breathe {
@@ -14381,8 +14355,35 @@ a.hm-name:hover {
   transform-origin: 0 0;
   animation: pfx-sway 6.5s ease-in-out infinite alternate;
 }
+.pfx-flames {
+  filter: blur(0.7px);
+  mix-blend-mode: screen;
+}
+/* Each tongue wavers from its base: taller and thinner, leaning one way then the other. */
+.pfx-tongue {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation-name: pfx-tongue;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+@keyframes pfx-tongue {
+  0% {
+    transform: scale(1, 0.82) skewX(-6deg);
+  }
+  35% {
+    transform: scale(0.94, 1.08) skewX(3deg);
+  }
+  70% {
+    transform: scale(1.03, 0.92) skewX(6deg);
+  }
+  100% {
+    transform: scale(0.96, 1.14) skewX(-2deg);
+  }
+}
 .pfx-spark {
-  animation: pfx-rise 2.6s ease-out infinite;
+  animation: pfx-rise 4.2s ease-out infinite;
   opacity: 0;
 }
 .pfx-glint {
@@ -14406,6 +14407,7 @@ a.hm-name:hover {
     transform: rotate(2.5deg);
   }
 }
+/* Outward from the rim: in each spark's own turned frame, up is away from the portrait. */
 @keyframes pfx-rise {
   0% {
     opacity: 0;
@@ -14414,9 +14416,13 @@ a.hm-name:hover {
   15% {
     opacity: 0.95;
   }
+  60% {
+    opacity: 0.6;
+    transform: translate(1.5px, -10px);
+  }
   100% {
     opacity: 0;
-    transform: translate(3px, -22px);
+    transform: translate(-1px, -18px);
   }
 }
 @keyframes pfx-twinkle {
@@ -14459,6 +14465,7 @@ a.hm-name:hover {
   .pfx::before,
   .pfx::after,
   .pfx-sway,
+  .pfx-tongue,
   .pfx-tumble {
     animation: none;
   }

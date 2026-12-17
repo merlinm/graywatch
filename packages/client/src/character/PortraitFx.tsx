@@ -196,22 +196,56 @@ function Drift({ f }: { f: PortraitFxDef }) {
 }
 
 /* Fire: sparks rising from the rim. Ice: glints twinkling on it. */
-function Sparks({ f }: { f: PortraitFxDef }) {
+/**
+ * Fire: tongues of flame all round the rim, tallest at the top, each wavering from its base at a pace of its own,
+ * so the ring ripples rather than pulses; and a few sparks drifting up.
+ */
+function Flames({ f }: { f: PortraitFxDef }) {
+  const grad = `pfx-flame-${f.id}`;
+  const N = 24;
   return (
     <>
-      {[0, 1, 2, 3].map((k) => {
-        const deg = -150 + k * 40 + jitter(k, 7) * 14;
-        const rad = (deg * Math.PI) / 180;
+      <defs>
+        <linearGradient id={grad} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor={f.a} stopOpacity="0.9" />
+          <stop offset="0.55" stopColor={f.b} stopOpacity="0.75" />
+          <stop offset="1" stopColor={f.b} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <g className="pfx-flames">
+        {Array.from({ length: N }, (_, i) => {
+          const deg = (i / N) * 360 + (jitter(i, 20) - 0.5) * 8;
+          /* 1 at the top of the ring, 0 at the bottom. */
+          const up = (Math.cos((deg * Math.PI) / 180) + 1) / 2;
+          const h = 3 + up * up * 11 + jitter(i, 21) * 4;
+          const w = 3.2 + jitter(i, 22) * 1.6;
+          const d = `M${-w},0 C${-w},${(-h * 0.45).toFixed(2)} ${(-w * 0.25).toFixed(2)},${(-h * 0.62).toFixed(2)} 0,${(-h).toFixed(2)} C${(w * 0.25).toFixed(2)},${(-h * 0.62).toFixed(2)} ${w},${(-h * 0.45).toFixed(2)} ${w},0 Z`;
+          return (
+            <g key={i} transform={`rotate(${deg.toFixed(1)}) translate(0,-48.5)`}>
+              <path
+                className="pfx-tongue"
+                d={d}
+                fill={`url(#${grad})`}
+                style={{ animationDuration: `${(2 + jitter(i, 23) * 1.4).toFixed(2)}s`, animationDelay: `${(-jitter(i, 24) * 3).toFixed(2)}s` }}
+              />
+            </g>
+          );
+        })}
+      </g>
+      {/* Sparks thrown outward from the rim, all round it, each on its own drifting path. */}
+      {Array.from({ length: 9 }, (_, k) => {
+        const deg = (k / 9) * 360 + jitter(k, 7) * 30;
         return (
-          <circle
-            key={k}
-            className="pfx-spark"
-            cx={(Math.cos(rad) * 52).toFixed(2)}
-            cy={(Math.sin(rad) * 52).toFixed(2)}
-            r={0.9 + jitter(k, 8) * 0.6}
-            fill={k % 2 ? f.b : f.a}
-            style={{ animationDelay: `${k * 0.55 + jitter(k, 9)}s` }}
-          />
+          <g key={k} transform={`rotate(${deg.toFixed(1)})`}>
+            <circle
+              className="pfx-spark"
+              cx={((jitter(k, 25) - 0.5) * 3).toFixed(2)}
+              cy="-50"
+              r={(0.8 + jitter(k, 8) * 0.6).toFixed(2)}
+              fill={k % 2 ? f.b : f.a}
+              style={{ animationDuration: `${(3.6 + jitter(k, 26) * 1.8).toFixed(2)}s`, animationDelay: `${(-jitter(k, 9) * 5).toFixed(2)}s` }}
+            />
+          </g>
         );
       })}
     </>
@@ -248,7 +282,7 @@ export function PortraitFx({ fx, children }: { fx: string | null | undefined; ch
     <span className={`pfx pfx-${f.kind}`} style={{ '--fx-a': f.a, '--fx-b': f.b } as CSSProperties}>
       {children}
       <svg className="pfx-art" viewBox="-72 -72 144 144" aria-hidden="true">
-        {f.kind === 'fire' && <Sparks f={f} />}
+        {f.kind === 'fire' && <Flames f={f} />}
         {f.kind === 'ice' && <Glints f={f} />}
         {f.kind === 'nature' && <Wreath f={f} />}
         {f.kind === 'nature' && f.drift && <Drift f={f} />}
