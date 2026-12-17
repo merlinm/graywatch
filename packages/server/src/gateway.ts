@@ -89,6 +89,7 @@ import {
 import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, libraryMapFile, MAP_LIBRARY } from './mapLibrary';
 import { DEMO_ABOUT } from './demo';
+import { demoBot } from './demoBot';
 import { demoOf, demoParty, startDemo } from './demoCampaign';
 import {
   createStoredMap,
@@ -140,6 +141,8 @@ export interface GatewayOptions {
   publicUrl?: string | null;
   /** Picture sizes; missing: PICTURE_LIMITS. */
   pictureLimits?: PictureLimits;
+  /** Play the bot's side of demo battles (demoBot.ts); `pauseMs` between its moves. Missing: no bot. */
+  demoBot?: { pauseMs?: number } | null;
 }
 
 export interface Gateway {
@@ -377,6 +380,7 @@ const TYPES: Record<string, string> = {
 
 export function createGateway(opts: GatewayOptions): Gateway {
   const { pool } = opts;
+  const bot = opts.demoBot ? demoBot(pool, opts.demoBot) : null;
   const pictureLimits = opts.pictureLimits ?? PICTURE_LIMITS;
   const readPicture = (req: http.IncomingMessage, use: 'token' | 'map' = 'token', crop?: Crop) => readImage(req, use, crop, pictureLimits);
   const discord = createDiscordRelay(pool, opts.discordPost, opts.publicUrl?.replace(/\/+$/, '') ?? null);
@@ -578,7 +582,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (b.side !== 'player' && b.side !== 'gm') throw new HttpError(400, 'invalid', 'side is player or gm');
       const pick = b.side === 'player' ? b.pick : 0;
       if (!Number.isInteger(pick) || (pick as number) < 0 || (pick as number) >= demoParty().length) throw new HttpError(400, 'invalid', 'no such character');
-      return send(res, 200, await startDemo(pool, accountId, b.side, pick as number));
+      const demo = await startDemo(pool, accountId, b.side, pick as number);
+      bot?.poke(demo.campaignId, demo.sceneId, true);
+      return send(res, 200, demo);
     }
     /* Whether the welcome window opens after signing in. */
     if (route === 'PUT /account/welcome') {
@@ -1313,6 +1319,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
       w.campaigns.add(campaignId);
       w.scenes.set(`${campaignId}.${sceneId}`, await requireSceneAccess(w.accountId, campaignId, sceneId));
       w.ws.send(JSON.stringify({ op: 'watching', campaignId, sceneId }));
+      /* A demo left on the bot's move (the server restarted mid-turn) picks up again when someone looks. */
+      bot?.poke(campaignId, sceneId);
     } else if (m.op === 'campaign') {
       /* A page with no map to watch (the campaign is closed) still hears when it opens. */
       const campaignId = posInt(m.campaignId, 'campaignId');
@@ -1350,6 +1358,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const p = JSON.parse(n.payload);
       if (p.op === 'current') return moved(p);
       if (p.op === 'lore') return loreChanged(p);
+      if (bot && p.stream === 'scene') {
+        const [c, sc] = String(p.streamId).split('.').map(Number) as [number, number];
+        bot.poke(c, sc);
+      }
       forward(p).catch((err) => console.error('forwarding events', err));
     });
     listener.on('error', (err) => {
@@ -1440,6 +1452,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
     },
     async close() {
       closed = true;
+      bot?.stop();
+      await bot?.idle();
       clearInterval(heartbeat);
       for (const w of watchers) w.ws.terminate();
       wss.close();

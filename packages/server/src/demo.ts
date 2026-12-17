@@ -22,6 +22,8 @@ export interface DemoCharacter {
   levels: { choices: Record<string, string[]>; hp: LevelHp }[];
   /** Where it stands when the battle starts: square (5 ft) column and row. */
   at: [number, number];
+  /** What it has in hand when the battle starts; missing: its melee weapon. */
+  hand?: 'ranged';
 }
 
 const sp = (...ids: string[]) => ids.map((id) => `srd51:spell:${id}`);
@@ -62,6 +64,7 @@ export const DEMO_PARTY: DemoCharacter[] = [
   },
   {
     role: 'Rogue: quick blade and bow, strikes where it hurts',
+    hand: 'ranged',
     at: [11, 17],
     build: build(hearthling('whisken', 'field-whisken', 'rogue', { str: 8, dex: 15, con: 14, int: 12, wis: 13, cha: 10 }, 'Nell Brightwhisker'), {
       'race/language': ['halfling'],
@@ -125,6 +128,7 @@ export const DEMO_PARTY: DemoCharacter[] = [
   },
   {
     role: 'Ranger: an archer who marks the quarry',
+    hand: 'ranged',
     at: [10, 19],
     build: build(hearthling('felari', 'lynx-felari', 'ranger', { str: 12, dex: 15, con: 13, int: 10, wis: 14, cha: 8 }, 'Ash Redfern'), {
       'race/language': ['elvish'],

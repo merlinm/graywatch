@@ -112,6 +112,7 @@ const gateway = createGateway({
   publicUrl: env.GRAYWATCH_PUBLIC_URL ?? null,
   secureCookies: env.GRAYWATCH_SECURE === '1' || !!tls,
   pictureLimits,
+  demoBot: {},
 });
 if (tls) {
   /* Certificates are renewed every couple of months: look for a new one hourly. */
