@@ -1,7 +1,7 @@
 /*
  * Dice rolling on the map: each throw the server just made, its dice
- * tumbling in together and landing scattered on the faces they rolled,
- * what they came to written under them. A d6 is a cube; the others are
+ * tumbling in together and landing scattered on the faces they rolled;
+ * the log says what they were for and came to. A d6 is a cube; the others are
  * their shapes, spinning, their numbers flickering until they land. A
  * click on a throw puts it away.
  */
@@ -160,7 +160,7 @@ function Die({ die, delay, at }: { die: ShownDie; delay: number; at: { x: number
   );
 }
 
-/** At most this many dice in one throw are drawn; the rest are summed in the result. */
+/** At most this many dice in one throw are drawn; the log has them all. */
 const MAX_DICE = 12;
 
 /* Where each die of a throw comes to rest round its spot: a loose spiral, a little off true. */
@@ -178,7 +178,6 @@ function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
   const dice = t.dice.slice(0, MAX_DICE);
   const spots = useMemo(() => scatter(dice.length), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
   const jitter = useMemo(() => dice.map(() => rnd(0, 120)), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
-  const low = Math.max(0, ...spots.map((s) => s.y));
   return (
     <div
       className={`dice-throw ${t.tone}`}
@@ -187,7 +186,6 @@ function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
         top: `${t.y}%`,
         ['--land' as string]: `${t.delay + ROLL_MS}ms`,
         ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms`,
-        ['--low' as string]: `${low + 28}px`,
       }}
       onClick={() => dismiss(t.id)}
       title="Click to put away"
@@ -195,13 +193,6 @@ function Throwing({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
       {dice.map((d, i) => (
         <Die key={i} die={d} delay={t.delay + jitter[i]!} at={spots[i]!} />
       ))}
-      <div className="dt-caption">
-        <span className="dt-label">{t.label}</span>
-        <span className="dt-result">
-          {t.result}
-          {t.dice.length > MAX_DICE && <span className="dt-more"> (+{t.dice.length - MAX_DICE} dice)</span>}
-        </span>
-      </div>
     </div>
   );
 }
