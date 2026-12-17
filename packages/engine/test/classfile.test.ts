@@ -142,7 +142,7 @@ describe('an uploaded class', () => {
     expect(s1.features.find((f) => f.id === 'lantern-flare')).toMatchObject({ automated: false, gm: { cost: 'action', spends: 'lantern-charge' } });
     /* Half, rounded up: slots from 1st level. */
     expect(s1.spellcasting?.slots.slice(1, 3)).toEqual([2, 0]);
-    expect(s1.attacks.find((a) => a.id === 'longsword')?.conditional).toEqual([expect.objectContaining({ dice: '1d8', type: 'radiant' })]);
+    expect(s1.attacks.find((a) => a.id === 'longsword-2h')?.conditional).toEqual([expect.objectContaining({ dice: '1d8', type: 'radiant' })]);
 
     const five = Array.from({ length: 5 }, () => ({ classId: def.id, hp: 6 }));
     const r5 = deriveSheet(build(def), { levels: five, content });
@@ -357,8 +357,9 @@ describe('an uploaded class', () => {
     const s = deriveSheet(build(r.def), { levels: [{ classId: r.def.id, hp: 10 }], content: withClasses(SRD_CONTENT, [r.def]) }).sheet;
     const att = (id: string) => s.attacks.find((a) => a.id === id)!;
     /* Str 16 (+3), Wis 14 (+2), Int 9 (-1), proficiency +2: Wisdom in place of Strength; Intelligence is not higher. */
-    expect(att('longsword')).toMatchObject({ ability: 'wis', toHit: 4 });
-    expect(att('longsword').damage[0]!.bonus).toBe(2);
+    /* The longsword in both hands (the off hand is free). */
+    expect(att('longsword-2h')).toMatchObject({ ability: 'wis', toHit: 4 });
+    expect(att('longsword-2h').damage[0]!.bonus).toBe(2);
     expect(att('spark')).toMatchObject({ kind: 'ranged', ability: 'wis', toHit: 4, rangeFt: [60, 240] });
     expect(att('spark').damage[0]).toMatchObject({ dice: '1d6', bonus: 3, type: 'fire' });
   });

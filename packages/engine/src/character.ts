@@ -1844,12 +1844,14 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (main.kind === 'ranged' && has('style-archery')) main.toHit += 2;
     if (main.kind === 'melee' && has('style-dueling') && !w.properties.includes('two-handed'))
       main.damage = main.damage.map((d) => ({ ...d, bonus: d.bonus + 2 }));
-    attacks.push({ ...main, ...monk, source: w.id });
-    /* Versatile: in both hands, where nothing else is held. */
+    /*
+     * Versatile: the grip follows the off hand. Free (no shield, no second weapon), it is held in both hands, the bigger die,
+     * and that is its only attack (a hand comes off it for free, so one hand gains nothing; Dueling's +2 is let go, as rare).
+     */
     if (w.versatile && !shieldCarried && readied.length === 1) {
       const two = martial(weaponAttack(w, who, { twoHanded: true }));
       attacks.push({ ...two, ...monk, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
-    }
+    } else attacks.push({ ...main, ...monk, source: w.id });
   }
   /* House rule: unarmed only when wielded so, save for a monk's Martial Arts, whose strikes go with a monk weapon. */
   if (hand === 'unarmed' || martialDie)

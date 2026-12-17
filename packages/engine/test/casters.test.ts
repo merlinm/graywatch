@@ -402,7 +402,7 @@ describe("Graywatch's own subclasses", () => {
     });
     expect(blade.sheet.weaponProf).toEqual(expect.arrayContaining(['srd51:weapon:longsword', 'srd51:weapon:longbow']));
     /* Dex 15 (+2) and proficiency (+2), for both: the longsword swung with Dexterity, the longbow not counted twice. */
-    expect(atk(blade, 'Longsword')).toMatchObject({ monk: true, ability: 'dex', toHit: 4 });
+    expect(atk(blade, 'Longsword (two-handed)')).toMatchObject({ monk: true, ability: 'dex', toHit: 4 });
     /* The longbow takes both hands, so it is readied on its own. */
     expect(atk(blade, 'Longbow')).toBeUndefined();
     const archer = autoBuild(C('monk'), 3, 'kengo', undefined, {
@@ -413,11 +413,13 @@ describe("Graywatch's own subclasses", () => {
     expect(atk(archer, 'Longbow').monk).toBe(true);
     /* Without Kengo Weapons a monk is not proficient with a longsword: no proficiency bonus, and the attack says so. */
     const plain = autoBuild(C('monk'), 3, 'serpent', undefined, { inventory: [{ id: 'srd51:weapon:longsword', qty: 1 }] });
-    expect(atk(plain, 'Longsword')).toMatchObject({ notProficient: true, toHit: -1 });
-    expect(atk(blade, 'Longsword').notProficient).toBeUndefined();
+    expect(atk(plain, 'Longsword (two-handed)')).toMatchObject({ notProficient: true, toHit: -1 });
+    expect(atk(blade, 'Longsword (two-handed)').notProficient).toBeUndefined();
     expect(atk(blade, 'Longsword (two-handed)')).toMatchObject({ monk: true, ability: 'dex', toHit: 4, damage: [{ dice: '1d10', bonus: 2 }] });
     expect(blade.sheet.ac.breakdown).toContain('Kengo Guard');
-    expect(atk(autoBuild(C('monk'), 3, 'serpent', undefined, { inventory: [{ id: 'srd51:weapon:longsword', qty: 1 }] }), 'Longsword').monk).toBeUndefined();
+    expect(
+      atk(autoBuild(C('monk'), 3, 'serpent', undefined, { inventory: [{ id: 'srd51:weapon:longsword', qty: 1 }] }), 'Longsword (two-handed)').monk,
+    ).toBeUndefined();
     /* A Serpent monk's unarmed strikes reach 10 ft. */
     expect(atk(autoBuild(C('monk'), 3, 'serpent'), 'Unarmed strike').reachFt).toBe(10);
     /* Initiative: plus Charisma +3 (15, +1 for a human) for a Masks bard's Spotlight. */

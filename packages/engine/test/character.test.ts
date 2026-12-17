@@ -197,7 +197,8 @@ describe('deriveSheet', () => {
     /* With none readied, the best melee weapon is at hand. */
     expect(r.sheet.attacks.map((a) => a.name)).toEqual(['Greataxe']);
     const spear = deriveSheet({ ...b, equipped: { weapons: ['srd51:weapon:spear'] } }).sheet;
-    expect(spear.attacks.map((a) => a.name)).toEqual(['Spear', 'Spear (two-handed)']);
+    /* Versatile, the off hand free: held in both hands, its only attack. */
+    expect(spear.attacks.map((a) => a.name)).toEqual(['Spear (two-handed)']);
     /* Thrown is a set of its own: by default the readied spear, which flies only when the thrown set is in hand. */
     expect(spear.wield?.thrown).toEqual(['srd51:weapon:spear']);
     expect(r.sheet.wield?.thrown).toEqual(['srd51:weapon:javelin']);
