@@ -1012,27 +1012,37 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     ];
     if (!first.ok && NOW_NOT.includes(first.error.code)) return null;
     const reach = atk.reachFt ?? 5;
+    /*
+     * Where to strike from: on the very line it came in along, not the nearest
+     * square. Base to base for an ordinary reach; at the edge of a longer reach.
+     * Where that spot cannot be had (a wall, another creature, too far this
+     * turn), the nearest angle either side that can. Already within reach and
+     * coming in from about where it stands: it stays.
+     */
+    /* The approach is the exact point on the board (not a whole foot); a token's middle is half a foot into its position. */
+    const want = Math.atan2(approach.y - (t.pos.y + 0.5), approach.x - (t.pos.x + 0.5));
+    const touch = (a.sizeFt + t.sizeFt) / 2;
+    const far = (2 * reach - 5 + a.sizeFt + t.sizeFt) / 2;
+    const dist = reach > 5 ? far - 0.5 : touch;
     const spots: Cell[] = [];
-    if (withinFt(a, t, reach)) spots.push(a.pos);
-    else {
-      const r = (t.sizeFt + a.sizeFt) / 2 + reach;
-      const seen = new Set<string>();
-      for (let dx = -r; dx <= r; dx += 5)
-        for (let dy = -r; dy <= r; dy += 5) {
-          const p = snap({ x: t.pos.x + dx, y: t.pos.y + dy }, a.sizeFt);
-          const k = `${p.x},${p.y}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          if (Math.hypot(p.x - t.pos.x, p.y - t.pos.y) < (a.sizeFt + t.sizeFt) / 2 - 0.01) continue;
-          if (withinFt({ pos: p, sizeFt: a.sizeFt }, t, reach)) spots.push(p);
-        }
-      const want = Math.atan2(approach.y - t.pos.y, approach.x - t.pos.x);
-      const off = (p: Cell) => {
-        const d = Math.abs(Math.atan2(p.y - t.pos.y, p.x - t.pos.x) - want) % (2 * Math.PI);
-        return d > Math.PI ? 2 * Math.PI - d : d;
-      };
-      spots.sort((p, q) => off(p) - off(q) || Math.hypot(p.x - a.pos.x, p.y - a.pos.y) - Math.hypot(q.x - a.pos.x, q.y - a.pos.y));
+    const seen = new Set<string>();
+    const turn = (x: number) => Math.abs(Math.atan2(Math.sin(x), Math.cos(x)));
+    if (withinFt(a, t, reach) && turn(Math.atan2(a.pos.y - t.pos.y, a.pos.x - t.pos.x) - want) <= Math.PI / 9) spots.push(a.pos);
+    for (let k = 0; k <= 72; k++) {
+      const ang = want + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 36);
+      /* Whole feet: the nearest point on the line that neither overlaps the foe nor falls out of reach. */
+      for (const d of [dist, dist + 0.5, dist - 0.5, dist + 1]) {
+        const p = { x: Math.round(t.pos.x + Math.cos(ang) * d), y: Math.round(t.pos.y + Math.sin(ang) * d) };
+        const k2 = `${p.x},${p.y}`;
+        if (seen.has(k2)) continue;
+        if (Math.hypot(p.x - t.pos.x, p.y - t.pos.y) < touch - 0.01 || !withinFt({ pos: p, sizeFt: a.sizeFt }, t, reach)) continue;
+        seen.add(k2);
+        spots.push(p.x === a.pos.x && p.y === a.pos.y ? a.pos : p);
+        break;
+      }
     }
+    /* Within reach already, and no way round to that side: from where it stands. */
+    if (withinFt(a, t, reach) && !spots.includes(a.pos)) spots.push(a.pos);
     for (const p of spots) {
       let path: Cell[] = [];
       let costFt = 0;

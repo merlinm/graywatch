@@ -3059,7 +3059,7 @@ export function Board(props: BoardProps) {
       if (foe) {
         const t = board.creatures[foe];
         const from = g.approach ?? board.creatures[g.id]?.pos ?? p;
-        const key = t ? `${foe}:${Math.round(Math.atan2(from.y - t.pos.y, from.x - t.pos.x) / (Math.PI / 8))}` : foe;
+        const key = t ? `${foe}:${Math.round(Math.atan2(from.y - t.pos.y - 0.5, from.x - t.pos.x - 0.5) / (Math.PI / 36))}` : foe;
         const plan = g.strike?.key === key ? g.strike.plan : props.strikeAt!(g.id, foe, from);
         if (plan) {
           if (g.strike?.key !== key) {
@@ -3081,7 +3081,8 @@ export function Board(props: BoardProps) {
       }
       if (g.strike) setStriking(null);
       g.strike = null;
-      g.approach = p;
+      /* Unrounded: just outside the foe a whole foot swings the angle by 20 degrees. */
+      g.approach = at(e);
       g.to = p;
       g.plan = props.planPath(g.id, p);
       setDrag({ id: g.id, to: p, plan: g.plan });
