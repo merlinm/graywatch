@@ -216,6 +216,7 @@ export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; 
   return (
     <span className="time-menu rolls-menu">
       <button
+        data-help="rolls"
         className={limited ? 'icon manual-on' : 'icon'}
         aria-label="Players' dice"
         aria-haspopup="dialog"

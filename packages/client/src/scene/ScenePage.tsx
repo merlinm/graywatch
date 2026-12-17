@@ -81,6 +81,7 @@ import { throwsFor } from './dice';
 import { DiceTray, LINGER_MS, ROLL_MS, STAGGER_MS, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
+import { MapHelp } from './MapHelp';
 import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
 import type { RaisedLimit } from './raised';
@@ -212,6 +213,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
   const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
   const [timeMenu, setTimeMenu] = useState(false);
+  /* The GM's help over the map screen, open. */
+  const [mapHelp, setMapHelp] = useState(false);
   const [lightMenu, setLightMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
@@ -1581,6 +1584,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   return (
     <div className="scene-layout">
+      {mapHelp && <MapHelp onClose={() => setMapHelp(false)} />}
       {hpModal}
       <header className="topbar">
         <button
@@ -1601,7 +1605,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         {/* Only the GM switches maps; players are on the one the GM puts them on. */}
         {gm ? (
           <>
-            <label className="map-switch" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
+            <label className="map-switch" data-help="maps" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
               <span className="map-switch-face" aria-hidden="true">
                 Map ▾
               </span>
@@ -1650,6 +1654,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         {/* The 3D view, each viewer's own choice (also in the map view panel). */}
         <button
           className="view3d"
+          data-help="3d"
           aria-pressed={mapView.on3d}
           title={mapView.on3d ? 'Back to the flat map' : 'Tilt the map back and stand the figures up'}
           onClick={() => changeMapView({ ...mapView, on3d: !mapView.on3d })}
@@ -1660,6 +1665,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           <span className="scene-controls" role="toolbar" aria-label="Scene controls">
             <button
               className="icon"
+              data-help="undo"
               aria-label="Undo"
               title={scene.undo.length ? `Undo: ${scene.undo.at(-1)!.label}` : 'Nothing to undo'}
               disabled={!scene.undo.length}
@@ -1671,6 +1677,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </button>
             <button
               className="icon"
+              data-help="lock"
               aria-label={scene.locked ? 'Unlock movement' : 'Lock movement'}
               aria-pressed={scene.locked}
               title={scene.locked ? 'Movement is locked: players cannot move. Click to unlock.' : 'Lock movement: players cannot move'}
@@ -1682,6 +1689,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </button>
             <button
               className={engineOff ? 'icon engine-off' : 'icon'}
+              data-help="engine"
               aria-label={engineOff ? 'Turn the rules engine on' : 'Turn the rules engine off'}
               aria-pressed={engineOff}
               title={
@@ -1699,6 +1707,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <button
               className="icon"
               disabled={engineOff}
+              data-help="pathfinding"
               aria-label={freeMoves ? 'Turn pathfinding on' : 'Turn pathfinding off'}
               aria-pressed={freeMoves}
               title={
@@ -1719,6 +1728,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <button
               className={freeHand ? 'icon free-hand' : 'icon'}
               disabled={engineOff}
+              data-help="free-hand"
               aria-label={freeHand ? 'Follow the rules when moving tokens' : 'Move tokens with a free hand'}
               aria-pressed={freeHand}
               title={
@@ -1734,6 +1744,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </button>
             <button
               className={fogOn ? 'icon fog-on' : 'icon fog-off'}
+              data-help="fog"
               aria-label={fogOn ? 'Lift the fog of war' : 'Cover the map with fog of war'}
               aria-pressed={fogOn}
               title={
@@ -1751,6 +1762,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <span className="time-menu">
               <button
                 className="icon"
+                data-help="light"
                 aria-label={`Light: ${light}`}
                 aria-haspopup="menu"
                 aria-expanded={lightMenu}
@@ -1797,6 +1809,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             <span className="time-menu">
               <button
                 className="clock"
+                data-help="time"
                 aria-haspopup="menu"
                 aria-expanded={timeMenu}
                 title={engineOff ? 'The clock stands still while the rules engine is off' : combat ? 'Time passes by rounds in combat' : 'Pass time'}
@@ -1836,16 +1849,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </>
               )}
             </span>
-            <a
-              className="help-link"
-              href={helpHref('gm', 'toolbar')}
-              target="_blank"
-              rel="noopener"
-              title="What these controls do (GM guide)"
-              aria-label="Help on these controls"
-            >
+            <button className="help-link" title="What these controls are for" aria-label="Help on these controls" onClick={() => setMapHelp(true)}>
               ?
-            </a>
+            </button>
           </span>
         ) : (
           <>
@@ -1902,7 +1908,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
       <div className="scene-body">
         {leftOpen && (
-          <aside className="panel left" aria-label="Sheet">
+          <aside className="panel left" aria-label="Sheet" data-help="encounters">
             {gm ? (
               <div className="panel-body">
                 <div className="tabs" role="tablist">
@@ -2226,7 +2232,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
-            <div className="map-endturn">
+            <div className="map-endturn" data-help="turn">
               <TurnPips
                 c={board.creatures[activeId]!}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}

@@ -4250,7 +4250,7 @@ export function Board(props: BoardProps) {
           }}
         />
       )}
-      <div className="zoom-controls" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="zoom-controls" data-help="view" onPointerDown={(e) => e.stopPropagation()}>
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>
           +
         </button>
