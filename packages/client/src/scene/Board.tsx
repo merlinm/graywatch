@@ -2204,8 +2204,9 @@ export function Board(props: BoardProps) {
           [110, 45, 0, 35, 70],
           [24, 30, 52],
         ]
-      : [
-          [255, 150, 0, 80, 150],
+      : /* Remembered ground darker than anything in sight, even by darkvision alone, so the two never look alike. */
+        [
+          [255, 205, 0, 80, 140],
           [6, 6, 12],
         ];
     /* With no light drawn, what is in sight is clear, whatever the light there. */
