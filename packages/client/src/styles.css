@@ -6147,14 +6147,16 @@ p.loading {
 }
 
 /* Controls. */
-button {
+button,
+a.button {
   font-family: var(--serif);
   color: var(--ink);
   background: linear-gradient(180deg, var(--parch-hi), #ead8ad);
   border: 1px solid var(--gilt-dark);
   border-radius: 4px;
 }
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+a.button:hover {
   background: linear-gradient(180deg, #fff9ea, #f0e0b8);
 }
 button.primary,

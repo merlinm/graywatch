@@ -218,7 +218,7 @@ function MapDetail({
           {scene.background ? 'Change picture…' : 'Add picture…'}
         </button>
         {scene.background && (
-          <button className="link" disabled={busy} onClick={() => void background(null)}>
+          <button disabled={busy} onClick={() => void background(null)}>
             Remove picture
           </button>
         )}
@@ -226,11 +226,11 @@ function MapDetail({
           Download map
         </a>
         {scene.background && (
-          <a className="link small" href={artUrl(scene.background, campaignId)} download={`${scene.name}.webp`}>
+          <a className="button" href={artUrl(scene.background, campaignId)} download={`${scene.name}.webp`}>
             Download picture
           </a>
         )}
-        <button className="link danger" disabled={busy} onClick={() => void remove()}>
+        <button className="danger" disabled={busy} onClick={() => void remove()}>
           Delete map…
         </button>
       </div>
