@@ -715,6 +715,8 @@ export interface CharacterBuild {
     /** Custom background: the player's name and feature text for it. */
     backgroundName?: string;
     backgroundFeature?: string;
+    /** The effect around the portrait (a fire, an icy shimmer), by its id in the client's list; missing: none. */
+    portraitFx?: string;
   };
   /** Spells prepared today (clerics, wizards; every preparing class's together); changed after finalizing with character.prepare. */
   prepared?: string[];

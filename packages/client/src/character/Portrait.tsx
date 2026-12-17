@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { CharacterIntent } from '@graywatch/engine';
 import { artUrl, pickImage, upload } from '../art';
+import { PortraitFx } from './PortraitFx';
 
 interface Props {
   characterId: number;
@@ -16,6 +17,8 @@ interface Props {
   size: number;
   /** Sends the intent; resolves to an error message, or null when done. Left out: the picture cannot be changed here. */
   submit?: (intent: CharacterIntent) => Promise<string | null>;
+  /** The effect around it (PortraitFx), if any. */
+  fx?: string | null | undefined;
 }
 
 /**
@@ -182,30 +185,32 @@ function PortraitCropper({ src, onCancel, onDone, onPickOther }: { src: string; 
   );
 }
 
-export function Portrait({ characterId, art, name, size, submit }: Props) {
+export function Portrait({ characterId, art, name, size, submit, fx }: Props) {
   const { busy, error, change, cropper } = usePicture(characterId, art, submit);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
   const face = art ? <img src={artUrl(art, null, characterId)} alt="" draggable={false} /> : <span aria-hidden="true">{initial}</span>;
   return (
     <div className="portrait-wrap">
-      {submit ? (
-        <button
-          type="button"
-          className={`portrait${busy ? ' busy' : ''}`}
-          style={{ width: size, height: size, fontSize: size * 0.45 }}
-          onClick={() => void change(false)}
-          disabled={busy}
-          title={art ? 'Change picture (also its token on the map)' : 'Add a picture (also its token on the map)'}
-          aria-label={art ? `Change ${name}'s picture` : `Add a picture of ${name}`}
-        >
-          {face}
-          <span className="portrait-edit">{art ? 'change' : 'add'}</span>
-        </button>
-      ) : (
-        <div className="portrait" style={{ width: size, height: size, fontSize: size * 0.45 }}>
-          {face}
-        </div>
-      )}
+      <PortraitFx fx={fx}>
+        {submit ? (
+          <button
+            type="button"
+            className={`portrait${busy ? ' busy' : ''}`}
+            style={{ width: size, height: size, fontSize: size * 0.45 }}
+            onClick={() => void change(false)}
+            disabled={busy}
+            title={art ? 'Change picture (also its token on the map)' : 'Add a picture (also its token on the map)'}
+            aria-label={art ? `Change ${name}'s picture` : `Add a picture of ${name}`}
+          >
+            {face}
+            <span className="portrait-edit">{art ? 'change' : 'add'}</span>
+          </button>
+        ) : (
+          <div className="portrait" style={{ width: size, height: size, fontSize: size * 0.45 }}>
+            {face}
+          </div>
+        )}
+      </PortraitFx>
       {submit && art && (
         <button
           type="button"
@@ -232,7 +237,7 @@ export function Portrait({ characterId, art, name, size, submit }: Props) {
  * The picture as a card, as the home page's "Click to create" ones: a grey
  * token with a plus until a picture is added, then the picture itself.
  */
-export function TokenCard({ characterId, art, name, submit }: Omit<Props, 'size'> & { submit: NonNullable<Props['submit']> }) {
+export function TokenCard({ characterId, art, name, submit, fx }: Omit<Props, 'size'> & { submit: NonNullable<Props['submit']> }) {
   const { busy, error, change, adjust, cropper } = usePicture(characterId, art, submit);
   return (
     <div className="token-card-wrap">
@@ -243,7 +248,9 @@ export function TokenCard({ characterId, art, name, submit }: Omit<Props, 'size'
         onClick={() => void change(false)}
         aria-label={art ? `Change ${name}'s portrait` : `Add a portrait of ${name}`}
       >
-        <span className="token-card-face">{art ? <img src={artUrl(art, null, characterId)} alt="" draggable={false} /> : '+'}</span>
+        <PortraitFx fx={fx}>
+          <span className="token-card-face">{art ? <img src={artUrl(art, null, characterId)} alt="" draggable={false} /> : '+'}</span>
+        </PortraitFx>
         <b>{busy ? 'Uploading…' : art ? 'Change portrait' : 'Add a portrait'}</b>
         <span className="token-card-sub">on the sheet, and its token on every map</span>
       </button>

@@ -1,0 +1,289 @@
+/*
+ * Effects around a character's portrait: fires, icy shimmers and nature
+ * wreaths, kept subtle. Each is a wrapper around the picture. Its glow is
+ * drawn in CSS (styles.css, .pfx): flames that lick and flicker behind the
+ * picture, or a frosted ring with a glint turning over it. Its fine work is
+ * an SVG laid over the rim: rising sparks, twinkling glints, or a wreath of
+ * leaves and flowers that sways, with petals drifting down. The character
+ * keeps the effect's id in its details.
+ */
+
+import type { CSSProperties, ReactNode } from 'react';
+
+export interface PortraitFxDef {
+  id: string;
+  name: string;
+  kind: 'fire' | 'ice' | 'nature';
+  /* The main colour and its bright edge (fire and ice). */
+  a: string;
+  b: string;
+  /* A wreath: its leaves' colours, its flowers' petal and heart colours, and what drifts down. */
+  leaves?: string[];
+  flowers?: { petal: string; heart: string }[];
+  /* Every how many leaves a flower sits (1: flowers only). */
+  flowerEvery?: number;
+  drift?: 'petal' | 'leaf';
+}
+
+export const PORTRAIT_FX: PortraitFxDef[] = [
+  { id: 'ember', name: 'Ember', kind: 'fire', a: '#ff7a1f', b: '#ffd36b' },
+  { id: 'crimson', name: 'Crimson blaze', kind: 'fire', a: '#d3202c', b: '#ff8a3c' },
+  { id: 'blue-flame', name: 'Blue flame', kind: 'fire', a: '#2f6bff', b: '#a6dcff' },
+  { id: 'witchfire', name: 'Witchfire', kind: 'fire', a: '#27b24c', b: '#c3ff7c' },
+  { id: 'violet-flame', name: 'Violet flame', kind: 'fire', a: '#7b35ff', b: '#e79bff' },
+  { id: 'sunfire', name: 'Sunfire', kind: 'fire', a: '#f2b51e', b: '#fff6cc' },
+  { id: 'frost', name: 'Frost', kind: 'ice', a: '#7fd0ff', b: '#ffffff' },
+  { id: 'glacier', name: 'Glacier', kind: 'ice', a: '#35c2c0', b: '#d4fff9' },
+  { id: 'moonsilver', name: 'Moonsilver', kind: 'ice', a: '#b9c6d8', b: '#ffffff' },
+  { id: 'amethyst-rime', name: 'Amethyst rime', kind: 'ice', a: '#a57dff', b: '#f1e6ff' },
+  { id: 'rose-frost', name: 'Rose frost', kind: 'ice', a: '#ff8fc6', b: '#fff1f8' },
+  { id: 'deep-ice', name: 'Deep ice', kind: 'ice', a: '#2f4fc4', b: '#a9bcff' },
+  { id: 'ivy', name: 'Ivy', kind: 'nature', a: '#2f6b2a', b: '#9fd07a', leaves: ['#2f6b2a', '#3f7f33', '#558f3e'] },
+  {
+    id: 'spring',
+    name: 'Spring leaves',
+    kind: 'nature',
+    a: '#6fbf3f',
+    b: '#e9ffd0',
+    leaves: ['#6fbf3f', '#8fd453', '#5aa832'],
+    flowers: [{ petal: '#ffffff', heart: '#f2c53d' }],
+    flowerEvery: 5,
+  },
+  { id: 'autumn', name: 'Autumn', kind: 'nature', a: '#c8501d', b: '#ffd27a', leaves: ['#c8501d', '#e0a12a', '#9e2f1a', '#d9762a'], drift: 'leaf' },
+  {
+    id: 'cherry',
+    name: 'Cherry blossom',
+    kind: 'nature',
+    a: '#ff9fc4',
+    b: '#fff0f6',
+    leaves: ['#5f9a45'],
+    flowers: [
+      { petal: '#ffc6dc', heart: '#e0557f' },
+      { petal: '#ffe3ee', heart: '#d94c76' },
+    ],
+    flowerEvery: 2,
+    drift: 'petal',
+  },
+  {
+    id: 'wildflowers',
+    name: 'Wildflowers',
+    kind: 'nature',
+    a: '#5aa832',
+    b: '#fff7c2',
+    leaves: ['#4f8f3a', '#6aa845'],
+    flowers: [
+      { petal: '#ffd84a', heart: '#b8650f' },
+      { petal: '#ff7a9c', heart: '#ffe27a' },
+      { petal: '#9fb8ff', heart: '#fff6c0' },
+      { petal: '#ffffff', heart: '#f2c53d' },
+    ],
+    flowerEvery: 3,
+  },
+  {
+    id: 'lavender',
+    name: 'Lavender',
+    kind: 'nature',
+    a: '#9a7ad6',
+    b: '#efe6ff',
+    leaves: ['#8aa889', '#9cb89a'],
+    flowers: [
+      { petal: '#9a7ad6', heart: '#6c4cb0' },
+      { petal: '#b89ae8', heart: '#7d5cc4' },
+    ],
+    flowerEvery: 2,
+    drift: 'petal',
+  },
+];
+
+export const portraitFx = (id: string | null | undefined) => PORTRAIT_FX.find((f) => f.id === id) ?? null;
+
+/* A steady scatter from an index: the same wreath every time it is drawn. */
+const jitter = (i: number, k: number) => {
+  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/* The art is drawn in a box 1.44 times the picture's width: the picture's rim is the circle of radius 50. */
+const LEAF = 'M0,0 C3.4,-3.6 3.6,-9.4 0,-13.5 C-3.6,-9.4 -3.4,-3.6 0,0 Z';
+const VEIN = 'M0,-1 L0,-11.5 M0,-4.5 L1.8,-6.6 M0,-4.5 L-1.8,-6.6 M0,-8 L1.4,-9.6 M0,-8 L-1.4,-9.6';
+const PETAL = 'M0,0 C2.2,-1.2 2.6,-4.2 0,-6 C-2.6,-4.2 -2.2,-1.2 0,0 Z';
+
+function Flower({ petal, heart, scale }: { petal: string; heart: string; scale: number }) {
+  return (
+    <g transform={`scale(${scale})`}>
+      {[0, 72, 144, 216, 288].map((r) => (
+        <path key={r} d={PETAL} transform={`rotate(${r})`} fill={petal} stroke="#0003" strokeWidth={0.3} />
+      ))}
+      <circle r={1.5} fill={heart} />
+      <circle r={0.6} cx={-0.4} cy={-0.4} fill="#fff8" />
+    </g>
+  );
+}
+
+function Wreath({ f }: { f: PortraitFxDef }) {
+  const leaves = f.leaves ?? [f.a];
+  const flowers = f.flowers ?? [];
+  const every = f.flowerEvery ?? 0;
+  /* An arc from the top left round the bottom to the top right, leaving the top of the picture clear. */
+  const n = 26;
+  const from = -50;
+  const to = 230;
+  const items = Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1);
+    /* Thinner towards the arc's two ends. */
+    const taper = 0.62 + 0.38 * Math.sin(Math.PI * t);
+    const deg = from + (to - from) * t + (jitter(i, 1) - 0.5) * 4;
+    const rad = (deg * Math.PI) / 180;
+    const r = 50 + (i % 2 ? 3.2 : -1.2) + (jitter(i, 2) - 0.5) * 2;
+    const flower = flowers.length > 0 && every > 0 && i % every === Math.floor(every / 2);
+    return { i, deg, x: Math.cos(rad) * r, y: Math.sin(rad) * r, taper, flower };
+  });
+  return (
+    <g className="pfx-sway">
+      {/* The stem the leaves grow from. */}
+      <path
+        d={`M${Math.cos((from * Math.PI) / 180) * 51},${Math.sin((from * Math.PI) / 180) * 51} A51,51 0 1,1 ${Math.cos((to * Math.PI) / 180) * 51},${Math.sin((to * Math.PI) / 180) * 51}`}
+        fill="none"
+        stroke={leaves[0]}
+        strokeWidth={0.9}
+        strokeLinecap="round"
+        opacity={0.8}
+      />
+      {items.map((it) =>
+        it.flower ? null : (
+          <g
+            key={`l${it.i}`}
+            transform={`translate(${it.x.toFixed(2)},${it.y.toFixed(2)}) rotate(${(it.deg + 90 + (it.i % 2 ? 38 : -38) + (jitter(it.i, 3) - 0.5) * 16).toFixed(1)}) scale(${(it.taper * (0.78 + jitter(it.i, 4) * 0.3)).toFixed(2)})`}
+          >
+            <path d={LEAF} fill={leaves[it.i % leaves.length]} stroke="#0004" strokeWidth={0.35} />
+            <path d={VEIN} fill="none" stroke="#fff5" strokeWidth={0.35} strokeLinecap="round" />
+          </g>
+        ),
+      )}
+      {items
+        .filter((it) => it.flower)
+        .map((it, k) => {
+          const c = flowers[k % flowers.length]!;
+          return (
+            <g key={`f${it.i}`} transform={`translate(${it.x.toFixed(2)},${it.y.toFixed(2)}) rotate(${(jitter(it.i, 5) * 72).toFixed(1)})`}>
+              <Flower petal={c.petal} heart={c.heart} scale={0.8 + it.taper * 0.35} />
+            </g>
+          );
+        })}
+    </g>
+  );
+}
+
+/* What drifts down past the picture: a few petals or leaves, each on its own path and time. */
+function Drift({ f }: { f: PortraitFxDef }) {
+  const leaf = f.drift === 'leaf';
+  return (
+    <>
+      {[0, 1, 2].map((k) => (
+        <g key={k} className="pfx-fall" style={{ animationDelay: `${k * 2.3 + jitter(k, 6) * 1.2}s`, ['--fx-x' as string]: `${-30 + k * 28}px` }}>
+          <g className="pfx-tumble" style={{ animationDelay: `${k * 0.7}s` }}>
+            {leaf ? (
+              <path d={LEAF} transform="scale(0.7)" fill={f.leaves![(k + 1) % f.leaves!.length]} stroke="#0004" strokeWidth={0.35} />
+            ) : (
+              <path d={PETAL} transform="scale(0.9)" fill={f.flowers![k % f.flowers!.length]!.petal} stroke="#0003" strokeWidth={0.3} />
+            )}
+          </g>
+        </g>
+      ))}
+    </>
+  );
+}
+
+/* Fire: sparks rising from the rim. Ice: glints twinkling on it. */
+function Sparks({ f }: { f: PortraitFxDef }) {
+  return (
+    <>
+      {[0, 1, 2, 3].map((k) => {
+        const deg = -150 + k * 40 + jitter(k, 7) * 14;
+        const rad = (deg * Math.PI) / 180;
+        return (
+          <circle
+            key={k}
+            className="pfx-spark"
+            cx={(Math.cos(rad) * 52).toFixed(2)}
+            cy={(Math.sin(rad) * 52).toFixed(2)}
+            r={0.9 + jitter(k, 8) * 0.6}
+            fill={k % 2 ? f.b : f.a}
+            style={{ animationDelay: `${k * 0.55 + jitter(k, 9)}s` }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function Glints({ f }: { f: PortraitFxDef }) {
+  return (
+    <>
+      {[0, 1, 2, 3, 4].map((k) => {
+        const deg = k * 72 + 20 + jitter(k, 10) * 20;
+        const rad = (deg * Math.PI) / 180;
+        const s = 0.8 + jitter(k, 11) * 0.6;
+        return (
+          <g key={k} transform={`translate(${(Math.cos(rad) * 51).toFixed(2)},${(Math.sin(rad) * 51).toFixed(2)})`}>
+            <path
+              className="pfx-glint"
+              d={`M0,${-4 * s} L${0.7 * s},${-0.7 * s} L${4 * s},0 L${0.7 * s},${0.7 * s} L0,${4 * s} L${-0.7 * s},${0.7 * s} L${-4 * s},0 L${-0.7 * s},${-0.7 * s} Z`}
+              fill={f.b}
+              style={{ animationDelay: `${k * 0.9 + jitter(k, 12) * 0.8}s` }}
+            />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** The portrait inside its effect; with none (or one no longer known), the portrait as it is. */
+export function PortraitFx({ fx, children }: { fx: string | null | undefined; children: ReactNode }) {
+  const f = portraitFx(fx);
+  if (!f) return <>{children}</>;
+  return (
+    <span className={`pfx pfx-${f.kind}`} style={{ '--fx-a': f.a, '--fx-b': f.b } as CSSProperties}>
+      {children}
+      <svg className="pfx-art" viewBox="-72 -72 144 144" aria-hidden="true">
+        {f.kind === 'fire' && <Sparks f={f} />}
+        {f.kind === 'ice' && <Glints f={f} />}
+        {f.kind === 'nature' && <Wreath f={f} />}
+        {f.kind === 'nature' && f.drift && <Drift f={f} />}
+      </svg>
+    </span>
+  );
+}
+
+/** The effects to pick from, each shown on a small disc, and none. */
+export function PortraitFxPicker({ value, onChange }: { value: string | null | undefined; onChange(id: string | null): void }) {
+  const on = portraitFx(value);
+  return (
+    <div className="pfx-picker">
+      <span className="pfx-picker-head">
+        Portrait effect: <b>{on ? on.name : 'none'}</b>
+      </span>
+      <div className="pfx-swatches" role="radiogroup" aria-label="Portrait effect">
+        <button type="button" role="radio" aria-checked={!on} className={`pfx-swatch${on ? '' : ' on'}`} title="None" onClick={() => onChange(null)}>
+          <span className="pfx-disc none" />
+        </button>
+        {PORTRAIT_FX.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="radio"
+            aria-checked={on?.id === f.id}
+            className={`pfx-swatch${on?.id === f.id ? ' on' : ''}`}
+            title={f.name}
+            onClick={() => onChange(f.id)}
+          >
+            <PortraitFx fx={f.id}>
+              <span className="pfx-disc" />
+            </PortraitFx>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

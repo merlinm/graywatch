@@ -67,6 +67,8 @@ export interface Me {
     joined: { campaignId: number; status: 'pending' | 'approved' } | null;
     /** Its picture, as on its token. */
     portrait: string | null;
+    /** The effect around its portrait, if any. */
+    portraitFx?: string | null;
     race: string | null;
     classId: string | null;
     classes: { classId: string; level: number }[] | null;

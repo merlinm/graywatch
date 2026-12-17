@@ -52,6 +52,7 @@ import { nameOf } from '../home/Home';
 import { SheetPreview } from './SheetPreview';
 import { LevelLedger, subclassFor } from './LevelLedger';
 import { FeatCards } from './FeatModal';
+import { PortraitFxPicker } from './PortraitFx';
 import { SpellCards } from './SpellCards';
 import { homeKey, listMyClasses, readMyClass, type UploadedClassEntry } from './MyClasses';
 import { ask } from '../dialog';
@@ -343,7 +344,14 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
   return (
     <div className="page wide editor fitted">
       <div className="editor-head">
-        <Portrait characterId={view.characterId} art={view.state.portrait} name={build.details.name.trim() || 'New character'} size={48} submit={setPicture} />
+        <Portrait
+          characterId={view.characterId}
+          art={view.state.portrait}
+          fx={build.details.portraitFx}
+          name={build.details.name.trim() || 'New character'}
+          size={48}
+          submit={setPicture}
+        />
         <h1>{build.details.name.trim() || 'New character'}</h1>
       </div>
       <Crumbs crumbs={crumbs} current={tab} onGo={go} label="Steps" gated />
@@ -639,8 +647,25 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                   </p>
                   <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
                 </div>
-                {/* The picture: on the sheet and as its token on every map. */}
-                <TokenCard characterId={view.characterId} art={view.state.portrait} name={build.details.name.trim() || 'New character'} submit={setPicture} />
+                {/* The picture: on the sheet and as its token on every map; and the effect around it. */}
+                <div className="finish-portrait">
+                  <TokenCard
+                    characterId={view.characterId}
+                    art={view.state.portrait}
+                    fx={build.details.portraitFx}
+                    name={build.details.name.trim() || 'New character'}
+                    submit={setPicture}
+                  />
+                  <PortraitFxPicker
+                    value={build.details.portraitFx}
+                    onChange={(fx) =>
+                      change((b) => {
+                        const { portraitFx: _old, ...rest } = b.details;
+                        return { ...b, details: fx ? { ...rest, portraitFx: fx } : rest };
+                      })
+                    }
+                  />
+                </div>
               </div>
             )}
           </section>
@@ -893,7 +918,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   return (
     <div className="page wide editor fitted">
       <div className="editor-head">
-        <Portrait characterId={view.characterId} art={view.state.portrait} name={sheet.name} size={48} submit={setPicture} />
+        <Portrait characterId={view.characterId} art={view.state.portrait} fx={details.portraitFx} name={sheet.name} size={48} submit={setPicture} />
         <h1>{sheet.name}</h1>
         <span className="muted">
           Level {sheet.level} {nameOf(sheet.race)} {multi ? classLine : (cls?.name ?? nameOf(sheet.classId))}
@@ -1303,7 +1328,19 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                   <DetailsFields details={details} onChange={(d) => setDetails((x) => ({ ...x, ...d }))} />
                   <SaveDetails />
                 </div>
-                <TokenCard characterId={view.characterId} art={view.state.portrait} name={sheet.name} submit={setPicture} />
+                <div className="finish-portrait">
+                  <TokenCard characterId={view.characterId} art={view.state.portrait} fx={details.portraitFx} name={sheet.name} submit={setPicture} />
+                  <PortraitFxPicker
+                    value={details.portraitFx}
+                    onChange={(fx) =>
+                      setDetails((x) => {
+                        /* None saved as empty: an edit merges the details, so a key left out would keep the old effect. */
+                        const { portraitFx: _old, ...rest } = x;
+                        return fx ? { ...rest, portraitFx: fx } : s.build.details.portraitFx ? { ...rest, portraitFx: '' } : rest;
+                      })
+                    }
+                  />
+                </div>
               </div>
             )}
           </section>

@@ -9,6 +9,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import { api, session, type CampaignPackageInfo, type Me } from '../api';
 import { artUrl, thumbUrl } from '../art';
+import { PortraitFx } from '../character/PortraitFx';
 import { installPackage } from '../lore/packages';
 import { deleteCampaign } from '../campaign/deleteCampaign';
 import { readBackup, restoreCharacter } from './restore';
@@ -43,15 +44,23 @@ const tint = (id: number): CSSProperties => {
 };
 
 /** A character's round token, with its picture (or initial); the ring fills with its hit points. */
-function Token({ c, size }: { c: { characterId: number; name: string; portrait: string | null; hp?: number | null; maxHp?: number | null }; size: number }) {
+function Token({
+  c,
+  size,
+}: {
+  c: { characterId: number; name: string; portrait: string | null; portraitFx?: string | null; hp?: number | null; maxHp?: number | null };
+  size: number;
+}) {
   const hurt = c.hp != null && c.maxHp ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 1;
   const initial = c.name.trim().charAt(0).toUpperCase() || '?';
   return (
-    <span className="hm-token" style={{ width: size, height: size, background: `conic-gradient(#e2b34a 0 ${hurt * 100}%, #5a4630 ${hurt * 100}% 100%)` }}>
-      <span className="hm-face" style={{ fontSize: size * 0.4 }}>
-        {c.portrait ? <img src={artUrl(c.portrait, null, c.characterId)} alt="" draggable={false} /> : initial}
+    <PortraitFx fx={c.portraitFx}>
+      <span className="hm-token" style={{ width: size, height: size, background: `conic-gradient(#e2b34a 0 ${hurt * 100}%, #5a4630 ${hurt * 100}% 100%)` }}>
+        <span className="hm-face" style={{ fontSize: size * 0.4 }}>
+          {c.portrait ? <img src={artUrl(c.portrait, null, c.characterId)} alt="" draggable={false} /> : initial}
+        </span>
       </span>
-    </span>
+    </PortraitFx>
   );
 }
 

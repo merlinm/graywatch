@@ -391,7 +391,14 @@ function Sheet({
             {note && <span className="cs-note">{note}</span>}
           </nav>
           <div className="cs-identity">
-            <Portrait characterId={characterId} art={view.state.portrait} name={sheet.name} size={52} submit={owns ? setPicture : undefined} />
+            <Portrait
+              characterId={characterId}
+              art={view.state.portrait}
+              fx={view.state.build.details.portraitFx}
+              name={sheet.name}
+              size={52}
+              submit={owns ? setPicture : undefined}
+            />
             <div>
               <h1>{sheet.name}</h1>
               <div className="cs-lineage">

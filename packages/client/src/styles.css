@@ -14252,3 +14252,269 @@ a.hm-name:hover {
 .damage-part span {
   min-width: 140px;
 }
+/*
+ * Portrait effects (PortraitFx.tsx): a wrapper whose two layers sit around
+ * the picture, sized from it. Fire: a warm halo that flickers, and tongues of
+ * flame rising behind the rim. Ice: a cold halo that breathes, and a frosted
+ * ring with a glint turning slowly over the rim.
+ */
+.pfx {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  isolation: isolate;
+  border-radius: 50%;
+  flex: none;
+}
+.pfx::before,
+.pfx::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.pfx-fire::before {
+  inset: -12%;
+  z-index: -1;
+  background: radial-gradient(circle, transparent 54%, color-mix(in srgb, var(--fx-a) 75%, transparent) 63%, transparent 72%);
+  filter: blur(3px);
+  animation: pfx-flicker 1.7s ease-in-out infinite alternate;
+}
+.pfx-fire::after {
+  inset: -20% -10% -6%;
+  z-index: -1;
+  border-radius: 50% 50% 46% 46%;
+  background:
+    radial-gradient(ellipse 7% 16% at 10% 58%, var(--fx-b), transparent 70%), radial-gradient(ellipse 7% 17% at 22% 34%, var(--fx-a), transparent 70%),
+    radial-gradient(ellipse 6% 15% at 36% 18%, var(--fx-b), transparent 70%), radial-gradient(ellipse 7% 16% at 50% 12%, var(--fx-a), transparent 70%),
+    radial-gradient(ellipse 6% 15% at 64% 18%, var(--fx-b), transparent 70%), radial-gradient(ellipse 7% 17% at 78% 34%, var(--fx-a), transparent 70%),
+    radial-gradient(ellipse 7% 16% at 90% 58%, var(--fx-b), transparent 70%), radial-gradient(ellipse 26% 16% at 50% 86%, var(--fx-a), transparent 70%);
+  background-size: 100% 200%;
+  filter: blur(3px);
+  opacity: 0.45;
+  mix-blend-mode: screen;
+  animation: pfx-lick 2.4s linear infinite;
+}
+.pfx-ice::before {
+  inset: -10%;
+  z-index: -1;
+  background: radial-gradient(circle, transparent 56%, color-mix(in srgb, var(--fx-a) 70%, transparent) 64%, transparent 74%);
+  filter: blur(3px);
+  animation: pfx-breathe 3.6s ease-in-out infinite alternate;
+}
+.pfx-ice::after {
+  inset: -5%;
+  z-index: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 6%,
+    color-mix(in srgb, var(--fx-b) 90%, transparent) 10%,
+    transparent 15% 38%,
+    color-mix(in srgb, var(--fx-a) 80%, transparent) 44%,
+    transparent 50% 70%,
+    color-mix(in srgb, var(--fx-b) 70%, transparent) 75%,
+    transparent 80%
+  );
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 67%, #000 71%, transparent 76%);
+  mask: radial-gradient(circle, transparent 62%, #000 67%, #000 71%, transparent 76%);
+  opacity: 0.75;
+  mix-blend-mode: screen;
+  animation: pfx-turn 7s linear infinite;
+}
+@keyframes pfx-flicker {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  40% {
+    opacity: 0.8;
+    transform: scale(1.02);
+  }
+  70% {
+    opacity: 0.6;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+@keyframes pfx-lick {
+  0% {
+    background-position: 0 100%;
+  }
+  100% {
+    background-position: 0 -100%;
+  }
+}
+@keyframes pfx-breathe {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0.85;
+  }
+}
+@keyframes pfx-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* The fine work over the rim (sparks, glints, a wreath), in a box 1.44 times the picture's width. */
+.pfx-art {
+  position: absolute;
+  inset: -22%;
+  width: 144%;
+  height: 144%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.pfx-nature::before {
+  inset: -8%;
+  z-index: -1;
+  background: radial-gradient(circle, transparent 58%, color-mix(in srgb, var(--fx-b) 45%, transparent) 66%, transparent 74%);
+  filter: blur(3px);
+  animation: pfx-breathe 4.2s ease-in-out infinite alternate;
+}
+.pfx-sway {
+  transform-origin: 0 0;
+  animation: pfx-sway 6.5s ease-in-out infinite alternate;
+}
+.pfx-spark {
+  animation: pfx-rise 2.6s ease-out infinite;
+  opacity: 0;
+}
+.pfx-glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pfx-twinkle 4.4s ease-in-out infinite;
+  opacity: 0;
+}
+.pfx-fall {
+  opacity: 0;
+  animation: pfx-fall 7s linear infinite;
+}
+.pfx-tumble {
+  animation: pfx-tumble 2.2s ease-in-out infinite alternate;
+}
+@keyframes pfx-sway {
+  from {
+    transform: rotate(-2.5deg);
+  }
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+@keyframes pfx-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3px, -22px);
+  }
+}
+@keyframes pfx-twinkle {
+  0%,
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  75% {
+    opacity: 0.95;
+    transform: scale(1) rotate(45deg);
+  }
+}
+@keyframes pfx-fall {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx-x), -66px);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--fx-x) + 18px), 70px);
+  }
+}
+@keyframes pfx-tumble {
+  from {
+    transform: rotate(-40deg) scaleX(1);
+  }
+  to {
+    transform: rotate(50deg) scaleX(0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pfx::before,
+  .pfx::after,
+  .pfx-sway,
+  .pfx-tumble {
+    animation: none;
+  }
+  .pfx-spark,
+  .pfx-glint,
+  .pfx-fall {
+    display: none;
+  }
+}
+/* The picker: a disc for each effect, and none. */
+.pfx-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  max-width: 320px;
+}
+.pfx-picker-head {
+  font-size: 13px;
+  color: #6b5d45;
+}
+.pfx-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 40px);
+  gap: 10px;
+  justify-content: center;
+}
+.pfx-swatch {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+}
+.pfx-swatch.on {
+  border-color: var(--gilt-dark);
+}
+.pfx-disc {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #5a4a32, #2a2218);
+  border: 1px solid #0008;
+}
+.pfx-disc.none {
+  background: repeating-linear-gradient(135deg, #e8dcc2 0 4px, #d6c7a5 4px 8px);
+}
+/* The Finish and Name & story steps: the portrait card, and its effects under it. */
+.finish-portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}

@@ -59,6 +59,8 @@ export interface Home {
     joined: { campaignId: number; status: 'pending' | 'approved' } | null;
     /** Its picture, as on its token. */
     portrait: string | null;
+    /** The effect around its portrait, if any. */
+    portraitFx: string | null;
     race: string | null;
     classId: string | null;
     classes: { classId: string; level: number }[] | null;
@@ -114,12 +116,14 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       joined_id: number | null;
       joined_status: 'pending' | 'approved' | null;
       portrait: string | null;
+      portrait_fx: string | null;
       race: string | null;
       class_id: string | null;
       classes: { classId: string; level: number }[] | null;
     }>(
       `SELECT ch.character_id, ch.name, ch.status, ch.level, ch.campaign_id, ch.scene_id, ch.hp, ch.max_hp,
          cc.campaign_id AS joined_id, cc.status AS joined_status, ch.state->>'portrait' AS portrait,
+         ch.state->'build'->'details'->>'portraitFx' AS portrait_fx,
          coalesce(ch.state->'sheet'->>'race', ch.build->>'race') AS race,
          coalesce(ch.state->'sheet'->>'classId', ch.build->>'classId') AS class_id,
          ch.state->'sheet'->'classes' AS classes
@@ -193,6 +197,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       maxHp: c.max_hp,
       joined: c.joined_id ? { campaignId: c.joined_id, status: c.joined_status! } : null,
       portrait: c.portrait,
+      portraitFx: c.portrait_fx,
       race: c.race,
       classId: c.class_id,
       classes: Array.isArray(c.classes) ? c.classes.map((k) => ({ classId: k.classId, level: k.level })) : null,

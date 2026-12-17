@@ -596,6 +596,7 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     ['backstory', 8000],
     ['backgroundName', 80],
     ['backgroundFeature', 2000],
+    ['portraitFx', 40],
   ] as const) {
     const v = str(d[k], max);
     if (v !== undefined) details[k] = v;
