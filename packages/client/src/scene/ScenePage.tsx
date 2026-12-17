@@ -134,8 +134,8 @@ interface Clip {
 }
 
 const CLIP_KEY = 'gw.clip';
-/* A walk's pace: 30 ft in 0.6 s, kept between a quarter second and one second. */
-const WALK_MS_PER_FT = 20;
+/* A walk's pace: 30 ft in 1.35 s, kept between 0.4 s and 2.5 s. */
+const WALK_MS_PER_FT = 45;
 
 function readClip(): Clip | null {
   try {
@@ -374,7 +374,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!cr || !cr.inCombat || cr.ethereal || !e.payload.path?.length) return null;
     const cells = [e.payload.from, ...e.payload.path];
     const ft = Math.max(1, Number(e.payload.costFt) || 0);
-    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: Math.min(1000, Math.max(250, ft * WALK_MS_PER_FT)) };
+    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: Math.min(2500, Math.max(400, ft * WALK_MS_PER_FT)) };
   };
   const show = useCallback(
     (events: StoredEvent[]) => {
@@ -2141,7 +2141,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             range={rangeShade}
             dice={rolling}
             walks={walks}
-            walkSeen={sight && fogView ? (cr) => partyMember(cr) || inSight(sight, board.map, cr) : undefined}
+            walkSeen={
+              sight && fogView
+                ? (cr) => partyMember(cr) || inSight(sight, board.map, { ...cr, pos: { x: Math.round(cr.pos.x), y: Math.round(cr.pos.y) } })
+                : undefined
+            }
             hurry={hurry}
             diceAway={(id) => setRolling((r) => r.filter((x) => x.id !== id))}
             fx={numbersOnStrip ? fx.filter((f) => !onStrip(f)) : fx}
