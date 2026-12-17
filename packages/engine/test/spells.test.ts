@@ -119,6 +119,33 @@ describe('casting', () => {
     replays(t);
   });
 
+  it('Chaos Channeler: spell attacks are critical hits on 18 or more, and a natural 1 hurts the caster by the spell level', () => {
+    const t = new Table();
+    const spells = { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:scorching-ray'] };
+    t.hero('wiz', 1, 1, { spellcasting: spells, sheet: { traits: { chaosChanneler: true } } });
+    t.monster(mob('goblin', 'g', 100), 6, 1);
+    t.start([15, 10]);
+    /* A natural 18: a critical hit, the 2d10 doubled. */
+    let r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, [18, 1, 1, 1, 1], wiz);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'crit' });
+    expect(ev(r, 'damage.dealt').total).toBe(4);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* A natural 1 on a cantrip: 1d4 force to the caster. */
+    const hp = t.c('wiz').hp;
+    r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'fire-bolt', targets: ['g'] }, [1, 3], wiz);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'miss', backfire: true });
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'wiz', total: 3 });
+    expect(t.c('wiz').hp).toBe(hp - 3);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* A 2nd-level spell: 2d4, for each ray that rolls a 1. */
+    r = t.do({ type: 'cast', casterId: 'wiz', spellId: 'scorching-ray', slot: 2, targets: ['g', 'g', 'g'] }, [1, 2, 2, 5, 5], wiz);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'wiz', total: 4 });
+    expect(t.c('wiz').hp).toBe(hp - 7);
+    replays(t);
+  });
+
   it('refuses spells the caster does not know, and targets out of range or behind walls', () => {
     const t = new Table();
     t.hero('wiz', 1, 1, { spellcasting: WIZARD });

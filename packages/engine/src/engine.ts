@@ -882,6 +882,9 @@ function attackToHit(
   natural?: number[],
 ): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
   const { ctx, t, attacker, braced, guard } = prepareAttack(c, attackerId, targetId, attackId, reaction, spellId, ruled);
+  /* Chaos Channeler: the caster's own spell attacks are critical hits on 2 less. */
+  const chaos = !!spellId && !!attacker.traits?.chaosChanneler;
+  if (chaos) ctx.attack = { ...ctx.attack, critOn: (ctx.attack.critOn ?? 20) - 2 };
   /* Crossbow Mechanic: a crossbow still holding its two bolts fires both. */
   const load = ctx.attack.doubleLoad && !spellId && c.w.scene.combat ? `${ctx.attack.id}${how === 'offHand' ? ':off' : ''}` : null;
   const doubled = !!load && !(c.w.scene.combat!.singleLoaded?.[attackerId] ?? []).includes(load);
@@ -937,7 +940,13 @@ function attackToHit(
     ...(ctx.song ? { song: ctx.song } : {}),
     ...(natural !== undefined ? { entered: true } : {}),
     ...(doubled ? { doubleLoaded: load! } : {}),
+    ...(chaos && roll.natural === 1 ? { backfire: true } : {}),
   });
+  /* Chaos Channeler: a natural 1 turns the spell on its caster, 1d4 force for each of its levels. */
+  if (chaos && roll.natural === 1) {
+    const dice = `${Math.max(1, spell(spellId!)?.level ?? 1)}d4`;
+    dealDamage(c, attackerId, attackerId, rollDamage(c, attacker, [{ dice, bonus: 0, type: 'force' }], false), false);
+  }
   /* Guiding Bolt's light: spent by the first attack against it, hit or miss. */
   for (const fx of t.effects) if (fx.mods.guided) loseEffect(c, targetId, fx.id, 'an attack used it');
   /* Shimmery Barbs: each half is spent by its own roll, the attacker's edge and the target's ward. */

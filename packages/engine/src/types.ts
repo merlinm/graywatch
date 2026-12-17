@@ -190,6 +190,12 @@ export interface CreatureTraits {
   /** Uncanny Dodge: its reaction halves the damage of an attacker's hit (automatic, unless switched off). */
   uncannyDodge?: boolean;
   /**
+   * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
+   * than they would be; a natural 1 on one hurts it, 1d4 force damage for
+   * each level of the spell (a cantrip as 1st).
+   */
+  chaosChanneler?: boolean;
+  /**
    * Its reaction puts an attack on an ally at disadvantage (automatic, unless
    * switched off): Protection and Guardian's Instinct when the ally is within
    * 5 ft of it ('target'), Hold the Line when the attacker is ('attacker').
@@ -1667,6 +1673,8 @@ export type SceneEvent =
       song?: number;
       /** The player's own d20s, typed in. */
       entered?: boolean;
+      /** Chaos Channeler: a natural 1 on a spell attack, which hurts the caster. */
+      backfire?: boolean;
       /** Crossbow Mechanic: the two bolts it held, fired (-2 in toHit, its dice once more on a hit), by its load ("<attack id>" or "<attack id>:off"). */
       doubleLoaded?: string;
     }

@@ -1976,6 +1976,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       traits.bonusDisengage = true;
     }
     if (f.id === 'uncanny-dodge') traits.uncannyDodge = true;
+    if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
     /* Protection wants a shield on the arm (not set aside); the others an open hand or none. */
     if (f.id === 'style-protection' && shield) traits.guard = { name: f.name, near: 'target' };
     if (f.id === 'guardians-instinct') traits.guard = { name: f.name, near: 'target' };

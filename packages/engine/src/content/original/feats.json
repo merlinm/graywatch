@@ -174,5 +174,22 @@
       ],
       "abilityBonus": { "dex": 1 }
     }
+  },
+  {
+    "id": "graywatch:feat:chaos-channeler",
+    "name": "Chaos Channeler",
+    "summary": "You let wild power through: your spell attacks are critical hits on 2 less (18-20), but a natural 1 on one turns it on you, 1d4 force damage for each level of the spell (a cantrip as 1st). +1 to Intelligence or Charisma.",
+    "grants": {
+      "features": [
+        {
+          "id": "chaos-channeler",
+          "name": "Chaos Channeler",
+          "summary": "Spell attacks are critical hits on 2 less; a natural 1 on one deals you 1d4 force damage per level of the spell (a cantrip as 1st).",
+          "automated": true,
+          "data": {}
+        }
+      ]
+    },
+    "choices": [{ "id": "ability", "label": "Raise by 1", "kind": "ability", "count": 1, "from": ["int", "cha"] }]
   }
 ]
