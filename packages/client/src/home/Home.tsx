@@ -271,7 +271,8 @@ function CharacterCard({
           </a>
         </div>
       )}
-      <a className="hm-char-link" href={`#/character/${c.characterId}`}>
+      {/* A finished character opens on its sheet (Edit & level up is there); one not finished, in the builder. */}
+      <a className="hm-char-link" href={c.status === 'draft' ? `#/character/${c.characterId}` : `#/character/${c.characterId}/sheet`}>
         <Token c={c} size={112} />
         <b className="hm-name">{c.name || 'Unnamed character'}</b>
         {c.level > 0 && <span className="hm-level">Level {c.level}</span>}
