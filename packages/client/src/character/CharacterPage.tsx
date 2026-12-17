@@ -768,7 +768,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const [details, setDetails] = useState(s.build.details);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [joinId, setJoinId] = useState('');
 
   const average = lvCls ? Math.floor(lvCls.hitDie / 2) + 1 : 0;
   const levelBuild = useMemo(() => {
@@ -868,7 +867,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
     }
   };
   const hpIntent: LevelHp = hp === 'entered' ? { entered: Number(entered) } : hp;
-  const joinable = me.campaigns.filter((c) => c.campaignId !== view.campaign?.campaignId);
   /* Name and story save together; the button shows under each while there are changes. */
   const SaveDetails = () =>
     edited ? (
@@ -887,7 +885,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
     { id: 'level', label: `Levels · ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
     { id: 'abilities', label: 'Abilities', left: adjustEdited ? 1 : null },
     { id: 'story', label: 'Name & story', left: edited ? 1 : null },
-    { id: 'campaign', label: 'Campaign', left: null },
   ];
 
   return (
@@ -1305,52 +1302,6 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                 </div>
                 <TokenCard characterId={view.characterId} art={view.state.portrait} name={sheet.name} submit={setPicture} />
               </div>
-            )}
-            {tab === 'campaign' && (
-              <>
-                <h3>Campaign</h3>
-                {view.campaign ? (
-                  <>
-                    <p>
-                      {view.campaign.status === 'pending' ? 'Waiting for the GM to approve it in ' : 'Playing in '}
-                      <a href={`#/campaign/${view.campaign.campaignId}`}>{view.campaign.name}</a>.
-                    </p>
-                    {view.campaign.warnings.length > 0 && (
-                      <div className="warnings">
-                        <b>Outside the campaign's rules</b> (the GM decides):
-                        <ul>
-                          {view.campaign.warnings.map((w) => (
-                            <li key={w}>{w}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    <button
-                      disabled={busy || !!s.sceneId}
-                      title={s.sceneId ? 'The GM must take it off the scene first' : undefined}
-                      onClick={() => run({ type: 'character.detach' })}
-                    >
-                      Leave the campaign
-                    </button>
-                  </>
-                ) : joinable.length ? (
-                  <div className="row-actions">
-                    <select aria-label="Campaign to join" value={joinId} onChange={(e) => setJoinId(e.target.value)}>
-                      <option value="">Choose a campaign…</option>
-                      {joinable.map((c) => (
-                        <option key={c.campaignId} value={c.campaignId}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button className="primary" disabled={!joinId || busy} onClick={() => run({ type: 'character.attach', campaignId: joinId })}>
-                      Ask to join
-                    </button>
-                  </div>
-                ) : (
-                  <p className="muted">Not in a campaign. Open an invite link from a GM to join one.</p>
-                )}
-              </>
             )}
           </section>
           {/* Always in sight below the level's choices, however long they run. */}

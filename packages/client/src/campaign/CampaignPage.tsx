@@ -760,6 +760,25 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
                   )}
                   <div className="row-actions">
                     {c.ownerId === me.accountId && <a href={`#/character/${c.characterId}`}>Open</a>}
+                    {/* A player takes their own character out: a request withdrawn, or the campaign left (joining again asks the GM again). */}
+                    {!gm && c.ownerId === me.accountId && (
+                      <button
+                        className="link"
+                        disabled={busy || !!c.onScene}
+                        title={c.onScene ? 'The GM must take it off the map first' : undefined}
+                        onClick={async () =>
+                          (c.status === 'pending' ||
+                            (await ask({
+                              title: 'Leave the campaign',
+                              body: `Take ${c.name} out of “${view!.name}”? The character is kept; joining again asks the GM again.`,
+                              ok: 'Leave',
+                            }))) &&
+                          void act(c.characterId, { type: 'character.detach' })
+                        }
+                      >
+                        {c.status === 'pending' ? 'Withdraw' : 'Leave'}
+                      </button>
+                    )}
                     {gm && c.status === 'pending' && (
                       <button className="primary" disabled={busy} onClick={() => act(c.characterId, { type: 'character.approve' })}>
                         Approve
