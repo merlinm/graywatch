@@ -321,13 +321,18 @@ button.icon[aria-pressed='true'] {
   transform-origin: 0 0;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
-/* Wheel zoom (Board): each notch eases to where it ends, on the compositor, the board scaled as drawn. */
+/*
+ * Wheel zoom (Board): each notch glides to where it ends, on the
+ * compositor, the board scaled as drawn. Linear, not eased: a fast wheel
+ * restarts the glide at every notch, and an easing would start each one
+ * fast and slow it again, a jitter; linear keeps one steady speed.
+ */
 .zoomer.zooming,
 .viewport.zooming .chip-label {
   transition:
-    transform 110ms ease-out,
-    left 110ms ease-out,
-    top 110ms ease-out;
+    transform 90ms linear,
+    left 90ms linear,
+    top 90ms linear;
 }
 /* Panning or zooming (Board): one layer slid as drawn, no shadow, the looping glows paused. */
 .zoomer.moving {

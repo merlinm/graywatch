@@ -2836,16 +2836,37 @@ export function Board(props: BoardProps) {
     const v = viewport.current;
     if (!v) return;
     let quiet: number | null = null;
+    /*
+     * Coalesced: the first notch applies at once (no lag); notches that come
+     * while a frame is pending add up and apply together at that frame, so
+     * the board changes at most once a frame however fast the wheel turns.
+     */
+    let frame: number | null = null;
+    let pending = 0;
+    let anchor = { x: 0, y: 0 };
+    const flush = () => {
+      frame = null;
+      if (pending === 0) return;
+      const dy = pending;
+      pending = 0;
+      if (apply(dy, anchor.x, anchor.y)) frame = requestAnimationFrame(flush);
+    };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = v.getBoundingClientRect();
-      const mx = e.clientX - r.left;
-      const my = e.clientY - r.top;
+      anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
       /* Lines and pages, as some mice send, count as a notch's worth of pixels. */
       const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
+      if (frame !== null) {
+        pending += dy;
+        return;
+      }
+      if (apply(dy, anchor.x, anchor.y)) frame = requestAnimationFrame(flush);
+    };
+    const apply = (dy: number, mx: number, my: number) => {
       const { zoom: z, offset: o } = live.current;
       const nz = Math.min(4, Math.max(0.25, z * Math.exp(-dy * 0.0015)));
-      if (nz === z) return;
+      if (nz === z) return false;
       const next = { x: mx - ((mx - o.x) * nz) / z, y: my - ((my - o.y) * nz) / z };
       live.current = { ...live.current, zoom: nz, offset: next };
       /*
@@ -2866,11 +2887,13 @@ export function Board(props: BoardProps) {
       }, 200);
       setZoom(nz);
       setOffset(next);
+      return true;
     };
     v.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       v.removeEventListener('wheel', onWheel);
       if (quiet !== null) clearTimeout(quiet);
+      if (frame !== null) cancelAnimationFrame(frame);
     };
   }, []);
 
