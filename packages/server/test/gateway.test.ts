@@ -382,7 +382,13 @@ describe('gateway', () => {
     const motion = { combat: { walk: true, speed: 'fast' }, explore: { walk: false, speed: 'slow' } };
     expect((await alice.call('POST', '/api/campaigns/1/motion', motion)).status).toBe(403);
     expect((await gm.call('POST', '/api/campaigns/1/motion', { ...motion, explore: { walk: true, speed: 'warp' } })).status).toBe(400);
+    const a = await alice.socket();
+    a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
+    await a.next('watching');
     expect((await gm.call('POST', '/api/campaigns/1/motion', motion)).body).toEqual(motion);
+    /* Pages already open take it up at once. */
+    expect(await a.next('motion')).toEqual({ op: 'motion', campaignId: 1, motion });
+    a.ws.close();
     expect((await alice.call('GET', '/api/campaigns/1')).body.settings.motion).toEqual(motion);
   });
 

@@ -505,6 +505,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           if (l) openLore(l);
         });
       },
+      /* The GM changed how moves show: walks from now on follow it. */
+      motion: (m) => {
+        motion.current = motionOf({ motion: m });
+      },
       current: (to, open) => {
         setPlayersAt(to);
         setCampaignOpen(open);

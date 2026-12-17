@@ -26,6 +26,8 @@ export function watchScene(
     current(sceneId: number | null, open: boolean): void;
     /** The campaign's lore changed; shown: this player was just shown that piece. */
     lore?(loreId: number, shown: boolean): void;
+    /** The GM changed how moves show (the campaign's stored settings, as sent). */
+    motion?(motion: unknown): void;
   },
 ): Feed {
   let ws: WebSocket | null = null;
@@ -49,6 +51,7 @@ export function watchScene(
       else if (m.op === 'mark') on.mark({ pos: m.pos, accountId: m.accountId, at: Date.now() });
       else if (m.op === 'current' && m.campaignId === campaignId) on.current(m.sceneId, m.open !== false);
       else if (m.op === 'lore' && m.campaignId === campaignId) on.lore?.(m.loreId, m.shown === true);
+      else if (m.op === 'motion' && m.campaignId === campaignId) on.motion?.(m.motion);
     };
     ws.onclose = () => {
       if (closed) return;

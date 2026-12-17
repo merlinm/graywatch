@@ -1375,6 +1375,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const p = JSON.parse(n.payload);
       if (p.op === 'current') return moved(p);
       if (p.op === 'lore') return loreChanged(p);
+      if (p.op === 'motion') return motionChanged(p);
       if (bot && p.stream === 'scene') {
         const [c, sc] = String(p.streamId).split('.').map(Number) as [number, number];
         bot.poke(c, sc);
@@ -1406,6 +1407,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
       for (const k of keys) if (w.scenes.get(k) !== 'gm' && (!p.open || k !== `${prefix}${p.sceneId}`)) w.scenes.delete(k);
       if (w.ws.readyState === WebSocket.OPEN) w.ws.send(msg);
     }
+  }
+
+  /* The GM's movement settings changed: every open page of the campaign takes them up. */
+  function motionChanged(p: { campaignId: number; motion: unknown }) {
+    const msg = JSON.stringify({ op: 'motion', campaignId: p.campaignId, motion: p.motion });
+    for (const w of watchers) if (w.campaigns.has(p.campaignId) && w.ws.readyState === WebSocket.OPEN) w.ws.send(msg);
   }
 
   /*
