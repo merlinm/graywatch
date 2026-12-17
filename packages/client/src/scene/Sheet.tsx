@@ -528,108 +528,107 @@ export function Sheet({
         </section>
       )}
 
-      {canAct && (!engineOff || c.conditions.includes('prone') || zones.length > 0) && (
-        <section>
-          <h3>Actions</h3>
-          <div className="buttons">
-            {!engineOff && !c.singer && (
-              <button
-                className={on({ kind: 'help' }) ? 'on' : ''}
-                title="Help: then click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check)"
-                onClick={() => pick({ kind: 'help' })}
-              >
-                Help
-              </button>
-            )}
-            {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
-            {kengo?.bracingShot && inCombat && !engineOff && (
-              <button
-                className={t.braced ? 'on' : ''}
-                disabled={t.braced || t.movementUsedFt > 0}
-                title={`Give up your movement this turn: ranged weapon attacks +${kengo.bracingShot.toHit} to hit, +${kengo.bracingShot.damage} damage`}
-                onClick={() => submit({ type: 'brace', creatureId: c.id })}
-              >
-                {t.braced ? 'Braced' : 'Bracing Shot'}
-              </button>
-            )}
-            {c.traits?.timeFlux && inCombat && !engineOff && (
-              <button
-                disabled={t.actionUsed || divinityLeft < 1}
-                title={`Channel Divinity (${divinityLeft} left), your action: enemies within ${c.traits.timeFlux.rangeFt} ft make a DC ${c.traits.timeFlux.dc} Wisdom save or are slowed for a round; allies within it, you too, are hasted for a round`}
-                onClick={() => submit({ type: 'timeflux', creatureId: c.id })}
-              >
-                Time Flux
-              </button>
-            )}
-            {c.traits?.dryadSong && !engineOff && (
-              <button
-                className={on({ kind: 'dryad', points: [], count: c.traits.dryadSong.count }) ? 'on' : ''}
-                disabled={(inCombat && (!isTurn || t.bonusUsed)) || dryadsLeft < 1}
-                title={`Song of the Dryad (${dryadsLeft} left until a short rest), a bonus action: ${c.traits.dryadSong.count === 1 ? 'a dryad appears' : `${c.traits.dryadSong.count} dryads appear`} within 60 ft for a minute${c.traits.dryadSong.wolves ? ', each with a dire wolf' : ''}. Click where.`}
-                onClick={() => pick({ kind: 'dryad', points: [], count: c.traits!.dryadSong!.count })}
-              >
-                Song of the Dryad
-              </button>
-            )}
-            {c.singer &&
-              !engineOff &&
-              SONG_BUTTONS.map(([song, label, what]) => {
-                const singing = c.effects.some((fx) => fx.mods.song === song);
-                return (
-                  <button
-                    key={song}
-                    className={singing ? 'on' : ''}
-                    disabled={singing || (inCombat && (!isTurn || t.actionUsed))}
-                    title={`${label}, its action: ${what} (friends within 30 ft of it)`}
-                    onClick={() => submit({ type: 'dryad.sing', creatureId: c.id, song })}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            {kengo?.whirlwind && inCombat && whirlWith && !engineOff && (
-              <button
-                disabled={t.actionUsed || kiLeft < 1}
-                title={`Your action and 1 ki (${kiLeft} left): two ${whirlWith.name} attacks against every enemy within reach`}
-                onClick={() => submit({ type: 'whirlwind', creatureId: c.id, attackId: whirlWith.id })}
-              >
-                Whirlwind
-              </button>
-            )}
-            {c.effects
-              .filter((fx) => fx.mods.summon && fx.spellId !== 'song-of-the-dryad' && !engineOff)
-              .map((fx) => (
+      {/* The rarer actions (Help is on the map bar): the section only when one applies. */}
+      {canAct &&
+        (c.conditions.includes('prone') ||
+          zones.length > 0 ||
+          (!engineOff &&
+            ((inCombat && (kengo?.bracingShot || c.traits?.timeFlux || (kengo?.whirlwind && whirlWith))) ||
+              c.traits?.dryadSong ||
+              c.singer ||
+              c.effects.some((fx) => fx.mods.summon && fx.spellId !== 'song-of-the-dryad')))) && (
+          <section>
+            <h3>Actions</h3>
+            <div className="buttons">
+              {c.conditions.includes('prone') && <button onClick={() => submit({ type: 'stand', creatureId: c.id })}>Stand up</button>}
+              {kengo?.bracingShot && inCombat && !engineOff && (
                 <button
-                  key={fx.id}
-                  className={on({ kind: 'summon', summonId: fx.mods.summon! }) ? 'on' : ''}
-                  disabled={inCombat && (!isTurn || t.bonusUsed)}
-                  title="Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it (a bonus action in combat)"
-                  onClick={() => pick({ kind: 'summon', summonId: fx.mods.summon! })}
+                  className={t.braced ? 'on' : ''}
+                  disabled={t.braced || t.movementUsedFt > 0}
+                  title={`Give up your movement this turn: ranged weapon attacks +${kengo.bracingShot.toHit} to hit, +${kengo.bracingShot.damage} damage`}
+                  onClick={() => submit({ type: 'brace', creatureId: c.id })}
                 >
-                  Use {fx.name}
+                  {t.braced ? 'Braced' : 'Bracing Shot'}
+                </button>
+              )}
+              {c.traits?.timeFlux && inCombat && !engineOff && (
+                <button
+                  disabled={t.actionUsed || divinityLeft < 1}
+                  title={`Channel Divinity (${divinityLeft} left), your action: enemies within ${c.traits.timeFlux.rangeFt} ft make a DC ${c.traits.timeFlux.dc} Wisdom save or are slowed for a round; allies within it, you too, are hasted for a round`}
+                  onClick={() => submit({ type: 'timeflux', creatureId: c.id })}
+                >
+                  Time Flux
+                </button>
+              )}
+              {c.traits?.dryadSong && !engineOff && (
+                <button
+                  className={on({ kind: 'dryad', points: [], count: c.traits.dryadSong.count }) ? 'on' : ''}
+                  disabled={(inCombat && (!isTurn || t.bonusUsed)) || dryadsLeft < 1}
+                  title={`Song of the Dryad (${dryadsLeft} left until a short rest), a bonus action: ${c.traits.dryadSong.count === 1 ? 'a dryad appears' : `${c.traits.dryadSong.count} dryads appear`} within 60 ft for a minute${c.traits.dryadSong.wolves ? ', each with a dire wolf' : ''}. Click where.`}
+                  onClick={() => pick({ kind: 'dryad', points: [], count: c.traits!.dryadSong!.count })}
+                >
+                  Song of the Dryad
+                </button>
+              )}
+              {c.singer &&
+                !engineOff &&
+                SONG_BUTTONS.map(([song, label, what]) => {
+                  const singing = c.effects.some((fx) => fx.mods.song === song);
+                  return (
+                    <button
+                      key={song}
+                      className={singing ? 'on' : ''}
+                      disabled={singing || (inCombat && (!isTurn || t.actionUsed))}
+                      title={`${label}, its action: ${what} (friends within 30 ft of it)`}
+                      onClick={() => submit({ type: 'dryad.sing', creatureId: c.id, song })}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              {kengo?.whirlwind && inCombat && whirlWith && !engineOff && (
+                <button
+                  disabled={t.actionUsed || kiLeft < 1}
+                  title={`Your action and 1 ki (${kiLeft} left): two ${whirlWith.name} attacks against every enemy within reach`}
+                  onClick={() => submit({ type: 'whirlwind', creatureId: c.id, attackId: whirlWith.id })}
+                >
+                  Whirlwind
+                </button>
+              )}
+              {c.effects
+                .filter((fx) => fx.mods.summon && fx.spellId !== 'song-of-the-dryad' && !engineOff)
+                .map((fx) => (
+                  <button
+                    key={fx.id}
+                    className={on({ kind: 'summon', summonId: fx.mods.summon! }) ? 'on' : ''}
+                    disabled={inCombat && (!isTurn || t.bonusUsed)}
+                    title="Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it (a bonus action in combat)"
+                    onClick={() => pick({ kind: 'summon', summonId: fx.mods.summon! })}
+                  >
+                    Use {fx.name}
+                  </button>
+                ))}
+              {zones.map((z) => (
+                <button
+                  key={z.id}
+                  className={on({ kind: 'zone', zoneId: z.id }) ? 'on' : ''}
+                  title={
+                    engineOff
+                      ? `${z.kind === 'orb' ? `Roll it up to ${z.reachFt} ft (a bonus action in combat)` : z.kind === 'beam' ? `Move it up to ${z.reachFt} ft (an action in combat)` : `Within ${z.reachFt} ft of the cloud (an action in combat)`}; the engine is off, so the GM rules on saves and damage`
+                      : z.kind === 'orb'
+                        ? `Roll it up to ${z.reachFt} ft; it stops against a creature it rams, which saves (a bonus action in combat)`
+                        : z.kind === 'beam'
+                          ? `Move it up to ${z.reachFt} ft (an action in combat)`
+                          : `Within ${z.reachFt} ft of the cloud (an action in combat)`
+                  }
+                  onClick={() => pick({ kind: 'zone', zoneId: z.id })}
+                >
+                  {z.kind === 'orb' ? `Roll ${z.name}` : z.kind === 'beam' ? `Move ${z.name}` : 'Call a bolt'}
                 </button>
               ))}
-            {zones.map((z) => (
-              <button
-                key={z.id}
-                className={on({ kind: 'zone', zoneId: z.id }) ? 'on' : ''}
-                title={
-                  engineOff
-                    ? `${z.kind === 'orb' ? `Roll it up to ${z.reachFt} ft (a bonus action in combat)` : z.kind === 'beam' ? `Move it up to ${z.reachFt} ft (an action in combat)` : `Within ${z.reachFt} ft of the cloud (an action in combat)`}; the engine is off, so the GM rules on saves and damage`
-                    : z.kind === 'orb'
-                      ? `Roll it up to ${z.reachFt} ft; it stops against a creature it rams, which saves (a bonus action in combat)`
-                      : z.kind === 'beam'
-                        ? `Move it up to ${z.reachFt} ft (an action in combat)`
-                        : `Within ${z.reachFt} ft of the cloud (an action in combat)`
-                }
-                onClick={() => pick({ kind: 'zone', zoneId: z.id })}
-              >
-                {z.kind === 'orb' ? `Roll ${z.name}` : z.kind === 'beam' ? `Move ${z.name}` : 'Call a bolt'}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+            </div>
+          </section>
+        )}
 
       <section>
         <h3>

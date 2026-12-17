@@ -592,6 +592,12 @@ button.icon[aria-pressed='true'] {
 .turn-act.spent {
   opacity: 0.45;
 }
+/* Help picked, waiting for whom it helps: lit gold. */
+.turn-pips .turn-act.on {
+  border-color: #ffd27a;
+  background: linear-gradient(180deg, #a06a2c, #5a3414);
+  box-shadow: 0 0 8px rgba(255, 196, 90, 0.8);
+}
 /* A bonus-action twin: ringed in the bonus action's green. */
 .turn-pips .turn-act.bonus {
   border-color: #6fbf5a;

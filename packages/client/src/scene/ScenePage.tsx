@@ -2219,6 +2219,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 c={board.creatures[activeId]!}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
+                helping={action?.kind === 'help' && selected === activeId}
+                onHelp={
+                  engineOff || board.creatures[activeId]!.singer
+                    ? undefined
+                    : () => {
+                        const again = action?.kind === 'help' && selected === activeId;
+                        setSelected(activeId);
+                        setAction(again ? null : { kind: 'help' });
+                      }
+                }
               />
               <button
                 className="primary"
@@ -2429,6 +2439,14 @@ const TURN_ACTS = [
   },
 ] as const;
 
+/* Help: the action, then the creature it helps (or the enemy an ally's next attack has advantage on). */
+const HELP = {
+  id: 'help' as const,
+  name: 'Help',
+  title: "Help: then click an enemy within 5 ft (an ally's next attack on it has advantage) or an ally (advantage on its next check)",
+  path: 'M3 14l4-4 3 2 4-4M14 8h3l4 4-5 5-3-1M3 14l5 5 3-1 2 2',
+};
+
 const RELOAD = {
   id: 'reload' as const,
   name: 'Reload',
@@ -2471,11 +2489,16 @@ function TurnPips({
   c,
   spentLoads = [],
   onAct,
+  helping = false,
+  onHelp,
 }: {
   c: Creature;
   /** Crossbow Mechanic: the crossbows that have fired their two bolts this fight. */
   spentLoads?: string[];
   onAct?(action: 'dash' | 'dodge' | 'disengage' | 'reload', bonus?: boolean): void;
+  /** Help picked, waiting for the creature it helps. */
+  helping?: boolean;
+  onHelp?(): void;
 }) {
   /* Each action, then its bonus-action twin where a feature allows one (Cunning Action, Control Time). */
   const acts: { id: 'dash' | 'dodge' | 'disengage' | 'reload'; name: string; title: string; path: string; bonus: boolean; spent: boolean }[] =
@@ -2518,6 +2541,20 @@ function TurnPips({
           <span style={{ width: `${whole ? Math.min(100, (100 * left) / whole) : 0}%` }} />
         </span>
       </span>
+      {onHelp && (
+        <button
+          type="button"
+          className={`turn-act ${helping ? 'on' : ''} ${c.turn.actionUsed ? 'spent' : ''}`}
+          title={HELP.title}
+          aria-label={HELP.name}
+          aria-pressed={helping}
+          onClick={onHelp}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={HELP.path} />
+          </svg>
+        </button>
+      )}
       {onAct &&
         acts.map((a) => (
           <button
