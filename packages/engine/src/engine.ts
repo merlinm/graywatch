@@ -289,7 +289,7 @@ function revealFog(c: Ctx, events: Routed[]) {
         along.push({ creature: who, at: { x: Math.round(a.x + ((z.x - a.x) * d) / len), y: Math.round(a.y + ((z.y - a.y) * d) / len) } });
     }
   }
-  const runs = newlyRevealed(partySight(b, light, along), f.revealed);
+  const runs = newlyRevealed(partySight(b, light, along, undefined, undefined, f.revealed), f.revealed);
   if (runs.length) scene(c, { type: 'fog.revealed', runs });
 }
 

@@ -128,7 +128,8 @@ export const DARK_SIGHT_FT = 0;
 
 /**
  * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if
- * already worked out. `whose`: only these of the party look (a player's own tokens).
+ * already worked out. `whose`: only these of the party look (a player's own tokens). `known`: cells already revealed ('1' each), whose
+ * being seen by a light's grace needn't be found out again (the fog's reveal asks only what is new).
  */
 export function partySight(
   board: Board,
@@ -136,6 +137,7 @@ export function partySight(
   extra: { creature: Creature; at: Cell }[] = [],
   lit?: Uint8Array,
   whose?: (c: Creature) => boolean,
+  known?: string | null,
 ): Uint8Array {
   const out = new Uint8Array(board.map.width * board.map.height);
   const eyes = partyEyes(board).filter((c) => !whose || whose(c));
@@ -144,21 +146,27 @@ export function partySight(
     for (const e of looks) viewshed(board.map, e.at, Infinity, out);
     return out;
   }
-  const shining =
-    lit ??
-    lightCells(
-      board,
-      extra.filter((e) => e.creature.light).map((e) => ({ light: e.creature.light!, at: e.at })),
-    );
+  /*
+   * A light one of those looking carries shines from where it looks: what it lights there is in that look's line of sight and within the
+   * light's reach, so that look sees it, by looking as far as the light reaches. Only the other lights are worked out as lit cells, and
+   * looked for from every look. (With `lit` given, its cells are all of them.)
+   */
+  const carried = (e: { creature: Creature }) => (lit || !e.creature.light ? 0 : LIGHTS[e.creature.light].brightFt + LIGHTS[e.creature.light].dimFt);
+  let shining = lit;
+  if (!shining) {
+    const creatures = { ...board.creatures };
+    for (const c of eyes) if (c.light) creatures[c.id] = { ...c, light: null };
+    shining = lightCells({ ...board, creatures });
+  }
   const w = board.map.width;
-  /* The lit cells, and the box around them. */
+  /* The lit cells (not yet known), and the box around them. */
   const litAt: number[] = [];
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (let i = 0; i < shining.length; i++) {
-    if (!shining[i]) continue;
+    if (!shining[i] || known?.charCodeAt(i) === 49) continue;
     litAt.push(i);
     const x = i % w;
     const y = (i - x) / w;
@@ -169,8 +177,8 @@ export function partySight(
   }
   const los = litAt.length ? new Uint8Array(out.length) : null;
   for (const e of looks) {
-    /* By its own eyes: what is in line of sight within its sight (darkvision, or the dim light's own). */
-    const dv = Math.max(e.creature.darkvisionFt ?? 0, light === 'dim' ? DIM_SIGHT_FT : DARK_SIGHT_FT);
+    /* By its own eyes: what is in line of sight within its sight (darkvision, the dim light's own, the light it carries). */
+    const dv = Math.max(e.creature.darkvisionFt ?? 0, light === 'dim' ? DIM_SIGHT_FT : DARK_SIGHT_FT, carried(e));
     viewshed(board.map, e.at, dv, out);
     if (!los) continue;
     /* By the lights: the lit cells in line of sight, looking no farther than the farthest of them. */
