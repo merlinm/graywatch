@@ -342,6 +342,8 @@ export function Sheet({
         <h2>
           {edit ? <Editable label="name" kind="text" value={c.name} onSave={(v) => edit('name', v)} /> : c.name}
           {character && classLine && <small className="sheet-class">{classLine}</small>}
+          {/* Whose turn it is: a badge on the one taking it, nothing on the rest (a spent reaction shows under Reactions). */}
+          {inCombat && isTurn && <span className="turn-badge">{canAct ? 'Your turn' : 'Its turn'}</span>}
         </h2>
         {!character && <div className="muted">{subtitle}</div>}
         {character && (
@@ -401,20 +403,7 @@ export function Sheet({
           </b>
           <span>{inCombat ? 'move left' : 'speed'}</span>
         </div>
-        <div className="stat">
-          <b>{fmt(c.initiativeBonus)}</b>
-          <span>init</span>
-        </div>
       </div>
-
-      {/* Another's turn: said here. Ending one's own turn is on the map's bar, not on the sheet. */}
-      {inCombat && !isTurn && !engineOff && (
-        <div className="turn">
-          <span className="muted">
-            Not {c.name}'s turn{t.reactionUsed ? ' · reaction used' : ''}
-          </span>
-        </div>
-      )}
 
       {/*
        * Reactions: what it does off its own turn. The head is always there, with the master

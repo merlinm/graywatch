@@ -865,13 +865,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* An area aimed with the pointer over a token: it lands (or points) where the pointer is. */
     if (action?.kind === 'cast' && castSpell) return onPoint(hover ?? board.creatures[id]!.pos);
     if (action) return;
+    pick(id);
+  };
+  /* Show a creature: mine on the side sheet (the panel opened), another in the inspect card. */
+  const pick = (id: string, open = false) => {
     if (mine(id)) {
       setSelected(id);
       setInspect(null);
-      if (gm) {
-        setGmTab('sheet');
-        setLeftOpen(true);
-      }
+      if (gm) setGmTab('sheet');
+      if (gm || open) setLeftOpen(true);
     } else setInspect(id);
   };
 
@@ -2254,7 +2256,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                       aria-label={c.name}
                       onMouseEnter={() => setInitHover(id)}
                       onClick={() => {
-                        void onToken(id);
+                        /* Never a target pick (an attack or spell picked): the bar shows whose sheet, and where. */
+                        pick(id, true);
                         setCenterOn((o) => ({ id, n: (o?.n ?? 0) + 1 }));
                       }}
                       onDoubleClick={() => {

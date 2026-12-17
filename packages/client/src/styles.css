@@ -850,13 +850,6 @@ button.icon[aria-pressed='true'] {
   gap: 4px;
   margin-top: 6px;
 }
-.turn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  min-height: 36px;
-}
 .pill {
   font-size: 12px;
   padding: 2px 8px;
@@ -867,9 +860,6 @@ button.icon[aria-pressed='true'] {
   background: #e8e0cd;
   color: #8a8172;
   text-decoration: line-through;
-}
-.turn .end {
-  margin-left: auto;
 }
 .rows {
   list-style: none;
@@ -14727,4 +14717,34 @@ a.hm-name:hover {
   font-size: 15px;
   line-height: 1;
   color: #7a1f1f;
+}
+
+/* The side sheet's name, on its creature's turn: a gold badge with a slow glow. */
+.turn-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid #b8860b;
+  background: linear-gradient(180deg, #ffe58a, #e8b923);
+  color: #4a3300;
+  font-size: 11px;
+  font-variant: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  animation: turn-glow 2.4s ease-in-out infinite alternate;
+}
+@keyframes turn-glow {
+  from {
+    box-shadow: 0 0 0 rgba(232, 185, 35, 0);
+  }
+  to {
+    box-shadow: 0 0 8px rgba(232, 185, 35, 0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-badge {
+    animation: none;
+  }
 }
