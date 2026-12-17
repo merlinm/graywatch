@@ -24,6 +24,8 @@ import {
   LIGHTS,
   PLACED_LIGHTS,
   type LightKind,
+  inSight,
+  partyMember,
   partySight,
   seenBoard,
   boardOf,
@@ -74,7 +76,7 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, type StrikePlan, type Tool } from './Board';
+import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkEnd, type StrikePlan, type Tool, type Walk } from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
@@ -132,6 +134,8 @@ interface Clip {
 }
 
 const CLIP_KEY = 'gw.clip';
+/* A walk's pace: 30 ft in 0.6 s, kept between a quarter second and one second. */
+const WALK_MS_PER_FT = 20;
 
 function readClip(): Clip | null {
   try {
@@ -315,26 +319,111 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, []);
   /* The rules engine off (kept up to date below): spell attacks are drawn from their cast. */
   const engineOffRef = useRef(false);
+  /*
+   * The stage: live events play out in the order and at the pace they
+   * happened, the same for everyone. A walk (a move along its path, in an
+   * encounter, with pathfinding on) takes its time, and what came after it
+   * waits for it: its effects, dice and log lines, and the scene's new
+   * state. Anything the viewer does on the map hurries it all to the end.
+   */
+  const stage = useRef<{ steps: { run: () => void; ms: number }[]; timer: number | null }>({ steps: [], timer: null });
+  const [walks, setWalks] = useState<Walk[]>([]);
+  const walksRef = useRef<Walk[]>([]);
+  walksRef.current = walks;
+  const walking = useRef({ pathfinding: true });
+  const pump = useCallback(() => {
+    const s = stage.current;
+    while (s.timer === null && s.steps.length) {
+      const step = s.steps.shift()!;
+      step.run();
+      if (step.ms > 0)
+        s.timer = window.setTimeout(() => {
+          s.timer = null;
+          pump();
+        }, step.ms);
+    }
+  }, []);
+  const hurry = useCallback(() => {
+    const s = stage.current;
+    if (s.timer === null && !s.steps.length) return;
+    if (s.timer !== null) clearTimeout(s.timer);
+    s.timer = null;
+    setWalks((w) => w.map((x) => ({ ...x, start: Math.min(x.start, Date.now() - x.duration) })));
+    for (const step of s.steps.splice(0)) step.run();
+  }, []);
+  /* A change to what is shown waits its turn on the stage. */
+  const present = useCallback((run: () => void) => {
+    const s = stage.current;
+    if (s.timer === null && !s.steps.length) return run();
+    s.steps.push({ run, ms: 0 });
+  }, []);
+  /* The board as it stands on the stage: a creature that has walked stands where it got to. */
+  const staged = () => {
+    const b = boardRef.current;
+    const done = walksRef.current.filter((w) => Date.now() >= w.start + w.duration);
+    if (!b || !done.length) return b;
+    const creatures = { ...b.creatures };
+    for (const w of done) if (creatures[w.creatureId]) creatures[w.creatureId] = { ...creatures[w.creatureId]!, pos: walkEnd(w) };
+    return { ...b, creatures };
+  };
+  /* A move the table watches: in an encounter, along its path. */
+  const walkOf = (e: StoredEvent): Walk | null => {
+    if (e.type !== 'moved' || !walking.current.pathfinding || engineOffRef.current) return null;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    const cr = staged()?.creatures[e.payload.creatureId];
+    if (!cr || !cr.inCombat || cr.ethereal || !e.payload.path?.length) return null;
+    const cells = [e.payload.from, ...e.payload.path];
+    const ft = Math.max(1, Number(e.payload.costFt) || 0);
+    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: Math.min(1000, Math.max(250, ft * WALK_MS_PER_FT)) };
+  };
+  const show = useCallback(
+    (events: StoredEvent[]) => {
+      setLog((l) => [...l, ...events].sort((a, b) => a.gpos - b.gpos).slice(-400));
+      const b = staged();
+      if (!b) return;
+      rollDice(events);
+      const made = effectsFor(events, b, { engineOff: engineOffRef.current });
+      if (made.length) {
+        setFx((f) => [...f, ...made]);
+        for (const m of made) setTimeout(() => setFx((f) => f.filter((x) => x.id !== m.id)), lifetime(m));
+      }
+    },
+    [rollDice] /* eslint-disable-line react-hooks/exhaustive-deps */,
+  );
   /* live: the events just happened (not history), so they get effects on the map. */
   const addLog = useCallback(
     (events: StoredEvent[], live = false) => {
-      const fresh = events.filter((e) => !seen.current.has(e.gpos));
+      const fresh = events.filter((e) => !seen.current.has(e.gpos)).sort((a, b) => a.gpos - b.gpos);
       for (const e of fresh) seen.current.add(e.gpos);
-      if (fresh.length) setLog((l) => [...l, ...fresh].sort((a, b) => a.gpos - b.gpos).slice(-400));
-      if (live && fresh.length && boardRef.current) {
-        rollDice(fresh);
-        const made = effectsFor(
-          [...fresh].sort((a, b) => a.gpos - b.gpos),
-          boardRef.current,
-          { engineOff: engineOffRef.current },
-        );
-        if (made.length) {
-          setFx((f) => [...f, ...made]);
-          for (const m of made) setTimeout(() => setFx((f) => f.filter((x) => x.id !== m.id)), lifetime(m));
+      if (!fresh.length) return;
+      if (!live) return void setLog((l) => [...l, ...fresh].sort((a, b) => a.gpos - b.gpos).slice(-400));
+      const steps = stage.current.steps;
+      let batch: StoredEvent[] = [];
+      const shown = () => {
+        if (!batch.length) return;
+        const b = batch;
+        batch = [];
+        steps.push({ run: () => show(b), ms: 0 });
+      };
+      for (const e of fresh) {
+        const w = walkOf(e);
+        if (!w) {
+          batch.push(e);
+          continue;
         }
+        shown();
+        steps.push({
+          run: () => {
+            show([e]);
+            setWalks((ws) => [...ws.filter((x) => x.creatureId !== w.creatureId), { ...w, start: Date.now() }]);
+          },
+          ms: w.duration,
+        });
       }
+      shown();
+      pump();
     },
-    [rollDice],
+    [show, pump] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
 
   /* Events of our own intents that a reload already covers: the live feed brings them too (stream, id, seq). */
@@ -350,7 +439,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         const have = viewRef.current?.map;
         next = have && have.id === held ? { ...next, map: have } : await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`);
       }
-      setView((prev) => steady(prev, next));
+      present(() => setView((prev) => steady(prev, next)));
       setShut(false);
     } catch (err) {
       /* The GM has closed the campaign: wait, and come back when it opens. */
@@ -368,7 +457,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       }
       setError((err as Error).message);
     }
-  }, [campaignId, sceneId]);
+  }, [campaignId, sceneId, present]);
 
   useEffect(() => {
     reload();
@@ -453,6 +542,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [sight, lit, view, light, fogView],
   );
   boardRef.current = board;
+  /* A walk over, and the scene's state has it where it got to: the board draws it there itself. */
+  useEffect(() => {
+    if (!walks.length || !fullBoard) return;
+    const now = Date.now();
+    const left = walks.filter((w) => {
+      const at = fullBoard.creatures[w.creatureId]?.pos;
+      const end = walkEnd(w);
+      return now < w.start + w.duration + 5000 && !(now >= w.start + w.duration && (!at || (at.x === end.x && at.y === end.y)));
+    });
+    if (left.length !== walks.length) setWalks(left);
+  }, [fullBoard, walks]);
   gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
@@ -552,7 +652,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           /* The view these events leave (or a reload) shows them: the live feed, bringing them too, needn't fetch the scene again. */
           for (const e of r.events) covered.current.add(eventKey(e));
           const after = r.view;
-          if (after) setView((prev) => (prev ? steady(prev, { ...prev, scene: after.scene, characters: after.characters }) : prev));
+          if (after) present(() => setView((prev) => (prev ? steady(prev, { ...prev, scene: after.scene, characters: after.characters }) : prev)));
           else await reload();
         }
         return r.ok;
@@ -620,6 +720,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The GM has the rules engine off: moves go anywhere, any distance, any time; nothing else is the engine's. */
   const engineOff = scene?.engine === false;
   engineOffRef.current = engineOff;
+  walking.current.pathfinding = scene?.pathfinding !== false;
   const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
   const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
   /*
@@ -2039,6 +2140,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             area={menuArea ?? preview.area}
             range={rangeShade}
             dice={rolling}
+            walks={walks}
+            walkSeen={sight && fogView ? (cr) => partyMember(cr) || inSight(sight, board.map, cr) : undefined}
+            hurry={hurry}
             diceAway={(id) => setRolling((r) => r.filter((x) => x.id !== id))}
             fx={numbersOnStrip ? fx.filter((f) => !onStrip(f)) : fx}
             fog={fog}

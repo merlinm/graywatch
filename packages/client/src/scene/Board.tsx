@@ -139,6 +139,12 @@ export interface BoardProps {
   /** Dice thrown onto the map, lying under the spell effects; a click puts a throw away. */
   dice?: Shown[];
   diceAway?: (id: number) => void;
+  /** Creatures walking their paths, drawn on the way. */
+  walks?: Walk[];
+  /** Under fog: whether the viewer sees a creature where it is on its walk (not seen, it is not drawn there). */
+  walkSeen?: (cr: Creature) => boolean;
+  /** The viewer turns to the map (a press, the wheel): what is playing out jumps to its end. */
+  hurry?: () => void;
   /** Objects placed on the map that the viewer may see (lights). */
   objects?: MapObject[];
   /** The GM drags a placed object to a new cell. None: objects stay put. */
@@ -241,6 +247,37 @@ export interface BoardProps {
 /** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
 /** A move previewed: its path, where it provokes, and its cost in feet. */
 export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number };
+
+/** A creature walking its path (cells, from where it stood), from start (ms since the epoch) for duration ms. */
+export interface Walk {
+  id: number;
+  creatureId: string;
+  cells: Cell[];
+  start: number;
+  duration: number;
+}
+
+export const walkEnd = (w: Walk): Cell => w.cells[w.cells.length - 1]!;
+
+/** Where a walk has got to at a time: along its path at a steady pace, easing in and out at its ends. */
+function walkAt(w: Walk, now: number): Cell {
+  const t = (now - w.start) / w.duration;
+  if (t >= 1) return walkEnd(w);
+  if (t <= 0) return w.cells[0]!;
+  const legs = w.cells.slice(1).map((p, i) => Math.hypot(p.x - w.cells[i]!.x, p.y - w.cells[i]!.y));
+  const total = legs.reduce((a, b) => a + b, 0);
+  let d = total * (0.5 - Math.cos(Math.PI * t) / 2);
+  for (let i = 0; i < legs.length; i++) {
+    if (d <= legs[i]! || i === legs.length - 1) {
+      const k = legs[i]! ? Math.min(1, d / legs[i]!) : 1;
+      const a = w.cells[i]!;
+      const b = w.cells[i + 1]!;
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+    }
+    d -= legs[i]!;
+  }
+  return walkEnd(w);
+}
 
 export interface StrikePlan {
   to: Cell;
@@ -2212,10 +2249,11 @@ export function Board(props: BoardProps) {
   /* A creature thrown back slides there: redrawn each frame until the last slide is over. */
   const shoves = props.fx.filter((f): f is Extract<Fx, { kind: 'shove' }> => f.kind === 'shove');
   const [, setFrame] = useState(0);
-  const shoveKey = shoves.map((f) => f.id).join();
+  const walks = props.walks ?? [];
+  const shoveKey = [...shoves.map((f) => f.id), ...walks.map((w) => `w${w.id}:${w.start}`)].join();
   useEffect(() => {
     if (!shoveKey) return;
-    const end = Math.max(...shoves.map((f) => f.start + f.delay + f.duration));
+    const end = Math.max(...shoves.map((f) => f.start + f.delay + f.duration), ...walks.map((w) => w.start + w.duration));
     let raf = 0;
     const loop = () => {
       setFrame((n) => n + 1);
@@ -2287,6 +2325,16 @@ export function Board(props: BoardProps) {
   };
   const [cam, setCam] = useState(() => ({ on: on3d, ...goalOf(on3d, goalTilt, goalYaw, 0) }));
   const live = useRef({ zoom, offset, cam });
+  /* The map is the viewer's first: a press anywhere on it (a pan, a drag, a click) hurries what is playing out to its end. */
+  const hurry = useRef(props.hurry);
+  hurry.current = props.hurry;
+  useEffect(() => {
+    const v = viewport.current;
+    if (!v) return;
+    const onDown = () => hurry.current?.();
+    v.addEventListener('pointerdown', onDown, true);
+    return () => v.removeEventListener('pointerdown', onDown, true);
+  }, []);
   live.current = { zoom, offset, cam };
   const lastFrame = useRef(0);
   /* The easing's next frame, and whether Q or E is turning the board (the easing then stops, so the two never pull against each other). */
@@ -2853,6 +2901,7 @@ export function Board(props: BoardProps) {
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      hurry.current?.();
       const r = v.getBoundingClientRect();
       anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
       /* Lines and pages, as some mice send, count as a notch's worth of pixels. */
@@ -3338,7 +3387,13 @@ export function Board(props: BoardProps) {
    */
   const chosen = (cr: Creature) => cr.id === props.selectedId || cr.id === props.inspectId;
   /** The creatures as drawn: a token just dropped stands where it was dropped. */
-  const shown = Object.values(board.creatures).map((cr) => {
+  const walkNow = Date.now();
+  const shown = Object.values(board.creatures).flatMap((cr) => {
+    const w = walks.find((x) => x.creatureId === cr.id);
+    if (w) {
+      const on = { ...cr, pos: walkAt(w, walkNow) };
+      return !props.walkSeen || props.walkSeen(on) ? [on] : [];
+    }
     if (landing && cr.id === landing.id) return { ...cr, pos: landing.to };
     /* Thrown back: where it is on the way, easing out as it skids to a stop. */
     const sh = shoves.find((f) => f.creatureId === cr.id);
