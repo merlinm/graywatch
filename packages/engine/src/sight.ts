@@ -9,13 +9,34 @@
  * seen from another, that one can be seen from it.
  */
 
-import { coveredCells, terrainAt } from './grid';
+import { coveredCells, TERRAIN } from './grid';
 import { LIGHTS, type Board, type Cell, type Creature, type GridMap, type LightKind, type LightLevel } from './types';
 
-const blocks = (map: GridMap, x: number, y: number) => {
-  const t = terrainAt(map, x, y);
-  return !t || t.blocksSight;
-};
+/*
+ * What stands in the way of sight, one byte per cell (1: a wall, a shut
+ * door): worked out once per map's terrain, as a look walks most of the map.
+ */
+const opaqueSeen = new Map<string, Uint8Array>();
+function opaqueOf(map: GridMap): Uint8Array {
+  let o = opaqueSeen.get(map.terrain);
+  if (o) return o;
+  o = new Uint8Array(map.width * map.height);
+  for (let i = 0; i < o.length; i++) {
+    const t = TERRAIN[map.terrain[i]!];
+    o[i] = !t || t.blocksSight ? 1 : 0;
+  }
+  if (opaqueSeen.size >= 8) opaqueSeen.delete(opaqueSeen.keys().next().value!);
+  opaqueSeen.set(map.terrain, o);
+  return o;
+}
+
+/* The quadrants: a cell at (depth, col) is (o.x + col·ax + depth·bx, o.y + col·ay + depth·by). */
+const QUADRANTS = [
+  [1, 0, 0, -1],
+  [1, 0, 0, 1],
+  [0, 1, 1, 0],
+  [0, 1, -1, 0],
+] as const;
 
 /**
  * Marks in `out` (one byte per cell, row-major) every cell seen from the
@@ -24,17 +45,11 @@ const blocks = (map: GridMap, x: number, y: number) => {
 export function viewshed(map: GridMap, o: Cell, rangeFt: number, out: Uint8Array): void {
   const { width: w, height: h } = map;
   if (o.x < 0 || o.y < 0 || o.x >= w || o.y >= h) return;
+  const opaque = opaqueOf(map);
   out[o.y * w + o.x] = 1;
   const r2 = rangeFt * rangeFt;
   const maxDepth = Number.isFinite(rangeFt) ? Math.ceil(rangeFt) : Math.max(w, h);
-  /* Each quadrant turns (depth, col) into a cell. */
-  const quadrants: ((d: number, c: number) => [number, number])[] = [
-    (d, c) => [o.x + c, o.y - d],
-    (d, c) => [o.x + c, o.y + d],
-    (d, c) => [o.x + d, o.y + c],
-    (d, c) => [o.x - d, o.y + c],
-  ];
-  for (const at of quadrants) {
+  for (const [ax, ay, bx, by] of QUADRANTS) {
     const rows: [number, number, number][] = [[1, -1, 1]];
     while (rows.length) {
       const [depth, s0, end] = rows.pop()!;
@@ -42,19 +57,22 @@ export function viewshed(map: GridMap, o: Cell, rangeFt: number, out: Uint8Array
       let start = s0;
       const lo = Math.floor(depth * start + 0.5);
       const hi = Math.ceil(depth * end - 0.5);
-      let prevWall: boolean | null = null;
+      let prevWall = -1;
       for (let col = lo; col <= hi; col++) {
-        const [x, y] = at(depth, col);
-        const wall = blocks(map, x, y);
+        const x = o.x + col * ax + depth * bx;
+        const y = o.y + col * ay + depth * by;
         const inside = x >= 0 && y >= 0 && x < w && y < h;
-        const dx = x - o.x;
-        const dy = y - o.y;
-        if (inside && dx * dx + dy * dy <= r2 && (wall || (col >= depth * start && col <= depth * end))) out[y * w + x] = 1;
-        if (prevWall === true && !wall) start = (2 * col - 1) / (2 * depth);
-        if (prevWall === false && wall) rows.push([depth + 1, start, (2 * col - 1) / (2 * depth)]);
+        const wall = inside ? opaque[y * w + x]! : 1;
+        if (inside) {
+          const dx = x - o.x;
+          const dy = y - o.y;
+          if (dx * dx + dy * dy <= r2 && (wall || (col >= depth * start && col <= depth * end))) out[y * w + x] = 1;
+        }
+        if (prevWall === 1 && !wall) start = (2 * col - 1) / (2 * depth);
+        if (prevWall === 0 && wall) rows.push([depth + 1, start, (2 * col - 1) / (2 * depth)]);
         prevWall = wall;
       }
-      if (prevWall === false) rows.push([depth + 1, start, end]);
+      if (prevWall === 0) rows.push([depth + 1, start, end]);
     }
   }
 }
