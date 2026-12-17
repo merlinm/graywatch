@@ -12,6 +12,7 @@
 
 import { ownClassDef } from './classes';
 import { packScene, unpackScene } from './packScene';
+import { stage } from './timing';
 import {
   applyCharacter,
   boardOf,
@@ -486,12 +487,14 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
     const role = h.roles.get(accountId) ?? null;
 
     /* Judged on a copy: the engine may change what it is given, and the held copy must stay as the database has it. */
+    let since = performance.now();
     const chars = heldCharacters(h);
     const world: World = {
       scene: structuredClone(h.scene.state),
       characters: structuredClone(chars),
       map: h.scene.state.map.id ? await loadMap(pool, h.scene.state.map.id) : null,
     };
+    stage('copy', since);
     const base = {
       account_id: accountId,
       session_id: input.sessionId,
@@ -505,9 +508,12 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
       born: h.scene.born,
       held: Object.fromEntries(Object.keys(chars).map((id) => [id, { seq: h!.characters[id]!.seq, born: h!.characters[id]!.born }])),
     };
+    since = performance.now();
     const result = role
       ? decideScene(world, intent, { actor: { userId: String(accountId), role }, rng: input.rng ?? cryptoRng, now: input.now ?? Date.now() })
       : ({ ok: false, error: { code: 'forbidden', message: 'not a member of this campaign' } } as const);
+    stage('rules', since);
+    since = performance.now();
     let a: object;
     if (!result.ok) a = { ...base, refuse: { code: result.error.code, message: result.error.message } };
     else {
@@ -527,9 +533,11 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
       };
     }
 
+    const sent = JSON.stringify(a);
+    stage('pack', since);
     let r: Applied;
     try {
-      r = (await pool.query<{ r: Applied }>('SELECT gw.scene_apply($1) AS r', [JSON.stringify(a)])).rows[0]!.r;
+      r = (await pool.query<{ r: Applied }>('SELECT gw.scene_apply($1) AS r', [sent])).rows[0]!.r;
     } catch (err) {
       /* Locked against another server's intent in the other order (rare): try again. */
       if ((err as { code?: string }).code === '40P01') {

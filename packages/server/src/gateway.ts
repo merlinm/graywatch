@@ -14,7 +14,6 @@
  * development sign-in (pick an account), enabled by GRAYWATCH_DEV_SIGNIN=1.
  */
 
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
@@ -106,6 +105,7 @@ import {
   storedMaps,
 } from './mapStore';
 import { backupFileName, characterBackup } from './backup';
+import { stage, timing } from './timing';
 import { avatarSig, createDiscordRelay, WEBHOOK_URL, webhookId, type DiscordPost } from './discord';
 import { ClassLimitError, deleteClass, listClasses, readClass, uploadClass } from './classes';
 import { campaignPackages, deleteLore, hideLore, listLore, LoreError, lorePicture, putLore, readLore, revealLore } from './lore';
@@ -325,12 +325,6 @@ async function sendMapPicture(
   res.end(img.bytes);
 }
 
-/*
- * A request's timing, for its Server-Timing header (the browser's network
- * panel shows it): time spent waiting on the database and how many
- * queries that took, and time in all.
- */
-const timing = new AsyncLocalStorage<{ t0: number; db: number; n: number; each: string[] }>();
 /* Responses whose browser takes gzip. */
 const gzipOk = new WeakSet<http.ServerResponse>();
 /* Smaller than this, a body goes as it is. */
@@ -338,13 +332,18 @@ const GZIP_FROM = 1400;
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
 
 function send(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+  let since = performance.now();
   const json = JSON.stringify(body);
+  stage('json', since);
+  since = performance.now();
+  const zipped = gzipOk.has(res) && json.length >= GZIP_FROM ? gzipSync(json, { level: 4 }) : null;
+  if (zipped) stage('gzip', since);
   const t = timing.getStore();
   const head: Record<string, string> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers };
   if (t) head['server-timing'] = [`db;dur=${t.db.toFixed(1)};desc="${t.n} queries"`, ...t.each, `app;dur=${(performance.now() - t.t0).toFixed(1)}`].join(', ');
-  if (gzipOk.has(res) && json.length >= GZIP_FROM) {
+  if (zipped) {
     res.writeHead(status, { ...head, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
-    return res.end(gzipSync(json, { level: 4 }));
+    return res.end(zipped);
   }
   res.writeHead(status, head);
   res.end(json);
