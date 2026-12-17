@@ -831,6 +831,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       return;
     }
     if (action?.kind === 'attack' && actor && id !== actor.id) {
+      /*
+       * A melee attack picked on the sheet, the creature out of reach: as a drag to it would, it walks into reach
+       * (on its own side of the creature) and strikes with that attack.
+       */
+      const t = board.creatures[id];
+      const picked = actor.attacks.find((x) => x.id === action.attackId);
+      if (t && picked?.kind === 'melee' && !withinFt(actor, t, picked.reachFt ?? 5)) {
+        const plan = strikeAt(actor.id, id, { x: actor.pos.x + 0.5, y: actor.pos.y + 0.5 });
+        if (!plan) return setError(`${actor.name} cannot reach ${t.name} this turn`);
+        setAction(null);
+        return strike(actor.id, id, plan);
+      }
       const follow = followThroughNow(actor);
       const before = world;
       const ok = await submit({
