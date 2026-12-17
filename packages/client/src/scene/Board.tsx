@@ -2817,40 +2817,45 @@ export function Board(props: BoardProps) {
 
   /*
    * Wheel zoom around the cursor (a non-passive listener, so the page does
-   * not scroll). The wheel sets where the zoom is going; each frame it
-   * glides a share of the way there, so a mouse wheel's notches run
-   * together into one smooth zoom in place of jumps.
+   * not scroll). Each notch sets the zoom it ends at, once; while the wheel
+   * turns, the board is marked zooming and a short transition takes it
+   * there. The browser plays that on its compositor, scaling the board as
+   * already drawn in place of drawing it again at every step, and draws it
+   * sharp once it stops. Translate and scale change together in step, so
+   * the point under the cursor stays put all the way.
    */
   useEffect(() => {
     const v = viewport.current;
     if (!v) return;
-    let goal = 0;
-    let anchor = { x: 0, y: 0 };
-    let frame: number | null = null;
-    const step = () => {
-      const { zoom: z, offset: o } = live.current;
-      const far = Math.log(goal / z);
-      const nz = Math.abs(far) < 0.003 ? goal : z * Math.exp(far * 0.6);
-      const next = { x: anchor.x - ((anchor.x - o.x) * nz) / z, y: anchor.y - ((anchor.y - o.y) * nz) / z };
-      live.current = { ...live.current, zoom: nz, offset: next };
-      setZoom(nz);
-      setOffset(next);
-      frame = nz === goal ? null : requestAnimationFrame(step);
-    };
+    let quiet: number | null = null;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = v.getBoundingClientRect();
-      anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const mx = e.clientX - r.left;
+      const my = e.clientY - r.top;
       /* Lines and pages, as some mice send, count as a notch's worth of pixels. */
       const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
-      goal = Math.min(4, Math.max(0.25, (frame === null ? live.current.zoom : goal) * Math.exp(-dy * 0.0015)));
-      /* The first step at once, in the wheel event itself; the rest frame by frame. */
-      if (frame === null) step();
+      const { zoom: z, offset: o } = live.current;
+      const nz = Math.min(4, Math.max(0.25, z * Math.exp(-dy * 0.0015)));
+      if (nz === z) return;
+      const next = { x: mx - ((mx - o.x) * nz) / z, y: my - ((my - o.y) * nz) / z };
+      live.current = { ...live.current, zoom: nz, offset: next };
+      /* The viewport too: the 3D view's labels, on a layer of their own, glide with the board. */
+      zoomer.current?.classList.add('zooming');
+      v.classList.add('zooming');
+      if (quiet !== null) clearTimeout(quiet);
+      quiet = window.setTimeout(() => {
+        quiet = null;
+        zoomer.current?.classList.remove('zooming');
+        v.classList.remove('zooming');
+      }, 200);
+      setZoom(nz);
+      setOffset(next);
     };
     v.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       v.removeEventListener('wheel', onWheel);
-      if (frame !== null) cancelAnimationFrame(frame);
+      if (quiet !== null) clearTimeout(quiet);
     };
   }, []);
 

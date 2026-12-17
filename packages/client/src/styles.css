@@ -321,6 +321,14 @@ button.icon[aria-pressed='true'] {
   transform-origin: 0 0;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
+/* Wheel zoom (Board): each notch eases to where it ends, on the compositor, the board scaled as drawn. */
+.zoomer.zooming,
+.viewport.zooming .chip-label {
+  transition:
+    transform 110ms ease-out,
+    left 110ms ease-out,
+    top 110ms ease-out;
+}
 /* Panning or zooming (Board): one layer slid as drawn, no shadow, the looping glows paused. */
 .zoomer.moving {
   will-change: transform;
