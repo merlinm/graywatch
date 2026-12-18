@@ -261,7 +261,13 @@ export function StartMenu({
     title: x.title,
   });
   const specialsBy = (cost: Special['cost']) => specials.filter((x) => x.cost === cost).map(specialTile);
-  const sub = level !== null && !offTurn ? spellsAt(level).map(spellTile) : [];
+  /* Unlike the sheet, which greys out what cannot be used now, the menu leaves it out. */
+  const sub =
+    level !== null && !offTurn
+      ? spellsAt(level)
+          .map(spellTile)
+          .filter((x) => !x.why)
+      : [];
   const reactions = [...known.filter((s) => s.castingTime === 'reaction').map(spellTile), ...autoReactions];
   const groups: Group[] = offTurn
     ? [{ name: 'Reactions', kind: 'reaction', tiles: reactions }]
@@ -290,8 +296,8 @@ export function StartMenu({
         { name: 'Features', kind: 'feature', tiles: features },
         { name: 'Reactions', kind: 'reaction', tiles: reactions },
       ];
-  const shownGroups = groups.filter((g) => g.tiles.length > 0);
-  const ready = shownGroups.some((g) => g.tiles.some((x) => !x.why));
+  const shownGroups = groups.map((g) => ({ ...g, tiles: g.tiles.filter((x) => !x.why) })).filter((g) => g.tiles.length > 0);
+  const ready = shownGroups.length > 0;
 
   /* A row: in the menu, a cascading one (a spell level) opens its submenu on hover or click; any other row hovered closes it. */
   const tip_ = (x: Tile, inSub: boolean, row: HTMLElement) => {

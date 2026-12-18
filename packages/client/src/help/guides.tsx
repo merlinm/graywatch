@@ -152,8 +152,8 @@ const PLAYER_GUIDE: HelpGuide = {
         <>
           <p>
             The square button at the map's foot, with your sheet folded away, opens everything your character can do: <b>Spells</b> by level (with the slots
-            left), <b>Action</b>, <b>Bonus action</b>, <b>Features</b> and <b>Reactions</b>. Point at a row for what it does; a greyed row says why it can't be
-            used now.
+            left), <b>Action</b>, <b>Bonus action</b>, <b>Features</b> and <b>Reactions</b>. Point at a row for what it does. It shows only what can be used now
+            (your sheet shows the rest, greyed, with why not).
           </p>
           <p>
             The rarer things your character can do sit in the row of what they cost, as on your sheet: standing up, a feature's own action, moving a spell left
