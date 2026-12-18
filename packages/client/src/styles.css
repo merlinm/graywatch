@@ -437,6 +437,15 @@ html.map-moving * {
   zoom: 1.5;
   top: 4px;
 }
+/* So too the casting bar at the map's foot and the map tool rail, grown from the edge they sit on. */
+.scene-body:not(.left-open):not(.right-open) .hintbar {
+  transform: translateX(-50%) scale(1.5);
+  transform-origin: 50% 100%;
+}
+.scene-body:not(.left-open):not(.right-open) .toolbar[aria-label='Map tools'] {
+  transform: translateY(-50%) scale(1.5);
+  transform-origin: 0 50%;
+}
 /* With one side panel open, the turn order still centres on the window: its box gives up the open panel's width on the other side. */
 .scene-body.left-open:not(.right-open) .initiative {
   right: 400px;
