@@ -524,6 +524,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           return;
         }
       }
+      /* Opened to a campaign or map that is gone, or not theirs (an old link): home, rather than a dead end. */
+      if (!viewRef.current && err instanceof ApiError && (err.status === 404 || err.code === 'forbidden')) {
+        location.replace('#/');
+        return;
+      }
       setError((err as Error).message);
     }
   }, [campaignId, sceneId, present]);

@@ -591,7 +591,9 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
     try {
       setView(await api<CampaignView>('GET', `/campaigns/${campaignId}`));
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 404 ? 'No such campaign, or you are not in it.' : (err as Error).message);
+      /* Gone, or not theirs (an old link): home, rather than a dead end. */
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) location.replace('#/');
+      else setError((err as Error).message);
     }
   }, [campaignId]);
   useEffect(() => {

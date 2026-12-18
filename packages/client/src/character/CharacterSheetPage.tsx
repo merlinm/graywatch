@@ -91,7 +91,9 @@ export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: n
     try {
       setView(await api<CharacterView>('GET', `/characters/${characterId}`));
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 404 ? 'No such character, or it is not yours.' : (err as Error).message);
+      /* Gone, or not theirs (an old link): home, rather than a dead end. */
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) location.replace('#/');
+      else setError((err as Error).message);
     }
   }, [characterId]);
   useEffect(() => {
