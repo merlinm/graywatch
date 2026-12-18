@@ -131,7 +131,13 @@ export interface BoardProps {
   highlightId?: string | null;
   /** Bring a token to the middle of the view: each new `n` moves it once; with `radiusFt`, zoomed to show that far round it. */
   /** inOnly: closes in to radiusFt if the map is further out, never draws back from a closer view. */
-  centerOn?: { id: string; n: number; radiusFt?: number; inOnly?: boolean } | null;
+  centerOn?: {
+    id: string;
+    n: number;
+    radiusFt?: number;
+    inOnly?: boolean;
+    /** A place (in feet) rather than a token. */ pos?: { x: number; y: number };
+  } | null;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -220,6 +226,8 @@ export interface BoardProps {
   follower?: string | null;
   /** Shapes drawn on the map (SceneState.shapes), oldest first. */
   shapes: MapShape[];
+  /** The GM's places of interest (the GM HUD): outlined on the ground with their names; `picked` stands out. */
+  highlights?: { id: string; name: string; x: number; y: number; w: number; h: number; picked?: boolean }[];
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
   shapeColor: string;
@@ -394,6 +402,22 @@ export function shapeAt(shapes: MapShape[], p: { x: number; y: number }): MapSha
 export const shapeSize = (s: { kind: 'rect' | 'circle'; w: number; h: number }) => (s.kind === 'circle' ? `${s.w / 2} ft radius` : `${s.w} × ${s.h} ft`);
 
 /** A shape on the map: a see-through fill and its outline; the picked one outlined again, dashed. `label`: its size beside it (while drawing). */
+/** A place of interest the GM marked (the GM HUD): a dashed gold frame with its name. */
+function HighlightMark({ h: a }: { h: NonNullable<BoardProps['highlights']>[number] }) {
+  const x = a.x * PX;
+  const y = a.y * PX;
+  const w = a.w * PX;
+  const h = a.h * PX;
+  return (
+    <g className={a.picked ? 'map-highlight picked' : 'map-highlight'} pointerEvents="none">
+      <rect x={x} y={y} width={w} height={h} rx={6} />
+      <text x={x + 6} y={y + 16}>
+        {a.name}
+      </text>
+    </g>
+  );
+}
+
 function ShapeMark({ shape: s, selected, label }: { shape: MapShape; selected: boolean; label?: boolean }) {
   const common = { fill: s.color, fillOpacity: 0.18, stroke: s.color, strokeWidth: 2.5, pointerEvents: 'none' as const };
   const pick = { fill: 'none', stroke: '#fff', strokeWidth: 2, strokeDasharray: '7 5', pointerEvents: 'none' as const };
@@ -2967,7 +2991,7 @@ export function Board(props: BoardProps) {
   const centerN = props.centerOn?.n;
   useEffect(() => {
     const v = viewport.current;
-    const cr = props.centerOn ? board.creatures[props.centerOn.id] : undefined;
+    const cr = props.centerOn?.pos ? { pos: props.centerOn.pos } : props.centerOn ? board.creatures[props.centerOn.id] : undefined;
     if (!v || !cr) return;
     const want = props.centerOn!.radiusFt;
     const close = want ? Math.min(4, Math.max(0.25, Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
@@ -4150,6 +4174,9 @@ export function Board(props: BoardProps) {
         />
       ))}
       {sketch && <ShapeMark shape={{ ...sketch, id: 'sketch', color: props.shapeColor, by: '' }} selected={false} label />}
+      {(props.highlights ?? []).map((a) => (
+        <HighlightMark key={`hl-${a.id}`} h={a} />
+      ))}
       {(props.board.zones ?? []).map((z) => {
         /* An aura goes with its caster, where the caster is drawn: a dropped token stands at once where it was dropped, and so does its aura. */
         const at = z.at ?? (landing?.id === z.casterId ? landing.to : props.board.creatures[z.casterId]?.pos);

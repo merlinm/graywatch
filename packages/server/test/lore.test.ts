@@ -167,6 +167,34 @@ describe('lore', () => {
     expect((await gm.call('POST', '/api/campaigns/1/packages/no-such')).status).toBe(404);
   });
 
+  it('keeps the GM’s guide, the GM’s alone, and adds a built-in campaign’s without losing the GM’s changes', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const { campaignId } = (await gm.call('POST', '/api/campaigns', { name: 'Guided' })).body;
+    expect((await gm.call('GET', `/api/campaigns/${campaignId}/guide`)).body.guide).toEqual({ areas: [], events: [], npcs: [], puzzles: [] });
+    const npc = { id: 'n1', name: 'Old Wen', scene: 'Village', role: 'the miller', info: 'Knows the ford.', dialog: 'Gruff.' };
+    const put = await gm.call('PUT', `/api/campaigns/${campaignId}/guide`, { guide: { npcs: [npc] } });
+    expect(put.status).toBe(200);
+    expect(put.body.guide.npcs).toEqual([npc]);
+    expect((await gm.call('PUT', `/api/campaigns/${campaignId}/guide`, { guide: { npcs: [{ id: 'x' }] } })).status).toBe(400);
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    expect((await alice.call('GET', `/api/campaigns/${campaignId}/guide`)).status).not.toBe(200);
+    const tithe = campaignPackages().find((p) => p.id === 'the-tithe-cart')!;
+    if (tithe.guide) {
+      await gm.call('POST', `/api/campaigns/${campaignId}/packages/the-tithe-cart`);
+      const g = (await gm.call('GET', `/api/campaigns/${campaignId}/guide`)).body.guide;
+      expect(g.npcs.length).toBeGreaterThan(1);
+      const first = g.npcs.find((n: any) => n.id !== 'n1');
+      first.info = 'The GM wrote this.';
+      await gm.call('PUT', `/api/campaigns/${campaignId}/guide`, { guide: g });
+      await gm.call('POST', `/api/campaigns/${campaignId}/packages/the-tithe-cart`);
+      const again = (await gm.call('GET', `/api/campaigns/${campaignId}/guide`)).body.guide;
+      expect(again.npcs.length).toBe(g.npcs.length);
+      expect(again.npcs.find((n: any) => n.id === first.id).info).toBe('The GM wrote this.');
+    }
+  });
+
   it('deletes a campaign whole, its lore and pictures with it', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

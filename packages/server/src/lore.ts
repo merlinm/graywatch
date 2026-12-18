@@ -202,6 +202,8 @@ export interface CampaignPackage {
   scenes: PackageScene[];
   /** The lore, in order: the players' first, then the GM's. */
   lore: { ref: string; title: string; gmOnly: boolean; file: string; kind: 'text' | 'image' }[];
+  /** Its GM's guide (engine CampaignGuide): places, events, people, puzzles. */
+  guide?: unknown;
 }
 
 /* The packages live in the repository's content/campaigns; one folder each, with a campaign.json. */
@@ -249,7 +251,7 @@ export function campaignPackages(root = CONTENT): CampaignPackage[] {
         else if (PICTURE.has(ext)) lore.push({ ref: `${id}/${sub}/${f}`, title: manifest.titles?.[f] ?? loreTitle(f), gmOnly, file, kind: 'image' });
       }
     }
-    found.push({ id, title: manifest.title, levels: manifest.levels, summary: manifest.summary, scenes: manifest.scenes ?? [], lore });
+    found.push({ id, title: manifest.title, levels: manifest.levels, summary: manifest.summary, scenes: manifest.scenes ?? [], lore, guide: manifest.guide });
   }
   if (root === CONTENT) packages = found;
   return found;

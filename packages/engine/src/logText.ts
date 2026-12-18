@@ -194,7 +194,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'reaction.answered':
       return p.answer.take ? null : `${name(p.creatureId)} lets it go`;
     case 'damage.dealt':
-      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP left` : ''}`;
+      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length && !p.parts.every((d: { dice: string }) => d.dice === 'gm') ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP left` : ''}`;
     case 'dice.rolled':
       return `${p.creatureId ? name(p.creatureId) : who(p.by)}${p.label ? `, ${p.label}` : ''}: ${rolled(p as never)}${p.entered ? ' (their own dice)' : ''}`;
     case 'roll.revealed':
@@ -305,6 +305,25 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return "GM: the campaign's roll settings changed";
     case 'scene.lit':
       return `GM: the light is now ${p.level === 'dark' ? 'darkness' : p.level}`;
+    case 'gm.massed': {
+      const n = (p.creatureIds as string[]).length;
+      const whom = p.label ?? `${n} creature${n === 1 ? '' : 's'}`;
+      return p.op === 'heal'
+        ? `GM: ${whom} heal ${p.amount} HP`
+        : p.op === 'damage'
+          ? `GM: ${whom} lose ${p.amount} HP`
+          : p.op === 'one'
+            ? `GM: ${whom} drop to 1 HP`
+            : `GM: ${whom} fall`;
+    }
+    case 'monster.scaled':
+      /* The GM's own business: those who see the monster's numbers (the GM) read it. */
+      if (!ctx.exactHp(p.targetId)) return null;
+      return `GM: ${name(p.targetId)} is ${p.steps === 0 ? 'back as it was made' : `${Math.abs(p.steps)} step${Math.abs(p.steps) === 1 ? '' : 's'} ${p.steps > 0 ? 'tougher' : 'weaker'}`}`;
+    case 'timer.set':
+      return p.timer.shown ? `GM: a timer, ${p.timer.name}, ${Math.round((p.timer.endsAt - p.timer.startedAt) / 1000)} s` : null;
+    case 'timer.cleared':
+      return null;
     default:
       return null;
   }

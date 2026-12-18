@@ -131,6 +131,8 @@ import {
   MAX_SHAPES,
   SHAPE_COLORS,
   type SpellZone,
+  type ScaleBase,
+  type Spellcasting,
 } from './types';
 import { newlyRevealed, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
@@ -2831,6 +2833,35 @@ const MONSTER_KEYS = ['name', 'ac', 'maxHp', 'speedFt', 'controller'] as const;
 const TURN_KEYS = ['movementUsedFt', 'actionUsed', 'bonusUsed', 'reactionUsed'] as const;
 const SETTABLE = new Set<string>([...VITAL_KEYS, ...TOKEN_KEYS, ...MONSTER_KEYS, ...TURN_KEYS, 'initiative']);
 
+/** The most steps a monster is scaled up or down (gm.scale). */
+const MAX_SCALE_STEPS = 4;
+
+/**
+ * A monster's numbers `steps` steps tougher (or weaker, below 0), each step
+ * about one of challenge rating, by Graywatch's own rule: AC, attack
+ * bonuses and save DCs ±1 a step, each attack's damage ±2 a step, and hit
+ * points ×1.25 a step (÷1.25 down).
+ */
+export function scaleMonster(base: ScaleBase, steps: number): { ac: number; maxHp: number; attacks: Attack[]; spellcasting: Spellcasting | null } {
+  const s = steps;
+  const dc = (n: number) => Math.max(1, n + s);
+  return {
+    ac: Math.max(1, base.ac + s),
+    maxHp: Math.max(1, Math.round(base.maxHp * 1.25 ** s)),
+    attacks: base.attacks.map((a) => ({
+      ...structuredClone(a),
+      toHit: a.toHit + s,
+      damage: a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + 2 * s } : { ...d })),
+      ...(a.onHit ? { onHit: { ...structuredClone(a.onHit), save: { ...a.onHit.save, dc: dc(a.onHit.save.dc) } } } : {}),
+    })),
+    spellcasting: base.spellcasting && {
+      ...structuredClone(base.spellcasting),
+      saveDc: dc(base.spellcasting.saveDc),
+      attackBonus: base.spellcasting.attackBonus + s,
+    },
+  };
+}
+
 function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
   const keys = Object.keys(set ?? {});
   if (!keys.length) fail('invalid', 'nothing to change');
@@ -4261,6 +4292,68 @@ const HANDLERS: Handlers = {
   'gm.set'(c, i) {
     gmOnly(c);
     gmSet(c, view(c, i.targetId), i.set, typeof i.reason === 'string' ? i.reason.slice(0, 500) : null);
+  },
+
+  'gm.mass'(c, i) {
+    gmOnly(c);
+    noPending(c);
+    if (!['heal', 'damage', 'one', 'down'].includes(i.op)) fail('invalid', 'op is heal, damage, one or down');
+    const ids = Array.isArray(i.creatureIds) ? [...new Set(i.creatureIds)] : [];
+    if (!ids.length || ids.length > 200) fail('invalid', 'name 1 to 200 creatures');
+    const amount = i.op === 'heal' || i.op === 'damage' ? i.amount : 0;
+    if ((i.op === 'heal' || i.op === 'damage') && (!Number.isInteger(amount) || amount! < 1 || amount! > 10000))
+      fail('invalid', 'amount must be a positive whole number');
+    const label = typeof i.label === 'string' ? i.label.trim().slice(0, 120) || null : null;
+    const who = ids.map((id) => view(c, id));
+    scene(c, { type: 'gm.massed', op: i.op, creatureIds: who.map((x) => x.id), amount: amount ?? 0, label });
+    const gmDamage = (n: number): DamageRecord[] => [{ type: 'force', dice: 'gm', rolls: [], bonus: n, raw: n, applied: n, modifier: 'none' }];
+    for (const w0 of who) {
+      const t = creatureOf(c.w, w0.id);
+      if (!t || t.death.dead || (t.kind === 'monster' && t.hp === 0)) continue;
+      if (i.op === 'heal') {
+        if (t.hp < t.maxHp) heal(c, t, Math.min(amount!, t.maxHp - t.hp));
+      } else if (i.op === 'damage') dealDamage(c, null, t.id, gmDamage(amount!), false);
+      else if (i.op === 'one') {
+        if (t.hp === 0) heal(c, t, 1);
+        else if (t.hp > 1 || t.tempHp > 0) gmSet(c, t, { hp: 1, tempHp: 0 }, label ?? 'set to 1 HP');
+      } else if (t.hp > 0) dealDamage(c, null, t.id, gmDamage(t.hp + t.tempHp), false);
+    }
+  },
+
+  'gm.scale'(c, i) {
+    gmOnly(c);
+    if (i.step !== 1 && i.step !== -1) fail('invalid', 'step is 1 or -1');
+    const ids = Array.isArray(i.creatureIds) ? [...new Set(i.creatureIds)] : [];
+    if (!ids.length || ids.length > 200) fail('invalid', 'name 1 to 200 monsters');
+    for (const id of ids) {
+      const who = view(c, id);
+      if (who.kind !== 'monster') fail('invalid', `${who.name} is a character: only monsters scale`);
+      const m = c.w.scene.monsters[id]!;
+      const steps = (m.scaled?.steps ?? 0) + i.step;
+      if (Math.abs(steps) > MAX_SCALE_STEPS) fail('invalid', `${who.name} is already ${MAX_SCALE_STEPS} steps ${steps > 0 ? 'up' : 'down'}`);
+      const base: ScaleBase = m.scaled
+        ? structuredClone(m.scaled.base)
+        : { ac: m.ac, maxHp: m.maxHp, attacks: structuredClone(m.attacks), spellcasting: structuredClone(m.spellcasting) };
+      const next = scaleMonster(base, steps);
+      /* Its wounds keep their share of its hit points; the living stay standing. */
+      const hp = m.hp === 0 ? 0 : Math.max(1, Math.min(next.maxHp, Math.round((m.hp * next.maxHp) / Math.max(1, m.maxHp))));
+      scene(c, { type: 'monster.scaled', targetId: id, steps, base, ...next, hp });
+    }
+  },
+
+  'timer.set'(c, i) {
+    gmOnly(c);
+    const name = typeof i.name === 'string' ? i.name.trim().slice(0, 80) : '';
+    if (!name) fail('invalid', 'a timer has a name');
+    if (!Number.isInteger(i.seconds) || i.seconds < 1 || i.seconds > 24 * 3600) fail('invalid', 'seconds is 1 to 86400');
+    if (typeof i.shown !== 'boolean') fail('invalid', 'shown is true or false');
+    scene(c, { type: 'timer.set', timer: { name, startedAt: c.now, endsAt: c.now + i.seconds * 1000, shown: i.shown } });
+  },
+
+  'timer.clear'(c) {
+    gmOnly(c);
+    if (!c.w.scene.timer) fail('invalid', 'there is no timer');
+    scene(c, { type: 'timer.cleared' });
   },
 
   'combat.reorder'(c, i) {

@@ -74,7 +74,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
 };
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
-import type { LogContext } from '@graywatch/engine';
+import type { CampaignGuide, LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
 import {
@@ -100,6 +100,7 @@ import { HEAD, HERO_MS, LINGER_MS, ROLL_MS, heroOf, placeThrows, seatAngles, sea
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
+import { GmHud, TimerBanner } from './GmHud';
 import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
 import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
@@ -239,6 +240,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [timeMenu, setTimeMenu] = useState(false);
   /* The GM's help over the map screen, open. */
   const [mapHelp, setMapHelp] = useState(false);
+  /* The GM HUD (C): open or not; the campaign's guide it reads; the places highlighted on the map, and the one picked. */
+  const [hud, setHud] = useState(false);
+  const [guide, setGuide] = useState<CampaignGuide | null>(null);
+  const [showAreas, setShowAreas] = useState(true);
+  const [pickedArea, setPickedArea] = useState<string | null>(null);
   const [lightMenu, setLightMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
   /* The GM's token placement: a library token being dragged in, whether drops are hidden, and the copied token. */
@@ -328,6 +334,19 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     helpPanels.current = null;
   };
+  /* The GM HUD folds the side panels away while it is open, for room on the map, and brings them back after. */
+  const hudPanels = useRef<{ left: boolean; right: boolean } | null>(null);
+  useEffect(() => {
+    if (hud) {
+      hudPanels.current = { left: leftOpen, right: rightOpen };
+      setLeftOpen(false);
+      setRightOpen(false);
+    } else if (hudPanels.current) {
+      setLeftOpen(hudPanels.current.left);
+      setRightOpen(hudPanels.current.right);
+      hudPanels.current = null;
+    }
+  }, [hud]); /* eslint-disable-line react-hooks/exhaustive-deps */
   const seen = useRef(new Set<number>());
   const feed = useRef<Feed | null>(null);
 
@@ -875,12 +894,41 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         keys.current.remove?.();
         return;
       }
+      /* C: the GM HUD. */
+      if (e.key.toLowerCase() === 'c' && gmRef.current && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        setHud((h) => !h);
+        return;
+      }
       const t = TOOLS.find((x) => x.key === e.key.toLowerCase() && (!x.gmOnly || gmRef.current));
       if (t && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(t.tool);
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
+
+  /* The campaign's guide, fetched as the GM HUD opens (the GM may have changed it on the campaign page meanwhile). */
+  useEffect(() => {
+    if (!hud || !gmRef.current) return;
+    let live = true;
+    void api<{ guide: CampaignGuide }>('GET', `/campaigns/${campaignId}/guide`).then(
+      (r) => live && setGuide(r.guide),
+      (err) => live && setError((err as Error).message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [hud, campaignId]);
+  const saveGuide = useCallback(
+    async (g: CampaignGuide): Promise<string | null> => {
+      try {
+        setGuide((await api<{ guide: CampaignGuide }>('PUT', `/campaigns/${campaignId}/guide`, { guide: g })).guide);
+        return null;
+      } catch (err) {
+        return (err as Error).message;
+      }
+    },
+    [campaignId],
+  );
 
   const submit = useCallback(
     /* quiet: a refusal is not shown (a timeout someone else already closed). */
@@ -1224,7 +1272,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     () => ({
       name: (id) => board?.creatures[id]?.name ?? (fullBoard?.creatures[id] ? 'something' : (view?.characters[id]?.sheet?.name ?? 'someone')),
       who: (userId) => view?.members.find((m) => String(m.accountId) === userId)?.displayName ?? 'someone',
-      exactHp: (id) => gm || board?.creatures[id]?.kind !== 'monster',
+      exactHp: (id) => gm || (!!board?.creatures[id] && board.creatures[id].kind !== 'monster'),
     }),
     [board, fullBoard, view, gm],
   );
@@ -1738,6 +1786,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
   const picked = gm && selected ? board?.creatures[selected] : undefined;
   const shapes = scene.shapes ?? [];
+  /* The guide's places on this map, outlined while the GM HUD is open: all of them, or just the one picked. */
+  const hudAreas =
+    gm && hud && guide
+      ? guide.areas
+          .filter((a) => (!a.scene.trim() || a.scene.trim().toLowerCase() === scene.name.trim().toLowerCase()) && (showAreas || a.id === pickedArea))
+          .map((a) => ({ id: a.id, name: a.name, x: a.x, y: a.y, w: a.w, h: a.h, picked: a.id === pickedArea }))
+      : undefined;
   /* Placed objects players can see: any where they have looked (all, with no fog). */
   const objects = (scene.objects ?? []).filter((o) => !fog || fog.tint || fog.cells[o.pos.y * board.map.width + o.pos.x] !== 0);
   const objectAt = (p: Cell) =>
@@ -2456,6 +2511,20 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </>
         )}
         <span className="spacer" />
+        {gm && (
+          <button
+            className={hud ? 'hud-toggle on' : 'hud-toggle'}
+            data-help="hud"
+            aria-pressed={hud}
+            title={hud ? 'Close the GM HUD (C)' : 'The GM HUD (C): god effects, info cards, a timer, and the campaign guide for this map'}
+            onClick={() => setHud(!hud)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7l4 3 5-6 5 6 4-3-2 11H5zM5 21h14" />
+            </svg>
+            HUD
+          </button>
+        )}
         <LibraryMenu me={me} newTab />
         <HelpMenu newTab />
         <a className="muted who" href="#/account" target="_blank" rel="noopener" title="Your account: the name other players see">
@@ -2565,6 +2634,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             inspectId={inspect}
             highlightId={initHover}
             centerOn={centerOn}
+            highlights={hudAreas}
             targets={action?.kind === 'cast' ? action.targets : []}
             candidates={candidates}
             path={preview.path}
@@ -2801,6 +2871,31 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 pick it, then drag it to move it.
               </span>
             </div>
+          )}
+
+          {/* The timer, for whoever may see it (the server keeps the GM's own from the players). */}
+          {scene.timer && <TimerBanner timer={scene.timer} onStop={gm ? () => void submit({ type: 'timer.clear' }) : undefined} />}
+
+          {gm && hud && (
+            <GmHud
+              creatures={Object.values(board.creatures)}
+              scene={scene}
+              sceneName={scene.name}
+              campaignId={campaignId}
+              guide={guide}
+              onGuide={saveGuide}
+              submit={submit}
+              onCenter={(id) => {
+                setSelected(id);
+                setCenterOn((o) => ({ id, n: (o?.n ?? 0) + 1 }));
+              }}
+              onCenterAt={(pos, radiusFt) => setCenterOn((o) => ({ id: '', n: (o?.n ?? 0) + 1, pos, radiusFt }))}
+              showAreas={showAreas}
+              setShowAreas={setShowAreas}
+              pickedArea={pickedArea}
+              setPickedArea={setPickedArea}
+              onClose={() => setHud(false)}
+            />
           )}
 
           {/* The selected character's spell held by concentration, to drop from the map: only that character's, so a player with several drops the right one. */}

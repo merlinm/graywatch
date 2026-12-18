@@ -16430,3 +16430,389 @@ button.link.danger {
 html.acting .who {
   color: #e8473a;
 }
+
+/* ---------- the GM HUD (C): god effects, game effects and the campaign guide on the left, info cards on the right ---------- */
+.topbar button.hud-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  padding: 3px 9px;
+  border: 1px solid rgba(232, 185, 35, 0.45);
+  border-radius: 6px;
+  background: none;
+  color: var(--on-leather);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+.topbar button.hud-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.topbar button.hud-toggle.on {
+  color: #1d1408;
+  background: var(--gilt-light);
+  border-color: var(--gilt-light);
+}
+.gm-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+}
+.hud-col {
+  position: absolute;
+  top: 62px;
+  bottom: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  pointer-events: none;
+}
+.hud-left {
+  left: 62px;
+  width: min(340px, 34%);
+}
+.hud-right {
+  right: 62px;
+  width: min(300px, 30%);
+}
+.hud-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(29, 20, 8, 0.86);
+  color: var(--gilt-light);
+  pointer-events: auto;
+  flex: none;
+}
+.hud-title .muted {
+  color: rgba(241, 211, 138, 0.7);
+}
+.hud-title button.link {
+  margin-left: auto;
+  color: var(--gilt-light);
+  font-size: 18px;
+  line-height: 1;
+}
+.hud-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid rgba(138, 106, 42, 0.7);
+  border-radius: 10px;
+  background: rgba(251, 244, 226, 0.95);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  flex: none;
+  font-size: 13px;
+}
+.hud-campaign:not(.folded),
+.hud-info:not(.folded) {
+  flex: 1 1 auto;
+}
+.hud-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(#3a2618, #24160d);
+  color: var(--gilt-light);
+  font: 700 12px var(--serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.hud-panel.folded .hud-panel-head {
+  border-radius: 10px;
+}
+.hud-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  min-height: 0;
+  overflow: auto;
+}
+.hud-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hud-label {
+  flex: 1 1 auto;
+  min-width: 80px;
+}
+.hud-row button,
+.hud-detail button:not(.link) {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.hud-row select,
+.hud-row input:not([type='checkbox']) {
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.hud-timer-form input:not([type='checkbox']) {
+  flex: 1 1 140px;
+}
+.hud-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.hud-tabs {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.hud-tabs button {
+  flex: 1;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.hud-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hud-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #d8c59a;
+  border-left: 4px solid #7fb3e0;
+  border-radius: 6px;
+  background: #fffdf8;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.hud-card.side-party {
+  border-left-color: #2f8a3a;
+}
+.hud-card.side-foe {
+  border-left-color: #c23b3b;
+}
+.hud-card.dead {
+  opacity: 0.55;
+}
+.hud-card-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.hud-card-head b {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-tag {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #ead9b0;
+  font-size: 10px;
+  font-style: normal;
+}
+.hud-hp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.hud-hp-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #0002;
+  overflow: hidden;
+}
+.hud-hp-bar i {
+  display: block;
+  height: 100%;
+}
+.hud-stats,
+.hud-status,
+.hud-slots {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.hud-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hud-slots .spent {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.hud-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hud-list.events {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.hud-list button {
+  padding: 2px 8px;
+  font-size: 12px;
+  text-align: left;
+}
+.hud-list button.on {
+  background: var(--gilt-light);
+  border-color: var(--gilt-dark);
+}
+.hud-list li.done button {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.hud-event-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.hud-event-row button {
+  flex: 1;
+}
+.hud-detail {
+  padding: 6px 8px;
+  border: 1px solid #e2d2a8;
+  border-radius: 6px;
+  background: #fffdf8;
+}
+.hud-detail h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.hud-detail h5 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 2px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.hud-detail textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: 13px var(--serif);
+}
+.hud-md p {
+  margin: 0 0 6px;
+}
+.hud-md ul,
+.hud-md ol {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+.countdown {
+  font:
+    700 13px ui-monospace,
+    Menlo,
+    monospace;
+}
+.countdown.soon {
+  color: #b5401f;
+}
+.countdown.up {
+  color: #c23b3b;
+  animation: timer-up 1s steps(2, start) infinite;
+}
+@keyframes timer-up {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .countdown.up {
+    animation: none;
+  }
+}
+/* The timer over the map, under the initiative strip. */
+.timer-banner {
+  position: absolute;
+  top: 98px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 18px;
+  background: rgba(29, 20, 8, 0.88);
+  color: var(--gilt-light);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.timer-banner svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.timer-banner .timer-name {
+  font-weight: 700;
+}
+.timer-banner .countdown {
+  font-size: 15px;
+}
+.timer-banner .countdown.soon,
+.timer-banner .countdown.up {
+  color: #ff8a6a;
+}
+.timer-banner button.link {
+  color: var(--gilt-light);
+  font-size: 17px;
+  line-height: 1;
+}
+/* The guide's places on the map (the GM HUD). */
+.map-highlight rect {
+  fill: rgba(241, 211, 138, 0.12);
+  stroke: #e0a820;
+  stroke-width: 2.5;
+  stroke-dasharray: 10 6;
+}
+.map-highlight.picked rect {
+  fill: rgba(241, 211, 138, 0.28);
+  stroke: #ffcf4a;
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+.map-highlight text {
+  font: 700 13px var(--serif);
+  fill: #fff6d8;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 3px;
+}

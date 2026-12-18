@@ -36,6 +36,7 @@ import {
   rollPrefsOf,
   campaignRollsOf,
   freeFeatLevels,
+  GuideError,
 } from '@graywatch/engine';
 import type pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -108,6 +109,7 @@ import { backupFileName, characterBackup } from './backup';
 import { stage, timing } from './timing';
 import { avatarSig, createDiscordRelay, WEBHOOK_URL, webhookId, type DiscordPost } from './discord';
 import { ClassLimitError, deleteClass, listClasses, readClass, uploadClass } from './classes';
+import { addGuide, putGuide, readGuide } from './guide';
 import { campaignPackages, deleteLore, hideLore, listLore, LoreError, lorePicture, putLore, readLore, revealLore } from './lore';
 import {
   campaignView,
@@ -1136,6 +1138,19 @@ export function createGateway(opts: GatewayOptions): Gateway {
        * Lore: every member lists what they may see (the GM all of it, a player what was shown to them) and reads it;
        * the GM adds, changes, deletes, reveals and hides it.
        */
+      /* The GM's guide to the campaign (places, events, people, puzzles): the GM's alone, read and kept whole. */
+      if (path[2] === 'guide' && path.length === 3) {
+        if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', "only the GM reads the campaign's guide");
+        if (method === 'GET') return send(res, 200, { guide: await readGuide(pool, campaignId) });
+        if (method === 'PUT') {
+          try {
+            return send(res, 200, { guide: await putGuide(pool, campaignId, (await readJson(req)).guide) });
+          } catch (err) {
+            if (err instanceof GuideError) throw new HttpError(400, 'invalid', err.message);
+            throw err;
+          }
+        }
+      }
       if (path[2] === 'lore') {
         const role = await requireMember(accountId, campaignId);
         const gmOnly = () => {
@@ -1217,6 +1232,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
             await putLore(pool, campaignId, { title: l.title, assetId, gmOnly: l.gmOnly, packageRef: l.ref });
           }
         }
+        await addGuide(pool, campaignId, pkg.guide);
         return send(res, 200, { lore: pkg.lore.length, scenes: pkg.scenes });
       }
       /* The picture of a library map a scene here is on (scene art m<account>.<map>): any member sees it. */

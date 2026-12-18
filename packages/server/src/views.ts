@@ -326,7 +326,9 @@ const omit = <T>(rec: Record<string, T>, hidden: Set<string>) => Object.fromEntr
 export function redactScene(scene: SceneState): SceneState {
   const hidden = hiddenIds(scene);
   /* Encounters are the GM's preparation: players see a fight once it starts. */
-  if (!hidden.size) return { ...scene, encounters: [], undo: [], secretRolls: [] };
+  /* The GM's own timer stays the GM's. */
+  const timer = scene.timer?.shown ? scene.timer : null;
+  if (!hidden.size) return { ...scene, timer, encounters: [], undo: [], secretRolls: [] };
   const combat = scene.combat && {
     ...scene.combat,
     order: scene.combat.order.filter((id) => !hidden.has(id)),
@@ -346,6 +348,7 @@ export function redactScene(scene: SceneState): SceneState {
     combat,
     pending,
     prompts: scene.prompts.filter((p) => !hidden.has(p.creatureId)),
+    timer,
     encounters: [],
     undo: [],
     secretRolls: [],
@@ -371,8 +374,13 @@ export function visibleEvents<E extends { type: string; payload: unknown }>(even
   for (const e of events) {
     /* The GM's secret rolls: players see them only once revealed (roll.revealed). */
     if (e.type === 'dice.rolled' && (e.payload as { secret?: boolean }).secret) continue;
-    /* The GM's encounter rosters. */
-    if (e.type.startsWith('encounter.')) continue;
+    /* The GM's encounter rosters, and the GM's quiet scaling of a monster (its numbers; its HP stays in proportion). */
+    if (e.type.startsWith('encounter.') || e.type === 'monster.scaled') continue;
+    /* A timer the GM keeps to themselves: for the players, no timer. */
+    if (e.type === 'timer.set' && !(e.payload as { timer?: { shown?: boolean } }).timer?.shown) {
+      out.push({ ...e, type: 'timer.cleared', payload: {} } as E);
+      continue;
+    }
     const p = scrub(e.type, e.payload as Record<string, unknown>, hidden);
     if (p && !mentions(p, hidden)) out.push(p === e.payload ? e : { ...e, payload: p });
   }

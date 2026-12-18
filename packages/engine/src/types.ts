@@ -516,6 +516,8 @@ export interface Monster extends CreatureStats, Vitals {
   controller: string | null;
   /** Called up by a spell (Spiritual Weapon): it acts on its caster's turn and goes when the spell ends. */
   summon?: SummonLink;
+  /** Made tougher or weaker by the GM (gm.scale): steps from how it was made, and its numbers then. */
+  scaled?: { steps: number; base: ScaleBase };
   /** Called up by a feature (Song of the Dryad): it has its own turn, and goes when its caster's effect `effectId` ends. */
   bond?: { casterId: string; effectId: string };
 }
@@ -1002,6 +1004,27 @@ export interface Help {
   targetId: string;
 }
 
+/** What the GM's mass change does (gm.mass). */
+export type MassOp = 'heal' | 'damage' | 'one' | 'down';
+
+/** A monster's numbers as it was made, before the GM scaled it (gm.scale). */
+export interface ScaleBase {
+  ac: number;
+  maxHp: number;
+  attacks: Attack[];
+  spellcasting: Spellcasting | null;
+}
+
+/** A named countdown on the map. */
+export interface SceneTimer {
+  name: string;
+  /** When it was set and when it runs out, in epoch ms. */
+  startedAt: number;
+  endsAt: number;
+  /** The players see it too; otherwise the GM alone. */
+  shown: boolean;
+}
+
 export interface SceneState {
   id: string;
   campaignId: string | null;
@@ -1063,6 +1086,8 @@ export interface SceneState {
   objects?: MapObject[];
   /** The last object number handed out (ids are ob1, ob2, …). */
   objectSeq?: number;
+  /** The GM's countdown on the map. Missing or null: none. */
+  timer?: SceneTimer | null;
   /** Lingering spell areas held by concentration (Moonbeam, Spirit Guardians, Call Lightning). Missing: none. */
   zones?: SpellZone[];
   mode: 'free' | 'combat';
@@ -1427,6 +1452,17 @@ export type SceneIntent =
   | { type: 'time.advance'; seconds: number }
   | { type: 'gm.set'; targetId: string; set: GmSetFields; reason?: string }
   | { type: 'gm.turn'; creatureId: string }
+  /**
+   * The GM's sweeping hand over several creatures at once (the GM HUD):
+   * heal `amount`, deal `amount` damage (it can drop them), set to 1 hit
+   * point, or drop to 0 (dying).
+   */
+  | { type: 'gm.mass'; op: MassOp; creatureIds: string[]; amount?: number; label?: string }
+  /** Monsters made one step tougher (+1) or weaker (-1), as by a step of challenge rating (MONSTER_SCALE). */
+  | { type: 'gm.scale'; creatureIds: string[]; step: 1 | -1 }
+  /** A named countdown on the map (the GM's); `shown`: the players see it too. seconds 0 or less: no timer. */
+  | { type: 'timer.set'; name: string; seconds: number; shown: boolean }
+  | { type: 'timer.clear' }
   | { type: 'action.undo' }
   | {
       type: 'roll';
@@ -1600,6 +1636,22 @@ export type SceneEvent =
   /** Cells the party has now seen: runs of (first cell, count), row-major. */
   | { type: 'fog.revealed'; runs: number[] }
   | { type: 'scene.lit'; level: LightLevel }
+  /** The GM's sweeping change over several creatures: said once in the log; each creature's own events follow. */
+  | { type: 'gm.massed'; op: MassOp; creatureIds: string[]; amount: number; label: string | null }
+  /** A monster made tougher or weaker by `steps` from how it was made (`base`): its numbers as they now are. */
+  | {
+      type: 'monster.scaled';
+      targetId: string;
+      steps: number;
+      base: ScaleBase;
+      ac: number;
+      maxHp: number;
+      hp: number;
+      attacks: Attack[];
+      spellcasting: Spellcasting | null;
+    }
+  | { type: 'timer.set'; timer: SceneTimer }
+  | { type: 'timer.cleared' }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

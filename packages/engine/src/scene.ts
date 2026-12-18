@@ -199,6 +199,21 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'scene.lit':
       s.light = e.level;
       break;
+    case 'timer.set':
+      s.timer = structuredClone(e.timer);
+      break;
+    case 'timer.cleared':
+      s.timer = null;
+      break;
+    case 'gm.massed':
+      break;
+    case 'monster.scaled': {
+      const m = s.monsters[e.targetId]!;
+      Object.assign(m, structuredClone({ ac: e.ac, maxHp: e.maxHp, hp: e.hp, attacks: e.attacks, spellcasting: e.spellcasting }));
+      if (e.steps) m.scaled = { steps: e.steps, base: structuredClone(e.base) };
+      else delete m.scaled;
+      break;
+    }
     case 'shape.added':
       s.shapes = [...(s.shapes ?? []), structuredClone(e.shape)];
       s.shapeSeq = Math.max(s.shapeSeq ?? 0, Number(e.shape.id.slice(2)) || 0);
