@@ -18,10 +18,11 @@ import {
   type Attack,
   type CharacterState,
   type Creature,
+  type RollMode,
   type SpellEntry,
 } from '@graywatch/engine';
 import type { Action } from './actions';
-import { ATK_ICONS, AtkIcon, damage, fmt } from './Sheet';
+import { ATK_ICONS, AtkIcon, damage, fmt, RollBar } from './Sheet';
 
 /** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
 type Roll = { label: string; icon: string; crit?: true; go: () => void };
@@ -74,6 +75,8 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
     if (!open) setLevel(null);
   }, [open]);
   const box = useRef<HTMLDivElement>(null);
+  /* The engine off: the next roll to hit's edge, as on the sheet; back to normal once rolled. */
+  const [hitMode, setHitMode] = useState<RollMode>('normal');
 
   const t = c.turn;
   const offTurn = inCombat && !isTurn;
@@ -125,7 +128,14 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
           go: () => {},
           title: `${fmt(a.toHit)} to hit · ${damage(a)}`,
           rolls: [
-            { label: 'Roll to hit', icon: ATK_ICONS.hit, go: () => void submit({ type: 'attack.roll', creatureId: c.id, attackId: a.id, mode: 'normal' }) },
+            {
+              label: hitMode === 'normal' ? 'Roll to hit' : `Roll to hit with ${hitMode}`,
+              icon: ATK_ICONS.hit,
+              go: () => {
+                void submit({ type: 'attack.roll', creatureId: c.id, attackId: a.id, mode: hitMode });
+                setHitMode('normal');
+              },
+            },
             ...(a.damage.length
               ? [
                   { label: 'Roll damage', icon: ATK_ICONS.damage, go: () => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id }) },
@@ -262,8 +272,8 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
       }}
     >
       <span className="start-rolls">
-        {x.rolls!.map((r) => (
-          <button key={r.label} role="menuitem" className={r.crit ? 'crit' : ''} aria-label={r.label} title={r.label} onClick={r.go}>
+        {x.rolls!.map((r, i) => (
+          <button key={i} role="menuitem" className={r.crit ? 'crit' : ''} aria-label={r.label} title={r.label} onClick={r.go}>
             <AtkIcon d={r.icon} />
           </button>
         ))}
@@ -317,6 +327,12 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
             <section key={g.name} className={`start-group ${g.kind}`}>
               <h4>{g.name}</h4>
               <div className="start-tiles">{g.tiles.map((x) => tile(x))}</div>
+              {/* The engine off: under the attacks, the next roll to hit's edge. */}
+              {engineOff && g.kind === 'action' && g.tiles.some((x) => x.rolls) && (
+                <div className="start-edge">
+                  <RollBar label="Roll to hit with" title="The next roll to hit: with advantage or disadvantage" value={hitMode} onPick={setHitMode} />
+                </div>
+              )}
             </section>
           ))}
         </div>

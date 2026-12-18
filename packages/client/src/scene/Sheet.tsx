@@ -62,7 +62,7 @@ const ROLL_SIGNS: Record<RollMode, { w: number; d: string; tone: string; title: 
   advantage: { w: 16, d: PLUS(8), tone: 'adv', title: 'Advantage: two d20s, the higher' },
   'double-advantage': { w: 16, d: PLUS(4.5, 7.5, 3.5) + PLUS(11.5, 16.5, 3.5), tone: 'adv', title: 'Double advantage: three d20s, the highest' },
 };
-function RollBar({
+export function RollBar({
   label,
   title,
   value,

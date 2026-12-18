@@ -15757,6 +15757,10 @@ a.hm-name:hover {
   background: transparent;
   color: #f3ead6;
 }
+/* Under the attacks, the engine off: the next roll to hit's edge, lined up with the rows. */
+.start-edge {
+  padding: 4px 0 2px 11px;
+}
 /* An attack's row with the rules engine off: its roll buttons (to hit, damage, a critical), then its name. */
 .start-tile.rolls {
   grid-template-columns: auto 1fr;
