@@ -2174,6 +2174,10 @@ const SHORT_BADGE =
 /* A dark disc at the top right, crossed out: no way through. */
 const CROSS_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.5 5l6 6M54.5 5l-6 6' stroke='#ffc61a' stroke-width='2.2' stroke-linecap='round'/>";
+/* A Shift peek's end, badged as its cursor is. */
+const PEEK_BADGES = { unclear: ASK_BADGE, short: SHORT_BADGE, obstructed: CROSS_BADGE } as const;
+/* What a Shift peek shows: a walk (aim: how it falls short), or a cross where a right click would not move. */
+type Peek = { path: Cell[]; aim: keyof typeof PEEK_BADGES | null; warn: Cell | null } | { no: Cell };
 const RIGHT_CURSORS = {
   move: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>`, [2, 2], 'pointer'),
   strike: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG, [2, 2], 'pointer'),
@@ -3248,11 +3252,24 @@ export function Board(props: BoardProps) {
    */
   const lastPtr = useRef<{ clientX: number; clientY: number; target: EventTarget | null } | null>(null);
   const shiftHeld = useRef(false);
-  const [peek, setPeek] = useState<Cell[] | null>(null);
+  const [peek, setPeek] = useState<Peek | null>(null);
   const peekAt = (e: { clientX: number; clientY: number; target: EventTarget | null } | null) => {
     const t = e && shiftHeld.current ? rightTarget(e) : null;
-    const path = t?.kind === 'move' && t.aim !== 'unclear' ? t.path : t?.kind === 'strike' && t.plan.path.length ? t.plan.path : null;
-    setPeek((was) => (was === path ? was : path));
+    /*
+     * What a right click would do, drawn as its cursor has it: the walk (yellow, with the cursor's badge at its end, where it only
+     * goes as near as it can), a strike's step up, or a red cross where it would not move at all. Into the fog the way is not drawn
+     * (it would show what the fog hides): a straight line to the point, with a question.
+     */
+    let next: Peek | null = null;
+    if (t?.kind === 'move')
+      next =
+        t.aim === 'unclear'
+          ? { path: [feet(e!)], aim: 'unclear', warn: null }
+          : { path: t.path, aim: t.aim ?? null, warn: rightPlans.current?.move?.warn ?? null };
+    else if (t?.kind === 'strike' && t.plan.path.length) next = { path: t.plan.path, aim: null, warn: null };
+    else if (t?.kind === 'blocked') next = { no: feet(e!) };
+    const key = (k: Peek | null) => (!k ? '' : 'no' in k ? `no:${k.no.x},${k.no.y}` : `${k.aim}:${k.path.map((q) => `${q.x},${q.y}`).join(';')}`);
+    setPeek((was) => (key(was) === key(next) ? was : next));
   };
   const peekRef = useRef(peekAt);
   peekRef.current = peekAt;
@@ -3592,8 +3609,11 @@ export function Board(props: BoardProps) {
   const w = map.width * PX;
   const h = map.height * PX;
   /* Into the fog: no line, nor where it stops (that would show what the fog hides). */
-  const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : (peek ?? props.path);
-  const warn = drag ? (drag.plan?.warn ?? null) : peek ? null : props.warn;
+  const peekWalk = peek && 'path' in peek ? peek : null;
+  const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : peek ? peekWalk?.path : props.path;
+  const warn = drag ? (drag.plan?.warn ?? null) : peek ? (peekWalk?.warn ?? null) : props.warn;
+  /* A peek that goes only as near as it can: drawn in the warning yellow of its cursor. */
+  const peekAim = !drag && peekWalk?.aim ? peekWalk.aim : null;
   const pathFrom = drag ? board.creatures[drag.id]?.pos : props.selectedId ? board.creatures[props.selectedId]?.pos : null;
   const c = (v: number) => (v + 0.5) * PX;
   /*
@@ -4104,15 +4124,7 @@ export function Board(props: BoardProps) {
       {areaRects.map((r) => (
         <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
       ))}
-      {showPath && pathFrom && (
-        <polyline
-          points={[pathFrom, ...showPath].map((p) => `${c(p.x)},${c(p.y)}`).join(' ')}
-          fill="none"
-          stroke="#1b4fa8"
-          strokeWidth={3}
-          strokeDasharray="6 4"
-        />
-      )}
+      {pathMarks()}
       {doorMarks()}
       {swords && <Swords x={swords.x} y={swords.y} />}
       {ruler && <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />}
@@ -4164,6 +4176,33 @@ export function Board(props: BoardProps) {
       <g key={`hp-${cr.id}`} opacity={cr.hidden ? 0.45 : 1} pointerEvents="none" transform={flatUp(c(cr.pos.x), c(cr.pos.y))}>
         <rect x={x} y={y} width={1.5 * r} height={5} rx={1.5} fill="#0008" />
         <rect x={x} y={y} width={1.5 * r * frac} height={5} rx={1.5} fill={frac > 0.5 ? '#228b22' : '#e8a923'} />
+      </g>
+    );
+  };
+  /* The path a move takes (blue), or, peeked at, as near as it gets (yellow, its cursor's badge at the end), or a red cross: no move. */
+  const pathMarks = () => {
+    if (peek && 'no' in peek)
+      return (
+        <g transform={upright(c(peek.no.x), c(peek.no.y))} pointerEvents="none" data-testid="peek-no">
+          <circle cx={c(peek.no.x)} cy={c(peek.no.y)} r={10} fill="#fffdf8" stroke="#e03131" strokeWidth={2} />
+          <path d={`M${c(peek.no.x) - 4.5} ${c(peek.no.y) - 4.5}l9 9m0 -9l-9 9`} stroke="#e03131" strokeWidth={2.6} strokeLinecap="round" />
+        </g>
+      );
+    if (!showPath || !pathFrom) return null;
+    const points = [pathFrom, ...showPath].map((p) => `${c(p.x)},${c(p.y)}`).join(' ');
+    const end = showPath[showPath.length - 1];
+    return (
+      <g pointerEvents="none">
+        {peekAim && <polyline points={points} fill="none" stroke="#111" strokeWidth={5} strokeLinecap="round" opacity={0.55} />}
+        <polyline points={points} fill="none" stroke={peekAim ? '#ffc61a' : '#1b4fa8'} strokeWidth={3} strokeDasharray="6 4" />
+        {peekAim && end && (
+          <g transform={upright(c(end.x), c(end.y))} data-testid={`peek-${peekAim}`}>
+            <g
+              transform={`translate(${c(end.x) - 51.5} ${c(end.y) - 8 - 16}) translate(51.5 8) scale(1.3) translate(-51.5 -8)`}
+              dangerouslySetInnerHTML={{ __html: PEEK_BADGES[peekAim] }}
+            />
+          </g>
+        )}
       </g>
     );
   };
@@ -4372,15 +4411,7 @@ export function Board(props: BoardProps) {
             {areaRects.map((r) => (
               <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
             ))}
-            {showPath && pathFrom && (
-              <polyline
-                points={[pathFrom, ...showPath].map((p) => `${c(p.x)},${c(p.y)}`).join(' ')}
-                fill="none"
-                stroke="#1b4fa8"
-                strokeWidth={3}
-                strokeDasharray="6 4"
-              />
-            )}
+            {pathMarks()}
             {drag &&
               board.creatures[drag.id] &&
               (reachShade ? (
