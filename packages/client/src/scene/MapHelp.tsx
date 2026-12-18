@@ -81,20 +81,15 @@ interface Part extends Card {
   sel?: string;
 }
 
-const ENCOUNTERS: Part = {
-  key: 'encounters',
-  title: 'Encounters and creatures',
-  what: 'your prepared fights and every creature on the map.',
-  why: "starting a fight is a click, and any creature's numbers change mid-fight without hunting for its token.",
-};
-
 type AreaKey = 'top' | 'left' | 'right' | 'bottom';
 interface Area {
   key: AreaKey;
   title: string;
   what: string;
-  /** What outlines it: each that is on screen. */
+  /** What outlines it, picking: each that is on screen (a side panel, folded away: its button in the top bar). */
   sels: string[];
+  /** The side panel it opens, picked. */
+  panel?: 'left' | 'right';
   /** The top bar's controls, badged (the top only). */
   controls?: Card[];
   parts: Part[];
@@ -119,11 +114,46 @@ const AREAS: Area[] = [
   },
   {
     key: 'left',
-    title: 'The left side',
-    what: 'encounters and creatures, and the map tools.',
-    sels: ['.panel.left', '.toolbar[aria-label="Map tools"]'],
+    title: 'The left panel',
+    what: 'encounters, tokens and sheets, folded away behind this button; and the map tools.',
+    sels: ['[aria-label="Show the sheet panel"]', '.toolbar[aria-label="Map tools"]'],
+    panel: 'left',
     parts: [
-      ENCOUNTERS,
+      {
+        key: 'left-tabs',
+        sel: '.panel.left .tabs',
+        title: 'Encounter, Tokens, a sheet',
+        what: "the fight in hand; every token to put on the map; and the picked creature's sheet.",
+        why: 'what you need mid-scene is one click away, never a page away.',
+      },
+      {
+        key: 'enc-pick',
+        sel: '.panel.left .enc-pick',
+        title: 'Encounters',
+        what: 'your prepared fights for this map: pick one, or make a new one.',
+        why: 'set up the ambush before the session, and spring it with a click.',
+      },
+      {
+        key: 'enc-card',
+        sel: '.panel.left .enc-card',
+        title: 'The fight',
+        what: 'start or end it, the round, and who is in it.',
+        why: 'initiative rolled and the order set without a word.',
+      },
+      {
+        key: 'enc-row',
+        sel: '.panel.left .enc-row',
+        title: 'A creature',
+        what: 'its hit points and AC (click to change), its side, hide or reveal it, give it the turn, take it out of the fight; its name opens its sheet.',
+        why: "any creature's numbers change mid-fight without hunting for its token.",
+      },
+      {
+        key: 'sheet',
+        sel: '.panel.left .sheet',
+        title: 'The sheet',
+        what: 'the creature in full: abilities, attacks, spells, features and gear.',
+        why: 'everything it can do, with its dice.',
+      },
       {
         key: 'tools',
         sel: '.toolbar[aria-label="Map tools"]',
@@ -135,16 +165,38 @@ const AREAS: Area[] = [
   },
   {
     key: 'right',
-    title: 'The right side',
-    what: 'the log and chat, dice and lore; and the view rail.',
-    sels: ['.panel.right', '[data-help="view"]'],
+    title: 'The right panel',
+    what: 'the log and chat, dice and lore, folded away behind this button; and the view rail.',
+    sels: ['[aria-label="Show the log panel"]', '[data-help="view"]'],
+    panel: 'right',
     parts: [
       {
+        key: 'right-tabs',
+        sel: '.panel.right .tabs',
+        title: 'Log, Dice, Lore',
+        what: 'what has happened; dice to roll by hand; the handouts you have shared.',
+        why: "the table's memory, and its dice, beside the map.",
+      },
+      {
+        key: 'chat-toggle',
+        sel: '.panel.right .log-chat-toggle',
+        title: 'Show chat',
+        what: "chat goes to the campaign's Discord channel; tick to see it in the log too.",
+        why: 'one place to read everything, or a quiet log of the game alone.',
+      },
+      {
         key: 'log',
-        sel: '.panel.right',
-        title: 'Log, dice and lore',
-        what: 'every roll and what came of it, the chat, dice to roll by hand, and the lore you hand out.',
-        why: 'settle "what did I roll?" in a glance, and give the players a letter or a map when they find it.',
+        sel: '.panel.right .log',
+        title: 'The log',
+        what: 'every roll, hit and spell, and what came of it, newest at the foot.',
+        why: 'settle "what did I roll?" in a glance.',
+      },
+      {
+        key: 'chatbox',
+        sel: '.panel.right .chatbox',
+        title: 'Say something',
+        what: 'chat to the table, or roll with /r (/r 1d20+3).',
+        why: 'a quick roll nobody asked for, or a word to everyone.',
       },
       { key: 'view', title: 'Your view', what: 'zoom, fit and turn the map.', why: 'match the map to how the table pictures it.' },
     ],
@@ -158,7 +210,7 @@ const AREAS: Area[] = [
       {
         key: 'turn',
         title: 'The turn in hand',
-        what: 'what the creature still has, and the button to end its turn.',
+        what: 'what the creature still has, and the button to end its turn (in a fight).',
         why: "on a monster's turn it is yours to play, so the fight never stalls.",
       },
       {
@@ -236,11 +288,18 @@ function measure(): Measured {
   return { size: { w: innerWidth, h: innerHeight }, boxes, rings };
 }
 
-export function MapHelp({ onClose }: { onClose(): void }) {
+export function MapHelp({
+  onClose,
+  onPanel,
+}: {
+  onClose(): void;
+  /** Opens one side panel (folding the other), or folds both. */ onPanel(side: 'left' | 'right' | null): void;
+}) {
   const [m, setM] = useState<Measured>(() => ({ size: { w: innerWidth, h: innerHeight }, boxes: {}, rings: { top: [], left: [], right: [], bottom: [] } }));
   const [area, setArea] = useState<AreaKey | null>(null);
   const [lines, setLines] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } }[]>([]);
   const partRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const pickRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const gridRef = useRef<HTMLDivElement | null>(null);
   /* When the top bar's cards would not all fit: 1 smaller cards, 2 also over the left panel, 3 also more columns. */
   const [squeeze, setSqueeze] = useState(0);
@@ -257,7 +316,16 @@ export function MapHelp({ onClose }: { onClose(): void }) {
     return () => removeEventListener('resize', again);
   }, []);
 
-  const back = () => (area ? setArea(null) : onClose());
+  const pick = (k: AreaKey | null) => {
+    onPanel(AREAS.find((a) => a.key === k)?.panel ?? null);
+    setSqueeze(0);
+    setArea(k);
+  };
+  const back = () => (area ? pick(null) : onClose());
+  /* Measured again once a pick has opened or folded a panel. */
+  useLayoutEffect(() => {
+    setM(measure());
+  }, [area]);
   useEffect(() => {
     /* Before the map screen's own keys (its Escape cancels what is being aimed). */
     const key = (e: KeyboardEvent) => {
@@ -279,8 +347,8 @@ export function MapHelp({ onClose }: { onClose(): void }) {
   const areaBox = open ? union(rings[open.key]) : null;
   const cardsAt = ((): { left: number; top: number; width: number; height: number; kind: 'grid' | 'column' | 'row' } | null => {
     if (!open || !areaBox) return null;
-    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: Math.max(90, areaBox.y + 60), width: 300, height: size.h - 160, kind: 'column' };
-    if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: Math.max(90, areaBox.y + 60), width: 300, height: size.h - 160, kind: 'column' };
+    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 128, kind: 'column' };
+    if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: 64, width: 300, height: size.h - 128, kind: 'column' };
     if (open.key === 'bottom') {
       const width = Math.min(size.w - 40, 960);
       return { left: (size.w - width) / 2, top: 128, width, height: areaBox.y - 40 - 128, kind: 'row' };
@@ -309,6 +377,16 @@ export function MapHelp({ onClose }: { onClose(): void }) {
       const b = nearest(target, a.x, a.y);
       if (Math.hypot(a.x - b.x, a.y - b.y) > 3) out.push({ a, b });
     }
+    /* Picking: a line from a side's card to the button its panel folded away behind. */
+    if (!open)
+      for (const ar of AREAS) {
+        const el = pickRefs.current[ar.key];
+        const target = ar.panel ? rings[ar.key][0] : null;
+        if (!el || !target) continue;
+        const r = el.getBoundingClientRect();
+        const a = nearest({ x: r.left, y: r.top, w: r.width, h: r.height }, target.x + target.w / 2, target.y + target.h / 2);
+        out.push({ a, b: nearest(target, a.x, a.y) });
+      }
     setLines(out);
     const g = gridRef.current;
     if (g && open?.key === 'top' && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
@@ -375,29 +453,34 @@ export function MapHelp({ onClose }: { onClose(): void }) {
                 aria-label={a.title}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setArea(a.key);
+                  pick(a.key);
                 }}
               />
             ))}
             <button
+              ref={(el) => {
+                pickRefs.current[a.key] = el;
+              }}
               className="map-help-card map-help-pick"
               style={pickAt(a)}
               onClick={(e) => {
                 e.stopPropagation();
-                setArea(a.key);
+                pick(a.key);
               }}
             >
               <b className="map-help-title">{a.title}</b>
               <span className="map-help-text">{a.what}</span>
               <span className="map-help-more">
-                {(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => boxes[c.key]).length} to see ▸
+                {a.panel
+                  ? 'Open the panel ▸'
+                  : `${(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => boxes[c.key]).length} to see ▸`}
               </span>
             </button>
           </div>
         ))}
       <div className="map-help-head" onClick={(e) => e.stopPropagation()}>
         {open && (
-          <button className="map-help-back" onClick={() => setArea(null)}>
+          <button className="map-help-back" onClick={() => pick(null)}>
             ◂ Back
           </button>
         )}

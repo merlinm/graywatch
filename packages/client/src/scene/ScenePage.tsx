@@ -312,6 +312,22 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (leftOpen) localStorage.setItem(START_OPEN, '0');
   }, [leftOpen]);
   const [rightOpen, setRightOpen] = usePanel('graywatch.right');
+  /* Help over the map folds both side panels away (it opens one to tell of it); closing it puts them back as they were. */
+  const helpPanels = useRef<{ left: boolean; right: boolean } | null>(null);
+  const openHelp = () => {
+    helpPanels.current = { left: leftOpen, right: rightOpen };
+    setLeftOpen(false);
+    setRightOpen(false);
+    setMapHelp(true);
+  };
+  const closeHelp = () => {
+    setMapHelp(false);
+    if (helpPanels.current) {
+      setLeftOpen(helpPanels.current.left);
+      setRightOpen(helpPanels.current.right);
+    }
+    helpPanels.current = null;
+  };
   const seen = useRef(new Set<number>());
   const feed = useRef<Feed | null>(null);
 
@@ -2120,9 +2136,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   return (
     <div className="scene-layout">
-      {mapHelp && <MapHelp onClose={() => setMapHelp(false)} />}
+      {mapHelp && (
+        <MapHelp
+          onClose={closeHelp}
+          onPanel={(side) => {
+            setLeftOpen(side === 'left');
+            setRightOpen(side === 'right');
+          }}
+        />
+      )}
       {demo?.demo && demoMyMove && !demoOver && !mapHelp && (
-        <DemoHint demo={demo.demo} name={demoActive!.kind === 'character' ? demoActive!.name : null} onHelp={() => setMapHelp(true)} />
+        <DemoHint demo={demo.demo} name={demoActive!.kind === 'character' ? demoActive!.name : null} onHelp={openHelp} />
       )}
       {demo && demoOver && !demoEndShut && <DemoEnd info={demo} outcome={demoOver} onClose={() => setDemoEndShut(true)} />}
       {demo && demoOver && demoEndShut && (
@@ -2349,7 +2373,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </>
               )}
             </span>
-            {!engineOff && <GmRollSwitches settings={scene.settings} submit={submit} />}
+            {/* Engine off, no dice to switch: shown while help is open all the same, so that it can be told of. */}
+            {(!engineOff || mapHelp) && <GmRollSwitches settings={scene.settings} submit={submit} />}
             <span className="time-menu">
               <button
                 className="clock"
@@ -2393,7 +2418,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </>
               )}
             </span>
-            <button className="help-link" title="What these controls are for" aria-label="Help on these controls" onClick={() => setMapHelp(true)}>
+            <button className="help-link" title="What these controls are for" aria-label="Help on these controls" onClick={openHelp}>
               ?
             </button>
           </span>
@@ -2825,6 +2850,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               submit={submit}
               engineOff={engineOff}
             />
+          )}
+
+          {/* Help open outside a fight: the turn bar, shown as a sample (inert) so that it can be told of. */}
+          {mapHelp && gm && !(activeId && board.creatures[activeId]) && (board.creatures[selected ?? ''] ?? Object.values(board.creatures)[0]) && (
+            <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
+              <TurnPips c={(board.creatures[selected ?? ''] ?? Object.values(board.creatures)[0])!} />
+              <button className="primary" disabled>
+                End turn
+              </button>
+            </div>
           )}
 
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
