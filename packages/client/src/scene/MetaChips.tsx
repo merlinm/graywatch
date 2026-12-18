@@ -11,6 +11,7 @@ import {
   METAMAGIC_NAMES,
   MIRROR_REFLECTION,
   RITE_PER_LEVEL,
+  grantKey,
   bloodPoints,
   defaultSlot,
   metamagicCost,
@@ -49,16 +50,27 @@ const dealt = (sp: SpellDef) =>
   sp.steps.flatMap((st) => ((st.op === 'save' || st.op === 'damage' || st.op === 'attack') && st.damage ? st.damage.map((d) => d.type) : []));
 
 /** What a cast at this level starts with: the usual slot, or Crimson Rite's when no slot of that level or higher is left. */
-export function castStart(c: Creature, level: number): { slot: number; rite?: true } {
+export function castStart(c: Creature, level: number, spellId?: string): { slot: number; rite?: true } {
   const slots = c.spellcasting?.slots ?? [];
+  /* Granted with no slot (an invocation, Mystic Arcanum): at its own level. */
+  const grant = spellId ? c.spellcasting?.grants?.[spellId] : undefined;
+  if (grant?.free) return { slot: grant.level ?? level };
   if (level === 0 || slots.some((n, l) => l >= level && n - (c.slotsUsed[l] ?? 0) > 0)) return { slot: defaultSlot(slots, level) };
   const rite = riteSlots(c).find((l) => l >= level);
   return rite ? { slot: rite, rite: true } : { slot: defaultSlot(slots, level) };
 }
 
 /** Can a spell of this level be cast at all: a slot left, or Crimson Rite for it. */
-export const castable = (c: Creature, level: number) =>
-  level === 0 || (c.spellcasting?.slots ?? []).some((n, l) => l >= level && n - (c.slotsUsed[l] ?? 0) > 0) || riteSlots(c).some((l) => l >= level);
+export function castable(c: Creature, level: number, spellId?: string): boolean {
+  const grant = spellId ? c.spellcasting?.grants?.[spellId] : undefined;
+  /* A grant once between long rests, spent: only a slot cast of a spell known besides. */
+  const spent = !!grant?.per && (c.usesSpent?.[grantKey(spellId!)] ?? 0) >= 1;
+  if (grant && (grant.free || !grant.known)) {
+    if (spent) return false;
+    if (grant.free) return true;
+  }
+  return level === 0 || (c.spellcasting?.slots ?? []).some((n, l) => l >= level && n - (c.slotsUsed[l] ?? 0) > 0) || riteSlots(c).some((l) => l >= level);
+}
 
 /** Is there any Metamagic (or a ward, a rite, the glass) this caster could put on this spell? `reflection`: it has one out. */
 export function metaFor(c: Creature, sp: SpellDef, slot: number, reflection = false): boolean {
@@ -71,7 +83,7 @@ export function metaFor(c: Creature, sp: SpellDef, slot: number, reflection = fa
   );
 }
 
-export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean };
+export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean; familiar: boolean };
 
 export function MetaChips({
   caster,
@@ -79,6 +91,7 @@ export function MetaChips({
   slot,
   pick,
   reflection,
+  familiar: hasFamiliar,
   onChange,
 }: {
   caster: Creature;
@@ -87,14 +100,17 @@ export function MetaChips({
   pick: MetaPick;
   /** The caster has a reflection out (Mirrorsoul). */
   reflection: boolean;
+  /** The caster's familiar is on the map (it can deliver a touch spell). */
+  familiar: boolean;
   onChange(next: MetaPick): void;
 }) {
-  const { meta, ward, rite, glass } = pick;
+  const { meta, ward, rite, glass, familiar } = pick;
+  const touch = hasFamiliar && sp.rangeFt === 'touch';
   const known = (caster.traits?.metamagic ?? []).filter((m) => m !== 'subtle');
   const affinity = caster.traits?.affinity && dealt(sp).includes(caster.traits.affinity) ? caster.traits.affinity : null;
   const rites = sp.level > 0 ? riteSlots(caster).filter((l) => l >= sp.level) : [];
   const mirror = reflection && sp.id !== MIRROR_REFLECTION;
-  if (!known.length && !affinity && !rites.length && !rite && !mirror) return null;
+  if (!known.length && !affinity && !rites.length && !rite && !mirror && !touch) return null;
   const own = sorceryLeft(caster);
   const riteHp = rite ? RITE_PER_LEVEL * slot : 0;
   /* A Bloodbound pays what it lacks in hit points, 3 a point, never down to 0. */
@@ -167,9 +183,20 @@ export function MetaChips({
           className={`meta-chip glass ${glass ? 'on' : ''}`}
           aria-pressed={glass}
           title="Mirror Spells: cast it from your reflection's space (range, area and line of sight from there)"
-          onClick={() => onChange({ ...pick, glass: !glass })}
+          onClick={() => onChange({ ...pick, glass: !glass, familiar: false })}
         >
           Glass
+        </button>
+      )}
+      {touch && (
+        <button
+          type="button"
+          className={`meta-chip familiar ${familiar ? 'on' : ''}`}
+          aria-pressed={familiar}
+          title="Find Familiar: your familiar delivers the touch (within 100 ft of you), with its reaction"
+          onClick={() => onChange({ ...pick, familiar: !familiar, glass: false })}
+        >
+          Familiar
         </button>
       )}
     </span>

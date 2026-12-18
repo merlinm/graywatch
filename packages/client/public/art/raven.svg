@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own raven token (CC0). A glossy black raven in three-quarter view, heavy beak, shaggy throat and a clever bright eye, with a blue-purple sheen, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="36%" r="75%"><stop offset="0" stop-color="#8a5a6a"/><stop offset="0.6" stop-color="#3a2230"/><stop offset="1" stop-color="#0e070b"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="97" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="117" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="100"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="plum" cx="32%" cy="26%" r="85%"><stop offset="0" stop-color="#3a3e52"/><stop offset="0.4" stop-color="#1a1c28"/><stop offset="0.8" stop-color="#0a0a10"/><stop offset="1" stop-color="#030305"/></radialGradient>
+    <linearGradient id="bill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4e5a"/><stop offset="0.5" stop-color="#16181e"/><stop offset="1" stop-color="#050507"/></linearGradient>
+    <clipPath id="hc"><path d="M100 96 C104 70 132 56 158 58 C188 60 206 82 206 108 C206 130 200 146 198 160 C212 190 226 220 234 256 L56 256 C66 220 84 196 102 180 C96 166 96 150 100 130 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#ffd0e0" opacity="0.14" filter="url(#haze)"/>
+  <ellipse cx="110" cy="100" rx="100" ry="80" fill="#e8b0c0" opacity="0.14" filter="url(#haze)"/>
+  <g filter="url(#brush)">
+    <path d="M100 96 C104 70 132 56 158 58 C188 60 206 82 206 108 C206 130 200 146 198 160 C212 190 226 220 234 256 L56 256 C66 220 84 196 102 180 C96 166 96 150 100 130 Z" fill="url(#plum)"/>
+    <!-- shaggy throat hackles -->
+    <path d="M104 128 L92 140 L102 142 L88 156 L100 156 L88 172 L102 170 L94 186 L110 176 L118 140 Z" fill="#101018"/>
+  </g>
+  <g clip-path="url(#hc)">
+    <path d="M160 64 C210 80 214 150 190 200 L240 256 L240 60 Z" fill="#000" opacity="0.4" filter="url(#softer)"/>
+    <!-- blue-purple sheen strokes -->
+    <g fill="none" stroke="#7a8aff" stroke-width="3" opacity="0.35" stroke-linecap="round">
+      <path d="M116 74 C130 64 146 60 162 62"/><path d="M110 86 C122 76 136 72 150 72"/><path d="M120 190 C130 176 144 166 158 162"/><path d="M100 220 C112 204 126 194 140 190"/>
+    </g>
+    <g fill="none" stroke="#b07aff" stroke-width="2.4" opacity="0.3" stroke-linecap="round">
+      <path d="M168 66 C182 72 192 82 198 94"/><path d="M134 206 C146 196 160 190 174 188"/><path d="M84 240 C94 226 106 218 118 214"/>
+    </g>
+    <g fill="none" stroke="#c8d0ff" stroke-width="1.5" opacity="0.45" stroke-linecap="round">
+      <path d="M124 70 C134 66 142 64 150 64"/><path d="M114 200 C122 192 130 186 140 182"/>
+    </g>
+    <g fill="none" stroke="#000" stroke-width="2.4" opacity="0.5" stroke-linecap="round">
+      <path d="M178 170 C188 186 196 204 202 222"/><path d="M160 196 C170 212 176 228 180 246"/><path d="M190 120 C194 132 196 144 196 156"/>
+    </g>
+    <path d="M110 120 C104 140 104 160 110 176" fill="none" stroke="#5a6aa0" stroke-width="2" opacity="0.4"/>
+  </g>
+  <!-- warm rim on the back -->
+  <path d="M190 70 C204 84 208 104 206 124 M202 168 C214 194 226 222 232 252" fill="none" stroke="#f0a0b0" stroke-width="3" opacity="0.7" stroke-linecap="round"/>
+  <!-- Heavy beak -->
+  <path d="M108 88 C88 90 66 100 48 120 C44 126 45 131 50 132 C66 126 86 122 108 120 Z" fill="url(#bill)"/>
+  <path d="M106 120 C88 122 72 126 54 133 C66 140 88 138 108 132 Z" fill="#0c0d12"/>
+  <path d="M104 92 C86 94 68 104 52 122" fill="none" stroke="#b8c0d8" stroke-width="1.8" opacity="0.6" stroke-linecap="round"/>
+  <path d="M106 121 C88 124 70 128 56 132" fill="none" stroke="#000" stroke-width="1.4"/>
+  <g fill="none" stroke="#2a2c3a" stroke-width="1.6" stroke-linecap="round"><path d="M112 88 L96 96"/><path d="M114 94 L98 102"/><path d="M112 100 L98 106"/></g>
+  <g fill="none" stroke="#6a72a0" stroke-width="1" opacity="0.5" stroke-linecap="round"><path d="M112 90 L100 96"/><path d="M113 96 L102 101"/></g>
+  <!-- Clever eye -->
+  <circle cx="132" cy="96" r="8" fill="#9aa8ff" opacity="0.25" filter="url(#soft)"/>
+  <circle cx="132" cy="96" r="6.2" fill="#2a1a10"/>
+  <circle cx="132" cy="96" r="3.4" fill="#050302"/>
+  <circle cx="132" cy="96" r="6.2" fill="none" stroke="#5a6080" stroke-width="1.2"/>
+  <circle cx="129.6" cy="93.6" r="1.9" fill="#fff"/><circle cx="134.4" cy="98.6" r="0.8" fill="#fff" opacity="0.7"/>
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.28"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

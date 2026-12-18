@@ -33,6 +33,7 @@ import {
   type DamageType,
   type SaveThreat,
   type Spellcasting,
+  type SpellGrant,
   DEFAULT_CAMPAIGN_ROLLS,
   type CampaignRolls,
   METAMAGIC,
@@ -148,6 +149,28 @@ export interface FeatureData {
   };
   /** Advantage on attacks against a creature one of its allies stands within 5 ft of (CreatureTraits.packTactics). */
   packTactics?: boolean;
+  /** CreatureTraits.shadowMerge (One with Shadows). */
+  shadowMerge?: boolean;
+  /** CreatureTraits.ownLuck: the die (its uses are the feature's). */
+  ownLuck?: { die: string };
+  /** CreatureTraits.repel and spellRange (Repelling Blast, Eldritch Spear). */
+  repel?: { spells: string[]; ft: number };
+  spellRange?: { spells: string[]; ft: number };
+  /** A spell it lets the character cast (Spellcasting.grants): with no slot (`free`), at a level; once per long rest (`per`); only on itself. */
+  castSpell?: { spell: string; free?: boolean; per?: 'long' | 'short'; level?: number; self?: boolean };
+  /** Borrowed Moment: an Action Surge whose debt halves its speed until the end of its next turn (CreatureTraits.actionSurge). */
+  borrowedMoment?: boolean;
+  /** CreatureTraits.rewind (its uses are the feature's). */
+  rewind?: boolean;
+  /** CreatureTraits.pierceResist and thrallDrain (Withering Root). */
+  pierceResist?: DamageType[];
+  thrallDrain?: boolean;
+  /** CreatureTraits.fireHunger, at the Charisma modifier (Hoard's Hunger). */
+  fireHunger?: boolean;
+  /** CreatureTraits.retaliate: the type, at this ability's modifier (Scales of the Wyrm). */
+  retaliate?: { type: DamageType; ability: Ability };
+  /** Pact of the Chain (CreatureTraits.pactChain). */
+  pactChain?: boolean;
   /** More weapons (by id) that count as monk weapons for this character (Kengo Weapons). */
   monkWeapons?: string[];
   /** An action played like a spell that the feature gives (a dragonborn's breath: an id in MONSTER_ACTIONS), by Constitution. */
@@ -1994,7 +2017,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'dances') traits.dances = { armored: !!worn && (worn.category === 'medium' || worn.category === 'heavy') };
     if (f.id === 'verses') traits.verses = acc.features.some((x) => x.id === 'encore') ? { radiusFt: 60, max: 2 } : { radiusFt: 30, max: 1 };
     if (f.id === 'masks') traits.masks = acc.features.some((x) => x.id === 'masterful-masks') ? { dcBonus: 2, rally: 3 } : { dcBonus: 0, rally: 1 };
-    if (f.id === 'action-surge') traits.actionSurge = { uses: f.uses?.max ?? 1 };
+    if (f.id === 'action-surge') traits.actionSurge = { featureId: f.id, name: f.name, uses: f.uses?.max ?? 1 };
+    if (f.data?.borrowedMoment) traits.actionSurge = { featureId: f.id, name: f.name, uses: f.uses?.max ?? 1, debt: true };
+    if (f.data?.rewind) traits.rewind = { featureId: f.id, name: f.name, uses: f.uses?.max ?? 1 };
+    if (f.data?.pierceResist) traits.pierceResist = [...new Set([...(traits.pierceResist ?? []), ...f.data.pierceResist])];
+    if (f.data?.thrallDrain) traits.thrallDrain = true;
+    if (f.data?.fireHunger) traits.fireHunger = { amount: Math.max(1, mods.cha), source: f.name };
+    if (f.data?.retaliate) traits.retaliate = { type: f.data.retaliate.type, amount: Math.max(1, mods[f.data.retaliate.ability]), source: f.name };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
     if (f.id.startsWith('metamagic-') && METAMAGIC.includes(f.id.slice(10) as Metamagic)) (traits.metamagic ??= []).push(f.id.slice(10) as Metamagic);
@@ -2027,6 +2056,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (d.potentCantrip) traits.potentCantrip = true;
     if (d.noMagicSleep) traits.noMagicSleep = true;
     if (d.packTactics) traits.packTactics = true;
+    if (d.pactChain) traits.pactChain = true;
+    if (d.shadowMerge) traits.shadowMerge = true;
+    if (d.ownLuck) traits.ownLuck = { featureId: f.id, name: f.name, die: d.ownLuck.die, uses: f.uses?.max ?? 1 };
+    if (d.repel) traits.repel = { spells: [...d.repel.spells], ft: Math.max(traits.repel?.ft ?? 0, d.repel.ft) };
+    if (d.spellRange) traits.spellRange = { spells: [...d.spellRange.spells], ft: Math.max(traits.spellRange?.ft ?? 0, d.spellRange.ft) };
     if (d.timeless) traits.timeless = true;
     if (d.bonusDash) traits.bonusDash = true;
     if (d.timeFlux) traits.timeFlux = { ...d.timeFlux };
@@ -2044,7 +2078,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const { amount, ...rest } = d.heal;
       (traits.healBonuses ??= []).push({ ...rest, bonus: resolveAmount(amount, { mods, classLevel: levelFor(f.id), level, prof }), source: f.name });
     }
-    if (d.tempHpOnKill) traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + levelFor(f.id));
+    if (d.tempHpOnKill) {
+      traits.tempHpOnKill = Math.max(1, mods[d.tempHpOnKill] + levelFor(f.id));
+      traits.tempHpOnKillSource = f.name;
+    }
     if (d.spellDamage) {
       const { add, types, ...rest } = d.spellDamage;
       const t = types === 'ancestor' ? (ancestor ? [ancestor] : null) : types;
@@ -2144,10 +2181,27 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const a = abilityOf(id);
       if (a !== main) bySpell[id] = castWith(a);
     }
+    /* Spells features grant (invocations), and Mystic Arcanum's: cast their own way, beside the slots. */
+    const grants: Record<string, SpellGrant> = {};
+    for (const f of acc.features) {
+      const g = f.data?.castSpell;
+      if (!g || !content.spells.some((sp) => sp.id === g.spell)) continue;
+      grants[g.spell] = {
+        source: f.name,
+        free: !!g.free,
+        per: g.per ?? null,
+        ...(g.level ? { level: g.level } : {}),
+        ...(g.self ? { self: true } : {}),
+        ...(spells.includes(g.spell) ? { known: true } : {}),
+      };
+    }
+    for (const id of acc.beyondSlots) grants[id] = { source: 'Mystic Arcanum', free: true, per: 'long' };
+    for (const id of Object.keys(grants)) if (!spells.includes(id)) spells.push(id);
     spellcasting = {
       ...castWith(main),
       casterLevel: level,
       spells,
+      ...(Object.keys(grants).length ? { grants } : {}),
       slots: [0, ...row, ...Array(Math.max(0, 9 - row.length)).fill(0)],
       ...(Object.keys(bySpell).length ? { bySpell } : {}),
       ...(pactSlots && slotted.length ? { pactSlots } : {}),

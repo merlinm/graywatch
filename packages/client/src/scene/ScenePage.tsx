@@ -43,6 +43,8 @@ import {
   bloodPoints,
   BLOOD_PER_POINT,
   reflectionOf,
+  petsOf,
+  FAMILIAR,
   riteSlots,
   weaveCharge,
   WEAVE_GATHER,
@@ -1256,7 +1258,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       ? { at: actor.pos, ft: rangeOf(castSpell) + actor.sizeFt / 2 }
       : action?.kind === 'dryad' && actor
         ? { at: actor.pos, ft: 60 + actor.sizeFt / 2 }
-        : null;
+        : action?.kind === 'pet' && actor
+          ? { at: actor.pos, ft: 30 + actor.sizeFt / 2 }
+          : null;
 
   const preview = useMemo(() => {
     /* An area spell already clicked stays where it was put until clicked again. */
@@ -1516,6 +1520,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (await submit({ type: 'zone.act', id: action.zoneId, point: p })) setAction(null);
     } else if (action.kind === 'summon') {
       if (await submit({ type: 'summon.act', summonId: action.summonId, point: snap(p, 5) })) setAction(null);
+    } else if (action.kind === 'pet') {
+      const intent = { type: 'pet.call' as const, creatureId: actor.id, key: action.key, point: snap(p, 5), ...(action.mode ? { mode: action.mode } : {}) };
+      if (await submit(intent)) setAction(null);
     } else if (action.kind === 'dryad') {
       /* One click a dryad; the last sends them all. */
       const points = [...action.points, snap(p, 5)];
@@ -1548,6 +1555,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       ...(a.ward ? { ward: true } : {}),
       ...(a.rite ? { rite: true } : {}),
       ...(a.glass ? { glass: true } : {}),
+      ...(a.familiar ? { familiar: true } : {}),
     };
     /* Nothing to aim (held back only for its Metamagic). */
     if (sp.target.kind === 'self' || sp.target.kind === 'foes') return base;
@@ -2141,6 +2149,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (action.kind === 'dryad')
       return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
+    if (action.kind === 'pet') return `${action.name}: click where it comes (within 30 ft).`;
     if (action.kind === 'target') return targetList.length ? `${action.name}: click a creature.` : `${action.name}: no creature to pick now.`;
     if (action.kind === 'summon') {
       const w = board.creatures[action.summonId];
@@ -3046,6 +3055,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 engineOff,
                 zones: movableZones(menuC.id),
                 creatures: board.creatures,
+                companions: view.characters[menuC.id]?.sheet?.companions,
               })}
               footer={
                 mine(menuC.id) && view.characters[menuC.id]?.sheet?.wield && view.characters[menuC.id]?.live ? (
@@ -3199,7 +3209,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   </span>
                 </span>
               )}
-              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && (
+              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && !actor?.spellcasting?.grants?.[castSpell.id]?.free && (
                 <Upcast
                   base={castSpell.level}
                   slot={action.slot}
@@ -3220,9 +3230,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   caster={actor}
                   spell={castSpell}
                   slot={action.slot}
-                  pick={{ meta: action.meta ?? [], ward: !!action.ward, rite: !!action.rite, glass: !!action.glass }}
+                  pick={{ meta: action.meta ?? [], ward: !!action.ward, rite: !!action.rite, glass: !!action.glass, familiar: !!action.familiar }}
                   reflection={!!world && !!reflectionOf(world, actor)}
-                  onChange={({ meta, ward, rite, glass }) => {
+                  familiar={!!world && petsOf(world, actor.id, FAMILIAR).length > 0}
+                  onChange={({ meta, ward, rite, glass, familiar }) => {
                     /* Twinned no more: the second target goes. */
                     const twin = meta.includes('twinned');
                     const keep = twin ? action.targets : action.targets.slice(0, Math.max(1, targetCount() - (action.meta?.includes('twinned') ? 1 : 0)));
@@ -3234,8 +3245,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                         : (rites[0] ?? action.slot)
                       : slotsLeft(action.slot) > 0
                         ? action.slot
-                        : castStart(actor, castSpell.level).slot;
-                    setAction({ ...action, meta, ward, rite, glass, slot, targets: keep });
+                        : castStart(actor, castSpell.level, castSpell.id).slot;
+                    setAction({ ...action, meta, ward, rite, glass, familiar, slot, targets: keep });
                   }}
                 />
               )}
@@ -3470,7 +3481,7 @@ function TurnPips({
   ];
   /* Action Surge: offered on the action pip once the action is spent, once a turn, while a use is left. */
   const surge = c.traits?.actionSurge;
-  const surgeLeft = onSurge && surge && c.turn.actionUsed && !c.turn.surged ? surge.uses - (c.usesSpent?.['action-surge'] ?? 0) : 0;
+  const surgeLeft = onSurge && surge && c.turn.actionUsed && !c.turn.surged ? surge.uses - (c.usesSpent?.[surge.featureId] ?? 0) : 0;
   if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
   /* Bardic Inspiration: a resource, its dice left; giving one takes the bonus action. Other bard features draw on them too. */
   const die = c.traits?.inspiration?.die;
@@ -3571,8 +3582,8 @@ function TurnPips({
             key={p.key}
             type="button"
             className="turn-pip action spent surge-ready"
-            title={`Action Surge: take another action (${surgeLeft} left until a rest)`}
-            aria-label={`Action Surge: take another action, ${surgeLeft} left`}
+            title={`${surge!.name}: take another action${surge!.debt ? ', then half speed until the end of your next turn' : ''} (${surgeLeft} left until a rest)`}
+            aria-label={`${surge!.name}: take another action, ${surgeLeft} left`}
             onClick={onSurge}
           >
             {p.glyph}

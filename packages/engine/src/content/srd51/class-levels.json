@@ -2960,7 +2960,7 @@
                     "id": "invocation-armor-of-shadows",
                     "name": "Armor of Shadows",
                     "summary": "Cast mage armor on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:mage-armor", "free": true, "self": true } }
                   }
                 ]
               }
@@ -2970,7 +2970,7 @@
               "label": "Beast Speech",
               "grants": {
                 "features": [
-                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-animals", "free": true } } }
                 ]
               }
             },
@@ -3023,7 +3023,7 @@
               "label": "Eldritch Sight",
               "grants": {
                 "features": [
-                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:detect-magic", "free": true } } }
                 ]
               }
             },
@@ -3036,7 +3036,8 @@
                     "id": "invocation-eldritch-spear",
                     "name": "Eldritch Spear",
                     "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": { "spellRange": { "spells": ["srd51:spell:eldritch-blast"], "ft": 300 } }
                   }
                 ]
               }
@@ -3059,7 +3060,7 @@
                     "id": "invocation-fiendish-vigor",
                     "name": "Fiendish Vigor",
                     "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:false-life", "free": true, "level": 1 } }
                   }
                 ]
               }
@@ -3087,7 +3088,7 @@
                     "id": "invocation-mask-of-many-faces",
                     "name": "Mask of Many Faces",
                     "summary": "Cast disguise self at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:disguise-self", "free": true } }
                   }
                 ]
               }
@@ -3097,7 +3098,7 @@
               "label": "Misty Visions",
               "grants": {
                 "features": [
-                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:silent-image", "free": true } } }
                 ]
               }
             },
@@ -3109,8 +3110,9 @@
                   {
                     "id": "invocation-repelling-blast",
                     "name": "Repelling Blast",
-                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
-                    "automated": false
+                    "summary": "Each eldritch blast beam that hits a Large or smaller creature pushes it 10 ft straight away from you. Needs eldritch blast.",
+                    "automated": true,
+                    "data": { "repel": { "spells": ["srd51:spell:eldritch-blast"], "ft": 10 } }
                   }
                 ]
               }
@@ -3124,7 +3126,7 @@
                     "id": "invocation-thief-of-five-fates",
                     "name": "Thief of Five Fates",
                     "summary": "Cast bane once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bane", "per": "long" } }
                   }
                 ]
               }
@@ -3166,8 +3168,9 @@
                   {
                     "id": "pact-of-the-chain",
                     "name": "Pact of the Chain",
-                    "summary": "You know find familiar and can cast it as a ritual. Your familiar can be an imp, pseudodragon, quasit or sprite, and can attack with its reaction when you give up one of your attacks.",
-                    "automated": false
+                    "summary": "You know find familiar. Your familiar can be an imp, pseudodragon, quasit or sprite, and can attack with its reaction when you give up one of your attacks.",
+                    "automated": true,
+                    "data": { "pactChain": true }
                   }
                 ]
               }
@@ -3176,12 +3179,13 @@
               "id": "blade",
               "label": "Pact of the Blade",
               "grants": {
+                "weaponProf": ["srd51:weapon:battleaxe", "srd51:weapon:flail", "srd51:weapon:glaive", "srd51:weapon:greataxe", "srd51:weapon:greatsword", "srd51:weapon:halberd", "srd51:weapon:longsword", "srd51:weapon:maul", "srd51:weapon:morningstar", "srd51:weapon:pike", "srd51:weapon:rapier", "srd51:weapon:scimitar", "srd51:weapon:shortsword", "srd51:weapon:trident", "srd51:weapon:war-pick", "srd51:weapon:warhammer", "srd51:weapon:whip"],
                 "features": [
                   {
                     "id": "pact-of-the-blade",
                     "name": "Pact of the Blade",
-                    "summary": "As an action, create a melee pact weapon of any form in your hand (you are proficient with it; it counts as magical), or bind a magic weapon to you as it. It vanishes if it leaves you for a minute.",
-                    "automated": false
+                    "summary": "You can call a pact weapon of any melee form to your hand: you are proficient with every melee weapon, and your pact weapon counts as magical. Carry the form you favour; the GM rules on calling it up and binding a magic weapon.",
+                    "automated": true
                   }
                 ]
               }
@@ -3195,7 +3199,7 @@
                     "id": "pact-of-the-tome",
                     "name": "Pact of the Tome",
                     "summary": "Your Book of Shadows holds three cantrips from any class, which count as warlock spells for you. Ask your patron for a new book if you lose it.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               },
@@ -3249,7 +3253,7 @@
                     "id": "invocation-armor-of-shadows",
                     "name": "Armor of Shadows",
                     "summary": "Cast mage armor on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:mage-armor", "free": true, "self": true } }
                   }
                 ]
               }
@@ -3259,7 +3263,7 @@
               "label": "Beast Speech",
               "grants": {
                 "features": [
-                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-animals", "free": true } } }
                 ]
               }
             },
@@ -3312,7 +3316,7 @@
               "label": "Eldritch Sight",
               "grants": {
                 "features": [
-                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:detect-magic", "free": true } } }
                 ]
               }
             },
@@ -3325,7 +3329,8 @@
                     "id": "invocation-eldritch-spear",
                     "name": "Eldritch Spear",
                     "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": { "spellRange": { "spells": ["srd51:spell:eldritch-blast"], "ft": 300 } }
                   }
                 ]
               }
@@ -3348,7 +3353,7 @@
                     "id": "invocation-fiendish-vigor",
                     "name": "Fiendish Vigor",
                     "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:false-life", "free": true, "level": 1 } }
                   }
                 ]
               }
@@ -3376,7 +3381,7 @@
                     "id": "invocation-mask-of-many-faces",
                     "name": "Mask of Many Faces",
                     "summary": "Cast disguise self at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:disguise-self", "free": true } }
                   }
                 ]
               }
@@ -3386,7 +3391,7 @@
               "label": "Misty Visions",
               "grants": {
                 "features": [
-                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:silent-image", "free": true } } }
                 ]
               }
             },
@@ -3398,8 +3403,9 @@
                   {
                     "id": "invocation-repelling-blast",
                     "name": "Repelling Blast",
-                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
-                    "automated": false
+                    "summary": "Each eldritch blast beam that hits a Large or smaller creature pushes it 10 ft straight away from you. Needs eldritch blast.",
+                    "automated": true,
+                    "data": { "repel": { "spells": ["srd51:spell:eldritch-blast"], "ft": 10 } }
                   }
                 ]
               }
@@ -3413,7 +3419,7 @@
                     "id": "invocation-thief-of-five-fates",
                     "name": "Thief of Five Fates",
                     "summary": "Cast bane once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bane", "per": "long" } }
                   }
                 ]
               }
@@ -3441,7 +3447,7 @@
                     "id": "invocation-mire-the-mind",
                     "name": "Mire the Mind",
                     "summary": "Cast slow once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:slow", "per": "long" } }
                   }
                 ]
               }
@@ -3454,8 +3460,9 @@
                   {
                     "id": "invocation-one-with-shadows",
                     "name": "One with Shadows",
-                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
-                    "automated": false
+                    "summary": "In dim light or darkness, become invisible as an action until you move, attack or cast a spell.",
+                    "automated": true,
+                    "data": { "shadowMerge": true }
                   }
                 ]
               }
@@ -3469,7 +3476,7 @@
                     "id": "invocation-sign-of-ill-omen",
                     "name": "Sign of Ill Omen",
                     "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bestow-curse", "per": "long" } }
                   }
                 ]
               }
@@ -3482,9 +3489,9 @@
                   {
                     "id": "invocation-thirsting-blade",
                     "name": "Thirsting Blade",
-                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
-                    "automated": false,
-                    "data": { "note": "pact weapon only" }
+                    "summary": "Attack twice when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": true,
+                    "data": { "attacksPerAction": 2 }
                   }
                 ]
               }
@@ -3503,9 +3510,10 @@
               {
                 "id": "dark-ones-own-luck",
                 "name": "Dark One's Own Luck",
-                "summary": "Once per short or long rest, add a d10 to one ability check or saving throw, after seeing the roll but before the result is known.",
-                "automated": false,
-                "uses": { "max": 1, "per": "short" }
+                "summary": "Once per short or long rest, add a d10 to a saving throw you fail when it could turn the failure round (played for you); add it to an ability check with the GM.",
+                "automated": true,
+                "uses": { "max": 1, "per": "short" },
+                "data": { "ownLuck": { "die": "d10" } }
               }
             ]
           }
@@ -3546,7 +3554,7 @@
                     "id": "invocation-armor-of-shadows",
                     "name": "Armor of Shadows",
                     "summary": "Cast mage armor on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:mage-armor", "free": true, "self": true } }
                   }
                 ]
               }
@@ -3556,7 +3564,7 @@
               "label": "Beast Speech",
               "grants": {
                 "features": [
-                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-animals", "free": true } } }
                 ]
               }
             },
@@ -3609,7 +3617,7 @@
               "label": "Eldritch Sight",
               "grants": {
                 "features": [
-                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:detect-magic", "free": true } } }
                 ]
               }
             },
@@ -3622,7 +3630,8 @@
                     "id": "invocation-eldritch-spear",
                     "name": "Eldritch Spear",
                     "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": { "spellRange": { "spells": ["srd51:spell:eldritch-blast"], "ft": 300 } }
                   }
                 ]
               }
@@ -3645,7 +3654,7 @@
                     "id": "invocation-fiendish-vigor",
                     "name": "Fiendish Vigor",
                     "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:false-life", "free": true, "level": 1 } }
                   }
                 ]
               }
@@ -3673,7 +3682,7 @@
                     "id": "invocation-mask-of-many-faces",
                     "name": "Mask of Many Faces",
                     "summary": "Cast disguise self at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:disguise-self", "free": true } }
                   }
                 ]
               }
@@ -3683,7 +3692,7 @@
               "label": "Misty Visions",
               "grants": {
                 "features": [
-                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:silent-image", "free": true } } }
                 ]
               }
             },
@@ -3695,8 +3704,9 @@
                   {
                     "id": "invocation-repelling-blast",
                     "name": "Repelling Blast",
-                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
-                    "automated": false
+                    "summary": "Each eldritch blast beam that hits a Large or smaller creature pushes it 10 ft straight away from you. Needs eldritch blast.",
+                    "automated": true,
+                    "data": { "repel": { "spells": ["srd51:spell:eldritch-blast"], "ft": 10 } }
                   }
                 ]
               }
@@ -3710,7 +3720,7 @@
                     "id": "invocation-thief-of-five-fates",
                     "name": "Thief of Five Fates",
                     "summary": "Cast bane once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bane", "per": "long" } }
                   }
                 ]
               }
@@ -3738,7 +3748,7 @@
                     "id": "invocation-mire-the-mind",
                     "name": "Mire the Mind",
                     "summary": "Cast slow once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:slow", "per": "long" } }
                   }
                 ]
               }
@@ -3751,8 +3761,9 @@
                   {
                     "id": "invocation-one-with-shadows",
                     "name": "One with Shadows",
-                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
-                    "automated": false
+                    "summary": "In dim light or darkness, become invisible as an action until you move, attack or cast a spell.",
+                    "automated": true,
+                    "data": { "shadowMerge": true }
                   }
                 ]
               }
@@ -3766,7 +3777,7 @@
                     "id": "invocation-sign-of-ill-omen",
                     "name": "Sign of Ill Omen",
                     "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bestow-curse", "per": "long" } }
                   }
                 ]
               }
@@ -3779,9 +3790,9 @@
                   {
                     "id": "invocation-thirsting-blade",
                     "name": "Thirsting Blade",
-                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
-                    "automated": false,
-                    "data": { "note": "pact weapon only" }
+                    "summary": "Attack twice when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": true,
+                    "data": { "attacksPerAction": 2 }
                   }
                 ]
               }
@@ -3795,7 +3806,7 @@
                     "id": "invocation-bewitching-whispers",
                     "name": "Bewitching Whispers",
                     "summary": "Cast compulsion once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:compulsion", "per": "long" } }
                   }
                 ]
               }
@@ -3809,7 +3820,7 @@
                     "id": "invocation-dreadful-word",
                     "name": "Dreadful Word",
                     "summary": "Cast confusion once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:confusion", "per": "long" } }
                   }
                 ]
               }
@@ -3823,7 +3834,7 @@
                     "id": "invocation-sculptor-of-flesh",
                     "name": "Sculptor of Flesh",
                     "summary": "Cast polymorph once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:polymorph", "per": "long" } }
                   }
                 ]
               }
@@ -3873,7 +3884,7 @@
                     "id": "invocation-armor-of-shadows",
                     "name": "Armor of Shadows",
                     "summary": "Cast mage armor on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:mage-armor", "free": true, "self": true } }
                   }
                 ]
               }
@@ -3883,7 +3894,7 @@
               "label": "Beast Speech",
               "grants": {
                 "features": [
-                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-animals", "free": true } } }
                 ]
               }
             },
@@ -3936,7 +3947,7 @@
               "label": "Eldritch Sight",
               "grants": {
                 "features": [
-                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:detect-magic", "free": true } } }
                 ]
               }
             },
@@ -3949,7 +3960,8 @@
                     "id": "invocation-eldritch-spear",
                     "name": "Eldritch Spear",
                     "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": { "spellRange": { "spells": ["srd51:spell:eldritch-blast"], "ft": 300 } }
                   }
                 ]
               }
@@ -3972,7 +3984,7 @@
                     "id": "invocation-fiendish-vigor",
                     "name": "Fiendish Vigor",
                     "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:false-life", "free": true, "level": 1 } }
                   }
                 ]
               }
@@ -4000,7 +4012,7 @@
                     "id": "invocation-mask-of-many-faces",
                     "name": "Mask of Many Faces",
                     "summary": "Cast disguise self at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:disguise-self", "free": true } }
                   }
                 ]
               }
@@ -4010,7 +4022,7 @@
               "label": "Misty Visions",
               "grants": {
                 "features": [
-                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:silent-image", "free": true } } }
                 ]
               }
             },
@@ -4022,8 +4034,9 @@
                   {
                     "id": "invocation-repelling-blast",
                     "name": "Repelling Blast",
-                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
-                    "automated": false
+                    "summary": "Each eldritch blast beam that hits a Large or smaller creature pushes it 10 ft straight away from you. Needs eldritch blast.",
+                    "automated": true,
+                    "data": { "repel": { "spells": ["srd51:spell:eldritch-blast"], "ft": 10 } }
                   }
                 ]
               }
@@ -4037,7 +4050,7 @@
                     "id": "invocation-thief-of-five-fates",
                     "name": "Thief of Five Fates",
                     "summary": "Cast bane once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bane", "per": "long" } }
                   }
                 ]
               }
@@ -4065,7 +4078,7 @@
                     "id": "invocation-mire-the-mind",
                     "name": "Mire the Mind",
                     "summary": "Cast slow once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:slow", "per": "long" } }
                   }
                 ]
               }
@@ -4078,8 +4091,9 @@
                   {
                     "id": "invocation-one-with-shadows",
                     "name": "One with Shadows",
-                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
-                    "automated": false
+                    "summary": "In dim light or darkness, become invisible as an action until you move, attack or cast a spell.",
+                    "automated": true,
+                    "data": { "shadowMerge": true }
                   }
                 ]
               }
@@ -4093,7 +4107,7 @@
                     "id": "invocation-sign-of-ill-omen",
                     "name": "Sign of Ill Omen",
                     "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bestow-curse", "per": "long" } }
                   }
                 ]
               }
@@ -4106,9 +4120,9 @@
                   {
                     "id": "invocation-thirsting-blade",
                     "name": "Thirsting Blade",
-                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
-                    "automated": false,
-                    "data": { "note": "pact weapon only" }
+                    "summary": "Attack twice when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": true,
+                    "data": { "attacksPerAction": 2 }
                   }
                 ]
               }
@@ -4122,7 +4136,7 @@
                     "id": "invocation-bewitching-whispers",
                     "name": "Bewitching Whispers",
                     "summary": "Cast compulsion once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:compulsion", "per": "long" } }
                   }
                 ]
               }
@@ -4136,7 +4150,7 @@
                     "id": "invocation-dreadful-word",
                     "name": "Dreadful Word",
                     "summary": "Cast confusion once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:confusion", "per": "long" } }
                   }
                 ]
               }
@@ -4150,7 +4164,7 @@
                     "id": "invocation-sculptor-of-flesh",
                     "name": "Sculptor of Flesh",
                     "summary": "Cast polymorph once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:polymorph", "per": "long" } }
                   }
                 ]
               }
@@ -4164,7 +4178,7 @@
                     "id": "invocation-ascendant-step",
                     "name": "Ascendant Step",
                     "summary": "Cast levitate on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:levitate", "free": true, "self": true } }
                   }
                 ]
               }
@@ -4178,7 +4192,7 @@
                     "id": "invocation-minions-of-chaos",
                     "name": "Minions of Chaos",
                     "summary": "Cast conjure elemental once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:conjure-elemental", "per": "long" } }
                   }
                 ]
               }
@@ -4192,7 +4206,7 @@
                     "id": "invocation-otherworldly-leap",
                     "name": "Otherworldly Leap",
                     "summary": "Cast jump on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:jump", "free": true, "self": true } }
                   }
                 ]
               }
@@ -4206,7 +4220,7 @@
                     "id": "invocation-whispers-of-the-grave",
                     "name": "Whispers of the Grave",
                     "summary": "Cast speak with dead at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-dead", "free": true } }
                   }
                 ]
               }
@@ -4435,8 +4449,7 @@
             "id": "mystic-arcanum",
             "name": "Mystic Arcanum (6th level)",
             "summary": "Cast your chosen 6th-level warlock spell once without a slot; then again after a long rest.",
-            "automated": false,
-            "uses": { "max": 1, "per": "long" }
+            "automated": true
           }
         ]
       },
@@ -4485,7 +4498,7 @@
                     "id": "invocation-armor-of-shadows",
                     "name": "Armor of Shadows",
                     "summary": "Cast mage armor on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:mage-armor", "free": true, "self": true } }
                   }
                 ]
               }
@@ -4495,7 +4508,7 @@
               "label": "Beast Speech",
               "grants": {
                 "features": [
-                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": false }
+                  { "id": "invocation-beast-speech", "name": "Beast Speech", "summary": "Cast speak with animals at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-animals", "free": true } } }
                 ]
               }
             },
@@ -4548,7 +4561,7 @@
               "label": "Eldritch Sight",
               "grants": {
                 "features": [
-                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": false }
+                  { "id": "invocation-eldritch-sight", "name": "Eldritch Sight", "summary": "Cast detect magic at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:detect-magic", "free": true } } }
                 ]
               }
             },
@@ -4561,7 +4574,8 @@
                     "id": "invocation-eldritch-spear",
                     "name": "Eldritch Spear",
                     "summary": "Your eldritch blast reaches 300 ft. Needs eldritch blast.",
-                    "automated": false
+                    "automated": true,
+                    "data": { "spellRange": { "spells": ["srd51:spell:eldritch-blast"], "ft": 300 } }
                   }
                 ]
               }
@@ -4584,7 +4598,7 @@
                     "id": "invocation-fiendish-vigor",
                     "name": "Fiendish Vigor",
                     "summary": "Cast false life on yourself at will as a 1st-level spell, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:false-life", "free": true, "level": 1 } }
                   }
                 ]
               }
@@ -4612,7 +4626,7 @@
                     "id": "invocation-mask-of-many-faces",
                     "name": "Mask of Many Faces",
                     "summary": "Cast disguise self at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:disguise-self", "free": true } }
                   }
                 ]
               }
@@ -4622,7 +4636,7 @@
               "label": "Misty Visions",
               "grants": {
                 "features": [
-                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": false }
+                  { "id": "invocation-misty-visions", "name": "Misty Visions", "summary": "Cast silent image at will, without a slot.", "automated": true, "data": { "castSpell": { "spell": "srd51:spell:silent-image", "free": true } } }
                 ]
               }
             },
@@ -4634,8 +4648,9 @@
                   {
                     "id": "invocation-repelling-blast",
                     "name": "Repelling Blast",
-                    "summary": "Each eldritch blast beam that hits a creature can push it up to 10 ft away from you. Needs eldritch blast.",
-                    "automated": false
+                    "summary": "Each eldritch blast beam that hits a Large or smaller creature pushes it 10 ft straight away from you. Needs eldritch blast.",
+                    "automated": true,
+                    "data": { "repel": { "spells": ["srd51:spell:eldritch-blast"], "ft": 10 } }
                   }
                 ]
               }
@@ -4649,7 +4664,7 @@
                     "id": "invocation-thief-of-five-fates",
                     "name": "Thief of Five Fates",
                     "summary": "Cast bane once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bane", "per": "long" } }
                   }
                 ]
               }
@@ -4677,7 +4692,7 @@
                     "id": "invocation-mire-the-mind",
                     "name": "Mire the Mind",
                     "summary": "Cast slow once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:slow", "per": "long" } }
                   }
                 ]
               }
@@ -4690,8 +4705,9 @@
                   {
                     "id": "invocation-one-with-shadows",
                     "name": "One with Shadows",
-                    "summary": "In dim light or darkness, become invisible as an action until you move or act.",
-                    "automated": false
+                    "summary": "In dim light or darkness, become invisible as an action until you move, attack or cast a spell.",
+                    "automated": true,
+                    "data": { "shadowMerge": true }
                   }
                 ]
               }
@@ -4705,7 +4721,7 @@
                     "id": "invocation-sign-of-ill-omen",
                     "name": "Sign of Ill Omen",
                     "summary": "Cast bestow curse once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:bestow-curse", "per": "long" } }
                   }
                 ]
               }
@@ -4718,9 +4734,9 @@
                   {
                     "id": "invocation-thirsting-blade",
                     "name": "Thirsting Blade",
-                    "summary": "Attack twice with your pact weapon when you take the Attack action. Needs Pact of the Blade.",
-                    "automated": false,
-                    "data": { "note": "pact weapon only" }
+                    "summary": "Attack twice when you take the Attack action. Needs Pact of the Blade.",
+                    "automated": true,
+                    "data": { "attacksPerAction": 2 }
                   }
                 ]
               }
@@ -4734,7 +4750,7 @@
                     "id": "invocation-bewitching-whispers",
                     "name": "Bewitching Whispers",
                     "summary": "Cast compulsion once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:compulsion", "per": "long" } }
                   }
                 ]
               }
@@ -4748,7 +4764,7 @@
                     "id": "invocation-dreadful-word",
                     "name": "Dreadful Word",
                     "summary": "Cast confusion once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:confusion", "per": "long" } }
                   }
                 ]
               }
@@ -4762,7 +4778,7 @@
                     "id": "invocation-sculptor-of-flesh",
                     "name": "Sculptor of Flesh",
                     "summary": "Cast polymorph once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:polymorph", "per": "long" } }
                   }
                 ]
               }
@@ -4776,7 +4792,7 @@
                     "id": "invocation-ascendant-step",
                     "name": "Ascendant Step",
                     "summary": "Cast levitate on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:levitate", "free": true, "self": true } }
                   }
                 ]
               }
@@ -4790,7 +4806,7 @@
                     "id": "invocation-minions-of-chaos",
                     "name": "Minions of Chaos",
                     "summary": "Cast conjure elemental once with a warlock slot; then again after a long rest.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:conjure-elemental", "per": "long" } }
                   }
                 ]
               }
@@ -4804,7 +4820,7 @@
                     "id": "invocation-otherworldly-leap",
                     "name": "Otherworldly Leap",
                     "summary": "Cast jump on yourself at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:jump", "free": true, "self": true } }
                   }
                 ]
               }
@@ -4818,7 +4834,7 @@
                     "id": "invocation-whispers-of-the-grave",
                     "name": "Whispers of the Grave",
                     "summary": "Cast speak with dead at will, without a slot.",
-                    "automated": false
+                    "automated": true, "data": { "castSpell": { "spell": "srd51:spell:speak-with-dead", "free": true } }
                   }
                 ]
               }
@@ -4831,8 +4847,9 @@
                   {
                     "id": "invocation-lifedrinker",
                     "name": "Lifedrinker",
-                    "summary": "Hits with your pact weapon deal extra necrotic damage equal to your Charisma modifier (at least 1). Needs Pact of the Blade.",
-                    "automated": false
+                    "summary": "Your melee weapon hits deal extra damage equal to your Charisma modifier. Needs Pact of the Blade.",
+                    "automated": true,
+                    "data": { "weapon": { "kind": "melee", "damage": "cha" } }
                   }
                 ]
               }

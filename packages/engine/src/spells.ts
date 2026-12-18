@@ -98,6 +98,12 @@ export type SpellStep =
    * reactions. As the caster's bonus action it moves `moveFt` and strikes
    * (`summon.act`); it may strike a creature next to it as it appears.
    */
+  /**
+   * A familiar in the form picked (the spell's variants) comes to the point:
+   * one at a time, a new one in place of the old. It comes and goes with its
+   * master as a pet (`pet.call`, `pet.dismiss`).
+   */
+  | { op: 'familiar' }
   | { op: 'summon'; name: string; art: string; hp: number; hpPerSlot: number; moveFt: number; damage: DamageSpec[]; perTwoSlots?: string }
   /**
    * A lingering area held by concentration (SpellZone): a beam at the point
@@ -201,6 +207,9 @@ export interface SpellVariant {
   id: string;
   label: string;
   mods: EffectMods;
+  /** Find Familiar: the form's monster (content id); `chain`: only with Pact of the Chain. */
+  monster?: string;
+  chain?: boolean;
 }
 
 export interface SpellEntry {

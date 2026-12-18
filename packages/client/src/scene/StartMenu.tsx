@@ -111,7 +111,7 @@ export function StartMenu({
   const t = c.turn;
   const offTurn = inCombat && !isTurn;
   const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
-  const castableLevel = (l: number) => castable(c, l);
+  const castableLevel = (l: number, id?: string) => castable(c, l, id);
   const gone = (castingTime: string): string | null => {
     if (!inCombat) return castingTime === 'reaction' ? 'only as a reaction' : null;
     if (castingTime === 'reaction') return t.reactionUsed ? 'Reaction used' : null;
@@ -133,11 +133,11 @@ export function StartMenu({
   const pick = (a: Action) => {
     onAction(same(a) ? null : a);
   };
-  const cast = (s: SpellEntry) => pick({ kind: 'cast', spellId: s.id, ...castStart(c, s.level), targets: [] });
+  const cast = (s: SpellEntry) => pick({ kind: 'cast', spellId: s.id, ...castStart(c, s.level, s.id), targets: [] });
 
   const known = (c.spellcasting?.spells ?? [])
     .map((id) => spellEntry(id))
-    .filter((s): s is SpellEntry => !!s && playable(s) && castableLevel(s.level))
+    .filter((s): s is SpellEntry => !!s && playable(s) && castableLevel(s.level, s.id))
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   const left = (s: SpellEntry) => (actionUses(s) || 1) - (c.usesSpent?.[actionUseKey(s.id)] ?? 0);
   const spellTile = (s: SpellEntry): Tile => ({
@@ -145,7 +145,7 @@ export function StartMenu({
     name: s.name,
     ...(s.castingTime === 'bonus' ? { tag: 'bonus' } : s.castingTime === 'reaction' ? { tag: LEVEL[s.level] } : {}),
     why: gone(s.castingTime),
-    on: same({ kind: 'cast', spellId: s.id, ...castStart(c, s.level), targets: [] }),
+    on: same({ kind: 'cast', spellId: s.id, ...castStart(c, s.level, s.id), targets: [] }),
     go: () => cast(s),
     title: s.summary,
   });
@@ -207,12 +207,14 @@ export function StartMenu({
           title: f.summary,
         },
       ];
-    if (f.id === 'action-surge')
+    if (f.id === c.traits?.actionSurge?.featureId)
       return [
         {
           key: f.id,
           name: f.name,
-          why: none ?? (!inCombat || !isTurn ? 'on its turn in a fight' : t.surged ? 'already surged this turn' : !t.actionUsed ? 'its action first' : null),
+          why:
+            none ??
+            (!inCombat || !isTurn ? 'on its turn in a fight' : t.surged ? 'another action already taken this turn' : !t.actionUsed ? 'its action first' : null),
           go: fire({ type: 'action.surge', creatureId: c.id }),
           title: f.summary,
         },

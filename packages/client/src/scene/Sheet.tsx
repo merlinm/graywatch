@@ -351,7 +351,7 @@ export function Sheet({
   const diamondUse = (f: { id: string; uses?: { max: number } }): { intent: object; why: string | null } | null => {
     if (engineOff || !canAct || gm || !f.uses) return null;
     const none = f.uses.max - (character?.live?.usesSpent?.[f.id] ?? 0) <= 0 ? 'none left until a rest' : null;
-    if (f.id === 'action-surge')
+    if (f.id === c.traits?.actionSurge?.featureId)
       return {
         intent: { type: 'action.surge', creatureId: c.id },
         why:
@@ -359,7 +359,7 @@ export function Sheet({
           (!inCombat || !isTurn
             ? 'on its turn in a fight'
             : t.surged
-              ? 'already surged this turn'
+              ? 'another action already taken this turn'
               : !t.actionUsed
                 ? 'its action first: a surge brings it back'
                 : null),
@@ -380,12 +380,13 @@ export function Sheet({
     return spent && !(c.hasted && !t.hasteUsed) ? (t.attacksMade === 0 ? 'Action used' : 'No attacks left') : null;
   };
   /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take (spent: greyed). */
-  const castableLevel = (l: number) => castable(c, l);
+  const castableLevel = (l: number, id?: string) => castable(c, l, id);
   /*
    * Off its turn in a fight, the reaction spells it could cast now (house rule: at any moment) sit in
    * their own list above the levels, to be cast in a click; the levels then leave them out.
    */
-  const reactionSpells = inCombat && !isTurn ? spells.filter((s) => s.castingTime === 'reaction' && playable(s) && castableLevel(s.level) && !cantCast(s)) : [];
+  const reactionSpells =
+    inCombat && !isTurn ? spells.filter((s) => s.castingTime === 'reaction' && playable(s) && castableLevel(s.level, s.id) && !cantCast(s)) : [];
   /* Its automatic reactions, each switched on or off by a standing order (missing: on). */
   const orders = character?.reactionOrders ?? {};
   const setOrder = (k: ReactionKind, v: StandingOrder | null) => {
@@ -428,12 +429,12 @@ export function Sheet({
       : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
-    castableLevel(s.level) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);
+    castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);
   const on = (a: Action) =>
     action && JSON.stringify({ ...action, targets: undefined, mode: undefined }) === JSON.stringify({ ...a, targets: undefined, mode: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
   /* The rarer things it can do: the start menu lists the same. */
-  const specials = specialActs(c, { inCombat, isTurn, engineOff, zones, creatures });
+  const specials = specialActs(c, { inCombat, isTurn, engineOff, zones, creatures, companions: sheet?.companions });
   const subtitle = sheet
     ? sheet.classes && sheet.classes.length > 1
       ? `${tail(sheet.subrace ?? sheet.race)} ${sheet.classes.map((k) => `${tail(k.classId)} ${k.level}`).join(' / ')}`
@@ -634,7 +635,7 @@ export function Sheet({
                       className="row"
                       disabled={!canAct}
                       title={s.summary}
-                      onClick={() => onAction({ kind: 'cast', spellId: s.id, ...castStart(c, s.level), targets: [] })}
+                      onClick={() => onAction({ kind: 'cast', spellId: s.id, ...castStart(c, s.level, s.id), targets: [] })}
                     >
                       <span className="row-name">{s.name}</span>
                       <span className="row-num">{s.level > 0 ? `level ${defaultSlot(c.spellcasting?.slots ?? [], s.level)}` : 'cantrip'}</span>

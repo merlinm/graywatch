@@ -44,6 +44,17 @@ spell('undertow', 'Undertow', 1, 'conjuration',
       'A churning current seizes one creature: Strength save or 2d8 bludgeoning and restrained (it repeats the save at the end of each of its turns). 1d8 more per slot level.',
       one, [{'op': 'save', 'ability': 'str', 'half': False, 'damage': [dmg('2d8', 'bludgeoning', '1d8')], 'effect': {'conditions': ['restrained'], 'repeatSave': True}}],
       conc=True, rounds=10)
+spell('eldritch-curse', 'Eldritch Curse', 1, 'enchantment',
+      'As a bonus action you wreathe your magic in an eldritch curse: while you concentrate, your spells deal 2 more force damage to each creature they damage, on every hit or beam that lands and on every save made or failed.',
+      {'kind': 'self'}, [{'op': 'apply', 'mods': {'curse': 2}}], time='bonus', range='self', conc=True, rounds=600)
+SPELLS[-1]['classes'] = ['warlock']
+spell('wyrms-breath', "Wyrm's Breath", 0, 'evocation',
+      "The Emberwyrm's fire in your lungs: a 15-ft cone, Dexterity save, 2d6 fire, half on a success; 4d6 at 5th level, 6d6 at 11th and 8d6 at 17th.",
+      cone(15), [{'op': 'save', 'ability': 'dex', 'half': True, 'damage': [{'dice': '2d6', 'type': 'fire'}]}], range='self')
+SPELLS[-1]['cantripScaling'] = True
+spell('stopped-clock', 'Stopped Clock', 5, 'transmutation',
+      'The Hourglass Fiend stills the sand: every enemy within 30 ft makes a Wisdom save or is slowed for a minute (house rule: -2 AC, -2 on Dexterity saves, -2 to hit, no reactions), repeating the save at the end of each of its turns.',
+      {'kind': 'foes'}, [{'op': 'save', 'ability': 'wis', 'half': False, 'effect': {'mods': {'slowed': True, 'acBonus': -2}, 'repeatSave': True}}], range=30, rounds=10)
 spell('stage-fright', 'Stage Fright', 1, 'enchantment',
       'You fix a creature with the dread of every forgotten line: Wisdom save or frightened (it repeats the save at the end of each of its turns). One more creature per slot level.',
       upto(1), [{'op': 'save', 'ability': 'wis', 'half': False, 'effect': {'conditions': ['frightened'], 'repeatSave': True}}], conc=True, rounds=10)
@@ -419,24 +430,35 @@ sub('sorcerer', 'weaver', 'Channel Weaver', "Magic snags on you like wool on a t
 
 # ---------------------------------------------------------------- warlock (1, 6, 10; patron spells widen the list)
 
-sub('warlock', 'pearl-queen', 'The Pearl Queen', 'Your patron rules a palace of pearl beneath the waves and asks for songs and sunken treasure.', {
-    '1': G(resist=['cold'], spellList=sp('undertow', 'cure-wounds', 'hold-person', 'shatter', 'maelstrom', 'pearl-tide', 'control-water', 'ice-storm', 'cone-of-cold'), features=[
-        feat('tide-blessed', 'Tide-Blessed', 'You resist cold. Undertow, Cure Wounds, Hold Person, Shatter, Maelstrom, Pearl Tide, Control Water, Ice Storm and Cone of Cold are warlock spells for you.')]),
-    '6': G(features=[feat('nacre-skin', 'Nacre Skin', 'Your skin takes a pearly sheen: +1 AC.', data={'acBonus': {'value': 1}})]),
-    '10': G(resist=['bludgeoning'], features=[feat('deep-pressure', 'Deep Pressure', 'You resist bludgeoning damage.')]),
+THRALL = {'id': 'orchard-thrall', 'name': 'Orchard thrall', 'text': 'A skeleton grown in the Bone Orchard. It takes its own turn and claws with your spell attack.',
+               'size': 'medium', 'creatureType': 'undead', 'ac': {'base': 13}, 'hp': {'base': 5, 'perLevel': 3}, 'speedFt': 30,
+               'abilities': {'str': 14, 'dex': 14, 'con': 14, 'int': 6, 'wis': 10, 'cha': 4}, 'saves': [], 'skills': [], 'resist': [], 'immune': ['poison'],
+               'conditionImmune': ['poisoned', 'frightened'], 'darkvisionFt': 60,
+               'attacks': [{'id': 'claws', 'name': 'Bone claws', 'kind': 'melee', 'reachFt': 5, 'toHit': 'spell', 'dice': '1d8', 'plus': {'mod': 'cha'}, 'type': 'slashing'}],
+               'turn': 'own-turn', 'actCost': 'none', 'summon': {'when': 'rest', 'cost': 'action'}, 'lasts': None, 'limit': 1, 'rebuild': {'cost': 'action', 'spends': 'spell-slot'}}
+sub('warlock', 'bone-orchard', 'The Bone Orchard', 'Your patron is a grove where the dead are planted in rows; something old tends them, and pays in what it harvests.', {
+    '1': G(spellList=sp('inflict-wounds', 'false-life', 'ray-of-enfeeblement', 'vampiric-touch', 'animate-dead', 'blight', 'death-ward', 'contagion', 'cloudkill'), features=[
+        feat('grave-harvest', 'Grave Harvest', 'When you drop a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier plus your warlock level. Inflict Wounds, False Life, Ray of Enfeeblement, Vampiric Touch, Animate Dead, Blight, Death Ward, Contagion and Cloudkill are warlock spells for you.',
+             data={'tempHpOnKill': 'cha'})]),
+    '6': G(features=[feat('orchard-thrall', 'Orchard Thrall', "A skeletal servant rises from the orchard's soil at the end of each long rest and takes its own turn. It claws with your spell attack. Destroyed, it rises again for an action and a spell slot.",
+        data={'companion': THRALL})]),
+    '10': G(features=[feat('withering-root', 'Withering Root', "Your necrotic damage ignores resistance, and your thrall's hits heal you for half the damage they deal.", data={'pierceResist': ['necrotic'], 'thrallDrain': True})]),
 })
-sub('warlock', 'hourglass-sage', 'The Hourglass Sage', 'Your patron is an ancient sphinx who keeps the sands of time and trades riddles for moments.', {
+sub('warlock', 'hourglass-fiend', 'The Hourglass Fiend', 'Your patron is a fiend that keeps an hourglass of stolen moments: it lends you seconds, and always collects.', {
     '1': G(spellList=sp('wayfarers-boon', 'hourglass-curse', 'haste', 'slow', 'dimension-door', 'freedom-of-movement', 'legend-lore'), features=[
-        feat('borrowed-moment', 'Borrowed Moment', 'Add your Charisma modifier to initiative. Wayfarer\'s Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you.',
-             data={'initiative': 'cha'})]),
-    '6': G(skills=['history'], features=[feat('riddle-keeper', 'Riddle-Keeper', 'You gain proficiency in History (or another lore skill) and add your Intelligence modifier to initiative as well.', data={'initiative': 'int'})]),
-    '10': G(features=[feat('sands-ward', 'Sands Ward', 'Time bends around blows meant for you: +2 AC.', data={'acBonus': {'value': 2}})]),
+        feat('borrowed-moment', 'Borrowed Moment', "Once per short or long rest, after using your action on your turn, take another action; the debt is paid at once: your speed is halved until the end of your next turn. Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you.",
+             data={'borrowedMoment': True}, uses={'max': 1, 'per': 'short'})]),
+    '6': G(features=[feat('rewind', 'Rewind', 'Once per long rest, when damage would drop you to 0 hit points, the fiend turns its glass: the blow never lands, and you take none of it.', data={'rewind': True}, uses={'max': 1, 'per': 'long'})]),
+    '10': G(features=[feat('stopped-clock', 'Stopped Clock', 'Once per long rest, as an action, every enemy within 30 ft makes a Wisdom save against your spell save DC or is slowed for a minute (it repeats the save at the end of each of its turns).',
+        data={'castSpell': {'spell': 'original:spell:stopped-clock', 'free': True, 'per': 'long'}})]),
 })
 sub('warlock', 'emberwyrm', 'The Emberwyrm', 'Your patron is an old red-gold dragon who sleeps on a mountain of coin and dreams of you.', {
-    '1': G(resist=['fire'], spellList=sp('burning-hands', 'wyrmfire', 'cinder-bloom', 'fireball', 'fire-shield', 'wall-of-fire', 'flame-strike'), features=[
-        feat('dragon-scale', 'Dragon Scale', 'You resist fire. Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire and Flame Strike are warlock spells for you.')]),
-    '6': G(features=[feat('wyrm-hide', 'Wyrm Hide', 'Gold-red scales armor you: without armor, AC 13 + Dexterity.', data={'acFormula': {'base': 13, 'add': ['dex']}})]),
-    '10': G(features=[feat('hoard-sense', 'Hoard Sense', 'Add your Charisma modifier to initiative.', data={'initiative': 'cha'})]),
+    '1': G(spellList=sp('burning-hands', 'wyrmfire', 'cinder-bloom', 'fireball', 'fire-shield', 'wall-of-fire', 'flame-strike'), features=[
+        feat('wyrms-breath', "Wyrm's Breath", 'Once per short or long rest, as an action, you breathe a 15-ft cone of fire: Dexterity save against your spell save DC, 2d6 fire (4d6 at 5th level, 6d6 at 11th, 8d6 at 17th), half on a success. Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire and Flame Strike are warlock spells for you.',
+             data={'castSpell': {'spell': 'original:spell:wyrms-breath', 'free': True, 'per': 'short'}})]),
+    '6': G(features=[feat('hoards-hunger', "Hoard's Hunger", 'When you deal fire damage to a creature, your temporary hit points rise to your Charisma modifier (at least 1) if they are lower.', data={'fireHunger': True})]),
+    '10': G(resist=['fire'], features=[feat('scales-of-the-wyrm', 'Scales of the Wyrm', 'You resist fire, and a creature that hits you with a melee attack takes fire damage equal to your Charisma modifier.',
+        data={'retaliate': {'type': 'fire', 'ability': 'cha'}})]),
 })
 
 # ---------------------------------------------------------------- wizard (2, 6, 10; spellbook: granted spells are always prepared)

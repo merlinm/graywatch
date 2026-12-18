@@ -44,15 +44,15 @@ function replays(t: Table) {
 
 describe('spell content', () => {
   it('every spell is well formed', () => {
-    /* The SRD's 268, then Graywatch's own 23 (granted by its subclasses, on no class list). */
-    expect(SPELL_LIST.length).toBe(292);
+    /* The SRD's 268, then Graywatch's own 27 (granted by its subclasses and patrons, or on class lists of their own choosing). */
+    expect(SPELL_LIST.length).toBe(295);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(107);
+    expect(SPELLS).toHaveLength(111);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
-      /* Graywatch's own: granted by subclasses, or (Shimmery Barbs) on class lists of their own choosing. */ else
-        expect(s.classes.length === 0 || s.id === 'original:spell:shimmery-barbs').toBe(true);
+      /* Graywatch's own: granted by subclasses, or (Shimmery Barbs, Eldritch Curse) on class lists of their own choosing. */ else
+        expect(s.classes.length === 0 || ['original:spell:shimmery-barbs', 'original:spell:eldritch-curse'].includes(s.id)).toBe(true);
       expect(s.level).toBeLessThanOrEqual(6);
     }
     for (const s of SPELLS) {

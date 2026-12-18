@@ -95,6 +95,13 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
     case 'uses.spent':
       v.usesSpent = { ...(v.usesSpent ?? {}), [e.featureId]: e.used };
       break;
+    case 'pet.set': {
+      const pets = { ...(v.pets ?? {}) };
+      if (e.pet) pets[e.key] = structuredClone(e.pet);
+      else delete pets[e.key];
+      v.pets = pets;
+      break;
+    }
     case 'effect.lost':
       v.effects = (v.effects ?? []).filter((x) => x.id !== e.effectId);
       break;

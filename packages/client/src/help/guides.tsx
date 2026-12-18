@@ -851,6 +851,33 @@ const HOUSE_RULES: HelpGuide = {
             within 30 ft; the two swap places, and the ally's next attack within a minute adds the bard's die to its roll and damage.
           </li>
           <li>
+            <b>Familiars</b>: Find Familiar puts its creature on the map at a point you pick. Out of sight, it waits where it is kept, and its hit points with
+            it: <i>Call</i> it from the start menu to bring it back to within 30 ft (an action in a fight), <i>Dismiss</i> sends it away. A familiar never
+            attacks; it can deliver a touch spell for you within 100 ft, using its reaction (the Familiar chip by the hint bar). With Pact of the Chain it can
+            take the imp, pseudodragon, quasit or sprite form, and you may give up one of your attacks for it to strike with its reaction.
+          </li>
+          <li>
+            <b>Companions</b> a class brings (a Bone Orchard thrall) stand up at the end of a long rest, or when called, and keep their hit points as they come
+            and go. One destroyed is rebuilt from the start menu for its cost (a spell slot for the thrall).
+          </li>
+          <li>
+            <b>Warlock invocations</b> that give a spell show it on your spell list with how it is cast: at will with no slot, or once per long rest. Mystic
+            Arcanum is cast with no slot, once per long rest each. Eldritch Spear, Repelling Blast (each beam pushes a Large or smaller creature 10 ft), Dark
+            One's Own Luck (a d10 added by itself to a failed save it could turn round) and One with Shadows (start menu; invisible in dim light or darkness
+            until you move, attack or cast) all play themselves.
+          </li>
+          <li>
+            <b>Eldritch Curse</b> (1st level, a Graywatch spell for warlocks) replaces Hex: a bonus action and concentration, it adds 2 force damage to every
+            creature your spells damage, each hit or beam and each save, for as long as you hold it.
+          </li>
+          <li>
+            <b>Warlock patrons</b> are Graywatch's own. <i>The Bone Orchard</i> grants temporary hit points on a kill, then a skeletal thrall with its own turn,
+            then necrotic damage that ignores resistance. <i>The Hourglass Fiend</i> lends a second action once per short rest (the action pip lights up; your
+            speed halves until the end of your next turn), then Rewind once per long rest (the blow that would drop you to 0 never lands), then Stopped Clock.{' '}
+            <i>The Emberwyrm</i> gives a breath cone once per short rest, temporary hit points when you burn something, then fire resistance and scales that
+            scorch melee attackers.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

@@ -2177,30 +2177,30 @@
   ],
   "srd51:class:warlock": [
     {
-      "id": "pearl-queen",
-      "label": "The Pearl Queen",
-      "summary": "Your patron rules a palace of pearl beneath the waves and asks for songs and sunken treasure.",
+      "id": "bone-orchard",
+      "label": "The Bone Orchard",
+      "summary": "Your patron is a grove where the dead are planted in rows; something old tends them, and pays in what it harvests.",
       "levels": {
         "1": {
           "grants": {
-            "resist": ["cold"],
             "spellList": [
-              "original:spell:undertow",
-              "srd51:spell:cure-wounds",
-              "srd51:spell:hold-person",
-              "srd51:spell:shatter",
-              "original:spell:maelstrom",
-              "original:spell:pearl-tide",
-              "srd51:spell:control-water",
-              "srd51:spell:ice-storm",
-              "srd51:spell:cone-of-cold"
+              "srd51:spell:inflict-wounds",
+              "srd51:spell:false-life",
+              "srd51:spell:ray-of-enfeeblement",
+              "srd51:spell:vampiric-touch",
+              "srd51:spell:animate-dead",
+              "srd51:spell:blight",
+              "srd51:spell:death-ward",
+              "srd51:spell:contagion",
+              "srd51:spell:cloudkill"
             ],
             "features": [
               {
-                "id": "tide-blessed",
-                "name": "Tide-Blessed",
-                "summary": "You resist cold. Undertow, Cure Wounds, Hold Person, Shatter, Maelstrom, Pearl Tide, Control Water, Ice Storm and Cone of Cold are warlock spells for you.",
-                "automated": true
+                "id": "grave-harvest",
+                "name": "Grave Harvest",
+                "summary": "When you drop a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier plus your warlock level. Inflict Wounds, False Life, Ray of Enfeeblement, Vampiric Touch, Animate Dead, Blight, Death Ward, Contagion and Cloudkill are warlock spells for you.",
+                "automated": true,
+                "data": { "tempHpOnKill": "cha" }
               }
             ]
           }
@@ -2209,13 +2209,34 @@
           "grants": {
             "features": [
               {
-                "id": "nacre-skin",
-                "name": "Nacre Skin",
-                "summary": "Your skin takes a pearly sheen: +1 AC.",
+                "id": "orchard-thrall",
+                "name": "Orchard Thrall",
+                "summary": "A skeletal servant rises from the orchard's soil at the end of each long rest and takes its own turn. It claws with your spell attack. Destroyed, it rises again for an action and a spell slot.",
                 "automated": true,
                 "data": {
-                  "acBonus": {
-                    "value": 1
+                  "companion": {
+                    "id": "orchard-thrall",
+                    "name": "Orchard thrall",
+                    "text": "A skeleton grown in the Bone Orchard. It takes its own turn and claws with your spell attack.",
+                    "size": "medium",
+                    "creatureType": "undead",
+                    "ac": { "base": 13 },
+                    "hp": { "base": 5, "perLevel": 3 },
+                    "speedFt": 30,
+                    "abilities": { "str": 14, "dex": 14, "con": 14, "int": 6, "wis": 10, "cha": 4 },
+                    "saves": [],
+                    "skills": [],
+                    "resist": [],
+                    "immune": ["poison"],
+                    "conditionImmune": ["poisoned", "frightened"],
+                    "darkvisionFt": 60,
+                    "attacks": [{ "id": "claws", "name": "Bone claws", "kind": "melee", "reachFt": 5, "toHit": "spell", "dice": "1d8", "plus": { "mod": "cha" }, "type": "slashing" }],
+                    "turn": "own-turn",
+                    "actCost": "none",
+                    "summon": { "when": "rest", "cost": "action" },
+                    "lasts": null,
+                    "limit": 1,
+                    "rebuild": { "cost": "action", "spends": "spell-slot" }
                   }
                 }
               }
@@ -2224,13 +2245,13 @@
         },
         "10": {
           "grants": {
-            "resist": ["bludgeoning"],
             "features": [
               {
-                "id": "deep-pressure",
-                "name": "Deep Pressure",
-                "summary": "You resist bludgeoning damage.",
-                "automated": true
+                "id": "withering-root",
+                "name": "Withering Root",
+                "summary": "Your necrotic damage ignores resistance, and your thrall's hits heal you for half the damage they deal.",
+                "automated": true,
+                "data": { "pierceResist": ["necrotic"], "thrallDrain": true }
               }
             ]
           }
@@ -2238,9 +2259,9 @@
       }
     },
     {
-      "id": "hourglass-sage",
-      "label": "The Hourglass Sage",
-      "summary": "Your patron is an ancient sphinx who keeps the sands of time and trades riddles for moments.",
+      "id": "hourglass-fiend",
+      "label": "The Hourglass Fiend",
+      "summary": "Your patron is a fiend that keeps an hourglass of stolen moments: it lends you seconds, and always collects.",
       "levels": {
         "1": {
           "grants": {
@@ -2257,11 +2278,10 @@
               {
                 "id": "borrowed-moment",
                 "name": "Borrowed Moment",
-                "summary": "Add your Charisma modifier to initiative. Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you.",
+                "summary": "Once per short or long rest, after using your action on your turn, take another action; the debt is paid at once: your speed is halved until the end of your next turn. Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you.",
                 "automated": true,
-                "data": {
-                  "initiative": "cha"
-                }
+                "uses": { "max": 1, "per": "short" },
+                "data": { "borrowedMoment": true }
               }
             ]
           }
@@ -2270,39 +2290,25 @@
           "grants": {
             "features": [
               {
-                "id": "riddle-keeper",
-                "name": "Riddle-Keeper",
-                "summary": "You gain proficiency in History (or another lore skill) and add your Intelligence modifier to initiative as well.",
+                "id": "rewind",
+                "name": "Rewind",
+                "summary": "Once per long rest, when damage would drop you to 0 hit points, the fiend turns its glass: the blow never lands, and you take none of it.",
                 "automated": true,
-                "data": {
-                  "initiative": "int"
-                }
+                "uses": { "max": 1, "per": "long" },
+                "data": { "rewind": true }
               }
             ]
-          },
-          "choices": [
-            {
-              "id": "skill",
-              "label": "Skill: History (another if you have it)",
-              "kind": "skill",
-              "count": 1,
-              "from": ["history", "arcana", "insight", "investigation", "religion"]
-            }
-          ]
+          }
         },
         "10": {
           "grants": {
             "features": [
               {
-                "id": "sands-ward",
-                "name": "Sands Ward",
-                "summary": "Time bends around blows meant for you: +2 AC.",
+                "id": "stopped-clock",
+                "name": "Stopped Clock",
+                "summary": "Once per long rest, as an action, every enemy within 30 ft makes a Wisdom save against your spell save DC or is slowed for a minute (it repeats the save at the end of each of its turns).",
                 "automated": true,
-                "data": {
-                  "acBonus": {
-                    "value": 2
-                  }
-                }
+                "data": { "castSpell": { "spell": "original:spell:stopped-clock", "free": true, "per": "long" } }
               }
             ]
           }
@@ -2316,7 +2322,6 @@
       "levels": {
         "1": {
           "grants": {
-            "resist": ["fire"],
             "spellList": [
               "srd51:spell:burning-hands",
               "original:spell:wyrmfire",
@@ -2328,10 +2333,11 @@
             ],
             "features": [
               {
-                "id": "dragon-scale",
-                "name": "Dragon Scale",
-                "summary": "You resist fire. Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire and Flame Strike are warlock spells for you.",
-                "automated": true
+                "id": "wyrms-breath",
+                "name": "Wyrm's Breath",
+                "summary": "Once per short or long rest, as an action, you breathe a 15-ft cone of fire: Dexterity save against your spell save DC, 2d6 fire (4d6 at 5th level, 6d6 at 11th, 8d6 at 17th), half on a success. Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire and Flame Strike are warlock spells for you.",
+                "automated": true,
+                "data": { "castSpell": { "spell": "original:spell:wyrms-breath", "free": true, "per": "short" } }
               }
             ]
           }
@@ -2340,31 +2346,25 @@
           "grants": {
             "features": [
               {
-                "id": "wyrm-hide",
-                "name": "Wyrm Hide",
-                "summary": "Gold-red scales armor you: without armor, AC 13 + Dexterity.",
+                "id": "hoards-hunger",
+                "name": "Hoard's Hunger",
+                "summary": "When you deal fire damage to a creature, your temporary hit points rise to your Charisma modifier (at least 1) if they are lower.",
                 "automated": true,
-                "data": {
-                  "acFormula": {
-                    "base": 13,
-                    "add": ["dex"]
-                  }
-                }
+                "data": { "fireHunger": true }
               }
             ]
           }
         },
         "10": {
           "grants": {
+            "resist": ["fire"],
             "features": [
               {
-                "id": "hoard-sense",
-                "name": "Hoard Sense",
-                "summary": "Add your Charisma modifier to initiative.",
+                "id": "scales-of-the-wyrm",
+                "name": "Scales of the Wyrm",
+                "summary": "You resist fire, and a creature that hits you with a melee attack takes fire damage equal to your Charisma modifier.",
                 "automated": true,
-                "data": {
-                  "initiative": "cha"
-                }
+                "data": { "retaliate": { "type": "fire", "ability": "cha" } }
               }
             ]
           }

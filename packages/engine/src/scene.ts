@@ -291,6 +291,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'summon.acted': {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      if (turn && e.cost === 'action') turn.actionUsed = true;
       const t = s.tokens[e.summonId];
       if (!t) throw new Error(`summon.acted: unknown token ${e.summonId}`);
       t.pos = { ...e.to };
@@ -466,6 +467,29 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'font.used':
+    case 'pet.called':
+    case 'pet.dismissed': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
+    case 'familiar.struck': {
+      /* The master's attack, given up: as one made with the Attack action. */
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) {
+        turn.actionUsed = true;
+        turn.attacksMade += 1;
+      }
+      break;
+    }
+    case 'rewound':
+      break;
+    case 'shadows.merged': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      break;
+    }
     case 'glass.stepped':
     case 'weave.siphoned': {
       const turn = s.combat?.turns[e.creatureId];

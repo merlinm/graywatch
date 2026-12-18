@@ -428,7 +428,7 @@ describe('Fate Domain', () => {
 
   it('Action Surge: once the action is spent, it comes back with its attacks; once a turn, a use each', () => {
     const t = new Table({ rows: HALL });
-    t.hero('ana', 2, 1, { attacks: [sword()], sheet: { traits: { actionSurge: { uses: 1 } } } });
+    t.hero('ana', 2, 1, { attacks: [sword()], sheet: { traits: { actionSurge: { featureId: 'action-surge', name: 'Action Surge', uses: 1 } } } });
     t.monster(mob('goblin', 'g', 80), 3, 1);
     t.start([20, 1]);
     /* Not before the action is spent. */

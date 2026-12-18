@@ -68,7 +68,7 @@ import {
   type SpellDef,
   type SpellStep,
 } from './spells';
-import { monster as monsterDef, monsterInit } from './content';
+import { monster as monsterDef, monsterInit, type MonsterDef } from './content';
 import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
@@ -112,7 +112,9 @@ import {
   type HitCarry,
   type CastWait,
   type LiveEvent,
+  type Bond,
   type Monster,
+  type PetRecord,
   type MonsterFields,
   type PendingReaction,
   type ReactionAnswer,
@@ -144,7 +146,7 @@ import {
   type ScaleBase,
   type Spellcasting,
 } from './types';
-import { newlyRevealed, partyEyes, partySight } from './sight';
+import { lightCells, newlyRevealed, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
 /* ================================================================== */
@@ -197,6 +199,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'font',
   'siphon',
   'glass.step',
+  'shadows.merge',
+  'familiar.strike',
   'mask.don',
   'verse.sing',
   'dance',
@@ -227,6 +231,10 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'font',
   'siphon',
   'glass.step',
+  'shadows.merge',
+  'pet.call',
+  'pet.dismiss',
+  'familiar.strike',
   'mask.don',
   'verse.sing',
   'dance',
@@ -342,6 +350,11 @@ function revealFog(c: Ctx, events: Routed[]) {
 
 function scene(c: Ctx, e: SceneEvent) {
   c.emit({ stream: 'scene', id: c.w.scene.id, event: e });
+  /* Moving of its own accord ends what holds only while it stays still (One with Shadows); a GM's lift or a shove does not. */
+  if ((e.type === 'moved' && !e.gm) || e.type === 'teleported') {
+    const held = vitalsOf(c, e.creatureId)?.effects.filter((fx) => fx.mods.untilMoves) ?? [];
+    for (const fx of held) loseEffect(c, e.creatureId, fx.id, 'moved');
+  }
 }
 
 /**
@@ -539,10 +552,17 @@ function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean
  * Applies damage, then everything that follows from it: dropping to 0 HP,
  * dying, death, concentration checks, waking sleepers.
  */
-function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
-  dealDamageToHp(c, sourceId, targetId, parts, crit);
+function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: DamageRecord[], crit: boolean) {
+  const src = sourceId ? creatureOf(c.w, sourceId) : null;
+  /* Withering Root: its necrotic damage ignores resistance. */
+  const pierce = src?.traits?.pierceResist;
+  const parts = pierce
+    ? given.map((p) => (p.modifier === 'resisted' && pierce.includes(p.type) ? { ...p, applied: p.raw, modifier: 'none' as const } : p))
+    : given;
+  if (dealDamageToHp(c, sourceId, targetId, parts, crit) === false) return;
   const total = parts.reduce((n, p) => n + p.applied, 0);
   if (total <= 0) return;
+  if (src && src.id !== targetId) afterHurting(c, src, parts, total);
   const t = creatureOf(c.w, targetId);
   if (!t) return;
   for (const fx of [...t.effects]) if (fx.endsOnDamage) loseEffect(c, targetId, fx.id, 'took damage');
@@ -574,6 +594,13 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
   const absorbed = Math.min(t.tempHp, total);
   const toHp = total - absorbed;
   const hpBefore = t.hp;
+  /* Rewind: damage that would drop it to 0 never lands, a use spent. */
+  const rewind = t.traits?.rewind;
+  if (rewind && hpBefore > 0 && toHp >= hpBefore && (t.usesSpent?.[rewind.featureId] ?? 0) < rewind.uses) {
+    live(c, t.id, { type: 'uses.spent', targetId: t.id, featureId: rewind.featureId, used: (t.usesSpent?.[rewind.featureId] ?? 0) + 1, reason: rewind.name });
+    scene(c, { type: 'rewound', creatureId: t.id, amount: total, source: rewind.name });
+    return false;
+  }
   /* Death Ward: the first drop to 0 stops at 1, and the ward is spent. */
   const ward = hpBefore > 0 && toHp >= hpBefore ? t.effects.find((fx) => fx.mods.deathWard && (fx.endsAt === null || fx.endsAt > c.w.scene.clock)) : undefined;
   const hpAfter = ward ? 1 : Math.max(0, hpBefore - toHp);
@@ -601,7 +628,13 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
       const killer = sourceId ? creatureOf(c.w, sourceId) : null;
       const gain = killer?.traits?.tempHpOnKill ?? 0;
       if (killer && gain > 0 && isHostile(killer, t) && isAlive(killer) && gain > killer.tempHp)
-        live(c, killer.id, { type: 'tempHp.gained', targetId: killer.id, before: killer.tempHp, after: gain, source: "Dark One's Blessing" });
+        live(c, killer.id, {
+          type: 'tempHp.gained',
+          targetId: killer.id,
+          before: killer.tempHp,
+          after: gain,
+          source: killer.traits?.tempHpOnKillSource ?? "Dark One's Blessing",
+        });
     }
     return;
   }
@@ -968,7 +1001,7 @@ function rollSave(
   let success = false;
   let bonusDice: BonusDie[] = [];
   /* A spell's summoned weapon shrugs off every save (house rule); so does a creature a sorcerer's Careful Spell spares. */
-  const sure = !!target.summon || threats.includes('careful');
+  const sure = (!!target.summon && !target.summon.pet) || threats.includes('careful');
   if (sure) success = true;
   else if (!sc.autoFail) {
     if (natural) {
@@ -990,6 +1023,14 @@ function rollSave(
     total += inspired.roll;
     success = total >= dc;
   }
+  /* Dark One's Own Luck: its own die, on a failed save it could still turn round, once between rests. */
+  const own = target.traits?.ownLuck;
+  let luck: { name: string; die: string; roll: number } | undefined;
+  if (!success && roll && !sc.autoFail && own && (target.usesSpent?.[own.featureId] ?? 0) < own.uses && dieSides(own.die) >= dc - total) {
+    luck = { name: own.name, die: own.die, roll: rollDice(`1${own.die}`, c.rng).total };
+    total += luck.roll;
+    success = total >= dc;
+  }
   scene(c, {
     type: 'save.rolled',
     targetId: target.id,
@@ -1004,8 +1045,17 @@ function rollSave(
     label,
     ...(bonusDice.length ? { bonusDice } : {}),
     ...(inspired ? { inspired } : {}),
+    ...(luck ? { luck } : {}),
     by,
   });
+  if (luck && own)
+    live(c, target.id, {
+      type: 'uses.spent',
+      targetId: target.id,
+      featureId: own.featureId,
+      used: (target.usesSpent?.[own.featureId] ?? 0) + 1,
+      reason: own.name,
+    });
   if (muse) loseEffect(c, target.id, muse.id, INSPIRATION_SPENT);
   return success;
 }
@@ -1043,7 +1093,13 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
   const mode = rollBy(c.w.scene.settings, target.controller, 'saves');
   const threats = threatsOf(c, target.id, then);
-  if (mode === 'engine' || target.controller === null || target.summon || threats.includes('careful') || saveContext(target, ability, threats).autoFail) {
+  if (
+    mode === 'engine' ||
+    target.controller === null ||
+    (target.summon && !target.summon.pet) ||
+    threats.includes('careful') ||
+    saveContext(target, ability, threats).autoFail
+  ) {
     const success = rollSave(c, target, ability, dc, label, 'server', undefined, threats);
     saveOutcome(c, target.id, success, then, sourceId, ability);
     return;
@@ -1416,6 +1472,18 @@ function attackToHit(
   };
 }
 
+/** Eldritch Curse: what more force damage this caster's spells deal, to each creature they damage. */
+function curseOn(c: Ctx, casterId: string): number {
+  const fxs = vitalsOf(c, casterId)?.effects ?? [];
+  return fxs.reduce((n, fx) => n + (fx.mods.curse && (fx.endsAt === null || fx.endsAt > c.w.scene.clock) ? fx.mods.curse : 0), 0);
+}
+
+/** Eldritch Curse's force damage, as a rolled part added to a spell's damage on one creature. */
+function curseParts(c: Ctx, casterId: string): RolledDamage[] {
+  const n = curseOn(c, casterId);
+  return n ? [{ type: 'force', dice: '', rolls: [], bonus: n, raw: n }] : [];
+}
+
 /** A hit's damage, before Reduce's 1d4 off: the attack's own, what the hit earned, and what effects add to a weapon hit. */
 function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   const { attackerId, targetId, spellId } = carry;
@@ -1435,6 +1503,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     ...ctx.attack.damage.map((d, k) => (k === 0 && rally ? { ...d, bonus: d.bonus + rally } : d)),
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
+    /* Eldritch Curse: the caster's spell hits deal more force. */
+    ...(spellId && curseOn(c, attackerId) ? [{ dice: '0', bonus: curseOn(c, attackerId), type: 'force' as const }] : []),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
     /* Verse of Valor: 1d4 more thunder on a weapon hit. */
     ...(!spellId && attacker.verses?.includes('valor') ? [{ dice: '1d4', bonus: 0, type: 'thunder' as const }] : []),
@@ -1490,6 +1560,14 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     dealDamage(c, attackerId, targetId, records, crit);
   }
   if (smite) brand(c, attackerId, targetId, smite);
+  /* Repelling Blast: the hit shoves a Large or smaller creature straight away from the caster. */
+  const repel = spellId && attacker.traits?.repel?.spells.includes(spellId) ? attacker.traits.repel : null;
+  const shoved = repel ? creatureOf(c.w, targetId) : null;
+  if (repel && shoved && shoved.sizeFt <= 10) {
+    const from = c.castFrom?.id === attackerId ? c.castFrom.pos : attacker.pos;
+    const p = pushTo(board(c), shoved, from, repel.ft);
+    if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...shoved.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+  }
   /* Fire Shield: a melee hit from within 5 ft burns (or chills) the attacker back. */
   const shield = t.effects.find((fx) => fx.mods.retaliate && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
   const struck = view(c, attackerId);
@@ -1497,7 +1575,14 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     const back = shield.mods.retaliate!;
     dealDamage(c, targetId, attackerId, rollDamage(c, struck, [{ dice: back.dice, bonus: 0, type: back.type }], false), false);
   }
+  /* Scales of the Wyrm: a melee hit from within 5 ft scorches the attacker. */
+  const scales = t.traits?.retaliate;
+  const scorched = view(c, attackerId);
+  if (scales && ctx.attack.kind === 'melee' && withinFt(scorched, t, 5) && isAlive(scorched) && !scorched.death.dead)
+    dealDamage(c, targetId, attackerId, rollDamage(c, scorched, [{ dice: '0', bonus: scales.amount, type: scales.type }], false), false);
   const rider = ctx.attack.onHit;
+  /* A hit that destroyed a summoned or bonded creature took it off the map: no rider to follow. */
+  if (!creatureOf(c.w, targetId)) return;
   const after = view(c, targetId);
   /* More damage on a failed save (venom), rolled now, halved on a success when the rider says so. */
   if (rider?.damage?.length && isAlive(after) && !after.death.dead) {
@@ -1519,6 +1604,16 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
       op: 'condition',
       condition: cond,
     });
+}
+
+/** What hurting a creature gives the one who hurt it: a thrall's owner healed (Withering Root), temporary hit points from fire (Hoard's Hunger). */
+function afterHurting(c: Ctx, src: Creature, parts: DamageRecord[], total: number) {
+  const ownerId = src.bond?.pet ? src.bond.casterId : null;
+  const owner = ownerId ? creatureOf(c.w, ownerId) : null;
+  if (owner?.traits?.thrallDrain && total >= 2 && isAlive(owner) && !owner.death.dead && owner.hp < owner.maxHp) heal(c, owner, Math.floor(total / 2));
+  const hunger = src.traits?.fireHunger;
+  if (hunger && parts.some((p) => p.type === 'fire' && p.applied > 0) && isAlive(src) && !src.death.dead && hunger.amount > src.tempHp)
+    live(c, src.id, { type: 'tempHp.gained', targetId: src.id, before: src.tempHp, after: hunger.amount, source: hunger.source });
 }
 
 /** A drawing touch (Vampiric Touch): the caster regains half the hit points the target lost, temporary ones included. */
@@ -1722,6 +1817,9 @@ function removeToken(c: Ctx, tokenId: string) {
   endConcentration(c, who.id, `${who.name} left`);
   endVerses(c, who.id, `${who.name} left`);
   if (who.kind === 'monster') for (const fx of [...view(c, who.id).effects]) loseEffect(c, who.id, fx.id, 'left the scene');
+  /* A familiar or companion: its owner keeps its hit points for when it comes back. */
+  const pet = c.w.scene.monsters[who.id];
+  if (pet) petLeaves(c, pet);
   scene(c, { type: 'token.removed', tokenId: who.id, combat: patch });
   if (who.kind === 'character') c.emit({ stream: 'character', id: who.id, event: { type: 'character.left', sceneId: c.w.scene.id } });
   if (wasCurrent && patch?.order.length) startTurnFrom(c, patch.turnIndex, cb!.round);
@@ -2176,7 +2274,7 @@ const SONG_FT = 30;
 const DRYAD_RANGE_FT = 60;
 
 /** A creature a feature calls up, built as `token.place` builds a monster. */
-function bondedMonster(c: Ctx, init: MonsterInit, bond: { casterId: string; effectId: string }): Monster {
+function bondedMonster(c: Ctx, init: MonsterInit, bond: Bond): Monster {
   const { hp: _hp, tempHp: _t, conditions: _k, controller, slotsUsed: _s, effects: _fx, concentration: _conc, id: _id, ...stats } = structuredClone(init);
   return {
     ...stats,
@@ -2203,6 +2301,137 @@ function openNear(c: Ctx, p: Cell, d: number): Cell | null {
   for (let dy = -30; dy <= 30; dy += 5) for (let dx = -30; dx <= 30; dx += 5) if (dx || dy) spots.push({ x: p.x + dx, y: p.y + dy });
   spots.sort((a, z) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(z.x - p.x, z.y - p.y) || a.y - z.y || a.x - z.x);
   return spots.find((q) => onMap(c, q) && fits(b.map, q, d) && !occupantsAt(b, q, d).length) ?? null;
+}
+
+/** Where a once-a-long-rest spell grant's use is kept, in Vitals.usesSpent. */
+export const grantKey = (spellId: string) => `grant:${spellId}`;
+
+/* ---------------- Familiars and companions ---------------- */
+
+/** The key of a character's familiar among its pets. */
+export const FAMILIAR = 'familiar';
+export const FIND_FAMILIAR = 'srd51:spell:find-familiar';
+/** How far off a familiar may deliver its master's touch spell; how far from its master it comes back. */
+export const FAMILIAR_TOUCH_FT = 100;
+export const PET_CALL_FT = 30;
+
+/** A character's familiar or companions standing on this map ('familiar', or the companion's id). */
+export function petsOf(w: World, ownerId: string, key: string): Monster[] {
+  return Object.values(w.scene.monsters).filter(
+    (m) => !!w.scene.tokens[m.id] && ((m.bond?.casterId === ownerId && m.bond.pet === key) || (m.summon?.casterId === ownerId && m.summon.pet === key)),
+  );
+}
+
+/** Creatures called up mid-fight join it right after `after`, each rolling initiative. */
+function joinAfter(c: Ctx, after: string, ids: string[]) {
+  let prev = after;
+  for (const id of ids) {
+    const cb = c.w.scene.combat!;
+    const r = rollInitiative(c, view(c, id));
+    const rest = cb.order.filter((x) => x !== id);
+    const order = [...rest.slice(0, rest.indexOf(prev) + 1), id, ...rest.slice(rest.indexOf(prev) + 1)];
+    const current = cb.order[cb.turnIndex]!;
+    scene(c, { type: 'combat.joined', ...r, total: cb.initiative[after] ?? r.total, order, turnIndex: order.indexOf(current) });
+    prev = id;
+  }
+}
+
+/**
+ * A familiar or companion comes to `at`, with the hit points its record
+ * keeps: a token of its own, held by an effect on its owner, and its record
+ * kept with the owner. `ownerTurn`: it acts in its owner's turn (as a
+ * spell's weapon) rather than its own.
+ */
+function placePet(
+  c: Ctx,
+  who: Creature,
+  key: string,
+  rec: PetRecord,
+  init: MonsterInit,
+  at: Cell,
+  o: {
+    made: boolean;
+    cost: 'action' | 'bonus' | 'none';
+    lasts: number | null;
+    art: string | null;
+    familiar?: boolean;
+    ownerTurn?: { moveFt: number; cost: 'action' | 'bonus' | 'none' };
+  },
+) {
+  let id = `p${c.w.scene.version + 1}`;
+  while (c.w.scene.tokens[id] || c.w.characters[id]) id += 'p';
+  const fx: CreatureEffect = {
+    id: `${c.w.scene.id}/${id}`,
+    spellId: key === FAMILIAR ? 'familiar' : `companion:${key}`,
+    name: rec.name,
+    caster: refOf(c, who.id),
+    concentration: false,
+    conditions: [],
+    mods: { summon: id },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: o.lasts === null ? null : c.w.scene.clock + o.lasts,
+    tickOn: null,
+    untilTurnEnd: null,
+  };
+  gainEffect(c, who.id, fx);
+  const link = { casterId: who.id, effectId: fx.id };
+  const monster = bondedMonster(
+    c,
+    { ...init, id, name: rec.name, controller: who.controller, hp: rec.hp },
+    { ...link, pet: key, ...(o.familiar ? { familiar: true } : {}) },
+  );
+  if (o.ownerTurn) {
+    delete monster.bond;
+    monster.summon = { ...link, moveFt: o.ownerTurn.moveFt, cost: o.ownerTurn.cost, pet: key };
+  }
+  scene(c, { type: 'token.placed', token: { id, kind: 'monster', pos: { ...at }, side: who.side, hidden: false, art: o.art }, monster });
+  live(c, who.id, { type: 'pet.set', targetId: who.id, key, pet: { ...rec, name: monster.name }, reason: o.made ? 'came' : 'called back' });
+  scene(c, { type: 'pet.called', creatureId: who.id, key, petId: id, cost: o.cost, made: o.made });
+  if (!o.ownerTurn && c.w.scene.mode === 'combat' && view(c, who.id).inCombat) joinAfter(c, who.id, [id]);
+}
+
+/** A familiar or companion leaving the map: its record keeps its hit points; one that fell is gone (a familiar for good, a companion till rebuilt). */
+function petLeaves(c: Ctx, m: Monster) {
+  const link = m.bond?.pet ? m.bond : m.summon?.pet ? m.summon : null;
+  if (!link?.pet) return;
+  const rec = c.w.characters[link.casterId]?.live?.pets?.[link.pet];
+  if (!rec) return;
+  const fell = m.hp === 0;
+  const pet = !fell ? { ...rec, hp: m.hp } : m.bond?.familiar ? null : { ...rec, hp: 0, gone: true };
+  live(c, link.casterId, { type: 'pet.set', targetId: link.casterId, key: link.pet, pet, reason: fell ? `${m.name} fell` : `${m.name} left` });
+}
+
+/** Where a familiar or companion may come: within 30 ft of its owner, on open floor nobody holds. */
+function petSpot(c: Ctx, who: Creature, p: unknown, sizeFt: number, name: string): Cell {
+  const q = isCell(p) && onMap(c, p) ? p : fail('invalid', 'that point is off the map');
+  if (!withinFt(who, { pos: q, sizeFt }, PET_CALL_FT)) fail('out_of_range', `${name} comes within ${PET_CALL_FT} ft of ${who.name}`);
+  const b = board(c);
+  if (!fits(b.map, q, sizeFt)) fail('blocked', 'that space is not open floor');
+  if (occupantsAt(b, q, sizeFt).length) fail('occupied', 'that space is taken');
+  return { x: q.x, y: q.y };
+}
+
+/** A familiar as its form makes it: the form's numbers, named for its master. */
+function familiarInit(def: MonsterDef, who: Creature): MonsterInit {
+  return monsterInit(def, { id: 'familiar', name: `${who.name}'s ${def.name.toLowerCase()}` });
+}
+
+/** What calling a companion spends: a spell slot (the lowest left), or uses of a feature. */
+function spendFor(c: Ctx, who: Creature, spends: string, amount: number, why: string) {
+  if (spends === 'spell-slot') {
+    const sc = who.spellcasting;
+    const level = sc ? sc.slots.findIndex((n, k) => k > 0 && n - (who.slotsUsed[k] ?? 0) > 0) : -1;
+    if (level < 1) fail('no_slot', `${who.name} has no spell slot left for ${why}`);
+    live(c, who.id, { type: 'slot.used', targetId: who.id, level });
+    return;
+  }
+  const f = c.w.characters[who.id]?.sheet?.features.find((x) => x.id === spends && x.uses);
+  if (!f?.uses) return fail('invalid', `${why} draws on something ${who.name} does not have`);
+  const used = who.usesSpent?.[f.id] ?? 0;
+  const left = f.uses.max - used;
+  if (left < amount) fail('invalid', `${who.name} has ${left > 0 ? `only ${left}` : 'no'} ${f.name} left`);
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: f.id, used: used + amount, reason: why });
 }
 
 /** A creature's turn ends: a burning ball beside it (Flaming Sphere) scorches it. */
@@ -2543,8 +2772,10 @@ interface CastPlan {
   empower: number;
   /** Crimson Rite: no slot spent, hit points instead. */
   rite: boolean;
-  /** Cast from the Mirrorsoul's reflection: its space. */
-  glass: { id: string; pos: Cell } | null;
+  /** Granted by a feature: `free`, no slot spent; `limited`, once between long rests. */
+  grant: { free: boolean; limited: boolean } | null;
+  /** Cast from the Mirrorsoul's reflection: its space; or a touch spell delivered by the caster's familiar (`familiar`). */
+  glass: { id: string; pos: Cell; familiar?: boolean } | null;
 }
 
 /** What a Metamagic option costs on this spell cast with this slot (Twinned: the spell's level, 1 for a cantrip). */
@@ -2629,7 +2860,15 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
 
   let slot = 0;
   const rite = !!i.rite;
-  if (sp.level > 0) {
+  /* A spell a feature grants: with no slot (an invocation at will, Mystic Arcanum), or with one but once between long rests. */
+  const grant = sc?.grants?.[sp.id];
+  const free = !!grant?.free;
+  const limited = !!grant?.per && (free || !grant.known);
+  if (limited && (who.usesSpent?.[grantKey(sp.id)] ?? 0) >= 1)
+    fail('no_slot', `${who.name} has used ${grant!.source}: it comes back after a ${grant!.per === 'short' ? 'short or long' : 'long'} rest`);
+  if (free && rite) fail('invalid', `${sp.name} needs no slot: no Crimson Rite for it`);
+  if (free) slot = grant!.level ?? sp.level;
+  else if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
     if (rite) {
@@ -2660,12 +2899,27 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (points > payable) fail('invalid', `${who.name} has ${payable} sorcery points to spend; that takes ${points}`);
   /* Distant Spell: twice the range, or 30 ft for a touch. Extended Spell: twice as long, up to 24 hours. */
   if (meta.includes('distant')) sp = { ...sp, rangeFt: sp.rangeFt === 'touch' ? 30 : sp.rangeFt === 'self' ? sp.rangeFt : sp.rangeFt * 2 };
+  /* Eldritch Spear: farther. */
+  const reach = who.traits?.spellRange;
+  if (reach?.spells.includes(sp.id) && typeof sp.rangeFt === 'number' && reach.ft > sp.rangeFt) sp = { ...sp, rangeFt: reach.ft };
   if (meta.includes('extended') && sp.durationRounds !== null) sp = { ...sp, durationRounds: Math.min(14_400, sp.durationRounds * 2) };
   const twin = meta.includes('twinned');
 
   /* Cast from the glass (Mirrorsoul): range, sight and areas are measured from the reflection. */
   let from: Creature = who;
-  let glass: { id: string; pos: Cell } | null = null;
+  let glass: { id: string; pos: Cell; familiar?: boolean } | null = null;
+  if (i.familiar) {
+    /* Find Familiar: a touch spell delivered by the familiar, within 100 ft, with its reaction. */
+    if (i.glass) fail('invalid', 'cast from the reflection or through the familiar, not both');
+    if (sp.rangeFt !== 'touch') fail('invalid', `only a touch spell goes through a familiar; ${sp.name} is not one`);
+    const f = petsOf(c.w, who.id, FAMILIAR)[0] ?? fail('invalid', `${who.name}'s familiar is not here`);
+    const fam = view(c, f.id);
+    if (!withinFt(who, fam, FAMILIAR_TOUCH_FT)) fail('out_of_range', `${fam.name} must be within ${FAMILIAR_TOUCH_FT} ft of ${who.name}`);
+    if (fam.hp === 0 || isIncapacitated(fam)) fail('incapacitated', `${fam.name} cannot act`);
+    if (c.w.scene.combat?.turns[fam.id]?.reactionUsed) fail('no_action', `${fam.name} has already used its reaction`);
+    from = { ...who, pos: { ...fam.pos } };
+    glass = { id: fam.id, pos: { ...fam.pos }, familiar: true };
+  }
   if (i.glass) {
     if (!who.traits?.mirrorsoul) fail('invalid', `${who.name} has no reflection to cast from`);
     if (sp.id === MIRROR_REFLECTION) fail('invalid', 'the reflection is called from where you stand');
@@ -2682,6 +2936,14 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     targets = area;
   } else if (t.kind === 'point') {
     const at = checkSpellPoint(b, sp, from, i.point);
+    /* A familiar comes in an open space, in a form its master may take (the chain's only with Pact of the Chain). */
+    if (sp.steps.some((st) => st.op === 'familiar')) {
+      const form = sp.variants?.find((x) => x.id === i.variant);
+      const def = form && monsterDef(form.monster ?? form.id);
+      if (form?.chain && !who.traits?.pactChain) fail('invalid', `only a warlock of the chain's familiar can be a ${form.label}`);
+      if (def && !fits(b.map, at, SIZE_FT[def.size])) fail('blocked', 'that space is not open floor');
+      if (def && occupantsAt(b, at, SIZE_FT[def.size]).length) fail('occupied', 'that space is taken');
+    }
     /* A weapon appears in an open space, and may strike a creature beside it at once (Spiritual Weapon). */
     if (sp.steps.some((st) => st.op === 'summon')) {
       if (!fits(b.map, at, 5)) fail('blocked', 'that space is not open floor');
@@ -2744,6 +3006,8 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     }
     targets = [...ids];
   }
+  /* Granted on oneself only (Armor of Shadows). */
+  if (free && grant!.self && targets.some((id) => id !== who.id)) fail('invalid', `${grant!.source}: ${sp.name} on yourself only`);
   const isPt = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x) && Number.isInteger((p as Cell).y);
   return {
     sp,
@@ -2755,6 +3019,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     point: aimsAtPoint(t) && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
     toward: aimsToward(t) && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
     variant: variantOf(sp, i.variant),
+    grant: grant ? { free, limited } : null,
     meta,
     points,
     ward,
@@ -2826,8 +3091,17 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(plan.points ? { points: plan.points } : {}),
     ...(plan.rite ? { rite: true } : {}),
     ...(plan.glass ? { from: { ...plan.glass.pos } } : {}),
+    ...(plan.glass?.familiar ? { via: plan.glass.id } : {}),
   });
-  if (slot > 0 && !plan.rite) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (slot > 0 && !plan.rite && !plan.grant?.free) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (plan.grant?.limited)
+    live(c, caster.id, {
+      type: 'uses.spent',
+      targetId: caster.id,
+      featureId: grantKey(sp.id),
+      used: (caster.usesSpent?.[grantKey(sp.id)] ?? 0) + 1,
+      reason: caster.spellcasting?.grants?.[sp.id]?.source ?? sp.name,
+    });
   /* Crimson Rite: hit points for the slot, once between rests. */
   if (plan.rite) {
     payHp(c, caster.id, RITE_PER_LEVEL * slot, `Crimson Rite (${sp.name})`);
@@ -2840,6 +3114,9 @@ function castSpell(c: Ctx, plan: CastPlan) {
     });
   }
   if (plan.glass) c.castFrom = { id: caster.id, pos: { ...plan.glass.pos } };
+  /* The familiar delivers it: its reaction. */
+  if (plan.glass?.familiar && c.w.scene.combat?.turns[plan.glass.id])
+    scene(c, { type: 'reaction.used', creatureId: plan.glass.id, name: `${sp.name}, delivered`, forId: null });
   if (discharge) scene(c, { type: 'weave.discharged', creatureId: caster.id, ...discharge });
   if (plan.points)
     payPoints(c, view(c, caster.id), plan.points, [...plan.meta.map((m) => METAMAGIC_NAMES[m]), ...(plan.ward ? ['Elemental Affinity'] : [])].join(', '));
@@ -2929,7 +3206,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
           const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
           const push = st.pushFt ? { push: { from: { ...(plan.glass?.pos ?? caster.pos) }, ft: st.pushFt } } : {};
           const meta = { ...(plan.careful.includes(id) ? { careful: true } : {}), ...(plan.heightened === id ? { heightened: true } : {}) };
-          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push, ...meta });
+          const cursed = damage.length ? [...damage, ...curseParts(c, caster.id)] : damage;
+          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage: cursed, half, effect: fx, ...push, ...meta });
         }
         if (fx?.concentration) settleConcentration(c, caster.id);
         break;
@@ -2938,7 +3216,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
         for (const id of plan.targets) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
-          dealDamage(c, caster.id, id, toRecords(x, spellDamage(c, st.damage, sp, slot, caster, plan.empower)), false);
+          dealDamage(c, caster.id, id, toRecords(x, [...spellDamage(c, st.damage, sp, slot, caster, plan.empower), ...curseParts(c, caster.id)]), false);
         }
         break;
       case 'heal':
@@ -3013,6 +3291,22 @@ function castSpell(c: Ctx, plan: CastPlan) {
           else gainEffect(c, id, fx);
         }
         settleConcentration(c, caster.id);
+        break;
+      }
+      case 'familiar': {
+        const at = plan.point ?? fail('invalid', `${sp.name} needs a point`);
+        const form = sp.variants?.find((x) => x.id === plan.variant);
+        const def = (form && monsterDef(form.monster ?? form.id)) ?? fail('invalid', `${sp.name}: no such form`);
+        /* One familiar at a time: the old one goes, on the map or off it. */
+        for (const old of petsOf(c.w, caster.id, FAMILIAR)) loseEffect(c, caster.id, old.bond!.effectId, 'a new familiar');
+        const init = familiarInit(def, caster);
+        placePet(c, view(c, caster.id), FAMILIAR, { name: init.name, hp: init.maxHp, form: def.id }, init, at, {
+          made: true,
+          cost: 'none',
+          lasts: null,
+          art: MONSTER_ART[def.id] ?? null,
+          familiar: true,
+        });
         break;
       }
       case 'summon': {
@@ -3392,6 +3686,8 @@ function standingOrder(c: Ctx, reactorId: string): StandingOrder {
 /** The first melee attack that can reach the target right now, if any. */
 function reactionAttack(c: Ctx, reactorId: string, targetId: string): string | null {
   const b = board(c);
+  /* A familiar makes no attacks of its own. */
+  if (b.creatures[reactorId]?.bond?.familiar) return null;
   for (const a of b.creatures[reactorId]?.attacks ?? []) {
     if (a.kind !== 'melee') continue;
     try {
@@ -3892,7 +4188,11 @@ const HANDLERS: Handlers = {
       control(c, who);
     }
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
-    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    /* A spell's weapon: the bonus action; a companion: what its class says (moving alone is free). */
+    const strikes = i.targetId !== undefined;
+    const cost = !inFight ? 'none' : link.pet ? (strikes ? (link.cost ?? 'none') : 'none') : 'bonus';
+    if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
     if (i.point === undefined && i.targetId === undefined) fail('invalid', `move ${w.name}, strike with it, or both`);
     let to = { ...w.pos };
     if (i.point !== undefined) {
@@ -3902,7 +4202,10 @@ const HANDLERS: Handlers = {
       if (occupantsAt(board(c), i.point, w.sizeFt, w.id).length) fail('occupied', 'that space is taken');
       to = { x: i.point.x, y: i.point.y };
     }
-    const attack = i.targetId !== undefined ? (w.attacks[0] ?? fail('invalid', `${w.name} cannot strike`)) : null;
+    const attack =
+      i.targetId !== undefined
+        ? ((i.attackId !== undefined ? w.attacks.find((x) => x.id === i.attackId) : w.attacks[0]) ?? fail('invalid', `${w.name} cannot strike`))
+        : null;
     if (i.targetId !== undefined && attack) {
       const t = view(c, i.targetId);
       if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
@@ -3911,8 +4214,8 @@ const HANDLERS: Handlers = {
         fail('out_of_range', `${t.name} is not within ${attack.reachFt ?? 5} ft of ${w.name}`);
       if (charmedBy(who).includes(t.id)) fail('charmed', `${who.name} is charmed by ${t.name} and cannot attack them`);
     }
-    scene(c, { type: 'summon.acted', summonId: w.id, casterId: who.id, cost: inFight ? 'bonus' : 'none', from: { ...w.pos }, to });
-    if (i.targetId !== undefined && attack) resolveAttack(c, w.id, i.targetId, attack, false, spellOfSummon(c, link));
+    scene(c, { type: 'summon.acted', summonId: w.id, casterId: who.id, cost, from: { ...w.pos }, to });
+    if (i.targetId !== undefined && attack) resolveAttack(c, w.id, i.targetId, attack, false, link.pet ? undefined : spellOfSummon(c, link));
   },
 
   'zone.clear'(c, i) {
@@ -4402,13 +4705,30 @@ const HANDLERS: Handlers = {
   'action.surge'(c, i) {
     const who = acting(c, i.creatureId);
     const surge = who.traits?.actionSurge ?? fail('invalid', `${who.name} has no Action Surge`);
+    const name = surge.name;
     if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
-    if (who.turn.surged) fail('invalid', `${who.name} has already surged this turn`);
+    if (who.turn.surged) fail('invalid', `${who.name} has already taken another action this turn`);
     if (!who.turn.actionUsed) fail('invalid', `${who.name} still has their action`);
-    const spent = who.usesSpent?.['action-surge'] ?? 0;
-    if (spent >= surge.uses) fail('invalid', `${who.name} has no Action Surge left until a rest`);
-    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'action-surge', used: spent + 1, reason: 'Action Surge' });
-    scene(c, { type: 'action.surged', creatureId: who.id });
+    const spent = who.usesSpent?.[surge.featureId] ?? 0;
+    if (spent >= surge.uses) fail('invalid', `${who.name} has no ${name} left until a rest`);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: surge.featureId, used: spent + 1, reason: name });
+    scene(c, { type: 'action.surged', creatureId: who.id, ...(surge.debt ? { source: name } : {}) });
+    /* Borrowed Moment: the debt, paid at once: half speed until the end of its next turn. */
+    if (surge.debt)
+      gainEffect(c, who.id, {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-debt`,
+        spellId: surge.featureId,
+        name: `${name}: the debt`,
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { speedTimes: 0.5 },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: null,
+        tickOn: null,
+        untilTurnEnd: turnMark(c),
+      });
   },
 
   inspire(c, i) {
@@ -4614,6 +4934,39 @@ const HANDLERS: Handlers = {
     });
   },
 
+  'shadows.merge'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    if (!who.traits?.shadowMerge) fail('invalid', `${who.name} cannot become one with the shadows`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const b = board(c);
+    const base = { bright: 2, dim: 1, dark: 0 }[c.w.scene.light ?? 'bright'];
+    const lit = Math.max(base, lightCells(b)[who.pos.y * b.map.width + who.pos.x] ?? 0);
+    if (lit >= 2) fail('invalid', `${who.name} stands in bright light: only dim light or darkness hides them`);
+    if (who.effects.some((fx) => fx.spellId === 'one-with-shadows')) fail('invalid', `${who.name} is already hidden in the shadows`);
+    scene(c, { type: 'shadows.merged', creatureId: who.id, cost: inFight ? 'action' : 'none' });
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}`,
+      spellId: 'one-with-shadows',
+      name: 'One with Shadows',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: ['invisible'],
+      mods: { untilActs: true, untilMoves: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+      untilTurnEnd: null,
+    });
+  },
+
   'mask.don'(c, i) {
     /* An action on its own turn in a fight; out of one, any time. */
     const seen = view(c, i.creatureId);
@@ -4710,6 +5063,7 @@ const HANDLERS: Handlers = {
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
     const a = acting(c, i.attackerId);
     if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.bond?.familiar) fail('invalid', `${a.name} is a familiar and cannot attack`);
     const spent = (a.turn.attacksMade === 0 && a.turn.actionUsed) || a.turn.attacksMade >= a.attacksPerAction;
     /* Haste's extra action: one weapon attack, once the creature's own action is spent. */
     if (i.followThrough) return followThrough(c, a, i.targetId, i.attackId, spent);
@@ -4984,18 +5338,108 @@ const HANDLERS: Handlers = {
     });
     scene(c, { type: 'dryads.summoned', creatureId: who.id, dryads, wolves });
     /* They join the fight right after the druid. */
-    if (inFight) {
-      let prev = who.id;
-      for (const id of joiners) {
-        const cb = c.w.scene.combat!;
-        const r = rollInitiative(c, view(c, id));
-        const rest = cb.order.filter((x) => x !== id);
-        const order = [...rest.slice(0, rest.indexOf(prev) + 1), id, ...rest.slice(rest.indexOf(prev) + 1)];
-        const current = cb.order[cb.turnIndex]!;
-        scene(c, { type: 'combat.joined', ...r, total: cb.initiative[who.id] ?? r.total, order, turnIndex: order.indexOf(current) });
-        prev = id;
-      }
+    if (inFight) joinAfter(c, who.id, joiners);
+  },
+
+  'pet.call'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
     }
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    const ch = c.w.characters[who.id];
+    if (!ch?.live) fail('invalid', `${who.name} has no familiar or companion`);
+    const key = String(i.key);
+    if (key === FAMILIAR) {
+      /* A familiar back from its pocket of elsewhere: an action, within 30 ft. */
+      const rec = ch!.live!.pets?.[FAMILIAR] ?? fail('invalid', `${who.name} has no familiar: cast find familiar`);
+      if (petsOf(c.w, who.id, FAMILIAR).length) fail('invalid', `${rec.name} is already here`);
+      const def = monsterDef(rec.form ?? '') ?? fail('invalid', `${rec.name}'s form is unknown`);
+      if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+      const at = petSpot(c, who, i.point, SIZE_FT[def.size], rec.name);
+      placePet(c, who, FAMILIAR, rec, familiarInit(def, who), at, {
+        made: false,
+        cost: inFight ? 'action' : 'none',
+        lasts: null,
+        art: MONSTER_ART[def.id] ?? null,
+        familiar: true,
+      });
+      return;
+    }
+    /* An uploaded class's companion: made at a rest, or by using its feature; rebuilt once destroyed. */
+    const comp = ch!.sheet?.companions?.find((x) => x.id === key) ?? fail('invalid', `${who.name} has no companion "${key.slice(0, 40)}"`);
+    if (petsOf(c.w, who.id, key).length >= comp.limit)
+      fail('invalid', comp.limit === 1 ? `${comp.name} is already here` : `${who.name} already has ${comp.limit} of ${comp.name} here`);
+    const rec = ch!.live!.pets?.[key];
+    let cost: 'action' | 'bonus' | 'none' = comp.summon.cost;
+    let spend: { what: string; amount: number } | null = null;
+    let fresh = true;
+    if (comp.summon.when === 'use') {
+      if (comp.summon.spends) spend = { what: comp.summon.spends, amount: comp.summon.amount ?? 1 };
+    } else if (rec?.gone) {
+      const rb = comp.rebuild ?? fail('invalid', `${comp.name} was destroyed: it comes back after a long rest`);
+      cost = rb.cost;
+      spend = { what: rb.spends, amount: 1 };
+    } else fresh = !rec;
+    if (!inFight) cost = 'none';
+    if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const mode = comp.modes?.length
+      ? (comp.modes.find((m) => m.id === i.mode) ?? fail('invalid', `${comp.name}: choose ${comp.modes.map((m) => m.name).join(', ')}`))
+      : null;
+    const at = petSpot(c, who, i.point, comp.stats.sizeFt, comp.name);
+    if (spend) spendFor(c, who, spend.what, spend.amount, comp.name);
+    const init: MonsterInit = {
+      ...structuredClone(comp.stats),
+      id: key,
+      sourceRef: null,
+      attacks: [...structuredClone(mode?.attacks ?? []), ...structuredClone(comp.stats.attacks)],
+    };
+    const pet: PetRecord = { name: comp.name, hp: fresh ? comp.stats.maxHp : Math.max(1, rec!.hp), ...(mode ? { form: mode.id } : {}) };
+    placePet(c, who, key, pet, init, at, {
+      made: fresh,
+      cost,
+      lasts: comp.lasts,
+      art: null,
+      ...(comp.turn === 'owner-turn' ? { ownerTurn: { moveFt: comp.stats.speedFt, cost: comp.actCost } } : {}),
+    });
+  },
+
+  'pet.dismiss'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const key = String(i.key);
+    /* Sending a familiar away is an action; a companion is let go freely. */
+    const cost = inFight && key === FAMILIAR ? 'action' : 'none';
+    const who = cost === 'action' ? acting(c, seen.id) : seen;
+    if (cost === 'none') control(c, who);
+    if (cost === 'action' && (who.hp === 0 || isIncapacitated(who))) fail('incapacitated', `${who.name} cannot act`);
+    if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const pet = petsOf(c.w, who.id, key)[0] ?? fail('invalid', `${who.name} has no ${key === FAMILIAR ? 'familiar' : 'such companion'} here`);
+    scene(c, { type: 'pet.dismissed', creatureId: who.id, key, petId: pet.id, cost });
+    loseEffect(c, who.id, (pet.bond ?? pet.summon)!.effectId, 'sent away');
+  },
+
+  'familiar.strike'(c, i) {
+    if (!engineOn(c)) fail('engine_off', "the rules engine is off: roll the familiar's attack instead");
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
+    const a = acting(c, i.creatureId);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (!a.traits?.pactChain) fail('invalid', `${a.name} has no Pact of the Chain`);
+    if (a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
+    if (a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
+    const f = petsOf(c.w, a.id, FAMILIAR)[0] ?? fail('invalid', `${a.name}'s familiar is not here`);
+    const fam = view(c, f.id);
+    if (fam.turn.reactionUsed || fam.hp === 0 || isIncapacitated(fam)) fail('no_action', `${fam.name} cannot take a reaction now`);
+    const attack = (i.attackId ? fam.attacks.find((x) => x.id === i.attackId) : fam.attacks[0]) ?? fail('unknown_attack', `${fam.name} has no such attack`);
+    const t = view(c, i.targetId);
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+    attackContext(board(c), fam.id, t.id, attack.id);
+    scene(c, { type: 'familiar.struck', creatureId: a.id, familiarId: fam.id, targetId: t.id });
+    resolveAttack(c, fam.id, t.id, attack.id, true);
   },
 
   'dryad.sing'(c, i) {

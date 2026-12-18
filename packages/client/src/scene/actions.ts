@@ -24,7 +24,11 @@ export type Action =
       rite?: boolean;
       /** Mirror Spells (Mirrorsoul): cast from the reflection's space. */
       glass?: boolean;
+      /** A touch spell delivered by the caster's familiar. */
+      familiar?: boolean;
     }
+  /** A familiar or companion called: where it comes (`mode`: a companion's form). */
+  | { kind: 'pet'; key: string; name: string; mode?: string }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
   | { kind: 'zone'; zoneId: string }
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
@@ -35,7 +39,7 @@ export type Action =
    * A creature to click: a mark moved (Hunter's Mark), a touch made again (Vampiric Touch), an inspiration die given; or, with `send`, that
    * intent with the creature as its targetId (a partner for Pas de Deux).
    */
-  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance'; name: string; send?: object };
+  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike'; name: string; send?: object };
 
 /** The intent a target pick sends for the creature clicked. */
 export const targetIntent = (a: Extract<Action, { kind: 'target' }>, actorId: string, targetId: string): SceneIntent =>

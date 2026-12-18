@@ -1147,6 +1147,10 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
     if (!f.uses || !spent) continue;
     if (kind === 'short' && f.uses.per === 'long') usesSpent[f.id] = spent;
   }
+  /* Spells a feature grants once between long rests (Mystic Arcanum) wait for a long one; those once between short rests come back. */
+  const grants = sheet.spellcasting?.grants ?? {};
+  if (kind === 'short')
+    for (const [k, n] of Object.entries(live.usesSpent ?? {})) if (k.startsWith('grant:') && n && grants[k.slice(6)]?.per !== 'short') usesSpent[k] = n;
   if (kind === 'short') {
     if (!Number.isInteger(dice) || dice < 0 || dice > live.hitDice)
       fail('invalid', `hit dice to spend: a whole number from 0 to ${live.hitDice} (the dice ${sheet.name} has left)`);
@@ -1178,6 +1182,9 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
   /* A long rest gives back hit points, every slot and use, and half the character's hit dice (at least one). */
   const hitDice = Math.min(sheet.level, live.hitDice + Math.max(1, Math.floor(sheet.level / 2)));
   emit({ type: 'character.rested', kind, hp: liveMaxHp(s), hitDice, slotsUsed: freshSlots(), usesSpent });
+  /* Companions made at a rest come whole again (destroyed ones too). */
+  for (const comp of sheet.companions ?? [])
+    if (comp.summon.when === 'rest' && live.pets?.[comp.id]) emit({ type: 'pet.set', targetId: s.id, key: comp.id, pet: null, reason: 'a long rest' });
 }
 
 /** The build after one change to what is carried. */

@@ -155,7 +155,9 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'wind.caught':
       return `${name(p.creatureId)} catches a Second Wind${p.cost === 'bonus' ? ' (bonus action)' : ''}`;
     case 'action.surged':
-      return `${name(p.creatureId)} surges: another action this turn`;
+      return p.source
+        ? `${name(p.creatureId)} takes another action this turn (${p.source}), and pays for it: half speed until the end of their next turn`
+        : `${name(p.creatureId)} surges: another action this turn`;
     case 'timeflux.started':
       return `${name(p.creatureId)} bends time: ${p.allies.length ? `${p.allies.map(name).join(', ')} hasted` : 'no ally near'}${p.foes.length ? `; ${p.foes.map(name).join(', ')} save or slow` : ''}, for a round`;
     case 'zone.added':
@@ -189,9 +191,9 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.partnered ? ` + ${p.partnered.roll} (Pas de Deux)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
-      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
+      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.luck ? ` + ${p.luck.roll} (${p.luck.name})` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
     case 'spell.cast':
-      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}${p.rite ? ', by Crimson Rite' : ''}${p.from ? ', through the reflection' : ''}`;
+      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}${p.rite ? ', by Crimson Rite' : ''}${p.via ? `, through ${name(p.via)}` : p.from ? ', through the reflection' : ''}`;
     case 'save.prompted':
       return `${name(p.prompt.creatureId)} must make a ${p.prompt.ability.toUpperCase()} save (${p.prompt.label})`;
     case 'reaction.pending':
@@ -295,6 +297,16 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)}'s staff overflows, ${p.charge} Charge lost: ${OVERFLOW_NAMES[p.result - 1]} (d6 ${p.rolls.join(' and ')})`;
     case 'weave.discharged':
       return `${name(p.creatureId)} discharges the staff: ${p.charge}d6 ${p.damageType}`;
+    case 'rewound':
+      return `${p.source}: the glass turns, and the ${p.amount} damage that would have dropped ${name(p.creatureId)} never lands`;
+    case 'shadows.merged':
+      return `${name(p.creatureId)} melts into the shadows`;
+    case 'pet.called':
+      return p.made ? `${name(p.creatureId)} calls up ${name(p.petId)}` : `${name(p.creatureId)} calls ${name(p.petId)} back`;
+    case 'pet.dismissed':
+      return `${name(p.creatureId)} sends ${name(p.petId)} away`;
+    case 'familiar.struck':
+      return `${name(p.creatureId)} gives up an attack: ${name(p.familiarId)} strikes at ${name(p.targetId)}`;
     case 'glass.stepped':
       return `${name(p.creatureId)} steps through the glass, trading places with the reflection`;
     case 'reflection.shattered':

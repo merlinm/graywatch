@@ -280,29 +280,29 @@ _Magic snags on you like wool on a thorn; your staff gathers it until it must be
 
 ## Warlock
 
-### The Pearl Queen
+### The Bone Orchard
 
-_Your patron rules a palace of pearl beneath the waves and asks for songs and sunken treasure._
+_Your patron is a grove where the dead are planted in rows; something old tends them, and pays in what it harvests._
 
-- **Level 1.** **Tide-Blessed** (auto): You resist cold. Undertow, Cure Wounds, Hold Person, Shatter, Maelstrom, Pearl Tide, Control Water, Ice Storm and Cone of Cold are warlock spells for you. Added to the spell list: Undertow, Cure Wounds, Hold Person, Shatter, Maelstrom, Pearl Tide, Control Water, Ice Storm, Cone of Cold. Also: resist cold.
-- **Level 6.** **Nacre Skin** (auto): Your skin takes a pearly sheen: +1 AC.
-- **Level 10.** **Deep Pressure** (auto): You resist bludgeoning damage. Also: resist bludgeoning.
+- **Level 1.** **Grave Harvest** (auto): When you drop a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier plus your warlock level. Added to the spell list: Inflict Wounds, False Life, Ray of Enfeeblement, Vampiric Touch, Animate Dead, Blight, Death Ward, Contagion, Cloudkill.
+- **Level 6.** **Orchard Thrall** (auto): A skeletal servant (AC 13, 5 + 3 per warlock level hit points, immune to poison) rises at the end of each long rest and takes its own turn. It claws with your spell attack (1d8 + Charisma slashing). Destroyed, it rises again for an action and a spell slot.
+- **Level 10.** **Withering Root** (auto): Your necrotic damage ignores resistance, and your thrall's hits heal you for half the damage they deal.
 
-### The Hourglass Sage
+### The Hourglass Fiend
 
-_Your patron is an ancient sphinx who keeps the sands of time and trades riddles for moments._
+_Your patron is a fiend that keeps an hourglass of stolen moments: it lends you seconds, and always collects._
 
-- **Level 1.** **Borrowed Moment** (auto): Add your Charisma modifier to initiative. Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement and Legend Lore are warlock spells for you. Added to the spell list: Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement, Legend Lore.
-- **Level 6.** **Riddle-Keeper** (auto): You gain proficiency in History (or another lore skill) and add your Intelligence modifier to initiative as well. Skill: History (another if you have it).
-- **Level 10.** **Sands Ward** (auto): Time bends around blows meant for you: +2 AC.
+- **Level 1.** **Borrowed Moment** (auto, once per short rest): After using your action on your turn, take another action; your speed is then halved until the end of your next turn. Added to the spell list: Wayfarer's Boon, Hourglass Curse, Haste, Slow, Dimension Door, Freedom of Movement, Legend Lore.
+- **Level 6.** **Rewind** (auto, once per long rest): When damage would drop you to 0 hit points, the blow never lands, and you take none of it.
+- **Level 10.** **Stopped Clock** (auto, once per long rest): Cast Stopped Clock with no slot.
 
 ### The Emberwyrm
 
 _Your patron is an old red-gold dragon who sleeps on a mountain of coin and dreams of you._
 
-- **Level 1.** **Dragon Scale** (auto): You resist fire. Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire and Flame Strike are warlock spells for you. Added to the spell list: Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire, Flame Strike. Also: resist fire.
-- **Level 6.** **Wyrm Hide** (auto): Gold-red scales armor you: without armor, AC 13 + Dexterity.
-- **Level 10.** **Hoard Sense** (auto): Add your Charisma modifier to initiative.
+- **Level 1.** **Wyrm's Breath** (auto, once per short rest): Cast Wyrm's Breath with no slot. Added to the spell list: Burning Hands, Wyrmfire, Cinder Bloom, Fireball, Fire Shield, Wall of Fire, Flame Strike.
+- **Level 6.** **Hoard's Hunger** (auto): When you deal fire damage to a creature, your temporary hit points rise to your Charisma modifier (at least 1) if they are lower.
+- **Level 10.** **Scales of the Wyrm** (auto): You resist fire, and a creature within 5 ft that hits you with a melee attack takes fire damage equal to your Charisma modifier. Also: resist fire.
 
 ## Wizard
 
@@ -405,12 +405,14 @@ On no class list: the subclasses above grant them. Every one is played on the ma
 
 - **Discharge** — cantrip evocation (bonus action). Loose your staff's Charge in a 15 ft cone: Dexterity save, 1d6 per Charge, half on a success, of a type a d8 picks (acid, cold, fire, force, lightning, necrotic, radiant, thunder). A creature that fails cannot take reactions until the start of your next turn. The staff empties and Gather the Weave ends.
 - **Reflection** — cantrip illusion (bonus action). Your reflection steps out into an open space within 30 ft for a minute: it has your AC and 1 hit point, succeeds on every save and makes no attacks. As a bonus action on later turns you may move it up to 30 ft. A Mirrorsoul may cast spells from its space. A new reflection ends the old one.
+- **Wyrm's Breath** — cantrip evocation, the Emberwyrm's gift. The Emberwyrm's fire in your lungs: a 15-ft cone, Dexterity save, 2d6 fire, half on a success; 4d6 at 5th level, 6d6 at 11th and 8d6 at 17th.
 - **Briar Grasp** — level 1 conjuration, concentration. Thorned vines burst from the ground under up to two creatures within 30 ft of each other: Strength save or 1d6 piercing and restrained (each repeats the save at the end of its turns). One more creature per slot level.
 - **Falling Star** — level 1 evocation. A mote of starlight streaks down on a creature you can see: ranged spell attack, 2d10 radiant. 1d10 more per slot level.
 - **Gather the Weave** — level 1 transmutation (bonus action), concentration. Your staff drinks in loose magic (concentration, 1 minute). At the start of each of your turns it gains 1 Charge per level of the slot you used, up to your sorcerer level; then roll a d20, and on a roll at or under the Charge the staff overflows. If your concentration is broken while it holds Charge, it overflows at once; let go, the Charge fades.
 - **Kindled Welcome** — level 1 evocation. The warmth of a hearth fire mends up to three creatures you can see: each regains 1d6 + your spellcasting modifier hit points. 1d6 more per slot level.
 - **Searing Syllable** — level 1 enchantment. You speak one word of the first language into a creature's mind: Wisdom save, 3d6 psychic, half on a success. 1d6 more per slot level.
 - **Shardstorm** — level 1 evocation. A spray of glittering glass shards fans out in a 15-ft cone: Dexterity save, 2d8 piercing, half on a success. 1d8 more per slot level.
+- **Eldritch Curse** — level 1 enchantment, bonus action, concentration, warlock. As a bonus action you wreathe your magic in an eldritch curse: while you concentrate, your spells deal 2 more force damage to each creature they damage, on every hit or beam that lands and on every save made or failed.
 - **Stage Fright** — level 1 enchantment, concentration. You fix a creature with the dread of every forgotten line: Wisdom save or frightened (it repeats the save at the end of each of its turns). One more creature per slot level.
 - **Stone Fist** — level 1 transmutation. Your hand turns to living granite for one blow: melee spell attack, 3d8 bludgeoning. 1d8 more per slot level.
 - **Undertow** — level 1 conjuration, concentration. A churning current seizes one creature: Strength save or 2d8 bludgeoning and restrained (it repeats the save at the end of each of its turns). 1d8 more per slot level.
@@ -426,3 +428,4 @@ On no class list: the subclasses above grant them. Every one is played on the ma
 - **Maelstrom** — level 3 conjuration, concentration. A whirlpool of sea water spins in a 15-ft-radius sphere: Strength save, 4d8 bludgeoning and restrained while you concentrate (repeating the save each turn); half damage and free on a success. 1d8 more per slot level.
 - **Pearl Tide** — level 3 evocation. A shimmering wave of pearl-light washes over up to five creatures you can see: each regains 2d6 + your spellcasting modifier hit points. 1d6 more per slot level.
 - **Tremor Ring** — level 3 evocation. You strike the earth and a ring of force rolls out in a 15-ft-radius sphere: Dexterity save, 4d6 bludgeoning and 2d6 thunder, half on a success. 1d6 more bludgeoning per slot level.
+- **Stopped Clock** — level 5 transmutation, the Hourglass Fiend's gift. Every enemy within 30 ft makes a Wisdom save or is slowed for a minute (house rule: -2 AC, -2 on Dexterity saves, -2 to hit, no reactions), repeating the save at the end of each of its turns.

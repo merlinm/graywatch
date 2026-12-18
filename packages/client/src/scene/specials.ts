@@ -3,7 +3,7 @@
  * spell left on the map, a mark moved, a touch made again. One list, read by the sheet and the start menu alike, so
  * that each new one shows in both.
  */
-import { MIRROR_REFLECTION, spell, weaveCharge, type Creature, type Song, type SpellZone } from '@graywatch/engine';
+import { FAMILIAR, MIRROR_REFLECTION, spell, weaveCharge, type Creature, type SheetCompanion, type Song, type SpellZone } from '@graywatch/engine';
 import type { Action } from './actions';
 
 export interface Special {
@@ -79,6 +79,8 @@ export interface SpecialContext {
   zones: SpellZone[];
   /** The creatures on the map, for a mark's creature. */
   creatures?: Record<string, Creature>;
+  /** A character's companions (an uploaded class's), from its sheet. */
+  companions?: SheetCompanion[];
 }
 
 /** Everything rarer it can do now, or could on its turn (with why not). */
@@ -157,6 +159,19 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'glass.step', creatureId: c.id },
     });
   }
+  /* One with Shadows: invisible in dim light or darkness, till it moves, attacks or casts. */
+  if (c.traits?.shadowMerge) {
+    const hidden = c.effects.some((f) => f.spellId === 'one-with-shadows');
+    out.push({
+      key: 'shadows',
+      name: 'One with Shadows',
+      cost: 'action',
+      title: 'In dim light or darkness: become invisible until you move, attack or cast a spell',
+      why: hidden ? 'hidden now' : inCombat ? action : null,
+      intent: { type: 'shadows.merge', creatureId: c.id },
+      lit: hidden,
+    });
+  }
   /* The College of Song: a verse is a bonus action and an inspiration die, three rounds, no concentration. */
   const verses = c.traits?.verses;
   if (verses) {
@@ -231,15 +246,22 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'whirlwind', creatureId: c.id, attackId: whirlWith.id },
     });
   }
-  for (const fx of c.effects.filter((x) => x.mods.summon && x.spellId !== 'song-of-the-dryad'))
+  out.push(...petActs(c, o, action, bonus));
+  /* A spell's weapon, or a companion acting in its owner's turn (creatures with turns of their own act on them). */
+  for (const fx of c.effects.filter((x) => x.mods.summon && x.spellId !== 'song-of-the-dryad' && !o.creatures?.[x.mods.summon]?.bond)) {
+    const link = o.creatures?.[fx.mods.summon!]?.summon;
+    const cost = link?.pet ? (link.cost ?? 'none') : 'bonus';
     out.push({
       key: `summon-${fx.id}`,
       name: `Use ${fx.name}`,
-      cost: 'bonus',
-      title: 'Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it',
-      why: inCombat ? bonus : null,
+      cost: cost === 'none' ? 'free' : cost,
+      title: link?.pet
+        ? `Click a creature to strike it${cost === 'none' ? '' : ` (your ${cost === 'bonus' ? 'bonus action' : 'action'})`}, or a place to move it (up to ${link.moveFt} ft)`
+        : 'Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it',
+      why: inCombat ? (cost === 'bonus' ? bonus : cost === 'action' ? action : offTurn) : null,
       pick: { kind: 'summon', summonId: fx.mods.summon! },
     });
+  }
   out.push(...zoneActs(c, o));
 
   /* Held in concentration: a mark to move once its creature drops, a touch to make again. */
@@ -264,6 +286,78 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: inCombat ? action : null,
       pick: { kind: 'target', intent: 'spell.repeat', name: `${conc.name}: touch` },
     });
+  return out;
+}
+
+/** A familiar and companions: calling them, sending them away; Pact of the Chain's strike. */
+function petActs(c: Creature, o: SpecialContext, action: string | null, bonus: string | null): Special[] {
+  const out: Special[] = [];
+  const here = (key: string) => Object.values(o.creatures ?? {}).filter((x) => (x.bond ?? x.summon)?.casterId === c.id && (x.bond ?? x.summon)?.pet === key);
+  const fam = c.pets?.[FAMILIAR];
+  if (fam) {
+    const out_ = here(FAMILIAR)[0];
+    if (!out_)
+      out.push({
+        key: 'familiar-call',
+        name: `Call ${fam.name}`,
+        cost: 'action',
+        title: `${fam.name} comes back from its pocket of elsewhere, within 30 ft of you: click where`,
+        why: o.inCombat ? action : null,
+        pick: { kind: 'pet', key: FAMILIAR, name: fam.name },
+      });
+    else {
+      out.push({
+        key: 'familiar-dismiss',
+        name: `Dismiss ${out_.name}`,
+        cost: 'action',
+        title: `Send ${out_.name} to its pocket of elsewhere; it keeps its hit points till you call it back`,
+        why: o.inCombat ? action : null,
+        intent: { type: 'pet.dismiss', creatureId: c.id, key: FAMILIAR },
+      });
+      if (c.traits?.pactChain && o.inCombat) {
+        const t = c.turn;
+        const spent = (t.attacksMade === 0 && t.actionUsed) || t.attacksMade >= c.attacksPerAction;
+        out.push({
+          key: 'familiar-strike',
+          name: `${out_.name} strikes`,
+          cost: 'action',
+          title: `Pact of the Chain: give up one attack of your Attack action; ${out_.name} attacks with its reaction. Click a creature`,
+          why:
+            (o.isTurn ? null : 'on its turn') ?? (spent ? 'no attack left to give up' : out_.turn.reactionUsed ? `${out_.name} has used its reaction` : null),
+          pick: { kind: 'target', intent: 'familiar.strike', name: `${out_.name} strikes`, send: { type: 'familiar.strike', creatureId: c.id } },
+        });
+      }
+    }
+  }
+  for (const comp of o.companions ?? []) {
+    const standing = here(comp.id);
+    const rec = c.pets?.[comp.id];
+    const rebuild = comp.summon.when === 'rest' && rec?.gone;
+    if (standing.length < comp.limit) {
+      const cost = rebuild ? (comp.rebuild?.cost ?? 'action') : comp.summon.cost;
+      const why = o.inCombat ? (cost === 'action' ? action : cost === 'bonus' ? bonus : null) : null;
+      const spends = rebuild ? comp.rebuild?.spends : comp.summon.when === 'use' ? comp.summon.spends : undefined;
+      const what = spends ? ` (spends ${spends === 'spell-slot' ? 'a spell slot' : spends})` : '';
+      for (const m of comp.modes?.length ? comp.modes : [null])
+        out.push({
+          key: `companion-${comp.id}${m ? `-${m.id}` : ''}`,
+          name: `${rebuild ? 'Rebuild' : 'Call'} ${comp.name}${m ? `: ${m.name}` : ''}`,
+          cost: cost === 'none' ? 'free' : cost,
+          title: `${m?.text ?? comp.text}${what}. Click where, within 30 ft`,
+          why: why ?? (rebuild && !comp.rebuild ? 'destroyed: back after a long rest' : null),
+          pick: { kind: 'pet', key: comp.id, name: comp.name, ...(m ? { mode: m.id } : {}) },
+        });
+    }
+    if (standing.length)
+      out.push({
+        key: `companion-${comp.id}-dismiss`,
+        name: `Dismiss ${comp.name}`,
+        cost: 'free',
+        title: `Send ${comp.name} away; it keeps its hit points`,
+        why: null,
+        intent: { type: 'pet.dismiss', creatureId: c.id, key: comp.id },
+      });
+  }
   return out;
 }
 

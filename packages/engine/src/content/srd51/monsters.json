@@ -11566,5 +11566,915 @@
         "summary": "As an action, turns invisible until it attacks, casts a spell or loses concentration; it leaves no tracks while invisible."
       }
     ]
+  },
+  {
+    "id": "srd51:monster:pseudodragon",
+    "name": "Pseudodragon",
+    "size": "tiny",
+    "type": "dragon",
+    "cr": "1/4",
+    "xp": 50,
+    "ac": 13,
+    "acNote": "natural armor",
+    "hp": 7,
+    "hpDice": "2d4+2",
+    "speedFt": 15,
+    "speedNote": "fly 60 ft",
+    "senses": "blindsight 10 ft, darkvision 60 ft",
+    "darkvisionFt": 60,
+    "abilities": {
+      "str": 6,
+      "dex": 15,
+      "con": 13,
+      "int": 10,
+      "wis": 12,
+      "cha": 10
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      },
+      {
+        "id": "sting",
+        "name": "Sting",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Magic Resistance",
+        "automated": false,
+        "summary": "Advantage on saving throws against spells and other magical effects."
+      },
+      {
+        "name": "Keen Senses",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on sight, hearing or smell."
+      },
+      {
+        "name": "Venomous sting",
+        "automated": false,
+        "summary": "A creature stung makes a DC 11 Con save or is poisoned for an hour; failing by 5 or more, it also falls unconscious for that hour (until it takes damage or someone shakes it awake)."
+      },
+      {
+        "name": "Limited Telepathy",
+        "automated": false,
+        "summary": "Shares simple images, feelings and ideas with a creature within 100 ft that knows a language; it cannot answer back."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:sprite",
+    "name": "Sprite",
+    "size": "tiny",
+    "type": "fey",
+    "cr": "1/4",
+    "xp": 50,
+    "ac": 15,
+    "acNote": "leather armor",
+    "hp": 2,
+    "hpDice": "1d4",
+    "speedFt": 10,
+    "speedNote": "fly 40 ft",
+    "senses": "",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 3,
+      "dex": 18,
+      "con": 10,
+      "int": 14,
+      "wis": 13,
+      "cha": 11
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "longsword",
+        "name": "Longsword",
+        "kind": "melee",
+        "toHit": 2,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "shortbow",
+        "name": "Shortbow",
+        "kind": "ranged",
+        "toHit": 6,
+        "rangeFt": 40,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Poisoned arrows",
+        "automated": false,
+        "summary": "A creature hit by its arrow makes a DC 10 Con save or is poisoned for a minute; failing by 5 or more, it also falls unconscious until it takes damage or someone wakes it."
+      },
+      {
+        "name": "Heart Sight",
+        "automated": false,
+        "summary": "By touch it learns a creature's feelings and alignment (a DC 10 Cha save hides them from it)."
+      },
+      {
+        "name": "Invisibility",
+        "automated": false,
+        "summary": "As an action it turns invisible until it attacks or casts, or its concentration ends."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:bat",
+    "name": "Bat",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 12,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 5,
+    "speedNote": "fly 30 ft",
+    "senses": "blindsight 60 ft",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 2,
+      "dex": 15,
+      "con": 8,
+      "int": 2,
+      "wis": 12,
+      "cha": 4
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 0,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Echolocation",
+        "automated": false,
+        "summary": "Its blindsight fails while it is deafened."
+      },
+      {
+        "name": "Keen Hearing",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on hearing."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:cat",
+    "name": "Cat",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 12,
+    "acNote": "",
+    "hp": 2,
+    "hpDice": "1d4",
+    "speedFt": 40,
+    "speedNote": "climb 30 ft",
+    "senses": "",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 3,
+      "dex": 15,
+      "con": 10,
+      "int": 3,
+      "wis": 12,
+      "cha": 7
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "claws",
+        "name": "Claws",
+        "kind": "melee",
+        "toHit": 0,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Keen Smell",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:crab",
+    "name": "Crab",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 11,
+    "acNote": "natural armor",
+    "hp": 2,
+    "hpDice": "1d4",
+    "speedFt": 20,
+    "speedNote": "swim 20 ft",
+    "senses": "blindsight 30 ft",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 2,
+      "dex": 11,
+      "con": 10,
+      "int": 1,
+      "wis": 8,
+      "cha": 2
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "claw",
+        "name": "Claw",
+        "kind": "melee",
+        "toHit": 0,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Amphibious",
+        "automated": false,
+        "summary": "Breathes air and water."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:frog",
+    "name": "Frog",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 0,
+    "ac": 11,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 20,
+    "speedNote": "swim 20 ft",
+    "senses": "darkvision 30 ft",
+    "darkvisionFt": 30,
+    "abilities": {
+      "str": 1,
+      "dex": 13,
+      "con": 8,
+      "int": 1,
+      "wis": 8,
+      "cha": 3
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 0,
+    "attacks": [],
+    "traits": [
+      {
+        "name": "Amphibious",
+        "automated": false,
+        "summary": "Breathes air and water."
+      },
+      {
+        "name": "Standing Leap",
+        "automated": false,
+        "summary": "Long jumps up to 10 ft and high jumps up to 5 ft, with or without a run."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:hawk",
+    "name": "Hawk",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 13,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 10,
+    "speedNote": "fly 60 ft",
+    "senses": "",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 5,
+      "dex": 16,
+      "con": 8,
+      "int": 2,
+      "wis": 14,
+      "cha": 6
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "talons",
+        "name": "Talons",
+        "kind": "melee",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Keen Sight",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on sight."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:lizard",
+    "name": "Lizard",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 10,
+    "acNote": "",
+    "hp": 2,
+    "hpDice": "1d4",
+    "speedFt": 20,
+    "speedNote": "climb 20 ft",
+    "senses": "darkvision 30 ft",
+    "darkvisionFt": 30,
+    "abilities": {
+      "str": 2,
+      "dex": 11,
+      "con": 10,
+      "int": 1,
+      "wis": 8,
+      "cha": 3
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 0,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": []
+  },
+  {
+    "id": "srd51:monster:octopus",
+    "name": "Octopus",
+    "size": "small",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 12,
+    "acNote": "",
+    "hp": 3,
+    "hpDice": "1d6",
+    "speedFt": 5,
+    "speedNote": "swim 30 ft",
+    "senses": "darkvision 30 ft",
+    "darkvisionFt": 30,
+    "abilities": {
+      "str": 4,
+      "dex": 15,
+      "con": 11,
+      "int": 3,
+      "wis": 10,
+      "cha": 4
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "tentacles",
+        "name": "Tentacles",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Hold Breath",
+        "automated": false,
+        "summary": "Out of water it can hold its breath for 30 minutes."
+      },
+      {
+        "name": "Underwater Camouflage",
+        "automated": false,
+        "summary": "Advantage on Stealth checks made underwater."
+      },
+      {
+        "name": "Water Breathing",
+        "automated": false,
+        "summary": "It breathes only underwater."
+      },
+      {
+        "name": "Ink Cloud",
+        "automated": false,
+        "summary": "Once per short rest, as a reaction when hurt underwater, it fills a 5 ft radius with ink (heavily obscured) and dashes away."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:owl",
+    "name": "Owl",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 11,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 5,
+    "speedNote": "fly 60 ft",
+    "senses": "darkvision 120 ft",
+    "darkvisionFt": 120,
+    "abilities": {
+      "str": 3,
+      "dex": 13,
+      "con": 8,
+      "int": 2,
+      "wis": 12,
+      "cha": 7
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "talons",
+        "name": "Talons",
+        "kind": "melee",
+        "toHit": 3,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "slashing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Flyby",
+        "automated": false,
+        "summary": "Leaves an enemy's reach without provoking opportunity attacks."
+      },
+      {
+        "name": "Keen Hearing and Sight",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on hearing or sight."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:poisonous-snake",
+    "name": "Poisonous Snake",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "1/8",
+    "xp": 25,
+    "ac": 13,
+    "acNote": "",
+    "hp": 2,
+    "hpDice": "1d4",
+    "speedFt": 30,
+    "speedNote": "swim 30 ft",
+    "senses": "blindsight 10 ft",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 2,
+      "dex": 16,
+      "con": 11,
+      "int": 1,
+      "wis": 10,
+      "cha": 3
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 10
+          },
+          "damage": [
+            {
+              "dice": "2d4",
+              "bonus": 0,
+              "type": "poison"
+            }
+          ],
+          "half": true
+        }
+      }
+    ],
+    "traits": [
+      {
+        "name": "Venom",
+        "automated": true,
+        "summary": "A bite also deals 2d4 poison, half on a DC 10 Con save."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:rat",
+    "name": "Rat",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 10,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 20,
+    "speedNote": "",
+    "senses": "darkvision 30 ft",
+    "darkvisionFt": 30,
+    "abilities": {
+      "str": 2,
+      "dex": 11,
+      "con": 9,
+      "int": 2,
+      "wis": 10,
+      "cha": 4
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 0,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Keen Smell",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on smell."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:raven",
+    "name": "Raven",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 12,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 10,
+    "speedNote": "fly 50 ft",
+    "senses": "",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 2,
+      "dex": 14,
+      "con": 8,
+      "int": 2,
+      "wis": 12,
+      "cha": 6
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "beak",
+        "name": "Beak",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Mimicry",
+        "automated": false,
+        "summary": "Copies simple sounds it has heard, such as a whisper or a crying baby; a DC 10 Insight check tells them apart."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:spider",
+    "name": "Spider",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 12,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 20,
+    "speedNote": "climb 20 ft",
+    "senses": "darkvision 30 ft",
+    "darkvisionFt": 30,
+    "abilities": {
+      "str": 2,
+      "dex": 14,
+      "con": 8,
+      "int": 1,
+      "wis": 10,
+      "cha": 2
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 4,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ],
+        "onHit": {
+          "save": {
+            "ability": "con",
+            "dc": 9
+          },
+          "damage": [
+            {
+              "dice": "1d4",
+              "bonus": 0,
+              "type": "poison"
+            }
+          ],
+          "half": true
+        }
+      }
+    ],
+    "traits": [
+      {
+        "name": "Venom",
+        "automated": true,
+        "summary": "A bite also deals 1d4 poison, half on a DC 9 Con save."
+      },
+      {
+        "name": "Spider Climb",
+        "automated": false,
+        "summary": "Climbs any surface, even upside down, with no check."
+      },
+      {
+        "name": "Web Sense and Walker",
+        "automated": false,
+        "summary": "Knows where anything touching its web is, and moves through webs freely."
+      }
+    ]
+  },
+  {
+    "id": "srd51:monster:weasel",
+    "name": "Weasel",
+    "size": "tiny",
+    "type": "beast",
+    "cr": "0",
+    "xp": 10,
+    "ac": 13,
+    "acNote": "",
+    "hp": 1,
+    "hpDice": "1d4-1",
+    "speedFt": 30,
+    "speedNote": "",
+    "senses": "",
+    "darkvisionFt": 0,
+    "abilities": {
+      "str": 3,
+      "dex": 16,
+      "con": 8,
+      "int": 2,
+      "wis": 12,
+      "cha": 3
+    },
+    "profBonus": 2,
+    "saveProfs": [],
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "conditionImmune": [],
+    "attacksPerAction": 1,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "kind": "melee",
+        "toHit": 5,
+        "reachFt": 5,
+        "damage": [
+          {
+            "dice": "1",
+            "bonus": 0,
+            "type": "piercing"
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "name": "Keen Hearing and Smell",
+        "automated": false,
+        "summary": "Advantage on Perception checks that rely on hearing or smell."
+      }
+    ]
   }
 ]

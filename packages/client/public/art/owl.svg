@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Graywatch's own owl token (CC0). A barn owl face-on, pale heart-shaped face, large dark eyes, golden speckled plumage, on a moonlit night, made to be cut to a circle. -->
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="36%" r="75%"><stop offset="0" stop-color="#2e3a6a"/><stop offset="0.6" stop-color="#121a36"/><stop offset="1" stop-color="#04060e"/></radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="62%"><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="91" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0.5"/></feComponentTransfer></filter>
+    <filter id="canvas" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.6 0.75" numOctaves="3" seed="74"/><feColorMatrix values="0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.8 1.6 0 0 0 -0.7"/></filter>
+    <radialGradient id="plum" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#f0c888"/><stop offset="0.45" stop-color="#c08a48"/><stop offset="0.85" stop-color="#5a3a1a"/><stop offset="1" stop-color="#22140a"/></radialGradient>
+    <radialGradient id="disc" cx="40%" cy="34%" r="75%"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.55" stop-color="#ece0cc"/><stop offset="1" stop-color="#a89880"/></radialGradient>
+    <linearGradient id="chest" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6e4"/><stop offset="1" stop-color="#9a8a74"/></linearGradient>
+    <radialGradient id="eye" cx="40%" cy="38%" r="65%"><stop offset="0" stop-color="#3a2416"/><stop offset="0.7" stop-color="#120806"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <clipPath id="dc"><path d="M128 94 C140 80 166 72 182 84 C192 104 188 140 170 166 C158 184 142 194 128 204 C114 194 98 184 86 166 C68 140 64 104 74 84 C90 72 116 80 128 94 Z"/></clipPath>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <ellipse cx="70" cy="60" rx="70" ry="55" fill="#c0d0ff" opacity="0.14" filter="url(#haze)"/>
+  <circle cx="196" cy="56" r="16" fill="#e8ecff" opacity="0.4" filter="url(#soft)"/>
+  <g fill="#d8e0ff"><circle cx="40" cy="80" r="1.2"/><circle cx="214" cy="120" r="1"/><circle cx="60" cy="40" r="1"/></g>
+  <!-- Body with folded wings -->
+  <g filter="url(#brush)">
+    <path d="M42 256 C40 214 54 180 80 164 L176 164 C202 180 216 214 214 256 Z" fill="url(#plum)"/>
+    <path d="M92 190 C108 180 148 180 164 190 C170 214 168 238 160 256 L96 256 C88 238 86 214 92 190 Z" fill="url(#chest)"/>
+    <path d="M168 176 C196 196 210 226 212 256 L170 256 Z" fill="#140a04" opacity="0.5" filter="url(#softer)"/>
+    <!-- Head -->
+    <path d="M128 52 C176 52 204 80 204 120 C204 160 178 190 128 204 C78 190 52 160 52 120 C52 80 80 52 128 52 Z" fill="url(#plum)"/>
+  </g>
+  <!-- Grey wing markings and speckles -->
+  <g fill="none" stroke="#7a7a80" stroke-width="3" opacity="0.4" stroke-linecap="round">
+    <path d="M58 220 C64 200 72 188 84 180"/><path d="M66 240 C70 220 78 206 90 198"/><path d="M198 220 C192 200 184 188 172 180"/>
+  </g>
+  <g fill="#3a2a1a" opacity="0.7"><circle cx="70" cy="206" r="1.6"/><circle cx="78" cy="226" r="1.6"/><circle cx="64" cy="232" r="1.4"/><circle cx="186" cy="206" r="1.6"/><circle cx="180" cy="226" r="1.6"/><circle cx="106" cy="66" r="1.4"/><circle cx="128" cy="60" r="1.4"/><circle cx="150" cy="66" r="1.4"/><circle cx="90" cy="76" r="1.4"/><circle cx="166" cy="76" r="1.4"/></g>
+  <g fill="#fff6e0" opacity="0.8"><circle cx="72" cy="214" r="1.2"/><circle cx="104" cy="64" r="0.9"/><circle cx="126" cy="58" r="0.9"/><circle cx="88" cy="74" r="0.9"/></g>
+  <g fill="#7a5a3a" opacity="0.6"><circle cx="112" cy="206" r="1.4"/><circle cx="128" cy="214" r="1.4"/><circle cx="144" cy="206" r="1.4"/><circle cx="120" cy="226" r="1.4"/><circle cx="138" cy="228" r="1.4"/></g>
+  <g fill="none" stroke="#ffe0a8" stroke-width="2" opacity="0.35" stroke-linecap="round"><path d="M70 92 C78 76 92 66 108 60"/><path d="M60 124 C60 108 64 96 70 88"/></g>
+  <!-- Heart-shaped face disc -->
+  <path d="M128 94 C140 80 166 72 182 84 C192 104 188 140 170 166 C158 184 142 194 128 204 C114 194 98 184 86 166 C68 140 64 104 74 84 C90 72 116 80 128 94 Z" fill="#6a4220"/>
+  <path d="M128 98 C140 86 164 78 178 88 C186 106 184 140 168 162 C156 180 142 190 128 198 C114 190 100 180 88 162 C72 140 70 106 78 88 C92 78 116 86 128 98 Z" fill="url(#disc)"/>
+  <g clip-path="url(#dc)">
+    <path d="M140 90 C190 96 196 160 140 200 L196 204 L196 80 Z" fill="#5a4a3a" opacity="0.45" filter="url(#softer)"/>
+    <g fill="none" stroke="#c8b8a0" stroke-width="1.4" opacity="0.6" stroke-linecap="round">
+      <path d="M96 140 C86 132 82 120 84 108"/><path d="M104 152 C92 148 86 140 84 130"/><path d="M160 140 C170 132 174 120 172 108"/><path d="M152 152 C164 148 170 140 172 130"/><path d="M112 162 C104 162 98 158 94 152"/><path d="M144 162 C152 162 158 158 162 152"/>
+    </g>
+    <!-- soft brown tear patches round the eyes -->
+    <ellipse cx="104" cy="124" rx="17" ry="15" fill="#a88468" opacity="0.5" filter="url(#soft)"/>
+    <ellipse cx="152" cy="124" rx="17" ry="15" fill="#8a6a52" opacity="0.5" filter="url(#soft)"/>
+  </g>
+  <!-- Large dark eyes -->
+  <circle cx="106" cy="124" r="12" fill="url(#eye)"/><circle cx="150" cy="124" r="12" fill="url(#eye)"/>
+  <circle cx="106" cy="124" r="12" fill="none" stroke="#2a1608" stroke-width="2"/><circle cx="150" cy="124" r="12" fill="none" stroke="#2a1608" stroke-width="2"/>
+  <circle cx="102" cy="119.5" r="3.2" fill="#fff"/><circle cx="110" cy="128" r="1.2" fill="#fff" opacity="0.7"/>
+  <circle cx="146" cy="119.5" r="2.8" fill="#fff" opacity="0.9"/><circle cx="154" cy="128" r="1" fill="#fff" opacity="0.6"/>
+  <!-- Beak -->
+  <path d="M128 132 C134 136 136 146 132 156 C130 160 126 160 124 156 C120 146 122 136 128 132 Z" fill="#e8c8b0"/>
+  <path d="M128 132 C126 142 126 152 128 159" fill="none" stroke="#a07a68" stroke-width="1.2"/>
+  <path d="M124 138 C124 146 124 150 126 154" fill="none" stroke="#fff" stroke-width="1.2" opacity="0.6"/>
+  <path d="M128 106 L128 132" stroke="#b09078" stroke-width="2" opacity="0.6" filter="url(#soft)"/>
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.28"/>
+  <rect width="256" height="256" filter="url(#canvas)" opacity="0.12"/>
+  <rect width="256" height="256" fill="url(#vignette)"/>
+</svg>

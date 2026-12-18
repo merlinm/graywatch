@@ -183,6 +183,18 @@ export interface CreatureTraits {
   spellDamage?: { school?: string; types?: DamageType[]; spells?: string[]; bonus: number; dice?: string; eachHit?: boolean; source: string }[];
   /** Temporary hit points when it drops a hostile creature to 0 (Dark One's Blessing). */
   tempHpOnKill?: number;
+  /** The feature that gives tempHpOnKill, for the log. */
+  tempHpOnKillSource?: string;
+  /** Rewind: damage that would drop it to 0 HP is undone, `uses` times between long rests (Vitals.usesSpent[featureId]). */
+  rewind?: { featureId: string; name: string; uses: number };
+  /** Its damage of these types ignores resistance (Withering Root). */
+  pierceResist?: DamageType[];
+  /** Its companion's hits heal it for half the damage they deal (Withering Root). */
+  thrallDrain?: boolean;
+  /** Dealing fire damage lifts its temporary hit points to this (Hoard's Hunger). */
+  fireHunger?: { amount: number; source: string };
+  /** A creature within 5 ft that hits it with a melee attack takes this much damage (Scales of the Wyrm). */
+  retaliate?: { type: DamageType; amount: number; source: string };
   /** Magic can't put it to sleep (Fey Ancestry). */
   noMagicSleep?: boolean;
   /** Advantage on attacks against a creature an ally of its stands within 5 ft of (a wolf's Pack Tactics). */
@@ -194,7 +206,8 @@ export interface CreatureTraits {
   /** Can Dash as a bonus action. */
   bonusDash?: boolean;
   /** Action Surge: one more action on its turn, `uses` times a rest (the feature's own uses), once a turn. */
-  actionSurge?: { uses: number };
+  /** Action Surge (or a patron's Borrowed Moment, with `debt`: its speed halves until the end of its next turn): the action back, `uses` times between rests (Vitals.usesSpent[featureId]). */
+  actionSurge?: { featureId: string; name: string; uses: number; debt?: boolean };
   /** Second Wind: a bonus action (any time out of a fight) to regain 1d10 + `level` HP, `uses` times a rest (the feature's own uses). */
   secondWind?: { uses: number; level: number };
   /** Disengage as a bonus action too (Cunning Action). */
@@ -271,6 +284,16 @@ export interface CreatureTraits {
   timeFlux?: { dc: number; rangeFt: number };
   /** Song of the Dryad: `count` dryads (each with a dire wolf, `wolves`) as a bonus action, `uses` times between short rests. */
   dryadSong?: { count: number; wolves: boolean; uses: number };
+  /** One with Shadows: as an action in dim light or darkness, invisible until it moves, attacks or casts. */
+  shadowMerge?: boolean;
+  /** Dark One's Own Luck: a die it adds to a save it failed and could turn round, `uses` times between rests (Vitals.usesSpent[featureId]). */
+  ownLuck?: { featureId: string; name: string; die: string; uses: number };
+  /** Repelling Blast: each hit of these spells pushes a Large or smaller creature this far away. */
+  repel?: { spells: string[]; ft: number };
+  /** Eldritch Spear: these spells reach this far. */
+  spellRange?: { spells: string[]; ft: number };
+  /** Pact of the Chain: its familiar may take the forms of the chain, and strike with its reaction when its master gives up an attack. */
+  pactChain?: boolean;
 }
 
 export interface KengoTraits {
@@ -353,6 +376,24 @@ export interface Spellcasting {
   /** Spell ids it can cast (known or prepared). */
   spells: string[];
   slots: number[];
+  /** Spells a feature lets it cast its own way (an invocation, Mystic Arcanum), by spell id. */
+  grants?: Record<string, SpellGrant>;
+}
+
+/**
+ * A spell a feature grants. `free`: cast with no slot, at `level` (the
+ * spell's own when missing); else with a slot as usual. `per`: once
+ * between long (or short) rests (Vitals.usesSpent[`grant:<spell id>`]);
+ * null: at will. `self`: only on the caster. `known`: the caster knows it besides,
+ * so a slot cast of it is not limited.
+ */
+export interface SpellGrant {
+  source: string;
+  free: boolean;
+  per: 'long' | 'short' | null;
+  level?: number;
+  self?: boolean;
+  known?: boolean;
 }
 
 export interface CreatureStats {
@@ -421,6 +462,8 @@ export interface Vitals {
   maxHpBonus?: number;
   /** A character's limited-use features spent (ki), by feature id. */
   usesSpent?: Record<string, number>;
+  /** A character's familiar and companions, by key ('familiar', or the companion's id), on the map or off it. */
+  pets?: Record<string, PetRecord>;
 }
 
 /**
@@ -504,6 +547,8 @@ export interface EffectMods {
    * caster may move the mark (`mark.move`).
    */
   mark?: string;
+  /** Eldritch Curse: the holder's spells deal this much more force damage to each creature they damage (each hit, each save). */
+  curse?: number;
   /**
    * Raises the hit point maximum, and current hit points as it takes hold
    * (Aid). Two such effects do not add up: the larger counts.
@@ -563,6 +608,8 @@ export interface EffectMods {
   resist?: DamageType[];
   /** The effect ends once its holder attacks or casts a spell (Invisibility). */
   untilActs?: boolean;
+  /** The effect ends once its holder moves (One with Shadows). */
+  untilMoves?: boolean;
   /** Blurred (Blur): attacks against it have disadvantage. */
   blurred?: boolean;
   /** Illusory duplicates left (Mirror Image): an attack against it may go to one of them instead. */
@@ -600,7 +647,7 @@ export interface Monster extends CreatureStats, Vitals {
   /** Made tougher or weaker by the GM (gm.scale): steps from how it was made, and its numbers then. */
   scaled?: { steps: number; base: ScaleBase };
   /** Called up by a feature (Song of the Dryad): it has its own turn, and goes when its caster's effect `effectId` ends. */
-  bond?: { casterId: string; effectId: string };
+  bond?: Bond;
 }
 
 /** What ties a spell's summoned weapon to its caster. */
@@ -610,6 +657,34 @@ export interface SummonLink {
   effectId: string;
   /** How far it moves each time it is used. */
   moveFt: number;
+  /** A companion acting in its owner's turn: what having it act costs the owner (a weapon: the bonus action). */
+  cost?: 'action' | 'bonus' | 'none';
+  /** A companion's key in its owner's `pets`: its hit points are kept there, and it makes its own saves. */
+  pet?: string;
+}
+
+/** What ties a creature with a turn of its own to whoever called it (a dryad, a familiar, a companion). */
+export interface Bond {
+  casterId: string;
+  /** The caster's effect that keeps it here. */
+  effectId: string;
+  /** Its key in the caster's `pets` (a familiar, a companion): its hit points are kept there as it comes and goes. */
+  pet?: string;
+  /** A familiar: it cannot attack, but with Pact of the Chain its master may give up an attack for it to strike with its reaction. */
+  familiar?: boolean;
+}
+
+/**
+ * A creature that comes and goes with a character (its familiar, an uploaded
+ * class's companion), kept with the character while it is off the map.
+ * `gone`: destroyed, to be brought back (a companion's rebuild).
+ */
+export interface PetRecord {
+  name: string;
+  hp: number;
+  /** A familiar's form (monster content id), or a companion's mode. */
+  form?: string;
+  gone?: boolean;
 }
 
 export type MonsterInit = CreatureStats & {
@@ -1246,8 +1321,8 @@ export interface Creature extends CreatureStats, Vitals {
   inCombat: boolean;
   /** Called up by a spell: never makes saves (it always succeeds) or reactions, and acts only through its caster. */
   summon?: SummonLink;
-  /** Called up by a feature, with a turn of its own (Song of the Dryad). */
-  bond?: { casterId: string; effectId: string };
+  /** Called up by a feature, with a turn of its own (Song of the Dryad, a familiar). */
+  bond?: Bond;
   initiative: number | null;
   surprised: boolean;
   turn: TurnBudget;
@@ -1464,7 +1539,13 @@ export type SceneIntent =
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
   | { type: 'zone.act'; id: string; point: Cell }
   /** Spiritual Weapon: as its caster's bonus action, move the weapon (optional) and strike a creature next to it (optional). */
-  | { type: 'summon.act'; summonId: string; point?: Cell; targetId?: string }
+  | { type: 'summon.act'; summonId: string; point?: Cell; targetId?: string; attackId?: string }
+  /** A familiar or companion comes to `point`: called back from its pocket of elsewhere, or (a companion) made anew. `mode`: a companion's form. */
+  | { type: 'pet.call'; creatureId: string; key: string; point: Cell; mode?: string }
+  /** A familiar or companion is sent away; it keeps its hit points till called back. */
+  | { type: 'pet.dismiss'; creatureId: string; key: string }
+  /** Pact of the Chain: one attack of the Attack action given up for the familiar to strike with its reaction. */
+  | { type: 'familiar.strike'; creatureId: string; targetId: string; attackId?: string }
   /** The GM clears a spell's area from the map (an overgrowth that needs no concentration). */
   | { type: 'zone.clear'; id: string }
   /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
@@ -1477,6 +1558,8 @@ export type SceneIntent =
   /** Siphon (Channel Weaver): a bonus action, the staff's Charge becomes a spell slot and Gather the Weave ends. */
   | { type: 'siphon'; creatureId: string }
   | { type: 'mask.don'; creatureId: string; mask: Mask }
+  /** One with Shadows: invisible, in dim light or darkness, until it moves, attacks or casts. */
+  | { type: 'shadows.merge'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** `targetId`: the ally Pas de Deux swaps places with. */
   | { type: 'dance'; creatureId: string; dance: Dance; targetId?: string }
@@ -1599,6 +1682,8 @@ export type SceneIntent =
       rite?: boolean;
       /** Mirrorsoul: cast from the reflection's space (range, sight and areas measured from it). */
       glass?: boolean;
+      /** A touch spell delivered by the caster's familiar (within 100 ft), with its reaction. */
+      familiar?: boolean;
     }
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }
@@ -1736,7 +1821,9 @@ export type LiveEvent =
   | { type: 'effect.lost'; targetId: string; effectId: string; reason: string }
   | { type: 'concentration.started'; targetId: string; concentration: Concentration }
   | { type: 'concentration.changed'; targetId: string; targets: CreatureRef[] }
-  | { type: 'concentration.ended'; targetId: string; effectId: string; reason: string };
+  | { type: 'concentration.ended'; targetId: string; effectId: string; reason: string }
+  /** A familiar or companion's record kept (its hit points as it leaves the map), or ended (null: it fell, or another took its place). */
+  | { type: 'pet.set'; targetId: string; key: string; pet: PetRecord | null; reason: string };
 
 export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'damage.dealt',
@@ -1756,6 +1843,7 @@ export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'concentration.ended',
   'tempHp.gained',
   'uses.spent',
+  'pet.set',
 ];
 
 export interface InitiativeRoll {
@@ -1821,6 +1909,9 @@ export type SceneEvent =
   | { type: 'weave.discharged'; creatureId: string; charge: number; damageType: DamageType }
   /** Glass Step: the sorcerer and its reflection swapped places. */
   | { type: 'glass.stepped'; creatureId: string; reflectionId: string; cost: 'bonus' | 'none' }
+  | { type: 'shadows.merged'; creatureId: string; cost: 'action' | 'none' }
+  /** Rewind: damage that would have dropped it to 0 HP never landed. */
+  | { type: 'rewound'; creatureId: string; amount: number; source: string }
   /** Shatterpoint: the reflection burst where it stood. */
   | { type: 'reflection.shattered'; creatureId: string; at: Cell }
   /** Siphon: the staff's Charge made into a spell slot of this level. */
@@ -1882,7 +1973,12 @@ export type SceneEvent =
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null }
   | { type: 'teleported'; creatureId: string; from: Cell; to: Cell }
-  | { type: 'summon.acted'; summonId: string; casterId: string; cost: 'bonus' | 'none'; from: Cell; to: Cell }
+  | { type: 'summon.acted'; summonId: string; casterId: string; cost: 'action' | 'bonus' | 'none'; from: Cell; to: Cell }
+  /** A familiar or companion came (`petId`: its token), or was sent away. `cost`: what it took of its owner's turn. */
+  | { type: 'pet.called'; creatureId: string; key: string; petId: string; cost: 'action' | 'bonus' | 'none'; made: boolean }
+  | { type: 'pet.dismissed'; creatureId: string; key: string; petId: string; cost: 'action' | 'bonus' | 'none' }
+  /** Pact of the Chain: the master's attack given up (its Attack action spent so far), the familiar's reaction spent next. */
+  | { type: 'familiar.struck'; creatureId: string; familiarId: string; targetId: string }
   /** Its action this turn is spent (reeling in Stinking Cloud). */
   | { type: 'action.lost'; creatureId: string; reason: string }
   | { type: 'move.stopped'; creatureId: string; reason: string }
@@ -1897,7 +1993,7 @@ export type SceneEvent =
   /** Time Flux: its action spent; `foes` save or are slowed, `allies` are hasted, for a round. */
   | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
   /** Action Surge: its action is back, and with it the attacks of an Attack action. */
-  | { type: 'action.surged'; creatureId: string }
+  | { type: 'action.surged'; creatureId: string; source?: string }
   /** Second Wind caught (its healing follows as hp.healed); in a fight, its bonus action spent. */
   | { type: 'wind.caught'; creatureId: string; cost: 'bonus' | 'none' }
   /** Song of the Dryad: the bonus action spent, and who came. */
@@ -1976,6 +2072,8 @@ export type SceneEvent =
       bonusDice?: BonusDie[];
       /** Bardic Inspiration: the die added to a failed save (in total), from `creatureId`. */
       inspired?: { creatureId: string; die: string; roll: number };
+      /** Its own luck (Dark One's Own Luck): a die added to a failed save it could turn round (in total). */
+      luck?: { name: string; die: string; roll: number };
       by?: 'server' | 'player' | 'entered' | 'timeout';
     }
   | {
@@ -1998,6 +2096,8 @@ export type SceneEvent =
       /** Cast by Crimson Rite (no slot); `from`: the Mirrorsoul's reflection's space, where it was cast from. */
       rite?: boolean;
       from?: Cell;
+      /** Delivered by the caster's familiar (its token id): `from` is its space. */
+      via?: string;
     }
   | { type: 'save.prompted'; prompt: SavePrompt }
   | { type: 'save.closed'; promptId: string }

@@ -231,6 +231,42 @@ describe('warlock', () => {
     for (const o of pact.options) expect(o.note?.length).toBeGreaterThan(40);
   });
 
+  it('Pact of the Blade and its invocations, spells features grant, and Mystic Arcanum read as what they do', () => {
+    const twelve = autoBuild(C('warlock'), 12, 'fiend');
+    const choices = Object.fromEntries(twelve.choices.map((c) => [c.id, c.picked]));
+    Object.assign(choices, {
+      'class@3/pact': ['blade'],
+      'class@2/invocations': ['armor-of-shadows', 'eldritch-spear'],
+      'class@5/invocations': ['thirsting-blade'],
+      'class@7/invocations': ['repelling-blast'],
+      'class@9/invocations': ['one-with-shadows'],
+      'class@12/invocations': ['lifedrinker'],
+    });
+    const d = deriveSheet({ ...build(C('warlock')), choices }, { levels: levels(C('warlock'), 12) });
+    expect(d.errors).toEqual([]);
+    const sh = d.sheet;
+    /* The Blade: every martial melee weapon; two attacks; Charisma in necrotic on each melee weapon hit. */
+    expect(sh.weaponProf).toEqual(expect.arrayContaining(['srd51:weapon:longsword', 'srd51:weapon:greatsword']));
+    expect(sh.features.find((f) => f.id === 'invocation-thirsting-blade')?.data).toMatchObject({ attacksPerAction: 2 });
+    expect(sh.features.find((f) => f.id === 'invocation-lifedrinker')?.data).toMatchObject({ weapon: { kind: 'melee', damage: 'cha' } });
+    /* Armor of Shadows: Mage Armor at will, on itself; Mystic Arcanum once a long rest; both with no slot. */
+    expect(sh.spellcasting!.grants![sp('mage-armor')[0]!]).toMatchObject({ free: true, per: null, self: true });
+    expect(sh.spellcasting!.grants![sp('circle-of-death')[0]!]).toMatchObject({ source: 'Mystic Arcanum', free: true, per: 'long' });
+    expect(sh.traits).toMatchObject({
+      spellRange: { spells: sp('eldritch-blast'), ft: 300 },
+      repel: { spells: sp('eldritch-blast'), ft: 10 },
+      shadowMerge: true,
+    });
+    /* Pact of the Tome: three cantrips from any class's list. */
+    const t3 = autoBuild(C('warlock'), 3, 'fiend', undefined, {
+      choices: { 'background/languages': ['elvish', 'giant'], 'race/language': ['dwarvish'], 'class@3/pact': ['tome'] },
+    });
+    const book = t3.choices.find((c) => c.id.startsWith('class@3/pact=tome'))!;
+    expect(book).toMatchObject({ count: 3 });
+    expect(book.options.map((o) => o.id)).toEqual(expect.arrayContaining(sp('sacred-flame', 'fire-bolt', 'druidcraft')));
+    expect(t3.sheet.cantrips).toEqual(expect.arrayContaining(book.picked));
+  });
+
   it('an invocation already picked at an earlier level is marked and refused when picked again', () => {
     const five = autoBuild(C('warlock'), 5);
     const inv = five.choices.filter((c) => c.kind === 'option' && c.options.some((o) => o.feature === 'invocation-beast-speech'));
@@ -477,14 +513,29 @@ describe("Graywatch's own subclasses", () => {
     expect(autoBuild(C('druid'), 2, 'primeval-forest').sheet.traits?.dryadSong).toEqual({ count: 1, wolves: false, uses: 1 });
     expect(autoBuild(C('druid'), 6, 'primeval-forest').sheet.traits?.dryadSong).toEqual({ count: 2, wolves: false, uses: 1 });
     expect(autoBuild(C('druid'), 10, 'primeval-forest').sheet.traits?.dryadSong).toEqual({ count: 2, wolves: true, uses: 1 });
-    /* A Pearl Queen warlock may learn Maelstrom, which no other warlock can. */
-    const pearl = autoBuild(C('warlock'), 5, 'pearl-queen');
-    expect(pearl.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('original:spell:maelstrom');
+    /* The patrons: each feature's trait, at 10th level. */
+    const orchard10 = autoBuild(C('warlock'), 10, 'bone-orchard').sheet;
+    expect(orchard10.traits).toMatchObject({ tempHpOnKillSource: 'Grave Harvest', pierceResist: ['necrotic'], thrallDrain: true });
+    expect(orchard10.companions?.[0]).toMatchObject({ id: 'orchard-thrall', turn: 'own-turn', summon: { when: 'rest' }, rebuild: { spends: 'spell-slot' } });
+    expect(orchard10.companions?.[0]!.stats).toMatchObject({ ac: 13, maxHp: 5 + 3 * 10, immune: ['poison'] });
+    const fiend10 = autoBuild(C('warlock'), 10, 'hourglass-fiend').sheet;
+    expect(fiend10.traits).toMatchObject({
+      actionSurge: { featureId: 'borrowed-moment', uses: 1, debt: true },
+      rewind: { featureId: 'rewind', uses: 1 },
+    });
+    expect(fiend10.spellcasting!.grants!['original:spell:stopped-clock']).toMatchObject({ free: true, per: 'long' });
+    const wyrm10 = autoBuild(C('warlock'), 10, 'emberwyrm').sheet;
+    expect(wyrm10.spellcasting!.grants!['original:spell:wyrms-breath']).toMatchObject({ free: true, per: 'short' });
+    expect(wyrm10.resist).toContain('fire');
+    expect(wyrm10.traits).toMatchObject({ fireHunger: { source: "Hoard's Hunger" }, retaliate: { type: 'fire', source: 'Scales of the Wyrm' } });
+    /* A Bone Orchard warlock may learn Inflict Wounds, which no other warlock can. */
+    const orchard = autoBuild(C('warlock'), 5, 'bone-orchard');
+    expect(orchard.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('srd51:spell:inflict-wounds');
     expect(
-      autoBuild(C('warlock'), 5)
+      autoBuild(C('warlock'), 5, 'hourglass-fiend')
         .choices.find((c) => c.id === 'class@5/spells')!
         .options.map((o) => o.id),
-    ).not.toContain('original:spell:maelstrom');
+    ).not.toContain('srd51:spell:inflict-wounds');
   });
 });
 

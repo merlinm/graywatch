@@ -17602,6 +17602,10 @@ html.acting .who {
   background: #2c4f6b;
   border-color: #a9d6f5;
 }
+.meta-chip.familiar.on {
+  background: #3d4a2a;
+  border-color: #c4dd8a;
+}
 .meta-chip:disabled {
   opacity: 0.45;
   cursor: default;
