@@ -768,6 +768,7 @@ html.map-moving * {
 .map-endturn button {
   padding: 8px 22px;
   font-size: 1rem;
+  white-space: nowrap;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 .init-chip {
@@ -15897,6 +15898,9 @@ a.hm-name:hover {
 .start-tile.rolls:hover {
   background: transparent;
 }
+.start-tile.rolls .start-detail {
+  grid-column: 2;
+}
 .start-rolls {
   display: flex;
   gap: 3px;
@@ -15983,6 +15987,11 @@ a.hm-name:hover {
 }
 .start-more {
   color: #c9a8ff;
+}
+.start-detail {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  color: #e2cf9f;
 }
 .start-why {
   grid-column: 1 / -1;
@@ -16964,4 +16973,36 @@ html.acting .who {
 }
 .guide-bar .grow {
   flex: 1;
+}
+
+/* The turn bar's switch of what is in hand: the sheet's, on the same dark pill as the turn's gems. */
+.wield.turn-wield {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(30, 22, 14, 0.82);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  color: #f3e6c4;
+}
+.wield.turn-wield button:not(.on) {
+  background: #f3e6c4;
+  color: #3a2a12;
+}
+.wield.turn-wield .muted {
+  color: #d8c08a;
+}
+/* A player's own effects, prone, blessed and the rest, in the map's top left corner. */
+.map-status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  max-width: 340px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(20, 16, 10, 0.72);
+  pointer-events: auto;
+}
+.map-status .status-strip {
+  margin: 0;
 }

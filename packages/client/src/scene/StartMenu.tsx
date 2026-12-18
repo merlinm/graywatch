@@ -26,7 +26,19 @@ import { ATK_ICONS, AtkIcon, damage, fmt, RollBar } from './Sheet';
 
 /** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
 type Roll = { label: string; icon: string; crit?: true; go: () => void };
-type Tile = { cascade?: true; key: string; name: string; tag?: string; why: string | null; on?: boolean; go: () => void; title?: string; rolls?: Roll[] };
+type Tile = {
+  cascade?: true;
+  key: string;
+  name: string;
+  tag?: string;
+  why: string | null;
+  on?: boolean;
+  go: () => void;
+  title?: string;
+  rolls?: Roll[];
+  /** A line under the name: an attack's to hit and damage. */
+  detail?: string;
+};
 type Group = { name: string; kind: 'action' | 'bonus' | 'spell' | 'feature' | 'reaction'; tiles: Tile[] };
 
 interface StartMenuProps {
@@ -127,6 +139,7 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
           why: null,
           go: () => {},
           title: `${fmt(a.toHit)} to hit · ${damage(a)}`,
+          detail: `${fmt(a.toHit)} to hit · ${damage(a)}`,
           rolls: [
             {
               label: hitMode === 'normal' ? 'Roll to hit' : `Roll to hit with ${hitMode}`,
@@ -152,6 +165,7 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
       : {
           key: a.id,
           name: a.name,
+          detail: `${fmt(a.toHit)} to hit · ${damage(a)}`,
           why: attackGone(a),
           on: same({ kind: 'attack', attackId: a.id }),
           go: () => pick({ kind: 'attack', attackId: a.id }),
@@ -279,6 +293,7 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
         ))}
       </span>
       <span className="start-name">{x.name}</span>
+      {x.detail && <span className="start-detail">{x.detail}</span>}
     </div>
   );
   const tile = (x: Tile, inSub = false) =>
@@ -310,6 +325,7 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
         <span className="start-name">{x.name}</span>
         {x.tag && <span className="start-tag">{x.tag}</span>}
         {x.cascade && <span className="start-more">▸</span>}
+        {x.detail && <span className="start-detail">{x.detail}</span>}
         {x.why && <span className="start-why">{x.why}</span>}
       </button>
     );

@@ -80,7 +80,7 @@ export function DemoHint({ demo, name, onHelp }: { demo: Demo; name: string | nu
 }
 
 /** The fight is over: how it went, and what next. */
-export function DemoEnd({ info, outcome, onClose }: { info: DemoInfo; outcome: 'won' | 'lost'; onClose: () => void }) {
+export function DemoEnd({ info, outcome, onClose, onExplore }: { info: DemoInfo; outcome: 'won' | 'lost'; onClose: () => void; onExplore: () => void }) {
   const demo = info.demo!;
   const [pick, setPick] = useState(demo.pick ?? 0);
   const [picking, setPicking] = useState(false);
@@ -154,7 +154,7 @@ export function DemoEnd({ info, outcome, onClose }: { info: DemoInfo; outcome: '
         {busy && <p className="muted small">Setting up the battle…</p>}
         {error && <p className="error">{error}</p>}
         <div className="welcome-foot">
-          <button className="link" disabled={busy} onClick={onClose}>
+          <button className="link" disabled={busy} onClick={onExplore}>
             Look over the battlefield
           </button>
           <button disabled={busy} onClick={() => (location.hash = '#/')}>

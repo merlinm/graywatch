@@ -84,4 +84,16 @@ describe('the demo bot', () => {
     /* The bot's party hurt the raiders. */
     expect(all.some((c) => c.kind === 'monster' && c.hp < c.maxHp)).toBe(true);
   });
+
+  it('ends the fight as the GM when the person would look round, and only as the GM', async () => {
+    const { campaignId, sceneId } = await startDemo(pool, alice, 'player', 0);
+    const bot = demoBot(pool, { pauseMs: 0 });
+    expect((await demoWorld(pool, campaignId, sceneId))!.scene.combat).toBeTruthy();
+    expect(await bot.endFight(campaignId, sceneId)).toBe(true);
+    expect((await demoWorld(pool, campaignId, sceneId))!.scene.combat).toBeFalsy();
+    /* Running the raiders, the person is the GM: the bot does not. */
+    const gmSide = await startDemo(pool, alice, 'gm', 0);
+    expect(await bot.endFight(gmSide.campaignId, gmSide.sceneId)).toBe(false);
+    bot.stop();
+  });
 });

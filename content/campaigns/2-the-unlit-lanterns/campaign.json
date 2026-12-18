@@ -1079,6 +1079,118 @@
         "role": "the queen's tithe collector, cervan",
         "info": "Seen, not fought. Rides the road below at dusk with four lupren and watches the village gather. Does not come up. If shown the Ferry Pass she reads it and hands it back.",
         "dialog": "Says nothing. A long look up the hill, then she turns her horse."
+      },
+      {
+        "id": "lanterns:npc:sorrel",
+        "name": "Fennick Sorrel",
+        "scene": "",
+        "role": "the Silver Ledger, reynar broker",
+        "info": "Paid for every dark lamp: Tam's bribe, Hask's band, Granny's bargain, Gil's debt, the miners' silver. Keeps his accounts at the Crook and Kettle; the **ledger** records every lamp bought, every child sold, and payments from the Gray Watch under the tower seal. Not brave: money, then charm, then a knife in the dark, then the back stairs. Burns the ledger rather than lose it. Trades what he knows for his life. **Insight DC 15**: lying in every sentence; **DC 20**: he is afraid, and not of the party.",
+        "dialog": "Perfect manners, amused, never raises his voice; calls children \"head\" and \"small goods\".\n- *\"Everyone in this valley has a price. I simply write it down.\"*\n- *\"I never take anyone, you understand. I only pay the people who do.\"*\n- Freely: the lamps were bought so the Vale is dark by the thaw.\n- For his life: the Warden's pass came from the south like all the others; the child money comes under the Watch commander's seal; no rider for a month, and the last note was in a strange hand.\n- Never: where the children go. He has never asked."
+      },
+      {
+        "id": "lanterns:npc:hask",
+        "name": "Hask",
+        "scene": "Copperdell mine",
+        "role": "lupren Moon-Caller holding the mine",
+        "info": "Old, lean, cast out by his pack; feeding the young ones he brought. Sorrel paid him in meat, spirit, gold and \"the valley in spring\" to keep the Dell dark. Not here to die: below half HP, or if the whelps are threatened, he parleys (free passage over the ridge with the meat that is left, and what he knows of the fox). Parleys at once if the party brings spared whelps. Beaten foes he leaves alive at the mine mouth.",
+        "dialog": "Cold, practical, few words.\n- *\"A fox paid us to sit in a hole and keep a lamp cold till spring. I have eaten worse promises.\"*\n- In parley: the fox \"drinks where the kettle hangs on the Vale road\".\n- Winning: *\"Go home, little dogs. Spring is coming.\"*"
+      },
+      {
+        "id": "lanterns:npc:brakka",
+        "name": "Brakka",
+        "scene": "Copperdell mine",
+        "role": "Hask's second, lupren",
+        "info": "Scarred, holds the Cleft behind ore-carts. Falls back to stand with Hask at a third of his HP. If he survives, he may creep back before dawn at the Dell vigil to put out the light.",
+        "dialog": "Voice like gravel; howls rather than talks.\n- *\"Cross, then. The planks are old.\"*"
+      },
+      {
+        "id": "lanterns:npc:granny",
+        "name": "Granny Nettle",
+        "scene": "Sallow Fen",
+        "role": "the hag of Sallow Fen",
+        "info": "Has sold fen children to the night wagons for years. On Sorrel's word she offered Reedwick safety for its light, then took Daisy anyway. Holds four children for the wagon at 20 gp a head. Would rather bargain than fight; keeps every bargain to the letter. Flees at half HP and returns at the Fen vigil. **Investigation DC 20** sees through her grandmother shape; a touch breaks it. Knows what the Hollow are and will not say.",
+        "dialog": "Honey-sweet, *dearie* every line, rotten underneath.\n- *\"Sorrel pays me twenty; you want them more, dearie.\"*\n- *\"Ask the Cold Mother, dearie.\"*\n- Parting: *\"I sold you the children. I said nothing about who else has come to fetch them.\"*"
+      },
+      {
+        "id": "lanterns:npc:withy",
+        "name": "Withy Marsh",
+        "scene": "Lamp Isle",
+        "role": "drowned last keeper of the Fen Light",
+        "info": "Refused Reedwick's bargain, rowed out alone to keep a dry lamp, followed a false light and drowned. Now a specter on Lamp Isle, hating those who let his light go. Lighting the lamp ends him: he looks at the flame and is gone. His story wins the Dunnocks and makes Tasker confess.",
+        "dialog": "No real speech; a cold whisper.\n- *\"You let it go out.\"*"
+      },
+      {
+        "id": "lanterns:npc:skarn",
+        "name": "Skarn",
+        "scene": "",
+        "role": "grey-muzzled lupren howler, Sorrel's enforcer",
+        "info": "Named Tam's three kits to him one by one. Rides with the night wagon, withdraws at 10 HP and comes back at the Ferry vigil's midnight watch for the lamp. If he survives that, he leads the wagon escort at the Causeway End. Carries the brass kettle token.",
+        "dialog": "Growls, threatens children by name.\n- *\"Little Moss. Little Dilly. I know them all, ferryman.\"*\n- Withdrawing: *\"I'll be back for your lamp.\"*"
+      },
+      {
+        "id": "lanterns:npc:pell",
+        "name": "Pell",
+        "scene": "Tollow's Ferry",
+        "role": "reynar wagon driver",
+        "info": "Drives the night wagon; does not fight, throws an illusory second wagon and bolts. Caught, he talks: the wagon goes south then round to Sallow to collect four, and the man who pays him keeps a book at the inn with the kettle on its sign, \"the gentleman in grey\".",
+        "dialog": "Wheedling, quick to sell anyone.\n- *\"I only drive, friend. I don't look in the back.\"*"
+      },
+      {
+        "id": "lanterns:npc:vesk",
+        "name": "Vesk",
+        "scene": "",
+        "role": "Sorrel's reynar poisoner",
+        "info": "Collects from miners who took Sorrel's silver. Shoots poisoned bolts at casters, runs when alone. Carries the same sleeping-draught that put Maud to sleep. If he escapes Ditchley he turns up at the Crook and Kettle (common room, the yard, or the Wend bridge with a fresh horse).",
+        "dialog": "Soft-spoken, reasonable, menacing.\n- *\"You were paid to go south. You're still here. The gentleman would like his money's worth.\"*"
+      },
+      {
+        "id": "lanterns:npc:moth",
+        "name": "Moth",
+        "scene": "The Crook and Kettle",
+        "role": "pardin knife-for-hire",
+        "info": "Paid by the night to wait in the stable for whoever comes for Gil, and to leave no one, Gil included. Her crew runs when she falls or two are down. Carries Sorrel's violet-ink note: *The loft. All of them.*",
+        "dialog": "Silent. Captured, only: *\"The gentleman paid well. I have never failed him before.\"*"
+      },
+      {
+        "id": "lanterns:npc:corran",
+        "name": "Corran",
+        "scene": "The Crook and Kettle",
+        "role": "Sorrel's clerk and bodyguard",
+        "info": "Thin, colourless, loyal to Sorrel's money. Sleeps across the Long Room door; covers Sorrel's escape and stays to die if need be. May wait at the Wend bridge with the fresh horse.",
+        "dialog": "Barely speaks. *\"The gentleman is not receiving.\"*"
+      },
+      {
+        "id": "lanterns:npc:sable",
+        "name": "Sable",
+        "scene": "The Crook and Kettle",
+        "role": "reynar card-sharp",
+        "info": "With Fitch, at cards by the fire watching the door. Starts a brawl to block the stairs if the fight spills down; runs when hurt or Sorrel is gone. Drunk by late night.",
+        "dialog": "Mocking, quick. *\"Deal you in, friend? No? Pity.\"*"
+      },
+      {
+        "id": "lanterns:npc:fitch",
+        "name": "Fitch",
+        "scene": "The Crook and Kettle",
+        "role": "reynar card-sharp",
+        "info": "Sable's partner; hides behind drovers and throws tables. In it for the coin only.",
+        "dialog": "Loud and jolly until it turns. *\"Drinks on the gentleman!\"*"
+      },
+      {
+        "id": "lanterns:npc:garrow",
+        "name": "Garrow",
+        "scene": "Beacon Hill",
+        "role": "lupren reaver, captain of the wagon escorts",
+        "info": "Takes the wagon money and Sorrel's alike. Comes up Beacon Hill at the midnight watch to put out the light and take the ledger. Fights to a third of his HP, then surrenders. Knows the wagons now come by the old road under the Watch, not through the gate; has never seen who pays. Saddlebags: 40 gp and the winter orders.",
+        "dialog": "Patient, professional, no hate.\n- Surrendering, sword hilt-first: *\"The fox is finished. So am I.\"*"
+      },
+      {
+        "id": "lanterns:npc:rusk",
+        "name": "Rusk (3 characters only)",
+        "scene": "Beacon Hill",
+        "role": "Garrow's second, lupren howler",
+        "info": "Leads the Beacon Hill attack at small tables while Garrow stays with the horses; leads the Causeway End escort if Skarn is dead. The raiders run when he falls.",
+        "dialog": "Howls more than talks. *\"Put it out. Then the old cat.\"*"
       }
     ],
     "puzzles": [

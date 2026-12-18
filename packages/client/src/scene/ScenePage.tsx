@@ -64,7 +64,7 @@ import {
   rollBy,
 } from '@graywatch/engine';
 import { GmRollSwitches, PlayerRollPick } from '../rolls';
-import { ConcentrationBar } from '../status';
+import { ConcentrationBar, StatusStrip } from '../status';
 
 /** The scene's light, as the GM's top bar draws it: a sun, a half moon, a crescent. */
 const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
@@ -118,7 +118,7 @@ import { useLore } from '../lore/useLore';
 import { START_OPEN, StartMenu } from './StartMenu';
 import { Upcast } from './Upcast';
 import { FloatChat } from './FloatChat';
-import { Sheet } from './Sheet';
+import { Sheet, WieldBar } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, edgeOf, followThroughNow, provocation, spellOptions, type Edge, type Option } from './targeting';
 import { ask } from '../dialog';
 
@@ -2131,6 +2131,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     (ref.sceneId === null || ref.sceneId === scene.id ? board.creatures[ref.id]?.name : null) ??
     (ref.sceneId ? null : view.characters[ref.id]?.sheet?.name) ??
     'someone unseen';
+  /* A character's hands: which weapons are in them, and whether the off hand strikes too (from its sheet, or the turn bar). */
+  const wieldHand = (id: string, hand: Wield) =>
+    void session.submit(me.accountId, { characterId: Number(id) }, { type: 'character.inventory', op: 'wield', hand }).then((r) => {
+      if (!r.ok) setError(r.message);
+    });
+  const dualHands = (id: string, on: boolean) =>
+    void session.submit(me.accountId, { characterId: Number(id) }, { type: 'character.inventory', op: 'dual', on }).then((r) => {
+      if (!r.ok) setError(r.message);
+    });
   const sheetFor = actor && (
     <Sheet
       creature={actor}
@@ -2152,22 +2161,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
         ? {
             onHp: () => setHpFor(actor.id),
-            onWield: (hand: Wield) => {
-              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.inventory', op: 'wield', hand }).then((r) => {
-                if (!r.ok) setError(r.message);
-              });
-            },
+            onWield: (hand: Wield) => wieldHand(actor.id, hand),
             onOrders: (orders: Partial<Record<ReactionKind, StandingOrder>>) => {
               void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.setReactionOrders', orders }).then((r) => {
                 if (!r.ok) setError(r.message);
                 else void reload();
               });
             },
-            onDual: (on: boolean) => {
-              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.inventory', op: 'dual', on }).then((r) => {
-                if (!r.ok) setError(r.message);
-              });
-            },
+            onDual: (on: boolean) => dualHands(actor.id, on),
             onResource: (resource: ResourceKey, used: number) => {
               void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.resource', resource, used }).then((r) => {
                 if (!r.ok) setError(r.message);
@@ -2203,7 +2204,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       {demo?.demo && demoMyMove && !demoOver && !mapHelp && (
         <DemoHint demo={demo.demo} name={demoActive!.kind === 'character' ? demoActive!.name : null} onHelp={openHelp} />
       )}
-      {demo && demoOver && !demoEndShut && <DemoEnd info={demo} outcome={demoOver} onClose={() => setDemoEndShut(true)} />}
+      {demo && demoOver && !demoEndShut && (
+        <DemoEnd
+          info={demo}
+          outcome={demoOver}
+          onClose={() => setDemoEndShut(true)}
+          onExplore={() => {
+            setDemoEndShut(true);
+            /* The fight is over: out of it, to walk the field freely. The GM ends it; with the bot as the GM, the server has it do so. */
+            if (combat) void (gm ? submit({ type: 'combat.end' }) : api('POST', '/demo/explore', {}).catch((e: Error) => setError(e.message)));
+          }}
+        />
+      )}
       {demo && demoOver && demoEndShut && (
         <button className="demo-again" onClick={() => setDemoEndShut(false)}>
           {demoOver === 'won' ? 'The raiders are beaten' : 'The party has fallen'}: what next?
@@ -2898,6 +2910,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             />
           )}
 
+          {/* A player's own creature (the one selected, or theirs the start menu shows): what is on it, prone, blessed and the rest, in the map's top left corner. */}
+          {!gm &&
+            (() => {
+              const own = actor && mine(actor.id) ? actor : menuC;
+              const entries = own ? statusOf(own, scene.clock, own.inCombat).filter((e) => e.kind !== 'concentration') : [];
+              return entries.length ? (
+                <div className="map-status" aria-label={`${own!.name}: effects`}>
+                  <StatusStrip key={own!.id} entries={entries} nameOf={nameOf} canEnd={() => false} onEnd={() => undefined} />
+                </div>
+              ) : null;
+            })()}
+
           {/* The selected character's spell held by concentration, to drop from the map: only that character's, so a player with several drops the right one. */}
           {!gm && (
             <ConcentrationBar
@@ -2961,6 +2985,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
             <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
+              {/* A player's character: what is in hand, switched here as on the sheet. */}
+              {mine(activeId) && view.characters[activeId]?.sheet?.wield && view.characters[activeId]?.live && (
+                <WieldBar
+                  className="turn-wield"
+                  wield={view.characters[activeId]!.sheet!.wield!}
+                  items={view.characters[activeId]!.sheet!.items}
+                  onWield={(hand) => wieldHand(activeId, hand)}
+                  onDual={(on) => dualHands(activeId, on)}
+                />
+              )}
               <TurnPips
                 c={board.creatures[activeId]!}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}

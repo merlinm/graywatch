@@ -325,6 +325,8 @@ export interface DemoBot {
   poke(campaignId: number, sceneId: number, fresh?: boolean): void;
   /** Resolves once every scene the bot is playing has gone quiet (tests). */
   idle(): Promise<void>;
+  /** The fight is decided and the newcomer would look round: the bot, as the GM, ends it (true when it did). */
+  endFight(campaignId: number, sceneId: number): Promise<boolean>;
   stop(): void;
 }
 
@@ -428,8 +430,27 @@ export function demoBot(pool: pg.Pool, opts: { pauseMs?: number } = {}): DemoBot
     s.busy = run();
   }
 
+  async function endFight(campaignId: number, sceneId: number): Promise<boolean> {
+    const found = await seatOf(campaignId, sceneId);
+    if (!found || found.seat.actor.role !== 'gm') return false;
+    const world = await demoWorld(pool, campaignId, sceneId);
+    if (!world?.scene.combat) return false;
+    const { botId } = found;
+    if (!session || session.accountId !== botId) session = { accountId: botId, sessionId: await openSession(pool, botId), n: 0 };
+    const r = await submitSceneIntent(pool, {
+      accountId: botId,
+      sessionId: session.sessionId,
+      intentNo: ++session.n,
+      campaignId,
+      sceneId,
+      intent: { type: 'combat.end' },
+    });
+    return r.ok;
+  }
+
   return {
     poke,
+    endFight,
     async idle() {
       while (scenes.size) await Promise.all([...scenes.values()].map((s) => s.busy));
     },

@@ -918,6 +918,46 @@
         "role": "Lupren whelp, about seven, a Fang child on the wagon",
         "info": "Taken from a Fang camp that fell short of its dues: counted like the rest. Let the party feel it.",
         "dialog": "Wary, growls at first, then won't leave whoever carried him."
+      },
+      {
+        "id": "watch:npc:sythe",
+        "name": "Sythe",
+        "scene": "The Watch's great hall",
+        "role": "The Quiet Hand: pardin assassin unmasked",
+        "info": "The man behind Adjutant Merle (see that entry), once his clerk's voice drops. Sent under the Warden's seal to silence Stone; killed him in the ice cellar with a thin black throwing knife. Fights as a *Pardin Assassin* to escape, not to win: Nimble Escape each turn toward the kitchen, the undercroft and the Old Cut, a night raider or two coming at his whistle. Fires the **green flare** at the postern if he gets a moment. Below 30 hp he bargains. Carries Stone's signet, *Cloak of elvenkind*, knives, 60 gp. If he escapes he rides the wagon's roof in chapter 3 (token *Sythe, if he escaped*; use him only for five or six characters).",
+        "dialog": "Unmasked, the apologies stop; still soft, now amused. *\"You should have gone home. I did ask so nicely.\"* Bargaining: *\"My life for what comes up the under-road in four nights. A wagon. A collector. Small goods.\"* He tells the truth because he thinks it changes nothing. Never: who in Hearthmoot sent him, beyond 'the seal'."
+      },
+      {
+        "id": "watch:npc:vorne",
+        "name": "Collector Sabeth Vorne",
+        "scene": "The Old Cut",
+        "role": "The queen's tithe collector for the Vale, escorting the wagon",
+        "info": "Cervan, tall, grey-antlered, long grey coat, a lance (*Cervan Antlered Knight*). Not cruel: believes the world is better counted, never asks what the count is for. Escorts this wagon herself because the count is short. Knows any party member she has met by name. Carries the iron case (**The Order Signed V.**, 220 gp) and a *dispel magic* scroll; wears a *Cloak of protection*. If the runaway gate is down she knows she cannot go on. Bargains (**DC 15 Persuasion** or a show of force), surrenders when her escort is broken and she is below half hp, or fights (Antler Charge at the lantern-bearer). Alive, she is a hostage and an informant: the count will be made up before the thaw.",
+        "dialog": "Formal, exact, no heat. *\"You are in the Sovereign's road. Stand aside, and you may go back to your fortress.\"* *\"A count that is spoiled is not counted. I will report it short.\"* Handing over the order: *\"Read it. It will not help you.\"* Kneeling: *\"I will be ransomed, or I will be killed. I will not be chased.\"* On the children who went before: *\"They are counted, and counted is finished.\"* Sincerely: she only does what she is told."
+      },
+      {
+        "id": "watch:npc:skelvarre",
+        "name": "Skelvarre",
+        "scene": "The wyrm's nest",
+        "role": "Young white dragon held by the queen's iron collar",
+        "info": "Taken as a hatchling far to the east; wears a black iron collar made in Vael Karoth, driven by Orvek's leash-rod. She froze the relief column and every party on the road this winter. Hates the collar, Orvek and the queen. Fights as a *Collared Wyrm* with no morale while collared. Collar: AC 18, 30 hp (see the hollow area and the keeper's crib puzzle). **DC 13 Arcana**: the collar hurts her constantly; **DC 15 Insight**: she flinches when Orvek raises the rod. Freed, she kills Orvek, holds the high snows against the Fang this spring and leaves; she will be back in a later campaign, wanting paying. Killed, she dies collared: play it sad.",
+        "dialog": "Cold, slow, contemptuous, old for her age. Collared, once, through her teeth: *\"Take it off, or kill me. Do not stand there talking.\"* Freed: *\"You took off what she put on. That is not a gift. It is a debt, and I do not like owing.\"* On the queen: *\"The one with the crown does not breathe. I would know her again.\"* On the treasure: *\"Take what was yours. Touch what is mine and we are done.\"* Never serves the party."
+      },
+      {
+        "id": "watch:npc:orvek",
+        "name": "Orvek",
+        "scene": "The wyrm's nest",
+        "role": "Lupren moon-caller, Skelvarre's keeper",
+        "info": "Holds the leash-rod and drives the dragon at anything climbing toward the Watch. Cannot read; the smiths gave him the painted crib in his tent. Keeps winter wolves and lupren at his hide on the ledge. Fights as a *Lupren Moon-Caller* from the top of the frozen fall: *sleet storm* on the lower cave, then *moonbeam* on climbers; presses the crown stud last on every command. Surrenders or runs if Skelvarre falls or the collar opens; with three characters he flees as soon as he is hurt. 40 gp in his tent.",
+        "dialog": "Growling, short, scornful of the dragon. *\"Down, beast.\"* A captured lupren calls him 'the keeper'. Taken alive, he says the rod came from the queen's smiths and that the white one 'never wanted to'. He knows nothing of the crib's scraped line."
+      },
+      {
+        "id": "watch:npc:krage",
+        "name": "Krage",
+        "scene": "Hollowcrown road",
+        "role": "Scarred lupren leading the scavengers at the Elbow",
+        "info": "Leads the Fang band picking over the frozen relief column; not expecting anyone. A *Lupren Howler* for three characters, a *Lupren Reaver* (token *Krage (reaver)*) for more. Wades in at the strongest-looking character; the band runs up the pass when he falls. Carries a *Potion of resistance* (cold) taken from a volunteer.",
+        "dialog": "Snarls more than talks. Captured, or one of his band: the 'white one' on the high snow does the killing and is chained to a keeper; the Watch's gate does not open by day, but 'other doors do'; **DC 15 Intimidation**: the wagons 'go under the mountain now'."
       }
     ],
     "puzzles": [

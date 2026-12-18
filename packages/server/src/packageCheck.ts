@@ -56,7 +56,8 @@ export function encounterProblems(): string[] {
 /**
  * The built-in campaigns' guides: each one well formed, its places on a map
  * of the campaign and inside it, and its people named as tokens placed on
- * that map (or on any of the campaign's maps, when no map is given).
+ * that map, as people or named foes in its fights (or on any of the
+ * campaign's maps, when no map is given).
  */
 export function guideProblems(): string[] {
   const out: string[] = [];
@@ -70,7 +71,14 @@ export function guideProblems(): string[] {
       continue;
     }
     const scenes = new Map(p.scenes.map((s) => [s.name, s]));
-    const people = (scene: string) => new Set((scene ? [scenes.get(scene)] : p.scenes).flatMap((s) => (s?.npcs ?? []).map((n) => n.name ?? '')));
+    /* Who is met: the people placed on the maps, and the named foes of their prepared fights. */
+    const people = (scene: string) =>
+      new Set(
+        (scene ? [scenes.get(scene)] : p.scenes).flatMap((s) => [
+          ...(s?.npcs ?? []).map((n) => n.name),
+          ...(s?.encounters ?? []).flatMap((e) => e.monsters.flatMap((m) => (m.name ? [m.name] : []))),
+        ]),
+      );
     const onMap = (what: string, scene: string) => {
       if (scene && !scenes.has(scene)) out.push(`${p.id}: guide: ${what}: no scene called ${scene}`);
     };

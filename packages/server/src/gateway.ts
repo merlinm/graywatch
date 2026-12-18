@@ -741,6 +741,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
       bot?.poke(demo.campaignId, demo.sceneId, true);
       return send(res, 200, demo);
     }
+    /* The demo fight is over and the newcomer looks round: with the bot as the GM, the bot ends the fight. */
+    if (route === 'POST /demo/explore') {
+      const demo = await demoOf(pool, accountId);
+      if (!demo) throw new HttpError(404, 'not_found', 'no demo battle');
+      return send(res, 200, { ended: (await bot?.endFight(demo.campaignId, demo.sceneId)) ?? false });
+    }
     /* Whether the welcome window opens after signing in. */
     if (route === 'PUT /account/welcome') {
       const v = (await readJson(req)).showWelcome;

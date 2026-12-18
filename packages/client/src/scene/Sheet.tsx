@@ -31,6 +31,7 @@ import {
   type SpellEntry,
   type SpellZone,
   type Song,
+  type CharacterSheet,
 } from '@graywatch/engine';
 import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
@@ -438,10 +439,6 @@ export function Sheet({
 
   /* What is readied, and in hand: the toggle between melee, ranged and unarmed. */
   const wield = sheet?.wield;
-  const itemName = (id: string) => sheet?.items.find((x) => x.id === id)?.name ?? id;
-  /* A pair of the same weapon reads "Dagger ×2"; two different ones "Dagger & Handaxe". */
-  const pairName = (ids: string[]) => (ids.length === 2 && ids[0] === ids[1] ? `${itemName(ids[0]!)} ×2` : ids.map(itemName).join(' & '));
-  const wieldName = (h: Wield) => (h === 'unarmed' ? 'Unarmed' : pairName(wield?.[h] ?? []));
 
   /* The GM's in-place edits of a monster: a name, or a whole number. */
   const edit =
@@ -756,50 +753,7 @@ export function Sheet({
             />
           )}
         </h3>
-        {wield && (
-          <div className="wield" role="group" aria-label="In hand">
-            {WIELDS.filter((w) => w.id === 'unarmed' || wield[w.id]?.length).map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                className={wield.hand === w.id ? 'on' : ''}
-                aria-pressed={wield.hand === w.id}
-                aria-label={w.name}
-                title={`${w.name}: ${wieldName(w.id)}`}
-                disabled={!onWield}
-                onClick={() => wield.hand !== w.id && onWield?.(w.id)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={w.path} />
-                </svg>
-              </button>
-            ))}
-            {wield.dual !== undefined && (
-              <button
-                type="button"
-                className={`dual ${wield.dual ? 'on' : ''}`}
-                aria-pressed={wield.dual}
-                aria-label="Strike with both hands"
-                title={
-                  wield.dual
-                    ? 'Both hands: the off hand strikes too, with the bonus action, once the Attack action is done. Click to strike with one hand only.'
-                    : 'One hand only: click so the off hand strikes too, with the bonus action, after the Attack action'
-                }
-                disabled={!onDual}
-                onClick={() => onDual?.(!wield.dual)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20 4l-1 4.5-8 8-3.5-3.5 8-8zM4 4l1 4.5 8 8 3.5-3.5-8-8zM5.5 13.5l5 5M18.5 13.5l-5 5M8 16l-4 4M16 16l4 4" />
-                </svg>
-              </button>
-            )}
-            {wield.shieldIdle && (
-              <span className="muted small" title="Both hands are full: the shield is set aside, and adds nothing to AC">
-                · shield aside
-              </span>
-            )}
-          </div>
-        )}
+        {wield && sheet && <WieldBar wield={wield} items={sheet.items} onWield={onWield} onDual={onDual} />}
         <ul className="rows">
           {c.attacks.map((a) => {
             const picked = !engineOff && !!on({ kind: 'attack', attackId: a.id });
@@ -1239,4 +1193,72 @@ function useTitle(name: string, g: { cost?: string; spends?: string; amount?: nu
   const cost = g.cost && g.cost !== 'none' ? ` (${g.cost === 'bonus' ? 'a bonus action' : `your ${g.cost}`} in a fight)` : '';
   const spends = g.spends ? `, spending ${g.amount ?? 1}` : '';
   return `Use ${name}${cost}${spends}, and tell the table; the GM rules on the rest`;
+}
+
+/**
+ * What is in hand, and the switch between the weapons readied: melee, ranged
+ * and unarmed, and, with a weapon in each hand, whether the off hand strikes
+ * too. On the sheet, and on the map's turn bar.
+ */
+export function WieldBar({
+  wield,
+  items,
+  onWield,
+  onDual,
+  className = '',
+}: {
+  wield: NonNullable<CharacterSheet['wield']>;
+  items: CharacterSheet['items'];
+  onWield?(hand: Wield): void;
+  onDual?(on: boolean): void;
+  className?: string;
+}) {
+  const itemName = (id: string) => items.find((x) => x.id === id)?.name ?? id;
+  /* A pair of the same weapon reads "Dagger ×2"; two different ones "Dagger & Handaxe". */
+  const pairName = (ids: string[]) => (ids.length === 2 && ids[0] === ids[1] ? `${itemName(ids[0]!)} ×2` : ids.map(itemName).join(' & '));
+  const wieldName = (h: Wield) => (h === 'unarmed' ? 'Unarmed' : pairName(wield[h] ?? []));
+  return (
+    <div className={`wield ${className}`} role="group" aria-label="In hand">
+      {WIELDS.filter((w) => w.id === 'unarmed' || wield[w.id]?.length).map((w) => (
+        <button
+          key={w.id}
+          type="button"
+          className={wield.hand === w.id ? 'on' : ''}
+          aria-pressed={wield.hand === w.id}
+          aria-label={w.name}
+          title={`${w.name}: ${wieldName(w.id)}`}
+          disabled={!onWield}
+          onClick={() => wield.hand !== w.id && onWield?.(w.id)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={w.path} />
+          </svg>
+        </button>
+      ))}
+      {wield.dual !== undefined && (
+        <button
+          type="button"
+          className={`dual ${wield.dual ? 'on' : ''}`}
+          aria-pressed={wield.dual}
+          aria-label="Strike with both hands"
+          title={
+            wield.dual
+              ? 'Both hands: the off hand strikes too, with the bonus action, once the Attack action is done. Click to strike with one hand only.'
+              : 'One hand only: click so the off hand strikes too, with the bonus action, after the Attack action'
+          }
+          disabled={!onDual}
+          onClick={() => onDual?.(!wield.dual)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 4l-1 4.5-8 8-3.5-3.5 8-8zM4 4l1 4.5 8 8 3.5-3.5-8-8zM5.5 13.5l5 5M18.5 13.5l-5 5M8 16l-4 4M16 16l4 4" />
+          </svg>
+        </button>
+      )}
+      {wield.shieldIdle && (
+        <span className="muted small" title="Both hands are full: the shield is set aside, and adds nothing to AC">
+          · shield aside
+        </span>
+      )}
+    </div>
+  );
 }
