@@ -3016,6 +3016,17 @@ export function Board(props: BoardProps) {
       y: Math.min(map.height - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * map.height))),
     };
   };
+  /** Whether the pointer is over the map itself, not the ground past its edge. */
+  const onMap = (e: { clientX: number; clientY: number }) => {
+    let x: number, y: number;
+    if (tilted || cam.yaw) ({ x, y } = at(e));
+    else {
+      const r = svg.current!.getBoundingClientRect();
+      x = ((e.clientX - r.left) / r.width) * map.width;
+      y = ((e.clientY - r.top) / r.height) * map.height;
+    }
+    return x >= 0 && y >= 0 && x < map.width && y < map.height;
+  };
   /** The grid corner nearest the pointer, on the editor's grid. */
   const corner = (e: { clientX: number; clientY: number }): Cell => {
     const p = at(e);
@@ -3159,6 +3170,8 @@ export function Board(props: BoardProps) {
     if (!rightMover) return null;
     const foe = figureAt(e, rightMover) ?? (own && own !== rightMover ? own : null);
     if (own === rightMover && !foe) return { kind: 'menu' as const };
+    /* Off the map altogether: nowhere to go. */
+    if (!foe && !onMap(e)) return { kind: 'blocked' as const };
     const cell = feet(e);
     const key = foe ? `foe:${foe}` : `${cell.x},${cell.y}`;
     const r = rightPlans.current;
