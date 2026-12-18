@@ -313,6 +313,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   const [fx, setFx] = useState<Fx[]>([]);
   const boardRef = useRef<RulesBoard | null>(null);
+  /* The board whole, fog or no: a creature still out of sight as its move comes is on it (so it walks into view, not pops up). */
+  const fullRef = useRef<RulesBoard | null>(null);
   /*
    * Dice rolling on the map, as the account chose (none, its own, everyone's).
    * Live events of one action can come in more than one batch (the scene's
@@ -401,13 +403,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* Whether a creature's moves play as walks now: the GM's choice for in or out of an encounter, along a path (pathfinding and the rules engine on). */
   const walks_ = (id: string) => {
     if (!walking.current.pathfinding || engineOffRef.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    const cr = staged()?.creatures[id];
+    const cr = staged()?.creatures[id] ?? fullRef.current?.creatures[id];
     return !!cr && motionFor(cr).walk && !cr.ethereal;
   };
   /* A move the table watches: along its path, at the GM's pace. */
   const walkOf = (e: StoredEvent): Walk | null => {
     if (e.type !== 'moved' || !walks_(e.payload.creatureId) || !e.payload.path?.length) return null;
-    const cr = staged()!.creatures[e.payload.creatureId]!;
+    const cr = (staged()?.creatures[e.payload.creatureId] ?? fullRef.current?.creatures[e.payload.creatureId])!;
     /* The GM putting a player's token somewhere out of combat: it is just there. */
     if (e.payload.gm && !cr.inCombat) return null;
     const cells = [e.payload.from, ...e.payload.path];
@@ -718,6 +720,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [sight, lit, view, light, fogView] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
   boardRef.current = board;
+  fullRef.current = fullBoard;
   /* Walks over by the time the scene's state next changes: it has them where they got to, and the board draws them there itself. */
   useEffect(() => {
     const now = Date.now();
