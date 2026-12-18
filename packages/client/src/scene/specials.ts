@@ -117,6 +117,19 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
       intent: { type: 'timeflux', creatureId: c.id },
     });
+  /* Oath of Thorns: bleed your paladin level, capped to leave you standing, as healing for every ally within 30 ft. */
+  const offering = c.traits?.offering;
+  if (offering && inCombat) {
+    const give = Math.min(offering.amount, c.hp + c.tempHp - 1);
+    out.push({
+      key: 'offering',
+      name: 'Offering of Blood',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): take ${offering.amount} piercing damage, never below 1 hit point, and each ally within 30 ft regains that much`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : give < 1 ? 'no blood left to give' : null),
+      intent: { type: 'offering.give', creatureId: c.id },
+    });
+  }
   /* The College of Masks: a mask is an action and an inspiration die; a new one takes the old one's place. */
   const masks = c.traits?.masks;
   if (masks) {

@@ -878,6 +878,13 @@ const HOUSE_RULES: HelpGuide = {
             scorch melee attackers.
           </li>
           <li>
+            <b>The Oath of Thorns</b> (paladin) is Graywatch's own. <i>Scourged Zeal</i>: once you're hurt, your melee weapon hits deal 1d6 more piercing until
+            the end of your next turn. Channel Divinity gives <i>Offering of Blood</i> (an action: you take your paladin level in piercing damage, never below 1
+            hit point, and every ally within 30 ft regains that much) and <i>Bear Their Wounds</i> (an automatic reaction, switchable under Reactions: when an
+            ally within 30 ft takes damage, you take it instead, through your own resistances). At 7th level the <i>Aura of Vigil</i> pricks foes that start
+            their turn within 10 ft of you for your Charisma modifier in piercing, and the dying near you roll death saves with advantage.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

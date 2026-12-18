@@ -1550,58 +1550,51 @@
     {
       "id": "thorns",
       "label": "Oath of Thorns",
-      "summary": "Wardens of the wild places who swear to defend the green as the briar defends the rose.",
+      "summary": "Penitents who wear the thorn as their vow. They keep vigil in pain, take the wounds of others as their own, and give back every hurt they endure as grace.",
       "levels": {
         "3": {
           "grants": {
-            "spells": ["original:spell:briar-grasp", "srd51:spell:entangle"],
+            "spells": ["srd51:spell:bane", "original:spell:briar-grasp"],
             "features": [
               {
-                "id": "thorned-steel",
-                "name": "Thorned Steel",
-                "summary": "Your melee weapon attacks tear like briars: 1d4 extra piercing damage. You always have Briar Grasp and Entangle prepared.",
+                "id": "scourged-zeal",
+                "name": "Scourged Zeal",
+                "summary": "Pain sharpens your devotion. If you have taken damage since the start of your last turn, your melee weapon hits deal an extra 1d6 piercing. You always have Bane and Briar Grasp prepared.",
                 "automated": true,
-                "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d4",
-                      "type": "piercing"
-                    }
-                  }
-                }
+                "data": { "scourgedZeal": "1d6" }
+              },
+              {
+                "id": "cd-offering-of-blood",
+                "name": "Channel Divinity: Offering of Blood",
+                "summary": "As an action, you open your wounds as an offering: you take piercing damage equal to your paladin level, which nothing can reduce and which cannot drop you below 1 hit point, and each ally within 30 ft regains as many hit points as you lost.",
+                "automated": true,
+                "data": { "offering": true }
+              },
+              {
+                "id": "cd-bear-their-wounds",
+                "name": "Channel Divinity: Bear Their Wounds",
+                "summary": "When an ally within 30 ft takes damage from an attack or a spell, you may use your reaction to take it in their place; your own resistances apply.",
+                "automated": true,
+                "data": { "bearWounds": true }
               }
             ]
           }
         },
-        "5": {
-          "grants": {
-            "spells": ["srd51:spell:barkskin", "srd51:spell:spike-growth"]
-          }
-        },
+        "5": { "grants": { "spells": ["srd51:spell:aid", "srd51:spell:spike-growth"] } },
         "7": {
           "grants": {
             "features": [
               {
-                "id": "bramble-guard",
-                "name": "Bramble Guard",
-                "summary": "Living thorns knit over your armor: +1 AC.",
+                "id": "aura-of-vigil",
+                "name": "Aura of Vigil",
+                "summary": "While you are conscious, any foe that begins its turn within 10 ft of you takes piercing damage equal to your Charisma modifier (at least 1). You and your allies within it have advantage on death saving throws: no one is let go while you keep watch.",
                 "automated": true,
-                "data": {
-                  "acBonus": {
-                    "value": 1
-                  }
-                }
+                "data": { "vigil": true }
               }
             ]
           }
         },
-        "9": {
-          "grants": {
-            "spells": ["srd51:spell:plant-growth", "original:spell:swarm-sting"]
-          }
-        }
+        "9": { "grants": { "spells": ["srd51:spell:beacon-of-hope", "srd51:spell:revivify"] } }
       }
     },
     {

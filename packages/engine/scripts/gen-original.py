@@ -341,13 +341,18 @@ sub('paladin', 'lighthouse', 'Oath of the Lighthouse', 'You swear to be the ligh
     '7': G(resist=['radiant', 'necrotic'], features=[feat('unwavering-light', 'Unwavering Light', 'You resist radiant and necrotic damage.')]),
     '9': G(spells=sp('daylight', 'pearl-tide')),
 })
-sub('paladin', 'thorns', 'Oath of Thorns', 'Wardens of the wild places who swear to defend the green as the briar defends the rose.', {
-    '3': G(spells=sp('briar-grasp', 'entangle'), features=[
-        feat('thorned-steel', 'Thorned Steel', 'Your melee weapon attacks tear like briars: 1d4 extra piercing damage. You always have Briar Grasp and Entangle prepared.',
-             data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d4', 'type': 'piercing'}))]),
-    '5': G(spells=sp('barkskin', 'spike-growth')),
-    '7': G(features=[feat('bramble-guard', 'Bramble Guard', 'Living thorns knit over your armor: +1 AC.', data={'acBonus': {'value': 1}})]),
-    '9': G(spells=sp('plant-growth', 'swarm-sting')),
+sub('paladin', 'thorns', 'Oath of Thorns', 'Penitents who wear the thorn as their vow. They keep vigil in pain, take the wounds of others as their own, and give back every hurt they endure as grace.', {
+    '3': G(spells=sp('bane', 'briar-grasp'), features=[
+        feat('scourged-zeal', 'Scourged Zeal', 'Pain sharpens your devotion. If you have taken damage since the start of your last turn, your melee weapon hits deal an extra 1d6 piercing. You always have Bane and Briar Grasp prepared.',
+             data={'scourgedZeal': '1d6'}),
+        feat('cd-offering-of-blood', 'Channel Divinity: Offering of Blood', 'As an action, you open your wounds as an offering: you take piercing damage equal to your paladin level, which nothing can reduce and which cannot drop you below 1 hit point, and each ally within 30 ft regains as many hit points as you lost.',
+             data={'offering': True}),
+        feat('cd-bear-their-wounds', 'Channel Divinity: Bear Their Wounds', 'When an ally within 30 ft takes damage from an attack or a spell, you may use your reaction to take it in their place; your own resistances apply.',
+             data={'bearWounds': True})]),
+    '5': G(spells=sp('aid', 'spike-growth')),
+    '7': G(features=[feat('aura-of-vigil', 'Aura of Vigil', 'While you are conscious, any foe that begins its turn within 10 ft of you takes piercing damage equal to your Charisma modifier (at least 1). You and your allies within it have advantage on death saving throws: no one is let go while you keep watch.',
+        data={'vigil': True})]),
+    '9': G(spells=sp('beacon-of-hope', 'revivify')),
 })
 sub('paladin', 'broken-chain', 'Oath of the Broken Chain', 'Liberators sworn to break every chain and stand between the weak and those who would bind them.', {
     '3': G(spells=sp('undertow', 'sanctuary'), resist=['psychic'], features=[

@@ -528,6 +528,10 @@ describe("Graywatch's own subclasses", () => {
     expect(wyrm10.spellcasting!.grants!['original:spell:wyrms-breath']).toMatchObject({ free: true, per: 'short' });
     expect(wyrm10.resist).toContain('fire');
     expect(wyrm10.traits).toMatchObject({ fireHunger: { source: "Hoard's Hunger" }, retaliate: { type: 'fire', source: 'Scales of the Wyrm' } });
+    /* The Oath of Thorns: its traits at 7th level, and a paladin's Channel Divinity pool (Cha 16 by the auto build). */
+    const thorns7 = autoBuild(C('paladin'), 7, 'thorns').sheet;
+    expect(thorns7.traits).toMatchObject({ scourgedZeal: '1d6', offering: { amount: 7 }, bearWounds: true, vigil: { amount: thorns7.mods.cha } });
+    expect(autoBuild(C('paladin'), 6, 'thorns').sheet.traits?.vigil).toBeUndefined();
     /* A Bone Orchard warlock may learn Inflict Wounds, which no other warlock can. */
     const orchard = autoBuild(C('warlock'), 5, 'bone-orchard');
     expect(orchard.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('srd51:spell:inflict-wounds');

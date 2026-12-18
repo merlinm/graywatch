@@ -199,12 +199,12 @@ _You swear to be the light that brings the lost home, on sea or in darkness._
 
 ### Oath of Thorns
 
-_Wardens of the wild places who swear to defend the green as the briar defends the rose._
+_Penitents who wear the thorn as their vow. They keep vigil in pain, take the wounds of others as their own, and give back every hurt they endure as grace._
 
-- **Level 3.** **Thorned Steel** (auto): Your melee weapon attacks tear like briars: 1d4 extra piercing damage. You always have Briar Grasp and Entangle prepared. Spells always ready: Briar Grasp, Entangle.
-- **Level 5.** Spells always ready: Barkskin, Spike Growth.
-- **Level 7.** **Bramble Guard** (auto): Living thorns knit over your armor: +1 AC.
-- **Level 9.** Spells always ready: Plant Growth, Swarm Sting.
+- **Level 3.** **Scourged Zeal** (auto): Pain sharpens your devotion. If you have taken damage since the start of your last turn, your melee weapon hits deal an extra 1d6 piercing. **Channel Divinity: Offering of Blood** (auto): As an action, you open your wounds as an offering: you take piercing damage equal to your paladin level, which nothing can reduce and which cannot drop you below 1 hit point, and each ally within 30 ft regains as many hit points as you lost. **Channel Divinity: Bear Their Wounds** (auto): When an ally within 30 ft takes damage from an attack or a spell, you may use your reaction to take it in their place; your own resistances apply. Spells always ready: Bane, Briar Grasp.
+- **Level 5.** Spells always ready: Aid, Spike Growth.
+- **Level 7.** **Aura of Vigil** (auto): While you are conscious, any foe that begins its turn within 10 ft of you takes piercing damage equal to your Charisma modifier (at least 1). You and your allies within it have advantage on death saving throws: no one is let go while you keep watch.
+- **Level 9.** Spells always ready: Beacon of Hope, Revivify.
 
 ### Oath of the Broken Chain
 

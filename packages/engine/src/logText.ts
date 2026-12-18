@@ -297,6 +297,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)}'s staff overflows, ${p.charge} Charge lost: ${OVERFLOW_NAMES[p.result - 1]} (d6 ${p.rolls.join(' and ')})`;
     case 'weave.discharged':
       return `${name(p.creatureId)} discharges the staff: ${p.charge}d6 ${p.damageType}`;
+    case 'offering.given':
+      return `${name(p.creatureId)} opens their wounds as an offering (${p.amount} piercing)${p.healed.length ? `: ${p.healed.map(name).join(', ')} regain${p.healed.length === 1 ? 's' : ''} ${p.amount} hit points` : ''}`;
+    case 'wounds.borne':
+      return `${name(p.creatureId)} bears ${name(p.forId)}'s wounds (Bear Their Wounds)`;
     case 'rewound':
       return `${p.source}: the glass turns, and the ${p.amount} damage that would have dropped ${name(p.creatureId)} never lands`;
     case 'shadows.merged':

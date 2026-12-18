@@ -200,6 +200,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'siphon',
   'glass.step',
   'shadows.merge',
+  'offering.give',
   'familiar.strike',
   'mask.don',
   'verse.sing',
@@ -232,6 +233,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'siphon',
   'glass.step',
   'shadows.merge',
+  'offering.give',
   'pet.call',
   'pet.dismiss',
   'familiar.strike',
@@ -552,8 +554,18 @@ function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean
  * Applies damage, then everything that follows from it: dropping to 0 HP,
  * dying, death, concentration checks, waking sleepers.
  */
-function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: DamageRecord[], crit: boolean) {
+function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: DamageRecord[], crit: boolean, borne = false) {
   const src = sourceId ? creatureOf(c.w, sourceId) : null;
+  /* Bear Their Wounds: a paladin within 30 ft takes an ally's damage from an attack or spell in its place, its own resistances applying. */
+  const bearer = !borne && src && src.id !== targetId && given.some((p) => p.applied > 0) ? woundBearer(c, src, targetId) : undefined;
+  if (bearer) {
+    const spent = bearer.usesSpent?.['channel-divinity'] ?? 0;
+    scene(c, { type: 'reaction.used', creatureId: bearer.id, name: 'Bear Their Wounds', forId: targetId });
+    live(c, bearer.id, { type: 'uses.spent', targetId: bearer.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Bear Their Wounds' });
+    scene(c, { type: 'wounds.borne', creatureId: bearer.id, forId: targetId });
+    const moved = given.map((p) => ({ ...p, ...adjustDamage(bearer, { dice: p.dice, bonus: p.bonus, type: p.type }, p.raw) }));
+    return dealDamage(c, sourceId, bearer.id, moved, crit, true);
+  }
   /* Withering Root: its necrotic damage ignores resistance. */
   const pierce = src?.traits?.pierceResist;
   const parts = pierce
@@ -565,6 +577,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
   if (src && src.id !== targetId) afterHurting(c, src, parts, total);
   const t = creatureOf(c.w, targetId);
   if (!t) return;
+  if (t.traits?.scourgedZeal && isAlive(t) && !t.death.dead) scourge(c, t);
   for (const fx of [...t.effects]) if (fx.endsOnDamage) loseEffect(c, targetId, fx.id, 'took damage');
   if (t.hp === 0 || t.death.dead) endVerses(c, targetId, `${t.name} dropped to 0 HP`);
   /* A summoned weapon at 0 hit points is gone, and its spell with it. */
@@ -1511,7 +1524,12 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     /* Enlarged: 1d4 more on a weapon hit. */
     ...(!spellId && attacker.resize === 'enlarge' ? [{ dice: '1d4', bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
     /* Divine Favor: more on each weapon hit. */
-    ...(spellId ? [] : attacker.effects.filter((fx) => fx.mods.hitDice && (fx.endsAt === null || fx.endsAt > c.w.scene.clock))).map((fx) => ({
+    ...(spellId
+      ? []
+      : attacker.effects.filter(
+          (fx) => fx.mods.hitDice && (!fx.mods.hitDice.melee || ctx.attack.kind === 'melee') && (fx.endsAt === null || fx.endsAt > c.w.scene.clock),
+        )
+    ).map((fx) => ({
       dice: fx.mods.hitDice!.dice,
       bonus: 0,
       type: fx.mods.hitDice!.type,
@@ -1606,6 +1624,80 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     });
 }
 
+/** A paladin ready to bear an ally's wounds: within 30 ft of it, friendly to it, its reaction and a Channel Divinity use left. */
+function woundBearer(c: Ctx, src: Creature, targetId: string): Creature | undefined {
+  const t = creatureOf(c.w, targetId);
+  if (!t || t.hp === 0) return undefined;
+  const b = board(c);
+  return c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .find(
+      (g): g is Creature =>
+        !!g?.traits?.bearWounds &&
+        g.id !== targetId &&
+        g.id !== src.id &&
+        !isHostile(g, t) &&
+        withinFt(g, t, 30) &&
+        (g.usesSpent?.['channel-divinity'] ?? 0) < (g.divinityMax ?? 0) &&
+        autoReady(c, g, 'bear-wounds'),
+    );
+}
+
+/** Scourged Zeal: hurt, its melee weapon hits deal more until the end of its next turn. */
+function scourge(c: Ctx, t: Creature) {
+  const inFight = !!c.w.scene.combat && t.inCombat;
+  const mark = inFight ? turnMark(c) : null;
+  const old = t.effects.find((fx) => fx.spellId === 'scourged-zeal');
+  if (old && inFight && old.untilTurnEnd === mark) return;
+  if (old) loseEffect(c, t.id, old.id, 'hurt again');
+  gainEffect(c, t.id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-zeal`,
+    spellId: 'scourged-zeal',
+    name: 'Scourged Zeal',
+    caster: refOf(c, t.id),
+    concentration: false,
+    conditions: [],
+    mods: { hitDice: { dice: t.traits!.scourgedZeal!, type: 'piercing', melee: true } },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: inFight ? null : c.w.scene.clock + 12,
+    tickOn: null,
+    untilTurnEnd: mark,
+  });
+}
+
+/** Aura of Vigil: a conscious paladin within 10 ft of a creature, on its side (or, `foe`, against it). */
+function vigilKeeper(b: Board, who: Creature, foe: boolean): Creature | undefined {
+  return Object.values(b.creatures).find(
+    (g) =>
+      !!g.traits?.vigil &&
+      g.id !== who.id &&
+      g.hp > 0 &&
+      !g.death.dead &&
+      !g.conditions.includes('unconscious') &&
+      isHostile(g, who) === foe &&
+      withinFt(g, who, 10),
+  );
+}
+
+/** Advantage on a death save: a vigil kept over the dying creature. */
+export function vigilOver(b: Board, who: Creature): boolean {
+  return !!vigilKeeper(b, who, false);
+}
+
+/** Aura of Vigil: a foe starting its turn beside a keeper of the vigil is pricked. */
+function vigilAtTurnStart(c: Ctx, id: string) {
+  const who = creatureOf(c.w, id);
+  if (!who || !isAlive(who) || who.death.dead) return;
+  const b = board(c);
+  for (const g of Object.values(b.creatures)) {
+    const now = creatureOf(c.w, id);
+    if (!now || !isAlive(now) || now.death.dead) return;
+    if (!g.traits?.vigil || g.hp === 0 || g.death.dead || g.conditions.includes('unconscious') || !isHostile(g, now) || !withinFt(g, now, 10)) continue;
+    dealDamage(c, g.id, id, rollDamage(c, now, [{ dice: '0', bonus: g.traits.vigil.amount, type: 'piercing' }], false), false);
+  }
+}
+
 /** What hurting a creature gives the one who hurt it: a thrall's owner healed (Withering Root), temporary hit points from fire (Hoard's Hunger). */
 function afterHurting(c: Ctx, src: Creature, parts: DamageRecord[], total: number) {
   const ownerId = src.bond?.pet ? src.bond.casterId : null;
@@ -1683,6 +1775,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     heroismAtTurnStart(c, id);
     songsAtTurnStart(c, id);
     weaveAtTurnStart(c, id);
+    vigilAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       i += 1;
@@ -1732,7 +1825,10 @@ function typedD20s(natural: unknown, need: number): number[] {
 }
 
 function deathSave(c: Ctx, who: Creature, natural?: number[]) {
-  const roll: D20Roll = natural !== undefined ? { mode: 'normal', rolls: typedD20s(natural, 1), natural: natural[0]! } : rollD20(c.rng);
+  /* Aura of Vigil: advantage. */
+  const mode = vigilOver(board(c), who) ? 'advantage' : 'normal';
+  const roll: D20Roll =
+    natural !== undefined ? { mode, rolls: typedD20s(natural, mode === 'advantage' ? 2 : 1), natural: Math.max(...natural) } : rollD20(c.rng, mode);
   const entered = natural !== undefined ? { entered: true } : {};
   let { successes, failures } = who.death;
   if (roll.natural === 20) {
@@ -4475,7 +4571,7 @@ const HANDLERS: Handlers = {
     const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'checks');
     if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this death save is rolled on the server');
     if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
-    if (i.natural !== undefined) typedD20s(i.natural, 1);
+    if (i.natural !== undefined) typedD20s(i.natural, vigilOver(board(c), who) ? 2 : 1);
     scene(c, {
       type: 'death.done',
       creatureId: who.id,
@@ -4932,6 +5028,39 @@ const HANDLERS: Handlers = {
         ...(i.verse === 'resolve' ? { tempHp: Math.max(1, abilityMod(who.abilities.cha)) } : {}),
       },
     });
+  },
+
+  /* Offering of Blood: an action and a Channel Divinity use; the paladin bleeds its level, its allies within 30 ft regain as much. */
+  'offering.give'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const gift = who.traits?.offering ?? fail('invalid', `${who.name} has no Offering of Blood`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const spent = who.usesSpent?.['channel-divinity'] ?? 0;
+    if (spent >= (who.divinityMax ?? 0)) fail('invalid', `${who.name} has no Channel Divinity left until a rest`);
+    const amount = Math.min(gift.amount, who.hp + who.tempHp - 1);
+    if (amount < 1) fail('invalid', `${who.name} has no blood left to offer`);
+    const b = board(c);
+    const healed = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature =>
+          !!x && x.id !== who.id && !isHostile(x, who) && isAlive(x) && !x.death.dead && withinFt(x, who, 30) && !x.summon && !x.bond?.familiar,
+      )
+      .map((x) => x.id);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Offering of Blood' });
+    scene(c, { type: 'offering.given', creatureId: who.id, amount, healed });
+    dealDamage(c, who.id, who.id, [{ type: 'piercing', dice: '0', rolls: [], bonus: amount, raw: amount, applied: amount, modifier: 'none' }], false);
+    for (const id of healed) {
+      const x = creatureOf(c.w, id);
+      if (x && isAlive(x) && !x.death.dead && x.hp < x.maxHp) heal(c, x, amount);
+    }
   },
 
   'shadows.merge'(c, i) {

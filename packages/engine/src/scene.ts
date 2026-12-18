@@ -484,7 +484,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'rewound':
+    case 'wounds.borne':
       break;
+    case 'offering.given': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.actionUsed = true;
+      break;
+    }
     case 'shadows.merged': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
@@ -721,8 +727,13 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
     ...(sheet.darkvisionFt ? { darkvisionFt: sheet.darkvisionFt } : {}),
     ...(sheet.features.some((f) => f.id === 'ki' && f.uses) ? { kiMax: sheet.features.find((f) => f.id === 'ki')!.uses!.max } : {}),
-    ...(sheet.features.some((f) => f.id === 'channel-divinity' && f.uses)
-      ? { divinityMax: sheet.features.find((f) => f.id === 'channel-divinity')!.uses!.max }
+    /* A cleric's or a paladin's Channel Divinity: one pool (Vitals.usesSpent['channel-divinity']). */
+    ...(sheet.features.some((f) => (f.id === 'channel-divinity' || f.id === 'channel-divinity-paladin') && f.uses)
+      ? {
+          divinityMax: Math.max(
+            ...sheet.features.filter((f) => (f.id === 'channel-divinity' || f.id === 'channel-divinity-paladin') && f.uses).map((f) => f.uses!.max),
+          ),
+        }
       : {}),
     ...(sheet.features.some((f) => f.id === 'bardic-inspiration' && f.uses)
       ? { inspirationMax: sheet.features.find((f) => f.id === 'bardic-inspiration' && f.uses)!.uses!.max }

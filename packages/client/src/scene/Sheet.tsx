@@ -427,6 +427,16 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.bearWounds
+      ? [
+          {
+            kind: 'bear-wounds' as const,
+            name: 'Bear Their Wounds',
+            title:
+              'When an ally within 30 ft takes damage, you take it in their place, your own resistances applying, for your reaction and a Channel Divinity use',
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

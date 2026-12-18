@@ -183,6 +183,14 @@ export interface CreatureTraits {
   spellDamage?: { school?: string; types?: DamageType[]; spells?: string[]; bonus: number; dice?: string; eachHit?: boolean; source: string }[];
   /** Temporary hit points when it drops a hostile creature to 0 (Dark One's Blessing). */
   tempHpOnKill?: number;
+  /** Scourged Zeal: having taken damage since its last turn began, its melee weapon hits deal this much more piercing. */
+  scourgedZeal?: string;
+  /** Offering of Blood: as an action and a Channel Divinity use, it takes `amount` (its paladin level) and its allies within 30 ft regain it. */
+  offering?: { amount: number };
+  /** Bear Their Wounds: its reaction and a Channel Divinity use take an ally's damage within 30 ft. */
+  bearWounds?: boolean;
+  /** Aura of Vigil: foes starting their turn within 10 ft take `amount` piercing; it and its allies there have advantage on death saves. */
+  vigil?: { amount: number };
   /** The feature that gives tempHpOnKill, for the log. */
   tempHpOnKillSource?: string;
   /** Rewind: damage that would drop it to 0 HP is undone, `uses` times between long rests (Vitals.usesSpent[featureId]). */
@@ -615,7 +623,7 @@ export interface EffectMods {
   /** Illusory duplicates left (Mirror Image): an attack against it may go to one of them instead. */
   images?: number;
   /** Its weapon hits deal these dice more, of this type (Divine Favor: 1d4 radiant). */
-  hitDice?: { dice: string; type: DamageType };
+  hitDice?: { dice: string; type: DamageType; melee?: boolean };
   /** Added to its weapon attack and damage rolls (Magic Weapon: +1, more from higher slots). */
   weaponBonus?: number;
   /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
@@ -878,8 +886,8 @@ export interface BonusDie {
  * 'never' turns it off (missing: on). The master off leaves the others' own
  * settings as they are, and skips them all.
  */
-export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte';
-export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard', 'cutting-words', 'riposte'];
+export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds';
+export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard', 'cutting-words', 'riposte', 'bear-wounds'];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
 export interface ReactionAnswer {
@@ -1560,6 +1568,7 @@ export type SceneIntent =
   | { type: 'mask.don'; creatureId: string; mask: Mask }
   /** One with Shadows: invisible, in dim light or darkness, until it moves, attacks or casts. */
   | { type: 'shadows.merge'; creatureId: string }
+  | { type: 'offering.give'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** `targetId`: the ally Pas de Deux swaps places with. */
   | { type: 'dance'; creatureId: string; dance: Dance; targetId?: string }
@@ -1910,6 +1919,10 @@ export type SceneEvent =
   /** Glass Step: the sorcerer and its reflection swapped places. */
   | { type: 'glass.stepped'; creatureId: string; reflectionId: string; cost: 'bonus' | 'none' }
   | { type: 'shadows.merged'; creatureId: string; cost: 'action' | 'none' }
+  /** Offering of Blood: the paladin took `amount` and each of `healed` regained it. */
+  | { type: 'offering.given'; creatureId: string; amount: number; healed: string[] }
+  /** Bear Their Wounds: the paladin took the damage meant for `forId`. */
+  | { type: 'wounds.borne'; creatureId: string; forId: string }
   /** Rewind: damage that would have dropped it to 0 HP never landed. */
   | { type: 'rewound'; creatureId: string; amount: number; source: string }
   /** Shatterpoint: the reflection burst where it stood. */

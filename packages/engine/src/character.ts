@@ -158,6 +158,11 @@ export interface FeatureData {
   spellRange?: { spells: string[]; ft: number };
   /** A spell it lets the character cast (Spellcasting.grants): with no slot (`free`), at a level; once per long rest (`per`); only on itself. */
   castSpell?: { spell: string; free?: boolean; per?: 'long' | 'short'; level?: number; self?: boolean };
+  /** Oath of Thorns: CreatureTraits.scourgedZeal (the dice), offering, bearWounds and vigil. */
+  scourgedZeal?: string;
+  offering?: boolean;
+  bearWounds?: boolean;
+  vigil?: boolean;
   /** Borrowed Moment: an Action Surge whose debt halves its speed until the end of its next turn (CreatureTraits.actionSurge). */
   borrowedMoment?: boolean;
   /** CreatureTraits.rewind (its uses are the feature's). */
@@ -2022,6 +2027,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.rewind) traits.rewind = { featureId: f.id, name: f.name, uses: f.uses?.max ?? 1 };
     if (f.data?.pierceResist) traits.pierceResist = [...new Set([...(traits.pierceResist ?? []), ...f.data.pierceResist])];
     if (f.data?.thrallDrain) traits.thrallDrain = true;
+    if (f.data?.scourgedZeal) traits.scourgedZeal = f.data.scourgedZeal;
+    if (f.data?.offering) traits.offering = { amount: levelFor(f.id) };
+    if (f.data?.bearWounds) traits.bearWounds = true;
+    if (f.data?.vigil) traits.vigil = { amount: Math.max(1, mods.cha) };
     if (f.data?.fireHunger) traits.fireHunger = { amount: Math.max(1, mods.cha), source: f.name };
     if (f.data?.retaliate) traits.retaliate = { type: f.data.retaliate.type, amount: Math.max(1, mods[f.data.retaliate.ability]), source: f.name };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };

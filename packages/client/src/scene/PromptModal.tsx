@@ -14,6 +14,7 @@ import {
   type Board,
   type CastWait,
   type SceneState,
+  vigilOver,
 } from '@graywatch/engine';
 import { useEffect, useRef, useState } from 'react';
 
@@ -194,6 +195,11 @@ export function PromptModal({
     );
   };
   const typedInit = (creatureId: string) => !gm && rollBy(scene.settings, board.creatures[creatureId]?.controller ?? null, 'initiative') === 'manual';
+  /* An Aura of Vigil gives the dying advantage: two dice to type. */
+  const vigil = (creatureId: string) => {
+    const who = board.creatures[creatureId];
+    return !!who && vigilOver(board, who);
+  };
   const naturals = (text: string) =>
     text
       .split(/[ ,/]+/)
@@ -296,10 +302,18 @@ export function PromptModal({
       {deathMine && (
         <div className="prompt">
           <p>
-            <b>{name(deathMine)}</b> is dying: roll a <b>death save</b> (10 or more succeeds).
+            <b>{name(deathMine)}</b> is dying: roll a <b>death save</b> (10 or more succeeds){vigil(deathMine) ? ', with advantage under an Aura of Vigil' : ''}
+            .
           </p>
           <div className="buttons">
-            {typedDeath(deathMine) && <input aria-label="Your d20" size={4} placeholder="d20" {...field('death-' + deathMine)} />}
+            {typedDeath(deathMine) && (
+              <input
+                aria-label={vigil(deathMine) ? 'Your two d20s' : 'Your d20'}
+                size={vigil(deathMine) ? 6 : 4}
+                placeholder={vigil(deathMine) ? 'd20 d20' : 'd20'}
+                {...field('death-' + deathMine)}
+              />
+            )}
             <button
               className="primary"
               onClick={() => {

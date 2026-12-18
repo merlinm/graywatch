@@ -229,6 +229,7 @@ export function StartMenu({
           ...(c.traits?.guard ? [{ kind: 'guard', name: c.traits.guard.name }] : []),
           ...(c.traits?.cuttingWords ? [{ kind: 'cutting-words', name: 'Cutting Words' }] : []),
           ...(c.traits?.dances ? [{ kind: 'riposte', name: 'Riposte' }] : []),
+          ...(c.traits?.bearWounds ? [{ kind: 'bear-wounds', name: 'Bear Their Wounds' }] : []),
         ]
   ).map((r): Tile => ({
     key: r.kind,
