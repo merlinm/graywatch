@@ -189,6 +189,8 @@ export interface CreatureTraits {
   bonusDash?: boolean;
   /** Action Surge: one more action on its turn, `uses` times a rest (the feature's own uses), once a turn. */
   actionSurge?: { uses: number };
+  /** Second Wind: a bonus action (any time out of a fight) to regain 1d10 + `level` HP, `uses` times a rest (the feature's own uses). */
+  secondWind?: { uses: number; level: number };
   /** Disengage as a bonus action too (Cunning Action). */
   bonusDisengage?: boolean;
   /** Uncanny Dodge: its reaction halves the damage of an attacker's hit (automatic, unless switched off). */
@@ -1371,6 +1373,7 @@ export type SceneIntent =
   /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
   | { type: 'timeflux'; creatureId: string }
   | { type: 'action.surge'; creatureId: string }
+  | { type: 'second.wind'; creatureId: string }
   /** Song of the Dryad (CreatureTraits.dryadSong): a dryad at each point, within 60 ft. */
   | { type: 'dryad.summon'; creatureId: string; points: Cell[] }
   /** A dryad sings a song, or changes it, as its action. */
@@ -1639,6 +1642,8 @@ export type SceneEvent =
   | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
   /** Action Surge: its action is back, and with it the attacks of an Attack action. */
   | { type: 'action.surged'; creatureId: string }
+  /** Second Wind caught (its healing follows as hp.healed); in a fight, its bonus action spent. */
+  | { type: 'wind.caught'; creatureId: string; cost: 'bonus' | 'none' }
   /** Song of the Dryad: the bonus action spent, and who came. */
   | { type: 'dryads.summoned'; creatureId: string; dryads: string[]; wolves: string[] }
   /** A dryad's action spent on a song. */

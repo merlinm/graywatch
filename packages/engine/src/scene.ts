@@ -227,6 +227,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       turn.braced = true;
       break;
     }
+    case 'wind.caught': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'action.surged': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) {

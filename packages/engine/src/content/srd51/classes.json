@@ -430,7 +430,7 @@
               "id": "second-wind",
               "name": "Second Wind",
               "summary": "Bonus action, once per short or long rest: regain 1d10 + fighter level hit points.",
-              "automated": false,
+              "automated": true,
               "uses": { "max": 1, "per": "short" }
             }
           ]

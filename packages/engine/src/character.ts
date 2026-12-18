@@ -1985,6 +1985,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     }
     if (f.id === 'uncanny-dodge') traits.uncannyDodge = true;
     if (f.id === 'action-surge') traits.actionSurge = { uses: f.uses?.max ?? 1 };
+    if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
     /* Protection wants a shield on the arm (not set aside); the others an open hand or none. */
     if (f.id === 'style-protection' && shield) traits.guard = { name: f.name, near: 'target' };

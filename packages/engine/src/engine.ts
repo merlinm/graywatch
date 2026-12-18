@@ -170,6 +170,7 @@ interface Ctx extends SceneDecideContext {
 const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'help',
   'action.surge',
+  'second.wind',
   'brace',
   'whirlwind',
   'timeflux',
@@ -3676,6 +3677,23 @@ const HANDLERS: Handlers = {
     if (spent >= surge.uses) fail('invalid', `${who.name} has no Action Surge left until a rest`);
     live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'action-surge', used: spent + 1, reason: 'Action Surge' });
     scene(c, { type: 'action.surged', creatureId: who.id });
+  },
+
+  'second.wind'(c, i) {
+    /* A bonus action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    control(c, who);
+    const wind = who.traits?.secondWind ?? fail('invalid', `${who.name} has no Second Wind`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const spent = who.usesSpent?.['second-wind'] ?? 0;
+    if (spent >= wind.uses) fail('invalid', `${who.name} has no Second Wind left until a rest`);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'second-wind', used: spent + 1, reason: 'Second Wind' });
+    scene(c, { type: 'wind.caught', creatureId: who.id, cost: inFight ? 'bonus' : 'none' });
+    const r = rollDice('1d10', c.rng);
+    heal(c, view(c, who.id), r.total + wind.level, { dice: '1d10', rolls: keptRolls(r), bonus: wind.level });
   },
 
   help(c, i) {

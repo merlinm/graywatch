@@ -447,6 +447,27 @@ describe('Fate Domain', () => {
     replays(t);
   });
 
+  it('Second Wind: a bonus action for 1d10 + fighter level, a use a rest; out of a fight, any time', () => {
+    const t = new Table({ rows: HALL });
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.hero('ana', 2, 1, { attacks: [sword()], sheet: { traits: { secondWind: { uses: 1, level: 3 } } } });
+    t.start([15, 5]);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: t.c('g').attacks[0]!.id }, [18, 6]);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    const hp = t.c('ana').hp;
+    expect(hp).toBeLessThan(t.c('ana').maxHp);
+    const r = t.do({ type: 'second.wind', creatureId: 'ana' }, [6], ana);
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'second-wind', used: 1 });
+    expect(ev(r, 'hp.healed')).toMatchObject({ amount: 9 });
+    expect(t.c('ana').hp).toBe(Math.min(t.c('ana').maxHp, hp + 9));
+    expect(t.c('ana').turn).toMatchObject({ bonusUsed: true, actionUsed: false });
+    /* Its one use is gone until a rest. */
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.refuse({ type: 'second.wind', creatureId: 'ana' }, ana)).toBe('invalid');
+    replays(t);
+  });
+
   it('Control Time: Slow takes no hold', () => {
     const caster = { ...WIZARD, spells: ['srd51:spell:slow', 'srd51:spell:hold-person'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
     const t = new Table({ rows: HALL });

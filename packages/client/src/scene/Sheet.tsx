@@ -344,6 +344,34 @@ export function Sheet({
     if (castingTime === 'bonus' && t.bonusUsed) return 'Bonus action used';
     return null;
   };
+  /*
+   * A feature the engine runs from its gold diamonds (Action Surge, Second Wind), for whoever plays it: what a click does, and, greyed
+   * out, why not now.
+   */
+  const diamondUse = (f: { id: string; uses?: { max: number } }): { intent: object; why: string | null } | null => {
+    if (engineOff || !canAct || gm || !f.uses) return null;
+    const none = f.uses.max - (character?.live?.usesSpent?.[f.id] ?? 0) <= 0 ? 'none left until a rest' : null;
+    if (f.id === 'action-surge')
+      return {
+        intent: { type: 'action.surge', creatureId: c.id },
+        why:
+          none ??
+          (!inCombat || !isTurn
+            ? 'on its turn in a fight'
+            : t.surged
+              ? 'already surged this turn'
+              : !t.actionUsed
+                ? 'its action first: a surge brings it back'
+                : null),
+      };
+    if (f.id === 'second-wind')
+      return {
+        intent: { type: 'second.wind', creatureId: c.id },
+        why:
+          none ?? (c.hp >= c.maxHp ? 'already at full hit points' : inCombat && !isTurn ? 'on its turn' : inCombat && t.bonusUsed ? 'bonus action used' : null),
+      };
+    return null;
+  };
   /* An attack with none of its action left: the Attack action's swings all made (Haste's one more counted), or the bonus action spent. */
   const attackGone = (a: Attack): string | null => {
     if (engineOff || !inCombat || !isTurn) return null;
@@ -1116,7 +1144,18 @@ export function Sheet({
             {/* Those with something to do (uses to tick, a Use button) first, each group in the sheet's order. */}
             {[...sheet.features.filter((f) => f.uses || f.gm), ...sheet.features.filter((f) => !f.uses && !f.gm)].map((f, i) => (
               <li key={i} title={f.summary}>
-                {f.uses && (
+                {f.uses && diamondUse(f) && (
+                  <button
+                    type="button"
+                    className={`feature-pips diamond-use ${diamondUse(f)!.why ? 'spent' : ''}`}
+                    disabled={!!diamondUse(f)!.why}
+                    title={`${f.name}: ${diamondUse(f)!.why ?? 'use it now'}`}
+                    onClick={() => void submit(diamondUse(f)!.intent)}
+                  >
+                    <Pips className="pips acts" max={f.uses.max} used={character?.live?.usesSpent?.[f.id] ?? 0} label={f.name} />
+                  </button>
+                )}
+                {f.uses && !diamondUse(f) && (
                   /* With the engine on, a feature it plays spends its own uses: gold diamonds, set by hand by the GM alone (to put things right). */
                   <span className="feature-pips" {...(!engineOff && f.automated ? { title: `${f.name}: spent in play; the engine keeps count` } : {})}>
                     <Pips
