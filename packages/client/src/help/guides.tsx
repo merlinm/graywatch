@@ -47,6 +47,207 @@ function Glyph({ d }: { d: string }) {
 
 const See = ({ guide, section, children }: { guide: string; section: string; children: ReactNode }) => <a href={helpHref(guide, section)}>{children}</a>;
 
+const PLAYER_GUIDE: HelpGuide = {
+  slug: 'player',
+  title: 'Player guide',
+  blurb: 'Playing on the map: joining a game, moving, attacking, the start menu, casting spells, reactions, turns, and your own settings.',
+  sections: [
+    {
+      id: 'join',
+      title: 'Joining a game',
+      body: (
+        <ol>
+          <li>
+            <b>Find a campaign:</b> open the invite link your GM sent, or pick one under <b>Looking for players</b> on your home page.
+          </li>
+          <li>
+            <b>Bring a character:</b> make one from the home page, or use one you have, and join it to the campaign. If the GM approves characters first, its
+            card says <i>Waiting for GM</i> until they do.
+          </li>
+          <li>
+            <b>Play:</b> while the campaign is <b>Playing</b>, <b>Enter</b> on its card opens the map the GM has shown. <b>Offline</b> means the table isn't
+            open yet.
+          </li>
+        </ol>
+      ),
+    },
+    {
+      id: 'screen',
+      title: 'The map screen',
+      body: (
+        <ul>
+          <li>
+            <b>Left panel:</b> your character's sheet. <b>Right panel:</b> the log and chat, dice, and lore the GM has shared. The buttons at the top bar's ends
+            fold them away.
+          </li>
+          <li>
+            <b>Both folded away</b>, the map has the room: the start menu sits at its foot on the left, the chat button on the right, and the turn order and the
+            casting bar grow larger.
+          </li>
+          <li>
+            <b>Getting around:</b> the mouse wheel zooms; drag with the right button, or use W A S D, to pan; the view rail on the right fits, turns and tilts
+            the map, with a <b>3D</b> view in the top bar.
+          </li>
+          <li>
+            <b>What you see</b> is what your party has seen: the fog rolls back as you walk, and ground seen before stays darker. A monster's health shows as
+            how it looks when you point at it, not a bar.
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: 'moving',
+      title: 'Moving',
+      body: (
+        <ul>
+          <li>
+            <b>Drag your token</b> where it should go: the way it will take is drawn, with the feet it has left, and ground out of reach this turn is shaded. A
+            warning shows where the way passes an enemy who could strike as you leave.
+          </li>
+          <li>
+            <b>Or click your token, then right-click</b> where it should go. Too far for this turn, it goes as far as it can (the way drawn in yellow); a red
+            cross means it can't get there at all. Hold <b>Shift</b> to see the way before you click.
+          </li>
+          <li>
+            <b>Right-click another token</b> to walk up to it; a friend's space can be shared. Into fog, your token goes as near as it can along what it can
+            see.
+          </li>
+          <li>The GM can lock movement for a moment, or turn pathfinding off (tokens then go straight where they are put); your top bar says so.</li>
+        </ul>
+      ),
+    },
+    {
+      id: 'attacking',
+      title: 'Attacking',
+      body: (
+        <>
+          <ul>
+            <li>
+              <b>Right-click a foe</b> with your token picked: it walks in and strikes with what is in its hand, or shoots from where it stands with a ranged
+              weapon. The pointer shows which (blades, an arrow), or a struck-through mark when it can't.
+            </li>
+            <li>
+              <b>Or drag your token onto the foe</b>, or choose an attack in the start menu or on your sheet and then click the foe.
+            </li>
+            <li>
+              <b>Advantage and disadvantage</b> show on the pointer before you strike: a green badge with an up mark for advantage, a red one with a down mark
+              for disadvantage.
+            </li>
+            <li>
+              <b>The dice</b> are rolled at once, or wait for your <b>Roll</b> button, or for the number you rolled yourself, as your table plays (
+              <See guide="player" section="settings">
+                your settings
+              </See>
+              ). They can tumble onto the map; a natural 20 of yours rises to the middle in flames.
+            </li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'start-menu',
+      title: 'The start menu',
+      body: (
+        <>
+          <p>
+            The square button at the map's foot, with your sheet folded away, opens everything your character can do: <b>Spells</b> by level (with the slots
+            left), <b>Action</b>, <b>Bonus action</b>, <b>Features</b> and <b>Reactions</b>. Point at a row for what it does; a greyed row says why it can't be
+            used now.
+          </p>
+          <p>
+            It stays open while you play, so you needn't open it each turn: only its button, or opening your sheet, closes it. Off your turn it shows just your
+            reactions.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'spells',
+      title: 'Casting a spell',
+      body: (
+        <ul>
+          <li>
+            <b>Pick the spell</b> (start menu, sheet, or your token's right-click menu). The casting bar at the map's foot says what to do next, and the map
+            beyond the spell's range greys out.
+          </li>
+          <li>
+            <b>At creatures:</b> click each target; the pips fill as you pick, and a pick clicked again is dropped (a spell of darts or rays may pick the same
+            one more than once). With every target picked, click any of them again, or <b>Cast</b>.
+          </li>
+          <li>
+            <b>Over an area:</b> it follows the pointer; click to place it, then <b>Cast</b>.
+          </li>
+          <li>
+            <b>Upcast</b> on the bar casts it from a higher slot, for more targets or more harm, where the spell allows.
+          </li>
+          <li>
+            <b>Escape</b> or a right-click backs out.
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: 'reactions',
+      title: 'Reactions',
+      body: (
+        <ul>
+          <li>
+            <b>Opportunity attacks:</b> when a foe leaves your reach, you are asked whether to strike. Your sheet's <b>Reactions</b> section can set it to
+            always or never instead.
+          </li>
+          <li>
+            <b>Automatic reactions</b> (Uncanny Dodge and the like) happen by themselves; the same section turns them off, each or all.
+          </li>
+          <li>
+            <b>Reaction spells</b> such as Shield are in the start menu's Reactions, to cast whenever you choose. See{' '}
+            <See guide="house-rules" section="reactions">
+              House rules
+            </See>
+            .
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: 'turns',
+      title: 'Turns',
+      body: (
+        <ul>
+          <li>
+            <b>The turn order</b> runs across the top of the map in a fight. Click a face to see that creature on the map; a foe joins it once your party has
+            seen it.
+          </li>
+          <li>
+            <b>At the map's foot</b>, on your turn: what you still have (action, bonus action, movement) and <b>End turn</b>. Dash, Dodge and Disengage are
+            pressed there too.
+          </li>
+          <li>
+            <b>With the engine off</b>, the GM rules: your buttons roll dice into the log, and the GM settles what happens.
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: 'settings',
+      title: 'Your settings',
+      body: (
+        <ul>
+          <li>
+            <b>Your account</b> (your name, top right): the name the table sees; which dice tumble onto the map (none, yours, the players', everything); where
+            damage numbers rise (on the map or on the turn order); who rolls your dice, where the campaign leaves it to you; and the welcome window.
+          </li>
+          <li>
+            <b>The chat button</b> at the map's foot shows the log over the map, small, medium or large, while the right panel is folded away.
+          </li>
+          <li>
+            <b>Help</b> in the top bar has these guides, the welcome window and a demo battle to practise in.
+          </li>
+        </ul>
+      ),
+    },
+  ],
+};
+
 const GM_GUIDE: HelpGuide = {
   slug: 'gm',
   title: 'GM guide',
@@ -113,8 +314,11 @@ const GM_GUIDE: HelpGuide = {
               <b>Tools down the side of the map:</b> inspect and select, ping, ruler, drag the map, draw shapes, and, for you, painting heights.
             </li>
             <li>
-              <b>Right-click</b> a token or the ground for everything that can be done there: attacks, spells, conditions, effects, encounters, moving and
-              removing.
+              <b>Right-click</b> with a token selected moves it there, or strikes the foe under the pointer, as it does for players (see{' '}
+              <See guide="player" section="moving">
+                the Player guide
+              </See>
+              ). Right-click the selected token itself, or with nothing selected, for its menu: attacks, spells, conditions, effects, encounters, removing.
             </li>
             <li>
               <b>Moving around:</b> drag the map, or W A S D; the mouse wheel zooms. In 3D, Q and E turn the map; on the flat map they turn it a quarter at a
@@ -201,6 +405,17 @@ const GM_GUIDE: HelpGuide = {
                 <td>
                   <b>Lit</b>: everything in sight is seen. <b>Dim</b>: seen to 60 ft (farther with darkvision), lit places from afar. <b>Dark</b>: only
                   darkvision sees, and lit places show from afar. Right-click the ground to place a torch or lamp.
+                </td>
+              </tr>
+              <tr>
+                <td />
+                <th>Who rolls</th>
+                <td>
+                  The dice icon: for this map, take players' own rolls off (the server rolls everything) or take typed dice away, for a big fight; put them back
+                  after.{' '}
+                  <See guide="play-styles" section="mixed">
+                    More.
+                  </See>
                 </td>
               </tr>
               <tr>
@@ -315,12 +530,14 @@ const GM_GUIDE: HelpGuide = {
               also rename or delete it. The party's characters are in it unless you leave some out.
             </li>
             <li>
-              <b>Start combat</b> rolls initiative for everyone in it and the fight begins. The initiative strip runs across the top of the map: the creature
-              whose turn it is stands out, and pointing at one lights its token up on the map.
+              <b>Start combat</b> rolls initiative for everyone in it (or asks the players to, by the roll settings) and the fight begins. The turn order runs
+              across the top of the map: the creature whose turn it is stands out, pointing at one lights its token up, and clicking one shows it on the map and
+              picks it. Players see a monster there only once their party has had it in sight.
             </li>
             <li>
-              <b>Run your monsters</b> on their turns: drag to move (and onto an enemy to attack), or right-click for attacks and spells. Players do the same
-              with their characters and end their own turns.
+              <b>Run your monsters</b> on their turns: pick one, then right-click the ground to walk it there or a foe to strike it; drag it (onto an enemy to
+              attack); or right-click the monster itself for its attacks and spells. <b>End turn</b> is at the map's foot. Players do the same with their
+              characters and end their own turns.
             </li>
             <li>
               <b>In the roster:</b> use ▲▼ at a row's left to move someone in the order. The icons beside its hit points (hover for their words): a monster's
@@ -357,7 +574,11 @@ const GM_GUIDE: HelpGuide = {
               .
             </li>
             <li>
-              <b>Saving throws:</b> monsters' saves are rolled at once. Players press <b>Roll</b> on their save (the server rolls the die).
+              <b>Saving throws:</b> monsters' saves are rolled at once. Players' saves go by{' '}
+              <See guide="play-styles" section="mixed">
+                who rolls
+              </See>
+              : rolled at once, a <b>Roll</b> button for the player, or their own die typed in.
             </li>
             <li>
               <b>Nobody answering?</b> While a save or a reaction is waiting, the Encounter tab lists it under <b>Waiting</b>: <b>roll it now</b> rolls the save
@@ -425,12 +646,46 @@ const GM_GUIDE: HelpGuide = {
       title: 'Campaign rules',
       body: (
         <>
-          <p>Every campaign plays with these rules for now; a page to change them is on the way.</p>
+          <p>On the campaign page, yours to set:</p>
+          <table className="help-table">
+            <tbody>
+              <tr>
+                <th>Joining</th>
+                <td>
+                  An invite link; or <b>Looking for players</b>, listing the campaign on everyone's home page. Characters that join wait for your approval
+                  unless you untick it.
+                </td>
+              </tr>
+              <tr>
+                <th>Who rolls</th>
+                <td>For each kind of roll (attacks, saves, checks, initiative, spell damage): the server, the player's Roll button, or dice typed in.</td>
+              </tr>
+              <tr>
+                <th>Movement</th>
+                <td>In an encounter and out of one: tokens walk their path (slow, medium or fast) or appear where they end up.</td>
+              </tr>
+              <tr>
+                <th>Free feats</th>
+                <td>A feat at the levels you mark, besides each class's own improvements.</td>
+              </tr>
+              <tr>
+                <th>Discord</th>
+                <td>
+                  Posting the game to a channel; see{' '}
+                  <See guide="gm" section="start">
+                    Getting a game going
+                  </See>
+                  .
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>And for every campaign, for now:</p>
           <table className="help-table">
             <tbody>
               <tr>
                 <th>New characters</th>
-                <td>Approved by the GM before they play. Ability scores by standard array, point buy or rolling; first level.</td>
+                <td>Ability scores by standard array, point buy or rolling; first level.</td>
               </tr>
               <tr>
                 <th>Levelling</th>
@@ -445,8 +700,8 @@ const GM_GUIDE: HelpGuide = {
                 <td>Players see no bar and no numbers on a monster, only how it looks on hover (“wounded, but still full of fight”).</td>
               </tr>
               <tr>
-                <th>Players' saves</th>
-                <td>Rolled when the player presses Roll; a prompt waits up to a minute.</td>
+                <th>Waiting rolls</th>
+                <td>A save or a reaction a player hasn't answered can be settled by you at once, and by anyone at the table after a minute.</td>
               </tr>
             </tbody>
           </table>
@@ -493,6 +748,9 @@ const HOUSE_RULES: HelpGuide = {
             <b>Shimmery Barbs</b> (2nd level, a Graywatch spell for bards, sorcerers and wizards) is also cast with your reaction whenever you choose: the
             creature's next attack roll has advantage, and the next attack roll against it has disadvantage.
           </li>
+          <li>
+            Reaction spells are in the start menu's <b>Reactions</b>, on your turn or anyone else's.
+          </li>
         </ul>
       ),
     },
@@ -535,6 +793,25 @@ const HOUSE_RULES: HelpGuide = {
         <ul>
           <li>
             <b>Racial ability bonuses</b> can go on whichever abilities you like.
+          </li>
+          <li>
+            <b>Wider critical hits stack:</b> each feature or feat that widens your critical range widens it by its own amount, rather than only the best one
+            counting.
+          </li>
+          <li>
+            <b>Free feats:</b> a campaign may give a feat at levels its GM chooses, on top of the class's own improvements.
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: 'monsters',
+      title: 'Monsters',
+      body: (
+        <ul>
+          <li>
+            <b>Their health is told, not shown:</b> players see no hit point bar or numbers on a monster, only how it looks when they point at it, from
+            &ldquo;not a scratch on it&rdquo; to &ldquo;barely on its feet&rdquo;.
           </li>
         </ul>
       ),
@@ -809,8 +1086,8 @@ const PLAY_STYLES: HelpGuide = {
             </li>
           </ul>
           <p>
-            Pathfinding off and free hand sit in between too: the engine keeps the rules but lets moves go in a straight line, or lets you put any token
-            anywhere. See{' '}
+            Pathfinding and free hand stand apart from the engine, on or off: pathfinding off lets every move go in a straight line, and free hand lets you put
+            any token anywhere. See{' '}
             <See guide="gm" section="pathfinding">
               Pathfinding off
             </See>{' '}
@@ -847,7 +1124,7 @@ const PLAY_STYLES: HelpGuide = {
               </tr>
               <tr>
                 <td>Every creature's hit points, temporary hit points, death saves</td>
-                <td>Applied as damage lands; the token's bar shows it</td>
+                <td>Applied as damage lands; the token's bar shows it (on monsters, to the GM only)</td>
               </tr>
               <tr>
                 <td>Conditions, concentration, spells that last a minute</td>
@@ -898,4 +1175,4 @@ const PLAY_STYLES: HelpGuide = {
   ],
 };
 
-export const GUIDES: HelpGuide[] = [PLAY_STYLES, GM_GUIDE, HOUSE_RULES];
+export const GUIDES: HelpGuide[] = [PLAYER_GUIDE, PLAY_STYLES, GM_GUIDE, HOUSE_RULES];

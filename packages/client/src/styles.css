@@ -15185,8 +15185,9 @@ a.hm-name:hover {
 }
 .map-help-head {
   position: absolute;
-  right: 12px;
-  top: 6px;
+  /* Bottom left, over the dimmed panel: at the top it would hide the top bar's controls. */
+  left: 12px;
+  bottom: 8px;
   display: flex;
   align-items: baseline;
   gap: 14px;
@@ -15876,6 +15877,23 @@ a.hm-name:hover {
   background: none;
   box-shadow: none;
   font-size: 1.05rem;
+}
+/* The fog panel hangs off the rail: its buttons are ordinary ones, not 36-px rail icons. */
+.zoom-controls .fogpanel-row button {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 3px 10px;
+  border: 1px solid rgba(138, 106, 42, 0.5);
+  border-radius: 4px;
+  background: #fffdf8;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.zoom-controls .fogpanel-row button.on {
+  background: #1b4fa8;
+  border-color: #1b4fa8;
+  color: #fff;
 }
 .zoom-controls button[aria-label='Fit the map'] {
   font-size: 0.78rem;

@@ -127,14 +127,15 @@ export function MapHelp({ onClose }: { onClose(): void }) {
   const [lines, setLines] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } }[]>([]);
   const partRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const gridRef = useRef<HTMLDivElement | null>(null);
-  /* Smaller cards when they would not all fit (a small window). */
-  const [compact, setCompact] = useState(false);
+  /* When the cards would not all fit: 1 smaller cards, 2 also over the left panel, 3 also more columns. */
+  const [squeeze, setSqueeze] = useState(0);
+  const compact = squeeze > 0;
 
   /* Measure the screen as it is, and again whenever the window changes size. */
   useLayoutEffect(() => {
     const measure = () => {
       setSize({ w: innerWidth, h: innerHeight });
-      setCompact(false);
+      setSqueeze(0);
       setBoxes(Object.fromEntries([...CONTROLS, ...PARTS].map((c) => [c.key, boxOf(c.key)])));
     };
     measure();
@@ -157,12 +158,19 @@ export function MapHelp({ onClose }: { onClose(): void }) {
   const parts = PARTS.filter((c) => boxes[c.key]);
 
   /* The cards' room: right of the left panel and its tool rail, below the initiative bar, above the bottom row. */
-  const left = (boxes.encounters ? boxes.encounters.x + boxes.encounters.w : 0) + 66;
-  const right = size.w - 14;
-  const top = 128;
-  const bottomTargets = parts.filter((p) => p.key !== 'encounters').map((p) => boxes[p.key]!.y);
-  const bottom = (bottomTargets.length ? Math.min(...bottomTargets) : size.h) - 14;
-  const cols = Math.max(1, Math.min(4, Math.floor((right - left + 10) / 240)));
+  /* Clear of the view rail on the right, which stands halfway down the screen. */
+  const right = (boxes.view ? boxes.view.x : size.w) - 14;
+  /* Too narrow beside the left panel (both panels open, a small window): the cards lie over it, dimmed as it is. */
+  const besidePanel = (boxes.encounters ? boxes.encounters.x + boxes.encounters.w : 0) + 66;
+  const left = squeeze < 2 && right - besidePanel >= 640 ? besidePanel : 14;
+  /* Below the controls' number badges; when room is short, over the turn order (dimmed) too. */
+  const badges = Math.max(0, ...controls.map((c) => boxes[c.key]!.y + boxes[c.key]!.h + 24));
+  const top = squeeze > 2 ? badges : Math.max(128, badges);
+  /* Only the parts along the map's foot end the cards' room; the rail and the left panel stand beside it. */
+  const bottomTargets = parts.filter((p) => p.key !== 'encounters' && p.key !== 'view' && boxes[p.key]!.y > size.h / 2).map((p) => boxes[p.key]!.y);
+  /* With the parts' cards among the rest, the cards may lie over the map's foot too, down to the help bar. */
+  const bottom = squeeze >= 2 ? size.h - 56 : Math.min(bottomTargets.length ? Math.min(...bottomTargets) - 14 : size.h, size.h - 56);
+  const cols = Math.max(1, Math.min(squeeze > 2 ? 6 : 4, Math.floor((right - left + 10) / (squeeze > 2 ? 190 : 240))));
 
   /* Lines from each part's card to the part, once the cards are laid out. */
   useLayoutEffect(() => {
@@ -179,9 +187,21 @@ export function MapHelp({ onClose }: { onClose(): void }) {
     }
     setLines(out);
     const g = gridRef.current;
-    if (g && !compact && g.scrollHeight > g.clientHeight + 1) setCompact(true);
-  }, [boxes, size, compact]);
+    if (g && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
+  }, [boxes, size, squeeze]);
 
+  /* The parts' cards: in a row of their own above the map's foot, or with the rest when room is short. */
+  const partCards = parts.map((c, i) => (
+    <div
+      key={c.key}
+      ref={(el) => {
+        partRefs.current[c.key] = el;
+      }}
+      className="map-help-card"
+    >
+      <CardBody n={controls.length + i + 1} card={c} />
+    </div>
+  ));
   const shown = [...controls, ...parts].map((c) => boxes[c.key]!);
   return (
     <div className="map-help" role="dialog" aria-label="Help: the map screen" onClick={onClose}>
@@ -223,20 +243,9 @@ export function MapHelp({ onClose }: { onClose(): void }) {
               <CardBody n={i + 1} card={c} />
             </div>
           ))}
+          {squeeze >= 2 && partCards}
         </div>
-        <div className="map-help-row">
-          {parts.map((c, i) => (
-            <div
-              key={c.key}
-              ref={(el) => {
-                partRefs.current[c.key] = el;
-              }}
-              className="map-help-card"
-            >
-              <CardBody n={controls.length + i + 1} card={c} />
-            </div>
-          ))}
-        </div>
+        {squeeze < 2 && <div className="map-help-row">{partCards}</div>}
       </div>
     </div>
   );
