@@ -35,6 +35,30 @@ export interface Option {
   sub?: Option[];
 }
 
+/** An attack's edge: advantage or disadvantage, and why (each side's reasons; both at once cancel). */
+export interface Edge {
+  mode: 'advantage' | 'disadvantage';
+  why: string[];
+}
+
+/**
+ * The edge the first attack roll of an intent would have (an attack, or a
+ * spell's attack): a dry run as the GM, so no roll of the player's own is
+ * waited for. Null with neither (or both), or no attack roll in it.
+ */
+export function edgeOf(world: World, intent: SceneIntent): Edge | null {
+  const r = decideScene(world, intent, { actor: { userId: 'preview', role: 'gm' }, rng: seededRng(1), now: Date.now() });
+  if (!r.ok) return null;
+  for (const x of r.events) {
+    if (x.event.type !== 'attack.rolled') continue;
+    const { advantage, disadvantage } = x.event;
+    if (advantage.length && !disadvantage.length) return { mode: 'advantage', why: advantage };
+    if (disadvantage.length && !advantage.length) return { mode: 'disadvantage', why: disadvantage };
+    return null;
+  }
+  return null;
+}
+
 /** Runs an intent without keeping anything: null if allowed, else the reason. */
 export function dryRun(world: World, actor: Actor, intent: SceneIntent): string | null {
   const r = decideScene(world, intent, { actor, rng: seededRng(1), now: Date.now() });

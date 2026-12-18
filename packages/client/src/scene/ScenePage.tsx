@@ -114,11 +114,11 @@ import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
 import { useLore } from '../lore/useLore';
-import { StartMenu } from './StartMenu';
+import { START_OPEN, StartMenu } from './StartMenu';
 import { Upcast } from './Upcast';
 import { FloatChat } from './FloatChat';
 import { Sheet } from './Sheet';
-import { attackOptions, attackTargets, castMenu, dryRun, followThroughNow, provocation, spellOptions, type Option } from './targeting';
+import { attackOptions, attackTargets, castMenu, dryRun, edgeOf, followThroughNow, provocation, spellOptions, type Edge, type Option } from './targeting';
 import { ask } from '../dialog';
 
 const MARK_COLORS = ['#e8590c', '#7048e8', '#0ca678', '#d6336c', '#1c7ed6', '#f59f00'];
@@ -307,12 +307,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [clip, setClip] = useState<Clip | null>(() => readClip());
   const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null }>({ remove: null, copy: null, paste: null });
   const [leftOpen, setLeftOpen] = usePanel('graywatch.left');
+  /* The sheet panel opening shuts the start menu (it stays shut till its button opens it again). */
+  useEffect(() => {
+    if (leftOpen) localStorage.setItem(START_OPEN, '0');
+  }, [leftOpen]);
   const [rightOpen, setRightOpen] = usePanel('graywatch.right');
   const seen = useRef(new Set<number>());
   const feed = useRef<Feed | null>(null);
 
   const [fx, setFx] = useState<Fx[]>([]);
   const boardRef = useRef<RulesBoard | null>(null);
+  /* The edges the cursor shows, by creature, for one world and one action (see edgeAt). */
+  const edges = useRef<{ world: unknown; action: unknown; by: Map<string, Edge | null> }>({ world: null, action: null, by: new Map() });
   /* The board whole, fog or no: a creature still out of sight as its move comes is on it (so it walks into view, not pops up). */
   const fullRef = useRef<RulesBoard | null>(null);
   /*
@@ -937,6 +943,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, [scene, board, gm, answersFor, mine, activeId, submit]);
 
   const actor = selected && board ? (board.creatures[selected] ?? null) : null;
+  /* The start menu's creature: the player's selected one, else their own (the one whose turn it is first). */
+  const menuC = (() => {
+    if (!board || gm) return null;
+    if (actor && actor.controller === String(me.accountId)) return actor;
+    const own = Object.values(board.creatures).filter((c) => c.controller === String(me.accountId) && isAlive(c));
+    return own.find((c) => c.id === activeId) ?? own[0] ?? null;
+  })();
   /* The GM has the rules engine off: moves go anywhere, any distance, any time; nothing else is the engine's. */
   const engineOff = scene?.engine === false;
   engineOffRef.current = engineOff;
@@ -1361,11 +1374,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   };
 
   /* A spell on oneself (Spirit Guardians), or on every enemy in sight (Falling Stars), has nothing to aim: picking it casts it. */
-  const chooseAction = (a: Action | null) => {
+  const chooseAction = (a: Action | null, who: Creature | null = actor) => {
     const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
-    if (a?.kind === 'cast' && (sp?.target.kind === 'self' || sp?.target.kind === 'foes') && actor) {
+    if (a?.kind === 'cast' && (sp?.target.kind === 'self' || sp?.target.kind === 'foes') && who) {
       setAction(null);
-      void submit({ type: 'cast', casterId: actor.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) });
+      void submit({ type: 'cast', casterId: who.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) });
       return;
     }
     setAction(a);
@@ -1420,6 +1433,26 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!a.aim) return null;
     if (summons(sp)) return { ...base, point: a.aim, ...(a.targets.length ? { targets: a.targets } : {}) };
     return aimsAtPoint(sp.target) ? { ...base, point: a.aim } : { ...base, toward: a.aim };
+  };
+
+  /*
+   * The edge the action picked would have against a creature (a spell's attack, a weapon attack): a dry run, kept
+   * per creature until the world or the action changes (the cursor asks on every draw).
+   */
+  const edgeAt = (id: string): Edge | null => {
+    if (!world || !actor || !action || id === actor.id) return null;
+    const t = board.creatures[id];
+    if (!t || !isHostile(actor, t) || !isAlive(t) || t.death.dead) return null;
+    const e = edges.current;
+    if (e.world !== world || e.action !== action) edges.current = { world, action, by: new Map() };
+    const by = edges.current.by;
+    if (!by.has(id)) {
+      let intent: SceneIntent | null = null;
+      if (action.kind === 'attack') intent = { type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId };
+      else if (action.kind === 'cast' && spell(action.spellId)?.steps.some((st) => st.op === 'attack')) intent = castIntent({ ...action, targets: [id] });
+      by.set(id, intent ? edgeOf(world, intent) : null);
+    }
+    return by.get(id) ?? null;
   };
 
   /* Odd sizes (5, 15 ft) stand in the middle of a square, even ones on a corner. */
@@ -1535,7 +1568,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const code = tried.ok ? null : tried.error.code;
       /* A reaction or a save the move sets off: the attack follows once it is answered. */
       if (code === null || code === 'reaction_pending' || code === 'save_pending')
-        return { to: p, path, costFt, attackId: atk.id, attackName: atk.name, canAttack: true, reason: null, ...(d ? { draw: d.draw } : {}) };
+        return {
+          to: p,
+          path,
+          costFt,
+          attackId: atk.id,
+          attackName: atk.name,
+          canAttack: true,
+          reason: null,
+          edge: edgeOf(after, attack),
+          ...(d ? { draw: d.draw } : {}),
+        };
       if (code === 'no_action' || code === 'no_attacks_left')
         return {
           to: p,
@@ -1559,10 +1602,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const atk = picked ?? a.attacks.find((x) => x.kind === 'ranged' && !x.bonusAction);
     if (!atk || !world) return null;
     const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
-    const tried = decideScene(world, { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id }, ctx);
+    const shot: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
+    const tried = decideScene(world, shot, ctx);
     const code = tried.ok ? null : tried.error.code;
     const base = { to: a.pos, path: [], costFt: 0, attackId: atk.id, attackName: atk.name, shot: true };
-    if (code === null || code === 'reaction_pending' || code === 'save_pending') return { ...base, canAttack: true, reason: null };
+    if (code === null || code === 'reaction_pending' || code === 'save_pending') return { ...base, canAttack: true, reason: null, edge: edgeOf(world, shot) };
     if (code === 'no_action' || code === 'no_attacks_left') return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message };
     if (['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated'].includes(code)) return null;
     return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message, refused: true };
@@ -2477,6 +2521,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             board={board}
             tool={tool}
             aiming={!!action && action.kind !== 'attack'}
+            edgeAt={edgeAt}
             selectedId={selected}
             activeId={activeId}
             inspectId={inspect}
@@ -2748,15 +2793,22 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             />
           )}
 
-          {/* The start menu: with the sheet folded away, what the player's selected creature can do, a click away. Players only. */}
-          {!gm && !leftOpen && actor && mineC(actor) && !engineOff && (
+          {/*
+           * The start menu: with the sheet folded away, what the player's selected creature can do, a click away; with
+           * none of theirs selected, their own (the one whose turn it is first). Players only.
+           */}
+          {!gm && !leftOpen && menuC && !engineOff && (
             <StartMenu
-              creature={actor}
-              character={view.characters[actor.id] ?? null}
-              inCombat={!!combat && actor.inCombat}
-              isTurn={activeId === actor.id}
-              action={action}
-              onAction={chooseAction}
+              creature={menuC}
+              character={view.characters[menuC.id] ?? null}
+              inCombat={!!combat && menuC.inCombat}
+              isTurn={activeId === menuC.id}
+              action={menuC.id === actor?.id ? action : null}
+              onAction={(a) => {
+                /* Picked for one not selected: selected now, so its aim and its cast are its own. */
+                if (menuC.id !== selected) setSelected(menuC.id);
+                chooseAction(a, menuC);
+              }}
               submit={submit}
             />
           )}

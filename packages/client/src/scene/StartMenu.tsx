@@ -35,16 +35,19 @@ interface StartMenuProps {
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const LEVEL = ['C', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
+/** Whether the start menu is open (localStorage). */
+export const START_OPEN = 'gw.startOpen';
+
 export function StartMenu({ creature: c, character, inCombat, isTurn, action, onAction, submit }: StartMenuProps) {
-  /* Pinned: left open, through picks and clicks elsewhere, until its button closes it (kept between visits). */
-  const [pinned, setPinned] = useState(() => localStorage.getItem('gw.startPinned') === '1');
-  const [open, setOpen] = useState(pinned);
-  const pin = (on: boolean) => {
-    setPinned(on);
-    localStorage.setItem('gw.startPinned', on ? '1' : '0');
+  /*
+   * Open or shut by its button alone (and shut by the sheet panel opening, which ScenePage sees to): picks,
+   * clicks elsewhere and Escape leave it be. Kept between visits.
+   */
+  const [open, setOpenState] = useState(() => localStorage.getItem(START_OPEN) === '1');
+  const setOpen = (on: boolean) => {
+    setOpenState(on);
+    localStorage.setItem(START_OPEN, on ? '1' : '0');
   };
-  /* Closed after a pick, unless pinned. */
-  const done = () => !pinned && setOpen(false);
   /* The spell level whose spells stand in the submenu beside it. */
   const [level, setLevel] = useState<number | null>(null);
   /* Where the submenu stands: beside its row, growing down from it in the menu's upper half, up from it in the lower. */
@@ -60,21 +63,6 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
     if (!open) setLevel(null);
   }, [open]);
   const box = useRef<HTMLDivElement>(null);
-  /* Closed by a click elsewhere, Escape, or another creature picked: unless pinned. */
-  useEffect(() => {
-    done();
-  }, [c.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
-  useEffect(() => {
-    if (!open || pinned) return;
-    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', away);
-    window.addEventListener('keydown', esc);
-    return () => {
-      window.removeEventListener('pointerdown', away);
-      window.removeEventListener('keydown', esc);
-    };
-  }, [open, pinned]);
 
   const t = c.turn;
   const offTurn = inCombat && !isTurn;
@@ -100,7 +88,6 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
     !!action && JSON.stringify({ ...action, targets: undefined, mode: undefined }) === JSON.stringify({ ...a, targets: undefined, mode: undefined });
   const pick = (a: Action) => {
     onAction(same(a) ? null : a);
-    done();
   };
   const cast = (s: SpellEntry) => pick({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] });
 
@@ -131,7 +118,6 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
     const none = f.uses && f.uses.max - used(f.id) <= 0 ? 'none left until a rest' : null;
     const fire = (intent: object) => () => {
       void submit(intent);
-      done();
     };
     if (f.id === 'second-wind')
       return [
@@ -164,7 +150,7 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
     name: r.name,
     tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'any',
     why: t.reactionUsed ? 'Reaction used' : null,
-    go: done,
+    go: () => {},
     /* What it does, as the sheet tells it. */
     title: (character?.sheet?.features ?? []).find((f) => f.name === r.name)?.summary ?? r.name,
   }));
@@ -258,17 +244,6 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
           <div className="start-head">
             <b>{c.name}</b>
             {inCombat && <span className="muted">{offTurn ? 'not its turn: reactions only' : 'its turn'}</span>}
-            <button
-              className={`start-pin ${pinned ? 'on' : ''}`}
-              aria-pressed={pinned}
-              title={pinned ? 'Pinned open: click to let it close after a pick' : 'Keep this menu open'}
-              onClick={() => pin(!pinned)}
-            >
-              {/* A pushpin. */}
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 3h6l-1 6 3 3v2h-4v6l-1 1-1-1v-6H7v-2l3-3z" />
-              </svg>
-            </button>
           </div>
           {shownGroups.length === 0 && <p className="muted">Nothing to do just now.</p>}
           {shownGroups.map((g) => (

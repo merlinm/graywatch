@@ -58,6 +58,7 @@ import {
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
 import { buildRaised, FACE_BUDGET, groundZ, rampZ, runsPath, WALL_CODES, type Face, type Raised, type RaisedLimit } from './raised';
+import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -119,6 +120,8 @@ export interface BoardProps {
   tool: Tool;
   /** An action is waiting for a target: clicks go to it, dragging is off. */
   aiming: boolean;
+  /** The edge the action picked would have against this creature (a spell attack, a weapon attack): shown on the cursor. */
+  edgeAt?: (id: string) => Edge | null;
   selectedId: string | null;
   activeId: string | null;
   inspectId: string | null;
@@ -318,6 +321,8 @@ export interface StrikePlan {
   /** A shot from where it stands, with the ranged weapon in hand; `refused`: one that can't be made (out of range, out of sight): no strike, and no move either. */
   shot?: boolean;
   refused?: boolean;
+  /** The attack roll's edge from there: advantage or disadvantage, and why. */
+  edge?: Edge | null;
 }
 
 /*
@@ -2178,6 +2183,18 @@ const SHORT_BADGE =
 /* A dark disc at the top right, crossed out: no way through. */
 const CROSS_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.5 5l6 6M54.5 5l-6 6' stroke='#ffc61a' stroke-width='2.2' stroke-linecap='round'/>";
+/* An attack's edge, badged at the top right: a green disc with a chevron up (advantage), a red one with a chevron down (disadvantage). */
+const edgeBadge = (mode: Edge['mode'], cx: number) =>
+  mode === 'advantage'
+    ? `<circle cx='${cx}' cy='8' r='7.5' fill='#1d6b2c' stroke='#111' stroke-width='1.4'/><path d='M${cx - 4} 10.5l4-4.5 4 4.5' fill='none' stroke='#fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/>`
+    : `<circle cx='${cx}' cy='8' r='7.5' fill='#b3261e' stroke='#111' stroke-width='1.4'/><path d='M${cx - 4} 5.5l4 4.5 4-4.5' fill='none' stroke='#fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/>`;
+/* Crosshairs for aiming a spell or an attack, with room for an edge badge at the top right. */
+const AIM_SVG =
+  "<g fill='none' stroke-linecap='round'><circle cx='12' cy='14' r='6.5' stroke='#111' stroke-width='3.6'/><path d='M12 3v6M12 19v6M1 14h6M17 14h6' stroke='#111' stroke-width='3.6'/><circle cx='12' cy='14' r='6.5' stroke='#fff' stroke-width='1.6'/><path d='M12 3v6M12 19v6M1 14h6M17 14h6' stroke='#fff' stroke-width='1.6'/></g>";
+const aimCursor = (edge: Edge | null | undefined) => (edge ? cursorOf(40, AIM_SVG + edgeBadge(edge.mode, 31), [12, 14], 'crosshair') : 'crosshair');
+/* A right click's strike or shot, badged with its edge. */
+const edgeCursor = (kind: 'strike' | 'shoot', edge: Edge) =>
+  cursorOf(62, ARROW_SVG + SLASH_SVG + (kind === 'strike' ? BLADES_SVG : BOW_SVG) + edgeBadge(edge.mode, 53.5), [2, 2], 'pointer');
 /* A Shift peek's end, badged as its cursor is. */
 const PEEK_BADGES = { unclear: ASK_BADGE, short: SHORT_BADGE, obstructed: CROSS_BADGE } as const;
 /* What a Shift peek shows: a walk (aim: how it falls short), or a cross where a right click would not move. */
@@ -3283,7 +3300,7 @@ export function Board(props: BoardProps) {
     if (!now.move || locked) return { kind: 'blocked' as const, near: other };
     return { kind: 'move' as const, path: now.move.path, aim: now.move.aim, near: other };
   };
-  const [rightAim, setRightAim] = useState<{ kind: keyof typeof RIGHT_CURSORS; foe: string | null } | null>(null);
+  const [rightAim, setRightAim] = useState<{ kind: keyof typeof RIGHT_CURSORS; foe: string | null; edge?: Edge['mode'] } | null>(null);
   const aimAt = (e: React.PointerEvent | null) => {
     const t = e ? rightTarget(e) : null;
     const next =
@@ -3302,11 +3319,16 @@ export function Board(props: BoardProps) {
                   ? t.aim
                   : t.kind,
             foe: t.kind === 'strike' ? t.foe : t.kind === 'move' || t.kind === 'blocked' || t.kind === 'noShot' ? (t.near ?? null) : null,
+            ...(t.kind === 'strike' && t.plan.canAttack && t.plan.edge ? { edge: t.plan.edge.mode } : {}),
           }
         : null;
-    if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe) setRightAim(next);
+    if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe || next?.edge !== rightAim?.edge) setRightAim(next);
   };
-  const rightCursor = rightAim ? RIGHT_CURSORS[rightAim.kind] : null;
+  const rightCursor = rightAim
+    ? rightAim.edge && (rightAim.kind === 'strike' || rightAim.kind === 'shoot')
+      ? edgeCursor(rightAim.kind, { mode: rightAim.edge, why: [] })
+      : RIGHT_CURSORS[rightAim.kind]
+    : null;
   /*
    * Shift held, with a token chosen: the way a right click would take it to the point under the pointer, drawn on the map and
    * redrawn as the pointer moves; let go of Shift and it is gone. Not into ground never seen (that would show what the fog hides).
@@ -3359,7 +3381,13 @@ export function Board(props: BoardProps) {
     };
   }, []);
   /* Over a token: the strike cursor on the foe a right click would strike. */
-  const tokenCursor = (id: string) => (props.aiming ? 'crosshair' : rightAim?.foe === id && rightCursor ? rightCursor : 'pointer');
+  const tokenCursor = (id: string) => {
+    if (props.aiming) return aimCursor(props.edgeAt?.(id));
+    if (rightAim?.foe === id && rightCursor) return rightCursor;
+    /* An attack picked on the sheet: a click on a foe makes it, its edge on the cursor. */
+    const edge = props.edgeAt?.(id);
+    return edge ? aimCursor(edge) : 'pointer';
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;

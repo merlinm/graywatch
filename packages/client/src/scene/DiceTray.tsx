@@ -13,7 +13,7 @@ import type { ShownDie, Throw } from './dice';
 export const ROLL_MS = 900;
 export const LINGER_MS = 2600;
 /** A player's natural 20: its rise to the middle of the view and the hold there, added to its throw's stay. */
-export const HERO_MS = 2400;
+export const HERO_MS = 1750;
 
 /** The natural 20 the viewer rolled in a throw, if any (a d20 kept, not dropped): the die that rises, on their screen alone. */
 export function heroOf(t: Throw & { mine?: boolean }): number {
@@ -203,18 +203,28 @@ function Cube({ value, delay, from }: { value: number; delay: number; from: Show
   );
 }
 
-function Poly({ sides, value, delay, from }: { sides: number; value: number; delay: number; from: Shown }) {
+function Poly({ sides, value, delay, from, hero }: { sides: number; value: number; delay: number; from: Shown; hero?: boolean }) {
   const fly = useRef<HTMLDivElement>(null);
   const body = useRef<SVGSVGElement>(null);
   const num = useRef<SVGTextElement>(null);
   useEffect(() => {
     const a = throwIn(fly.current!, delay, from);
-    const b = body.current!.animate([{ transform: `rotate(${spin() + rnd(-40, 40)}deg)` }, { transform: `rotate(${rnd(-12, 12)}deg)` }], {
+    const rest = rnd(-12, 12);
+    const b = body.current!.animate([{ transform: `rotate(${spin() + rnd(-40, 40)}deg)` }, { transform: `rotate(${rest}deg)` }], {
       duration: ROLL_MS,
       delay,
       fill: 'both',
       easing: 'cubic-bezier(0.15, 0.6, 0.25, 1)',
     });
+    /* Risen (a natural 20): it turns level as it lifts, the 20 square to the eye. */
+    const c = hero
+      ? body.current!.animate([{ transform: `rotate(${rest}deg)` }, { transform: 'rotate(0deg)' }], {
+          duration: 400,
+          delay: delay + ROLL_MS + 150,
+          fill: 'forwards',
+          easing: 'ease-out',
+        })
+      : null;
     /* The number flickers while it tumbles, slower as it slows, then shows the roll. */
     const show = (v: number) => num.current && (num.current.textContent = String(v));
     const timers: number[] = [];
@@ -224,9 +234,10 @@ function Poly({ sides, value, delay, from }: { sides: number; value: number; del
     return () => {
       a.cancel();
       b.cancel();
+      c?.cancel();
       timers.forEach(clearTimeout);
     };
-  }, [sides, value, delay]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  }, [sides, value, delay, hero]); /* eslint-disable-line react-hooks/exhaustive-deps */
   const s = shapeFor(sides);
   return (
     <div className="die-fly" ref={fly}>
@@ -254,7 +265,7 @@ function useHero(el: RefObject<HTMLSpanElement | null>, hero: { dx: number; dy: 
     const a = el.current.animate(
       [
         { offset: 0, transform: 'none', filter: 'drop-shadow(0 5px 4px rgba(0, 0, 0, 0.45))' },
-        { offset: 0.12, transform: `translate(0, -10px) scale(1.25)` },
+        { offset: 150 / HERO_MS, transform: `translate(0, -10px) scale(1.25)` },
         { offset: 400 / HERO_MS, transform: up, filter: raised },
         { offset: 1, transform: up, filter: raised },
       ],
@@ -277,7 +288,11 @@ function Die({ die, delay, at, from, hero }: { die: ShownDie; delay: number; at:
     >
       {/* Risen, it burns: a flickering fire behind it, kindled as it lifts. */}
       {hero && <i className="hero-fire" aria-hidden="true" style={{ animationDelay: `${delay + ROLL_MS + 250}ms, ${delay + ROLL_MS + 250}ms` }} />}
-      {die.sides === 6 ? <Cube value={die.value} delay={delay} from={from} /> : <Poly sides={die.sides} value={die.value} delay={delay} from={from} />}
+      {die.sides === 6 ? (
+        <Cube value={die.value} delay={delay} from={from} />
+      ) : (
+        <Poly sides={die.sides} value={die.value} delay={delay} from={from} hero={!!hero} />
+      )}
     </span>
   );
 }

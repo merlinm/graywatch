@@ -432,6 +432,11 @@ html.map-moving * {
   gap: 3px;
   pointer-events: none;
 }
+/* Both side panels folded away: the turn order half as large again (zoom, so it still fits the width and takes clicks where drawn). */
+.scene-body:not(.left-open):not(.right-open) .initiative {
+  zoom: 1.5;
+  top: 4px;
+}
 /* With one side panel open, the turn order still centres on the window: its box gives up the open panel's width on the other side. */
 .scene-body.left-open:not(.right-open) .initiative {
   right: 400px;
@@ -15672,36 +15677,6 @@ a.hm-name:hover {
   gap: 8px;
   padding: 2px 4px 4px;
 }
-/* The pin: keeps the menu open. */
-.start-head .start-pin {
-  margin-left: auto;
-  align-self: center;
-  width: 22px;
-  height: 22px;
-  padding: 3px;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: #b9ab8e;
-  cursor: pointer;
-  opacity: 0.6;
-}
-.start-head .start-pin:hover {
-  opacity: 1;
-}
-.start-head .start-pin.on {
-  color: #e0c070;
-  opacity: 1;
-  background: rgba(224, 192, 112, 0.15);
-}
-.start-head .start-pin svg {
-  width: 100%;
-  height: 100%;
-  fill: currentColor;
-}
-.start-head .start-pin:not(.on) svg {
-  transform: rotate(35deg);
-}
 .start-head .muted,
 .start-pop p.muted {
   color: #b9ab8e;
@@ -16203,7 +16178,7 @@ button.cast-go.ready {
   transform-origin: 50% 70%;
   animation:
     hero-kindle 500ms ease-out both,
-    hero-flicker 380ms ease-in-out infinite alternate;
+    hero-flicker 570ms ease-in-out infinite alternate;
 }
 @keyframes hero-kindle {
   from {
