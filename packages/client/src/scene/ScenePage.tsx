@@ -419,7 +419,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     /* The GM putting a player's token somewhere out of combat: it is just there. */
     if (e.payload.gm && !cr.inCombat) return null;
     const cells = [e.payload.from, ...e.payload.path];
-    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: walkMs(cr, Number(e.payload.costFt) || 0) };
+    /* Its cost, or (the engine off, a free move: costed 0) its length, so every walk goes at the same pace. */
+    const ft = Number(e.payload.costFt) || cells.slice(1).reduce((n, c, i) => n + Math.hypot(c.x - cells[i]!.x, c.y - cells[i]!.y), 0);
+    return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: walkMs(cr, ft) };
   };
   /* How long a walk of so many feet takes, at the GM's pace. */
   const walkMs = (cr: Creature, ft: number) => PACE[motionFor(cr).speed] * Math.min(2500, Math.max(400, Math.max(1, ft) * WALK_MS_PER_FT));
@@ -2797,9 +2799,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
           {/*
            * The start menu: with the sheet folded away, what the player's selected creature can do, a click away; with
-           * none of theirs selected, their own (the one whose turn it is first). Players only.
+           * none of theirs selected, their own (the one whose turn it is first). Players only. With the engine off, a dice roller.
            */}
-          {!gm && !leftOpen && menuC && !engineOff && (
+          {!gm && !leftOpen && menuC && (
             <StartMenu
               creature={menuC}
               character={view.characters[menuC.id] ?? null}
@@ -2812,6 +2814,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 chooseAction(a, menuC);
               }}
               submit={submit}
+              engineOff={engineOff}
             />
           )}
 

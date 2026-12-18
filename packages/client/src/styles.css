@@ -15757,6 +15757,50 @@ a.hm-name:hover {
   background: transparent;
   color: #f3ead6;
 }
+/* An attack's row with the rules engine off: its roll buttons (to hit, damage, a critical), then its name. */
+.start-tile.rolls {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  cursor: default;
+}
+.start-tile.rolls:hover {
+  background: transparent;
+}
+.start-rolls {
+  display: flex;
+  gap: 3px;
+}
+.start-rolls button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(224, 168, 32, 0.45);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f3ead6;
+  cursor: pointer;
+}
+.start-rolls button:hover {
+  background: #4c3b24;
+  border-color: #e0a820;
+}
+.start-rolls svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.start-rolls button.crit svg {
+  width: 21px;
+  height: 21px;
+  fill: #e0892e;
+  stroke: #ffcf8a;
+}
 /* A row told on hover: a slip of parchment beside the menu, gilt-edged, in the book hand. */
 .start-tip {
   position: absolute;
@@ -16205,7 +16249,7 @@ button.cast-go.ready {
   transform-origin: 50% 70%;
   animation:
     hero-kindle 500ms ease-out both,
-    hero-flicker 570ms ease-in-out infinite alternate;
+    hero-flicker 1710ms ease-in-out infinite alternate;
 }
 @keyframes hero-kindle {
   from {

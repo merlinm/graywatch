@@ -158,6 +158,10 @@ const PLAYER_GUIDE: HelpGuide = {
             It stays open while you play, so you needn't open it each turn: only its button, or opening your sheet, closes it. Off your turn it shows just your
             reactions.
           </p>
+          <p>
+            With the rules engine off it is a dice roller: always open in full, with no turns to wait for, and each attack has buttons to roll to hit, damage or
+            a critical into the log. Advantage, saving throws and the rest are on your sheet.
+          </p>
         </>
       ),
     },

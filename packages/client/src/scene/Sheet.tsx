@@ -42,9 +42,9 @@ import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
 import { GLYPH } from '../character/EquipSlots';
 
-const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+export const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
-const damage = (a: Attack) => a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
+export const damage = (a: Attack) => a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
 const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]}'` : `${a.reachFt ?? 5}'`);
 
 /*
@@ -102,12 +102,12 @@ function RollBar({
 }
 
 /* The attack card's buttons: the attack or to hit (a target's rings), damage (a burst), a critical (the burst bigger, filled). */
-const ATK_ICONS = {
+export const ATK_ICONS = {
   hit: 'M12 4.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6M12 2v4M12 18v4M2 12h4M18 12h4',
   damage: 'M12 3.5l1.7 5 4.8-2-2 4.8 4.9 1.6-4.9 1.7 2 4.8-4.8-2L12 20.5l-1.7-4.9-4.8 2 2-4.8-4.9-1.7 4.9-1.6-2-4.8 4.8 2z',
   crit: 'M12 2.5l1.9 5.6 5.4-2.3-2.3 5.4 5.5 1.8-5.5 1.9 2.3 5.4-5.4-2.3L12 21.5l-1.9-5.5-5.4 2.3 2.3-5.4-5.5-1.9 5.5-1.8-2.3-5.4 5.4 2.3z',
 } as const;
-const AtkIcon = ({ d }: { d: string }) => (
+export const AtkIcon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d={d} />
   </svg>

@@ -3,6 +3,9 @@
  * map's foot that pops up what the selected creature can do now (attacks,
  * spells, features, reactions), each a click as on the sheet. Off its turn
  * in a fight, the button turns to a reaction and the menu lists only those.
+ * With the rules engine off it is a dice roller: always its turn, attacks
+ * roll to hit, damage or a critical to the log, as on the sheet; the rest
+ * (advantage, features, saves) stays on the sheet.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -18,8 +21,11 @@ import {
   type SpellEntry,
 } from '@graywatch/engine';
 import type { Action } from './actions';
+import { ATK_ICONS, AtkIcon, damage, fmt } from './Sheet';
 
-type Tile = { cascade?: true; key: string; name: string; tag?: string; why: string | null; on?: boolean; go: () => void; title?: string };
+/** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
+type Roll = { label: string; icon: string; crit?: true; go: () => void };
+type Tile = { cascade?: true; key: string; name: string; tag?: string; why: string | null; on?: boolean; go: () => void; title?: string; rolls?: Roll[] };
 type Group = { name: string; kind: 'action' | 'bonus' | 'spell' | 'feature' | 'reaction'; tiles: Tile[] };
 
 interface StartMenuProps {
@@ -30,6 +36,8 @@ interface StartMenuProps {
   action: Action | null;
   onAction: (a: Action | null) => void;
   submit: (intent: object) => unknown;
+  /** The rules engine is off: a dice roller, always its turn. */
+  engineOff?: boolean;
 }
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
@@ -38,7 +46,10 @@ const LEVEL = ['C', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 /** Whether the start menu is open (localStorage). */
 export const START_OPEN = 'gw.startOpen';
 
-export function StartMenu({ creature: c, character, inCombat, isTurn, action, onAction, submit }: StartMenuProps) {
+export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: itsTurn, action, onAction, submit, engineOff = false }: StartMenuProps) {
+  /* The engine off, nothing is counted: as out of a fight, every row open. */
+  const inCombat = fighting && !engineOff;
+  const isTurn = itsTurn || engineOff;
   /*
    * Open or shut by its button alone (and shut by the sheet panel opening, which ScenePage sees to): picks,
    * clicks elsewhere and Escape leave it be. Kept between visits.
@@ -105,16 +116,40 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
     go: () => cast(s),
     title: s.summary,
   });
-  const attackTile = (a: Attack): Tile => ({
-    key: a.id,
-    name: a.name,
-    why: attackGone(a),
-    on: same({ kind: 'attack', attackId: a.id }),
-    go: () => pick({ kind: 'attack', attackId: a.id }),
-  });
+  const attackTile = (a: Attack): Tile =>
+    engineOff
+      ? {
+          key: a.id,
+          name: a.name,
+          why: null,
+          go: () => {},
+          title: `${fmt(a.toHit)} to hit · ${damage(a)}`,
+          rolls: [
+            { label: 'Roll to hit', icon: ATK_ICONS.hit, go: () => void submit({ type: 'attack.roll', creatureId: c.id, attackId: a.id, mode: 'normal' }) },
+            ...(a.damage.length
+              ? [
+                  { label: 'Roll damage', icon: ATK_ICONS.damage, go: () => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id }) },
+                  {
+                    label: 'Roll critical damage: every damage die twice',
+                    icon: ATK_ICONS.crit,
+                    crit: true as const,
+                    go: () => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, crit: true }),
+                  },
+                ]
+              : []),
+          ],
+        }
+      : {
+          key: a.id,
+          name: a.name,
+          why: attackGone(a),
+          on: same({ kind: 'attack', attackId: a.id }),
+          go: () => pick({ kind: 'attack', attackId: a.id }),
+        };
   /* The features the engine runs: Second Wind, Action Surge. */
   const used = (id: string) => character?.live?.usesSpent?.[id] ?? 0;
-  const features = (character?.sheet?.features ?? []).flatMap((f): Tile[] => {
+  /* The engine off, they are ticked by hand on the sheet. */
+  const features = (engineOff ? [] : (character?.sheet?.features ?? [])).flatMap((f): Tile[] => {
     const none = f.uses && f.uses.max - used(f.id) <= 0 ? 'none left until a rest' : null;
     const fire = (intent: object) => () => {
       void submit(intent);
@@ -142,10 +177,14 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
       ];
     return [];
   });
-  const autoReactions = [
-    ...(c.traits?.uncannyDodge ? [{ kind: 'uncanny-dodge', name: 'Uncanny Dodge' }] : []),
-    ...(c.traits?.guard ? [{ kind: 'guard', name: c.traits.guard.name }] : []),
-  ].map((r): Tile => ({
+  const autoReactions = (
+    engineOff
+      ? []
+      : [
+          ...(c.traits?.uncannyDodge ? [{ kind: 'uncanny-dodge', name: 'Uncanny Dodge' }] : []),
+          ...(c.traits?.guard ? [{ kind: 'guard', name: c.traits.guard.name }] : []),
+        ]
+  ).map((r): Tile => ({
     key: r.kind,
     name: r.name,
     tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'any',
@@ -202,40 +241,68 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
   const ready = shownGroups.some((g) => g.tiles.some((x) => !x.why));
 
   /* A row: in the menu, a cascading one (a spell level) opens its submenu on hover or click; any other row hovered closes it. */
-  const tile = (x: Tile, inSub = false) => (
-    <button
+  const tip_ = (x: Tile, inSub: boolean, row: HTMLElement) => {
+    const b = box.current!.getBoundingClientRect();
+    const text = x.title && x.title !== x.name ? x.title : '';
+    const r = row.getBoundingClientRect();
+    /* Beside its row: down from it in the upper half of the screen, up from it in the lower. */
+    const at = r.top < window.innerHeight / 2 ? { top: r.top - b.top } : { bottom: b.bottom - r.bottom };
+    setTip(text || x.why ? { name: x.name, text, why: x.why, at, sub: inSub } : null);
+  };
+  /* An attack's row, the engine off: its roll buttons, then its name. */
+  const rollRow = (x: Tile) => (
+    <div
       key={x.key}
-      role="menuitem"
-      aria-haspopup={x.cascade ? 'menu' : undefined}
-      aria-expanded={x.cascade ? !!x.on : undefined}
-      className={`start-tile ${x.on ? 'on' : ''} ${x.why ? 'spent' : ''} ${x.cascade ? 'cascade' : ''}`}
-      /* Not disabled outright: a spent row still tells why on hover. */
-      aria-disabled={!!x.why}
+      className="start-tile rolls"
+      role="group"
+      aria-label={`${x.name}: roll`}
       onMouseEnter={(e) => {
-        const b = box.current!.getBoundingClientRect();
-        const text = x.title && x.title !== x.name ? x.title : '';
-        const r = e.currentTarget.getBoundingClientRect();
-        /* Beside its row: down from it in the upper half of the screen, up from it in the lower. */
-        const at = r.top < window.innerHeight / 2 ? { top: r.top - b.top } : { bottom: b.bottom - r.bottom };
-        setTip(text || x.why ? { name: x.name, text, why: x.why, at, sub: inSub } : null);
-        if (inSub) return;
-        if (x.cascade && !x.why) {
-          place(e.currentTarget);
-          if (!x.on) x.go();
-        } else if (!x.cascade) setLevel(null);
-      }}
-      onClick={(e) => {
-        if (x.why) return;
-        if (x.cascade) place(e.currentTarget);
-        x.go();
+        tip_(x, false, e.currentTarget);
+        setLevel(null);
       }}
     >
+      <span className="start-rolls">
+        {x.rolls!.map((r) => (
+          <button key={r.label} role="menuitem" className={r.crit ? 'crit' : ''} aria-label={r.label} title={r.label} onClick={r.go}>
+            <AtkIcon d={r.icon} />
+          </button>
+        ))}
+      </span>
       <span className="start-name">{x.name}</span>
-      {x.tag && <span className="start-tag">{x.tag}</span>}
-      {x.cascade && <span className="start-more">▸</span>}
-      {x.why && <span className="start-why">{x.why}</span>}
-    </button>
+    </div>
   );
+  const tile = (x: Tile, inSub = false) =>
+    x.rolls ? (
+      rollRow(x)
+    ) : (
+      <button
+        key={x.key}
+        role="menuitem"
+        aria-haspopup={x.cascade ? 'menu' : undefined}
+        aria-expanded={x.cascade ? !!x.on : undefined}
+        className={`start-tile ${x.on ? 'on' : ''} ${x.why ? 'spent' : ''} ${x.cascade ? 'cascade' : ''}`}
+        /* Not disabled outright: a spent row still tells why on hover. */
+        aria-disabled={!!x.why}
+        onMouseEnter={(e) => {
+          tip_(x, inSub, e.currentTarget);
+          if (inSub) return;
+          if (x.cascade && !x.why) {
+            place(e.currentTarget);
+            if (!x.on) x.go();
+          } else if (!x.cascade) setLevel(null);
+        }}
+        onClick={(e) => {
+          if (x.why) return;
+          if (x.cascade) place(e.currentTarget);
+          x.go();
+        }}
+      >
+        <span className="start-name">{x.name}</span>
+        {x.tag && <span className="start-tag">{x.tag}</span>}
+        {x.cascade && <span className="start-more">▸</span>}
+        {x.why && <span className="start-why">{x.why}</span>}
+      </button>
+    );
 
   return (
     <div className={`start-menu ${offTurn ? 'off-turn' : ''}`} ref={box} onMouseLeave={() => setTip(null)}>
