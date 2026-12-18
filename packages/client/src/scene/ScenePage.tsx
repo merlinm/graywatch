@@ -72,7 +72,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
   dim: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
   dark: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 };
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
@@ -1167,6 +1167,47 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         <a href="#/">Back to your characters and campaigns</a>
       </section>
     );
+  /*
+   * The map's foot, as the window narrows: the turn bar stays centred while
+   * it fits, then the chat pushes it left; once it would run into the start
+   * menu, the chat goes (the bar centred again as far as it can be). No
+   * further give past that.
+   */
+  const mapArea = useRef<HTMLElement>(null);
+  const [foot, setFoot] = useState({ shift: 0, dump: false });
+  const fitFoot = useCallback(() => {
+    const area = mapArea.current;
+    if (!area) return;
+    const end = area.querySelector<HTMLElement>('.map-endturn');
+    const W = area.clientWidth;
+    const E = end?.offsetWidth ?? 0;
+    const GAP = 10;
+    const leftLimit = (area.querySelector<HTMLElement>('.start-menu')?.offsetWidth ?? 0) + 10 + GAP;
+    const button = area.querySelector<HTMLElement>('.float-chat-button');
+    const beside = button ? W - 10 - button.offsetWidth - GAP : W;
+    /* Its box counts whether or not it is shown now (gone for want of room, it must not come straight back). */
+    const chat = !!button && !button.classList.contains('off');
+    const chatLeft = chat ? W - 64 - 340 - GAP : beside;
+    const l = W / 2 - E / 2;
+    const r = W / 2 + E / 2;
+    let next = { shift: 0, dump: false };
+    if (end && r > chatLeft) {
+      if (l - (r - chatLeft) >= leftLimit) next = { shift: chatLeft - r, dump: false };
+      else next = { shift: Math.max(leftLimit - l, Math.min(0, beside - r)), dump: chat };
+    }
+    setFoot((f) => (f.shift === next.shift && f.dump === next.dump ? f : next));
+  }, []);
+  useLayoutEffect(() => {
+    const area = mapArea.current;
+    if (!area) return;
+    const ro = new ResizeObserver(fitFoot);
+    ro.observe(area);
+    const end = area.querySelector('.map-endturn');
+    if (end) ro.observe(end);
+    fitFoot();
+    return () => ro.disconnect();
+  }, [fitFoot, activeId, leftOpen, rightOpen, actor?.id, !!(view && board && scene)]);
+
   if (error && !view) return <p className="error">{error}</p>;
   if (!view || !board || !view.map || !scene) return <p className="loading">Loading…</p>;
   const viewMode = effectiveMode(mapView, !!scene.background);
@@ -2391,7 +2432,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </aside>
         )}
 
-        <main className="map-area">
+        <main className="map-area" ref={mapArea}>
           <Board
             map={board.map}
             board={board}
@@ -2659,6 +2700,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               secretIds={new Set((scene.secretRolls ?? []).map((r) => r.rollId))}
               submit={submit}
               discordChat={!!view.discordChat}
+              dumped={foot.dump}
+              onSize={fitFoot}
               openLore={(id) => {
                 const l = lore.list.find((x) => x.id === id);
                 if (l) openLore(l);
@@ -2681,7 +2724,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
-            <div className="map-endturn" data-help="turn">
+            <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
               <TurnPips
                 c={board.creatures[activeId]!}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}

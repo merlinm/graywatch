@@ -5,18 +5,21 @@
  * the map's height) and off; small to begin with.
  */
 
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { LogTab } from './RightPanel';
 
 const SIZES = ['small', 'medium', 'large', 'off'] as const;
 type Size = (typeof SIZES)[number];
 const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%', off: '0' };
 
-export function FloatChat(props: ComponentProps<typeof LogTab>) {
+/** `dumped`: no room for it at the map's foot (the window too narrow): only its button stays. */
+export function FloatChat({ dumped = false, onSize, ...props }: ComponentProps<typeof LogTab> & { dumped?: boolean; onSize?: () => void }) {
   const [size, setSize] = useState<Size>(() => {
     const s = localStorage.getItem('gw.floatChat') as Size | null;
     return s && SIZES.includes(s) ? s : 'small';
   });
+  /* Its size changes the room left at the map's foot. */
+  useEffect(() => onSize?.(), [size, onSize]);
   const next = () => {
     const s = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]!;
     setSize(s);
@@ -24,7 +27,7 @@ export function FloatChat(props: ComponentProps<typeof LogTab>) {
   };
   return (
     <>
-      {size !== 'off' && (
+      {size !== 'off' && !dumped && (
         <div className={`float-chat ${size}`} style={{ height: HEIGHT[size] }} aria-label="Log and chat">
           <LogTab {...props} />
         </div>
@@ -32,12 +35,16 @@ export function FloatChat(props: ComponentProps<typeof LogTab>) {
       <button
         className={`float-chat-button ${size}`}
         aria-label={`Chat: ${size}`}
-        title={`Chat over the map: ${size} (click for ${SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]})`}
+        title={
+          dumped
+            ? 'No room for the chat over the map: widen the window, or open the log panel'
+            : `Chat over the map: ${size} (click for ${SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]})`
+        }
         onClick={next}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 5h16v11H9l-5 4z" />
-          {size !== 'off' && (
+          {size !== 'off' && !dumped && (
             <rect
               className="lvl"
               x="7"
