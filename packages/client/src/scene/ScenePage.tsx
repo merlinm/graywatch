@@ -1328,7 +1328,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (action?.kind === 'cast' && castSpell && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')) {
       if (!spellList.some((t) => t.id === id)) return setError(`${board.creatures[id]?.name ?? 'That'} can't be a target of ${castSpell.name}`);
-      addTarget(action, castSpell, id);
+      void addTarget(action, castSpell, id);
       return;
     }
     /* An area aimed with the pointer over a token: it lands (or points) where the pointer is. */
@@ -1348,10 +1348,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   /*
    * One more target for a spell aimed at creatures: darts may hit the same
-   * one again; others toggle. It is cast from the Cast button, never by the last pick.
+   * one again; others toggle. Not cast by the last pick, but by the Cast
+   * button or, with every target picked, a click on any target.
    */
-  const addTarget = (a: Extract<Action, { kind: 'cast' }>, sp: SpellDef, id: string) => {
+  const addTarget = async (a: Extract<Action, { kind: 'cast' }>, sp: SpellDef, id: string) => {
     const max = spellTargets(sp, a.slot);
+    if (max > 0 && a.targets.length >= max) {
+      const intent = castIntent(a);
+      if (intent && (await submit(intent))) setAction(null);
+      return;
+    }
     const targets =
       sp.target.kind === 'darts'
         ? a.targets.length < max
@@ -2029,7 +2035,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const t = castSpell.target;
     if (t.kind !== 'darts' && t.kind !== 'creatures') return `${castSpell.name}: ${action.aim ? 'click to move it, or Cast' : 'click to place it'}`;
     const left = targetCount() - action.targets.length;
-    if (!left) return `${castSpell.name}: ready to Cast`;
+    if (!left) return `${castSpell.name}: click a target to cast`;
     const word = t.kind !== 'darts' ? 'target' : castSpell.steps.some((st) => st.op === 'attack') ? 'ray' : 'dart';
     return `${castSpell.name}: ${left} ${word}${left === 1 ? '' : 's'} left`;
   })();
