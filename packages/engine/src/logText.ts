@@ -272,6 +272,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'mark.moved':
       return null;
+    case 'verse.sung':
+      return `${name(p.creatureId)} sings the ${({ valor: 'Verse of Valor: weapon hits ring with 1d4 more thunder', swiftness: 'Verse of Swiftness: +10 ft of speed', resolve: 'Verse of Resolve: temporary hit points each turn, and courage against fear and charm' } as Record<string, string>)[p.verse]}, for 3 rounds`;
     case 'mask.donned':
       return `${name(p.creatureId)} puts on the ${({ devil: 'Mask of the Devil: foes within 30 ft save or are frightened', jester: 'Mask of the Jester: foes within 30 ft save or fall about laughing', myrmidon: 'Mask of the Myrmidon: allies within 30 ft are blessed and hit harder' } as Record<string, string>)[p.mask]}`;
     case 'inspired':

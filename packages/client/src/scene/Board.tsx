@@ -1275,9 +1275,15 @@ function ZoneMark({ zone, at }: { zone: SpellZone; at: Cell }) {
       </g>
     );
   if (zone.kind === 'aura') {
-    /* A bard's mask has its own colour: the Devil red, the Jester violet; spirits and the Myrmidon gold. */
+    /* A bard's mask has its own colour: the Devil red, the Jester violet; a verse sky blue; spirits and the Myrmidon gold. */
     const [rgb, mote] =
-      zone.mask === 'devil' ? ['220, 70, 50', '#ffb19f'] : zone.mask === 'jester' ? ['190, 110, 230', '#ecc8ff'] : ['240, 200, 90', '#ffe7a3'];
+      zone.mask === 'devil'
+        ? ['220, 70, 50', '#ffb19f']
+        : zone.mask === 'jester'
+          ? ['190, 110, 230', '#ecc8ff']
+          : zone.verse
+            ? ['90, 190, 220', '#c6f1ff']
+            : ['240, 200, 90', '#ffe7a3'];
     return (
       <g className="zone zone-aura" pointerEvents="none">
         <title>{zone.name}</title>

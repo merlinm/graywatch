@@ -712,6 +712,89 @@ describe('College of Masks', () => {
   });
 });
 
+describe('College of Song', () => {
+  const bard = player('bard');
+  const INSPIRATION = {
+    id: 'bardic-inspiration',
+    name: 'Bardic Inspiration',
+    summary: 's',
+    automated: false,
+    uses: { max: 3, per: 'long' as const },
+    source: 'test',
+  };
+  const singer = (max = 1, radiusFt = 30) => ({ sheet: { traits: { inspiration: { die: 'd6' }, verses: { radiusFt, max } }, features: [INSPIRATION] } });
+  const FIELD = ['#'.repeat(22), ...Array.from({ length: 4 }, () => `#${'.'.repeat(20)}#`), '#'.repeat(22)];
+
+  it('Verse of Valor: a bonus action and a use; allies within 30 ft ring 1d4 thunder on weapon hits, for 3 rounds', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, singer());
+    t.hero('ana', 2, 1, { attacks: [sword()] });
+    t.hero('bo', 12, 1, { attacks: [sword()] });
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 15, 10, 5]);
+    t.do({ type: 'verse.sing', creatureId: 'bard', verse: 'valor' }, [], bard);
+    expect(t.c('bard').turn.bonusUsed).toBe(true);
+    expect(t.c('bard').usesSpent?.['bardic-inspiration']).toBe(1);
+    expect(t.c('bard').concentration).toBeNull();
+    expect(t.c('ana').verses).toEqual(['valor']);
+    expect(t.c('bo').verses).toBeUndefined();
+    expect(t.c('g').verses).toBeUndefined();
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 4, 3], ana);
+    expect(ev(r, 'damage.dealt').parts.map((p) => p.type)).toEqual(['slashing', 'thunder']);
+    /* Three rounds on, as the bard's turn starts, it stops. */
+    const toBard = () => {
+      do t.do({ type: 'turn.end', creatureId: t.current! });
+      while (t.current !== 'bard');
+    };
+    toBard();
+    toBard();
+    expect(t.c('ana').verses).toEqual(['valor']);
+    toBard();
+    expect(t.current).toBe('bard');
+    expect(t.c('ana').verses).toBeUndefined();
+  });
+
+  it('Swiftness adds speed; Resolve gives temporary HP each turn and courage; one verse at a time, two with Encore', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, singer());
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 80), 10, 1);
+    t.do({ type: 'verse.sing', creatureId: 'bard', verse: 'swiftness' }, [], bard);
+    expect(t.c('ana').speedFt).toBe(40);
+    t.do({ type: 'verse.sing', creatureId: 'bard', verse: 'resolve' }, [], bard);
+    expect(t.c('ana').verses).toEqual(['resolve']);
+    expect(t.c('ana').speedFt).toBe(30);
+    expect(t.c('ana').traits?.saveAdvantage?.some((x) => x.vs === 'frightened')).toBe(true);
+    t.start([20, 15, 5]);
+    expect(t.c('bard').tempHp).toBeGreaterThan(0);
+
+    const u = new Table({ rows: FIELD });
+    u.hero('bard', 1, 1, singer(2, 60));
+    u.hero('ana', 11, 1);
+    u.do({ type: 'verse.sing', creatureId: 'bard', verse: 'swiftness' }, [], bard);
+    u.do({ type: 'verse.sing', creatureId: 'bard', verse: 'valor' }, [], bard);
+    expect(u.c('ana').verses?.sort()).toEqual(['swiftness', 'valor']);
+    u.do({ type: 'verse.sing', creatureId: 'bard', verse: 'resolve' }, [], bard);
+    expect(u.c('ana').verses?.sort()).toEqual(['resolve', 'valor']);
+  });
+
+  it('a verse stops when the bard drops to 0 HP', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, singer());
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g'), 1, 2);
+    t.start([20, 15, 5]);
+    t.do({ type: 'verse.sing', creatureId: 'bard', verse: 'valor' }, [], bard);
+    t.do({ type: 'gm.set', targetId: 'bard', set: { hp: 1 } });
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'bard', attackId: t.c('g').attacks[0]!.id }, [18, 4]);
+    expect(t.c('bard').hp).toBe(0);
+    expect(t.c('ana').verses).toBeUndefined();
+  });
+});
+
 describe('Circle of the Primeval Forest', () => {
   const dru = player('dru');
   const SONG = { id: 'song-of-the-dryad', name: 'Song of the Dryad', summary: 's', automated: true, uses: { max: 1, per: 'short' as const }, source: 'test' };

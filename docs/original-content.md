@@ -36,15 +36,17 @@ _Sworn at a dawn shrine, you rage with the heat of noon and stand in fire unburn
 
 _Players of the masked theatre, who wear a dozen faces and frighten kings with a line._
 
-- **Level 3.** **Many Faces** (auto): You gain proficiency in Deception and the disguise kit, and always know Stage Fright and Disguise Self. Spells always ready: Stage Fright, Disguise Self. Skill: Deception (another if you have it). Also: tools: disguise kit.
+- **Level 3.** **Many Faces** (auto): You gain proficiency in Deception (or Persuasion, Performance or Insight if you have it) and the disguise kit, and always know Disguise Self. Spells always ready: Disguise Self. Skill: Deception (another if you have it). Also: tools: disguise kit.
+- **Level 3.** **The Masks** (auto): As an action, spend a use of Bardic Inspiration to put on a mask for up to a minute (concentration): a 30-ft aura around you. Mask of the Devil: each foe that starts its turn in the aura, or first enters it on a turn, makes a Wisdom save or is frightened until its next turn. Mask of the Jester: the same, but a failure leaves it prone and helpless with laughter (incapacitated). Mask of the Myrmidon: you and your allies in the aura add 1d4 to attack rolls and saves, and deal 1 more damage with each attack hit.
 - **Level 6.** **Spotlight** (auto): All eyes turn to you: add your Charisma modifier to initiative. You always know Hideous Laughter and Blindness/Deafness. Spells always ready: Hideous Laughter, Blindness/Deafness.
+- **Level 6.** **Masterful Masks** (auto): Your masks grow stronger: foes save against the Devil and the Jester at -2, and the Myrmidon's allies deal 3 more damage with each attack hit instead of 1.
 
-### College of the Iron Chorus
+### College of Song
 
-_Forge-singers of the dwarf-holds, who beat battle hymns on shield and anvil._
+_Battle-singers who carry the party on a song: a verse to stand firm, a verse to run, a verse to strike._
 
-- **Level 3.** **Anvil Hymn** (auto): You train with medium armor, shields and martial weapons, and your melee weapon attacks ring: 1d4 extra thunder damage. Also: armor: medium, shield; weapons: martial.
-- **Level 6.** **Extra Attack** (auto): You attack twice when you take the Attack action. You always know Shatter. Spells always ready: Shatter.
+- **Level 3.** **Verses** (auto): As a bonus action, spend a use of Bardic Inspiration to sing a verse for 3 rounds. It needs no concentration: you can hold a spell and sing at once. You and your allies within 30 ft of you share it, wherever you go; it ends early if you are incapacitated or drop to 0 HP. One verse at a time: a new one takes the old one's place. Verse of Valor: weapon hits deal 1d4 more thunder damage. Verse of Swiftness: +10 ft of speed. Verse of Resolve: temporary hit points equal to your Charisma modifier at the start of each turn, and advantage on saves against being frightened or charmed.
+- **Level 6.** **Encore** (auto): You can sing two different verses at once (each its own use of Bardic Inspiration), and your verses reach 60 ft.
 
 ### College of Starlight
 

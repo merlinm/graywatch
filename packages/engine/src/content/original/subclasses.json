@@ -260,7 +260,7 @@
               {
                 "id": "many-faces",
                 "name": "Many Faces",
-                "summary": "You gain proficiency with the disguise kit and one skill of Deception, Persuasion, Performance or Insight, and always know Disguise Self.",
+                "summary": "You gain proficiency in Deception (or Persuasion, Performance or Insight if you have it) and the disguise kit, and always know Disguise Self.",
                 "automated": true
               },
               {
@@ -274,7 +274,7 @@
           "choices": [
             {
               "id": "skill",
-              "label": "One skill",
+              "label": "Skill: Deception (another if you have it)",
               "kind": "skill",
               "count": 1,
               "from": ["deception", "persuasion", "performance", "insight"]
@@ -307,45 +307,29 @@
     },
     {
       "id": "iron-chorus",
-      "label": "College of the Iron Chorus",
-      "summary": "Forge-singers of the dwarf-holds, who beat battle hymns on shield and anvil.",
+      "label": "College of Song",
+      "summary": "Battle-singers who carry the party on a song: a verse to stand firm, a verse to run, a verse to strike.",
       "levels": {
         "3": {
           "grants": {
-            "armorProf": ["medium", "shield"],
-            "weaponProf": ["martial"],
             "features": [
               {
-                "id": "anvil-hymn",
-                "name": "Anvil Hymn",
-                "summary": "You train with medium armor, shields and martial weapons, and your melee weapon attacks ring: 1d4 extra thunder damage.",
-                "automated": true,
-                "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d4",
-                      "type": "thunder"
-                    }
-                  }
-                }
+                "id": "verses",
+                "name": "Verses",
+                "summary": "As a bonus action, spend a use of Bardic Inspiration to sing a verse for 3 rounds. It needs no concentration: you can hold a spell and sing at once. You and your allies within 30 ft of you share it, wherever you go; it ends early if you are incapacitated or drop to 0 HP. One verse at a time: a new one takes the old one's place. Verse of Valor: weapon hits deal 1d4 more thunder damage. Verse of Swiftness: +10 ft of speed. Verse of Resolve: temporary hit points equal to your Charisma modifier at the start of each turn, and advantage on saves against being frightened or charmed.",
+                "automated": true
               }
             ]
           }
         },
         "6": {
           "grants": {
-            "spells": ["srd51:spell:shatter"],
             "features": [
               {
-                "id": "extra-attack",
-                "name": "Extra Attack",
-                "summary": "You attack twice when you take the Attack action. You always know Shatter.",
-                "automated": true,
-                "data": {
-                  "attacksPerAction": 2
-                }
+                "id": "encore",
+                "name": "Encore",
+                "summary": "You can sing two different verses at once (each its own use of Bardic Inspiration), and your verses reach 60 ft.",
+                "automated": true
               }
             ]
           }

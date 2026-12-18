@@ -44,6 +44,17 @@ const MASKS_SHOWN = (m: { dcBonus: number; rally: number }): ['devil' | 'jester'
   ['myrmidon', 'Mask of the Myrmidon', `you and your allies in it add 1d4 to attack rolls and saves, and deal ${m.rally} more damage with each attack hit`],
 ];
 
+/** The verses, with what each does. */
+const VERSES_SHOWN: ['valor' | 'swiftness' | 'resolve', string, string][] = [
+  ['valor', 'Verse of Valor', 'weapon hits deal 1d4 more thunder damage'],
+  ['swiftness', 'Verse of Swiftness', '+10 ft of speed'],
+  [
+    'resolve',
+    'Verse of Resolve',
+    'temporary hit points equal to your Charisma modifier at the start of each turn, and advantage on saves against fear and charm',
+  ],
+];
+
 export interface SpecialContext {
   inCombat: boolean;
   isTurn: boolean;
@@ -102,6 +113,23 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         why: action ?? (left < 1 ? 'no Bardic Inspiration left until a rest' : null),
         intent: { type: 'mask.don', creatureId: c.id, mask },
         lit: worn === mask,
+      });
+  }
+  /* The College of Song: a verse is a bonus action and an inspiration die, three rounds, no concentration. */
+  const verses = c.traits?.verses;
+  if (verses) {
+    const left = (c.inspirationMax ?? 0) - (c.usesSpent?.['bardic-inspiration'] ?? 0);
+    /* Lit: a verse it stands in (its own, or another bard's of its side). */
+    const sung = new Set(c.verses ?? []);
+    for (const [verse, name, what] of VERSES_SHOWN)
+      out.push({
+        key: `verse-${verse}`,
+        name,
+        cost: 'bonus',
+        title: `Bardic Inspiration (${left} left), 3 rounds, no concentration; you and allies within ${verses.radiusFt} ft: ${what}${verses.max > 1 ? ' (two verses at once)' : ''}`,
+        why: bonus ?? (left < 1 ? 'no Bardic Inspiration left until a rest' : null),
+        intent: { type: 'verse.sing', creatureId: c.id, verse },
+        lit: sung.has(verse),
       });
   }
   const song = c.traits?.dryadSong;

@@ -441,6 +441,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
+    case 'verse.sung': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'mask.donned': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
@@ -774,10 +779,27 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Mask of the Myrmidon: the bard's side, standing in it, blessed and hitting harder. */
   const rallies = (w.scene.zones ?? []).filter((z) => z.rally && zoneHolds(w, z, t, body.sizeFt));
   const rallyDice = rallies.map((z) => ({ effectId: z.id, dice: '1d4' }));
+  /* College of Song: the verses its side's bards sing around it. */
+  const verses = [...new Set((w.scene.zones ?? []).filter((z) => z.verse && zoneHolds(w, z, t, body.sizeFt)).map((z) => z.verse!))];
+  if (verses.includes('swiftness') && speedFt > 0) speedFt += 10;
   const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
-  const traits = advSaves.length
-    ? { ...(body.traits ?? {}), saveAdvantage: [...(body.traits?.saveAdvantage ?? []), { abilities: advSaves, source: 'spell' }] }
-    : body.traits;
+  const resolve = verses.includes('resolve');
+  const traits =
+    advSaves.length || resolve
+      ? {
+          ...(body.traits ?? {}),
+          saveAdvantage: [
+            ...(body.traits?.saveAdvantage ?? []),
+            ...(advSaves.length ? [{ abilities: advSaves, source: 'spell' }] : []),
+            ...(resolve
+              ? [
+                  { vs: 'frightened' as const, source: 'Verse of Resolve' },
+                  { vs: 'charmed' as const, source: 'Verse of Resolve' },
+                ]
+              : []),
+          ],
+        }
+      : body.traits;
   return {
     ...body,
     ac,
@@ -826,6 +848,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     attackDice: [...active.filter((fx) => fx.mods.attackDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })), ...rallyDice],
     saveDice: [...active.filter((fx) => fx.mods.saveDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })), ...rallyDice],
     ...(rallies.length ? { rallied: Math.max(...rallies.map((z) => z.rally!)) } : {}),
+    ...(verses.length ? { verses } : {}),
     ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };
 }

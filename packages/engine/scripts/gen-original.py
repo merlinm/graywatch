@@ -183,17 +183,18 @@ sub('barbarian', 'sunforged', 'Path of the Sunforged', 'Sworn at a dawn shrine, 
 # ---------------------------------------------------------------- bard (3, 6) known: granted spells are always known
 
 sub('bard', 'masks', 'College of Masks', 'Players of the masked theatre, who wear a dozen faces and frighten kings with a line.', {
-    '3': G(skills=['deception'], tools=['disguise-kit'], spells=sp('stage-fright', 'disguise-self'), features=[
-        feat('many-faces', 'Many Faces', 'You gain proficiency in Deception and the disguise kit, and always know Stage Fright and Disguise Self.')]),
+    '3': G(skills=['deception'], tools=['disguise-kit'], spells=sp('disguise-self'), features=[
+        feat('many-faces', 'Many Faces', 'You gain proficiency in Deception (or Persuasion, Performance or Insight if you have it) and the disguise kit, and always know Disguise Self.'),
+        feat('masks', 'The Masks', 'As an action, spend a use of Bardic Inspiration to put on a mask for up to a minute (concentration): a 30-ft aura around you. Mask of the Devil: each foe that starts its turn in the aura, or first enters it on a turn, makes a Wisdom save or is frightened until its next turn. Mask of the Jester: the same, but a failure leaves it prone and helpless with laughter (incapacitated). Mask of the Myrmidon: you and your allies in the aura add 1d4 to attack rolls and saves, and deal 1 more damage with each attack hit.')]),
     '6': G(spells=sp('hideous-laughter', 'blindness-deafness'), features=[
-        feat('spotlight', 'Spotlight', 'All eyes turn to you: add your Charisma modifier to initiative. You always know Hideous Laughter and Blindness/Deafness.', data={'initiative': 'cha'})]),
+        feat('spotlight', 'Spotlight', 'All eyes turn to you: add your Charisma modifier to initiative. You always know Hideous Laughter and Blindness/Deafness.', data={'initiative': 'cha'}),
+        feat('masterful-masks', 'Masterful Masks', "Your masks grow stronger: foes save against the Devil and the Jester at -2, and the Myrmidon's allies deal 3 more damage with each attack hit instead of 1.")]),
 })
-sub('bard', 'iron-chorus', 'College of the Iron Chorus', 'Forge-singers of the dwarf-holds, who beat battle hymns on shield and anvil.', {
-    '3': G(armorProf=['medium', 'shield'], weaponProf=['martial'], features=[
-        feat('anvil-hymn', 'Anvil Hymn', 'You train with medium armor, shields and martial weapons, and your melee weapon attacks ring: 1d4 extra thunder damage.',
-             data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d4', 'type': 'thunder'}))]),
-    '6': G(spells=sp('shatter'), features=[
-        feat('extra-attack', 'Extra Attack', 'You attack twice when you take the Attack action. You always know Shatter.', data={'attacksPerAction': 2})]),
+sub('bard', 'iron-chorus', 'College of Song', 'Battle-singers who carry the party on a song: a verse to stand firm, a verse to run, a verse to strike.', {
+    '3': G(features=[
+        feat('verses', 'Verses', 'As a bonus action, spend a use of Bardic Inspiration to sing a verse for 3 rounds. It needs no concentration: you can hold a spell and sing at once. You and your allies within 30 ft of you share it, wherever you go; it ends early if you are incapacitated or drop to 0 HP. One verse at a time: a new one takes the old one\'s place. Verse of Valor: weapon hits deal 1d4 more thunder damage. Verse of Swiftness: +10 ft of speed. Verse of Resolve: temporary hit points equal to your Charisma modifier at the start of each turn, and advantage on saves against being frightened or charmed.')]),
+    '6': G(features=[
+        feat('encore', 'Encore', 'You can sing two different verses at once (each its own use of Bardic Inspiration), and your verses reach 60 ft.')]),
 })
 sub('bard', 'starlight', 'College of Starlight', 'Astronomer-poets who read fate in the night sky and sing it down as light.', {
     '3': G(skills=['arcana'], spells=sp('falling-star', 'guiding-bolt'), features=[

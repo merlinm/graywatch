@@ -210,6 +210,12 @@ export interface CreatureTraits {
    */
   masks?: { dcBonus: number; rally: number };
   /**
+   * Verses (College of Song): a bonus action and a Bardic Inspiration use sing
+   * a verse for 3 rounds, no concentration, shared by the bard's side within
+   * `radiusFt`; `max` at once (Encore: 2, and 60 ft).
+   */
+  verses?: { radiusFt: number; max: number };
+  /**
    * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
    * than they would be; a natural 1 on one hurts it, 1d4 force damage for
    * each level of the spell (a cantrip as 1st).
@@ -1207,6 +1213,8 @@ export interface Creature extends CreatureStats, Vitals {
   weaponBonus?: number;
   /** Mask of the Myrmidon: standing in a friendly bard's mask, added to the damage of its attack hits. */
   rallied?: number;
+  /** The verses it stands in (College of Song): Valor's thunder on weapon hits; Swiftness and Resolve are already in its speed and save advantages. */
+  verses?: Verse[];
   /** Fire Shield: the element its flames burn attackers with (warm: fire; chill: cold). */
   fireShield?: DamageType;
 }
@@ -1277,7 +1285,18 @@ export interface SpellZone {
   mask?: Mask;
   fails?: Condition[];
   rally?: number;
+  /**
+   * A bard's verse (an aura, no concentration): its side inside shares it.
+   * It runs out at `endsAt` as the bard's turn starts; `tempHp`: Resolve's
+   * temporary hit points at the start of each turn.
+   */
+  verse?: Verse;
+  endsAt?: number;
+  tempHp?: number;
 }
+
+export type Verse = 'valor' | 'swiftness' | 'resolve';
+export const VERSES: readonly Verse[] = ['valor', 'swiftness', 'resolve'];
 
 export type Mask = 'devil' | 'jester' | 'myrmidon';
 export const MASKS: readonly Mask[] = ['devil', 'jester', 'myrmidon'];
@@ -1357,6 +1376,7 @@ export type SceneIntent =
   | { type: 'mark.move'; casterId: string; targetId: string }
   | { type: 'inspire'; casterId: string; targetId: string }
   | { type: 'mask.don'; creatureId: string; mask: Mask }
+  | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** The spell the caster concentrates on, made again at a creature (Vampiric Touch's touch). */
   | { type: 'spell.repeat'; casterId: string; targetId: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
@@ -1675,6 +1695,7 @@ export type SceneEvent =
   | { type: 'mark.moved'; casterId: string; effectId: string; targetId: string; cost: 'bonus' | 'none' }
   | { type: 'inspired'; casterId: string; targetId: string; die: string; cost: 'bonus' | 'none' }
   | { type: 'mask.donned'; creatureId: string; mask: Mask; cost: 'action' | 'none' }
+  | { type: 'verse.sung'; creatureId: string; verse: Verse; cost: 'bonus' | 'none' }
   | { type: 'spell.repeated'; casterId: string; spellId: string; targetId: string; cost: 'action' | 'none' }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }

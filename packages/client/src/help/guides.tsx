@@ -808,6 +808,11 @@ const HOUSE_RULES: HelpGuide = {
             every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.
           </li>
           <li>
+            <b>The College of Song</b> sings its verses from the start menu's Bonus row: a bonus action and a Bardic Inspiration use each, for 3 rounds, with no
+            concentration (a spell can be held at the same time). The bard and allies within 30 ft share the verse wherever the bard goes; it stops if the bard
+            is incapacitated or drops to 0 HP. Encore (level 6) holds two different verses at once, out to 60 ft.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

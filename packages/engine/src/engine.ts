@@ -133,6 +133,8 @@ import {
   type SpellZone,
   MASKS,
   type Mask,
+  VERSES,
+  type Verse,
   type ScaleBase,
   type Spellcasting,
 } from './types';
@@ -183,6 +185,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'mark.move',
   'inspire',
   'mask.don',
+  'verse.sing',
   'spell.repeat',
   'summon.act',
   'reaction.respond',
@@ -208,6 +211,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'mark.move',
   'inspire',
   'mask.don',
+  'verse.sing',
   'spell.repeat',
   'summon.act',
 ]);
@@ -464,6 +468,14 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
   /* Incapacitated creatures can't concentrate. */
   if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`);
+  /* Nor sing. */
+  if (INCAPACITATING.includes(condition)) endVerses(c, target.id, `${target.name} is ${condition}`);
+}
+
+/** A bard's verses stop (incapacitated, down, gone, or run out: `only` those). */
+function endVerses(c: Ctx, bardId: string, reason: string, only?: (z: SpellZone) => boolean) {
+  for (const z of [...(c.w.scene.zones ?? [])])
+    if (z.verse && z.casterId === bardId && (!only || only(z))) scene(c, { type: 'zone.removed', id: z.id, reason });
 }
 
 function removeCondition(c: Ctx, target: Creature, condition: Condition) {
@@ -511,6 +523,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
   const t = creatureOf(c.w, targetId);
   if (!t) return;
   for (const fx of [...t.effects]) if (fx.endsOnDamage) loseEffect(c, targetId, fx.id, 'took damage');
+  if (t.hp === 0 || t.death.dead) endVerses(c, targetId, `${t.name} dropped to 0 HP`);
   /* A summoned weapon at 0 hit points is gone, and its spell with it. */
   if (t.summon && t.hp === 0) {
     const caster = local(c, refOf(c, t.summon.casterId));
@@ -614,6 +627,10 @@ const dieSides = (die: string) => Number(die.replace(/^1?d/, '')) || 0;
 /** The College of Masks' masks: their names, and how far the aura reaches. */
 export const MASK_NAMES: Record<Mask, string> = { devil: 'Mask of the Devil', jester: 'Mask of the Jester', myrmidon: 'Mask of the Myrmidon' };
 const MASK_FT = 30;
+
+/** The College of Song's verses: their names, and how many rounds one lasts. */
+export const VERSE_NAMES: Record<Verse, string> = { valor: 'Verse of Valor', swiftness: 'Verse of Swiftness', resolve: 'Verse of Resolve' };
+const VERSE_ROUNDS = 3;
 
 /** Bardic Inspiration uses a bard has left until a rest (other bard features draw on them too). */
 const inspirationLeft = (who: Creature) => (who.inspirationMax ?? 0) - (who.usesSpent?.['bardic-inspiration'] ?? 0);
@@ -1119,6 +1136,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
+    /* Verse of Valor: 1d4 more thunder on a weapon hit. */
+    ...(!spellId && attacker.verses?.includes('valor') ? [{ dice: '1d4', bonus: 0, type: 'thunder' as const }] : []),
     /* Enlarged: 1d4 more on a weapon hit. */
     ...(!spellId && attacker.resize === 'enlarge' ? [{ dice: '1d4', bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
     /* Divine Favor: more on each weapon hit. */
@@ -1398,6 +1417,7 @@ function removeToken(c: Ctx, tokenId: string) {
    */
   for (const p of [...c.w.scene.prompts]) if (p.creatureId === who.id) scene(c, { type: 'save.closed', promptId: p.id });
   endConcentration(c, who.id, `${who.name} left`);
+  endVerses(c, who.id, `${who.name} left`);
   if (who.kind === 'monster') for (const fx of [...view(c, who.id).effects]) loseEffect(c, who.id, fx.id, 'left the scene');
   scene(c, { type: 'token.removed', tokenId: who.id, combat: patch });
   if (who.kind === 'character') c.emit({ stream: 'character', id: who.id, event: { type: 'character.left', sceneId: c.w.scene.id } });
@@ -1710,8 +1730,8 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
  */
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
   if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
-  /* Mask of the Myrmidon only blesses, as long as friends stand in it (creatureOf). */
-  if (z.rally) return;
+  /* Mask of the Myrmidon and a bard's verses only help, as long as friends stand in them (creatureOf). */
+  if (z.rally || z.verse) return;
   const x = creatureOf(c.w, id);
   if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
@@ -1798,8 +1818,14 @@ function heroismAtTurnStart(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
   if (!x || !isAlive(x) || x.death.dead) return;
   const fx = x.effects.filter((f) => f.mods.heroism && (f.endsAt === null || f.endsAt > c.w.scene.clock));
-  const n = Math.max(0, ...fx.map((f) => f.mods.heroism!));
-  if (n > x.tempHp) live(c, id, { type: 'tempHp.gained', targetId: id, before: x.tempHp, after: n, source: fx[0]!.name });
+  /* Verse of Resolve: the same, from a friendly bard's verse it stands in. */
+  const b = board(c);
+  const verses = (c.w.scene.zones ?? []).filter(
+    (z) => z.verse === 'resolve' && z.tempHp && x.verses?.includes('resolve') && b.creatures[z.casterId]?.side === x.side,
+  );
+  const sources = [...fx.map((f) => ({ n: f.mods.heroism!, name: f.name })), ...verses.map((z) => ({ n: z.tempHp!, name: z.name }))].sort((p, q) => q.n - p.n);
+  const best = sources[0];
+  if (best && best.n > x.tempHp) live(c, id, { type: 'tempHp.gained', targetId: id, before: x.tempHp, after: best.n, source: best.name });
 }
 
 /** The dryads singing `song` near a creature: friends of its, within 30 ft of it. */
@@ -2051,6 +2077,8 @@ function marking(spellId: string): string | null {
 
 /** Ends an effect everywhere it can be reached: the caster's concentration, and every holder loaded. */
 function endEffect(c: Ctx, effectId: string, reason: string) {
+  /* A verse is a zone of its own, held by no concentration. */
+  for (const z of [...(c.w.scene.zones ?? [])]) if (z.verse && z.id === effectId) scene(c, { type: 'zone.removed', id: z.id, reason });
   for (const id of loadedIds(c)) if (vitalsOf(c, id)?.concentration?.effectId === effectId) endConcentration(c, id, reason);
   for (const id of loadedIds(c)) loseEffect(c, id, effectId, reason);
 }
@@ -2074,6 +2102,7 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
     }
     const conc = vitalsOf(c, id)?.concentration;
     if (conc && conc.endsAt !== null && conc.endsAt <= now && due(id)) endConcentration(c, id, 'duration');
+    if (due(id)) endVerses(c, id, 'duration', (z) => z.endsAt !== undefined && z.endsAt <= now);
   }
 }
 
@@ -3869,6 +3898,50 @@ const HANDLERS: Handlers = {
       endsOnDamage: false,
       endsAt: c.w.scene.clock + 600,
       tickOn: null,
+    });
+  },
+
+  'verse.sing'(c, i) {
+    /* A bonus action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) noPending(c);
+    control(c, who);
+    const v = who.traits?.verses ?? fail('invalid', `${who.name} has no verses`);
+    if (!VERSES.includes(i.verse)) fail('invalid', 'no such verse');
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (inspirationLeft(who) <= 0) fail('invalid', `${who.name} has no Bardic Inspiration left until a rest`);
+    const name = VERSE_NAMES[i.verse];
+    /* The same verse again starts it afresh; past the most at once, the oldest stops. */
+    endVerses(c, who.id, 'sung afresh', (z) => z.verse === i.verse);
+    const singing = (c.w.scene.zones ?? []).filter((z) => z.verse && z.casterId === who.id);
+    for (const z of singing.slice(0, Math.max(0, singing.length - v.max + 1))) scene(c, { type: 'zone.removed', id: z.id, reason: 'a new verse' });
+    const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+    spendInspiration(c, view(c, who.id), name);
+    scene(c, { type: 'verse.sung', creatureId: who.id, verse: i.verse, cost: inFight ? 'bonus' : 'none' });
+    scene(c, {
+      type: 'zone.added',
+      zone: {
+        id,
+        spellId: `verse-${i.verse}`,
+        name,
+        casterId: who.id,
+        kind: 'aura',
+        at: null,
+        radiusFt: v.radiusFt,
+        reachFt: 0,
+        save: { ability: 'cha', dc: 0 },
+        damage: [],
+        half: false,
+        enemiesOnly: false,
+        slows: false,
+        struck: {},
+        verse: i.verse,
+        endsAt: c.w.scene.clock + 6 * VERSE_ROUNDS,
+        ...(i.verse === 'resolve' ? { tempHp: Math.max(1, abilityMod(who.abilities.cha)) } : {}),
+      },
     });
   },
 
