@@ -3174,14 +3174,15 @@ export function Board(props: BoardProps) {
     const other = figureAt(e, rightMover) ?? (own && own !== rightMover ? own : null);
     if (own === rightMover && !other) return { kind: 'menu' as const };
     /*
-     * Another token: a foe that can be struck is struck. Any other (a friend, a bystander, a foe not to be struck now) is walked up to,
-     * as near as it gets; the dead are no obstacle, and the move goes right where the pointer is.
+     * Another token: a foe that can be struck is struck. A bystander or a foe not to be struck now is walked up to, as near as it
+     * gets; the dead are no obstacle, nor is a friend (they may share ground), and the move goes right where the pointer is.
      */
     const mc = board.creatures[rightMover];
     const oc = other ? board.creatures[other] : undefined;
     const dead = !!oc && (!isAlive(oc) || oc.death.dead);
     const foe = oc && !dead && mc && isHostile(mc, oc) ? other : null;
-    const beside = oc && !dead ? other : null;
+    /* A friend on the same side may be stood on, as with a drag: the move goes right where the pointer is. */
+    const beside = oc && !dead && oc.side !== mc?.side ? other : null;
     /* Off the map altogether: nowhere to go. */
     if (!other && !onMap(e)) return { kind: 'blocked' as const, near: null };
     const cell = beside ? oc!.pos : feet(e);
