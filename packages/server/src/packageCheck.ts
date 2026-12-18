@@ -1,14 +1,14 @@
 /*
  * Checks the built-in campaigns' prepared fights and people: every monster
  * and NPC known, on its scene's library map, on open floor, and not
- * standing on another.
+ * standing on another; and their GM guides (see guideProblems).
  *
  *   pnpm --filter @graywatch/server exec tsx src/packageCheck.ts
  *
  * prints each problem (nothing when all is well).
  */
 
-import { monster, SIZE_FT, TERRAIN, type SizeCategory } from '@graywatch/engine';
+import { cleanGuide, monster, SIZE_FT, TERRAIN, type CampaignGuide, type SizeCategory } from '@graywatch/engine';
 import { campaignPackages } from './lore';
 import { libraryMap } from './mapLibrary';
 
@@ -53,4 +53,45 @@ export function encounterProblems(): string[] {
   return out;
 }
 
-if (process.argv[1]?.endsWith('packageCheck.ts')) for (const p of encounterProblems()) console.log(p);
+/**
+ * The built-in campaigns' guides: each one well formed, its places on a map
+ * of the campaign and inside it, and its people named as tokens placed on
+ * that map (or on any of the campaign's maps, when no map is given).
+ */
+export function guideProblems(): string[] {
+  const out: string[] = [];
+  for (const p of campaignPackages()) {
+    if (p.guide === undefined) continue;
+    let g: CampaignGuide;
+    try {
+      g = cleanGuide(p.guide);
+    } catch (e) {
+      out.push(`${p.id}: guide: ${(e as Error).message}`);
+      continue;
+    }
+    const scenes = new Map(p.scenes.map((s) => [s.name, s]));
+    const people = (scene: string) => new Set((scene ? [scenes.get(scene)] : p.scenes).flatMap((s) => (s?.npcs ?? []).map((n) => n.name ?? '')));
+    const onMap = (what: string, scene: string) => {
+      if (scene && !scenes.has(scene)) out.push(`${p.id}: guide: ${what}: no scene called ${scene}`);
+    };
+    for (const a of g.areas) {
+      const what = `place ${a.name}`;
+      if (!a.scene) {
+        out.push(`${p.id}: guide: ${what}: needs its scene`);
+        continue;
+      }
+      onMap(what, a.scene);
+      const lib = scenes.get(a.scene) && libraryMap(scenes.get(a.scene)!.library);
+      if (lib && (a.x + a.w > lib.map.width || a.y + a.h > lib.map.height || a.w <= 0 || a.h <= 0))
+        out.push(`${p.id}: guide: ${what}: not inside ${a.scene} (${lib.map.width}×${lib.map.height} ft)`);
+    }
+    for (const n of g.npcs) {
+      onMap(`person ${n.name}`, n.scene);
+      if (!people(n.scene).has(n.name)) out.push(`${p.id}: guide: person ${n.name}: no token so named${n.scene ? ` on ${n.scene}` : ''}`);
+    }
+    for (const z of g.puzzles) onMap(`puzzle ${z.name}`, z.scene);
+  }
+  return out;
+}
+
+if (process.argv[1]?.endsWith('packageCheck.ts')) for (const p of [...encounterProblems(), ...guideProblems()]) console.log(p);

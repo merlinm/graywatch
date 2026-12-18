@@ -253,5 +253,730 @@
           ] }
       ] }
   ],
-  "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"}
+  "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"},
+  "guide": {
+    "areas": [
+      {
+        "id": "watch:area:elbow",
+        "scene": "Hollowcrown road",
+        "name": "The Elbow: the frozen column",
+        "x": 84,
+        "y": 112,
+        "w": 60,
+        "h": 44,
+        "todo": "- **Fight:** Krage's lupren scavengers looting the wagons; they break when Krage falls or half are down.\n- A dozen Vale volunteers frozen in a ring; ice lies in one long cone: **DC 13 Int (Nature or Arcana)** = white dragon's breath. **Abel Coombe** is here in his good boots.\n- **Overturned wagon:** Lt. **Elsie Fenwick** under it. Heaving at it: **DC 12 Dex save** or 2d6 bludgeoning. On her: *Boots of the winterlands*, **A Watch Song**, a note signed *A. M., steward* (same hand as the standing order).\n- **Upright wagon:** flour, salt, lamp oil, boots, pay chest **150 gp**. **DC 15 Str (Athletics)** rights the other wagon; hauling a sled = 1/3 speed.\n- **Lupren sacks:** **DC 13 Investigation** finds Pip's ladle (*P. L.*) and small tracks walking up the road: someone lived.\n- Captured lupren: the 'white one' is chained to a keeper; 'other doors' open now; **DC 15 Intimidation**: wagons 'go under the mountain'. Krage has a *Potion of resistance* (cold); 35 gp."
+      },
+      {
+        "id": "watch:area:fork",
+        "scene": "Hollowcrown road",
+        "name": "The fork of cairns (false cairn)",
+        "x": 44,
+        "y": 36,
+        "w": 50,
+        "h": 72,
+        "todo": "- Puzzle **The false cairn**: old cairn up the road (6 cut notches, lichen) vs fresh cairn on the ledge (6 claw-scratched marks).\n- Road: party looks down on the bothy and gets **surprise**.\n- Ledge: drift hides a drop, leader **DC 13 Dex save** or slides 20 ft (2d6); the crag-hunters get surprise.\n- Placement on this map is loose: the fork is wherever the ledge road splits from the climb."
+      },
+      {
+        "id": "watch:area:bothy",
+        "scene": "Hollowcrown road",
+        "name": "The goatherd's bothy",
+        "x": 180,
+        "y": 22,
+        "w": 50,
+        "h": 42,
+        "todo": "- **Fight:** snow pardin crag-hunters (Sythe's road-watchers). Prone within 5 ft of the edge: **DC 13 Dex save** or slide 20 ft (2d6). They flee when the crag-hunter falls, and one warns the Watch.\n- **Thin black throwing knives** on each pardin (same make as Stone's wound); 30 gp.\n- A horn tube of **green flare-powder**.\n- **Cuddy's tally stick** on the shelf: **DC 13 Investigation**: night wagons twice a year, then monthly this winter, then none since midwinter (they left the road).\n- Cuddy Fell dead in his pen; one starving goat that follows whoever feeds it."
+      },
+      {
+        "id": "watch:area:switchbacks",
+        "scene": "Hollowcrown road",
+        "name": "The last switchbacks",
+        "x": 270,
+        "y": 28,
+        "w": 110,
+        "h": 76,
+        "todo": "- **Fight:** winter wolves in the blizzard, hidden by Snow Camouflage; prone near the drop: **DC 13 Dex save** or slide 20 ft (2d6).\n- A winter wolf below 1/3 hp flees. Pelts 50 gp each in the Vale.\n- At dusk the cloud opens on the Watch's gate (start of chapter 2)."
+      },
+      {
+        "id": "watch:area:common",
+        "scene": "The waystation",
+        "name": "The common room and Pip's fire",
+        "x": 63,
+        "y": 39,
+        "w": 66,
+        "h": 44,
+        "todo": "- Pip's hearth is a **kept flame** while tended: Hollow will not enter its light (the room and 20 ft into the yard).\n- **Iron locker** on the wall: puzzle **The Watch's locker**.\n- **Hut book** on the shelf: **DC 10 Investigation**: last entry five weeks old, *patrol withdrawn by sealed order*.\n- Third watch: a gust down the chimney, **DC 13 Wis (Survival)** or an action to keep the fire in."
+      },
+      {
+        "id": "watch:area:bunks",
+        "scene": "The waystation",
+        "name": "The bunk room",
+        "x": 127,
+        "y": 39,
+        "w": 38,
+        "h": 44,
+        "todo": "- Under the last bunk, the marching song's chorus carved as four pictures: **stone, stair, stone, wall** (the locker code)."
+      },
+      {
+        "id": "watch:area:stable",
+        "scene": "The waystation",
+        "name": "The stable",
+        "x": 164,
+        "y": 39,
+        "w": 33,
+        "h": 62,
+        "todo": "- Roof bowed with snow. A fight inside or a knock on the posts: **DC 12 Dex save** or 2d6 bludgeoning and restrained (dig out with an action)."
+      },
+      {
+        "id": "watch:area:shed",
+        "scene": "The waystation",
+        "name": "The cart shed",
+        "x": 63,
+        "y": 92,
+        "w": 32,
+        "h": 43,
+        "todo": "- A sound Watch **hand-sled**: hauling the column's stores goes at 1/2 speed instead of 1/3."
+      },
+      {
+        "id": "watch:area:woodstore",
+        "scene": "The waystation",
+        "name": "The yard and the woodstore",
+        "x": 140,
+        "y": 100,
+        "w": 58,
+        "h": 36,
+        "todo": "- Wood is 30 ft from the door. **DC 13 Wis (Survival)**: small bare footprints circling the Hut at the edge of the window light, from up the road.\n- **Fight:** the Hollow close on whoever fetches wood in the second watch. A tended brand from the hearth holds them off; relighting the fire drives them out."
+      },
+      {
+        "id": "watch:area:cairn",
+        "scene": "The waystation",
+        "name": "The twelfth-mile cairn",
+        "x": 202,
+        "y": 156,
+        "w": 24,
+        "h": 24,
+        "todo": "- Slate cut with **twelve square notches**: the Watch's cairn style. Remember it for the false cairn on the Hornstair."
+      },
+      {
+        "id": "watch:area:gatehouse",
+        "scene": "The Gray Watch",
+        "name": "The gatehouse and Wick's guardroom",
+        "x": 134,
+        "y": 78,
+        "w": 52,
+        "h": 38,
+        "todo": "- **Gaffer Wick** lives in the west guardroom with a brazier and a cat.\n- **Fight (green flare night):** lupren over the wall heave at the outer gate bar; after 3 unopposed rounds it opens and 2 raiders enter per round until shut (**DC 15 Str**). Wick is tied under his table.\n- **Fight (finale):** the Hollow come over the north wall here and along the walk."
+      },
+      {
+        "id": "watch:area:adjutant",
+        "scene": "The Gray Watch",
+        "name": "The adjutant's room",
+        "x": 168,
+        "y": 82,
+        "w": 17,
+        "h": 30,
+        "todo": "- Locked (**DC 15** thieves' tools; Merle has the key).\n- **Dye chest:** hidden needle (**DC 15 Perception** to spot, **DC 13** to disarm), **DC 13 Con save** or 2d8 poison and poisoned 1 hour. Black dye, comb with tawny roots.\n- **Desk:** blank notes already sealed; moon-calendar with the dark of the moon circled **four nights** out.\n- **Under the mattress:** the **grille card** (four windows) and a black throwing knife."
+      },
+      {
+        "id": "watch:area:barracks",
+        "scene": "The Gray Watch",
+        "name": "The barracks",
+        "x": 62,
+        "y": 120,
+        "w": 54,
+        "h": 58,
+        "todo": "- The party is lodged here 'for their comfort'; the garrison sleeps in the hall.\n- **Fight: Knives in the night** (Sythe's suspicion step 3): pardin through door and high window. Watch: Perception vs Stealth or surprise. Kicking the stove over darkens the room.\n- Afterwards the adjutant has an alibi: he sat in the hall all night."
+      },
+      {
+        "id": "watch:area:quarters",
+        "scene": "The Gray Watch",
+        "name": "The commander's quarters",
+        "x": 204,
+        "y": 122,
+        "w": 54,
+        "h": 50,
+        "todo": "- Hobb guards the door. In: **DC 15 Persuasion** (automatic with Holloway), climb to the window **DC 13 Athletics** (fail: 1d6), or lock **DC 15**.\n- **Study:** **DC 13 Perception** finds a stores page: *one third to the undercroft*. Fireplace tiles: puzzle **The commander's conscience**; the strongbox holds the **Last Log**, the **Warden's Standing Order** and 90 gp.\n- **Bedchamber:** no sickness, a month of untouched trays; Stone's coat holds a candle stub and the **ice cellar key**."
+      },
+      {
+        "id": "watch:area:postern",
+        "scene": "The Gray Watch",
+        "name": "The lower postern",
+        "x": 212,
+        "y": 170,
+        "w": 52,
+        "h": 22,
+        "todo": "- Small iron door in the east wall, stair down the rock to the gully. Unwatched after dusk by sealed order.\n- Sythe fires the **green flare** here if he gets a moment.\n- **Fight: Through the postern:** lupren two at a time through the door. Shutting it: action + **DC 15 Str**."
+      },
+      {
+        "id": "watch:area:chapel",
+        "scene": "The Gray Watch",
+        "name": "The chapel",
+        "x": 206,
+        "y": 190,
+        "w": 52,
+        "h": 56,
+        "todo": "- **Brother Ambel**'s hearth: the last kept flame on the mountain. Sanctuary if the garrison turns on the party.\n- Ambel lights one hearth-flame lantern a night and gives two *Potions of greater healing*.\n- The rescued children wake here after a night by the fire.\n- Finale: Ambel sets out from here carrying the flame, 15 ft a round."
+      },
+      {
+        "id": "watch:area:beacon",
+        "scene": "The Gray Watch",
+        "name": "The beacon tower and the High Light",
+        "x": 244,
+        "y": 82,
+        "w": 36,
+        "h": 36,
+        "todo": "- Ice-sheathed last ladder: **DC 12 Acrobatics** or fall 10 ft (1d6).\n- Oil casks below: **DC 13 Investigation**: sand and water in every one.\n- Top: the iron basket, wood stacked, four **bronze mirrors** turned to the rock: puzzle **The mirrors of the High Light**.\n- Map chest: chart of the Hornstair glacier (advantage on the crevasse check in chapter 4).\n- **Fight: The last of the Hollow**: clear the walk and tower top before Ambel arrives (end of round 6)."
+      },
+      {
+        "id": "watch:area:northwall",
+        "scene": "The Gray Watch",
+        "name": "The north wall walk",
+        "x": 56,
+        "y": 92,
+        "w": 206,
+        "h": 16,
+        "todo": "- **Fight: Holding the north wall** (chapter 4 dawn): ice-sheathed walk, **DC 10 Acrobatics** if moving over half speed; cut a grapnel with an action.\n- Round 3: Skelvarre's wingbeat, **DC 13 Str save** or prone.\n- **Private Wat Farrow** is frozen here: **DC 13 Medicine** and a fire saves him."
+      },
+      {
+        "id": "watch:area:cellarstair",
+        "scene": "The Gray Watch",
+        "name": "The ice cellar stair",
+        "x": 34,
+        "y": 178,
+        "w": 26,
+        "h": 16,
+        "todo": "- Down into the west cliff to the undercroft (use **The Watch's undercroft** map). Stone's key opens the door."
+      },
+      {
+        "id": "watch:area:orderwall",
+        "scene": "The Watch's great hall",
+        "name": "The order wall",
+        "x": 0,
+        "y": 34,
+        "w": 26,
+        "h": 26,
+        "todo": "- Thirty notes under the genuine seal. **DC 15 Investigation** vs Holloway's duty rolls: the hand changes after the 23rd of the Long Night Moon.\n- Three notes carry Sythe's hidden orders (see the grille puzzle)."
+      },
+      {
+        "id": "watch:area:fire",
+        "scene": "The Watch's great hall",
+        "name": "The garrison's fire",
+        "x": 76,
+        "y": 14,
+        "w": 40,
+        "h": 30,
+        "todo": "- Twenty-odd soldiers huddle here; Holloway sits by it. Short talks, see the people.\n- **The garrison's choice** is made here (see events)."
+      },
+      {
+        "id": "watch:area:kitchen",
+        "scene": "The Watch's great hall",
+        "name": "The kitchen",
+        "x": 12,
+        "y": 2,
+        "w": 44,
+        "h": 16,
+        "todo": "- **Linnet Crabtree** cooks here. She heard wheels under the cellar floor with the commander: **DC 13 Insight** sees she hides something, **DC 13 Persuasion** gets it.\n- The kitchen door leads down to the undercroft; Sythe runs for it when unmasked."
+      },
+      {
+        "id": "watch:area:dais",
+        "scene": "The Watch's great hall",
+        "name": "The dais",
+        "x": 108,
+        "y": 28,
+        "w": 28,
+        "h": 42,
+        "todo": "- **Fight: Unmasking the Quiet Hand**: Sythe kicks the fire to sparks and runs for the kitchen. Below 30 hp he bargains (the wagon in four nights).\n- On him: **Stone's signet**, *Cloak of elvenkind*, knives, 60 gp."
+      },
+      {
+        "id": "watch:area:stores",
+        "scene": "The Watch's undercroft",
+        "name": "The kitchen stores",
+        "x": 4,
+        "y": 18,
+        "w": 50,
+        "h": 40,
+        "todo": "- Foot of the stair from the kitchens. Stores thin: a third of the rations has been going to the Fang."
+      },
+      {
+        "id": "watch:area:lockers",
+        "scene": "The Watch's undercroft",
+        "name": "The salt-meat lockers",
+        "x": 53,
+        "y": 6,
+        "w": 95,
+        "h": 57,
+        "todo": "- The old cells, now meat lockers. The Fang haulers work their way here along the passage.\n- Afterwards a month of Watch flour, salt and meat is found stacked ready by the plank door."
+      },
+      {
+        "id": "watch:area:smoke",
+        "scene": "The Watch's undercroft",
+        "name": "The smoke-room",
+        "x": 40,
+        "y": 84,
+        "w": 70,
+        "h": 46,
+        "todo": "- Coal pit: a creature shoved in takes **1d10 fire**.\n- Worgs flank through here in **Thieves in the ice cellar**."
+      },
+      {
+        "id": "watch:area:icecellar",
+        "scene": "The Watch's undercroft",
+        "name": "The ice cellar",
+        "x": 2,
+        "y": 104,
+        "w": 34,
+        "h": 42,
+        "todo": "- Unstable ice stacks: careless heaving, **DC 12 Dex save** or 2d6. In a fight, a miss by 5+ can bring a stack down.\n- **DC 13 Perception:** a lamp flame bends toward the far wall (draught).\n- **The body:** Commander Aldric Stone under sacking. **DC 10 Medicine:** a month dead, narrow blade from behind; **DC 15:** a thin throwing knife, bruised knuckles, bare signet finger. Strongbox key in his boot heel; his sword (+1 longsword).\n- **The drop:** **DC 13 Investigation**: three sealed notes pinned with black knives, copies of three on the order wall.\n- **The plank door** to the Old Cut: fresh wheel ruts beyond.\n- **Fight: Thieves in the ice cellar:** ogre hauler, lupren and worgs come through here; lupren break when the ogre falls. Captured lupren (**DC 13 Intimidation**): 'the adjutant pays in flour'."
+      },
+      {
+        "id": "watch:area:byre",
+        "scene": "The Old Cut",
+        "name": "The lower mouth and the byre",
+        "x": 0,
+        "y": 72,
+        "w": 80,
+        "h": 88,
+        "todo": "- Hidden behind a ruined drovers' byre in the gully. Ruts; prints of oxen, lupren and small bare feet.\n- **Fight: The picket at the byre:** worgs smell the party (**DC 13 group Stealth** with the wind in their faces, none otherwise). When the howler falls a raider runs to warn the escort.\n- Kill or catch all and hide them (**DC 13 Survival**) and the wagon comes on unwarned. 40 gp, a signal horn; captive: wagon at the second bell, 'the cervan' walks with it."
+      },
+      {
+        "id": "watch:area:gallery",
+        "scene": "The Old Cut",
+        "name": "The long gallery",
+        "x": 80,
+        "y": 86,
+        "w": 110,
+        "h": 34,
+        "todo": "- Old lamp rings in the walls. **DC 13 Survival:** spilled flour in the ruts up to the lamp-room.\n- Floor is ice-rutted: Dash or shove, **DC 10 Acrobatics** or prone.\n- **Fight: The rearguard** runs along here: carry the sleeping children (half speed) back to the lamp-room passage."
+      },
+      {
+        "id": "watch:area:lamproom",
+        "scene": "The Old Cut",
+        "name": "The lamp-room and the cellar arch",
+        "x": 100,
+        "y": 34,
+        "w": 46,
+        "h": 64,
+        "todo": "- Drivers' rest: cots, table, crates of Watch salt pork. A stair climbs to the plank door into the ice cellar; Holloway holds it if she came.\n- **DC 13 Perception** under a cot: purse of **18 gp** and an order scrap signed *Garrow*: *By the old road. Not through the gate.*"
+      },
+      {
+        "id": "watch:area:turning",
+        "scene": "The Old Cut",
+        "name": "The turning place",
+        "x": 186,
+        "y": 92,
+        "w": 58,
+        "h": 34,
+        "todo": "- Best place to stop a wagon. Child-height tally marks: **DC 10 Investigation**: **eleven** children taken this winter.\n- **Fight: The tithe wagon:** Collector **Sabeth Vorne**, lupren drivers, the Hollow. Five sleeping children (hidden tokens) under the sacking; iron case under the driving board (**The Order Signed V.**, 220 gp, *dispel magic* scroll).\n- Vorne may **bargain** (**DC 15 Persuasion** or a show of force), **surrender** (escort down, below half hp) or **fight** (charges the lantern-bearer).\n- **DC 13 Medicine** keeps Dory breathing on the way out."
+      },
+      {
+        "id": "watch:area:cistern",
+        "scene": "The Old Cut",
+        "name": "The cistern",
+        "x": 186,
+        "y": 120,
+        "w": 56,
+        "h": 80,
+        "todo": "- **Fight: The black water:** black pudding and gray oozes (**DC 15 Perception** tells an ooze from black ice). The lantern does nothing; fire works. They will not follow up the stair.\n- On the rim: Hal Penny's satchel: 12 gp, Watch badge and **Stone's first letter to the Warden** (read it aloud)."
+      },
+      {
+        "id": "watch:area:gate",
+        "scene": "The Old Cut",
+        "name": "The runaway gate",
+        "x": 238,
+        "y": 92,
+        "w": 14,
+        "h": 32,
+        "todo": "- Iron gate in a roof slot with a mechanism in a niche: puzzle **The runaway gate**. Dropped, a wagon at the turning place cannot go on.\n- A botched drop: gate jams half-way, crank whips (**DC 13 Dex save** or 2d10) and the crash warns the escort."
+      },
+      {
+        "id": "watch:area:narrows",
+        "scene": "The Old Cut",
+        "name": "The narrows",
+        "x": 248,
+        "y": 88,
+        "w": 32,
+        "h": 36,
+        "todo": "- Cracked roof can be brought down: three **DC 15 Athletics** heaves, thunder/force on the roof, or blasting powder from the smith.\n- Anyone inside: **DC 15 Dex save**, 4d10 (half on success), buried on a failure. Closes the Cut for a season; a troll here is finished."
+      },
+      {
+        "id": "watch:area:working",
+        "scene": "The Old Cut",
+        "name": "The old working",
+        "x": 284,
+        "y": 40,
+        "w": 40,
+        "h": 76,
+        "todo": "- Broken ore cart, bones, webs. Heaped against the far wall: children's boots, mittens on strings, a carved horse, a dozen iron tags. Find it by day; do not linger."
+      },
+      {
+        "id": "watch:area:uppermouth",
+        "scene": "The Old Cut",
+        "name": "The upper mouth",
+        "x": 344,
+        "y": 60,
+        "w": 56,
+        "h": 110,
+        "todo": "- Opens on the pass road half a mile above the Watch, out of sight of the walls.\n- **Fight: The sledge at the upper mouth:** a harnessed troll, lupren and worgs; fire stops its mending. Sledge holds furs and 60 gp."
+      },
+      {
+        "id": "watch:area:ledge",
+        "scene": "The Hornstair glacier",
+        "name": "The goat-track ledge",
+        "x": 20,
+        "y": 24,
+        "w": 360,
+        "h": 44,
+        "todo": "- **Fight: The hungry snows:** white sabre-tooth cats (**DC 15 Perception** to spot) pounce from above, then drag prone victims apart.\n- Any roar or thunder spell: the cornice falls on 1-2 on a d6 (**DC 15 Dex save**, 4d10, buried on a failure).\n- A cat below half hp slinks off. Pelts 50 gp each."
+      },
+      {
+        "id": "watch:area:tarn",
+        "scene": "The Hornstair glacier",
+        "name": "The frozen tarn",
+        "x": 280,
+        "y": 146,
+        "w": 42,
+        "h": 42,
+        "todo": "- The bear comes out of the drifts here. Thin ice breaks under a Medium creature more than 10 ft out: **DC 10 Dex save** to leap back, else frigid water (chapter 1 rules)."
+      },
+      {
+        "id": "watch:area:rockfall",
+        "scene": "The Hornstair glacier",
+        "name": "The rockfall",
+        "x": 146,
+        "y": 120,
+        "w": 44,
+        "h": 46,
+        "todo": "- Boulders across the road: half cover in the fight, and a lee for a **short rest** after it."
+      },
+      {
+        "id": "watch:area:hide",
+        "scene": "The wyrm's nest",
+        "name": "The keeper's hide",
+        "x": 0,
+        "y": 248,
+        "w": 80,
+        "h": 40,
+        "todo": "- Tent of hides, dung fire, iron stake with a broken chain.\n- **Fight: The keeper's dogs:** stop the horn or win within 4 rounds, or Orvek wakes and casts *sleet storm* on the mouth. Prone within 5 ft of the edge: **DC 13 Dex save** or over (catch the edge on 10+, else a 200-ft fall).\n- In the tent: **DC 10 Investigation** finds **the keeper's crib** and 40 gp."
+      },
+      {
+        "id": "watch:area:mouth",
+        "scene": "The wyrm's nest",
+        "name": "The cave mouth",
+        "x": 128,
+        "y": 216,
+        "w": 44,
+        "h": 46,
+        "todo": "- Icicles: a loud noise brings one down, **DC 12 Dex save** or 2d6 piercing."
+      },
+      {
+        "id": "watch:area:lower",
+        "scene": "The wyrm's nest",
+        "name": "The lower cave and the crevasse",
+        "x": 100,
+        "y": 150,
+        "w": 106,
+        "h": 70,
+        "todo": "- Slick ice: moving over half speed, **DC 10 Acrobatics** or prone.\n- Crevasse with one snow bridge; shoved in = 40-ft fall (4d6).\n- Orvek opens with *sleet storm* here."
+      },
+      {
+        "id": "watch:area:westchamber",
+        "scene": "The wyrm's nest",
+        "name": "The west chamber",
+        "x": 54,
+        "y": 156,
+        "w": 52,
+        "h": 52,
+        "todo": "- **DC 13 Perception** among the ice: a relief column's sledge with three pay chests (**360 gp**), a *Sentinel shield* bearing the Watch's tower, two *Potions of greater healing*. The party's whether Skelvarre lives or dies."
+      },
+      {
+        "id": "watch:area:fall",
+        "scene": "The wyrm's nest",
+        "name": "The frozen fall and the ice ramp",
+        "x": 104,
+        "y": 118,
+        "w": 100,
+        "h": 42,
+        "todo": "- Climb the frozen fall **DC 15 Athletics**, or take the ramp at the east end.\n- Orvek stands at the top with the leash-rod; *moonbeam* on climbers. Narrate the studs he presses every round."
+      },
+      {
+        "id": "watch:area:hollow",
+        "scene": "The wyrm's nest",
+        "name": "The upper gallery and the hollow",
+        "x": 114,
+        "y": 30,
+        "w": 92,
+        "h": 90,
+        "todo": "- **Fight: Skelvarre and her keeper.** Collar: AC 18, 30 hp, fire doubled; attacks at disadvantage unless she is prone/grappled/restrained or the attacker clings on. Hearth-flame on the collar: +1d6 fire for a turn. *Dispel magic* (DC 16) suppresses it 1 minute.\n- Skelvarre's bed and frozen hoard (an hour to prise out; take it only if she died): 1,800 sp, 420 gp, silver drinking horn (75 gp), *Ring of warmth*."
+      }
+    ],
+    "events": [
+      {
+        "id": "watch:event:shepcote",
+        "title": "Setting out from Shepcote",
+        "when": "The start",
+        "details": "Headwoman **Hesper Coombe** asks after her son Abel, who went with the relief column. Clothing 5 gp (free to anyone who names Abel), snowshoes 2 gp. Hand out *The Story So Far*. Extreme cold above the Hut and at night: **DC 10 Con save** each hour. Gorge bridge at mile 4: **DC 13 Survival/Perception** or **DC 13 Dex save** to avoid a 20-ft fall onto the river ice.",
+        "done": false
+      },
+      {
+        "id": "watch:event:elbow",
+        "title": "The frozen column at the Elbow",
+        "when": "Day one, the seventh mile",
+        "details": "Krage's lupren are looting the column the dragon froze. Fight, then search the dead: Fenwick's body gives *A Watch Song* and the steward's note. Pip's tracks lead up the road.",
+        "done": false
+      },
+      {
+        "id": "watch:event:hut",
+        "title": "The night at the Halfway Hut",
+        "when": "Dusk on day one",
+        "details": "Smoke from the chimney: Pip has kept the fire three days. Over soup: a white dragon with a collar; small figures at the edge of the firelight. Locker puzzle. Three watches: a figure by the woodstore; wood runs low and the Hollow test the light; a gust threatens the fire. Gone at first light.",
+        "done": false
+      },
+      {
+        "id": "watch:event:hornstair",
+        "title": "Day two on the Hornstair",
+        "when": "The second day's climb",
+        "details": "Morning: the white wing overhead (**DC 15 Perception** sees the collar). Midday blizzard: lightly obscured, ranged attacks at disadvantage, **DC 13 Survival** hourly or lose an hour. Cairns count down 11 to 1; at six, the false cairn. Then the bothy fight and, late afternoon, winter wolves on the last switchbacks.",
+        "done": false
+      },
+      {
+        "id": "watch:event:gate",
+        "title": "At the gate of the Gray Watch",
+        "when": "Dusk on day two",
+        "details": "Gaffer Wick at the gate; a soft voice (Merle) says the commander is ill and sees no one. Guests are lodged in the barracks. Chapter 2 begins.",
+        "done": false
+      },
+      {
+        "id": "watch:event:suspicion",
+        "title": "Sythe grows suspicious",
+        "when": "Each time the party acts unlike honest guests",
+        "details": "Steps: 1. courtesy and a hope they leave; 2. a sealed note confining them to barracks after dusk, Hobb on the door; 3. **knives in the night**; 4. a sealed arrest order read in the hall by Hobb, forcing **the garrison's choice**. Moves down one step for asking twice to see the commander, visiting the ice cellar, long talks with Ambel, prising the hearthstone.",
+        "done": false
+      },
+      {
+        "id": "watch:event:knives",
+        "title": "Knives in the night",
+        "when": "Sythe's suspicion reaches step 3, in the small hours",
+        "details": "Pardin come up the Old Cut into the barracks to kill the party and leave Fang tokens. Merle sits in the hall all night as an alibi. Waking soldiers see strangers fighting pardin: a point for the party.",
+        "done": false
+      },
+      {
+        "id": "watch:event:thieves",
+        "title": "Thieves in the ice cellar",
+        "when": "A night the party is in the undercroft, or watches it after Linnet speaks",
+        "details": "Fang haulers come through the plank door for the third of the rations the adjutant sets aside. The stacked stores are proof the garrison is being starved on purpose.",
+        "done": false
+      },
+      {
+        "id": "watch:event:choice",
+        "title": "The garrison's choice",
+        "when": "When the case is made in the hall, or the arrest order is read",
+        "details": "Run as a scene, not a roll. Without the body **DC 18 Persuasion**; body or log **DC 13**; both plus Holloway, no check. Restored stores and the barracks fight each lower the DC by 2. Hobb objects; Holloway decides last and the garrison follows her. Won over: the garrison fights beside the party. Lost: Hobb tries to arrest the weakest-looking.",
+        "done": false
+      },
+      {
+        "id": "watch:event:unmask",
+        "title": "Unmasking and the green flare",
+        "when": "When the party confronts Merle (or he them)",
+        "details": "Sythe flees toward the kitchens and the Cut; bargains below 30 hp. If he has a moment he fires a **green flare** at the postern: the Fang come through the postern and over the gatehouse at once. Afterwards the party reaches **6th level**, and Holloway asks: *Who gives the orders now?*",
+        "done": false
+      },
+      {
+        "id": "watch:event:wagon",
+        "title": "The dark of the moon: the tithe wagon",
+        "when": "Four nights after the calendar is found (the second bell that night)",
+        "details": "Before it: Ambel's hearth-flame lantern and potions; Holloway holds the cellar arch if won over. By day the picket at the byre; the cistern; the runaway gate; the narrows. That night Vorne's wagon with five children and the Hollow; then the rearguard as the children are carried to the arch. If the wagon gets out, the sledge can be caught on the pass within the hour (Medicine DC 15).",
+        "done": false
+      },
+      {
+        "id": "watch:event:after",
+        "title": "The morning after the wagon",
+        "when": "The next day",
+        "details": "Children wake round Ambel's hearth. Robin asks after a friend who is one of the eleven tally marks: those who crossed the pass are gone. The troll sledge team comes into the Cut from the upper mouth. That evening Ambel gives *The Lineage Fragment* by the chapel fire.",
+        "done": false
+      },
+      {
+        "id": "watch:event:dawn",
+        "title": "Skelvarre strikes the north wall",
+        "when": "Dawn after the Cut is dealt with",
+        "details": "The bell, a white shape over the wall, the walk sheathed in ice, Wat Farrow frozen. Lupren come over on grapnels. Round 3 the dragon beats the air over the wall and is dragged away. A captive: the keeper is on the glacier three miles up; 'the white one does not want to'.",
+        "done": false
+      },
+      {
+        "id": "watch:event:climb",
+        "title": "The climb to the nest",
+        "when": "After the wall is held",
+        "details": "Four hours, difficult terrain, **DC 13 Athletics** per hour without gear, extreme cold, crevasse field (**DC 15 Perception/Survival**; the chart gives advantage), the cornice. The hungry snows half-way. Then the keeper's dogs, and Skelvarre with Orvek. She can be killed, freed, or kept collared.",
+        "done": false
+      },
+      {
+        "id": "watch:event:highlight",
+        "title": "The High Light",
+        "when": "Dusk, back at the Watch",
+        "details": "Needs fuel (Pip: burn the order wall and the adjutant's desk), the mirrors set, Ambel's kept flame, and a vigil (Hobb: *Is that an order?*). The last of the Hollow come over the north wall. Ask who lights it. Read the glimpse of the city and the still figure. Party reaches **7th level**; ask what they do with the Warden's order.",
+        "done": false
+      }
+    ],
+    "npcs": [
+      {
+        "id": "watch:npc:holloway",
+        "name": "Sergeant Bess Holloway",
+        "scene": "",
+        "role": "Senior soldier of the Watch, running it day to day",
+        "info": "Brackan, grey-muzzled, square, distrustful of the adjutant and the party alike. Knows: Stone was uneasy for weeks, sent two riders south, once stopped a night wagon and came back white; no wagons at the gate since his 'illness'. Keeps the duty rolls (they expose the forged hand). Wants proof: show her the body and she is the party's. The garrison follows her, not the party. Holds the cellar arch in chapter 3 if won over; offers Stone's sword to someone who deserves it.",
+        "dialog": "Blunt, short sentences, no warmth spent. *\"Sit down. You're letting the heat out.\"* *\"A garrison that picks its orders dies.\"* *\"So somebody who can't come into the hall can read them.\"* On the signet: *\"By what right?\"* After Sythe: *\"Who gives the orders now?\"* Freely: the riders, the wagon at the gate. Under pressure: her own doubts about Merle. Never: disobeys the seal without proof."
+      },
+      {
+        "id": "watch:npc:pip",
+        "name": "Pip Larkspur",
+        "scene": "",
+        "role": "Whisken tinker, last survivor of the relief column",
+        "info": "Came up to sell pots, survived under his pack, kept the Hut fire going three days. Knows: the column was hit from the air by a white dragon with a collar; small figures circle the firelight at night. Carries rope, a tinderbox, three *Potions of healing*, much Vale gossip. The hint-giver for iron and moving parts (locker, runaway gate). Not a fighter.",
+        "dialog": "Quick, cheerful, rattling, brave. *\"Oh, thank the Hearth. You've got shadows. Come in, there's soup.\"* Hums the Watch song but won't sing the last verse: *\"Lieutenant Fenwick said that one's not for company.\"* At the gate: *\"That's a brake, that is.\"* Wants someone to eat his soup."
+      },
+      {
+        "id": "watch:npc:ambel",
+        "name": "Brother Ambel",
+        "scene": "The Gray Watch",
+        "role": "The Watch's old chaplain, keeper of the last kept flame",
+        "info": "Felari, very old, gentle, sharper than he seems. Forbidden by sealed order to visit the commander. Knows: the Old Cut ends at the ice cellar wall; Stone asked about it three days before 'falling ill'; Stone 'kept his conscience behind the fire'; Merle never comes to chapel. Knows the kept-flame rule and lights one lantern a night. Holds *The Lineage Fragment*; suspects nothing of the heir but goes quiet if someone names Barrow or Millrace. Carries the flame up the beacon tower in the finale.",
+        "dialog": "Slow, kind, rambling, then exact. *\"The commander liked to say he kept his conscience behind the fire.\"* On the Hollow, quietly, only when asked. On the glimpse: *\"Her Constancy. Because she does not change.\"* Freely: history and the Cut. Under trust: the lantern rule, the fragment. Never: names the heir."
+      },
+      {
+        "id": "watch:npc:merle",
+        "name": "Adjutant Merle",
+        "scene": "The Gray Watch",
+        "role": "The 'adjutant': Sythe, the Quiet Hand, in disguise",
+        "info": "A pardin assassin dyed black, posing as a lynx-blooded felari clerk with papers under the Warden's seal. Killed Stone in the ice cellar a month ago, holds his signet, runs the Watch by sealed notes, feeds a third of the rations to the Fang, runs pardin crews by the Cut. Wants the Watch quiet till the thaw and the gate opened to the Fang. **DC 15 Insight**: he lies and enjoys it. **DC 15 Perception** within 5 ft (adv. for brackan): big cat under camphor. Fights as a *Pardin Assassin* to escape; if he escapes he rides the wagon in chapter 3.",
+        "dialog": "Precise, polite, little clerk's apologies. *\"The commander has a lung fever, very catching. I merely copy out his wishes.\"* *\"Do keep to the quarters you are shown.\"* Below 30 hp he trades the truth (a wagon, a collector, 'small goods' in four nights) for his life. Never admits the murder."
+      },
+      {
+        "id": "watch:npc:hobb",
+        "name": "Corporal Dunnet Hobb",
+        "scene": "The Gray Watch",
+        "role": "By-the-book corporal on the commander's door",
+        "info": "Brackan; has seen soldiers die for picking their orders. Guards the quarters by sealed order; reads the arrest order aloud, reluctantly. Barged past, he fights (*Brackan Shieldguard*) and some soldiers side with him. Not a villain, not a fool: the face of the seal. Last to swear to the vigil.",
+        "dialog": "Stiff, formal, honest. *\"Sealed order. No one goes in.\"* In the choice: *\"A garrison that follows whoever talks best is a mob.\"* At the vigil, to the party: *\"Is that an order?\"* **DC 15 Persuasion** (or Holloway's word) opens the door."
+      },
+      {
+        "id": "watch:npc:wick",
+        "name": "Gaffer Wick",
+        "scene": "The Gray Watch",
+        "role": "Old bramblin gatekeeper",
+        "info": "One torn ear, a crossbow, a brazier and a cat in the west guardroom. Knows the gate opened to night wagons twice a year for a decade, and that Stone shut it on one this winter. Tied under his own table on the green flare night.",
+        "dialog": "Gruff, quick to fret. *\"Who's asking? Oh, Hearth keep us. Wait there, I'll have to ask the adjutant.\"* Talks freely about the wagons if asked straight."
+      },
+      {
+        "id": "watch:npc:linnet",
+        "name": "Linnet Crabtree",
+        "scene": "The Watch's great hall",
+        "role": "Young whisken private who cooks",
+        "info": "Was in the ice cellar with Stone when they **heard wheels under the floor**; he told her to keep quiet. **DC 13 Insight** sees she hides something; **DC 13 Persuasion** or sharing the party's fears gets it out. Sings to the rescued children, badly.",
+        "dialog": "Nervous, quick, kind. *\"There's only the one pot, sorry.\"* Under pressure, in a whisper: *\"Wheels. Under the floor. He said not to tell.\"*"
+      },
+      {
+        "id": "watch:npc:farrow",
+        "name": "Private Wat Farrow",
+        "scene": "The Gray Watch",
+        "role": "Watch soldier on the north wall",
+        "info": "Frozen by Skelvarre's breath at the start of chapter 4. Lives if someone makes **DC 13 Medicine** and gets him to a fire.",
+        "dialog": "If saved, teeth chattering: *\"Is it gone? Did it go?\"*"
+      },
+      {
+        "id": "watch:npc:robin",
+        "name": "Robin Thorne",
+        "scene": "The Old Cut",
+        "role": "Bramblin boy, nine, from Shepcote, on the wagon",
+        "info": "Asleep under the queen's cold until a night by a kept flame. The party may have passed his house. Asks after a friend who went 'to the river' at midwinter: she is one of the eleven gone.",
+        "dialog": "*\"Where's my friend? She went to the river first. Is she here?\"*"
+      },
+      {
+        "id": "watch:npc:tilly",
+        "name": "Tilly Pennock",
+        "scene": "The Old Cut",
+        "role": "Whisken girl, six, from Tollow's Ferry, on the wagon",
+        "info": "One of the five sleeping children; wakes in the chapel.",
+        "dialog": "Small, clinging, asks for her mother and for Pip's porridge."
+      },
+      {
+        "id": "watch:npc:davy",
+        "name": "Davy Tanner",
+        "scene": "The Old Cut",
+        "role": "Brackan boy, eight, from Copperdell, on the wagon",
+        "info": "One of the five sleeping children; wakes in the chapel.",
+        "dialog": "Tries to be brave: *\"I wasn't scared. I was asleep.\"*"
+      },
+      {
+        "id": "watch:npc:dory",
+        "name": "Dory Hatch",
+        "scene": "The Old Cut",
+        "role": "Felari girl, five, from the fen edge, on the wagon",
+        "info": "Youngest and weakest: **DC 13 Medicine** on the way out keeps her breathing; on a failure only healing magic or *lesser restoration* brings her back, or Ambel's hearth by morning. Do not let one bad roll kill her.",
+        "dialog": "Barely speaks; holds someone's finger."
+      },
+      {
+        "id": "watch:npc:rook",
+        "name": "Rook",
+        "scene": "The Old Cut",
+        "role": "Lupren whelp, about seven, a Fang child on the wagon",
+        "info": "Taken from a Fang camp that fell short of its dues: counted like the rest. Let the party feel it.",
+        "dialog": "Wary, growls at first, then won't leave whoever carried him."
+      }
+    ],
+    "puzzles": [
+      {
+        "id": "watch:puzzle:locker",
+        "name": "The Watch's locker",
+        "scene": "The waystation",
+        "details": "Iron locker in the Hut's common room: four brass dials, each with six pictures (stone, stair, wall, gate, flame, wolf). Plate: *What every soldier sings on the way up.*",
+        "solution": "First line of *A Watch Song*'s chorus: **stone, stair, stone, wall**. Inside: lamp oil, two *Potions of healing*, a horn, red/white/green flare-tubes and the **signal card** (white all's well; red attack; **green friends coming, open the gate**; High Light burning, the Watch holds).",
+        "hints": "- Pip hums the chorus and taps the beats.\n- The carving under the last bunk.\n- **DC 13 Int**: soldiers set locks to what every soldier knows.\n- Fallback: thieves' tools **DC 15**, or **DC 18 Str** to tear the hasp (smashes the oil)."
+      },
+      {
+        "id": "watch:puzzle:cairn",
+        "name": "The false cairn",
+        "scene": "Hollowcrown road",
+        "details": "Hornstair cairns count switchbacks down from eleven, with square cut notches. At six: two cairns, one up the road (lichen, cut notches), one on a ledge (fresh, six claw-scratched marks in pairs).",
+        "solution": "The ledge cairn is false, built by the pardin. Up the road is the Watch; taking it gives surprise over the bothy.",
+        "hints": "- Looking at either slate shows the notches differ.\n- Ask how the other slates were cut.\n- **DC 13 Survival**: no snow packed between the ledge cairn's stones.\n- Fallback: **DC 13 Survival** finds the road; failure means the ledge."
+      },
+      {
+        "id": "watch:puzzle:conscience",
+        "name": "The commander's conscience",
+        "scene": "The Gray Watch",
+        "details": "The strongbox lies under the study hearthstone. Nine loose tiles round the fireplace: dark tower, lit tower, seal, gate, wheel, full moon, wolf, closed eye, open eye. A wrong press resets all. Mantel: *Sing what is not for company.*",
+        "solution": "The song's last verse in order: **dark tower, seal, gate, wheel, open eye**. The hearthstone lifts; the strongbox (lock **DC 15** or Stone's boot key) holds the **Last Log**, the **Warden's Standing Order** and 90 gp.",
+        "hints": "- Ambel: Stone kept his conscience behind the fire.\n- Pip: the last verse is 'not for company'.\n- **DC 13 Investigation**: five tiles worn by a thumb.\n- Fallback: **DC 15 Investigation** for the order, or **DC 17 Str** with a bar (loud: Sythe's suspicion +1)."
+      },
+      {
+        "id": "watch:puzzle:grille",
+        "name": "The adjutant's grille",
+        "scene": "The Gray Watch",
+        "details": "A card with four windows (under Merle's mattress). Three notes on the order wall, duplicated in the ice cellar drop, carry hidden words. Laid with the notched corner to the seal, the windows show four words each.",
+        "solution": "*Dark moon. Under road. Garrison in. Beacon cold. Gate opened at thaw.* Wagons use the under-road at the dark of the moon; the gate opens to the Fang in spring. The black knives pinning the drop match Stone's wound.",
+        "hints": "- Holloway: copies are hidden 'so somebody who can't come into the hall can read them'.\n- The card is exactly a folded note's size; the notch matches the seal.\n- Fallback: **DC 15 Investigation** with card and notes."
+      },
+      {
+        "id": "watch:puzzle:gate",
+        "name": "The runaway gate",
+        "scene": "The Old Cut",
+        "details": "Niche beside the iron gate: a drum with the chain, a toothed wheel with an iron tongue, a brake band and lever, and an iron pin through the drum. Lintel, in Hearth letters (**DC 13 History**, or Ambel): *Hold her. Free her. Lift her tongue. Let her down easy.*",
+        "solution": "Pull the **brake lever**, draw the **pin**, lift the **pawl**, ease the brake off slowly. Pin first: it won't move. Pawl lifted with pin out and no brake: gate jams half-way, crank whips (**DC 13 Dex save** or 2d10), and the crash warns the escort.",
+        "hints": "- Pip: \"That's a brake, that is.\"\n- **DC 13 Investigation**: the pin is under load.\n- Four phrases, four parts.\n- Fallback: **DC 15 Investigation** or tinker's tools **DC 13**. Raising it again: two people, ten minutes."
+      },
+      {
+        "id": "watch:puzzle:crib",
+        "name": "The keeper's crib",
+        "scene": "The wyrm's nest",
+        "details": "Orvek's leash-rod: studs of a silver moon, bone fang, iron crown; under the butt-cap (**DC 13 Investigation**) a frozen fourth stud, a broken ring. The hide strip in his tent: wing = moon, crown; breath = fang, fang, crown; lie flat = moon, fang, crown; stake = crown; broken ring = (scraped away, room for three).",
+        "solution": "Every command is sealed with the crown; the broken ring is its opposite. **Moon, fang, broken ring** lays her down and opens the collar. Any command sealed with the ring opens it (in the air, she falls). Ring alone: collar bites, 2d6 necrotic, rod dead a turn. Each sequence is an action.",
+        "hints": "- Narrate Orvek's studs every round: crown is always last.\n- Holloway or Ambel: \"So the crown is the seal.\"\n- Fallback: holding the rod, **DC 15 Arcana** (an action). Getting the rod: kill or disarm Orvek, or a contested Athletics / Sleight of Hand."
+      },
+      {
+        "id": "watch:puzzle:mirrors",
+        "name": "The mirrors of the High Light",
+        "scene": "The Gray Watch",
+        "details": "Four bronze mirrors on pivots round the beacon basket, each on a 16-point compass ring, crests: reeds, hill with a lamp, pick and lamp, little boat. Rim: *Let each light see the others, and the road between be kept.*",
+        "solution": "Aim at the Vale's four other lantern shrines (use the *Map of the Lantern Vale*): **reeds** (Fen Light) SW; **hill** (Hill Light) SE; **pick** (Dell Light, Copperdell) ESE; **boat** (Ferry Light) SSE. Within a point is fine. The open face looks north. Set: the light drives every Hollow off at once and the Vale answers.",
+        "hints": "- Ambel knows which sign is which shrine, not where they lie.\n- Point at the map handout.\n- Fallback: **DC 13 History** (or Survival with the map)."
+      }
+    ]
+  }
 }

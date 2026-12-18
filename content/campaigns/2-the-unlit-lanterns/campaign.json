@@ -276,5 +276,876 @@
         { "monster": "original:monster:cervan-antlered-knight", "name": "Collector Sabeth Vorne", "x": 107, "y": 192 }
       ] }
   ],
-  "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"}
+  "titles": {"07-map-of-the-vale.webp": "Map of the Lantern Vale"},
+  "guide": {
+    "areas": [
+      {
+        "id": "lanterns:area:ferry-house",
+        "scene": "Tollow's Ferry",
+        "name": "The ferry house",
+        "x": 188,
+        "y": 40,
+        "w": 28,
+        "h": 22,
+        "todo": "- Tam's coat by the door: the **Ferry Pass** in the inside pocket (**Investigation DC 10**, or Tam hands it over).\n- Under the floorboard below the kits' bed: a sock with 31 gp in square-holed northern silver (**Investigation DC 13**, or the kits tell).\n- Dilly's sweet jar: sweets bought with that silver.\n- Tam will not talk while the thorn wood watchers live, unless the windlass tally exposes him."
+      },
+      {
+        "id": "lanterns:area:south-landing",
+        "scene": "Tollow's Ferry",
+        "name": "South landing and windlass",
+        "x": 176,
+        "y": 58,
+        "w": 22,
+        "h": 24,
+        "todo": "- Back of the windlass post, under the crank: **the windlass tally** (puzzle).\n- Old paint on the housing: a Λ over NORTH BANK, a V over SOUTH BANK. The kits' heights cut on the other side of the post.\n- Landings glazed with ice: running needs **DC 10 Acrobatics** or fall prone.\n- The thorn wood (and its watchers) lies above this landing."
+      },
+      {
+        "id": "lanterns:area:raft",
+        "scene": "Tollow's Ferry",
+        "name": "The raft and the chain",
+        "x": 104,
+        "y": 62,
+        "w": 80,
+        "h": 16,
+        "todo": "- Fresh claw scratches on the boards where a lupren stood guard (**Perception DC 12**).\n- Two at a windlass cross in 5 minutes, one in 10.\n- In a fight, prone at the edge: **DC 12 Dex save** or into the river (**DC 13 Athletics** each round or drift 20 ft; **DC 10 Con save** each minute or 1 exhaustion)."
+      },
+      {
+        "id": "lanterns:area:north-landing",
+        "scene": "Tollow's Ferry",
+        "name": "North landing and the wagon road",
+        "x": 68,
+        "y": 56,
+        "w": 38,
+        "h": 30,
+        "todo": "- Where **the night wagon** stops, after midnight on the night after the party arrives.\n- Ruts too deep for a farm cart, sacking-wrapped wheels, big clawed prints in threes and twos (**Survival DC 13**).\n- Natural 20 or **DC 18**: small bare footprints that start mid-road and stop again. Do not explain.\n- Wagon seat box: 25 gp, 2 potions of healing, a ring of six keys (one fits the Fen cages). In the back: a cage, straw, one brown wool mitten."
+      },
+      {
+        "id": "lanterns:area:river-road",
+        "scene": "Tollow's Ferry",
+        "name": "Woods on the river road",
+        "x": 0,
+        "y": 80,
+        "w": 62,
+        "h": 50,
+        "todo": "- Dusk on arrival: **Wolves on the river road** test the rearmost. Maud shields the fire-pot.\n- Afterwards, **Survival DC 12**: the wolves were following scraps from the lupren camp in the thorn wood.\n- Driving off the wolves is a deed that wins the Sedges."
+      },
+      {
+        "id": "lanterns:area:reed-beds",
+        "scene": "Tollow's Ferry",
+        "name": "The reed beds and the ford",
+        "x": 108,
+        "y": 100,
+        "w": 92,
+        "h": 72,
+        "todo": "- First night: **Lights on the water**; the wisp calls \"Tam! Tam, help!\" from the reeds.\n- Thin ice: **DC 10 Dex save** each round moving over half speed, or through into knee-deep black water.\n- The upturned punt (the boat): **Ebb Sedge**, drowned last week following the light; eel-spear, knife, 4 sp. Bringing him home wins the Sedges.\n- Wisp's hoard in the reeds (**Investigation DC 13**): rusted lantern, bone comb, 7 gp, silver ring with a boat (25 gp).\n- Eel traps under the ice: a live eel, and Tam's sunk tin box with Sorrel's last 9 gp."
+      },
+      {
+        "id": "lanterns:area:hamlet",
+        "scene": "Tollow's Ferry",
+        "name": "The hamlet's doors",
+        "x": 216,
+        "y": 38,
+        "w": 46,
+        "h": 46,
+        "todo": "- Six poor households. The **Sedges** and the **Pollards** can be won as keepers; the rest watch from their doors.\n- Pollards: won by an honest telling that the Ferris family was bought, and why.\n- Giving Tam's silver to the hamlet for oil wins a keeper outright."
+      },
+      {
+        "id": "lanterns:area:thorn-camp",
+        "scene": "The thorn wood above the ferry",
+        "name": "The watchers' camp",
+        "x": 82,
+        "y": 74,
+        "w": 54,
+        "h": 54,
+        "todo": "- Found by the wolf tracks, smoke (**Perception DC 13**), or Little Moss: \"the dogs in the wood watch our house.\"\n- The whelp blows a bone whistle round 1: Skarn hears and returns sooner at the vigil.\n- Thorn is difficult terrain; pushed into it, 1d4 piercing.\n- Hide sack: 9 gp northern silver, chalk drawing of the ferry house with three marks by the door, a horn of oil that smells of river.\n- Captured raider: \"the grey muzzle\" comes with the wagon tomorrow night. **With the watchers gone, Tam talks.**"
+      },
+      {
+        "id": "lanterns:area:thorn-rise",
+        "scene": "The thorn wood above the ferry",
+        "name": "The rise above the camp",
+        "x": 138,
+        "y": 140,
+        "w": 44,
+        "h": 44,
+        "todo": "- The watchers' lookout: from here they see the kits' door.\n- Good spot for the party to scout the camp from cover."
+      },
+      {
+        "id": "lanterns:area:thorn-brook",
+        "scene": "The thorn wood above the ferry",
+        "name": "The brook ford",
+        "x": 28,
+        "y": 62,
+        "w": 34,
+        "h": 22,
+        "todo": "- The brook that runs down to the ferry; the trail west back to the landing.\n- Fleeing whelp and wolves run uphill, away from here."
+      },
+      {
+        "id": "lanterns:area:ferry-shrine",
+        "scene": "The Ferry Light",
+        "name": "The shrine and the lamp-stone",
+        "x": 86,
+        "y": 72,
+        "w": 28,
+        "h": 28,
+        "todo": "- A boat cut above the door; older, nearly worn away, an acorn beneath a crown.\n- Oil cask topped with river water, silt at the bottom (**Investigation DC 10**). Deliberate. Maud cleans it out, swearing.\n- Six bronze studs round the lamp-stone: **the keepers' cupboard** (puzzle). Inside: clear oil, bronze snuffer, 30 gp in oak-stamped coin, **potion of heroism**.\n- Vigil-stick by the door: last notch is Granfer's, two winters old.\n- A lupren in the shrine can tip the bowl with its action; relight from the fire-pot (an action)."
+      },
+      {
+        "id": "lanterns:area:ferry-ring",
+        "scene": "The Ferry Light",
+        "name": "The ring of standing stones",
+        "x": 70,
+        "y": 58,
+        "w": 60,
+        "h": 60,
+        "todo": "- Where the keepers sit the vigil; the stones give half cover.\n- Dusk test: wind on the flame, **DC 12 Dex** or a clever shield.\n- Midnight: **Skarn comes back** up the south path. If he is dead, the wisp calls the kits' names: **DC 12 Wis save** per keeper.\n- Before dawn: a keeper dozes, **Perception DC 13** to notice.\n- Players holding the shrine door in sight of the keepers: restore 1 Resolve."
+      },
+      {
+        "id": "lanterns:area:granfer-hut",
+        "scene": "The Ferry Light",
+        "name": "Granfer Tollow's hut",
+        "x": 140,
+        "y": 52,
+        "w": 24,
+        "h": 18,
+        "todo": "- Cold hearth, a bed, a shelf of tallow.\n- Under the bed: old keepers' mittens with a boat stitched on each. Granfer gives them to whoever keeps the hardest watch."
+      },
+      {
+        "id": "lanterns:area:ferry-south-path",
+        "scene": "The Ferry Light",
+        "name": "South path and gorse",
+        "x": 84,
+        "y": 118,
+        "w": 48,
+        "h": 60,
+        "todo": "- Skarn's band comes up this way at midnight; wolves go for the keepers, Skarn for the shrine door.\n- Skarn's body: grey-fur cloak, 12 gp, and a **brass kettle token** (opens the Crook and Kettle's back door after hours)."
+      },
+      {
+        "id": "lanterns:area:tithe-barn",
+        "scene": "Ditchley",
+        "name": "The tithe barn",
+        "x": 172,
+        "y": 92,
+        "w": 64,
+        "h": 44,
+        "todo": "- Forty miners and their goats. Agate Cobb, Sorrow Pike, Quill, Bran Mallow, the smith; Maud works on them quietly while the party is below.\n- Agate draws the mine and teaches the miners' signs.\n- Quill still has 6 gp of Sorrel's silver in his boot.\n- Lamp tag clue later in the mine: *A. MALLOW* (Bran's son Alfie, who is in Granny Nettle's cage)."
+      },
+      {
+        "id": "lanterns:area:ditchley-green",
+        "scene": "Ditchley",
+        "name": "The green and the well",
+        "x": 126,
+        "y": 126,
+        "w": 48,
+        "h": 48,
+        "todo": "- The thugs drag Quill out here to break his hands if nobody stops them.\n- Standing in the road for the miners changes Agate's face."
+      },
+      {
+        "id": "lanterns:area:ditchley-south-road",
+        "scene": "Ditchley",
+        "name": "The south road",
+        "x": 134,
+        "y": 158,
+        "w": 34,
+        "h": 34,
+        "todo": "- First evening: **Vesk** and his bruisers walk up this road (Sorrel's collectors).\n- Vesk shoots casters from the edge of the green and runs when alone; if he escapes he turns up at the Crook and Kettle.\n- Vesk's purse: 18 gp and a vial of sleeping-draught, the same that put Maud to sleep (**Medicine DC 13**). Thugs know only \"the gentleman at the inn with the kettle\"."
+      },
+      {
+        "id": "lanterns:area:mine-mouth",
+        "scene": "Copperdell mine",
+        "name": "The mine mouth",
+        "x": 0,
+        "y": 26,
+        "w": 46,
+        "h": 26,
+        "todo": "- Raider and whelps keep watch; one whelp runs to warn Hask if they see the party.\n- Outside (off map): empty village, the smith's tools under the slack heap (**Investigation DC 13**), the dead pit ponies.\n- **Survival DC 13**: ten or eleven lupren, some small. Group **Stealth DC 13**, advantage downwind.\n- Captured whelps: hungry, terrified. What the party does with them matters later (Hask parleys if they are brought along)."
+      },
+      {
+        "id": "lanterns:area:lamp-room",
+        "scene": "Copperdell mine",
+        "name": "Upper gallery, lamp-room and ramp top",
+        "x": 40,
+        "y": 18,
+        "w": 84,
+        "h": 56,
+        "todo": "- The foreman's shack is the lamp-room: guild board with **the miners' signs**, three lamps and a jar of oil.\n- Empty lamp hooks with tags; Agate's own, and a child's: *A. MALLOW*.\n- No light below the mouth except what the party brings.\n- Signs junction 1, top of the haul ramp: down the ramp a high chalk flame (false), low and cut a stroke and a ring (true); east a smeared pick-cut, felt (**Perception DC 10**) as a flame and a broken stroke (true: the chapel road)."
+      },
+      {
+        "id": "lanterns:area:weeping-drift",
+        "scene": "Copperdell mine",
+        "name": "Main drift and the Weeping Drift",
+        "x": 122,
+        "y": 34,
+        "w": 54,
+        "h": 36,
+        "todo": "- Signs junction 2: low cut broken stroke (true), fresh high stroke above it (false).\n- Rotten timbers; **Investigation DC 13** or **Perception DC 15** shows the loose roof.\n- Loud noise brings it down: **DC 13 Dex save**, 3d6 bludgeoning and restrained (**DC 13 Str** to free). Quiet passage takes 10 minutes.\n- Dusk vigil test: a miner panics here on the way down."
+      },
+      {
+        "id": "lanterns:area:old-gallery",
+        "scene": "Copperdell mine",
+        "name": "The old gallery",
+        "x": 30,
+        "y": 126,
+        "w": 110,
+        "h": 50,
+        "todo": "- Spiders in the webs overhead drop on the last in line; webs burn out in a round (2d4 fire).\n- Signs junction 3: toward the pool a high chalk flame (false); low and cut, a ring and a cross (true: bad air).\n- Web bundles: a dead raider's pack (14 gp, potion of healing, potion of cold resistance in a horn) and a miner's boot.\n- At the far end an old ladder-rise bypasses the Weeping Drift."
+      },
+      {
+        "id": "lanterns:area:sump",
+        "scene": "Copperdell mine",
+        "name": "The sump",
+        "x": 146,
+        "y": 152,
+        "w": 38,
+        "h": 34,
+        "todo": "- Bad air: **DC 12 Con save** each minute or poisoned; a lamp burning low warns (**Perception DC 10**).\n- Optional fight: ochre jelly on the roof, oozes in the shallows.\n- Offerings at the bottom (**Investigation DC 12**): 22 gp and **gloves of swimming and climbing**."
+      },
+      {
+        "id": "lanterns:area:cleft",
+        "scene": "Copperdell mine",
+        "name": "The Cleft",
+        "x": 148,
+        "y": 48,
+        "w": 76,
+        "h": 76,
+        "todo": "- Plank bridge on two beams over a 15 ft chasm; Brakka and the fighters behind ore-carts on the east side.\n- Round 2 a raider chops a beam (two actions): on the bridge, **DC 13 Dex save** or fall 30 ft (3d6). Jump: Str 15 or **DC 13 Athletics**.\n- The carts hold the miners' own tools. Carrying them to Ditchley wins a miner family as keepers."
+      },
+      {
+        "id": "lanterns:area:winding-shaft",
+        "scene": "Copperdell mine",
+        "name": "Passage under the winding shaft",
+        "x": 206,
+        "y": 102,
+        "w": 26,
+        "h": 44,
+        "todo": "- 60 ft shaft to the surface; **Athletics DC 13** (DC 10 with a belayer). Fall 1d6 per 10 ft.\n- Bats winter halfway up: climbers attacked make **DC 10 Athletics** or slip 10 ft.\n- Climbing down skips the gallery, drift and Cleft, with surprise if the bats stay quiet."
+      },
+      {
+        "id": "lanterns:area:deep-chapel",
+        "scene": "Copperdell mine",
+        "name": "The Deep Chapel",
+        "x": 202,
+        "y": 146,
+        "w": 44,
+        "h": 42,
+        "todo": "- A pick over the door, the acorn beneath a crown above it. Hask waits by the cold copper bowl.\n- The niche: three chains (pick, lamp, star) and the keepers' carving: **the light-shaft mirrors** (puzzle, midnight test).\n- Behind the niche (**Investigation DC 13** or Sorrow Pike): 60 gp old coin and a **lantern of revealing**. Behind the third mirror: **gem of brightness** (12 charges).\n- The den: two casks of lowland spirit (10 gp each). The vestry: sleeping whelps, a sock doll.\n- Pew-ends carved with keepers' names, newest *S. PIKE*: reading them aloud at the vigil restores 1 Resolve once.\n- Hask parleys below half HP or if the whelps are threatened: free passage and meat for what he knows of the fox."
+      },
+      {
+        "id": "lanterns:area:granny-hut",
+        "scene": "Sallow Fen",
+        "name": "Granny Nettle's hut",
+        "x": 156,
+        "y": 70,
+        "w": 26,
+        "h": 22,
+        "todo": "- Front room: fire, rocking chair, a pot of eel stew (it is only stew). Granny talks, bargains, offers **her riddles**.\n- Back room: four padlocked cages (**Sleight of Hand** or **thieves' tools DC 13**, **Athletics DC 15** loud, Granny's neck key, or a wagon key). Wren's chalk message on the wall (handout).\n- In the straw: Wren's mitten, twin of the one in the wagon. Hettie knitted both.\n- Loft: money jar 84 gp; **ring of warmth**, **potion of greater healing**, 2 potions of healing. Third ladder rung sawn (**Perception DC 14**; 2d6 fire into the hearth)."
+      },
+      {
+        "id": "lanterns:area:hummock",
+        "scene": "Sallow Fen",
+        "name": "The hummock yard and stilts",
+        "x": 138,
+        "y": 54,
+        "w": 60,
+        "h": 58,
+        "todo": "- Warm nest under the stilts (**Perception DC 13**): the constrictor wakes to noise. Kill it fast and Granny does not hear.\n- Under the nest: dog bones and a brass collar stamped *TOLLOW*.\n- Heavy weapons at disadvantage among the stilts.\n- Ninth hour: the Lesser Hollow reaches the back door."
+      },
+      {
+        "id": "lanterns:area:hags-mere",
+        "scene": "Sallow Fen",
+        "name": "Hag's Mere and the wand lines",
+        "x": 0,
+        "y": 82,
+        "w": 140,
+        "h": 88,
+        "todo": "- Three lines of willow wands strike across the ice: **the wands of Hag's Mere** (puzzle). The middle line saves an hour.\n- Off a true path: **DC 10 Dex save** per 100 ft or into black water (**DC 12 Athletics** out; cold rules).\n- The singers sing from the willows to lure walkers onto thin ice."
+      },
+      {
+        "id": "lanterns:area:willow-roost",
+        "scene": "Sallow Fen",
+        "name": "The singers' willow roost",
+        "x": 12,
+        "y": 12,
+        "w": 46,
+        "h": 42,
+        "todo": "- Dead willows hung with bottles: one holds Sorrel's note in violet ink, *the lamp to be your concern* (**Investigation DC 15**).\n- Roost in the biggest willow: 15 gp, **potion of climbing**, and Nib's wooden whistle carved with an N."
+      },
+      {
+        "id": "lanterns:area:reed-walk",
+        "scene": "Sallow Fen",
+        "name": "The reed walk to the Causeway End",
+        "x": 186,
+        "y": 24,
+        "w": 64,
+        "h": 42,
+        "todo": "- Plank path from the hut's back door, a quarter mile to where the wagon waits.\n- The Lesser Hollow comes this way at the ninth hour and leaves with the children at the tenth.\n- Midnight: if the Hollow failed, the escort comes up this walk itself."
+      },
+      {
+        "id": "lanterns:area:reedwick-walk",
+        "scene": "Sallow Fen",
+        "name": "Plank walk in from Reedwick",
+        "x": 0,
+        "y": 196,
+        "w": 56,
+        "h": 50,
+        "todo": "- Where Mags Heath leads the party onto the fen. The long way round the mere takes 3 hours; straight over on the true wands, 2.\n- Fen mist from dusk: lightly obscured past 30 ft, heavily past 60."
+      },
+      {
+        "id": "lanterns:area:causeway-wagon",
+        "scene": "The Causeway End",
+        "name": "The wagon under the alders",
+        "x": 98,
+        "y": 28,
+        "w": 40,
+        "h": 42,
+        "todo": "- Driver, raiders and Skarn (or Rusk). Nets and spears: they grab a child and run; the driver stays with the mules.\n- They leave by the first hour after midnight, or when the howler falls.\n- Letter-case in the wagon: route *Sallow, the fen road, the Crook and Kettle (change mules), the pass*. Four small cages."
+      },
+      {
+        "id": "lanterns:area:causeway-approach",
+        "scene": "The Causeway End",
+        "name": "The causeway path out of the fen",
+        "x": 118,
+        "y": 120,
+        "w": 40,
+        "h": 44,
+        "todo": "- Where the reed walk comes off the fen. Good ground for an ambush if the party gets here first."
+      },
+      {
+        "id": "lanterns:area:isle-shrine",
+        "scene": "Lamp Isle",
+        "name": "The dry lamp",
+        "x": 86,
+        "y": 72,
+        "w": 28,
+        "h": 28,
+        "todo": "- A reed cut over the door, and the acorn beneath a crown. The lamp is dry: Granny took the oil.\n- Specters come through the walls at whoever carries a light. Lighting the lamp from the kept hand-lantern (an action, with oil) ends the fight: Withy looks at the flame and is gone.\n- Withy's keeper's knife here, and his notch, the last on the vigil-stick."
+      },
+      {
+        "id": "lanterns:area:isle-hole",
+        "scene": "Lamp Isle",
+        "name": "The hole in the ice",
+        "x": 54,
+        "y": 58,
+        "w": 26,
+        "h": 26,
+        "todo": "- Where Withy Marsh went through; it never froze properly. A wisp dances over it.\n- Telling Reedwick how Withy died wins the Dunnocks and makes Elder Tasker confess."
+      },
+      {
+        "id": "lanterns:area:isle-landing",
+        "scene": "Lamp Isle",
+        "name": "The landing",
+        "x": 88,
+        "y": 168,
+        "w": 34,
+        "h": 28,
+        "todo": "- Withy's punt on the bank with his empty oil jug. Half an hour over the ice from Reedwick.\n- The party crosses with the flame from the Dell Light."
+      },
+      {
+        "id": "lanterns:area:isle-ring",
+        "scene": "Lamp Isle",
+        "name": "The keepers' ring",
+        "x": 70,
+        "y": 58,
+        "w": 60,
+        "h": 60,
+        "todo": "- Dusk: children's voices from the reeds, **DC 12 Wis save** per keeper.\n- Midnight: a Lesser Hollow stands at the edge of the light; **DC 13 Wis save** or frightened. Restore 1 Resolve when they see it will not cross.\n- Before dawn: Granny offers the old bargain (if alive), else the cold: **DC 12 Con save**."
+      },
+      {
+        "id": "lanterns:area:inn-common",
+        "scene": "The Crook and Kettle",
+        "name": "The common room",
+        "x": 8,
+        "y": 30,
+        "w": 84,
+        "h": 52,
+        "todo": "- Drovers, carters, a fiddler; Sable and Fitch at cards by the fire (**Perception DC 13**: they watch the door).\n- In a brawl, a miss by 1 or 2 on a trickster hits a drover.\n- Winning here: 16 gp, and drovers carry word that the lantern-folk are real."
+      },
+      {
+        "id": "lanterns:area:inn-kitchen",
+        "scene": "The Crook and Kettle",
+        "name": "Kitchen and back stairs",
+        "x": 60,
+        "y": 8,
+        "w": 32,
+        "h": 30,
+        "todo": "- Old Bet, the cook, and Pip: the run of the house. Kettle token opens the back door after hours.\n- Cellar below: false-bottomed barrel with 3 kettle tokens and 20 gp (**Investigation DC 14**)."
+      },
+      {
+        "id": "lanterns:area:long-room",
+        "scene": "The Crook and Kettle",
+        "name": "The Long Room (upstairs)",
+        "x": 30,
+        "y": 8,
+        "w": 32,
+        "h": 22,
+        "todo": "- Dinner with Sorrel: 200 gp each to go south; then he sells Gil. Corran sleeps across this door at night.\n- The carved kettle on the mantel turns and opens the panel to the counting room (**Investigation DC 15**, automatic if Nan told them).\n- Fire here spreads 10 ft a round; smoke fills the gallery after 3 rounds. The Gages' kits sleep in the attic."
+      },
+      {
+        "id": "lanterns:area:counting-room",
+        "scene": "The Crook and Kettle",
+        "name": "The counting room",
+        "x": 8,
+        "y": 8,
+        "w": 24,
+        "h": 22,
+        "todo": "- Desk, lamp, Sorrel's fine map of the Vale with pinned flags: **Sorrel's strongbox** (puzzle).\n- Unsealed letter to \"the Watch, by the usual hand\", asking why no rider has come this month.\n- Strongbox: the **ledger**, 220 gp, two 50 gp garnets, scroll of *mirror image*, 2 potions of healing."
+      },
+      {
+        "id": "lanterns:area:inn-stable",
+        "scene": "The Crook and Kettle",
+        "name": "The stable and hayloft",
+        "x": 112,
+        "y": 8,
+        "w": 32,
+        "h": 26,
+        "todo": "- Gil Turvey drunk in the loft. Moth and her crew wait in the dark stalls; prowlers on the roof.\n- Hay is tinder: fire spreads, horses panic.\n- Moth: 30 gp and a violet-ink note, *The loft. All of them.* Shown to Gil, he confesses."
+      },
+      {
+        "id": "lanterns:area:inn-yard",
+        "scene": "The Crook and Kettle",
+        "name": "The yard and the carriage",
+        "x": 93,
+        "y": 34,
+        "w": 52,
+        "h": 57,
+        "todo": "- Ice under snow: **DC 10 Acrobatics** to run.\n- Sorrel's bay horse, always saddled; Vesk may wait here.\n- Grey carriage (**thieves' tools DC 12**): sword-cane, **boots of the winterlands**; hidden drawer (**Investigation DC 15**) with his coded book of names and debts."
+      },
+      {
+        "id": "lanterns:area:wend-deck",
+        "scene": "The Wend bridge (optional chase)",
+        "name": "The bridge deck",
+        "x": 104,
+        "y": 62,
+        "w": 80,
+        "h": 16,
+        "todo": "- Three rounds of chase first: **DC 12 Athletics or Animal Handling** for riders, **DC 10 Acrobatics** on the ice.\n- Caught, Sorrel hands over the ledger at once, laughing."
+      },
+      {
+        "id": "lanterns:area:wend-east",
+        "scene": "The Wend bridge (optional chase)",
+        "name": "The fresh horse",
+        "x": 184,
+        "y": 56,
+        "w": 26,
+        "h": 26,
+        "todo": "- Vesk (or Corran) waits here with a second horse for Sorrel."
+      },
+      {
+        "id": "lanterns:area:hill-shrine",
+        "scene": "Beacon Hill",
+        "name": "The Hill Light",
+        "x": 86,
+        "y": 72,
+        "w": 28,
+        "h": 28,
+        "todo": "- Bronze bowl dry since the 1st of the Frost Moon; oil cask still holds Gil's river water (**Investigation DC 10**).\n- A star over the door; under the moss, the acorn beneath a crown. Clearing it before the village: 1 Resolve at dusk.\n- A lupren in the shrine tips the lamp with an action; relight from fire-pot or hand-lantern (an action)."
+      },
+      {
+        "id": "lanterns:area:hill-ring",
+        "scene": "Beacon Hill",
+        "name": "The ring of standing stones",
+        "x": 70,
+        "y": 58,
+        "w": 60,
+        "h": 60,
+        "todo": "- While the lamp burns, the Hollows will not cross this ring. When it goes out, they walk in toward Wren (or Hettie).\n- Keepers who see the party hold the ring: restore 2 Resolve."
+      },
+      {
+        "id": "lanterns:area:maud-hut",
+        "scene": "Beacon Hill",
+        "name": "Sister Maud's hut",
+        "x": 140,
+        "y": 52,
+        "w": 24,
+        "h": 18,
+        "todo": "- Her clay cup with the drugged cider dried in it; she cannot bring herself to wash it.\n- Her vigil-stick: hundreds of notches, nearly all hers."
+      },
+      {
+        "id": "lanterns:area:hill-gorse",
+        "scene": "Beacon Hill",
+        "name": "The gorse slope",
+        "x": 80,
+        "y": 110,
+        "w": 52,
+        "h": 60,
+        "todo": "- Midnight: Garrow (or Rusk) and raiders come up through the gorse; raiders for the keepers, Garrow for the shrine.\n- Garrow at a third HP offers his sword: wagons now come by the old road, not through the gate. Saddlebags: 40 gp and the winter orders."
+      },
+      {
+        "id": "lanterns:area:hill-road",
+        "scene": "Beacon Hill",
+        "name": "The road below",
+        "x": 88,
+        "y": 178,
+        "w": 40,
+        "h": 22,
+        "todo": "- Dusk: Collector Vorne rides by with four lupren and stops to watch. **DC 13 Wis save** per keeper. She does not come up.\n- Before dawn: Millrace folk come up this path one by one with cups of oil. Restore all lost Resolve.\n- On a clear night from the crown, **Perception DC 12**: where the High Light should be, nothing."
+      }
+    ],
+    "events": [
+      {
+        "id": "lanterns:event:hired",
+        "title": "Maud hires the party; Pip on the road",
+        "when": "Chapter 1 start, first snow in Millrace",
+        "details": "Maud pays 50 gp of temple silver and carries the kept flame from the Millrace common-house hearth (Hettie: *\"Bring it back lit.\"*). Pip meets them with three bits of gossip: wolves on the river road, a wagon with sacking on its wheels, Tam buying sweets in holed silver. Give *The Story So Far*.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:wolves",
+        "title": "Wolves on the river road",
+        "when": "Dusk, on the road to the ferry",
+        "details": "Hungry wolves test the rearmost. They flee at half strength. Tracks lead toward the thorn wood (**Survival DC 12**).",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:night-wagon",
+        "title": "The night wagon crosses",
+        "when": "After midnight, the night after the party arrives",
+        "details": "Pell drives, Skarn rides, raiders walk the wheels; going south empty to collect four at Sallow. Stopping it gives 2 more hours on the chapter 3 clock; letting it go costs 1. Pell, caught: the payer \"keeps a book at the inn with the kettle on its sign\".",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:ferry-vigil",
+        "title": "The Ferry vigil",
+        "when": "The night after the wagon, once three keepers are won",
+        "details": "Dusk: wind on the flame. Midnight: Skarn returns (or the wisp calls the kits). Before dawn: a keeper dozes. At dawn Granfer cuts the first notch in two years. Maud then gives the party the **kept hand-lantern**.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:collectors",
+        "title": "Vesk comes for the miners",
+        "when": "The first evening at Ditchley",
+        "details": "Vesk and hired bruisers come to break Quill's hands for keeping Sorrel's silver and not leaving. Standing up for the miners begins winning Agate.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:dell-vigil",
+        "title": "The Dell vigil",
+        "when": "After the mine is cleared or Hask has parleyed",
+        "details": "The miners go down in a line with lamps lit from the hand-lantern. Dusk: panic in the Weeping Drift. Midnight: the light-shaft mirrors. Before dawn: a starving whelp or Brakka in the drift. Dawn: Agate sees the red star on the hill. **Level 4.**",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:fen-clock",
+        "title": "The fen clock",
+        "when": "Chapter 3: dusk (4th hour after noon) at Reedwick",
+        "details": "Track hours. **9th hour:** the Lesser Hollow reaches Granny's hut. **10th:** it walks the children to the Causeway End. **Midnight:** the wagon arrives; if no Hollow, the escort comes up the reed walk. **1st hour after midnight:** it leaves north. +2 hours if the ferry wagon was stopped, -1 if it got away.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:granny-bargain",
+        "title": "Granny's bargain",
+        "when": "When the party reaches the hut",
+        "details": "100 gp a head, a secret, a lock of hair, or one riddle per child. Her parting words: she said nothing about who else has come to fetch them.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:lamp-isle",
+        "title": "Clearing Lamp Isle",
+        "when": "The night after the rescue, before the Fen vigil",
+        "details": "Withy Marsh's specter and the wisps hold the dry shrine until the lamp is lit.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:fen-vigil",
+        "title": "The Fen vigil",
+        "when": "The night after the rescue",
+        "details": "Needs Elder Tasker's confession to win most of the village. Dusk: voices in the reeds. Midnight: a Lesser Hollow at the light's edge. Before dawn: Granny's offer, or the cold. Afterward Maud fetches *From the Keepers' Book* on seeing Wren's acorn.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:dinner",
+        "title": "Dinner with Sorrel",
+        "when": "Arrival at the Crook and Kettle",
+        "details": "Sorrel offers 200 gp each to go south, then sells Gil. Refused, he says goodnight and sends Moth to the hayloft.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:hayloft",
+        "title": "The knife in the hayloft",
+        "when": "The first night at the inn, when the party goes for Gil",
+        "details": "Moth's crew in the stalls, ordered to leave nobody alive, Gil included.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:escape",
+        "title": "Sorrel runs",
+        "when": "When the party moves on the ledger",
+        "details": "Hypnotic pattern, mirror image, disguise as the Gages, out the back stairs to his horse. If the ledger is threatened he sets it alight: act next turn to save it, or only one page survives (there is always that page). Optional chase to the Wend bridge.",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:hill-vigil",
+        "title": "The last vigil on Beacon Hill",
+        "when": "The night the party brings the ledger home",
+        "details": "Dusk: Vorne rides by and watches. Midnight: small grey shapes at the stones, then Garrow's band. Before dawn: Millrace comes up with oil, restoring all Resolve. The reeve says *\"The light is kept.\"* **Level 5.**",
+        "done": false
+      },
+      {
+        "id": "lanterns:event:epilogue",
+        "title": "No rider from the Watch",
+        "when": "A day after the last vigil",
+        "details": "Pip, without her grin: no rider from the Gray Watch for a month, the gate would not open for the oat cart, and the High Light is dark. Maud: the High Light looks up the pass. Next campaign begins here.",
+        "done": false
+      }
+    ],
+    "npcs": [
+      {
+        "id": "lanterns:npc:maud",
+        "name": "Sister Maud",
+        "scene": "",
+        "role": "keeper of the Hill Light, felari",
+        "info": "Very old, thin, bright-eyed. Slept on the night the Hill went dark because Gil brought her drugged cider; wants the lights kept and to be forgiven. Carries the clay fire-pot. Stays at Ditchley winning miners while the party is in the mine. Gives the **kept hand-lantern** after the Ferry vigil. Owns the Keepers' Book (acorn badge).",
+        "dialog": "Short, quiet sentences, the odd wicked joke.\n- *\"I am old, not finished.\"*\n- First time the party lights a lamp alone: *\"That is a lamp. It will be out by midnight.\"*\n- *\"Not all of them. We save the ones we can reach.\"*\n- Goes silent at the smell of sleeping-draught. Never explains what the Hollow are."
+      },
+      {
+        "id": "lanterns:npc:pip",
+        "name": "Pip Larkspur",
+        "scene": "",
+        "role": "whisken tinker and gossip",
+        "info": "Fast-talking, brave, wants everyone all right and a fair price for a pot. Brings gossip at chapter starts; knows Old Bet at the Crook and Kettle and can get the party in by the kitchen. Told the gentleman in grey nothing.",
+        "dialog": "Gossip at a gallop.\n- *\"You'll never guess. No, go on, guess.\"*\n- Freely: wolves on the road, sacking on wagon wheels, Tam spending holed silver.\n- In the epilogue, without her grin: no rider from the Watch for a month."
+      },
+      {
+        "id": "lanterns:npc:tam",
+        "name": "Tam Ferris",
+        "scene": "Tollow's Ferry",
+        "role": "the bought ferry keeper, bramblin",
+        "info": "Took 40 gp in northern silver and a Warden's pass; Skarn named his three kits to him. Since the 14th he pours river water in the lamp oil and ferries a wagon every third night without looking inside. Kept a knife-cut tally on the windlass post. Breaks once the thorn wood is cleared or the tally is read.",
+        "dialog": "Ears flatten when he lies.\n- Denies everything, glancing at the thorn wood.\n- Broken: it all in a rush; the money, the pass, the grey muzzle who knew the kits' names.\n- Never: what is in the wagons. He made himself not know.\n- If he confesses, asks to keep the hardest watch."
+      },
+      {
+        "id": "lanterns:npc:dilly",
+        "name": "Dilly Ferris",
+        "scene": "Tollow's Ferry",
+        "role": "Tam's wife",
+        "info": "Sharp, tired. Knows Tam goes out \"on the third night, regular as milking\". Furious when she learns the truth, then fiercely on the party's side; wins herself as a keeper.",
+        "dialog": "- *\"Regular as milking, every third night.\"*\n- On learning the truth, to Tam: cold silence, then to the party: *\"What do you need?\"*"
+      },
+      {
+        "id": "lanterns:npc:moss",
+        "name": "Little Moss",
+        "scene": "Tollow's Ferry",
+        "role": "Tam's youngest kit",
+        "info": "Hint-giver: knows the dogs in the wood watch the house, counts the tally dots.",
+        "dialog": "- *\"The dogs in the wood watch our house.\"*\n- *\"One, two, three, like the big dogs.\"*"
+      },
+      {
+        "id": "lanterns:npc:granfer",
+        "name": "Granfer Tollow",
+        "scene": "The Ferry Light",
+        "role": "the Ferry Light's last keeper",
+        "info": "Ancient, lonely; the hamlet stopped coming years ago. Wins himself as a keeper if anyone else does, or at the keepers' cupboard. Weeps at the sealed oil jar.",
+        "dialog": "- *\"Fifty years, and not one of them would sit with me.\"*\n- Hint: *\"My mother used to sing to the stone. I thought she was daft.\"*\n- Can sing the hymn's second verse."
+      },
+      {
+        "id": "lanterns:npc:agate",
+        "name": "Agate Cobb",
+        "scene": "Ditchley",
+        "role": "forewoman of Copperdell, whisken",
+        "info": "Proud, angry, ashamed: she gave the order to run. Draws the mine, teaches the signs; will not go down while the wolves are there. **Insight DC 13**: angry at herself. Won by seeing the chapel, by the party facing Vesk, or Persuasion DC 15 without flattery.",
+        "dialog": "- *\"If you're from the Collector, there's no coin.\"*\n- *\"Mind you, we cut our marks. Anyone can scrawl.\"*\n- At dawn, at the mine mouth: *\"The light is kept.\"*"
+      },
+      {
+        "id": "lanterns:npc:sorrow",
+        "name": "Old Sorrow Pike",
+        "scene": "Ditchley",
+        "role": "the Dell's last keeper",
+        "info": "Blind in one eye; carried the vigil-stick down in his coat. Willing once the mine is clear. Knows the offering box; half-remembers the mirror chains.",
+        "dialog": "- *\"Two on the pick, two on the star, and never touch the middle. Or was it the other way?\"*\n- Sings the hymn badly and with feeling."
+      },
+      {
+        "id": "lanterns:npc:quill",
+        "name": "Quill Merriwether",
+        "scene": "Ditchley",
+        "role": "young miner who took the silver",
+        "info": "Took Sorrel's silver to go south and did not go; 6 gp still in his boot. Vesk's target. Becomes a keeper if allowed to give the silver back without shame.",
+        "dialog": "Nervous, defensive.\n- *\"I was going to go. I just... didn't.\"*"
+      },
+      {
+        "id": "lanterns:npc:bran",
+        "name": "Bran Mallow",
+        "scene": "Ditchley",
+        "role": "miner, Alfie's father",
+        "info": "Son Alfie went after a goat before the lupren came and never returned (he is in Granny's cage). Won if the party promises to look for Alfie, and means it. Comes for Alfie after chapter 3.",
+        "dialog": "- Asks every stranger about a boy of eight with a goat.\n- Quiet, stubborn hope."
+      },
+      {
+        "id": "lanterns:npc:mags",
+        "name": "Mags Heath",
+        "scene": "",
+        "role": "bramblin of Reedwick, Daisy's mother",
+        "info": "Raw with grief and rage; guides the party across the fen at once and teaches the wand code. Tells the village about the bargain if the elder will not. Will not touch Granny's money. First keeper of the Fen Light.",
+        "dialog": "- *\"Have you come about Daisy? Please say you've come about Daisy.\"*\n- *\"She ties them wrong-handed. Of course she does.\"*\n- At dawn: *\"The light is kept.\"*"
+      },
+      {
+        "id": "lanterns:npc:wren",
+        "name": "Wren Barrow",
+        "scene": "",
+        "role": "the miller's granddaughter, nine",
+        "info": "Taken the night the Hill Light went out. Bossy, brave, kept the other children alive with stories; wrote the chalk message. Drew the acorn mark from her grandfather's mill beam: she is the hidden heir of the old kings. **Never confirm it.** Insists on keeping a watch; restores 1 Resolve once unasked. The Hollows look at her.",
+        "dialog": "- *\"I am not scared. (A bit.)\"*\n- *\"She went where the bad wands were.\"*\n- Give her a moment where the others follow her without being asked."
+      },
+      {
+        "id": "lanterns:npc:daisy",
+        "name": "Daisy Heath",
+        "scene": "Sallow Fen",
+        "role": "six, of Reedwick",
+        "info": "Tiny, silent, clings. One level of exhaustion; must be carried. Her return wins the Dunnocks.",
+        "dialog": "Does not speak. Holds on to Wren or whoever carries her."
+      },
+      {
+        "id": "lanterns:npc:alfie",
+        "name": "Alfie Mallow",
+        "scene": "Sallow Fen",
+        "role": "eight, of Copperdell",
+        "info": "Bran's son. Proud, pretends not to have cried. One level of exhaustion.",
+        "dialog": "- *\"I wasn't crying. It's the smoke.\"*"
+      },
+      {
+        "id": "lanterns:npc:nib",
+        "name": "Nib",
+        "scene": "Sallow Fen",
+        "role": "whisken toddler from far away",
+        "info": "Too small to talk; wrapped in Wren's scarf. Nobody comes for him; Hettie takes him in at Millrace. The whistle in the willow roost is his.",
+        "dialog": "No words. Brightens at the sound of the whistle."
+      },
+      {
+        "id": "lanterns:npc:tasker",
+        "name": "Elder Coll Tasker",
+        "scene": "Lamp Isle",
+        "role": "Reedwick's elder, whisken",
+        "info": "Made the bargain (the light for the children's safety) and lost Daisy anyway. **Insight DC 13**: shame, not malice. Persuasion DC 13, or Withy's story, gets him to confess to the village; then he asks for the midnight watch and refuses Granny at dawn.",
+        "dialog": "- Evasive at first: *\"The fen has its ways.\"*\n- Confessing: *\"I sold our light for our children, and she took one anyway.\"*"
+      },
+      {
+        "id": "lanterns:npc:dobbin",
+        "name": "Dobbin Gage",
+        "scene": "The Crook and Kettle",
+        "role": "innkeeper, brackan",
+        "info": "Sorrel bought the Gages' debts two years ago; they hate and fear him. **Insight DC 13**: on the party's side if it is safe to be. Would keep a light if the inn burns.",
+        "dialog": "Low, hurried.\n- *\"The gentleman's expecting you. I'd go, if I were you. Everyone does.\"*"
+      },
+      {
+        "id": "lanterns:npc:nan",
+        "name": "Nan Gage",
+        "scene": "The Crook and Kettle",
+        "role": "innkeeper, brackan",
+        "info": "If promised protection, tells of the panel behind the panelling (the kettle on the mantel). Her kits sleep in the attic.",
+        "dialog": "- *\"He goes in there and I hear it click four times.\"*\n- Only speaks freely once promised her family is safe."
+      },
+      {
+        "id": "lanterns:npc:bet",
+        "name": "Old Bet",
+        "scene": "The Crook and Kettle",
+        "role": "whisken cook",
+        "info": "Has known Pip twenty years. Through her the party gets the run of the house and the back stairs.",
+        "dialog": "Brisk, floury, unimpressed.\n- To Pip's friends: *\"Back door's on the latch after the fiddler stops.\"*"
+      },
+      {
+        "id": "lanterns:npc:gil",
+        "name": "Gil Turvey",
+        "scene": "The Crook and Kettle",
+        "role": "Millrace carter who drugged Maud",
+        "info": "Owed money to Master Lisk; Sorrel bought the debt. Brought Maud the drugged cider; believes it cost Wren. Hiding drunk in the hayloft; Sorrel sells him, then sends Moth to kill him. **Persuasion DC 15** or Moth's note, or Maud's forgiveness, gets a confession; then he climbs Beacon Hill first.",
+        "dialog": "Fat, frightened, drunk.\n- *\"I didn't know what it would do. I didn't know.\"*\n- Never volunteers it was him; it has to be dragged or forgiven out."
+      },
+      {
+        "id": "lanterns:npc:hettie",
+        "name": "Hettie Barrow",
+        "scene": "Beacon Hill",
+        "role": "Wren's mother, keeper of the common-house hearth",
+        "info": "Keeps the first kept flame. A keeper at the Hill whether or not Wren is home. Takes Nib in without a word. Decides which flame lights the Hill.",
+        "dialog": "Few words.\n- *\"Bring it back lit.\"*"
+      },
+      {
+        "id": "lanterns:npc:wendel",
+        "name": "Old Wendel Barrow",
+        "scene": "Beacon Hill",
+        "role": "the old miller",
+        "info": "Wants Wren home before he dies. Kind, deaf in one ear. His mill beam bears the acorn mark. A willing keeper.",
+        "dialog": "- Mishears, warmly.\n- *\"She'll be cold. She never wears her mittens.\"*"
+      },
+      {
+        "id": "lanterns:npc:jory",
+        "name": "Reeve Jory Ashdown",
+        "scene": "Beacon Hill",
+        "role": "Millrace's headman",
+        "info": "Wants no more trouble; forbade the Hill vigil after Wren was taken. Hardest keeper: the ledger line about Millrace and the price per head plus **Persuasion DC 15**, or a word from Wren. Must choose to stay when Vorne passes. Would burn the Ferry Pass if allowed.",
+        "dialog": "Wringing hands, eyes on the door.\n- *\"We gave her what she asked. Don't give her a reason.\"*\n- At dawn: *\"The light is kept.\"*"
+      },
+      {
+        "id": "lanterns:npc:vorne",
+        "name": "Collector Sabeth Vorne",
+        "scene": "Beacon Hill",
+        "role": "the queen's tithe collector, cervan",
+        "info": "Seen, not fought. Rides the road below at dusk with four lupren and watches the village gather. Does not come up. If shown the Ferry Pass she reads it and hands it back.",
+        "dialog": "Says nothing. A long look up the hill, then she turns her horse."
+      }
+    ],
+    "puzzles": [
+      {
+        "id": "lanterns:puzzle:tally",
+        "name": "The windlass tally",
+        "scene": "Tollow's Ferry",
+        "details": "Knife-cuts on the back of the south windlass post, newest at the bottom:\n\n`| | | V • • • | | Λ • • | | V • • • | | Λ • • | |`\n\nPainted on the housing: Λ over NORTH BANK, V over SOUTH BANK. Clawed prints by the north slipway in threes and twos (**Survival DC 13**).",
+        "solution": "Each cut is a night since the lamp went dark. Plain stroke: no wagon. V: a wagon south; Λ: a wagon north; dots: lupren with it. Wagons every third night, alternating: **tomorrow night a wagon comes south with three lupren.** Gives surprise at the wagon and advantage to make Tam confess.",
+        "hints": "- Little Moss counts the dots: \"like the big dogs\".\n- Dilly: \"the third night, regular as milking\".\n- Fallback: **Investigation DC 13**; **Insight DC 13** with Tam watching."
+      },
+      {
+        "id": "lanterns:puzzle:cupboard",
+        "name": "The keepers' cupboard",
+        "scene": "The Ferry Light",
+        "details": "Six bronze studs round the lamp-stone: a ford, a sheepfold, a door, a sill with a cat, a hill, a bell. Above, in worn felari letters: *SHEWE YE LYGHTE WHERE YE SECONDE BIDDETH.*",
+        "solution": "The hymn's second verse: press **ford, fold, door, sill**. A stone drawer slides out. Wrong order: studs spring back.",
+        "hints": "- Sing the hymn (Granfer or Maud).\n- Granfer: \"My mother used to sing to the stone.\"\n- Fallback: **Religion or History DC 13**; **Int DC 15** to see which studs are worn brightest."
+      },
+      {
+        "id": "lanterns:puzzle:signs",
+        "name": "The miners' signs",
+        "scene": "Copperdell mine",
+        "details": "Key (lamp-room board or Agate): stroke = sound roof; two strokes = timber it; broken stroke = roof falling, go quiet; ring = water; cross = bad air; pick = working face; flame = chapel road. The lupren chalked false copies to send people to the sump. Three junctions: top of the ramp, the main drift, the old gallery.",
+        "solution": "Trust only marks **cut into the wood and low** (whisken height). The chapel road is east along the main drift; pass the Weeping Drift quietly. The ramp leads to the gallery and the sump.",
+        "hints": "- High marks smell of lupren (**Survival DC 10**); a whelp grins at them.\n- Agate: \"we cut our marks. Anyone can scrawl.\"\n- Fallback: **Investigation DC 13** sees the high marks are fresh and uncut."
+      },
+      {
+        "id": "lanterns:puzzle:mirrors",
+        "name": "The light-shaft mirrors",
+        "scene": "Copperdell mine",
+        "details": "Three mirrors, each low/level/high; one pull moves a mirror one step (high wraps to low). Pick chain: mirrors 1 and 2. Lamp chain: 2 and 3. Star chain: 3 only. **Start:** low, high, level. **Carving (target):** high, level, low. Snow chokes the top slot: a climber (**DC 13 Athletics** x3) clears it and calls the positions. Midnight test of the Dell vigil.",
+        "solution": "**Pick twice, star twice, lamp never.** The red star shows on the hill: restore 1 Resolve. Behind the third mirror: a **gem of brightness**.",
+        "hints": "- Sorrow Pike: \"Two on the pick, two on the star, never touch the middle.\"\n- Coins on the table for the mirrors.\n- Fallback: **Investigation DC 14**. Each wrong pull costs 10 minutes; three wrong costs 1 Resolve."
+      },
+      {
+        "id": "lanterns:puzzle:wands",
+        "name": "The wands of Hag's Mere",
+        "scene": "Sallow Fen",
+        "details": "Reedwick code (Mags): one knot good ice, two knots thin ice, bent wand turn here, rag open water. Three lines cross the mere: left all one knot (first beside a hole with bubbles); middle all two knots (old sledge runner-marks along it); right mixed, a rag where the ice looks thick.",
+        "solution": "Granny ties her wands to lie: every sign means its opposite. **The middle line is safe** and saves an hour. A wrong line: **DC 12 Dex save** each, and the harpies strike there.",
+        "hints": "- The bubbles by the first one-knot wand.\n- Mags: \"She ties them wrong-handed.\"\n- Fallback: **Survival DC 15** or **Nature DC 13**."
+      },
+      {
+        "id": "lanterns:puzzle:riddles",
+        "name": "Granny's riddles",
+        "scene": "Sallow Fen",
+        "details": "One child per riddle answered; a wrong answer costs the answerer the memory of a loved one's face until spring.\n1. Struck from flint, only a lamp; carried hand to hand, something more.\n2. A bed and never sleeps, banks and never a coin, carried your wagon in the dark.\n3. Walks small and still; footprints start where it stands and end where it stops.\n4. Sorrel pays twenty a head: what did I pay?",
+        "solution": "1. A kept flame (hearth-flame, vigil-flame). 2. The Wend, the river. 3. The cold (the Hollow, the cold girl; from the hymn). 4. Nothing: she stole them.",
+        "hints": "- The hymn handout; Wren's chalk (\"the cold girl\"); Tam's ferry.\n- Players may confer.\n- Fallback: one **Int DC 13** per riddle; on a failure that player must still answer or pass."
+      },
+      {
+        "id": "lanterns:puzzle:strongbox",
+        "name": "Sorrel's strongbox",
+        "scene": "The Crook and Kettle",
+        "details": "Four brass dials, each turning through a star, a boat, a pick, a reed, a tower and flame. Sorrel's wall map: black pins with flags *R. 26* (Fen), *F. 1* (Hill), *F. 14* (Ferry), *F. 20* (Dell); the High Light pin unflagged, *not ours*. Opened wrongly or forced: oil phial and striker burn the ledger, 2d6 fire to the opener (**DC 13 Dex** half).",
+        "solution": "Lamps in the order bought, Reaping Moon before Frost Moon: **reed, star, boat, pick**. The tower is a decoy. Or the key on Sorrel's wrist.",
+        "hints": "- Sorrel: \"I like my accounts in order.\"\n- Nan: four clicks.\n- Fallback: **Investigation DC 15**; **thieves' tools DC 15** opens it but the trap stays live (**Investigation DC 13** to spot, **thieves' tools DC 13** to disarm)."
+      },
+      {
+        "id": "lanterns:puzzle:acorn",
+        "name": "The acorn beneath a crown",
+        "scene": "",
+        "details": "A clue chain across the campaign: the acorn beneath a crown cut on the Ferry shrine, over the Deep Chapel door, on Lamp Isle and under the moss on Beacon Hill; Wren's chalk drawing copies it from her grandfather's mill beam; *From the Keepers' Book* names it the old kings' badge.",
+        "solution": "Wren is the hidden heir. **Never confirm it** in this campaign; let the players draw the line.",
+        "hints": "- Maud goes quiet at Wren's drawing and fetches her book.\n- Clearing the moss on the Hill shrine in front of the village."
+      }
+    ]
+  }
 }
