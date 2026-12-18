@@ -15532,6 +15532,16 @@ a.hm-name:hover {
 .float-chat .log li {
   border-color: rgba(255, 255, 255, 0.08);
 }
+/* A shared spell or feature card: no card behind it over the map, its soft text lightened. */
+.float-chat .log li.chat.spell {
+  background: none;
+  border-color: transparent;
+}
+.float-chat .shared-spell .ss-kind,
+.float-chat .shared-spell .ss-by,
+.float-chat .shared-spell .ss-meta {
+  color: rgba(243, 234, 214, 0.7);
+}
 .float-chat .chatbox {
   pointer-events: auto;
   margin-top: 4px;
