@@ -358,6 +358,13 @@ html.map-moving * {
   pointer-events: none;
   image-rendering: pixelated;
 }
+/* Heights' contours, drawn once at full size and shown as a picture. */
+.zoomer img.heights {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
 /* The 5 ft grid (as GRID_LINE in the board's code). */
 .zoomer .grid-lines {
   pointer-events: none;

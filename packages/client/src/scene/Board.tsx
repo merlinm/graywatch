@@ -2716,13 +2716,25 @@ export function Board(props: BoardProps) {
    * Heights by contour, not colour: a ledge (two levels side by side) is a
    * hard line with hachures falling to the lower side; a ramp's end is a
    * dashed line, and its sides, which can't be crossed, draw as ledges.
+   * Drawn once and shown as a picture: a canvas on the board is a layer the
+   * browser composites again at every frame a token walks. Only while the
+   * height tool paints is it the live canvas itself.
    */
+  const heightLive = props.tool === 'height';
+  const heightOff = useRef<HTMLCanvasElement | null>(null);
+  const [heightUrl, setHeightUrl] = useState<string | null>(null);
   useEffect(() => {
-    const g = heightCanvas.current?.getContext('2d');
+    const hs = props.heights;
+    if (!hs || !props.showHeights) return void setHeightUrl(null);
+    const cv = heightLive ? heightCanvas.current : (heightOff.current ??= document.createElement('canvas'));
+    if (!cv) return;
+    if (!heightLive) {
+      cv.width = map.width * PX;
+      cv.height = map.height * PX;
+    }
+    const g = cv.getContext('2d');
     if (!g) return;
     g.clearRect(0, 0, map.width * PX, map.height * PX);
-    const hs = props.heights;
-    if (!hs || !props.showHeights) return;
     const { cols, rows } = heightGrid(map);
     const S = PX;
     /* A level's rank; a ramp is half a level above the lowest it joins. */
@@ -2811,7 +2823,8 @@ export function Board(props: BoardProps) {
       g.stroke();
       g.restore();
     }
-  }, [map, props.heights, props.showHeights]);
+    if (!heightLive) return showAsPicture(cv, setHeightUrl);
+  }, [map, props.heights, props.showHeights, heightLive]);
 
   /*
    * The raised tops and ramps show the board as it is under them: the
@@ -4318,8 +4331,9 @@ export function Board(props: BoardProps) {
           {terrainUrl && <img className="terrain" src={terrainUrl} alt="" draggable={false} width={w} height={h} style={{ opacity: props.terrainOpacity }} />}
           {/* Heights fade with the terrain colours (a map's picture often draws them already); full while painting them. */}
           {/* Heights' contours need the full size: only drawn when there are any to show. */}
-          {props.heights && props.showHeights && (
-            <canvas ref={heightCanvas} width={w} height={h} style={{ opacity: props.tool === 'height' ? 1 : props.terrainOpacity }} />
+          {props.heights && props.showHeights && heightLive && <canvas ref={heightCanvas} width={w} height={h} />}
+          {props.heights && props.showHeights && !heightLive && heightUrl && (
+            <img className="heights" src={heightUrl} alt="" draggable={false} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
           )}
           <div className="grid-lines" style={{ width: w, height: h, backgroundSize: `${5 * PX}px ${5 * PX}px` }} />
           {fog && fogUrl && <img className="fog" src={fogUrl} alt="" draggable={false} width={w} height={h} />}
