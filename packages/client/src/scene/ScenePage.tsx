@@ -14,6 +14,7 @@ import {
   aimsToward,
   isAlive,
   isHostile,
+  crowds,
   withinFt,
   decideScene,
   seededRng,
@@ -945,7 +946,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    * board and token.
    */
   const nearCosts = useRef<{ board: RulesBoard; id: string; budgetFt: number; costFt: Float64Array } | null>(null);
-  const toward = (c: Creature, to: Cell): { path: Cell[]; costFt: number } | null => {
+  const toward = (c: Creature, to: Cell, beside?: Creature): { path: Cell[]; costFt: number } | null => {
     if (!board || freeMoves) return null;
     const { width: w, height: h } = board.map;
     if (to.x < 0 || to.y < 0 || to.x >= w || to.y >= h) return null;
@@ -965,6 +966,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         const xs = edge ? Array.from({ length: 2 * r + 1 }, (_, k) => to.x - r + k) : [to.x - r, to.x + r];
         for (const x of xs) {
           if (x < 0 || x >= w || (x === c.pos.x && y === c.pos.y) || !Number.isFinite(f.costFt[y * w + x]!)) continue;
+          if (beside && crowds({ pos: { x, y }, sizeFt: c.sizeFt }, beside)) continue;
           const d = Math.hypot(x - to.x, y - to.y);
           if (d < bestD) ((bestD = d), (best = { x, y }));
         }
@@ -973,7 +975,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return best && bestD < Math.hypot(c.pos.x - to.x, c.pos.y - to.y) ? route(c.id, best) : null;
   };
   const planPath = useCallback(
-    (id: string, to: Cell) => {
+    (id: string, to: Cell, beside?: string) => {
       const c = board?.creatures[id];
       /* The GM's free hand, or an ethereal creature (a dryad): straight there, through anything. */
       if (c && (freeHand || c.ethereal)) {
@@ -986,6 +988,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
        * Into ground never seen: unclear, whether or not it can be reached (the cursor mustn't tell). In sight and out of the way (walled,
        * taken, hemmed in by foes): obstructed. Either goes as near as it can. Ground in sight it could reach, only not this turn: no move.
        */
+      /* Up to another creature: a plain move to the nearest spot beside it. */
+      const by = beside ? board!.creatures[beside] : undefined;
+      if (by && !freeMoves) {
+        const found = toward(c, to, by);
+        return found ? { path: found.path, warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null, costFt: found.costFt } : null;
+      }
       const fogged = unseen(to);
       let found = route(id, to);
       let aim: MovePlan['aim'] = fogged ? 'unclear' : undefined;

@@ -28,6 +28,8 @@ import {
   type Height,
   type MapShape,
   type MapObject,
+  isHostile,
+  isAlive,
   LIGHTS,
   type LightLevel,
 } from '@graywatch/engine';
@@ -157,7 +159,8 @@ export interface BoardProps {
   /** The game clock, in seconds: for the time a token's effects have left, in its tooltip. */
   clock?: number;
   canDrag(id: string): boolean;
-  planPath(id: string, to: Cell): MovePlan | null;
+  /** beside: walk up to that creature instead, as near as it gets. */
+  planPath(id: string, to: Cell, beside?: string): MovePlan | null;
   /** While a token is dragged in combat: its feet of movement left, and each map point's walking cost (null: moves go straight). */
   moveRange?(id: string): { budgetFt: number; walk: { costFt: Float64Array; foe: Uint8Array } | null } | null;
   onHover(p: Cell | null): void;
@@ -3168,25 +3171,33 @@ export function Board(props: BoardProps) {
   /* own: the token under the pointer (as it went down, for a click: the map holds the pointer after). */
   const rightTarget = (e: { clientX: number; clientY: number; target: EventTarget | null }, own = tokenAt(e.target, e)) => {
     if (!rightMover) return null;
-    const foe = figureAt(e, rightMover) ?? (own && own !== rightMover ? own : null);
-    if (own === rightMover && !foe) return { kind: 'menu' as const };
+    const other = figureAt(e, rightMover) ?? (own && own !== rightMover ? own : null);
+    if (own === rightMover && !other) return { kind: 'menu' as const };
+    /*
+     * Another token: a foe that can be struck is struck. Any other (a friend, a bystander, a foe not to be struck now) is walked up to,
+     * as near as it gets; the dead are no obstacle, and the move goes right where the pointer is.
+     */
+    const mc = board.creatures[rightMover];
+    const oc = other ? board.creatures[other] : undefined;
+    const dead = !!oc && (!isAlive(oc) || oc.death.dead);
+    const foe = oc && !dead && mc && isHostile(mc, oc) ? other : null;
+    const beside = oc && !dead ? other : null;
     /* Off the map altogether: nowhere to go. */
-    if (!foe && !onMap(e)) return { kind: 'blocked' as const };
-    const cell = feet(e);
-    const key = foe ? `foe:${foe}` : `${cell.x},${cell.y}`;
+    if (!other && !onMap(e)) return { kind: 'blocked' as const, near: null };
+    const cell = beside ? oc!.pos : feet(e);
+    const key = beside ? `by:${beside}` : `${cell.x},${cell.y}`;
     const r = rightPlans.current;
     if (!(r && r.board === board && r.mover === rightMover && r.key === key)) {
-      const strike = foe && props.strikeAt && props.onStrike ? { foe, plan: props.strikeAt(rightMover, foe, board.creatures[rightMover]!.pos) } : null;
-      rightPlans.current = { board, mover: rightMover, key, strike, move: foe ? null : props.planPath(rightMover, cell) };
+      const strike = foe && props.strikeAt && props.onStrike ? { foe, plan: props.strikeAt(rightMover, foe, mc!.pos) } : null;
+      rightPlans.current = { board, mover: rightMover, key, strike, move: strike?.plan ? null : props.planPath(rightMover, cell, beside ?? undefined) };
     }
     const now = rightPlans.current!;
     /* On its walk in an encounter: no other move, nor a strike that needs a step first. */
     const locked = !!props.moveLocked?.(rightMover);
-    if (foe) {
-      if (!now.strike?.plan) return { kind: 'menu' as const };
-      return locked && now.strike.plan.path.length ? { kind: 'blocked' as const } : { kind: 'strike' as const, foe, plan: now.strike.plan };
-    }
-    return now.move && !locked ? { kind: 'move' as const, path: now.move.path, aim: now.move.aim } : { kind: 'blocked' as const };
+    if (foe && now.strike?.plan)
+      return locked && now.strike.plan.path.length ? { kind: 'blocked' as const, near: other } : { kind: 'strike' as const, foe, plan: now.strike.plan };
+    if (!now.move || locked) return { kind: 'blocked' as const, near: other };
+    return { kind: 'move' as const, path: now.move.path, aim: now.move.aim, near: other };
   };
   const [rightAim, setRightAim] = useState<{ kind: keyof typeof RIGHT_CURSORS; foe: string | null } | null>(null);
   const aimAt = (e: React.PointerEvent | null) => {
@@ -3195,7 +3206,7 @@ export function Board(props: BoardProps) {
       t && t.kind !== 'menu'
         ? {
             kind: t.kind === 'strike' && !t.plan.canAttack ? ('spent' as const) : t.kind === 'move' && t.aim ? t.aim : t.kind,
-            foe: t.kind === 'strike' ? t.foe : null,
+            foe: t.kind === 'strike' ? t.foe : t.kind === 'move' || t.kind === 'blocked' ? (t.near ?? null) : null,
           }
         : null;
     if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe) setRightAim(next);
