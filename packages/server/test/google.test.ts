@@ -81,7 +81,7 @@ async function signIn(code: string, next = '/invite/abc') {
 
 describe('Google sign-in', () => {
   it('says which sign-ins this server offers', async () => {
-    expect(await (await get('/api/auth/methods')).json()).toEqual({ google: true, dev: false });
+    expect(await (await get('/api/auth/methods')).json()).toEqual({ google: true, dev: false, admin: false });
     expect((await get('/api/dev/accounts')).status).toBe(404);
   });
 

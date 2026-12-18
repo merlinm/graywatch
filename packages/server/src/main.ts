@@ -76,6 +76,13 @@ if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
   console.log(`Google sign-in is on${allow.length ? ` for ${allow.length} allowed address(es)` : ' for anyone with a Google account'}`);
 } else if (!devSignIn) console.warn('no sign-in is set up: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
 
+/* The site admin's secret: entered once in the browser (at #/admin), it unlocks the admin menu. */
+let adminToken: string | null = env.GRAYWATCH_ADMIN_TOKEN?.trim() || null;
+if (adminToken && adminToken.length < 24) {
+  console.error('GRAYWATCH_ADMIN_TOKEN is too short to be safe (at least 24 characters, e.g. from: openssl rand -hex 32): admin is off');
+  adminToken = null;
+} else if (adminToken) console.log('admin is on');
+
 const certFile = env.GRAYWATCH_TLS_CERT;
 const keyFile = env.GRAYWATCH_TLS_KEY;
 if (!!certFile !== !!keyFile) {
@@ -113,6 +120,7 @@ const gateway = createGateway({
   secureCookies: env.GRAYWATCH_SECURE === '1' || !!tls,
   pictureLimits,
   demoBot: {},
+  adminToken,
 });
 if (tls) {
   /* Certificates are renewed every couple of months: look for a new one hourly. */

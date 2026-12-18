@@ -16215,3 +16215,94 @@ button.cast-go.ready {
     filter: blur(3px) brightness(1.1);
   }
 }
+
+/* The site admin (admin.tsx): the menu's lock as a menu row, the players' table, and the banner while signed in as a player. */
+.topnav .nav-menu-list button.link {
+  padding: 6px 14px;
+  text-decoration: none;
+  text-align: left;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.topnav .nav-menu-list button.link:hover {
+  background: #efe7d6;
+  text-decoration: none;
+}
+.admin-page .admin-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+  padding: 16px 18px;
+}
+.admin-unlock button {
+  align-self: flex-start;
+}
+.admin-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.admin-tools input {
+  width: 280px;
+}
+.admin-page .card {
+  padding: 8px 12px;
+  overflow-x: auto;
+}
+table.admin-players {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+table.admin-players th,
+table.admin-players td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(92, 58, 24, 0.15);
+  text-align: left;
+  vertical-align: top;
+}
+table.admin-players th {
+  white-space: nowrap;
+  font-family: var(--serif);
+}
+table.admin-players tr.banned td {
+  color: var(--ink-soft);
+  background: rgba(161, 17, 17, 0.06);
+}
+.admin-banned {
+  color: var(--crimson);
+  font-weight: 600;
+}
+.admin-actions {
+  white-space: nowrap;
+}
+.admin-actions button + button {
+  margin-left: 12px;
+}
+button.link.danger {
+  color: var(--crimson);
+}
+.acting-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 12px;
+  background: #5a1a1a;
+  color: #f4e7c8;
+  font-family: var(--serif);
+}
+.acting-banner button.link {
+  color: #ffd34d;
+}
+.acting-banner.floating {
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  z-index: 50;
+  border: 1px solid #b58a2a;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}

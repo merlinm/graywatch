@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]]. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]]. */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -23,6 +23,7 @@ import { CampaignLibraryPage } from './CampaignLibraryPage';
 import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
 import { HelpPage } from './help/HelpPage';
+import { ActingBanner, AdminMenu, AdminPage, loadAdmin, type AdminState } from './admin';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -53,6 +54,13 @@ export function App() {
   useEffect(() => {
     load();
   }, [load, hash]);
+  /* The site admin: whether this browser has unlocked it, and is signed in as a player by it. */
+  const [admin, setAdmin] = useState<AdminState | null>(null);
+  const reloadAdmin = useCallback(() => void loadAdmin().then(setAdmin), []);
+  const signedIn = me?.accountId;
+  useEffect(() => {
+    if (signedIn) reloadAdmin();
+  }, [signedIn, reloadAdmin]);
 
   if (error) return <p className="error">{error}</p>;
   if (me === undefined) return <p>Loading…</p>;
@@ -64,6 +72,7 @@ export function App() {
     return (
       <>
         <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />
+        {admin?.impersonating && <ActingBanner name={me.displayName} floating />}
         <DialogHost />
       </>
     );
@@ -72,6 +81,7 @@ export function App() {
     return (
       <>
         <MapEditorPage key={hash} owner={Number(mapPage[1])} mapId={Number(mapPage[2])} />
+        {admin?.impersonating && <ActingBanner name={me.displayName} floating />}
         <DialogHost />
       </>
     );
@@ -88,11 +98,13 @@ export function App() {
     await api('POST', '/signout');
     session.forget();
     setGreet(false);
+    setAdmin(null);
     setMe(null);
   };
   return (
     <div className="shell">
-      <TopNav me={me} crumbs={crumbsFor(hash, me)} onSignOut={signOut} />
+      <TopNav me={me} crumbs={crumbsFor(hash, me)} onSignOut={signOut} admin={admin?.admin && <AdminMenu onChange={reloadAdmin} />} />
+      {admin?.impersonating && <ActingBanner name={me.displayName} />}
       <main className="shell-main">
         {unchosenName(me.displayName) && hash !== '#/account' && (
           <p className="choose-name">
@@ -101,6 +113,8 @@ export function App() {
         )}
         {hash === '#/account' ? (
           <AccountPage me={me} reloadMe={load} />
+        ) : hash === '#/admin' ? (
+          <AdminPage state={admin} onChange={reloadAdmin} />
         ) : fullSheet ? (
           <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />
         ) : character ? (

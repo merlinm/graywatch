@@ -4,7 +4,7 @@
  * who is signed in.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import type { Me } from './api';
 import { Crest } from './Crest';
@@ -34,6 +34,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/maps') return [{ label: 'Maps' }];
   if (hash === '#/campaigns') return [{ label: 'Campaigns' }];
   if (hash === '#/account') return [{ label: 'Your account' }];
+  if (hash === '#/admin') return [{ label: 'Admin' }];
   if (hash === '#/monsters') return [{ label: 'Monsters' }];
   if (hash === '#/homebrew') return [{ label: 'Homebrew' }];
   const hb = /^#\/homebrew\/classes\/([a-z0-9-]+)$/.exec(hash);
@@ -67,7 +68,7 @@ export function Brand() {
 }
 
 /** A drop-down menu's box: closed by a click elsewhere (and, by its links, once one is followed). */
-function useMenuBox() {
+export function useMenuBox() {
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -159,7 +160,8 @@ export function HelpMenu({ newTab = false }: { newTab?: boolean }) {
   );
 }
 
-export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onSignOut(): void }) {
+/** `admin`: the Admin menu, where this browser has unlocked it. */
+export function TopNav({ me, crumbs, onSignOut, admin }: { me: Me; crumbs: Crumb[]; onSignOut(): void; admin?: ReactNode }) {
   return (
     <header className="topnav">
       <Brand />
@@ -174,6 +176,7 @@ export function TopNav({ me, crumbs, onSignOut }: { me: Me; crumbs: Crumb[]; onS
       </nav>
       <LibraryMenu me={me} />
       <HelpMenu />
+      {admin}
       <a className="who" href="#/account" title="Your account: the name other players see">
         {me.displayName}
       </a>

@@ -14,7 +14,7 @@
  * development sign-in (pick an account), enabled by GRAYWATCH_DEV_SIGNIN=1.
  */
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -143,6 +143,8 @@ export interface GatewayOptions {
   pictureLimits?: PictureLimits;
   /** Play the bot's side of demo battles (demoBot.ts); `pauseMs` between its moves. Missing: no bot. */
   demoBot?: { pauseMs?: number } | null;
+  /** The site admin's secret (GRAYWATCH_ADMIN_TOKEN): whoever enters it may list, ban and act as players. Missing: no admin. */
+  adminToken?: string | null;
 }
 
 export interface Gateway {
@@ -155,6 +157,11 @@ export interface Gateway {
 const COOKIE = 'gw_signin';
 /* While signing in with Google: the state sent there, and the page to come back to. */
 const OAUTH_COOKIE = 'gw_oauth';
+/* The admin, unlocked by the admin token: an expiry and its signature, keyed by the token (a new token undoes every unlock). */
+const ADMIN_COOKIE = 'gw_admin';
+const ADMIN_MS = 12 * 3600_000;
+/* While the admin acts as a player: the admin's own sign-in, to come back to. */
+const BACK_COOKIE = 'gw_back';
 const MAX_BODY = 1 << 20;
 
 /*
@@ -331,7 +338,7 @@ const gzipOk = new WeakSet<http.ServerResponse>();
 const GZIP_FROM = 1400;
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
 
-function send(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+function send(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string | string[]> = {}) {
   let since = performance.now();
   const json = JSON.stringify(body);
   stage('json', since);
@@ -339,7 +346,7 @@ function send(res: http.ServerResponse, status: number, body: unknown, headers: 
   const zipped = gzipOk.has(res) && json.length >= GZIP_FROM ? gzipSync(json, { level: 4 }) : null;
   if (zipped) stage('gzip', since);
   const t = timing.getStore();
-  const head: Record<string, string> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers };
+  const head: Record<string, string | string[]> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers };
   if (t) head['server-timing'] = [`db;dur=${t.db.toFixed(1)};desc="${t.n} queries"`, ...t.each, `app;dur=${(performance.now() - t.t0).toFixed(1)}`].join(', ');
   if (zipped) {
     res.writeHead(status, { ...head, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
@@ -482,6 +489,134 @@ export function createGateway(opts: GatewayOptions): Gateway {
     res.end();
   };
 
+  /* ---------------- the site admin ---------------- */
+
+  const adminSig = (exp: string) => createHmac('sha256', opts.adminToken!).update(`admin.${exp}`).digest('base64url');
+  const sameSecret = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
+
+  function isAdmin(req: http.IncomingMessage): boolean {
+    if (!opts.adminToken) return false;
+    const [exp, sig] = (cookieValue(req, ADMIN_COOKIE) ?? '').split('.');
+    return !!exp && !!sig && /^\d+$/.test(exp) && Number(exp) > Date.now() && sameSecret(sig, adminSig(exp));
+  }
+  function requireAdmin(req: http.IncomingMessage) {
+    if (!isAdmin(req)) throw new HttpError(403, 'not_admin', 'unlock admin first');
+  }
+
+  /* Wrong tokens, per address: a few tries, then a wait. */
+  const adminMisses = new Map<string, { n: number; since: number }>();
+  const MISS_LIMIT = 5;
+  const MISS_MS = 15 * 60_000;
+  function adminUnlock(req: http.IncomingMessage, token: unknown): string {
+    const who = req.socket.remoteAddress ?? '?';
+    const now = Date.now();
+    const m = adminMisses.get(who);
+    const tries = m && now - m.since < MISS_MS ? m : { n: 0, since: now };
+    if (tries.n >= MISS_LIMIT) throw new HttpError(429, 'too_many', 'too many wrong tokens; try again later');
+    if (!opts.adminToken || typeof token !== 'string' || !sameSecret(token.trim(), opts.adminToken)) {
+      if (adminMisses.size > 10_000) adminMisses.clear();
+      adminMisses.set(who, { n: tries.n + 1, since: tries.since });
+      throw new HttpError(403, 'wrong_token', 'that is not the admin token');
+    }
+    adminMisses.delete(who);
+    const exp = String(now + ADMIN_MS);
+    return `${ADMIN_COOKIE}=${exp}.${adminSig(exp)}; ${cookieFlags}; Max-Age=${ADMIN_MS / 1000}`;
+  }
+
+  /* A banned account: every remembered sign-in and tab of it forgotten, its live pages cut off. */
+  function forgetAccount(accountId: number) {
+    for (const [token, v] of signedIn) if (v.accountId === accountId) signedIn.delete(token);
+    for (const key of liveSessions) if (key.startsWith(`${accountId}.`)) liveSessions.delete(key);
+    for (const w of watchers) if (w.accountId === accountId) w.ws.close(4003, 'banned');
+  }
+
+  async function admin(req: http.IncomingMessage, res: http.ServerResponse, route: string, path: string[]) {
+    if (!opts.adminToken) throw new HttpError(404, 'not_found', 'no such route');
+    if (route === 'GET /admin/me') return send(res, 200, { admin: isAdmin(req), impersonating: !!cookieValue(req, BACK_COOKIE) });
+    if (route === 'POST /admin/unlock') return send(res, 200, { admin: true }, { 'set-cookie': adminUnlock(req, (await readJson(req)).token) });
+    if (route === 'POST /admin/lock') return send(res, 200, { admin: false }, { 'set-cookie': `${ADMIN_COOKIE}=; ${cookieFlags}; Max-Age=0` });
+
+    /* Back from acting as a player: that sign-in ends, the admin's own returns. Needs no unlock, only the admin's own sign-in kept aside. */
+    if (route === 'POST /admin/return') {
+      const back = cookieValue(req, BACK_COOKIE);
+      if (!back) throw new HttpError(409, 'not_impersonating', 'not acting as anyone');
+      const token = cookieToken(req);
+      if (token && token !== back) {
+        await endSession(pool, hashToken(token));
+        signedIn.delete(token);
+      }
+      return send(
+        res,
+        200,
+        { ok: true },
+        { 'set-cookie': [`${COOKIE}=${back}; ${cookieFlags}; Max-Age=${30 * 86400}`, `${BACK_COOKIE}=; ${cookieFlags}; Max-Age=0`] },
+      );
+    }
+
+    requireAdmin(req);
+    if (route === 'GET /admin/accounts') {
+      const r = await pool.query<{
+        account_id: number;
+        display_name: string;
+        emails: string[];
+        created: Date;
+        last_seen: Date | null;
+        banned: Date | null;
+        campaigns: number;
+        characters: number;
+      }>('SELECT * FROM gw.admin_accounts()');
+      const me = await accountOf(req);
+      return send(
+        res,
+        200,
+        r.rows.map((a) => ({
+          accountId: Number(a.account_id),
+          displayName: a.display_name,
+          emails: a.emails,
+          created: a.created,
+          lastSeen: a.last_seen,
+          banned: a.banned,
+          campaigns: a.campaigns,
+          characters: a.characters,
+          you: Number(a.account_id) === me,
+        })),
+      );
+    }
+    if (path.length === 4 && path[1] === 'accounts') {
+      const accountId = posInt(path[2], 'account');
+      if (route === `POST /admin/accounts/${path[2]}/ban`) {
+        const ban = (await readJson(req)).banned;
+        if (typeof ban !== 'boolean') throw new HttpError(400, 'bad_request', 'banned must be true or false');
+        if (ban && accountId === (await accountOf(req))) throw new HttpError(409, 'yourself', 'you cannot ban the account you are signed in as');
+        const r = await pool.query<{ ok: boolean }>('SELECT gw.account_ban($1, $2) AS ok', [accountId, ban]);
+        if (!r.rows[0]!.ok) throw new HttpError(404, 'not_found', 'no such account');
+        if (ban) forgetAccount(accountId);
+        return send(res, 200, { accountId, banned: ban });
+      }
+      /* Act as a player: signed in as them, the admin's own sign-in kept aside to come back to. */
+      if (route === `POST /admin/accounts/${path[2]}/impersonate`) {
+        const back = cookieValue(req, BACK_COOKIE);
+        const token = cookieToken(req);
+        const fresh = randomBytes(32).toString('base64url');
+        const r = await pool.query('SELECT gw.session_open(a.account_id, $2) FROM gw.account a WHERE a.account_id = $1 AND a.banned IS NULL AND NOT a.bot', [
+          accountId,
+          hashToken(fresh),
+        ]);
+        if (!r.rowCount) throw new HttpError(404, 'not_found', 'no such account, or it is banned');
+        /* Already acting as someone: that sign-in ends; the admin's own stays aside. */
+        if (back && token && token !== back) {
+          await endSession(pool, hashToken(token));
+          signedIn.delete(token);
+        }
+        const keep = back ?? token;
+        const cookies = [`${COOKIE}=${fresh}; ${cookieFlags}; Max-Age=${86400}`];
+        if (keep) cookies.push(`${BACK_COOKIE}=${keep}; ${cookieFlags}; Max-Age=${30 * 86400}`);
+        return send(res, 200, { accountId }, { 'set-cookie': cookies });
+      }
+    }
+    throw new HttpError(404, 'not_found', 'no such route');
+  }
+
   /* Google: off to Google, then back with a code that becomes a signed-in account. */
   async function google(req: http.IncomingMessage, res: http.ServerResponse, route: string, url: URL) {
     const g = opts.google;
@@ -501,7 +636,12 @@ export function createGateway(opts: GatewayOptions): Gateway {
     try {
       const who = await exchange(g, code);
       /* The provider's name for the person is not used: their name here is their own choice, on the account page. */
-      const r = await pool.query<{ account_id: number }>('SELECT account_id FROM gw.account_login($1, $2, $3)', ['google', who.subject, who.email]);
+      /* An account made by this very sign-in is not seen by the join (one statement, one snapshot): new, so not banned. */
+      const r = await pool.query<{ account_id: number; banned: boolean }>(
+        'SELECT l.account_id, a.banned IS NOT NULL AS banned FROM gw.account_login($1, $2, $3) l LEFT JOIN gw.account a ON a.account_id = l.account_id',
+        ['google', who.subject, who.email],
+      );
+      if (r.rows[0]!.banned) return fail('this account is banned');
       return redirect(res, `/#${next}`, [clear, await signInCookie(Number(r.rows[0]!.account_id))]);
     } catch (err) {
       if (err instanceof SignInError) return fail(err.message);
@@ -516,7 +656,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
     const route = `${method} /${path.join('/')}`;
 
     if (route === 'GET /health') return send(res, 200, { ok: true });
-    if (route === 'GET /auth/methods') return send(res, 200, { google: !!opts.google, dev: opts.devSignIn });
+    if (route === 'GET /auth/methods') return send(res, 200, { google: !!opts.google, dev: opts.devSignIn, admin: !!opts.adminToken });
+    if (path[0] === 'admin') return admin(req, res, route, path);
     if (route === 'GET /auth/google' || route === 'GET /auth/google/callback') return google(req, res, route, url);
 
     if (path[0] === 'dev') {
@@ -534,17 +675,21 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (route === 'POST /dev/signin') {
         const body = await readJson(req);
         const accountId = posInt(body.accountId, 'accountId');
-        const ok = await pool.query('SELECT 1 FROM gw.account WHERE account_id = $1', [accountId]);
+        const ok = await pool.query<{ banned: boolean }>('SELECT banned IS NOT NULL AS banned FROM gw.account WHERE account_id = $1', [accountId]);
         if (!ok.rowCount) throw new HttpError(404, 'not_found', 'no such account');
+        if (ok.rows[0]!.banned) throw new HttpError(403, 'banned', 'this account is banned');
         return signIn(res, accountId);
       }
     }
 
     if (route === 'POST /signout') {
-      const token = cookieToken(req);
-      if (token) await endSession(pool, hashToken(token));
-      if (token) signedIn.delete(token);
-      return send(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; ${cookieFlags}; Max-Age=0` });
+      /* Acting as a player, the admin's own sign-in kept aside ends too. */
+      for (const token of [cookieToken(req), cookieValue(req, BACK_COOKIE)]) {
+        if (!token) continue;
+        await endSession(pool, hashToken(token));
+        signedIn.delete(token);
+      }
+      return send(res, 200, { ok: true }, { 'set-cookie': [`${COOKIE}=; ${cookieFlags}; Max-Age=0`, `${BACK_COOKIE}=; ${cookieFlags}; Max-Age=0`] });
     }
 
     /* A token picture for the campaign's Discord channel, which fetches it without signing in: the link is signed (avatarSig). */
