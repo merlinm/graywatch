@@ -248,7 +248,8 @@ export interface BoardProps {
 
 /** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
 /** A move previewed: its path, where it provokes, and its cost in feet. */
-export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number };
+/** aim: where it leads is not plain: 'unclear', into ground never seen (it goes as far as it can); 'obstructed', walled or taken (as near as it can). */
+export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number; aim?: 'unclear' | 'obstructed' };
 
 /** A creature walking its path (cells, from where it stood), from start (ms since the epoch) for duration ms. */
 export interface Walk {
@@ -2152,12 +2153,23 @@ const BLADES_SVG =
   "<g transform='translate(28 3)' fill='none' stroke-linecap='round'><path d='M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4' stroke='#111' stroke-width='5'/><path d='M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4' stroke='#fff' stroke-width='2.4'/></g>";
 const BLADES_NO =
   "<line x1='29' y1='25' x2='51' y2='3' stroke='#111' stroke-width='5'/><line x1='29' y1='25' x2='51' y2='3' stroke='#e03131' stroke-width='2.6'/>";
+const FEET_WARN = FEET_SVG.replace("fill='#fff'", "fill='#ffc61a'");
+/* A dark disc at the top right, with a question mark in it. */
+const ASK_BADGE =
+  "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.8 6.2a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.2.9-1.2 1.8v.6' fill='none' stroke='#ffc61a' stroke-width='2' stroke-linecap='round'/><circle cx='51.5' cy='13.4' r='1.2' fill='#ffc61a'/>";
+/* A dark disc at the top right, crossed out: no way through. */
+const CROSS_BADGE =
+  "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.5 5l6 6M54.5 5l-6 6' stroke='#ffc61a' stroke-width='2.2' stroke-linecap='round'/>";
 const RIGHT_CURSORS = {
   move: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>`, [2, 2], 'pointer'),
   strike: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG, [2, 2], 'pointer'),
   spent: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG + BLADES_NO, [2, 2], 'pointer'),
   /* Ground it cannot reach: the footsteps struck through, and a right click there does nothing. */
   blocked: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>` + BLADES_NO, [2, 2], 'not-allowed'),
+  /* Into ground never seen: the footsteps in warning yellow, and a question; it goes as far as it can. */
+  unclear: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + ASK_BADGE, [2, 2], 'pointer'),
+  /* Walled or taken: the footsteps in warning yellow, and a barrier; it goes as near as it can. */
+  obstructed: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + CROSS_BADGE, [2, 2], 'pointer'),
 } as const;
 
 type Gesture =
@@ -3161,13 +3173,18 @@ export function Board(props: BoardProps) {
       if (!now.strike?.plan) return { kind: 'menu' as const };
       return locked && now.strike.plan.path.length ? { kind: 'blocked' as const } : { kind: 'strike' as const, foe, plan: now.strike.plan };
     }
-    return now.move && !locked ? { kind: 'move' as const, path: now.move.path } : { kind: 'blocked' as const };
+    return now.move && !locked ? { kind: 'move' as const, path: now.move.path, aim: now.move.aim } : { kind: 'blocked' as const };
   };
   const [rightAim, setRightAim] = useState<{ kind: keyof typeof RIGHT_CURSORS; foe: string | null } | null>(null);
   const aimAt = (e: React.PointerEvent | null) => {
     const t = e ? rightTarget(e) : null;
     const next =
-      t && t.kind !== 'menu' ? { kind: t.kind === 'strike' && !t.plan.canAttack ? ('spent' as const) : t.kind, foe: t.kind === 'strike' ? t.foe : null } : null;
+      t && t.kind !== 'menu'
+        ? {
+            kind: t.kind === 'strike' && !t.plan.canAttack ? ('spent' as const) : t.kind === 'move' && t.aim ? t.aim : t.kind,
+            foe: t.kind === 'strike' ? t.foe : null,
+          }
+        : null;
     if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe) setRightAim(next);
   };
   const rightCursor = rightAim ? RIGHT_CURSORS[rightAim.kind] : null;
@@ -3480,7 +3497,8 @@ export function Board(props: BoardProps) {
   if (props.area) for (const i of props.area) areaRects.push({ x: i % map.width, y: Math.floor(i / map.width) });
   const w = map.width * PX;
   const h = map.height * PX;
-  const showPath = drag ? drag.plan?.path : props.path;
+  /* Into the fog: no line, nor where it stops (that would show what the fog hides). */
+  const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : props.path;
   const warn = drag ? (drag.plan?.warn ?? null) : props.warn;
   const pathFrom = drag ? board.creatures[drag.id]?.pos : props.selectedId ? board.creatures[props.selectedId]?.pos : null;
   const c = (v: number) => (v + 0.5) * PX;
@@ -4382,6 +4400,7 @@ export function Board(props: BoardProps) {
             {fxMarks()}
             {drag?.plan &&
               drag.plan.costFt !== undefined &&
+              drag.plan.aim !== 'unclear' &&
               (() => {
                 /* Beside the drop point: the feet a drop there leaves (in combat), or what the walk costs. */
                 const left = reach ? Math.max(0, Math.floor(reach.budgetFt - drag.plan.costFt + 1e-9)) : null;

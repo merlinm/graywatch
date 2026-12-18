@@ -76,7 +76,21 @@ import { api, ApiError, session, type CampaignView, type Me, type SceneView, typ
 import type { LogContext } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
-import { Board, hpBand, isDead, shapeAt, shapeSize, SIDE_COLORS, walkAt, walkEnd, walkRest, type StrikePlan, type Tool, type Walk } from './Board';
+import {
+  Board,
+  hpBand,
+  isDead,
+  shapeAt,
+  shapeSize,
+  SIDE_COLORS,
+  walkAt,
+  walkEnd,
+  walkRest,
+  type MovePlan,
+  type StrikePlan,
+  type Tool,
+  type Walk,
+} from './Board';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
@@ -611,14 +625,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [walks]);
-  /* The board as the party's eyes have it: walkers where they have got to. */
+  /*
+   * The board as the party's eyes have it: walkers where they have got to. A walk just begun, not yet looked at by the frame above, is where
+   * it is now, never where it ends (seen from there for even a frame, the end would stay remembered all the walk).
+   */
   const eyesBoard = useMemo(() => {
-    const ids = Object.keys(walkHere).filter((id) => fullBoard?.creatures[id]);
-    if (!fullBoard || !ids.length) return fullBoard;
+    if (!fullBoard) return fullBoard;
+    const here: Record<string, Cell> = { ...walkHere };
+    const now = Date.now();
+    for (const w of walks)
+      if (!here[w.creatureId]) {
+        const p = walkAt(w, now);
+        here[w.creatureId] = { x: Math.round(p.x), y: Math.round(p.y) };
+      }
+    const ids = Object.keys(here).filter((id) => fullBoard.creatures[id]);
+    if (!ids.length) return fullBoard;
     const creatures = { ...fullBoard.creatures };
-    for (const id of ids) creatures[id] = { ...creatures[id]!, pos: walkHere[id]! };
+    for (const id of ids) creatures[id] = { ...creatures[id]!, pos: here[id]! };
     return { ...fullBoard, creatures };
-  }, [fullBoard, walkHere]);
+  }, [fullBoard, walkHere, walks]);
   /* Lights carried, where the map is not in full light. */
   const lit = useMemo(() => (light !== 'bright' && eyesBoard ? lightCells(eyesBoard) : null), [light, eyesBoard]);
   const fogView = !gm || asPlayers;
@@ -907,23 +932,29 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const costFt = Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9);
     return costFt <= budget(c) ? { path: [to], costFt } : null;
   };
-  /*
-   * Ground in the fog the viewer has never seen: a move there that cannot be
-   * made (a wall, a drop they don't know of) goes as near as it can, and
-   * stops there, rather than say no and give away what the fog hides. What
-   * each point costs to walk to is worked out once per board and token.
-   */
-  const fogCosts = useRef<{ board: RulesBoard; id: string; budgetFt: number; costFt: Float64Array } | null>(null);
-  const towardFog = (c: Creature, to: Cell): { path: Cell[]; costFt: number } | null => {
-    if (!board || !fogView || !fog || freeMoves) return null;
+  /* Ground the viewer has never seen (under the fog, as they look at it). */
+  const unseen = (to: Cell) => {
+    if (!board || !fogView || !fog) return false;
     const { width: w, height: h } = board.map;
-    if (to.x < 0 || to.y < 0 || to.x >= w || to.y >= h || fog.cells[to.y * w + to.x] !== 0) return null;
+    return to.x >= 0 && to.y >= 0 && to.x < w && to.y < h && fog.cells[to.y * w + to.x] === 0;
+  };
+  /*
+   * A move that cannot be made as asked (a wall, something in the way, or,
+   * in the fog, what the viewer cannot know of) goes as near as it can, and
+   * stops there. What each point costs to walk to is worked out once per
+   * board and token.
+   */
+  const nearCosts = useRef<{ board: RulesBoard; id: string; budgetFt: number; costFt: Float64Array } | null>(null);
+  const toward = (c: Creature, to: Cell): { path: Cell[]; costFt: number } | null => {
+    if (!board || freeMoves) return null;
+    const { width: w, height: h } = board.map;
+    if (to.x < 0 || to.y < 0 || to.x >= w || to.y >= h) return null;
     const budgetFt = budget(c);
-    let f = fogCosts.current;
+    let f = nearCosts.current;
     if (!f || f.board !== board || f.id !== c.id || f.budgetFt !== budgetFt) {
       const walk = walkCosts(board, c.id, budgetFt);
       if (!walk) return null;
-      f = fogCosts.current = { board, id: c.id, budgetFt, costFt: walk.costFt };
+      f = nearCosts.current = { board, id: c.id, budgetFt, costFt: walk.costFt };
     }
     /* Ring by ring out from the target: the nearest point it can get to (no ring past the best found can hold a nearer one). */
     let best: Cell | null = null;
@@ -938,7 +969,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           if (d < bestD) ((bestD = d), (best = { x, y }));
         }
       }
-    return best ? route(c.id, best) : null;
+    /* Already as near as it gets: no move. */
+    return best && bestD < Math.hypot(c.pos.x - to.x, c.pos.y - to.y) ? route(c.id, best) : null;
   };
   const planPath = useCallback(
     (id: string, to: Cell) => {
@@ -949,10 +981,21 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         const off = to.x < 0 || to.y < 0 || to.x >= width || to.y >= height || (to.x === c.pos.x && to.y === c.pos.y);
         return off ? null : { path: [to], warn: null, ...(freeHand ? {} : { costFt: Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9) }) };
       }
-      const found = c && (route(id, to) ?? towardFog(c, to));
-      if (found && freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
+      if (!c) return null;
+      /*
+       * Into ground never seen: unclear, whether or not it can be reached (the cursor mustn't tell). In sight and out of the way (walled,
+       * taken, hemmed in by foes): obstructed. Either goes as near as it can. Ground in sight it could reach, only not this turn: no move.
+       */
+      const fogged = unseen(to);
+      let found = route(id, to);
+      let aim: MovePlan['aim'] = fogged ? 'unclear' : undefined;
+      if (!found && !freeMoves && (fogged || !Number.isFinite(budget(c)) || !findPath(board!, id, to))) {
+        found = toward(c, to);
+        aim ??= 'obstructed';
+      }
       if (!found) return null;
-      return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null, costFt: found.costFt };
+      if (freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
+      return { path: found.path, warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null, costFt: found.costFt, ...(aim ? { aim } : {}) };
     },
     [board, combat, freeMoves, freeHand, fog, fogView],
   ); // eslint-disable-line react-hooks/exhaustive-deps
