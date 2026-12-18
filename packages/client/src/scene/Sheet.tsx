@@ -327,7 +327,8 @@ export function Sheet({
   /* In combat a spell needs its turn and the action it takes still unspent: no aiming one that cannot be cast. */
   const cantCast = (s: { name: string; castingTime: string }): string | null => {
     if (engineOff || !inCombat) return null;
-    if (s.castingTime === 'reaction') return t.reactionUsed ? `${c.name} has already used their reaction` : null;
+    if (s.castingTime === 'reaction')
+      return isTurn ? "A reaction, cast on another's turn" : t.reactionUsed ? `${c.name} has already used their reaction` : null;
     if (s.castingTime === 'longer') return `${s.name} takes too long to cast in combat`;
     if (!isTurn) return `Not ${c.name}'s turn`;
     if (s.castingTime === 'action' && t.actionUsed) return `${c.name} has already used their action`;
