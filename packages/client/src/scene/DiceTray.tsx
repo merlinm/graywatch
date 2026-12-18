@@ -32,28 +32,42 @@ export interface Seat {
   ny: number;
 }
 
-/** The GM's seat: the head of the table, the top edge. */
-const HEAD: Seat = { x: 50, y: 0, nx: 0, ny: -1 };
-
 /*
- * The players sit round the rest of the table: up the left side (its lower
- * part), along the foot, down the right side, spaced out evenly, so one
- * player sits at the middle of the foot and two face each other across it.
+ * Seats round the table as the points of an eight-pointed star: the viewer at
+ * the foot (bottom), the GM at the head (top), and round the six points
+ * between them the other players, spread evenly, and the characters a bot or
+ * the GM plays for no one at the table, each at a point of its own, the same
+ * one every time. A point is where its ray from the middle meets the visible
+ * board's edge.
  */
-function seatAt(t: number): Seat {
-  const side = 0.65;
-  const s = t * (2 * side + 1);
-  if (s < side) return { x: 0, y: 100 - (1 - s / side) * side * 100, nx: -1, ny: 0 };
-  if (s < side + 1) return { x: (s - side) * 100, y: 100, nx: 0, ny: 1 };
-  return { x: 100, y: 100 - ((s - side - 1) / side) * side * 100, nx: 1, ny: 0 };
+const POINTS = 8;
+const HEAD = POINTS / 2;
+function seatAtPoint(k: number): Seat {
+  const a = Math.PI / 2 + (k * 2 * Math.PI) / POINTS;
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const m = Math.max(Math.abs(dx), Math.abs(dy));
+  return { x: 50 + (50 * dx) / m, y: 50 + (50 * dy) / m, nx: dx, ny: dy };
 }
+/* The six points beside the foot and the head, round the table in order. */
+const SIDES = [1, 2, 3, 5, 6, 7];
+const hashOf = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
-/** Seats at the table: the GM (and any roll no player made) at the head; each player, in a fixed order, round the rest. */
-export function seatsFor(players: string[]): (by: string | null) => Seat {
-  const order = [...players].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
-  return (by) => {
-    const i = by === null ? -1 : order.indexOf(by);
-    return i < 0 ? HEAD : seatAt((i + 1) / (order.length + 1));
+/**
+ * Seats at the table for the viewer (`me`): players by account, and the
+ * characters no player at the table plays (`unplayed`: a bot's, the GM's), by
+ * creature, together spread evenly round the sides in a fixed order.
+ */
+export function seatsFor(players: string[], me: string, unplayed: string[] = []): (t: { by: string | null; from: string | null }) => Seat {
+  const byId = (a: string, b: string) => Number(a) - Number(b) || a.localeCompare(b);
+  const others = [...players.filter((p) => p !== me).sort(byId), ...[...unplayed].sort(byId)];
+  return (t) => {
+    if (t.by === me) return seatAtPoint(0);
+    /* The GM's: monsters and the GM's own rolls. */
+    if (t.by === null) return seatAtPoint(HEAD);
+    const i = others.includes(t.by) ? others.indexOf(t.by) : t.from ? others.indexOf(t.from) : -1;
+    if (i >= 0) return seatAtPoint(SIDES[Math.floor(((i + 0.5) * SIDES.length) / others.length) % SIDES.length]!);
+    return seatAtPoint(SIDES[hashOf(t.from ?? t.by) % SIDES.length]!);
   };
 }
 
@@ -65,18 +79,20 @@ export interface Lying {
 }
 
 /** The throws of one batch, all rolled at once, each landing by its thrower's seat; several from one seat side by side. */
-export function placeThrows(throws: Throw[], seatOf: (by: string | null) => Seat): Shown[] {
-  const count = new Map<string | null, number>();
-  for (const t of throws) count.set(t.by, (count.get(t.by) ?? 0) + 1);
-  const seen = new Map<string | null, number>();
-  return throws.map((t) => {
-    const seat = seatOf(t.by);
-    const i = seen.get(t.by) ?? 0;
-    seen.set(t.by, i + 1);
-    /* Along the edge: side by side, about the middle of the seat. */
-    const along = (i - ((count.get(t.by) ?? 1) - 1) / 2) * 16 + rnd(-3, 3);
+export function placeThrows(throws: Throw[], seatOf: (t: Throw) => Seat): Shown[] {
+  const seats = throws.map(seatOf);
+  const key = (s: Seat) => `${s.x},${s.y}`;
+  const count = new Map<string, number>();
+  for (const s of seats) count.set(key(s), (count.get(key(s)) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return throws.map((t, n) => {
+    const seat = seats[n]!;
+    const i = seen.get(key(seat)) ?? 0;
+    seen.set(key(seat), i + 1);
+    /* Side by side across the seat's ray, about its point. */
+    const along = (i - ((count.get(key(seat)) ?? 1) - 1) / 2) * 16 + rnd(-3, 3);
     const clamp = (v: number) => Math.min(100, Math.max(0, v));
-    return { ...t, delay: 0, x: clamp(seat.x + Math.abs(seat.ny) * along), y: clamp(seat.y + Math.abs(seat.nx) * along), nx: seat.nx, ny: seat.ny };
+    return { ...t, delay: 0, x: clamp(seat.x - seat.ny * along), y: clamp(seat.y + seat.nx * along), nx: seat.nx, ny: seat.ny };
   });
 }
 

@@ -318,7 +318,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [rolling, setRolling] = useState<Shown[]>([]);
   const showsDice = useRef<((creatureId: string | null, by: string | null) => boolean) | null>(null);
   /* Where each thrower sits round the table (kept up to date below). */
-  const seatOf = useRef<(by: string | null) => Seat>(seatsFor([]));
+  const seatOf = useRef<(t: { by: string | null; from: string | null }) => Seat>(seatsFor([], String(me.accountId)));
   const diceHeld = useRef<StoredEvent[]>([]);
   const diceTimer = useRef<number | null>(null);
   const rollDice = useCallback((events: StoredEvent[]) => {
@@ -733,9 +733,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     .filter((m) => m.role !== 'gm')
     .map((m) => String(m.accountId))
     .join(',');
+  /* Characters no player at the table plays (a bot's, the GM's): each has a seat of its own for its dice. */
+  const unplayed = board
+    ? Object.values(board.creatures)
+        .filter((c) => c.kind === 'character' && c.controller !== null && !playerIds.split(',').includes(c.controller))
+        .map((c) => c.id)
+        .sort()
+        .join(',')
+    : '';
   useEffect(() => {
-    seatOf.current = seatsFor(playerIds ? playerIds.split(',') : []);
-  }, [playerIds]);
+    seatOf.current = seatsFor(playerIds ? playerIds.split(',') : [], String(me.accountId), unplayed ? unplayed.split(',') : []);
+  }, [playerIds, me.accountId, unplayed]);
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
 
   /* A new turn: the strip scrolls back to show whose it is, in the middle where it can be. */

@@ -23,6 +23,8 @@ export interface Throw {
   tone: 'good' | 'bad' | 'plain';
   /** The account whose seat at the table the dice come from (null: the GM's). */
   by: string | null;
+  /** The creature the roll is for, if any: the GM's creatures each throw from a seat of their own. */
+  from: string | null;
 }
 
 let next = 1;
@@ -80,6 +82,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
           out.push({
             id: next++,
             by: whose(p.casterId),
+            from: p.casterId ?? null,
             label: `${name(p.casterId)}: hit points the spell can reach`,
             dice: sidesOf(p.pool.dice, p.pool.rolls.length).map((sides, i) => ({ sides, value: p.pool.rolls[i] })),
             result: `${p.pool.total} HP`,
@@ -94,6 +97,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         out.push({
           id: next++,
           by: whose(p.attackerId),
+          from: p.attackerId ?? null,
           label: `${name(p.attackerId)} attacks ${p.mirror?.struck ? 'a duplicate of ' : ''}${name(p.targetId)}`,
           dice: [...d20(p.roll), ...bonus(p.bonusDice)],
           result: `${p.total} vs AC ${p.targetAc} · ${p.outcome === 'crit' ? 'critical hit' : hit ? 'hit' : 'miss'}`,
@@ -117,6 +121,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         const t: Throw = {
           id: next++,
           by: whose(src),
+          from: src ?? null,
           label: `${name(src)}: damage to ${name(p.targetId)}`,
           dice: parts.flatMap((x) => sidesOf(x.dice, x.rolls.length).map((sides, i) => ({ sides, value: x.rolls[i]! }))),
           result: `${raw} ${types}`,
@@ -144,6 +149,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         const t: Throw = {
           id: next++,
           by: whose(p.targetId),
+          from: p.targetId ?? null,
           label: `${name(p.targetId)}: ${p.ability.toUpperCase()} save`,
           dice,
           result: `${p.total} vs DC ${p.dc} · ${p.success ? 'saved' : 'failed'}`,
@@ -159,6 +165,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         out.push({
           id: next++,
           by: whose(p.creatureId),
+          from: p.creatureId ?? null,
           label: `${name(p.creatureId)}: death save`,
           dice: d20(p.roll),
           result: n === 20 ? 'back on their feet' : n >= 10 ? `success (${p.successes} of 3)` : `failure (${p.failures} of 3)`,
@@ -171,6 +178,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         out.push({
           id: next++,
           by: whose(actor ?? p.targetId),
+          from: actor ?? p.targetId ?? null,
           label: `${name(p.targetId)} is healed`,
           dice: sidesOf(p.roll.dice, p.roll.rolls.length).map((sides, i) => ({ sides, value: p.roll.rolls[i] })),
           result: `+${p.amount} HP`,
@@ -187,6 +195,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
         out.push({
           id: next++,
           by: p.by ?? whose(p.creatureId),
+          from: p.creatureId ?? null,
           label: p.label ? `${p.creatureId ? `${name(p.creatureId)}: ` : ''}${p.label}` : `${p.creatureId ? `${name(p.creatureId)} rolls ` : ''}${p.expr}`,
           dice,
           result: String(p.total),
