@@ -1274,19 +1274,23 @@ function ZoneMark({ zone, at }: { zone: SpellZone; at: Cell }) {
         <circle className="zone-beam-rim" cx={x} cy={y} r={r} fill="none" stroke="#dfe8ff" strokeWidth={1.5} />
       </g>
     );
-  if (zone.kind === 'aura')
+  if (zone.kind === 'aura') {
+    /* A bard's mask has its own colour: the Devil red, the Jester violet; spirits and the Myrmidon gold. */
+    const [rgb, mote] =
+      zone.mask === 'devil' ? ['220, 70, 50', '#ffb19f'] : zone.mask === 'jester' ? ['190, 110, 230', '#ecc8ff'] : ['240, 200, 90', '#ffe7a3'];
     return (
       <g className="zone zone-aura" pointerEvents="none">
         <title>{zone.name}</title>
-        <circle cx={x} cy={y} r={r} fill="rgba(240, 200, 90, 0.10)" stroke="rgba(240, 200, 90, 0.7)" strokeWidth={1.5} strokeDasharray="3 6" />
+        <circle cx={x} cy={y} r={r} fill={`rgba(${rgb}, 0.10)`} stroke={`rgba(${rgb}, 0.7)`} strokeWidth={1.5} strokeDasharray="3 6" />
         <g className="zone-aura-spin" style={{ transformOrigin: `${x}px ${y}px` }}>
           {Array.from({ length: 8 }, (_, k) => {
             const a = (k / 8) * Math.PI * 2;
-            return <circle key={k} cx={x + Math.cos(a) * (r - 6)} cy={y + Math.sin(a) * (r - 6)} r={2.5} fill="#ffe7a3" />;
+            return <circle key={k} cx={x + Math.cos(a) * (r - 6)} cy={y + Math.sin(a) * (r - 6)} r={2.5} fill={mote} />;
           })}
         </g>
       </g>
     );
+  }
   const puffs: [number, number, number][] = [
     [-1.1, 0.1, 0.75],
     [-0.4, -0.35, 0.9],

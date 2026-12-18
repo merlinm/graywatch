@@ -29,6 +29,21 @@ export const SONGS: [Song, string, string][] = [
   ['spring', 'Song of the Spring', '3 hit points back as each starts its turn, enough to get the dying up'],
 ];
 
+/** The masks, with what each does at this bard's strength. */
+const MASKS_SHOWN = (m: { dcBonus: number; rally: number }): ['devil' | 'jester' | 'myrmidon', string, string][] => [
+  [
+    'devil',
+    'Mask of the Devil',
+    `each foe that starts its turn in it, or first enters it, saves (Wisdom${m.dcBonus ? `, at -${m.dcBonus}` : ''}) or is frightened until its next turn`,
+  ],
+  [
+    'jester',
+    'Mask of the Jester',
+    `each foe that starts its turn in it, or first enters it, saves (Wisdom${m.dcBonus ? `, at -${m.dcBonus}` : ''}) or falls prone, helpless with laughter, until its next turn`,
+  ],
+  ['myrmidon', 'Mask of the Myrmidon', `you and your allies in it add 1d4 to attack rolls and saves, and deal ${m.rally} more damage with each attack hit`],
+];
+
 export interface SpecialContext {
   inCombat: boolean;
   isTurn: boolean;
@@ -73,6 +88,22 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
       intent: { type: 'timeflux', creatureId: c.id },
     });
+  /* The College of Masks: a mask is an action and an inspiration die; a new one takes the old one's place. */
+  const masks = c.traits?.masks;
+  if (masks) {
+    const left = (c.inspirationMax ?? 0) - (c.usesSpent?.['bardic-inspiration'] ?? 0);
+    const worn = c.concentration?.spellId.startsWith('mask-') ? c.concentration.spellId.slice(5) : null;
+    for (const [mask, name, what] of MASKS_SHOWN(masks))
+      out.push({
+        key: `mask-${mask}`,
+        name,
+        cost: 'action',
+        title: `Bardic Inspiration (${left} left), concentration up to a minute, a 30-ft aura around you: ${what}`,
+        why: action ?? (left < 1 ? 'no Bardic Inspiration left until a rest' : null),
+        intent: { type: 'mask.don', creatureId: c.id, mask },
+        lit: worn === mask,
+      });
+  }
   const song = c.traits?.dryadSong;
   if (song) {
     const left = (song.uses ?? 0) - (c.usesSpent?.['song-of-the-dryad'] ?? 0);

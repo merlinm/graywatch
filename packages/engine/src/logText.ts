@@ -272,6 +272,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'mark.moved':
       return null;
+    case 'mask.donned':
+      return `${name(p.creatureId)} puts on the ${({ devil: 'Mask of the Devil: foes within 30 ft save or are frightened', jester: 'Mask of the Jester: foes within 30 ft save or fall about laughing', myrmidon: 'Mask of the Myrmidon: allies within 30 ft are blessed and hit harder' } as Record<string, string>)[p.mask]}`;
     case 'inspired':
       return `${name(p.casterId)} inspires ${name(p.targetId)} (Bardic Inspiration, ${p.die})`;
     case 'spell.repeated':

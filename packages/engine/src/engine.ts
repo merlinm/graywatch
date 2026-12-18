@@ -131,6 +131,8 @@ import {
   MAX_SHAPES,
   SHAPE_COLORS,
   type SpellZone,
+  MASKS,
+  type Mask,
   type ScaleBase,
   type Spellcasting,
 } from './types';
@@ -180,6 +182,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'dryad.sing',
   'mark.move',
   'inspire',
+  'mask.don',
   'spell.repeat',
   'summon.act',
   'reaction.respond',
@@ -204,6 +207,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'condition.remove',
   'mark.move',
   'inspire',
+  'mask.don',
   'spell.repeat',
   'summon.act',
 ]);
@@ -606,6 +610,10 @@ export const INSPIRATION_SPENT = 'the inspiration was spent';
 
 /** How high a die (`d8`) can roll. */
 const dieSides = (die: string) => Number(die.replace(/^1?d/, '')) || 0;
+
+/** The College of Masks' masks: their names, and how far the aura reaches. */
+export const MASK_NAMES: Record<Mask, string> = { devil: 'Mask of the Devil', jester: 'Mask of the Jester', myrmidon: 'Mask of the Myrmidon' };
+const MASK_FT = 30;
 
 /** Bardic Inspiration uses a bard has left until a rest (other bard features draw on them too). */
 const inspirationLeft = (who: Creature) => (who.inspirationMax ?? 0) - (who.usesSpent?.['bardic-inspiration'] ?? 0);
@@ -1104,8 +1112,10 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   const marks = spellId ? [] : t.effects.filter((fx) => fx.mods.mark && fx.caster.id === me.id && fx.caster.sceneId === me.sceneId);
   /* Branding Smite: the attacker's next weapon hit deals more, radiant. */
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
+  /* Mask of the Myrmidon: more on each attack hit, added to the attack's own damage. */
+  const rally = attacker.rallied ?? 0;
   return [
-    ...ctx.attack.damage,
+    ...ctx.attack.damage.map((d, k) => (k === 0 && rally ? { ...d, bonus: d.bonus + rally } : d)),
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
@@ -1668,6 +1678,25 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
     requestSave(c, x, z.save.ability, z.save.dc, z.name, z.casterId, { op: 'reel' });
     return;
   }
+  /* A bard's mask (Devil, Jester): a failure holds the creature until its next turn, when it saves again if still in the aura. */
+  if (z.fails) {
+    const fx: CreatureEffect = {
+      id: z.id,
+      spellId: z.spellId,
+      name: z.name,
+      caster: refOf(c, z.casterId),
+      concentration: false,
+      conditions: [...z.fails],
+      mods: {},
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 6,
+      tickOn: x.id,
+      nextTurn: true,
+    };
+    requestSave(c, x, z.save.ability, z.save.dc, z.name, z.casterId, { op: 'spell', damage: [], half: false, effect: fx });
+    return;
+  }
   const damage: RolledDamage[] = z.damage.map((d) => {
     const r = rollDice(d.dice, c.rng);
     return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
@@ -1681,6 +1710,8 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
  */
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
   if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
+  /* Mask of the Myrmidon only blesses, as long as friends stand in it (creatureOf). */
+  if (z.rally) return;
   const x = creatureOf(c.w, id);
   if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
@@ -2007,6 +2038,8 @@ function endConcentration(c: Ctx, casterId: string, reason: string) {
     const id = local(c, t);
     if (id) loseEffect(c, id, conc.effectId, reason, true);
   }
+  /* A mask's hold on those who failed its save goes with it. */
+  for (const id of loadedIds(c)) loseEffect(c, id, conc.effectId, reason, true);
 }
 
 /** The dice a marking spell (Hunter's Mark) adds, if the spell is one. */
@@ -3837,6 +3870,58 @@ const HANDLERS: Handlers = {
       endsAt: c.w.scene.clock + 600,
       tickOn: null,
     });
+  },
+
+  'mask.don'(c, i) {
+    /* An action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) noPending(c);
+    control(c, who);
+    const masks = who.traits?.masks ?? fail('invalid', `${who.name} has no masks`);
+    if (!MASKS.includes(i.mask)) fail('invalid', 'no such mask');
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    if (inspirationLeft(who) <= 0) fail('invalid', `${who.name} has no Bardic Inspiration left until a rest`);
+    if (who.concentration) endConcentration(c, who.id, 'a new mask');
+    const name = MASK_NAMES[i.mask];
+    const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+    spendInspiration(c, view(c, who.id), name);
+    scene(c, { type: 'mask.donned', creatureId: who.id, mask: i.mask, cost: inFight ? 'action' : 'none' });
+    live(c, who.id, {
+      type: 'concentration.started',
+      targetId: who.id,
+      concentration: { effectId: id, spellId: `mask-${i.mask}`, name, targets: [], endsAt: c.w.scene.clock + 60 },
+    });
+    const dc = (who.spellcasting?.saveDc ?? 8 + who.profBonus + abilityMod(who.abilities.cha)) + masks.dcBonus;
+    const zone: SpellZone = {
+      id,
+      spellId: `mask-${i.mask}`,
+      name,
+      casterId: who.id,
+      kind: 'aura',
+      at: null,
+      radiusFt: MASK_FT,
+      reachFt: 0,
+      save: { ability: 'wis', dc },
+      damage: [],
+      half: false,
+      enemiesOnly: i.mask !== 'myrmidon',
+      slows: false,
+      struck: {},
+      mask: i.mask,
+      ...(i.mask === 'myrmidon'
+        ? { rally: masks.rally }
+        : { fails: i.mask === 'devil' ? ['frightened' as const] : ['prone' as const, 'incapacitated' as const] }),
+    };
+    scene(c, { type: 'zone.added', zone });
+    /* Those already in the aura meet it now. */
+    const placed = (c.w.scene.zones ?? []).find((z) => z.id === id)!;
+    for (const x of c.w.scene.tokenOrder) {
+      const cr = creatureOf(c.w, x);
+      if (cr && inZone(c, placed, cr)) zoneTouch(c, placed, x);
+    }
   },
 
   'second.wind'(c, i) {

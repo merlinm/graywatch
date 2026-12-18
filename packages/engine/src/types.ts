@@ -204,6 +204,12 @@ export interface CreatureTraits {
    */
   cuttingWords?: boolean;
   /**
+   * The Masks (College of Masks): an action and a Bardic Inspiration use put
+   * on a mask, a 30-ft aura (concentration, a minute). `dcBonus`: added to the
+   * Devil's and Jester's save DC; `rally`: the Myrmidon's damage bonus.
+   */
+  masks?: { dcBonus: number; rally: number };
+  /**
    * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
    * than they would be; a natural 1 on one hurts it, 1d4 force damage for
    * each level of the spell (a cantrip as 1st).
@@ -1199,6 +1205,8 @@ export interface Creature extends CreatureStats, Vitals {
   warded?: boolean;
   /** Magic Weapon: added to its weapon attack and damage rolls. */
   weaponBonus?: number;
+  /** Mask of the Myrmidon: standing in a friendly bard's mask, added to the damage of its attack hits. */
+  rallied?: number;
   /** Fire Shield: the element its flames burn attackers with (warm: fire; chill: cold). */
   fireShield?: DamageType;
 }
@@ -1261,7 +1269,18 @@ export interface SpellZone {
   everyFt?: number;
   /** Growth that is ice (Sleet Storm): a save (`save`) for every this many feet a creature moves inside, or it falls prone. */
   slipFt?: number;
+  /**
+   * A bard's mask (an aura): 'devil' and 'jester' put foes that fail the save
+   * under `fails` until their next turn; 'myrmidon' blesses the bard's side
+   * inside it (1d4 on attack rolls and saves) and adds `rally` to their hits.
+   */
+  mask?: Mask;
+  fails?: Condition[];
+  rally?: number;
 }
+
+export type Mask = 'devil' | 'jester' | 'myrmidon';
+export const MASKS: readonly Mask[] = ['devil', 'jester', 'myrmidon'];
 
 /* ------------------------------------------------------------------ */
 /* Intents: what a client asks for. The engine decides what happens.  */
@@ -1337,6 +1356,7 @@ export type SceneIntent =
   /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
   | { type: 'mark.move'; casterId: string; targetId: string }
   | { type: 'inspire'; casterId: string; targetId: string }
+  | { type: 'mask.don'; creatureId: string; mask: Mask }
   /** The spell the caster concentrates on, made again at a creature (Vampiric Touch's touch). */
   | { type: 'spell.repeat'; casterId: string; targetId: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
@@ -1654,6 +1674,7 @@ export type SceneEvent =
   /** A mark (Hunter's Mark) moved to `targetId`; in combat it took the caster's bonus action. */
   | { type: 'mark.moved'; casterId: string; effectId: string; targetId: string; cost: 'bonus' | 'none' }
   | { type: 'inspired'; casterId: string; targetId: string; die: string; cost: 'bonus' | 'none' }
+  | { type: 'mask.donned'; creatureId: string; mask: Mask; cost: 'action' | 'none' }
   | { type: 'spell.repeated'; casterId: string; spellId: string; targetId: string; cost: 'action' | 'none' }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }

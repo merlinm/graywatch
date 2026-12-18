@@ -255,12 +255,18 @@
         "3": {
           "grants": {
             "tools": ["disguise-kit"],
-            "spells": ["original:spell:stage-fright", "srd51:spell:disguise-self"],
+            "spells": ["srd51:spell:disguise-self"],
             "features": [
               {
                 "id": "many-faces",
                 "name": "Many Faces",
-                "summary": "You gain proficiency in Deception and the disguise kit, and always know Stage Fright and Disguise Self.",
+                "summary": "You gain proficiency with the disguise kit and one skill of Deception, Persuasion, Performance or Insight, and always know Disguise Self.",
+                "automated": true
+              },
+              {
+                "id": "masks",
+                "name": "The Masks",
+                "summary": "As an action, spend a use of Bardic Inspiration to put on a mask for up to a minute (concentration): a 30-ft aura around you. Mask of the Devil: each foe that starts its turn in the aura, or first enters it on a turn, makes a Wisdom save or is frightened until its next turn. Mask of the Jester: the same, but a failure leaves it prone and helpless with laughter (incapacitated). Mask of the Myrmidon: you and your allies in the aura add 1d4 to attack rolls and saves, and deal 1 more damage with each attack hit.",
                 "automated": true
               }
             ]
@@ -268,7 +274,7 @@
           "choices": [
             {
               "id": "skill",
-              "label": "Skill: Deception (another if you have it)",
+              "label": "One skill",
               "kind": "skill",
               "count": 1,
               "from": ["deception", "persuasion", "performance", "insight"]
@@ -287,6 +293,12 @@
                 "data": {
                   "initiative": "cha"
                 }
+              },
+              {
+                "id": "masterful-masks",
+                "name": "Masterful Masks",
+                "summary": "Your masks grow stronger: foes save against the Devil and the Jester at -2, and the Myrmidon's allies deal 3 more damage with each attack hit instead of 1.",
+                "automated": true
               }
             ]
           }

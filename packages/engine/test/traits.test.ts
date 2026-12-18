@@ -652,6 +652,66 @@ describe('Bardic Inspiration and Cutting Words', () => {
   });
 });
 
+describe('College of Masks', () => {
+  const bard = player('bard');
+  const INSPIRATION = {
+    id: 'bardic-inspiration',
+    name: 'Bardic Inspiration',
+    summary: 's',
+    automated: false,
+    uses: { max: 2, per: 'long' as const },
+    source: 'test',
+  };
+  const masked = (dcBonus = 0, rally = 1) => ({ sheet: { traits: { inspiration: { die: 'd6' }, masks: { dcBonus, rally } }, features: [INSPIRATION] } });
+
+  it('Mask of the Devil: foes in 30 ft save each turn or are frightened until their next; it spends a use and the action', () => {
+    const t = new Table({ rows: ['#'.repeat(22), ...Array.from({ length: 4 }, () => `#${'.'.repeat(20)}#`), '#'.repeat(22)] });
+    t.hero('bard', 1, 1, masked());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.monster(mob('goblin', 'far', 40), 12, 1);
+    t.start([20, 10, 5]);
+    const r = t.do({ type: 'mask.don', creatureId: 'bard', mask: 'devil' }, [2], bard);
+    expect(ev(r, 'save.rolled')).toMatchObject({ targetId: 'g', ability: 'wis', success: false });
+    expect(t.c('g').conditions).toContain('frightened');
+    expect(t.c('far').conditions).not.toContain('frightened');
+    expect(t.c('bard').turn.actionUsed).toBe(true);
+    expect(t.c('bard').usesSpent?.['bardic-inspiration']).toBe(1);
+    expect(t.c('bard').concentration?.name).toBe('Mask of the Devil');
+    /* The goblin's turn: the fear lapses, and it saves again (a 20 frees it). */
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [20], bard);
+    expect(t.c('g').conditions).not.toContain('frightened');
+  });
+
+  it('Mask of the Jester: a failure leaves a foe prone and incapacitated; the mask ending frees it', () => {
+    const t = new Table();
+    t.hero('bard', 1, 1, masked(2));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 5]);
+    const r = t.do({ type: 'mask.don', creatureId: 'bard', mask: 'jester' }, [12], bard);
+    const b = t.c('bard');
+    expect(ev(r, 'save.rolled').dc).toBe(8 + b.profBonus + Math.floor((b.abilities.cha - 10) / 2) + 2);
+    expect(t.c('g').conditions).toEqual(expect.arrayContaining(['prone', 'incapacitated']));
+    t.do({ type: 'effect.end', effectId: t.c('bard').concentration!.effectId });
+    expect(t.c('g').conditions).not.toContain('incapacitated');
+  });
+
+  it('Mask of the Myrmidon: the bard and allies inside add 1d4 to attacks and more damage; foes do not', () => {
+    const t = new Table();
+    t.hero('bard', 1, 1, masked(2, 3));
+    t.hero('ana', 2, 1, { attacks: [sword()] });
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 15, 5]);
+    t.do({ type: 'mask.don', creatureId: 'bard', mask: 'myrmidon' }, [], bard);
+    expect(t.c('ana').rallied).toBe(3);
+    expect(t.c('bard').attackDice).toHaveLength(1);
+    expect(t.c('g').attackDice).toEqual([]);
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [10, 2, 4], ana);
+    expect(ev(r, 'attack.rolled').total).toBe(10 + 5 + 2);
+    expect(ev(r, 'damage.dealt').parts[0]).toMatchObject({ raw: 4 + 3 + 3 });
+  });
+});
+
 describe('Circle of the Primeval Forest', () => {
   const dru = player('dru');
   const SONG = { id: 'song-of-the-dryad', name: 'Song of the Dryad', summary: 's', automated: true, uses: { max: 1, per: 'short' as const }, source: 'test' };

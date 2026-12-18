@@ -441,6 +441,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
+    case 'mask.donned': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      break;
+    }
     case 'mark.moved':
     case 'inspired': {
       const turn = s.combat?.turns[e.casterId];
@@ -679,6 +684,14 @@ function zoneSlows(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
   return Math.hypot(t.pos.x - o.x, t.pos.y - o.y) <= z.radiusFt + sizeFt / 2;
 }
 
+/** A friendly aura (Mask of the Myrmidon) holds this token: on the caster's side, within its radius. */
+function zoneHolds(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
+  const caster = w.scene.tokens[z.casterId];
+  if (!caster || caster.side !== t.side) return false;
+  const o = z.at ?? caster.pos;
+  return Math.hypot(t.pos.x - o.x, t.pos.y - o.y) <= z.radiusFt + sizeFt / 2;
+}
+
 /**
  * The creature standing on token `id`: the token joined with its monster or
  * character and its turn state. Read-only; never mutate the result.
@@ -758,6 +771,9 @@ export function creatureOf(w: World, id: string): Creature | null {
   const resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
   if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt))) speedFt = Math.floor(speedFt / 2);
+  /* Mask of the Myrmidon: the bard's side, standing in it, blessed and hitting harder. */
+  const rallies = (w.scene.zones ?? []).filter((z) => z.rally && zoneHolds(w, z, t, body.sizeFt));
+  const rallyDice = rallies.map((z) => ({ effectId: z.id, dice: '1d4' }));
   const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
   const traits = advSaves.length
     ? { ...(body.traits ?? {}), saveAdvantage: [...(body.traits?.saveAdvantage ?? []), { abilities: advSaves, source: 'spell' }] }
@@ -807,8 +823,9 @@ export function creatureOf(w: World, id: string): Creature | null {
     surprised: c?.surprised.includes(id) ?? false,
     turn: (inCombat && c!.turns[id]) || freshTurn(),
     concentratingOn: body.concentration?.effectId ?? null,
-    attackDice: active.filter((fx) => fx.mods.attackDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })),
-    saveDice: active.filter((fx) => fx.mods.saveDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })),
+    attackDice: [...active.filter((fx) => fx.mods.attackDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.attackDice! })), ...rallyDice],
+    saveDice: [...active.filter((fx) => fx.mods.saveDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })), ...rallyDice],
+    ...(rallies.length ? { rallied: Math.max(...rallies.map((z) => z.rally!)) } : {}),
     ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };
 }
