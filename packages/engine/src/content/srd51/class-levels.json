@@ -897,7 +897,7 @@
             "id": "action-surge",
             "name": "Action Surge",
             "summary": "Once per short or long rest, take one additional action on your turn.",
-            "automated": false,
+            "automated": true,
             "uses": { "max": 1, "per": "short" }
           }
         ]

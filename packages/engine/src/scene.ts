@@ -227,6 +227,15 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       turn.braced = true;
       break;
     }
+    case 'action.surged': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) {
+        turn.actionUsed = false;
+        turn.attacksMade = 0;
+        turn.surged = true;
+      }
+      break;
+    }
     case 'timeflux.started': {
       combat().turns[e.creatureId]!.actionUsed = true;
       break;

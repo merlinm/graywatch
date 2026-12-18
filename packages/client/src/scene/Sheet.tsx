@@ -1115,13 +1115,14 @@ export function Sheet({
             {[...sheet.features.filter((f) => f.uses || f.gm), ...sheet.features.filter((f) => !f.uses && !f.gm)].map((f, i) => (
               <li key={i} title={f.summary}>
                 {f.uses && (
-                  <span className="feature-pips">
+                  /* With the engine on, a feature it plays spends its own uses: gold diamonds, set by hand by the GM alone (to put things right). */
+                  <span className="feature-pips" {...(!engineOff && f.automated ? { title: `${f.name}: spent in play; the engine keeps count` } : {})}>
                     <Pips
-                      className="pips"
+                      className={!engineOff && f.automated ? 'pips acts' : 'pips'}
                       max={f.uses.max}
                       used={character?.live?.usesSpent?.[f.id] ?? 0}
                       label={f.name}
-                      {...(onResource ? { onSet: (u: number) => onResource(`feature:${f.id}`, u) } : {})}
+                      {...(onResource && (engineOff || !f.automated || gm) ? { onSet: (u: number) => onResource(`feature:${f.id}`, u) } : {})}
                     />
                   </span>
                 )}

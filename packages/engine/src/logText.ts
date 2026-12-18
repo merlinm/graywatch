@@ -141,12 +141,14 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} spins into a Whirlwind against ${p.targets.map(name).join(', ')}`;
     case 'uses.spent':
       if (p.featureId === 'channel-divinity') return `${name(p.targetId)} channels divinity: ${p.reason}`;
-      if (p.featureId === 'song-of-the-dryad') return null;
+      if (p.featureId === 'song-of-the-dryad' || p.featureId === 'action-surge') return null;
       return `${name(p.targetId)} spends ki on ${p.reason}`;
     case 'dryads.summoned':
       return `${name(p.creatureId)} sings up ${p.dryads.length === 1 ? 'a dryad' : `${p.dryads.length} dryads`}${p.wolves.length ? `, with ${p.wolves.length === 1 ? 'a dire wolf' : `${p.wolves.length} dire wolves`}` : ''}, for a minute`;
     case 'song.sung':
       return `${name(p.creatureId)} sings the ${p.song === 'wolf' ? 'Song of the Wolf: +2 to hit and damage beside a friend' : p.song === 'eagle' ? 'Song of the Eagle: +10 ft and 5 temporary HP at turn start' : 'Song of the Spring: 3 HP back at turn start'}, within 30 ft`;
+    case 'action.surged':
+      return `${name(p.creatureId)} surges: another action this turn`;
     case 'timeflux.started':
       return `${name(p.creatureId)} bends time: ${p.allies.length ? `${p.allies.map(name).join(', ')} hasted` : 'no ally near'}${p.foes.length ? `; ${p.foes.map(name).join(', ')} save or slow` : ''}, for a round`;
     case 'zone.added':

@@ -715,6 +715,32 @@ html.map-moving * {
   background: #a8321f;
   border: 1px solid #f0d8a8;
 }
+/* Action Surge ready: the spent action gem glows, and a click brings the action back. */
+.turn-pip.surge-ready {
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  border-color: #ffc61a;
+  animation: surge-glow 1.6s ease-in-out infinite;
+}
+.turn-pip.surge-ready::after {
+  content: '+';
+  font-size: 13px;
+  font-weight: 700;
+  color: #111;
+  background: #ffc61a;
+  border-color: #111;
+}
+.turn-pip.surge-ready:hover {
+  transform: scale(1);
+  filter: brightness(1.3);
+}
+@keyframes surge-glow {
+  50% {
+    box-shadow: 0 0 9px 2px rgba(255, 198, 26, 0.75);
+  }
+}
 .map-endturn button {
   padding: 8px 22px;
   font-size: 1rem;
@@ -6628,6 +6654,17 @@ button.cs-medal:disabled {
 }
 .pips button.full {
   background: #1b4fa8;
+}
+/* Uses a feature spends in play, the engine counting: gold diamonds, not ticks. */
+.pips.acts i,
+.pips.acts button {
+  border-radius: 2px;
+  border-color: #b07a00;
+  transform: rotate(45deg) scale(0.85);
+}
+.pips.acts i.full,
+.pips.acts button.full {
+  background: #e0a400;
 }
 .cs-pips {
   gap: 7px;

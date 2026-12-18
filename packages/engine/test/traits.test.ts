@@ -424,6 +424,29 @@ describe('Fate Domain', () => {
     replays(t);
   });
 
+  it('Action Surge: once the action is spent, it comes back with its attacks; once a turn, a use each', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('ana', 2, 1, { attacks: [sword()], sheet: { traits: { actionSurge: { uses: 1 } } } });
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    /* Not before the action is spent. */
+    expect(t.refuse({ type: 'action.surge', creatureId: 'ana' }, ana)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 4], ana);
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, ana)).toBe('no_attacks_left');
+    const r = t.do({ type: 'action.surge', creatureId: 'ana' }, [], ana);
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'action-surge', used: 1 });
+    expect(t.c('ana').turn).toMatchObject({ actionUsed: false, attacksMade: 0, surged: true });
+    t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 4], ana);
+    /* Once a turn. */
+    expect(t.refuse({ type: 'action.surge', creatureId: 'ana' }, ana)).toBe('invalid');
+    /* Its one use is gone until a rest. */
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'action', creatureId: 'ana', action: 'dodge' }, [], ana);
+    expect(t.refuse({ type: 'action.surge', creatureId: 'ana' }, ana)).toBe('invalid');
+    replays(t);
+  });
+
   it('Control Time: Slow takes no hold', () => {
     const caster = { ...WIZARD, spells: ['srd51:spell:slow', 'srd51:spell:hold-person'], slots: [0, 4, 3, 3, 0, 0, 0, 0, 0, 0] };
     const t = new Table({ rows: HALL });

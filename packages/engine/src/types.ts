@@ -187,6 +187,8 @@ export interface CreatureTraits {
   timeless?: boolean;
   /** Can Dash as a bonus action. */
   bonusDash?: boolean;
+  /** Action Surge: one more action on its turn, `uses` times a rest (the feature's own uses), once a turn. */
+  actionSurge?: { uses: number };
   /** Disengage as a bonus action too (Cunning Action). */
   bonusDisengage?: boolean;
   /** Uncanny Dodge: its reaction halves the damage of an attacker's hit (automatic, unless switched off). */
@@ -252,6 +254,8 @@ export interface TurnBudget {
   hasteDashed?: boolean;
   /** It took a Dash as a bonus action (CreatureTraits.bonusDash). */
   bonusDashed?: boolean;
+  /** It surged this turn (Action Surge): its action came back, once. */
+  surged?: boolean;
 }
 
 export interface DeathState {
@@ -1366,6 +1370,7 @@ export type SceneIntent =
   | { type: 'whirlwind'; creatureId: string; attackId: string }
   /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
   | { type: 'timeflux'; creatureId: string }
+  | { type: 'action.surge'; creatureId: string }
   /** Song of the Dryad (CreatureTraits.dryadSong): a dryad at each point, within 60 ft. */
   | { type: 'dryad.summon'; creatureId: string; points: Cell[] }
   /** A dryad sings a song, or changes it, as its action. */
@@ -1632,6 +1637,8 @@ export type SceneEvent =
   | { type: 'whirlwind.started'; creatureId: string; attackId: string; targets: string[] }
   /** Time Flux: its action spent; `foes` save or are slowed, `allies` are hasted, for a round. */
   | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
+  /** Action Surge: its action is back, and with it the attacks of an Attack action. */
+  | { type: 'action.surged'; creatureId: string }
   /** Song of the Dryad: the bonus action spent, and who came. */
   | { type: 'dryads.summoned'; creatureId: string; dryads: string[]; wolves: string[] }
   /** A dryad's action spent on a song. */

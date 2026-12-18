@@ -2591,6 +2591,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 c={board.creatures[activeId]!}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
+                onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
                 helping={action?.kind === 'help' && selected === activeId}
                 onHelp={
                   engineOff || board.creatures[activeId]!.singer
@@ -2863,8 +2864,11 @@ function TurnPips({
   onAct,
   helping = false,
   onHelp,
+  onSurge,
 }: {
   c: Creature;
+  /** Action Surge: the spent action pip, clicked, brings the action back. */
+  onSurge?(): void;
   /** Crossbow Mechanic: the crossbows that have fired their two bolts this fight. */
   spentLoads?: string[];
   onAct?(action: 'dash' | 'dodge' | 'disengage' | 'reload', bonus?: boolean): void;
@@ -2894,6 +2898,9 @@ function TurnPips({
     { key: 'bonus', glyph: '✦', label: 'Bonus action', spent: c.turn.bonusUsed },
     { key: 'reaction', glyph: '⛨', label: 'Reaction', spent: c.turn.reactionUsed },
   ];
+  /* Action Surge: offered on the action pip once the action is spent, once a turn, while a use is left. */
+  const surge = c.traits?.actionSurge;
+  const surgeLeft = onSurge && surge && c.turn.actionUsed && !c.turn.surged ? surge.uses - (c.usesSpent?.['action-surge'] ?? 0) : 0;
   if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
   const left = movementBudget(c);
@@ -2942,16 +2949,29 @@ function TurnPips({
             </svg>
           </button>
         ))}
-      {pips.map((p) => (
-        <span
-          key={p.key}
-          className={`turn-pip ${p.key} ${p.spent ? 'spent' : ''}`}
-          title={`${p.label}: ${p.spent ? 'used' : 'ready'}`}
-          aria-label={`${p.label} ${p.spent ? 'used' : 'ready'}`}
-        >
-          {p.glyph}
-        </span>
-      ))}
+      {pips.map((p) =>
+        p.key === 'action' && surgeLeft > 0 ? (
+          <button
+            key={p.key}
+            type="button"
+            className="turn-pip action spent surge-ready"
+            title={`Action Surge: take another action (${surgeLeft} left until a rest)`}
+            aria-label={`Action Surge: take another action, ${surgeLeft} left`}
+            onClick={onSurge}
+          >
+            {p.glyph}
+          </button>
+        ) : (
+          <span
+            key={p.key}
+            className={`turn-pip ${p.key} ${p.spent ? 'spent' : ''}`}
+            title={`${p.label}: ${p.spent ? 'used' : 'ready'}`}
+            aria-label={`${p.label} ${p.spent ? 'used' : 'ready'}`}
+          >
+            {p.glyph}
+          </span>
+        ),
+      )}
     </span>
   );
 }

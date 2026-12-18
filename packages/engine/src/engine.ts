@@ -169,6 +169,7 @@ interface Ctx extends SceneDecideContext {
 /** What the rules engine plays for the table, refused while the GM has it off. */
 const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'help',
+  'action.surge',
   'brace',
   'whirlwind',
   'timeflux',
@@ -3662,6 +3663,19 @@ const HANDLERS: Handlers = {
       return;
     }
     scene(c, { type: 'action.taken', creatureId: who.id, action: i.action });
+  },
+
+  /* Action Surge: on its own turn, its action spent, the action comes back (once a turn, a use each time). */
+  'action.surge'(c, i) {
+    const who = acting(c, i.creatureId);
+    const surge = who.traits?.actionSurge ?? fail('invalid', `${who.name} has no Action Surge`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (who.turn.surged) fail('invalid', `${who.name} has already surged this turn`);
+    if (!who.turn.actionUsed) fail('invalid', `${who.name} still has their action`);
+    const spent = who.usesSpent?.['action-surge'] ?? 0;
+    if (spent >= surge.uses) fail('invalid', `${who.name} has no Action Surge left until a rest`);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'action-surge', used: spent + 1, reason: 'Action Surge' });
+    scene(c, { type: 'action.surged', creatureId: who.id });
   },
 
   help(c, i) {
