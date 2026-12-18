@@ -2969,6 +2969,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               }}
               submit={submit}
               engineOff={engineOff}
+              footer={
+                mine(menuC.id) && view.characters[menuC.id]?.sheet?.wield && view.characters[menuC.id]?.live ? (
+                  <WieldBar
+                    className="start-wield"
+                    wield={view.characters[menuC.id]!.sheet!.wield!}
+                    items={view.characters[menuC.id]!.sheet!.items}
+                    onWield={(hand) => wieldHand(menuC.id, hand)}
+                    onDual={(on) => dualHands(menuC.id, on)}
+                  />
+                ) : null
+              }
             />
           )}
 
@@ -2985,16 +2996,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
           {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
             <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
-              {/* A player's character: what is in hand, switched here as on the sheet. */}
-              {mine(activeId) && view.characters[activeId]?.sheet?.wield && view.characters[activeId]?.live && (
-                <WieldBar
-                  className="turn-wield"
-                  wield={view.characters[activeId]!.sheet!.wield!}
-                  items={view.characters[activeId]!.sheet!.items}
-                  onWield={(hand) => wieldHand(activeId, hand)}
-                  onDual={(on) => dualHands(activeId, on)}
-                />
-              )}
               <TurnPips
                 c={board.creatures[activeId]!}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}

@@ -8,7 +8,7 @@
  * (advantage, features, saves) stays on the sheet.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   defaultSlot,
   playable,
@@ -51,6 +51,8 @@ interface StartMenuProps {
   submit: (intent: object) => unknown;
   /** The rules engine is off: a dice roller, always its turn. */
   engineOff?: boolean;
+  /** At the menu's foot, shown and hidden with it: what is in hand. */
+  footer?: ReactNode;
 }
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
@@ -59,7 +61,17 @@ const LEVEL = ['C', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 /** Whether the start menu is open (localStorage). */
 export const START_OPEN = 'gw.startOpen';
 
-export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: itsTurn, action, onAction, submit, engineOff = false }: StartMenuProps) {
+export function StartMenu({
+  creature: c,
+  character,
+  inCombat: fighting,
+  isTurn: itsTurn,
+  action,
+  onAction,
+  submit,
+  engineOff = false,
+  footer,
+}: StartMenuProps) {
   /* The engine off, nothing is counted: as out of a fight, every row open. */
   const inCombat = fighting && !engineOff;
   const isTurn = itsTurn || engineOff;
@@ -351,6 +363,7 @@ export function StartMenu({ creature: c, character, inCombat: fighting, isTurn: 
               )}
             </section>
           ))}
+          {footer && <div className="start-foot">{footer}</div>}
         </div>
       )}
       {open && sub.length > 0 && (

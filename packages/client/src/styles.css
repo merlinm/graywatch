@@ -16974,20 +16974,22 @@ html.acting .who {
   flex: 1;
 }
 
-/* The turn bar's switch of what is in hand: the sheet's, on the same dark pill as the turn's gems. */
-.wield.turn-wield {
+/* The start menu's foot: what is in hand, switched as on the sheet, shown and hidden with the menu. */
+.start-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(216, 192, 138, 0.3);
+}
+.wield.start-wield {
   margin: 0;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: rgba(30, 22, 14, 0.82);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  justify-content: flex-end;
   color: #f3e6c4;
 }
-.wield.turn-wield button:not(.on) {
+.wield.start-wield button:not(.on) {
   background: #f3e6c4;
   color: #3a2a12;
 }
-.wield.turn-wield .muted {
+.wield.start-wield .muted {
   color: #d8c08a;
 }
 /* A player's own effects, prone, blessed and the rest, in the map's top left corner. */
