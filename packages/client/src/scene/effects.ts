@@ -655,8 +655,12 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
       }
       case 'spell.cast': {
         const sp = spell(p.spellId);
-        /* Darts (Magic Missile) need no attack roll: one per target named, repeats included. */
-        if (sp?.target.kind === 'darts') for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
+        /*
+         * Darts (Magic Missile) need no attack roll: one per target named, repeats included. Rays aimed the same way
+         * (Scorching Ray) are drawn by their attack rolls, one shot each, hit or miss.
+         */
+        if (sp?.target.kind === 'darts' && !sp.steps.some((st) => st.op === 'attack'))
+          for (const t of p.targets as string[]) shoot(p.casterId, t, 'dart', false);
         if (sp?.target.kind === 'line' && p.toward) bolt(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         if (sp?.target.kind === 'cone' && p.toward) cone(p.casterId, sp, p.toward, (p.area as string[] | null) ?? []);
         if (sp?.target.kind === 'sphere' && p.point && FIERY.has(sp.id)) fireball(p.casterId, sp, p.point, (p.area as string[] | null) ?? []);

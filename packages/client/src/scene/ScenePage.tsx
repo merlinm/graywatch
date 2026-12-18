@@ -115,6 +115,7 @@ import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
 import { useLore } from '../lore/useLore';
 import { StartMenu } from './StartMenu';
+import { Upcast } from './Upcast';
 import { FloatChat } from './FloatChat';
 import { Sheet } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, followThroughNow, provocation, spellOptions, type Option } from './targeting';
@@ -1378,7 +1379,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const sp = spell(a.spellId);
     if (!actor || !sp) return null;
     const base = { type: 'cast' as const, casterId: actor.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) };
-    if (sp.target.kind === 'creatures' || sp.target.kind === 'darts') return a.targets.length ? { ...base, targets: a.targets } : null;
+    if (sp.target.kind === 'creatures' || sp.target.kind === 'darts') {
+      if (!a.targets.length) return null;
+      /* Darts cast before all are aimed: the rest go to the last one picked. */
+      const all = sp.target.kind === 'darts' ? sp.target.count + (sp.target.perSlot ?? 0) * Math.max(0, a.slot - sp.level) : 0;
+      const targets = [...a.targets, ...Array<string>(Math.max(0, all - a.targets.length)).fill(a.targets[a.targets.length - 1]!)];
+      return { ...base, targets };
+    }
     if (!a.aim) return null;
     if (summons(sp)) return { ...base, point: a.aim, ...(a.targets.length ? { targets: a.targets } : {}) };
     return aimsAtPoint(sp.target) ? { ...base, point: a.aim } : { ...base, toward: a.aim };
@@ -1938,7 +1945,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (castSpell.target.kind === 'square') return `${castSpell.name}: click where its centre goes, then Cast.`;
     if (castSpell.target.kind === 'line') return `${castSpell.name}: click the way it runs, then Cast.`;
     if (!spellList.length) return `${castSpell.name}: nobody in range.`;
-    return `${castSpell.name}: pick ${targetCount() > 1 ? `up to ${targetCount()} targets` : 'a target'} on the map, then Cast.`;
+    /* Its name; the targets picked so far stand beside it as pips. */
+    return castSpell.name;
   })();
   /* Beside the pointer while a spell is aimed: how many targets are still to pick. */
   const follower = (() => {
@@ -2819,37 +2827,62 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {(hint || error) && (
             <div className={`hintbar ${error ? 'error' : ''}`} role={error ? 'alert' : 'status'}>
               {error ?? hint}
-              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && (
-                <select aria-label="Spell slot" value={action.slot} onChange={(e) => setAction({ ...action, slot: Number(e.target.value) })}>
-                  {(actor?.spellcasting?.slots ?? []).map((_, l) =>
-                    l >= castSpell.level && slotsLeft(l) > 0 ? (
-                      <option key={l} value={l}>
-                        level {l} slot ({slotsLeft(l)} left)
-                      </option>
-                    ) : null,
-                  )}
-                </select>
-              )}
-              {action?.kind === 'cast' && actor && castSpell && castSpell.target.kind !== 'self' && (
-                <button
-                  className="primary"
-                  disabled={!castIntent(action)}
-                  onClick={async () => {
-                    const intent = castIntent(action);
-                    if (intent && (await submit(intent))) setAction(null);
-                  }}
+              {!error && action?.kind === 'cast' && castSpell && targetCount() > 0 && spellList.length > 0 && (
+                <span
+                  className="cast-targets"
+                  title={`${action.targets.length} of ${targetCount()} picked on the map${castSpell.target.kind === 'darts' ? '; Cast now and the rest go to the last one picked' : ''}`}
                 >
-                  Cast{action.targets.length ? ` at ${action.targets.map((t) => board.creatures[t]?.name).join(', ')}` : ''}
-                </button>
+                  <small>Targets</small>
+                  <span className="cast-pips">
+                    {Array.from({ length: targetCount() }, (_, i) => (
+                      <i key={i} className={i < action.targets.length ? 'on' : ''} />
+                    ))}
+                  </span>
+                </span>
               )}
+              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && (
+                <Upcast
+                  base={castSpell.level}
+                  slot={action.slot}
+                  levels={(actor?.spellcasting?.slots ?? []).flatMap((_, l) =>
+                    l >= castSpell.level && slotsLeft(l) > 0 ? [{ level: l, left: slotsLeft(l) }] : [],
+                  )}
+                  onPick={(slot) => setAction({ ...action, slot })}
+                />
+              )}
+              {action?.kind === 'cast' &&
+                actor &&
+                castSpell &&
+                castSpell.target.kind !== 'self' &&
+                /* Aimed at creatures with none picked yet: it backs out of the spell instead. */
+                (targetCount() > 0 && !action.targets.length ? (
+                  <button className="cast-go cancel" onClick={() => setAction(null)}>
+                    Cancel
+                  </button>
+                ) : (
+                  <button
+                    className={`primary cast-go ${castIntent(action) && (targetCount() === 0 || action.targets.length >= targetCount()) ? 'ready' : ''}`}
+                    disabled={!castIntent(action)}
+                    title={action.targets.length ? `At ${action.targets.map((t) => board.creatures[t]?.name).join(', ')}` : undefined}
+                    onClick={async () => {
+                      const intent = castIntent(action);
+                      if (intent && (await submit(intent))) setAction(null);
+                    }}
+                  >
+                    Cast
+                  </button>
+                ))}
               {error ? (
                 <button className="link" onClick={() => setError(null)}>
                   dismiss
                 </button>
               ) : (
-                <button className="link" onClick={() => setAction(null)}>
-                  cancel (Esc or right-click)
-                </button>
+                /* Not beside a Cancel button that says as much already. */
+                !(action?.kind === 'cast' && castSpell && castSpell.target.kind !== 'self' && targetCount() > 0 && !action.targets.length) && (
+                  <button className="link" onClick={() => setAction(null)}>
+                    cancel (Esc or right-click)
+                  </button>
+                )
               )}
             </div>
           )}

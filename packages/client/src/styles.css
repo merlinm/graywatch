@@ -15476,7 +15476,9 @@ a.hm-name:hover {
   font-size: 13px;
   pointer-events: none;
   opacity: 0;
-  animation: dc-show 2000ms ease both;
+  animation: dc-show 3000ms ease both;
+  /* Over the dice it names. */
+  z-index: 3;
 }
 .dice-caption b {
   color: #f1c45a;
@@ -15485,12 +15487,13 @@ a.hm-name:hover {
   font-style: normal;
   opacity: 0.75;
 }
+/* In about 0.2 s, held to 1.3 s, then a slow fade (1.7 s). */
 @keyframes dc-show {
   0% {
     opacity: 0;
   }
-  10%,
-  65% {
+  7%,
+  43% {
     opacity: 1;
   }
   100% {
@@ -15883,4 +15886,205 @@ a.hm-name:hover {
 }
 .table-chair.mine span {
   color: #ffd34d;
+}
+
+/* Aiming a spell at creatures: "Targets" over a pip a target, filled as each is picked on the map. */
+.cast-targets {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+.cast-targets small {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+}
+.cast-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.cast-pips i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #8b1a14;
+  background: transparent;
+}
+.cast-pips i.on {
+  background: radial-gradient(circle at 35% 35%, #ff6a5a, #b3261e 70%);
+  box-shadow: 0 0 4px rgba(255, 80, 60, 0.7);
+}
+/* Cast, all its targets picked: it glows to be pressed. */
+button.cast-go.ready {
+  animation: cast-ready 1.4s ease-in-out infinite;
+}
+@keyframes cast-ready {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px #ffcf5a,
+      0 0 6px 1px rgba(255, 120, 60, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px #ffe08a,
+      0 0 16px 5px rgba(255, 120, 60, 0.85);
+  }
+}
+
+/*
+ * Slot levels: a Roman numeral each on a coin of its own, the same for that
+ * level everywhere, climbing from base metals to precious ones to gems, the
+ * ninth a star caught in glass.
+ */
+.slot-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: #2a1a0a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.slot-badge.small {
+  width: 21px;
+  height: 21px;
+  font-size: 0.6rem;
+}
+/* Base metals. */
+.slot-badge.lv1 {
+  background: radial-gradient(circle at 35% 30%, #b9bcc0, #6d7177 60%, #3d4045);
+  color: #1c1e21;
+}
+.slot-badge.lv2 {
+  background: radial-gradient(circle at 35% 30%, #f2b38a, #b8693c 60%, #6e3518);
+}
+.slot-badge.lv3 {
+  background: radial-gradient(circle at 35% 30%, #f0cf8a, #b08436 60%, #6a4a14);
+}
+/* Precious metals. */
+.slot-badge.lv4 {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d0d8 45%, #7d8794);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.5),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.3),
+    0 0 6px rgba(220, 230, 255, 0.55);
+}
+.slot-badge.lv5 {
+  background: radial-gradient(circle at 35% 30%, #fff6c4, #f2c230 45%, #a06c00);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 250, 210, 0.55),
+    inset 0 -3px 4px rgba(90, 50, 0, 0.4),
+    0 0 8px rgba(255, 200, 60, 0.6);
+}
+/* Gems: lit from within, more as they climb. */
+.slot-badge.lv6,
+.slot-badge.lv7,
+.slot-badge.lv8,
+.slot-badge.lv9 {
+  color: #fff;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  border: 1.5px solid #e8c25a;
+}
+.slot-badge.lv6 {
+  background: conic-gradient(from 20deg, #0f6b3c, #3fd88a, #0b4f2c, #2fbf74, #0f6b3c);
+  box-shadow:
+    inset 0 0 6px rgba(160, 255, 200, 0.6),
+    0 0 9px rgba(63, 216, 138, 0.6);
+}
+.slot-badge.lv7 {
+  background: conic-gradient(from 20deg, #0d2f8a, #4f8cff, #0a2263, #3a74f0, #0d2f8a);
+  box-shadow:
+    inset 0 0 7px rgba(170, 200, 255, 0.65),
+    0 0 11px rgba(79, 140, 255, 0.7);
+}
+.slot-badge.lv8 {
+  background: conic-gradient(from 20deg, #7a0a18, #ff3b4f, #5a0610, #e8243a, #7a0a18);
+  box-shadow:
+    inset 0 0 8px rgba(255, 170, 180, 0.7),
+    0 0 14px 2px rgba(255, 59, 79, 0.75);
+}
+.slot-badge.lv9 {
+  background: radial-gradient(circle at 50% 40%, #ffffff, #ffe9a8 18%, #c38cff 45%, #3b0f7a 75%, #12031f);
+  box-shadow:
+    inset 0 0 8px rgba(255, 240, 200, 0.8),
+    0 0 16px 3px rgba(195, 140, 255, 0.9),
+    0 0 30px 8px rgba(255, 190, 90, 0.4);
+  animation: slot-nine 2.4s ease-in-out infinite;
+}
+@keyframes slot-nine {
+  50% {
+    box-shadow:
+      inset 0 0 10px rgba(255, 250, 220, 0.9),
+      0 0 22px 5px rgba(195, 140, 255, 1),
+      0 0 40px 12px rgba(255, 190, 90, 0.55);
+  }
+}
+.upcast {
+  position: relative;
+  display: inline-flex;
+}
+.upcast-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.upcast-button.up {
+  border-color: #b58a2a;
+}
+/* The levels it could use, floating up from the button, lowest at the foot. */
+.upcast-stack {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 5px;
+  z-index: 8;
+}
+.upcast-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--gilt-dark, #8a6a2a);
+  background: var(--parchment, #f4e7c8);
+  color: var(--ink, #2a1a0a);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  animation: upcast-float 260ms ease-out both;
+  cursor: pointer;
+}
+.upcast-pick small {
+  font-size: 0.7rem;
+  color: #6b5636;
+}
+.upcast-pick:hover,
+.upcast-pick.on {
+  background: #fff3c8;
+  outline: 2px solid #c9961a;
+}
+@keyframes upcast-float {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

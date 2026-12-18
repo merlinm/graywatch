@@ -2947,7 +2947,32 @@ export function Board(props: BoardProps) {
     const z = props.centerOn!.inOnly ? Math.max(close, live.current.zoom) : close;
     const s0 = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam, z, { x: 0, y: 0 }));
     if (z !== live.current.zoom) setZoom(z);
-    setOffset({ x: v.clientWidth / 2 - s0.x, y: v.clientHeight / 2 - s0.y });
+    /*
+     * No more of the map off screen than need be: on each axis, a map wider
+     * than the view keeps its edges at or past the view's; one narrower stays
+     * whole in it. The token then sits as near the middle as that allows.
+     * (Flat views only: tilted, the map's outline on screen is no box.)
+     */
+    const keep = (o: number, lo: number, hi: number, view: number) => {
+      const size = hi - lo;
+      return size > view ? Math.min(-lo, Math.max(view - hi, o)) : Math.max(-lo, Math.min(view - hi, o));
+    };
+    let ox = v.clientWidth / 2 - s0.x;
+    let oy = v.clientHeight / 2 - s0.y;
+    if (!live.current.cam.tilt) {
+      const at0 = viewOf(live.current.cam, z, { x: 0, y: 0 });
+      const corners = [
+        { x: 0, y: 0 },
+        { x: w, y: 0 },
+        { x: 0, y: h },
+        { x: w, y: h },
+      ].map((p) => onScreen(p, 0, at0));
+      const xs = corners.map((c) => c.x);
+      const ys = corners.map((c) => c.y);
+      ox = keep(ox, Math.min(...xs), Math.max(...xs), v.clientWidth);
+      oy = keep(oy, Math.min(...ys), Math.max(...ys), v.clientHeight);
+    }
+    setOffset({ x: ox, y: oy });
   }, [centerN]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!fitted.current) {
