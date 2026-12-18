@@ -253,7 +253,7 @@ export interface BoardProps {
 /** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
 /** A move previewed: its path, where it provokes, and its cost in feet. */
 /** aim: where it leads is not plain: 'unclear', into ground never seen (it goes as far as it can); 'obstructed', walled or taken (as near as it can). */
-export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number; aim?: 'unclear' | 'obstructed' };
+export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number; aim?: 'unclear' | 'obstructed' | 'short' };
 
 /** A creature walking its path (cells, from where it stood), from start (ms since the epoch) for duration ms. */
 export interface Walk {
@@ -2167,6 +2167,9 @@ const FEET_WARN = FEET_SVG.replace("fill='#fff'", "fill='#ffc61a'");
 /* A dark disc at the top right, with a question mark in it. */
 const ASK_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.8 6.2a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.2.9-1.2 1.8v.6' fill='none' stroke='#ffc61a' stroke-width='2' stroke-linecap='round'/><circle cx='51.5' cy='13.4' r='1.2' fill='#ffc61a'/>";
+/* A dark disc at the top right, with an hourglass: not movement enough left this turn. */
+const SHORT_BADGE =
+  "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48 3.6h7M48 12.4h7M48.8 3.6c0 3 5.4 3.4 5.4 4.4s-5.4 1.4-5.4 4.4M54.2 3.6c0 3-5.4 3.4-5.4 4.4s5.4 1.4 5.4 4.4' fill='none' stroke='#ffc61a' stroke-width='1.3' stroke-linecap='round'/><path d='M49.8 11.6l1.7-1.8 1.7 1.8z' fill='#ffc61a'/>";
 /* A dark disc at the top right, crossed out: no way through. */
 const CROSS_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.5 5l6 6M54.5 5l-6 6' stroke='#ffc61a' stroke-width='2.2' stroke-linecap='round'/>";
@@ -2177,11 +2180,13 @@ const RIGHT_CURSORS = {
   /* The ranged weapon in hand: a shot from where it stands; struck through when the action is spent, or it can't be made (range, sight). */
   shoot: cursorOf(54, ARROW_SVG + SLASH_SVG + BOW_SVG, [2, 2], 'pointer'),
   noShot: cursorOf(54, ARROW_SVG + SLASH_SVG + BOW_SVG + BLADES_NO, [2, 2], 'not-allowed'),
-  /* Ground it cannot reach: the footsteps struck through, and a right click there does nothing. */
+  /* No move at all (off the map, no movement left, already as near as it gets, or walking in an encounter): struck through, and a right click does nothing. */
   blocked: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>` + BLADES_NO, [2, 2], 'not-allowed'),
   /* Into ground never seen: the footsteps in warning yellow, and a question; it goes as far as it can. */
   unclear: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + ASK_BADGE, [2, 2], 'pointer'),
   /* Walled or taken: the footsteps in warning yellow, and a barrier; it goes as near as it can. */
+  /* Too far for this turn's movement: yellow footsteps and an hourglass; it goes as near as it can. */
+  short: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + SHORT_BADGE, [2, 2], 'pointer'),
   obstructed: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + CROSS_BADGE, [2, 2], 'pointer'),
 } as const;
 

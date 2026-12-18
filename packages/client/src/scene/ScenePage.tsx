@@ -989,7 +989,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (!c) return null;
       /*
        * Into ground never seen: unclear, whether or not it can be reached (the cursor mustn't tell). In sight and out of the way (walled,
-       * taken, hemmed in by foes): obstructed. Either goes as near as it can. Ground in sight it could reach, only not this turn: no move.
+       * taken, hemmed in by foes): obstructed. Ground in sight it could reach, only not with this turn's movement: short. Each goes as
+       * near as it can.
        */
       /* Up to another creature: a plain move to the nearest spot beside it. */
       const by = beside ? board!.creatures[beside] : undefined;
@@ -1000,9 +1001,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const fogged = unseen(to);
       let found = route(id, to);
       let aim: MovePlan['aim'] = fogged ? 'unclear' : undefined;
-      if (!found && !freeMoves && (fogged || !Number.isFinite(budget(c)) || !findPath(board!, id, to))) {
+      if (!found && !freeMoves) {
+        /* Never seen, walled or taken, or only too far for this turn's movement: as near as it can get. */
+        aim ??= Number.isFinite(budget(c)) && findPath(board!, id, to) ? 'short' : 'obstructed';
         found = toward(c, to);
-        aim ??= 'obstructed';
       }
       if (!found) return null;
       if (freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
