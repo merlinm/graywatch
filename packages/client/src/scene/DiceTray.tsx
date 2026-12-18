@@ -54,21 +54,36 @@ function seatAt(angle: number): Seat {
 }
 const FOOT = Math.PI / 2;
 
-/** Seats at the table for the viewer (`me`): players by account, and the characters no player at the table plays (`unplayed`), by creature. */
-export function seatsFor(players: string[], me: string, unplayed: string[] = []): (t: { by: string | null; from: string | null }) => Seat {
+/**
+ * Where each sits round the table, as an angle from its middle (down is
+ * the viewer's own seat, the foot; up the GM's, the head): players by
+ * account, then the characters no player at the table plays, by creature,
+ * taking the sides in turn, spaced evenly along each.
+ */
+export function seatAngles(players: string[], me: string, unplayed: string[] = []): { id: string; angle: number }[] {
   const byId = (a: string, b: string) => Number(a) - Number(b) || a.localeCompare(b);
   const others = [...players.filter((p) => p !== me).sort(byId), ...[...unplayed].sort(byId)];
   const n = others.length;
+  return [
+    { id: me, angle: FOOT },
+    ...others.map((id, i) => {
+      const left = i % 2 === 0;
+      const k = left ? Math.ceil(n / 2) : Math.floor(n / 2);
+      const turn = ((Math.floor(i / 2) + 1) / (k + 1)) * Math.PI;
+      return { id, angle: left ? FOOT + turn : FOOT - turn };
+    }),
+  ];
+}
+export const HEAD = -FOOT;
+
+/** Seats at the table for the viewer (`me`): players by account, and the characters no player at the table plays (`unplayed`), by creature. */
+export function seatsFor(players: string[], me: string, unplayed: string[] = []): (t: { by: string | null; from: string | null }) => Seat {
+  const angle = new Map(seatAngles(players, me, unplayed).map((s) => [s.id, s.angle]));
   return (t) => {
-    if (t.by === me) return seatAt(FOOT);
     /* The GM's: monsters and the GM's own rolls. */
-    if (t.by === null) return seatAt(-FOOT);
-    const i = others.includes(t.by) ? others.indexOf(t.by) : t.from ? others.indexOf(t.from) : -1;
-    if (i < 0) return seatAt(-FOOT);
-    const left = i % 2 === 0;
-    const k = left ? Math.ceil(n / 2) : Math.floor(n / 2);
-    const turn = ((Math.floor(i / 2) + 1) / (k + 1)) * Math.PI;
-    return seatAt(left ? FOOT + turn : FOOT - turn);
+    if (t.by === null) return seatAt(HEAD);
+    const a = angle.get(t.by) ?? (t.from ? angle.get(t.from) : undefined);
+    return seatAt(a ?? HEAD);
   };
 }
 

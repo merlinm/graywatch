@@ -15501,8 +15501,9 @@ a.hm-name:hover {
 /* The log and chat over the map (right panel folded away): lines fade out upward; its button mirrors the start menu's. */
 .float-chat {
   position: absolute;
-  right: 256px;
-  bottom: 74px;
+  /* An icon's width in from the right: clear of the map's right-hand rail. */
+  right: 64px;
+  bottom: 10px;
   width: 340px;
   z-index: 5;
   pointer-events: none;
@@ -15541,7 +15542,7 @@ a.hm-name:hover {
 }
 .float-chat-button {
   position: absolute;
-  right: 256px;
+  right: 10px;
   bottom: 10px;
   z-index: 6;
   width: 52px;
@@ -15735,4 +15736,151 @@ a.hm-name:hover {
   grid-column: 1 / -1;
   font-size: 0.68rem;
   color: #b9ab8e;
+}
+
+/*
+ * The table under the map: a wooden rim round the board, scaled with it, so
+ * that zoomed out the map lies on a table (the dice come in from about its
+ * edge); a dark lip where the map meets the wood.
+ */
+.zoomer .table-rim {
+  position: absolute;
+  inset: calc(-1 * var(--rim));
+  z-index: -1;
+  pointer-events: none;
+  border-radius: calc(var(--rim) * 0.35);
+  background:
+    linear-gradient(#e9e3d4, #e9e3d4) content-box,
+    linear-gradient(160deg, rgba(255, 228, 180, 0.16), transparent 40%, rgba(0, 0, 0, 0.22)),
+    repeating-linear-gradient(
+      91deg,
+      rgba(50, 24, 8, 0.2) 0 3px,
+      transparent 3px 14px,
+      rgba(255, 214, 160, 0.07) 14px 17px,
+      transparent 17px 31px,
+      rgba(50, 24, 8, 0.12) 31px 33px,
+      transparent 33px 52px
+    ),
+    linear-gradient(90deg, #6e3f1f, #8a5730 35%, #7a4824 60%, #643819);
+  padding: var(--rim);
+  box-shadow:
+    inset 0 0 0 3px rgba(35, 16, 5, 0.8),
+    inset 0 4px 0 3px rgba(255, 220, 170, 0.18),
+    0 24px 70px rgba(0, 0, 0, 0.65);
+}
+.zoomer .floor {
+  box-shadow: 0 0 0 5px #2a1508;
+}
+
+/*
+ * The view's controls as a rail on the map's right, mirroring the tool rail
+ * on its left, both at the same (smaller) button size; the map view panel's
+ * button at its foot, its panel opening to the rail's left.
+ */
+.toolbar button {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+}
+.zoom-controls {
+  right: 10px;
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 8px;
+}
+.zoom-controls button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 1.05rem;
+}
+.zoom-controls button[aria-label='Fit the map'] {
+  font-size: 0.78rem;
+}
+.zoom-controls button:hover {
+  background: rgba(138, 106, 42, 0.18);
+}
+.mapview-wrap {
+  position: relative;
+  border-top: 1px solid rgba(138, 106, 42, 0.35);
+  padding-top: 4px;
+}
+.mapview-wrap .mapview {
+  right: calc(100% + 10px);
+  bottom: -4px;
+  max-height: 70vh;
+}
+.zoom-controls .mapview-toggle {
+  position: relative;
+  padding: 8px;
+}
+.zoom-controls .mapview-toggle.on {
+  background: #1b4fa8;
+  color: #fff;
+}
+.mapview-toggle svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mapview-fog-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6b7fa0;
+  box-shadow: 0 0 0 1px #fffdf8;
+}
+
+/* The chairs round the table, where each one's dice come in from: seen from above, a seat with its back away from the table, and the name under it. */
+.zoomer .table-chair {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.table-chair i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--rim) * 1.15);
+  height: calc(var(--rim) * 1.05);
+  border-radius: calc(var(--rim) * 0.18);
+  background: linear-gradient(#7a4824, #5a321a);
+  border-top: calc(var(--rim) * 0.3) solid #3e2210;
+  box-shadow:
+    inset 0 0 0 calc(var(--rim) * 0.05) rgba(255, 214, 160, 0.15),
+    0 calc(var(--rim) * 0.12) calc(var(--rim) * 0.35) rgba(0, 0, 0, 0.55);
+}
+.table-chair.mine i {
+  background: linear-gradient(#9a6a34, #6e4220);
+  border-top-color: #b58a2a;
+}
+.table-chair span {
+  position: absolute;
+  left: 0;
+  top: calc(var(--rim) * 0.75);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: calc(var(--rim) * 0.42);
+  font-weight: 600;
+  color: #e8d9b8;
+  text-shadow: 0 2px 6px #000;
+}
+.table-chair.mine span {
+  color: #ffd34d;
 }

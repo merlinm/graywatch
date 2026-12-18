@@ -96,7 +96,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
 import { DEFAULT_MOTION, PACE, motionOf, type Motion } from '../motion';
-import { LINGER_MS, ROLL_MS, placeThrows, seatsFor, type Seat, type Shown } from './DiceTray';
+import { HEAD, LINGER_MS, ROLL_MS, placeThrows, seatAngles, seatsFor, type Seat, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
@@ -756,6 +756,20 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const ch = from ? board?.creatures[from] : undefined;
     return by !== null && ch?.kind === 'character' ? ch.name : 'GM';
   };
+  /* The chairs round the table, where each one's dice come in from: you at the foot, the GM at the head. */
+  const chairs = useMemo(
+    () => [
+      ...seatAngles(playerIds ? playerIds.split(',') : [], String(me.accountId), unplayed ? unplayed.split(',') : []).map((s) => ({
+        key: s.id,
+        angle: s.angle,
+        name:
+          s.id === String(me.accountId) ? 'You' : (view?.members.find((m) => String(m.accountId) === s.id)?.displayName ?? board?.creatures[s.id]?.name ?? '?'),
+        mine: s.id === String(me.accountId),
+      })),
+      { key: 'gm', angle: HEAD, name: gm ? 'Monsters' : 'GM', mine: false },
+    ],
+    [playerIds, unplayed, me.accountId, view?.members, board?.creatures, gm],
+  );
   useEffect(() => {
     seatOf.current = seatsFor(playerIds ? playerIds.split(',') : [], String(me.accountId), unplayed ? unplayed.split(',') : []);
   }, [playerIds, me.accountId, unplayed]);
@@ -2467,35 +2481,35 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             turn2d={normYaw(Math.round(mapView.yaw / 90) * 90)}
             sceneLight={light}
             noLight={viewMode === 'terrain'}
+            chairs={chairs}
+            railEnd={
+              <MapView
+                map={board.map}
+                heights={scene.heights ?? null}
+                prefs={mapView}
+                raisedLimit={raisedLimit}
+                hasPicture={!!scene.background}
+                gm={gm}
+                onPrefs={changeMapView}
+                fog={
+                  gm
+                    ? {
+                        on: fogOn,
+                        paused: !!scene.fog?.paused,
+                        revealed: !!scene.fog?.revealed,
+                        light,
+                        asPlayers,
+                        onFog: (on) => void submit({ type: 'fog.set', on }),
+                        onPause: (paused) => void submit({ type: 'fog.pause', paused }),
+                        onReset: () => void submit({ type: 'fog.reset' }),
+                        onLight: (level) => light !== level && void submit({ type: 'scene.light', level }),
+                        onAsPlayers: setAsPlayers,
+                      }
+                    : undefined
+                }
+              />
+            }
           />
-
-          {
-            <MapView
-              map={board.map}
-              heights={scene.heights ?? null}
-              prefs={mapView}
-              raisedLimit={raisedLimit}
-              hasPicture={!!scene.background}
-              gm={gm}
-              onPrefs={changeMapView}
-              fog={
-                gm
-                  ? {
-                      on: fogOn,
-                      paused: !!scene.fog?.paused,
-                      revealed: !!scene.fog?.revealed,
-                      light,
-                      asPlayers,
-                      onFog: (on) => void submit({ type: 'fog.set', on }),
-                      onPause: (paused) => void submit({ type: 'fog.pause', paused }),
-                      onReset: () => void submit({ type: 'fog.reset' }),
-                      onLight: (level) => light !== level && void submit({ type: 'scene.light', level }),
-                      onAsPlayers: setAsPlayers,
-                    }
-                  : undefined
-              }
-            />
-          }
 
           <div className="toolbar" role="toolbar" aria-label="Map tools">
             {TOOLS.filter((t) => gm || !t.gmOnly).map((t) => (

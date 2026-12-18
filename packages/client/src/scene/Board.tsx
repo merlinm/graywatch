@@ -33,7 +33,7 @@ import {
   LIGHTS,
   type LightLevel,
 } from '@graywatch/engine';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Mark } from '../socket';
 import { DiceTray, type Lying, type Shown } from './DiceTray';
 import { DoorGlyph } from './DoorIcon';
@@ -243,6 +243,10 @@ export interface BoardProps {
   onRaisedLimit?(limit: RaisedLimit): void;
   /** The viewer turns the board: to this many degrees from north, clockwise (in the flat view, in quarter turns). */
   onTurn?(yaw: number): void;
+  /** The chairs round the table (seen zoomed out past the map): each an angle from the middle, down the foot. */
+  chairs?: { key: string; angle: number; name: string; mine: boolean }[];
+  /** Set at the foot of the map's right-hand rail, under the view's own buttons (the map view panel's button). */
+  railEnd?: ReactNode;
   /** The flat map turned (no 3D view): a quarter turn, in degrees from north, clockwise. */
   turn2d?: number;
   /** The scene's light: lights cast shadows in the 3D view where it is not bright. */
@@ -3631,6 +3635,8 @@ export function Board(props: BoardProps) {
   if (props.area) for (const i of props.area) areaRects.push({ x: i % map.width, y: Math.floor(i / map.width) });
   const w = map.width * PX;
   const h = map.height * PX;
+  /* The table's rim round the map, in board pixels: a twentieth of its shorter side, within bounds. */
+  const rim = Math.round(Math.min(400, Math.max(48, Math.min(w, h) * 0.05)));
   /* Into the fog: no line, nor where it stops (that would show what the fog hides). */
   const peekWalk = peek && 'path' in peek ? peek : null;
   const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : peek ? peekWalk?.path : props.path;
@@ -4324,6 +4330,31 @@ export function Board(props: BoardProps) {
               : ''),
         }}
       >
+        {/* The table the map lies on: a wooden rim round it, about where the dice come in from; seen when zoomed out past the map. */}
+        {!tilted && <div className="table-rim" aria-hidden="true" style={{ '--rim': `${rim}px` } as CSSProperties} />}
+        {!tilted &&
+          props.chairs?.map((ch) => {
+            /* Out along its angle from the middle to just past the rim, square to the side it sits at, facing the table. */
+            const dx = Math.cos(ch.angle);
+            const dy = Math.sin(ch.angle);
+            const ax = w / 2 + rim * 1.9;
+            const ay = h / 2 + rim * 1.9;
+            const tx = Math.abs(dx) > 1e-6 ? ax / Math.abs(dx) : Infinity;
+            const ty = Math.abs(dy) > 1e-6 ? ay / Math.abs(dy) : Infinity;
+            const t = Math.min(tx, ty);
+            const side = tx <= ty ? (dx > 0 ? 0 : 180) : dy > 0 ? 90 : -90;
+            return (
+              <div
+                key={ch.key}
+                className={`table-chair ${ch.mine ? 'mine' : ''}`}
+                aria-hidden="true"
+                style={{ left: w / 2 + t * dx, top: h / 2 + t * dy, '--rim': `${rim}px` } as CSSProperties}
+              >
+                <i style={{ transform: `translate(-50%, -50%) rotate(${side + 90}deg)` }} />
+                <span>{ch.name}</span>
+              </div>
+            );
+          })}
         {/* The board itself, one flat sheet however it is tilted; the figures stand on it. */}
         <div className="floor">
           {props.background && (
@@ -4730,6 +4761,7 @@ export function Board(props: BoardProps) {
             </button>
           </>
         )}
+        {props.railEnd}
       </div>
       {props.follower && pointer && (
         <div className="follower" role="status" style={{ left: pointer.x + 16, top: pointer.y + 18 }}>

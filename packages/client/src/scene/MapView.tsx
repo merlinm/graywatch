@@ -128,96 +128,105 @@ export function MapView({
     ['overlay', 'Overlay'],
   ];
   const label = modes.find(([m]) => m === mode)![1];
-  if (prefs.collapsed)
-    return (
-      <div className="mapview collapsed" aria-label="Map view">
-        <button className="mapview-toggle" aria-expanded={false} title="Show the map view panel" onClick={() => onPrefs({ ...prefs, collapsed: false })}>
-          ▸ {label}
-          {prefs.on3d && ' · 3D'}
-          {fog?.on && <span title={fog.paused ? 'Fog on, revealing paused' : 'Fog on'}> · fog{fog.paused ? ' ⏸' : ''}</span>}
-        </button>
-      </div>
-    );
+  /* Its button, at the foot of the map's right-hand rail: layers, with what the view is now in its title. */
+  const fogNote = fog?.on ? ` · fog${fog.paused ? ' (revealing paused)' : ''}` : '';
+  const toggle = (
+    <button
+      className={`mapview-toggle ${prefs.collapsed ? '' : 'on'}`}
+      aria-label={prefs.collapsed ? 'Show the map view panel' : 'Fold the map view panel'}
+      aria-expanded={!prefs.collapsed}
+      title={`Map view: ${label}${prefs.on3d ? ' · 3D' : ''}${fogNote}`}
+      onClick={() => onPrefs({ ...prefs, collapsed: !prefs.collapsed })}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3 21 8l-9 5-9-5z" />
+        <path d="m3 12 9 5 9-5" />
+        <path d="m3 16 9 5 9-5" />
+      </svg>
+      {fog?.on && <span className="mapview-fog-dot" aria-hidden="true" />}
+    </button>
+  );
+  if (prefs.collapsed) return <div className="mapview-wrap">{toggle}</div>;
   return (
-    <div className="mapview" aria-label="Map view">
-      <div className="mapview-top">
-        <button className="mapview-toggle" aria-expanded={true} title="Fold the map view panel" onClick={() => onPrefs({ ...prefs, collapsed: true })}>
-          ▾
-        </button>
-        <div className="seg" role="radiogroup" aria-label="Map view">
-          {modes.map(([m, text]) => (
-            <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => onPrefs({ ...prefs, mode: m })}>
-              {text}
-            </button>
-          ))}
-        </div>
-      </div>
-      {mode === 'overlay' && (
-        <label className="mapview-opacity">
-          Terrain
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(prefs.opacity * 100)}
-            aria-label="Terrain overlay opacity"
-            onChange={(e) => onPrefs({ ...prefs, opacity: Number(e.currentTarget.value) / 100 })}
-          />
-          <span>{Math.round(prefs.opacity * 100)}%</span>
-        </label>
-      )}
-      {mode === 'picture' && present.includes('+') && (
-        <label className="mapview-doors">
-          <input type="checkbox" checked={prefs.doors} onChange={(e) => onPrefs({ ...prefs, doors: e.currentTarget.checked })} />
-          <i>
-            <DoorIcon open={false} size={14} />
-          </i>
-          Show doors
-        </label>
-      )}
-      <View3d prefs={prefs} onPrefs={onPrefs} raisedLimit={raisedLimit} />
-      {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}
-      {fog && <FogPanel {...fog} />}
-      {mode !== 'picture' && (
-        <div className="legend">
-          <ul>
-            {present.map((k) => (
-              <li key={k}>
-                <i style={{ background: TERRAIN_COLORS[k] }}>{(k === '+' || k === '/') && <DoorIcon open={k === '/'} size={14} />}</i>
-                <span>
-                  <b>{k === '+' ? 'shut door' : TERRAIN[k]!.name}</b> {rule(k)}
-                </span>
-              </li>
+    <div className="mapview-wrap">
+      {toggle}
+      <div className="mapview" aria-label="Map view">
+        <div className="mapview-top">
+          <div className="seg" role="radiogroup" aria-label="Map view">
+            {modes.map(([m, text]) => (
+              <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => onPrefs({ ...prefs, mode: m })}>
+                {text}
+              </button>
             ))}
-          </ul>
-          {heights && (
-            <ul className="legend-heights">
-              <li>
-                <i className="legend-ledge" />
-                <span>
-                  <b>Ledge</b> between two of the three levels (high, middle, low), the lower on the hachured side; tokens are smaller a level down. No melee
-                  across it but from a ramp; a ranged weapon gains +2 to hit for each level it shoots down
-                </span>
-              </li>
-              <li>
-                <i className="legend-ramp" />
-                <span>
-                  <b>Ramp</b> joins the levels at its dashed ends, where it is entered; its sides are ledges
-                </span>
-              </li>
-              {laddersOf(map, heights).size > 0 && (
-                <li>
-                  <i className="legend-ladder" />
+          </div>
+        </div>
+        {mode === 'overlay' && (
+          <label className="mapview-opacity">
+            Terrain
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(prefs.opacity * 100)}
+              aria-label="Terrain overlay opacity"
+              onChange={(e) => onPrefs({ ...prefs, opacity: Number(e.currentTarget.value) / 100 })}
+            />
+            <span>{Math.round(prefs.opacity * 100)}%</span>
+          </label>
+        )}
+        {mode === 'picture' && present.includes('+') && (
+          <label className="mapview-doors">
+            <input type="checkbox" checked={prefs.doors} onChange={(e) => onPrefs({ ...prefs, doors: e.currentTarget.checked })} />
+            <i>
+              <DoorIcon open={false} size={14} />
+            </i>
+            Show doors
+          </label>
+        )}
+        <View3d prefs={prefs} onPrefs={onPrefs} raisedLimit={raisedLimit} />
+        {mode !== 'terrain' && !hasPicture && <p className="mapview-note">This map has no picture{gm ? ': add one on the campaign page' : ' yet'}.</p>}
+        {fog && <FogPanel {...fog} />}
+        {mode !== 'picture' && (
+          <div className="legend">
+            <ul>
+              {present.map((k) => (
+                <li key={k}>
+                  <i style={{ background: TERRAIN_COLORS[k] }}>{(k === '+' || k === '/') && <DoorIcon open={k === '/'} size={14} />}</i>
                   <span>
-                    <b>Ladder</b> a ramp no more than 5 ft from top to bottom, however wide: 10 ft extra to get onto it; on it, a creature is at either height
+                    <b>{k === '+' ? 'shut door' : TERRAIN[k]!.name}</b> {rule(k)}
                   </span>
                 </li>
-              )}
+              ))}
             </ul>
-          )}
-        </div>
-      )}
+            {heights && (
+              <ul className="legend-heights">
+                <li>
+                  <i className="legend-ledge" />
+                  <span>
+                    <b>Ledge</b> between two of the three levels (high, middle, low), the lower on the hachured side; tokens are smaller a level down. No melee
+                    across it but from a ramp; a ranged weapon gains +2 to hit for each level it shoots down
+                  </span>
+                </li>
+                <li>
+                  <i className="legend-ramp" />
+                  <span>
+                    <b>Ramp</b> joins the levels at its dashed ends, where it is entered; its sides are ledges
+                  </span>
+                </li>
+                {laddersOf(map, heights).size > 0 && (
+                  <li>
+                    <i className="legend-ladder" />
+                    <span>
+                      <b>Ladder</b> a ramp no more than 5 ft from top to bottom, however wide: 10 ft extra to get onto it; on it, a creature is at either height
+                    </span>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
