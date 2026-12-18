@@ -227,6 +227,14 @@ export interface CreatureTraits {
    */
   dances?: { armored: boolean };
   /**
+   * Channel Weaver (a sorcerer): its staff stores Charge while it holds Gather
+   * the Weave, up to `level` (its sorcerer level). `static`: while it holds
+   * it, enemies within 30 ft cannot take reactions and have disadvantage on
+   * concentration saves. `siphon`: uses of Siphon between long rests.
+   * `steady`: Overflow rolls 2d6 and keeps the higher.
+   */
+  weaver?: { level: number; static: boolean; siphon: number; steady: boolean };
+  /**
    * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
    * than they would be; a natural 1 on one hurts it, 1d4 force damage for
    * each level of the spell (a cantrip as 1st).
@@ -521,6 +529,10 @@ export interface EffectMods {
   climbing?: boolean;
   /** Slowed (Slow): -2 to its attack rolls and Dexterity saves, and it cannot take reactions. AC comes by acBonus. */
   slowed?: boolean;
+  /** Cannot take reactions (a Channel Weaver's Discharge, its staff's Static). */
+  stifled?: boolean;
+  /** Gather the Weave: the slot level it was cast with, the Charge its staff gains each turn. */
+  weave?: number;
   /** Its Strength weapon attacks deal half damage (Ray of Enfeeblement). */
   weakened?: boolean;
   /** One more action each turn: Dash, Disengage, or a single weapon attack (Haste). */
@@ -1236,6 +1248,10 @@ export interface Creature extends CreatureStats, Vitals {
   outlined: boolean;
   glowing: boolean;
   slowed: boolean;
+  /** Cannot take reactions (EffectMods.stifled, or an enemy Channel Weaver's static aura). */
+  stifled?: boolean;
+  /** Disadvantage on concentration saves (an enemy Channel Weaver's static aura). */
+  frayed?: boolean;
   climbing: boolean;
   guided: boolean;
   resize: 'enlarge' | 'reduce' | null;
@@ -1312,6 +1328,8 @@ export interface SpellZone {
   /** Only creatures hostile to the caster are hurt (Spirit Guardians); and their speed is halved inside. */
   enemiesOnly: boolean;
   slows: boolean;
+  /** A Channel Weaver's static aura: enemies inside cannot take reactions and have disadvantage on concentration saves. It hurts nobody. */
+  stifles?: boolean;
   /** Who it has struck, with the turn mark it happened on: once a turn each. */
   struck: Record<string, number>;
   /** Growth: what each foot of movement inside costs on top of the foot itself (1: difficult terrain; 3: Plant Growth's 4 ft per foot). */
@@ -1337,6 +1355,9 @@ export interface SpellZone {
   endsAt?: number;
   tempHp?: number;
 }
+
+/** What a Channel Weaver's overflowing staff does, by the d6 (1 the worst). */
+export const OVERFLOW_NAMES = ['Backlash', 'Scatter', 'Static', 'Glimmer', 'Shell', 'Wellspring'];
 
 /** A sorcerer's Metamagic, picked as the spell is cast (Subtle has nothing to change in Graywatch yet). */
 export type Metamagic = 'careful' | 'distant' | 'empowered' | 'extended' | 'heightened' | 'quickened' | 'subtle' | 'twinned';
@@ -1437,6 +1458,8 @@ export type SceneIntent =
   | { type: 'inspire'; casterId: string; targetId: string }
   /** Font of Magic: sorcery points made into a spell slot of level `make` (1-5), or a slot of level `burn` made into points. */
   | { type: 'font'; creatureId: string; make?: number; burn?: number }
+  /** Siphon (Channel Weaver): a bonus action, the staff's Charge becomes a spell slot and Gather the Weave ends. */
+  | { type: 'siphon'; creatureId: string }
   | { type: 'mask.don'; creatureId: string; mask: Mask }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** `targetId`: the ally Pas de Deux swaps places with. */
@@ -1767,6 +1790,14 @@ export type SceneEvent =
   | { type: 'inspired'; casterId: string; targetId: string; die: string; cost: 'bonus' | 'none' }
   /** Font of Magic: a slot made (`make`, its level) or burned into sorcery points (`burn`); `points` left after. */
   | { type: 'font.used'; creatureId: string; make?: number; burn?: number; points: number; cost: 'bonus' | 'none' }
+  /** Gather the Weave: the staff's Charge after this turn's gain, and the d20 that checks it for Overflow (Overflow on roll <= charge). */
+  | { type: 'weave.charged'; creatureId: string; gain: number; charge: number; roll: number }
+  /** The staff overflows: `rolls` the d6s (two with Steady Hand), `result` the one kept; `charge` what it held. */
+  | { type: 'weave.overflow'; creatureId: string; charge: number; rolls: number[]; result: number }
+  /** Discharge: the staff's Charge loosed as this damage type. */
+  | { type: 'weave.discharged'; creatureId: string; charge: number; damageType: DamageType }
+  /** Siphon: the staff's Charge made into a spell slot of this level. */
+  | { type: 'weave.siphoned'; creatureId: string; charge: number; level: number; cost: 'bonus' | 'none' }
   | { type: 'mask.donned'; creatureId: string; mask: Mask; cost: 'action' | 'none' }
   | { type: 'verse.sung'; creatureId: string; verse: Verse; cost: 'bonus' | 'none' }
   | { type: 'dance.started'; creatureId: string; dance: Dance; targetId?: string }

@@ -815,6 +815,13 @@ const HOUSE_RULES: HelpGuide = {
             Subtle stays with the GM. A Draconic sorcerer also gets a Ward chip on spells of their ancestor's type: 1 point to resist it for an hour.
           </li>
           <li>
+            <b>The Channel Weaver</b> casts Gather the Weave (a bonus action, concentration) and its staff gains Charge as each of its turns starts, by the
+            slot's level, up to its sorcerer level: the violet gem on the turn bar shows how much. Each turn a d20 at or under the Charge overflows the staff (a
+            d6 on the table, from Backlash to Wellspring), and so does losing concentration while it holds Charge. Discharge looses it as a 15-ft cone of a
+            random damage type and ends the spell; from 6th level Siphon, in the start menu, makes it a spell slot instead, and the static aura stops enemies
+            within 30 ft from taking reactions.
+          </li>
+          <li>
             <b>The College of Masks</b> wears its masks from the start menu: each is an action and a Bardic Inspiration use, held by concentration for up to a
             minute, a 30-ft aura that moves with the bard. The Devil and the Jester make each foe that starts its turn in the aura, or first enters it, save
             every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.

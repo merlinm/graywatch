@@ -1999,6 +1999,95 @@
           }
         }
       }
+    },
+    {
+      "id": "weaver",
+      "label": "Channel Weaver",
+      "summary": "Magic snags on you like wool on a thorn; your staff gathers it until it must be let go, one way or another.",
+      "levels": {
+        "1": {
+          "grants": {
+            "spells": [
+              "original:spell:gather-the-weave",
+              "original:spell:weave-discharge",
+              "srd51:spell:color-spray"
+            ],
+            "features": [
+              {
+                "id": "weave-staff",
+                "name": "Weaver's Staff",
+                "summary": "Your staff stores loose magic as Charge. You always know Gather the Weave (a bonus action, concentration: Charge each turn by the slot's level, up to your sorcerer level, and a d20 at or under it overflows the staff) and Discharge (a bonus action: a 15 ft cone, 1d6 per Charge of a random type, Dexterity save for half; those who fail lose their reactions; Gather the Weave ends). When the staff overflows its Charge is gone; roll a d6: 1 Backlash, 1d4 force to you per Charge; 2 Scatter, you blink to a random open space within 30 ft; 3 Static, every creature within 10 ft of you, friends too, loses its reactions until your next turn; 4 Glimmer, Shimmery Barbs on you; 5 Shell, temporary hit points twice the Charge; 6 Wellspring, sorcery points back, half the Charge (at least 1).",
+                "automated": true
+              },
+              {
+                "id": "woven-spells",
+                "name": "Woven Spells",
+                "summary": "You always know Color Spray.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "3": {
+          "grants": {
+            "spells": [
+              "original:spell:shimmery-barbs",
+              "srd51:spell:mirror-image"
+            ],
+            "features": [
+              {
+                "id": "woven-spells",
+                "name": "Woven Spells",
+                "summary": "You always know Color Spray, Shimmery Barbs and Mirror Image.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": [
+              "srd51:spell:slow"
+            ],
+            "features": [
+              {
+                "id": "woven-spells",
+                "name": "Woven Spells",
+                "summary": "You always know Color Spray, Shimmery Barbs, Mirror Image and Slow.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "weave-static",
+                "name": "Static Aura",
+                "summary": "While you hold Gather the Weave, enemies within 30 ft of you cannot take reactions and have disadvantage on saves to keep their concentration.",
+                "automated": true
+              },
+              {
+                "id": "weave-siphon",
+                "name": "Siphon",
+                "summary": "Once per long rest, as a bonus action, turn your staff's Charge into a spell slot of half its level (rounded down, at most 3rd) instead of Discharging it. Gather the Weave ends; the slot vanishes after a long rest.",
+                "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                }
+              },
+              {
+                "id": "steady-hand",
+                "name": "Steady Hand",
+                "summary": "When your staff overflows, roll two d6 and use the higher.",
+                "automated": true
+              }
+            ]
+          }
+        }
+      }
     }
   ],
   "srd51:class:warlock": [

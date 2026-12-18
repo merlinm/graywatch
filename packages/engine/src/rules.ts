@@ -20,7 +20,11 @@ export function saveContext(c: Creature, ability: Ability, threats: readonly Sav
   const out = ['paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
   const autoFail = out && (ability === 'str' || ability === 'dex');
   /* Heightened Spell: the first save against the spell. */
-  const dis = (ability === 'dex' && c.conditions.includes('restrained')) || (ability === 'str' && c.resize === 'reduce') || threats.includes('heightened');
+  const dis =
+    (ability === 'dex' && c.conditions.includes('restrained')) ||
+    (ability === 'str' && c.resize === 'reduce') ||
+    threats.includes('heightened') ||
+    (!!c.frayed && threats.includes('concentration'));
   /* Danger Sense lapses while blinded, deafened or incapacitated. */
   const senses = !['blinded', 'deafened', 'incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
   const adv =

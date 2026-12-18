@@ -794,6 +794,15 @@ html.map-moving * {
 .turn-pip.sorcery .turn-pip-count {
   background: #ffd9b8;
 }
+/* A Channel Weaver's staff: the Charge it holds, crackling violet. */
+.turn-pip.weave {
+  font-size: 14px;
+  border-color: #c9b2ff;
+  background: radial-gradient(circle at 35% 30%, #d8c8ff, #6a3fd0 70%, #24104e);
+}
+.turn-pip.weave .turn-pip-count {
+  background: #e4d8ff;
+}
 .turn-pip.inspired {
   font-size: 10px;
   font-weight: 700;

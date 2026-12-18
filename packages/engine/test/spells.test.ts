@@ -44,10 +44,10 @@ function replays(t: Table) {
 
 describe('spell content', () => {
   it('every spell is well formed', () => {
-    /* The SRD's 268, then Graywatch's own 20 (granted by its subclasses, on no class list). */
-    expect(SPELL_LIST.length).toBe(289);
+    /* The SRD's 268, then Graywatch's own 22 (granted by its subclasses, on no class list). */
+    expect(SPELL_LIST.length).toBe(291);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(104);
+    expect(SPELLS).toHaveLength(106);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -70,6 +70,8 @@ describe('spell content', () => {
     let n = 0;
     const rng = { int: (sides: number) => (n++ % sides) + 1 };
     for (const s of SPELLS) {
+      /* Discharge wants a staff with Charge in it (Channel Weaver, traits.test.ts). */
+      if (s.id === 'original:spell:weave-discharge') continue;
       for (const slot of s.level === 0 ? [0] : [s.level, 6]) {
         const t = new Table();
         const all: Spellcasting = { ...WIZARD, casterLevel: 12, spells: SPELL_LIST.map((x) => x.id), slots: [0, 4, 3, 3, 3, 2, 1, 0, 0, 0] };

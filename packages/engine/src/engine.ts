@@ -191,6 +191,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'mark.move',
   'inspire',
   'font',
+  'siphon',
   'mask.don',
   'verse.sing',
   'dance',
@@ -219,6 +220,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'mark.move',
   'inspire',
   'font',
+  'siphon',
   'mask.don',
   'verse.sing',
   'dance',
@@ -477,7 +479,7 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   if (condition === 'prone' && !fighting(c, target.id)) return;
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
   /* Incapacitated creatures can't concentrate. */
-  if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`);
+  if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`, true);
   /* Nor sing. */
   if (INCAPACITATING.includes(condition)) endVerses(c, target.id, `${target.name} is ${condition}`);
 }
@@ -555,7 +557,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, parts: Da
   }
   const conc = view(c, targetId).concentration;
   if (!conc) return;
-  if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`);
+  if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`, true);
   else
     requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${conc.name}`, sourceId, { op: 'concentration', effectId: conc.effectId });
 }
@@ -724,6 +726,123 @@ export const FONT_COST: Record<number, number> = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 
 function spendSorcery(c: Ctx, who: Creature, n: number, reason: string) {
   const used = Math.max(0, (who.usesSpent?.['font-of-magic'] ?? 0) + n);
   live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'font-of-magic', used, reason });
+}
+
+/* ---------------- Channel Weaver ---------------- */
+
+export const WEAVE_GATHER = 'original:spell:gather-the-weave';
+export const WEAVE_DISCHARGE = 'original:spell:weave-discharge';
+/** A Discharge's damage type, by a d8. */
+export const WEAVE_TYPES: DamageType[] = ['acid', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'radiant', 'thunder'];
+/** How far the static aura reaches, how far Scatter throws, and how near the Static overflow stifles. */
+const WEAVE_AURA_FT = 30;
+const SCATTER_FT = 30;
+const STATIC_FT = 10;
+
+/** The Charge a Channel Weaver's staff holds. */
+export const weaveCharge = (who: Creature) => who.usesSpent?.['weave-charge'] ?? 0;
+
+function setCharge(c: Ctx, who: Creature, n: number, reason: string) {
+  if (weaveCharge(who) !== n) live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'weave-charge', used: n, reason });
+}
+
+/** Gather the Weave: as the weaver's turn starts its staff gains Charge, and a d20 at or under the Charge overflows it. */
+function weaveAtTurnStart(c: Ctx, id: string) {
+  const x = creatureOf(c.w, id);
+  const weaver = x?.traits?.weaver;
+  if (!x || !weaver || !isAlive(x) || x.death.dead) return;
+  const fx = x.effects.find((f) => f.mods.weave && x.concentration?.effectId === f.id);
+  if (!fx) return;
+  const before = weaveCharge(x);
+  const charge = Math.min(weaver.level, before + fx.mods.weave!);
+  setCharge(c, x, charge, 'Gather the Weave');
+  const roll = rollDice('1d20', c.rng).total;
+  scene(c, { type: 'weave.charged', creatureId: id, gain: charge - before, charge, roll });
+  if (roll <= charge) overflow(c, id, charge);
+}
+
+/** The staff overflows: its Charge is gone, and the d6 (the better of two with Steady Hand) says how. */
+function overflow(c: Ctx, id: string, charge: number) {
+  const x = view(c, id);
+  const rolls = [rollDice('1d6', c.rng).total, ...(x.traits?.weaver?.steady ? [rollDice('1d6', c.rng).total] : [])];
+  const result = Math.max(...rolls);
+  setCharge(c, x, 0, 'Overflow');
+  scene(c, { type: 'weave.overflow', creatureId: id, charge, rolls, result });
+  const effect = (name: string, mods: EffectMods): CreatureEffect => ({
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}`,
+    spellId: 'overflow',
+    name,
+    caster: refOf(c, id),
+    concentration: false,
+    conditions: [],
+    mods,
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 6,
+    tickOn: id,
+  });
+  switch (result) {
+    case 1: {
+      /* Backlash: 1d4 force for each Charge lost. */
+      const r = rollDice(`${charge}d4`, c.rng);
+      dealDamage(c, null, id, toRecords(x, [{ type: 'force', dice: `${charge}d4`, rolls: keptRolls(r), bonus: 0, raw: r.total }]), false);
+      break;
+    }
+    case 2: {
+      /* Scatter: to an open space within 30 ft, at random; nobody gets an opportunity attack. */
+      const b = board(c);
+      const open: Cell[] = [];
+      for (let dx = -SCATTER_FT; dx <= SCATTER_FT; dx += 5)
+        for (let dy = -SCATTER_FT; dy <= SCATTER_FT; dy += 5) {
+          const to = { x: x.pos.x + dx, y: x.pos.y + dy };
+          if ((dx || dy) && Math.hypot(dx, dy) <= SCATTER_FT && fits(b.map, to, x.sizeFt) && !occupantsAt(b, to, x.sizeFt, x.id).length) open.push(to);
+        }
+      if (open.length) scene(c, { type: 'teleported', creatureId: id, from: x.pos, to: open[rollDice(`1d${open.length}`, c.rng).total - 1]! });
+      break;
+    }
+    case 3: {
+      /* Static: everyone within 10 ft, friends too, loses its reactions until the weaver's next turn. */
+      const fx = effect('Static (no reactions)', { stifled: true });
+      for (const o of Object.values(board(c).creatures))
+        if (o.id !== id && !o.ethereal && isAlive(o) && !o.death.dead && withinFt(x, o, STATIC_FT)) gainEffect(c, o.id, fx);
+      break;
+    }
+    case 4:
+      /* Glimmer: Shimmery Barbs on the weaver. */
+      gainEffect(c, id, { ...effect('Glimmer', { edge: true, ward: true }), endsAt: c.w.scene.clock + 60 });
+      break;
+    case 5:
+      /* Shell: temporary hit points, twice the Charge. */
+      if (2 * charge > x.tempHp) live(c, id, { type: 'tempHp.gained', targetId: id, before: x.tempHp, after: 2 * charge, source: 'Overflow (Shell)' });
+      break;
+    default:
+      /* Wellspring: sorcery points back, half the Charge (at least 1). */
+      if (x.sorceryMax) spendSorcery(c, x, -Math.max(1, Math.floor(charge / 2)), 'Overflow (Wellspring)');
+  }
+}
+
+/** Gather the Weave held with Static Aura: enemies within 30 ft take no reactions and hold concentration less surely. */
+function staticAura(c: Ctx, caster: Creature, effectId: string) {
+  scene(c, {
+    type: 'zone.added',
+    zone: {
+      id: effectId,
+      spellId: WEAVE_GATHER,
+      name: 'Static',
+      casterId: caster.id,
+      kind: 'aura',
+      at: null,
+      radiusFt: WEAVE_AURA_FT,
+      reachFt: 0,
+      save: { ability: 'con', dc: 0 },
+      damage: [],
+      half: false,
+      enemiesOnly: true,
+      slows: false,
+      struck: {},
+      stifles: true,
+    },
+  });
 }
 
 /** Spends one of a bard's inspiration uses. */
@@ -920,7 +1039,7 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       return;
     }
     case 'concentration':
-      if (!success && t.concentration?.effectId === then.effectId) endConcentration(c, targetId, `${t.name} lost concentration`);
+      if (!success && t.concentration?.effectId === then.effectId) endConcentration(c, targetId, `${t.name} lost concentration`, true);
       return;
     case 'repeat':
       if (success) loseEffect(c, targetId, then.effectId, 'saved');
@@ -1400,6 +1519,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     zonesAtTurnStart(c, id);
     heroismAtTurnStart(c, id);
     songsAtTurnStart(c, id);
+    weaveAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       i += 1;
@@ -1844,7 +1964,7 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
   if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
   /* Mask of the Myrmidon and a bard's verses only help, as long as friends stand in them (creatureOf). */
-  if (z.rally || z.verse) return;
+  if (z.rally || z.verse || z.stifles) return;
   const x = creatureOf(c.w, id);
   if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
   const caster = creatureOf(c.w, z.casterId);
@@ -2167,7 +2287,8 @@ function settleConcentration(c: Ctx, casterId: string) {
   endConcentration(c, casterId, 'no one is affected');
 }
 
-function endConcentration(c: Ctx, casterId: string, reason: string) {
+/** `broken`: it was lost, not let go (a failed save, 0 hit points, incapacitated): a Channel Weaver's staff overflows. */
+function endConcentration(c: Ctx, casterId: string, reason: string, broken = false) {
   const conc = vitalsOf(c, casterId)?.concentration;
   if (!conc) return;
   live(c, casterId, { type: 'concentration.ended', targetId: casterId, effectId: conc.effectId, reason });
@@ -2179,6 +2300,15 @@ function endConcentration(c: Ctx, casterId: string, reason: string) {
   }
   /* A mask's hold on those who failed its save goes with it. */
   for (const id of loadedIds(c)) loseEffect(c, id, conc.effectId, reason, true);
+  /* Gather the Weave: the staff's Charge overflows if it was broken, and fades if it was let go. */
+  if (conc.spellId === WEAVE_GATHER) {
+    const x = creatureOf(c.w, casterId);
+    const n = x ? weaveCharge(x) : 0;
+    if (x && n > 0) {
+      if (broken) overflow(c, casterId, n);
+      else setCharge(c, x, 0, 'Gather the Weave ended');
+    }
+  }
 }
 
 /** The dice a marking spell (Hunter's Mark) adds, if the spell is one. */
@@ -2281,6 +2411,8 @@ function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, ca
  */
 function waitForSpellDamage(c: Ctx, plan: CastPlan, intent: Extract<SceneIntent, { type: 'cast' }>): boolean {
   const { sp, caster, slot } = plan;
+  /* Discharge: its dice and type are the staff's, rolled by the server. */
+  if (sp.id === WEAVE_DISCHARGE) return false;
   if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, caster.controller, 'spellDamage') === 'engine') return false;
   const live = (id: string) => {
     const x = creatureOf(c.w, id);
@@ -2381,6 +2513,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     control(c, who);
     if (who.turn.reactionUsed) fail('no_action', `${who.name} has already used their reaction this round`);
     if (who.effects.some((fx) => fx.mods.slowed)) fail('no_action', `${who.name} is slowed and cannot take reactions`);
+    if (who.stifled) fail('no_action', `${who.name} cannot take reactions right now`);
   } else if (inFight) acting(c, who.id);
   else {
     noPending(c);
@@ -2421,6 +2554,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     const left = (sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0);
     if (left <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
   }
+  if (sp.id === WEAVE_DISCHARGE && weaveCharge(who) <= 0) fail('invalid', `${who.name}'s staff holds no Charge`);
   for (const m of meta) {
     const why = metamagicWhy(m, sp, slot);
     if (why) fail('invalid', `${METAMAGIC_NAMES[m]}: ${why}`);
@@ -2549,7 +2683,15 @@ function variantOf(sp: SpellDef, v: unknown): string | null {
 }
 
 function castSpell(c: Ctx, plan: CastPlan) {
-  const { sp, caster, slot } = plan;
+  const { caster, slot } = plan;
+  let sp = plan.sp;
+  /* Discharge: a d6 for each Charge, of a type the d8 picks. */
+  const discharge = sp.id === WEAVE_DISCHARGE ? { charge: weaveCharge(caster), damageType: WEAVE_TYPES[rollDice('1d8', c.rng).total - 1]! } : null;
+  if (discharge)
+    sp = {
+      ...sp,
+      steps: sp.steps.map((st) => (st.op === 'save' ? { ...st, damage: [{ dice: `${discharge.charge}d6`, type: discharge.damageType }] } : st)),
+    };
   /* A second class's spell (multiclassing) goes by that class's ability. */
   const own = caster.spellcasting!.bySpell?.[sp.id];
   const sc = own ? { ...caster.spellcasting!, ...own } : caster.spellcasting!;
@@ -2578,6 +2720,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(plan.points ? { points: plan.points } : {}),
   });
   if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (discharge) scene(c, { type: 'weave.discharged', creatureId: caster.id, ...discharge });
   if (plan.points) spendSorcery(c, caster, plan.points, [...plan.meta.map((m) => METAMAGIC_NAMES[m]), ...(plan.ward ? ['Elemental Affinity'] : [])].join(', '));
   /* Elemental Affinity: resistance to the ancestor's damage type for an hour. */
   if (plan.ward && caster.traits?.affinity)
@@ -2717,7 +2860,10 @@ function castSpell(c: Ctx, plan: CastPlan) {
         if (spec.mods?.weaponBonus && tier) spec.mods = { ...spec.mods, weaponBonus: tier[1] };
         /* Heroism: as many temporary hit points a turn as the caster's spellcasting modifier (at least 1). */
         if (spec.mods?.heroism) spec.mods = { ...spec.mods, heroism: Math.max(1, abilityMod(caster.abilities[sc.ability])) };
+        /* Gather the Weave: Charge each turn as the slot's level. */
+        if (spec.mods?.weave) spec.mods = { ...spec.mods, weave: slot };
         const fx = makeEffect(c, sp, caster, spec, null);
+        if (spec.mods?.weave && caster.traits?.weaver?.static) staticAura(c, caster, fx.id);
         /* A spell on oneself (Branding Smite) holds its caster. */
         for (const id of sp.target.kind === 'self' ? [caster.id] : unique) {
           const before = creatureOf(c.w, id);
@@ -2850,6 +2996,11 @@ function castSpell(c: Ctx, plan: CastPlan) {
     }
   }
   for (const id of vanishing) loseEffect(c, caster.id, id, `${caster.name} cast ${sp.name}`);
+  /* Discharge empties the staff, and Gather the Weave ends. */
+  if (discharge) {
+    setCharge(c, view(c, caster.id), 0, 'Discharge');
+    endConcentration(c, caster.id, 'discharged');
+  }
 }
 
 /* ---------------- movement and reactions ---------------- */
@@ -3098,7 +3249,7 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
 function autoReady(c: Ctx, who: Creature, kind: ReactionKind): boolean {
   const turn = c.w.scene.mode === 'combat' ? c.w.scene.combat?.turns[who.id] : undefined;
   if (!turn || turn.reactionUsed) return false;
-  if (!isAlive(who) || who.death.dead || who.hp === 0 || isIncapacitated(who) || who.slowed) return false;
+  if (!isAlive(who) || who.death.dead || who.hp === 0 || isIncapacitated(who) || who.slowed || who.stifled) return false;
   const orders = c.w.scene.tokens[who.id]?.kind === 'character' ? c.w.characters[who.id]?.reactionOrders : undefined;
   return orders?.auto !== 'never' && orders?.[kind] !== 'never';
 }
@@ -4166,6 +4317,28 @@ const HANDLERS: Handlers = {
     });
   },
 
+  siphon(c, i) {
+    /* A bonus action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) noPending(c);
+    control(c, who);
+    const uses = who.traits?.weaver?.siphon || fail('invalid', `${who.name} cannot Siphon`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const spent = who.usesSpent?.['weave-siphon'] ?? 0;
+    if (spent >= uses) fail('invalid', `${who.name} has used Siphon: it comes back after a long rest`);
+    const charge = weaveCharge(who);
+    const level = Math.min(3, Math.floor(charge / 2));
+    if (level < 1) fail('invalid', `${who.name}'s staff needs 2 Charge to Siphon`);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'weave-siphon', used: spent + 1, reason: 'Siphon' });
+    live(c, who.id, { type: 'slot.used', targetId: who.id, level, n: -1 });
+    setCharge(c, who, 0, 'Siphon');
+    scene(c, { type: 'weave.siphoned', creatureId: who.id, charge, level, cost: inFight ? 'bonus' : 'none' });
+    endConcentration(c, who.id, 'siphoned');
+  },
+
   font(c, i) {
     /* A bonus action on its own turn in a fight; out of one, any time. */
     const seen = view(c, i.creatureId);
@@ -5149,6 +5322,7 @@ const HANDLERS: Handlers = {
     if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
     if (cost === 'reaction' && who.turn.reactionUsed) fail('no_action', `${who.name} has already used their reaction`);
     if (cost === 'reaction' && who.effects.some((fx) => fx.mods.slowed)) fail('no_action', `${who.name} is slowed and cannot take reactions`);
+    if (cost === 'reaction' && who.stifled) fail('no_action', `${who.name} cannot take reactions right now`);
     /* What it draws on: the resource it names, else its own uses. */
     const pool = gm.spends ? features.find((x) => x.id === gm.spends) : f.uses ? f : undefined;
     if (gm.spends && !pool?.uses) fail('invalid', `${f.name} draws on something ${who.name} does not have`);

@@ -265,6 +265,15 @@ _Fey of the briar courts are in your family tree; roses grow where you sleep._
 - **Level 1.** **Rosewood Heart** (auto): Your hit point maximum rises by 1 per level, and you always know Briar Grasp and Entangle. Spells always ready: Briar Grasp, Entangle. Also: +1 hp per level.
 - **Level 6.** **Thornmantle** (auto): A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step. Spells always ready: Swarm Sting, Misty Step. Also: resist poison.
 
+### Channel Weaver
+
+_Magic snags on you like wool on a thorn; your staff gathers it until it must be let go, one way or another._
+
+- **Level 1.** **Weaver's Staff** (auto): Your staff stores loose magic as Charge. You always know Gather the Weave (a bonus action, concentration: Charge each turn by the slot's level, up to your sorcerer level, and a d20 at or under it overflows the staff) and Discharge (a bonus action: a 15 ft cone, 1d6 per Charge of a random type, Dexterity save for half; those who fail lose their reactions; Gather the Weave ends). When the staff overflows its Charge is gone; roll a d6: 1 Backlash, 1d4 force to you per Charge; 2 Scatter, you blink to a random open space within 30 ft; 3 Static, every creature within 10 ft of you, friends too, loses its reactions until your next turn; 4 Glimmer, Shimmery Barbs on you; 5 Shell, temporary hit points twice the Charge; 6 Wellspring, sorcery points back, half the Charge (at least 1). **Woven Spells** (auto): You always know Color Spray. Spells always ready: Gather the Weave, Discharge, Color Spray.
+- **Level 3.** **Woven Spells** (auto): You always know Color Spray, Shimmery Barbs and Mirror Image. Spells always ready: Shimmery Barbs, Mirror Image.
+- **Level 5.** **Woven Spells** (auto): You always know Color Spray, Shimmery Barbs, Mirror Image and Slow. Spells always ready: Slow.
+- **Level 6.** **Static Aura** (auto): While you hold Gather the Weave, enemies within 30 ft of you cannot take reactions and have disadvantage on saves to keep their concentration. **Siphon** (auto): Once per long rest, as a bonus action, turn your staff's Charge into a spell slot of half its level (rounded down, at most 3rd) instead of Discharging it. Gather the Weave ends; the slot vanishes after a long rest. **Steady Hand** (auto): When your staff overflows, roll two d6 and use the higher.
+
 ## Warlock
 
 ### The Pearl Queen
@@ -390,8 +399,10 @@ Taken in place of an ability score improvement, beside the SRD's Grappler. Every
 
 On no class list: the subclasses above grant them. Every one is played on the map.
 
+- **Discharge** — cantrip evocation (bonus action). Loose your staff's Charge in a 15 ft cone: Dexterity save, 1d6 per Charge, half on a success, of a type a d8 picks (acid, cold, fire, force, lightning, necrotic, radiant, thunder). A creature that fails cannot take reactions until the start of your next turn. The staff empties and Gather the Weave ends.
 - **Briar Grasp** — level 1 conjuration, concentration. Thorned vines burst from the ground under up to two creatures within 30 ft of each other: Strength save or 1d6 piercing and restrained (each repeats the save at the end of its turns). One more creature per slot level.
 - **Falling Star** — level 1 evocation. A mote of starlight streaks down on a creature you can see: ranged spell attack, 2d10 radiant. 1d10 more per slot level.
+- **Gather the Weave** — level 1 transmutation (bonus action), concentration. Your staff drinks in loose magic (concentration, 1 minute). At the start of each of your turns it gains 1 Charge per level of the slot you used, up to your sorcerer level; then roll a d20, and on a roll at or under the Charge the staff overflows. If your concentration is broken while it holds Charge, it overflows at once; let go, the Charge fades.
 - **Kindled Welcome** — level 1 evocation. The warmth of a hearth fire mends up to three creatures you can see: each regains 1d6 + your spellcasting modifier hit points. 1d6 more per slot level.
 - **Searing Syllable** — level 1 enchantment. You speak one word of the first language into a creature's mind: Wisdom save, 3d6 psychic, half on a success. 1d6 more per slot level.
 - **Shardstorm** — level 1 evocation. A spray of glittering glass shards fans out in a 15-ft cone: Dexterity save, 2d8 piercing, half on a success. 1d8 more per slot level.

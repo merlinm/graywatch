@@ -465,11 +465,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
-    case 'font.used': {
+    case 'font.used':
+    case 'weave.siphoned': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'weave.charged':
+    case 'weave.overflow':
+    case 'weave.discharged':
+      break;
     case 'mark.moved':
     case 'inspired': {
       const turn = s.combat?.turns[e.casterId];
@@ -704,7 +709,11 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
 
 /** Does a slowing zone (Spirit Guardians) hold this token, an enemy of its caster? */
 function zoneSlows(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
-  if (!z.slows) return false;
+  return z.slows && zoneOpposes(w, z, t, sizeFt);
+}
+
+/** An aura of the other side holds this token: an enemy of its caster, within its radius. */
+function zoneOpposes(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
   const caster = w.scene.tokens[z.casterId];
   if (!caster || caster === t || caster.side === t.side || caster.side === 'neutral' || t.side === 'neutral') return false;
   const o = z.at ?? caster.pos;
@@ -782,7 +791,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Effects that have run out but not yet been taken away (the creature was elsewhere when time passed) no longer count. */
   const active = body.effects.filter((fx) => fx.endsAt === null || fx.endsAt > w.scene.clock);
   const mods = active.map((fx) => fx.mods);
-  const has = (k: 'outlined' | 'glowing' | 'slowed' | 'climbing' | 'guided' | 'weakened' | 'hasted' | 'lethargic') => mods.some((m) => m[k]);
+  const has = (k: 'outlined' | 'glowing' | 'slowed' | 'climbing' | 'guided' | 'weakened' | 'hasted' | 'lethargic' | 'stifled') => mods.some((m) => m[k]);
   /* Mage Armor: a better unarmored base, never over armor. Then flat bonuses (Haste). */
   let ac = body.ac;
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
@@ -798,6 +807,8 @@ export function creatureOf(w: World, id: string): Creature | null {
   const resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
   if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt))) speedFt = Math.floor(speedFt / 2);
+  /* A Channel Weaver's static: enemies inside take no reactions and hold concentration less surely. */
+  const stifles = (w.scene.zones ?? []).filter((z) => z.stifles && zoneOpposes(w, z, t, body.sizeFt));
   /* Mask of the Myrmidon: the bard's side, standing in it, blessed and hitting harder. */
   const rallies = (w.scene.zones ?? []).filter((z) => z.rally && zoneHolds(w, z, t, body.sizeFt));
   const rallyDice = rallies.map((z) => ({ effectId: z.id, dice: '1d4' }));
@@ -832,6 +843,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     outlined: has('outlined'),
     glowing: has('glowing'),
     slowed: has('slowed'),
+    ...(has('stifled') || stifles.length ? { stifled: true } : {}),
+    ...(stifles.length ? { frayed: true } : {}),
     /* A flier goes over ledges and heights as a climber does. */
     climbing: has('climbing') || mods.some((m) => m.flyFt),
     guided: has('guided'),

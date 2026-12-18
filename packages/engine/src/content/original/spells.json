@@ -354,5 +354,33 @@
     "steps": [{ "op": "apply", "mods": { "edge": true, "ward": true } }],
     "summary": "Glittering barbs circle a creature you can see: its next attack roll has advantage, and the next attack roll against it has disadvantage (each within a minute). Cast with your reaction at any moment, on anyone's turn.",
     "classes": ["bard", "sorcerer", "wizard"]
+  },
+  {
+    "id": "original:spell:gather-the-weave",
+    "name": "Gather the Weave",
+    "level": 1,
+    "school": "transmutation",
+    "castingTime": "bonus",
+    "rangeFt": "self",
+    "concentration": true,
+    "durationRounds": 10,
+    "target": { "kind": "self" },
+    "steps": [{ "op": "apply", "mods": { "weave": 1 } }],
+    "summary": "Your staff drinks in loose magic (concentration, 1 minute). At the start of each of your turns it gains 1 Charge per level of the slot you used, up to your sorcerer level; then roll a d20, and on a roll at or under the Charge the staff overflows. If your concentration is broken while it holds Charge, it overflows at once; let go, the Charge fades.",
+    "classes": []
+  },
+  {
+    "id": "original:spell:weave-discharge",
+    "name": "Discharge",
+    "level": 0,
+    "school": "evocation",
+    "castingTime": "bonus",
+    "rangeFt": "self",
+    "concentration": false,
+    "durationRounds": 1,
+    "target": { "kind": "cone", "lengthFt": 15 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "1d6", "type": "force" }], "effect": { "mods": { "stifled": true } } }],
+    "summary": "Loose your staff's Charge in a 15 ft cone: Dexterity save, 1d6 per Charge, half on a success, of a type a d8 picks (acid, cold, fire, force, lightning, necrotic, radiant, thunder). A creature that fails cannot take reactions until the start of your next turn. The staff empties and Gather the Weave ends.",
+    "classes": []
   }
 ]

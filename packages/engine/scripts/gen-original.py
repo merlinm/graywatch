@@ -394,6 +394,20 @@ sub('sorcerer', 'brambleborn', 'Brambleborn Bloodline', 'Fey of the briar courts
         feat('thornmantle', 'Thornmantle', 'A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step.', data={'acBonus': {'value': 1}})]),
 })
 
+sub('sorcerer', 'weaver', 'Channel Weaver', "Magic snags on you like wool on a thorn; your staff gathers it until it must be let go, one way or another.", {
+    '1': G(spells=['original:spell:gather-the-weave', 'original:spell:weave-discharge', 'srd51:spell:color-spray'], features=[
+        feat('weave-staff', "Weaver's Staff", "Your staff stores loose magic as Charge. You always know Gather the Weave (a bonus action, concentration: Charge each turn by the slot's level, up to your sorcerer level, and a d20 at or under it overflows the staff) and Discharge (a bonus action: a 15 ft cone, 1d6 per Charge of a random type, Dexterity save for half; those who fail lose their reactions; Gather the Weave ends). When the staff overflows its Charge is gone; roll a d6: 1 Backlash, 1d4 force to you per Charge; 2 Scatter, you blink to a random open space within 30 ft; 3 Static, every creature within 10 ft of you, friends too, loses its reactions until your next turn; 4 Glimmer, Shimmery Barbs on you; 5 Shell, temporary hit points twice the Charge; 6 Wellspring, sorcery points back, half the Charge (at least 1)."),
+        feat('woven-spells', 'Woven Spells', 'You always know Color Spray.')]),
+    '3': G(spells=['original:spell:shimmery-barbs', 'srd51:spell:mirror-image'], features=[
+        feat('woven-spells', 'Woven Spells', 'You always know Color Spray, Shimmery Barbs and Mirror Image.')]),
+    '5': G(spells=['srd51:spell:slow'], features=[
+        feat('woven-spells', 'Woven Spells', 'You always know Color Spray, Shimmery Barbs, Mirror Image and Slow.')]),
+    '6': G(features=[
+        feat('weave-static', 'Static Aura', "While you hold Gather the Weave, enemies within 30 ft of you cannot take reactions and have disadvantage on saves to keep their concentration."),
+        feat('weave-siphon', 'Siphon', "Once per long rest, as a bonus action, turn your staff's Charge into a spell slot of half its level (rounded down, at most 3rd) instead of Discharging it. Gather the Weave ends; the slot vanishes after a long rest.", uses={'max': 1, 'per': 'long'}),
+        feat('steady-hand', 'Steady Hand', "When your staff overflows, roll two d6 and use the higher.")]),
+})
+
 # ---------------------------------------------------------------- warlock (1, 6, 10; patron spells widen the list)
 
 sub('warlock', 'pearl-queen', 'The Pearl Queen', 'Your patron rules a palace of pearl beneath the waves and asks for songs and sunken treasure.', {

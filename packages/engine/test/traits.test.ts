@@ -1106,3 +1106,108 @@ describe('Metamagic', () => {
     replays(t);
   });
 });
+
+describe('Channel Weaver', () => {
+  const sorc = player('sorc');
+  const ana = player('ana');
+  const GATHER = 'original:spell:gather-the-weave';
+  const DISCHARGE = 'original:spell:weave-discharge';
+  const weaver = (o: Partial<NonNullable<CreatureTraits['weaver']>> = {}, features: { id: string; uses?: { max: number; per: 'long' } }[] = []) => ({
+    spellcasting: { ...WIZARD, spells: [GATHER, DISCHARGE] },
+    sheet: {
+      features: features.map((f) => ({ name: f.id, summary: 's', automated: true, source: 'test', ...f })),
+      traits: { weaver: { level: 5, static: false, siphon: 0, steady: false, ...o } },
+    },
+  });
+  const endRound = (t: Table, ids: string[], rolls: number[]) => {
+    for (const [k, id] of ids.entries()) t.do({ type: 'turn.end', creatureId: id }, k === ids.length - 1 ? rolls : [], id === 'g' ? undefined : player(id));
+  };
+
+  it('Gather the Weave gains Charge each turn by its slot, up to the level; Discharge looses it in a cone and ends it', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, weaver({ level: 3 }));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: DISCHARGE, toward: sq(5, 1) }, sorc)).toBe('invalid');
+    t.do({ type: 'cast', casterId: 'sorc', spellId: GATHER, slot: 2 }, [], sorc);
+    expect(t.c('sorc').concentration?.spellId).toBe(GATHER);
+    expect(t.c('sorc').turn.bonusUsed).toBe(true);
+    endRound(t, ['sorc', 'g'], [15]);
+    expect(t.c('sorc').usesSpent?.['weave-charge']).toBe(2);
+    endRound(t, ['sorc', 'g'], [15]);
+    expect(t.c('sorc').usesSpent?.['weave-charge']).toBe(3);
+    /* d8 2: cold; 3d6 of 3s; the goblin's Dex save, d20 5 + 2, fails: 9 cold, and no reactions. */
+    const r = t.do({ type: 'cast', casterId: 'sorc', spellId: DISCHARGE, toward: sq(5, 1) }, [2, 3, 3, 3, 5], sorc);
+    expect(ev(r, 'weave.discharged')).toMatchObject({ charge: 3, damageType: 'cold' });
+    expect(t.c('g').hp).toBe(31);
+    expect(t.c('g').stifled).toBe(true);
+    expect(t.c('sorc').concentration).toBeNull();
+    expect(t.c('sorc').usesSpent?.['weave-charge']).toBe(0);
+    replays(t);
+  });
+
+  it('Overflow on a d20 at or under the Charge: Steady Hand keeps the better d6; concentration holds', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, weaver({ steady: true }));
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([20, 5]);
+    t.do({ type: 'cast', casterId: 'sorc', spellId: GATHER }, [], sorc);
+    /* Charge 1, d20 1: overflow, d6s 2 and 5: Shell, 2 temporary hit points. */
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    const r = t.do({ type: 'turn.end', creatureId: 'g' }, [1, 2, 5]);
+    expect(ev(r, 'weave.charged')).toMatchObject({ gain: 1, charge: 1, roll: 1 });
+    expect(ev(r, 'weave.overflow')).toMatchObject({ charge: 1, rolls: [2, 5], result: 5 });
+    expect(t.c('sorc').tempHp).toBe(2);
+    expect(t.c('sorc').usesSpent?.['weave-charge']).toBe(0);
+    expect(t.c('sorc').concentration?.spellId).toBe(GATHER);
+    replays(t);
+  });
+
+  it('Broken concentration overflows at once: Static takes the reactions of everyone near, friends too', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, weaver());
+    t.hero('ana', 1, 2);
+    t.monster(mob('goblin', 'g', 40), 2, 1);
+    t.start([20, 10, 5]);
+    t.do({ type: 'cast', casterId: 'sorc', spellId: GATHER, slot: 3 }, [], sorc);
+    endRound(t, ['sorc', 'ana', 'g'], [15]);
+    expect(t.c('sorc').usesSpent?.['weave-charge']).toBe(3);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    /* The goblin hits for 5; the Con save, d20 2 + 4, fails; the staff overflows, d6 3: Static. */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'sorc', attackId: 'scimitar' }, [15, 3, 2, 3]);
+    expect(ev(r, 'weave.overflow')).toMatchObject({ charge: 3, rolls: [3], result: 3 });
+    expect(t.c('sorc').concentration).toBeNull();
+    expect(t.c('g').stifled).toBe(true);
+    expect(t.c('ana').stifled).toBe(true);
+    expect(t.c('sorc').stifled).toBeFalsy();
+    replays(t);
+  });
+
+  it('Static Aura stifles enemies within 30 ft; Siphon makes the Charge a slot, once a long rest', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, weaver({ static: true, siphon: 1 }, [{ id: 'weave-siphon', uses: { max: 1, per: 'long' } }]));
+    t.monster(mob('goblin', 'g', 40), 4, 1);
+    t.monster(mob('goblin', 'g2', 40), 8, 1);
+    t.start([20, 5, 4]);
+    expect(t.refuse({ type: 'siphon', creatureId: 'sorc' }, sorc)).toBe('invalid');
+    t.do({ type: 'cast', casterId: 'sorc', spellId: GATHER, slot: 2 }, [], sorc);
+    expect(t.c('g')).toMatchObject({ stifled: true, frayed: true });
+    expect(t.c('g2').stifled).toBeFalsy();
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'g2' }, [15]);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'g2' }, [15]);
+    expect(t.c('sorc').usesSpent?.['weave-charge']).toBe(4);
+    const r = t.do({ type: 'siphon', creatureId: 'sorc' }, [], sorc);
+    expect(ev(r, 'weave.siphoned')).toMatchObject({ charge: 4, level: 2, cost: 'bonus' });
+    expect(t.c('sorc').slotsUsed[2]).toBe(0);
+    expect(t.c('sorc').concentration).toBeNull();
+    expect(t.w.scene.zones ?? []).toEqual([]);
+    expect(t.c('g').stifled).toBeFalsy();
+    expect(t.c('sorc').usesSpent?.['weave-siphon']).toBe(1);
+    replays(t);
+  });
+});

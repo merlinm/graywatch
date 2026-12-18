@@ -5,7 +5,7 @@
  */
 
 import { spell, spellEntry } from './spells';
-import { METAMAGIC_NAMES, type Metamagic } from './types';
+import { METAMAGIC_NAMES, OVERFLOW_NAMES, type Metamagic } from './types';
 
 /** An event as stored: its type, the stream it is on, and what it says. */
 export interface LogEvent {
@@ -286,6 +286,14 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.make
         ? `${name(p.creatureId)} shapes sorcery into a level ${p.make} spell slot (${p.points} sorcery points left)`
         : `${name(p.creatureId)} burns a level ${p.burn} spell slot into sorcery (${p.points} sorcery points)`;
+    case 'weave.charged':
+      return `${name(p.creatureId)}'s staff gathers the weave: Charge ${p.charge}${p.roll <= p.charge ? ` (d20 ${p.roll}: it overflows!)` : ` (d20 ${p.roll})`}`;
+    case 'weave.overflow':
+      return `${name(p.creatureId)}'s staff overflows, ${p.charge} Charge lost: ${OVERFLOW_NAMES[p.result - 1]} (d6 ${p.rolls.join(' and ')})`;
+    case 'weave.discharged':
+      return `${name(p.creatureId)} discharges the staff: ${p.charge}d6 ${p.damageType}`;
+    case 'weave.siphoned':
+      return `${name(p.creatureId)} siphons the staff's ${p.charge} Charge into a level ${p.level} spell slot`;
     case 'inspired':
       return `${name(p.casterId)} inspires ${name(p.targetId)} (Bardic Inspiration, ${p.die})`;
     case 'spell.repeated':

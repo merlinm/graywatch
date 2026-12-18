@@ -80,6 +80,8 @@ function modsText(m: EffectMods): string[] {
   if (m.ward) out.push('the next attack against it has disadvantage');
   if (m.climbing) out.push('climbs walls and ledges at its walking speed');
   if (m.slowed) out.push('−2 to attacks and Dexterity saves; no reactions');
+  if (m.stifled) out.push('no reactions');
+  if (m.weave) out.push(`the staff gains ${m.weave} Charge each turn`);
   if (m.weakened) out.push('Strength weapon attacks deal half damage');
   if (m.lethargic) out.push("can't move or act until after its next turn");
   if (m.speedBonus) out.push(`speed +${m.speedBonus} ft`);
@@ -104,6 +106,7 @@ const harmful = (fx: CreatureEffect) =>
   !!fx.mods.outlined ||
   !!fx.mods.glowing ||
   !!fx.mods.slowed ||
+  !!fx.mods.stifled ||
   fx.mods.resize === 'reduce' ||
   (fx.mods.acBonus ?? 0) < 0 ||
   !!fx.mods.weakened ||

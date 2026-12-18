@@ -1999,6 +1999,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
     if (f.id.startsWith('metamagic-') && METAMAGIC.includes(f.id.slice(10) as Metamagic)) (traits.metamagic ??= []).push(f.id.slice(10) as Metamagic);
     if (f.id === 'elemental-affinity' && ancestor) traits.affinity = ancestor;
+    if (f.id === 'weave-staff')
+      traits.weaver = {
+        level: levelFor(f.id),
+        static: acc.features.some((x) => x.id === 'weave-static'),
+        siphon: acc.features.find((x) => x.id === 'weave-siphon')?.uses?.max ?? 0,
+        steady: acc.features.some((x) => x.id === 'steady-hand'),
+      };
     /* Protection wants a shield on the arm (not set aside); the others an open hand or none. */
     if (f.id === 'style-protection' && shield) traits.guard = { name: f.name, near: 'target' };
     if (f.id === 'guardians-instinct') traits.guard = { name: f.name, near: 'target' };

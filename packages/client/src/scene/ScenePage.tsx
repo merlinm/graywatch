@@ -40,6 +40,8 @@ import {
   numbered,
   defaultSlot,
   sorceryLeft,
+  weaveCharge,
+  WEAVE_GATHER,
   FONT_COST,
   spell,
   SHAPE_COLORS,
@@ -3472,6 +3474,18 @@ function TurnPips({
         ✷<span className="turn-pip-count">{points}</span>
       </button>
     );
+  /* Channel Weaver: the Charge its staff holds while it gathers the weave. */
+  const charge = c.traits?.weaver && c.concentration?.spellId === WEAVE_GATHER ? weaveCharge(c) : null;
+  const staff =
+    charge === null ? null : (
+      <span
+        className="turn-pip weave"
+        title={`Staff Charge: ${charge} of ${c.traits!.weaver!.level}. Each turn it gathers more, and a d20 at or under the Charge overflows it; Discharge or Siphon to use it`}
+        aria-label={`Staff Charge, ${charge}`}
+      >
+        ϟ<span className="turn-pip-count">{charge}</span>
+      </span>
+    );
   /* An inspiration die this creature holds: spent on its own. */
   const held = c.effects.find((fx) => fx.mods.inspired);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
@@ -3546,6 +3560,7 @@ function TurnPips({
       )}
       {inspiration}
       {sorcery}
+      {staff}
       {held && (
         <span
           className="turn-pip inspired"

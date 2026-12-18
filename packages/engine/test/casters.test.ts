@@ -429,6 +429,13 @@ describe("Graywatch's own subclasses", () => {
     expect(drac.traits?.metamagic).toHaveLength(2);
     expect(drac.traits?.affinity).toBe(drac.features.find((f) => f.id === 'dragon-ancestor')!.data!.damageType);
     expect(drac.features.find((f) => f.id === 'font-of-magic')?.uses).toEqual({ max: 6, per: 'long' });
+    /* A Channel Weaver: the staff and its spells, and at 6th the static, Siphon and Steady Hand. */
+    const weaver = autoBuild(C('sorcerer'), 6, 'weaver').sheet;
+    expect(weaver.traits?.weaver).toEqual({ level: 6, static: true, siphon: 1, steady: true });
+    expect(weaver.spellcasting?.spells).toEqual(
+      expect.arrayContaining(['original:spell:gather-the-weave', 'original:spell:weave-discharge', 'original:spell:shimmery-barbs', 'srd51:spell:slow']),
+    );
+    expect(autoBuild(C('sorcerer'), 1, 'weaver').sheet.traits?.weaver).toEqual({ level: 1, static: false, siphon: 0, steady: false });
     /* A Dance bard: a fighting style and the dances at 3rd, Extra Attack at 6th; the dances know when it wears medium armor. */
     const dancer = autoBuild(C('bard'), 6, 'starlight').sheet;
     expect(dancer.features.map((f) => f.id)).toEqual(expect.arrayContaining(['dances', 'extra-attack']));

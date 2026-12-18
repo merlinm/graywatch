@@ -478,7 +478,7 @@ export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string,
 
 /** Can this creature take a reaction right now? */
 export function canReact(o: Creature): boolean {
-  return o.inCombat && !o.summon && !o.surprised && !o.turn.reactionUsed && !o.slowed && isAlive(o) && o.hp > 0 && !isIncapacitated(o);
+  return o.inCombat && !o.summon && !o.surprised && !o.turn.reactionUsed && !o.slowed && !o.stifled && isAlive(o) && o.hp > 0 && !isIncapacitated(o);
 }
 
 /* ------------------------------------------------------------------ */
