@@ -3128,10 +3128,12 @@ export function Board(props: BoardProps) {
     const h = Math.max(0, Math.min(v.bottom, m.bottom) - top);
     /* Kept in from the edge far enough that the whole throw shows. */
     const inset = Math.min(80, w / 2, h / 2);
+    /* At the foot, further in: clear of the map's controls along the bottom. */
+    const foot = d.ny > 0.7 ? Math.min(130, h / 2) : inset;
     const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
     const p = at({
       clientX: clamp(left + (w * d.x) / 100, left + inset, left + w - inset),
-      clientY: clamp(top + (h * d.y) / 100, top + inset, top + h - inset),
+      clientY: clamp(top + (h * d.y) / 100, top + inset, top + h - foot),
     });
     /* The caption at the seat, just in from the edge (at the head or foot, room left either side for its words). */
     const room = Math.abs(d.nx) > 0.5 ? Math.min(12, w / 2) : Math.min(150, w / 2);
