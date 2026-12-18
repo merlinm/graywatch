@@ -20,6 +20,10 @@ export type Action =
       /** A sorcerer's Metamagic for it, and Elemental Affinity's ward. */
       meta?: Metamagic[];
       ward?: boolean;
+      /** Crimson Rite (Bloodbound): paid in hit points, no slot. */
+      rite?: boolean;
+      /** Mirror Spells (Mirrorsoul): cast from the reflection's space. */
+      glass?: boolean;
     }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
   | { kind: 'zone'; zoneId: string }

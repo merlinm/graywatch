@@ -1,10 +1,26 @@
 /*
  * A sorcerer's Metamagic, picked while aiming a spell: a chip for each option
  * it knows, with its cost in sorcery points, greyed with the reason when it
- * cannot go on this spell; and Elemental Affinity's ward for a spell of the
- * ancestor's damage type.
+ * cannot go on this spell; Elemental Affinity's ward for a spell of the
+ * ancestor's damage type; a Bloodbound's Crimson Rite (the spell paid in hit
+ * points, no slot) and the points it lacks paid in blood; and a Mirrorsoul's
+ * Glass (the spell cast from the reflection's space).
  */
-import { METAMAGIC_NAMES, metamagicCost, metamagicWhy, sorceryLeft, type Creature, type Metamagic, type SpellDef } from '@graywatch/engine';
+import {
+  BLOOD_PER_POINT,
+  METAMAGIC_NAMES,
+  MIRROR_REFLECTION,
+  RITE_PER_LEVEL,
+  bloodPoints,
+  defaultSlot,
+  metamagicCost,
+  metamagicWhy,
+  riteSlots,
+  sorceryLeft,
+  type Creature,
+  type Metamagic,
+  type SpellDef,
+} from '@graywatch/engine';
 
 const SHORT: Record<Metamagic, string> = {
   careful: 'Careful',
@@ -32,32 +48,59 @@ const WHAT: Record<Metamagic, string> = {
 const dealt = (sp: SpellDef) =>
   sp.steps.flatMap((st) => ((st.op === 'save' || st.op === 'damage' || st.op === 'attack') && st.damage ? st.damage.map((d) => d.type) : []));
 
-/** Is there any Metamagic (or a ward) this caster could put on this spell? */
-export function metaFor(c: Creature, sp: SpellDef, slot: number): boolean {
-  const known = (c.traits?.metamagic ?? []).filter((m) => !metamagicWhy(m, sp, slot));
-  return known.length > 0 || (!!c.traits?.affinity && dealt(sp).includes(c.traits.affinity));
+/** What a cast at this level starts with: the usual slot, or Crimson Rite's when no slot of that level or higher is left. */
+export function castStart(c: Creature, level: number): { slot: number; rite?: true } {
+  const slots = c.spellcasting?.slots ?? [];
+  if (level === 0 || slots.some((n, l) => l >= level && n - (c.slotsUsed[l] ?? 0) > 0)) return { slot: defaultSlot(slots, level) };
+  const rite = riteSlots(c).find((l) => l >= level);
+  return rite ? { slot: rite, rite: true } : { slot: defaultSlot(slots, level) };
 }
+
+/** Can a spell of this level be cast at all: a slot left, or Crimson Rite for it. */
+export const castable = (c: Creature, level: number) =>
+  level === 0 || (c.spellcasting?.slots ?? []).some((n, l) => l >= level && n - (c.slotsUsed[l] ?? 0) > 0) || riteSlots(c).some((l) => l >= level);
+
+/** Is there any Metamagic (or a ward, a rite, the glass) this caster could put on this spell? `reflection`: it has one out. */
+export function metaFor(c: Creature, sp: SpellDef, slot: number, reflection = false): boolean {
+  const known = (c.traits?.metamagic ?? []).filter((m) => !metamagicWhy(m, sp, slot));
+  return (
+    known.length > 0 ||
+    (!!c.traits?.affinity && dealt(sp).includes(c.traits.affinity)) ||
+    (sp.level > 0 && riteSlots(c).some((l) => l >= sp.level)) ||
+    (reflection && sp.id !== MIRROR_REFLECTION)
+  );
+}
+
+export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean };
 
 export function MetaChips({
   caster,
   spell: sp,
   slot,
-  meta,
-  ward,
+  pick,
+  reflection,
   onChange,
 }: {
   caster: Creature;
   spell: SpellDef;
   slot: number;
-  meta: Metamagic[];
-  ward: boolean;
-  onChange(meta: Metamagic[], ward: boolean): void;
+  pick: MetaPick;
+  /** The caster has a reflection out (Mirrorsoul). */
+  reflection: boolean;
+  onChange(next: MetaPick): void;
 }) {
+  const { meta, ward, rite, glass } = pick;
   const known = (caster.traits?.metamagic ?? []).filter((m) => m !== 'subtle');
   const affinity = caster.traits?.affinity && dealt(sp).includes(caster.traits.affinity) ? caster.traits.affinity : null;
-  if (!known.length && !affinity) return null;
-  const left = sorceryLeft(caster);
+  const rites = sp.level > 0 ? riteSlots(caster).filter((l) => l >= sp.level) : [];
+  const mirror = reflection && sp.id !== MIRROR_REFLECTION;
+  if (!known.length && !affinity && !rites.length && !rite && !mirror) return null;
+  const own = sorceryLeft(caster);
+  const riteHp = rite ? RITE_PER_LEVEL * slot : 0;
+  /* A Bloodbound pays what it lacks in hit points, 3 a point, never down to 0. */
+  const left = own + bloodPoints(caster, caster.hp - riteHp);
   const spent = meta.reduce((n, m) => n + metamagicCost(m, slot), 0) + (ward ? 1 : 0);
+  const blood = Math.max(0, spent - own) * BLOOD_PER_POINT + riteHp;
   const chips = known.map((m) => {
     const on = meta.includes(m);
     const cost = metamagicCost(m, slot);
@@ -73,7 +116,7 @@ export function MetaChips({
         disabled={!!why && !on}
         aria-pressed={on}
         title={`${METAMAGIC_NAMES[m]} (${cost} point${cost === 1 ? '' : 's'}): ${why ?? WHAT[m]}`}
-        onClick={() => onChange(on ? meta.filter((x) => x !== m) : [...meta, m], ward)}
+        onClick={() => onChange({ ...pick, meta: on ? meta.filter((x) => x !== m) : [...meta, m] })}
       >
         {SHORT[m]}
         <small>{cost}</small>
@@ -81,10 +124,17 @@ export function MetaChips({
     );
   });
   return (
-    <span className="meta-chips" aria-label={`Metamagic: ${left - spent} of ${left} sorcery points left`}>
-      <small className="meta-left" title="Sorcery points left after this spell">
-        ✷{left - spent}
-      </small>
+    <span className="meta-chips" aria-label={`Metamagic: ${Math.max(0, own - spent)} of ${own} sorcery points left`}>
+      {(known.length > 0 || affinity) && (
+        <small className="meta-left" title="Sorcery points left after this spell">
+          ✷{Math.max(0, own - spent)}
+        </small>
+      )}
+      {blood > 0 && (
+        <small className="meta-left blood" title={`Blood Price: ${blood} hit points for this spell`}>
+          ♥{blood}
+        </small>
+      )}
       {chips}
       {affinity && (
         <button
@@ -93,10 +143,33 @@ export function MetaChips({
           disabled={!ward && spent + 1 > left}
           aria-pressed={ward}
           title={`Elemental Affinity (1 point): resist ${affinity} damage for an hour`}
-          onClick={() => onChange(meta, !ward)}
+          onClick={() => onChange({ ...pick, ward: !ward })}
         >
           Ward
           <small>1</small>
+        </button>
+      )}
+      {(rites.length > 0 || rite) && (
+        <button
+          type="button"
+          className={`meta-chip blood ${rite ? 'on' : ''}`}
+          aria-pressed={rite}
+          title={`Crimson Rite: cast it with no slot, for ${RITE_PER_LEVEL} hit points a slot level (once between rests)`}
+          onClick={() => onChange({ ...pick, rite: !rite })}
+        >
+          Rite
+          <small>♥{RITE_PER_LEVEL * slot}</small>
+        </button>
+      )}
+      {mirror && (
+        <button
+          type="button"
+          className={`meta-chip glass ${glass ? 'on' : ''}`}
+          aria-pressed={glass}
+          title="Mirror Spells: cast it from your reflection's space (range, area and line of sight from there)"
+          onClick={() => onChange({ ...pick, glass: !glass })}
+        >
+          Glass
         </button>
       )}
     </span>

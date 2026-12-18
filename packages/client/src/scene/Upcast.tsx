@@ -14,7 +14,17 @@ export function SlotBadge({ level, small = false }: { level: number; small?: boo
   return <span className={`slot-badge lv${level} ${small ? 'small' : ''}`}>{ROMAN[level]}</span>;
 }
 
-export function Upcast({ base, slot, levels, onPick }: { base: number; slot: number; levels: { level: number; left: number }[]; onPick(level: number): void }) {
+export function Upcast({
+  base,
+  slot,
+  levels,
+  onPick,
+}: {
+  base: number;
+  slot: number;
+  levels: { level: number; left: number; note?: string }[];
+  onPick(level: number): void;
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -36,14 +46,14 @@ export function Upcast({ base, slot, levels, onPick }: { base: number; slot: num
               aria-checked={l.level === slot}
               className={`upcast-pick ${l.level === slot ? 'on' : ''}`}
               style={{ animationDelay: `${i * 60}ms` }}
-              title={`Level ${l.level} slot (${l.left} left)`}
+              title={l.note ? `Level ${l.level}, by Crimson Rite (${l.note})` : `Level ${l.level} slot (${l.left} left)`}
               onClick={() => {
                 onPick(l.level);
                 setOpen(false);
               }}
             >
               <SlotBadge level={l.level} />
-              <small>{l.left} left</small>
+              <small>{l.note ?? `${l.left} left`}</small>
             </button>
           ))}
         </span>

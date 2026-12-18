@@ -17591,6 +17591,17 @@ html.acting .who {
   color: #fff;
   box-shadow: 0 0 8px rgba(255, 160, 90, 0.7);
 }
+.meta-left.blood {
+  color: #e0566a;
+}
+.meta-chip.blood.on {
+  background: #7a1f2e;
+  border-color: #e0566a;
+}
+.meta-chip.glass.on {
+  background: #2c4f6b;
+  border-color: #a9d6f5;
+}
 .meta-chip:disabled {
   opacity: 0.45;
   cursor: default;

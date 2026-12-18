@@ -67,8 +67,9 @@ const SUB: Record<string, { motif: string; palette?: Palette }> = {
   fogwalker: { motif: 'cloud', palette: P('#6f8494', '#10161c', '#eef4f8') },
   cardsharp: { motif: 'cards', palette: P('#9a2a3a', '#1c0408') },
   skyrunner: { motif: 'wing', palette: P('#5a8ac0', '#0a1628', '#f2f8ff') },
-  starborn: { motif: 'comet', palette: P('#4a4fb0', '#06082a', '#eef0ff') },
-  brambleborn: { motif: 'thorn', palette: P('#7a4a8a', '#150a1a', '#f0e0c8') },
+  weaver: { motif: 'staff', palette: P('#7a5ad0', '#0e0824', '#efe6ff') },
+  bloodbound: { motif: 'drop', palette: P('#a82a3a', '#1c0408', '#ffe0e0') },
+  mirrorsoul: { motif: 'mirror', palette: P('#6aa0c0', '#08161f', '#f0fbff') },
   'pearl-queen': { motif: 'pearl', palette: P('#3a8aa0', '#04151c', '#f4fbff') },
   'hourglass-sage': { motif: 'hourglass', palette: P('#b0904a', '#1c1406') },
   emberwyrm: { motif: 'flame', palette: P('#d0502a', '#240602', '#ffe4b8') },
@@ -548,6 +549,19 @@ const MOTIFS: Record<string, ReactNode> = {
     <>
       <path className="f" d="M50 22 L56 40 L76 32 L64 48 L80 58 L60 60 L62 80 L50 64 L38 80 L40 60 L20 58 L36 48 L24 32 L44 40 Z" />
       <circle className="dark f2" cx="50" cy="52" r="6" />
+    </>
+  ),
+  drop: (
+    <>
+      <path className="f" d="M50 18 C58 34 70 46 70 60 C70 72 61 80 50 80 C39 80 30 72 30 60 C30 46 42 34 50 18 Z" />
+      <path className="dark" d="M40 62 C40 68 44 72 49 72" />
+    </>
+  ),
+  mirror: (
+    <>
+      <ellipse className="f" cx="50" cy="42" rx="18" ry="22" />
+      <path d="M50 64 L50 82 M42 82 L58 82" />
+      <path className="dark" d="M40 34 L48 26 M40 44 L56 28" />
     </>
   ),
   prism: (

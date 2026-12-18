@@ -380,18 +380,27 @@ sub('rogue', 'skyrunner', 'Skyrunner', 'Rooftop thieves of the spired cities, wh
 
 # ---------------------------------------------------------------- sorcerer (1, 6; known)
 
-sub('sorcerer', 'starborn', 'Starborn Bloodline', 'A fallen star lit your ancestor\'s hearth; its light still burns in your blood.', {
-    '1': G(resist=['radiant'], spells=sp('falling-star', 'guiding-bolt'), features=[
-        feat('starlit-skin', 'Starlit Skin', 'Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Star and Guiding Bolt.',
-             data={'acFormula': {'base': 13, 'add': ['dex']}})]),
-    '6': G(darkvisionFt=60, spells=sp('beacon-flare', 'starward-blessing'), features=[
-        feat('star-sight', 'Star Sight', 'You see in darkness within 60 ft, add your Charisma modifier to initiative, and always know Beacon Flare and Starward Blessing.', data={'initiative': 'cha'})]),
+sub('sorcerer', 'bloodbound', 'Bloodbound', "Your magic runs in your veins, and you have learned to pay for it in blood.", {
+    '1': G(spells=['srd51:spell:false-life'], features=[
+        feat('blood-price', 'Blood Price', "When you lack the sorcery points for Metamagic or Font of Magic, pay the rest in hit points: 3 for each point. It is not damage, and it can never take you below 1 hit point."),
+        feat('quickened-pulse', 'Quickened Pulse', "While you are below half your hit point maximum, your damaging spells add your spellcasting modifier to one damage roll."),
+        feat('metamagic-empowered', 'Empowered Spell', "You know Empowered Spell from 1st level: reroll up to your Charisma modifier (at least 1) of a spell's damage dice for 1 sorcery point, paid in blood until you have points of your own. Works alongside other Metamagic."),
+        feat('blood-spells', 'Blood Spells', "You always know False Life.")]),
+    '3': G(spells=['srd51:spell:ray-of-enfeeblement'], features=[feat('blood-spells', 'Blood Spells', "You always know False Life and Ray of Enfeeblement.")]),
+    '5': G(spells=['srd51:spell:vampiric-touch'], features=[feat('blood-spells', 'Blood Spells', "You always know False Life, Ray of Enfeeblement and Vampiric Touch.")]),
+    '6': G(features=[
+        feat('crimson-rite', 'Crimson Rite', "Once per short rest, cast a spell of 1st level or higher without spending a slot: pay 5 hit points for each level of the slot instead (it must be a slot level you have).", uses={'max': 1, 'per': 'short'}),
+        feat('iron-in-the-blood', 'Iron in the Blood', "While you are below half your hit point maximum, you have advantage on saves to keep your concentration.")]),
 })
-sub('sorcerer', 'brambleborn', 'Brambleborn Bloodline', 'Fey of the briar courts are in your family tree; roses grow where you sleep.', {
-    '1': G(hpPerLevel=1, spells=sp('briar-grasp', 'entangle'), features=[
-        feat('rosewood-heart', 'Rosewood Heart', 'Your hit point maximum rises by 1 per level, and you always know Briar Grasp and Entangle.')]),
-    '6': G(resist=['poison'], spells=sp('swarm-sting', 'misty-step'), features=[
-        feat('thornmantle', 'Thornmantle', 'A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step.', data={'acBonus': {'value': 1}})]),
+sub('sorcerer', 'mirrorsoul', 'Mirrorsoul', "You were born with a reflection that does not quite follow you.", {
+    '1': G(spells=['original:spell:reflection', 'srd51:spell:shield'], features=[
+        feat('reflection', 'Reflection', "You always know Reflection: as a bonus action your reflection appears in an open space within 30 ft for a minute, with your AC and 1 hit point (a new one ends the old). As a bonus action you may move it up to 30 ft. You may cast your spells from its space: range, sight and areas are measured from it."),
+        feat('mirror-spells', 'Mirror Spells', "You always know Shield.")]),
+    '3': G(spells=['srd51:spell:blur'], features=[feat('mirror-spells', 'Mirror Spells', "You always know Shield and Blur.")]),
+    '5': G(spells=['srd51:spell:haste'], features=[feat('mirror-spells', 'Mirror Spells', "You always know Shield, Blur and Haste.")]),
+    '6': G(features=[
+        feat('glass-step', 'Glass Step', "As a bonus action, swap places with your reflection. Nobody gets an opportunity attack."),
+        feat('shatterpoint', 'Shatterpoint', "When your reflection is destroyed, dismissed or replaced, it bursts: each creature within 5 ft of it makes a Dexterity save against your spell save DC, taking 2d6 force damage, half on a success.")]),
 })
 
 sub('sorcerer', 'weaver', 'Channel Weaver', "Magic snags on you like wool on a thorn; your staff gathers it until it must be let go, one way or another.", {

@@ -62,7 +62,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'scene.pathfinding':
       return p.on ? 'The GM turned pathfinding on: walls and heights hold again' : 'The GM turned pathfinding off: tokens go straight where they are put';
     case 'token.placed':
-      return p.monster?.summon ? `${name(p.monster.summon.casterId)}'s ${p.monster.name} appears` : `${p.monster?.name ?? name(p.token.id)} appears`;
+      /* A summon named for its caster already (a reflection) is not named for it twice. */
+      return p.monster?.summon && !p.monster.name.startsWith(`${name(p.monster.summon.casterId)}'s`)
+        ? `${name(p.monster.summon.casterId)}'s ${p.monster.name} appears`
+        : `${p.monster?.name ?? name(p.token.id)} appears`;
     case 'token.removed':
       return `${name(p.tokenId)} is removed`;
     case 'combat.started':
@@ -188,7 +191,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
     case 'spell.cast':
-      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}`;
+      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}${p.rite ? ', by Crimson Rite' : ''}${p.from ? ', through the reflection' : ''}`;
     case 'save.prompted':
       return `${name(p.prompt.creatureId)} must make a ${p.prompt.ability.toUpperCase()} save (${p.prompt.label})`;
     case 'reaction.pending':
@@ -292,6 +295,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)}'s staff overflows, ${p.charge} Charge lost: ${OVERFLOW_NAMES[p.result - 1]} (d6 ${p.rolls.join(' and ')})`;
     case 'weave.discharged':
       return `${name(p.creatureId)} discharges the staff: ${p.charge}d6 ${p.damageType}`;
+    case 'glass.stepped':
+      return `${name(p.creatureId)} steps through the glass, trading places with the reflection`;
+    case 'reflection.shattered':
+      return `${name(p.creatureId)}'s reflection bursts into shards`;
+    case 'hp.paid':
+      return `${name(p.targetId)} pays ${p.amount} HP: ${p.reason}`;
     case 'weave.siphoned':
       return `${name(p.creatureId)} siphons the staff's ${p.charge} Charge into a level ${p.level} spell slot`;
     case 'inspired':

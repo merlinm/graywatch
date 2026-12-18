@@ -1999,6 +1999,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
     if (f.id.startsWith('metamagic-') && METAMAGIC.includes(f.id.slice(10) as Metamagic)) (traits.metamagic ??= []).push(f.id.slice(10) as Metamagic);
     if (f.id === 'elemental-affinity' && ancestor) traits.affinity = ancestor;
+    if (f.id === 'blood-price')
+      traits.bloodbound = {
+        rite: acc.features.find((x) => x.id === 'crimson-rite')?.uses?.max ?? 0,
+        iron: acc.features.some((x) => x.id === 'iron-in-the-blood'),
+      };
+    if (f.id === 'reflection')
+      traits.mirrorsoul = { step: acc.features.some((x) => x.id === 'glass-step'), shatter: acc.features.some((x) => x.id === 'shatterpoint') };
     if (f.id === 'weave-staff')
       traits.weaver = {
         level: levelFor(f.id),

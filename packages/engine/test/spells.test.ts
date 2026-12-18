@@ -44,10 +44,10 @@ function replays(t: Table) {
 
 describe('spell content', () => {
   it('every spell is well formed', () => {
-    /* The SRD's 268, then Graywatch's own 22 (granted by its subclasses, on no class list). */
-    expect(SPELL_LIST.length).toBe(291);
+    /* The SRD's 268, then Graywatch's own 23 (granted by its subclasses, on no class list). */
+    expect(SPELL_LIST.length).toBe(292);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(106);
+    expect(SPELLS).toHaveLength(107);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);

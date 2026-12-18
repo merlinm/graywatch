@@ -235,6 +235,20 @@ export interface CreatureTraits {
    */
   weaver?: { level: number; static: boolean; siphon: number; steady: boolean };
   /**
+   * Bloodbound (a sorcerer): sorcery points it lacks are paid in hit points,
+   * 3 each; below half its hit points its spells hit harder (its spellcasting
+   * modifier on one damage roll). `rite`: Crimson Rite uses between short
+   * rests (a spell with no slot, 5 hit points a slot level). `iron`: below
+   * half, advantage on concentration saves.
+   */
+  bloodbound?: { rite: number; iron: boolean };
+  /**
+   * Mirrorsoul (a sorcerer): its reflection, a token it calls up, is where its
+   * spells may be cast from. `step`: Glass Step, a bonus action to swap places
+   * with it. `shatter`: it bursts as it goes (Shatterpoint).
+   */
+  mirrorsoul?: { step: boolean; shatter: boolean };
+  /**
    * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
    * than they would be; a natural 1 on one hurts it, 1d4 force damage for
    * each level of the spell (a cantrip as 1st).
@@ -1458,6 +1472,8 @@ export type SceneIntent =
   | { type: 'inspire'; casterId: string; targetId: string }
   /** Font of Magic: sorcery points made into a spell slot of level `make` (1-5), or a slot of level `burn` made into points. */
   | { type: 'font'; creatureId: string; make?: number; burn?: number }
+  /** Glass Step (Mirrorsoul): a bonus action, the sorcerer and its reflection swap places. */
+  | { type: 'glass.step'; creatureId: string }
   /** Siphon (Channel Weaver): a bonus action, the staff's Charge becomes a spell slot and Gather the Weave ends. */
   | { type: 'siphon'; creatureId: string }
   | { type: 'mask.don'; creatureId: string; mask: Mask }
@@ -1579,6 +1595,10 @@ export type SceneIntent =
       heightened?: string;
       /** Elemental Affinity: 1 sorcery point to resist the ancestor's damage type for an hour. */
       ward?: boolean;
+      /** Crimson Rite (Bloodbound): no slot spent, 5 hit points a slot level instead. */
+      rite?: boolean;
+      /** Mirrorsoul: cast from the reflection's space (range, sight and areas measured from it). */
+      glass?: boolean;
     }
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }
@@ -1689,6 +1709,8 @@ export type LiveEvent =
       hpAfter: number;
     }
   | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number; roll?: { dice: string; rolls: number[]; bonus: number } }
+  /** Hit points paid for magic (Bloodbound's Blood Price and Crimson Rite): not damage, so nothing resists it and no concentration is tested. */
+  | { type: 'hp.paid'; targetId: string; amount: number; hpBefore: number; hpAfter: number; reason: string }
   /** Temporary hit points from a feature (Dark One's Blessing): they replace fewer, never stack. */
   | { type: 'tempHp.gained'; targetId: string; before: number; after: number; source: string }
   /** A character spends uses of a feature in play (ki for Whirlwind): `used` is the new total spent. */
@@ -1719,6 +1741,7 @@ export type LiveEvent =
 export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'damage.dealt',
   'hp.healed',
+  'hp.paid',
   'condition.added',
   'condition.removed',
   'creature.downed',
@@ -1796,6 +1819,10 @@ export type SceneEvent =
   | { type: 'weave.overflow'; creatureId: string; charge: number; rolls: number[]; result: number }
   /** Discharge: the staff's Charge loosed as this damage type. */
   | { type: 'weave.discharged'; creatureId: string; charge: number; damageType: DamageType }
+  /** Glass Step: the sorcerer and its reflection swapped places. */
+  | { type: 'glass.stepped'; creatureId: string; reflectionId: string; cost: 'bonus' | 'none' }
+  /** Shatterpoint: the reflection burst where it stood. */
+  | { type: 'reflection.shattered'; creatureId: string; at: Cell }
   /** Siphon: the staff's Charge made into a spell slot of this level. */
   | { type: 'weave.siphoned'; creatureId: string; charge: number; level: number; cost: 'bonus' | 'none' }
   | { type: 'mask.donned'; creatureId: string; mask: Mask; cost: 'action' | 'none' }
@@ -1968,6 +1995,9 @@ export type SceneEvent =
       /** Metamagic used, and the sorcery points it cost (Elemental Affinity's ward included). */
       meta?: Metamagic[];
       points?: number;
+      /** Cast by Crimson Rite (no slot); `from`: the Mirrorsoul's reflection's space, where it was cast from. */
+      rite?: boolean;
+      from?: Cell;
     }
   | { type: 'save.prompted'; prompt: SavePrompt }
   | { type: 'save.closed'; promptId: string }

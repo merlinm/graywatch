@@ -251,19 +251,23 @@ _Rooftop thieves of the spired cities, who run along ridgelines and drop from ab
 
 ## Sorcerer
 
-### Starborn Bloodline
+### Bloodbound
 
-_A fallen star lit your ancestor's hearth; its light still burns in your blood._
+_Your magic runs in your veins, and you have learned to pay for it in blood._
 
-- **Level 1.** **Starlit Skin** (auto): Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Star and Guiding Bolt. Spells always ready: Falling Star, Guiding Bolt. Also: resist radiant.
-- **Level 6.** **Star Sight** (auto): You see in darkness within 60 ft, add your Charisma modifier to initiative, and always know Beacon Flare and Starward Blessing. Spells always ready: Beacon Flare, Starward Blessing. Also: darkvision 60 ft.
+- **Level 1.** **Blood Price** (auto): When you lack the sorcery points for Metamagic or Font of Magic, pay the rest in hit points: 3 for each point. It is not damage, and it can never take you below 1 hit point. **Quickened Pulse** (auto): While you are below half your hit point maximum, your damaging spells add your spellcasting modifier to one damage roll. **Empowered Spell** (auto): You know Empowered Spell from 1st level: reroll up to your Charisma modifier (at least 1) of a spell's damage dice for 1 sorcery point, paid in blood until you have points of your own. Works alongside other Metamagic. **Blood Spells** (auto): You always know False Life. Spells always ready: False Life.
+- **Level 3.** **Blood Spells** (auto): You always know False Life and Ray of Enfeeblement. Spells always ready: Ray of Enfeeblement.
+- **Level 5.** **Blood Spells** (auto): You always know False Life, Ray of Enfeeblement and Vampiric Touch. Spells always ready: Vampiric Touch.
+- **Level 6.** **Crimson Rite** (auto): Once per short rest, cast a spell of 1st level or higher without spending a slot: pay 5 hit points for each level of the slot instead (it must be a slot level you have). **Iron in the Blood** (auto): While you are below half your hit point maximum, you have advantage on saves to keep your concentration.
 
-### Brambleborn Bloodline
+### Mirrorsoul
 
-_Fey of the briar courts are in your family tree; roses grow where you sleep._
+_You were born with a reflection that does not quite follow you._
 
-- **Level 1.** **Rosewood Heart** (auto): Your hit point maximum rises by 1 per level, and you always know Briar Grasp and Entangle. Spells always ready: Briar Grasp, Entangle. Also: +1 hp per level.
-- **Level 6.** **Thornmantle** (auto): A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step. Spells always ready: Swarm Sting, Misty Step. Also: resist poison.
+- **Level 1.** **Reflection** (auto): You always know Reflection: as a bonus action your reflection appears in an open space within 30 ft for a minute, with your AC and 1 hit point (a new one ends the old). As a bonus action you may move it up to 30 ft. You may cast your spells from its space: range, sight and areas are measured from it. **Mirror Spells** (auto): You always know Shield. Spells always ready: Reflection, Shield.
+- **Level 3.** **Mirror Spells** (auto): You always know Shield and Blur. Spells always ready: Blur.
+- **Level 5.** **Mirror Spells** (auto): You always know Shield, Blur and Haste. Spells always ready: Haste.
+- **Level 6.** **Glass Step** (auto): As a bonus action, swap places with your reflection. Nobody gets an opportunity attack. **Shatterpoint** (auto): When your reflection is destroyed, dismissed or replaced, it bursts: each creature within 5 ft of it makes a Dexterity save against your spell save DC, taking 2d6 force damage, half on a success.
 
 ### Channel Weaver
 
@@ -400,6 +404,7 @@ Taken in place of an ability score improvement, beside the SRD's Grappler. Every
 On no class list: the subclasses above grant them. Every one is played on the map.
 
 - **Discharge** — cantrip evocation (bonus action). Loose your staff's Charge in a 15 ft cone: Dexterity save, 1d6 per Charge, half on a success, of a type a d8 picks (acid, cold, fire, force, lightning, necrotic, radiant, thunder). A creature that fails cannot take reactions until the start of your next turn. The staff empties and Gather the Weave ends.
+- **Reflection** — cantrip illusion (bonus action). Your reflection steps out into an open space within 30 ft for a minute: it has your AC and 1 hit point, succeeds on every save and makes no attacks. As a bonus action on later turns you may move it up to 30 ft. A Mirrorsoul may cast spells from its space. A new reflection ends the old one.
 - **Briar Grasp** — level 1 conjuration, concentration. Thorned vines burst from the ground under up to two creatures within 30 ft of each other: Strength save or 1d6 piercing and restrained (each repeats the save at the end of its turns). One more creature per slot level.
 - **Falling Star** — level 1 evocation. A mote of starlight streaks down on a creature you can see: ranged spell attack, 2d10 radiant. 1d10 more per slot level.
 - **Gather the Weave** — level 1 transmutation (bonus action), concentration. Your staff drinks in loose magic (concentration, 1 minute). At the start of each of your turns it gains 1 Charge per level of the slot you used, up to your sorcerer level; then roll a d20, and on a roll at or under the Charge the staff overflows. If your concentration is broken while it holds Charge, it overflows at once; let go, the Charge fades.

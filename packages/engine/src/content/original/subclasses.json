@@ -1917,63 +1917,68 @@
   ],
   "srd51:class:sorcerer": [
     {
-      "id": "starborn",
-      "label": "Starborn Bloodline",
-      "summary": "A fallen star lit your ancestor's hearth; its light still burns in your blood.",
+      "id": "bloodbound",
+      "label": "Bloodbound",
+      "summary": "Your magic runs in your veins, and you have learned to pay for it in blood.",
       "levels": {
         "1": {
           "grants": {
-            "resist": ["radiant"],
-            "spells": ["original:spell:falling-star", "srd51:spell:guiding-bolt"],
+            "spells": [
+              "srd51:spell:false-life"
+            ],
             "features": [
               {
-                "id": "starlit-skin",
-                "name": "Starlit Skin",
-                "summary": "Faint constellations glimmer on your skin: without armor, AC 13 + Dexterity. You resist radiant damage and always know Falling Stars and Guiding Bolt.",
-                "automated": true,
-                "data": {
-                  "acFormula": {
-                    "base": 13,
-                    "add": ["dex"]
-                  }
-                }
+                "id": "blood-price",
+                "name": "Blood Price",
+                "summary": "When you lack the sorcery points for Metamagic or Font of Magic, pay the rest in hit points: 3 for each point. It is not damage, and it can never take you below 1 hit point.",
+                "automated": true
+              },
+              {
+                "id": "quickened-pulse",
+                "name": "Quickened Pulse",
+                "summary": "While you are below half your hit point maximum, your damaging spells add your spellcasting modifier to one damage roll.",
+                "automated": true
+              },
+              {
+                "id": "metamagic-empowered",
+                "name": "Empowered Spell",
+                "summary": "You know Empowered Spell from 1st level: reroll up to your Charisma modifier (at least 1) of a spell's damage dice for 1 sorcery point, paid in blood until you have points of your own. Works alongside other Metamagic.",
+                "automated": true
+              },
+              {
+                "id": "blood-spells",
+                "name": "Blood Spells",
+                "summary": "You always know False Life.",
+                "automated": true
               }
             ]
           }
         },
-        "6": {
+        "3": {
           "grants": {
-            "darkvisionFt": 60,
-            "spells": ["original:spell:beacon-flare", "original:spell:starward-blessing"],
+            "spells": [
+              "srd51:spell:ray-of-enfeeblement"
+            ],
             "features": [
               {
-                "id": "star-sight",
-                "name": "Star Sight",
-                "summary": "You see in darkness within 60 ft, add your Charisma modifier to initiative, and always know Beacon Flare and Starward Blessing.",
-                "automated": true,
-                "data": {
-                  "initiative": "cha"
-                }
+                "id": "blood-spells",
+                "name": "Blood Spells",
+                "summary": "You always know False Life and Ray of Enfeeblement.",
+                "automated": true
               }
             ]
           }
-        }
-      }
-    },
-    {
-      "id": "brambleborn",
-      "label": "Brambleborn Bloodline",
-      "summary": "Fey of the briar courts are in your family tree; roses grow where you sleep.",
-      "levels": {
-        "1": {
+        },
+        "5": {
           "grants": {
-            "hpPerLevel": 1,
-            "spells": ["original:spell:briar-grasp", "srd51:spell:entangle"],
+            "spells": [
+              "srd51:spell:vampiric-touch"
+            ],
             "features": [
               {
-                "id": "rosewood-heart",
-                "name": "Rosewood Heart",
-                "summary": "Your hit point maximum rises by 1 per level, and you always know Briar Grasp and Entangle.",
+                "id": "blood-spells",
+                "name": "Blood Spells",
+                "summary": "You always know False Life, Ray of Enfeeblement and Vampiric Touch.",
                 "automated": true
               }
             ]
@@ -1981,19 +1986,99 @@
         },
         "6": {
           "grants": {
-            "resist": ["poison"],
-            "spells": ["original:spell:swarm-sting", "srd51:spell:misty-step"],
             "features": [
               {
-                "id": "thornmantle",
-                "name": "Thornmantle",
-                "summary": "A cloak of thorns guards you: +1 AC. You resist poison and always know Swarm Sting and Misty Step.",
+                "id": "crimson-rite",
+                "name": "Crimson Rite",
+                "summary": "Once per short rest, cast a spell of 1st level or higher without spending a slot: pay 5 hit points for each level of the slot instead (it must be a slot level you have).",
                 "automated": true,
-                "data": {
-                  "acBonus": {
-                    "value": 1
-                  }
+                "uses": {
+                  "max": 1,
+                  "per": "short"
                 }
+              },
+              {
+                "id": "iron-in-the-blood",
+                "name": "Iron in the Blood",
+                "summary": "While you are below half your hit point maximum, you have advantage on saves to keep your concentration.",
+                "automated": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "mirrorsoul",
+      "label": "Mirrorsoul",
+      "summary": "You were born with a reflection that does not quite follow you.",
+      "levels": {
+        "1": {
+          "grants": {
+            "spells": [
+              "original:spell:reflection",
+              "srd51:spell:shield"
+            ],
+            "features": [
+              {
+                "id": "reflection",
+                "name": "Reflection",
+                "summary": "You always know Reflection: as a bonus action your reflection appears in an open space within 30 ft for a minute, with your AC and 1 hit point (a new one ends the old). As a bonus action you may move it up to 30 ft. You may cast your spells from its space: range, sight and areas are measured from it.",
+                "automated": true
+              },
+              {
+                "id": "mirror-spells",
+                "name": "Mirror Spells",
+                "summary": "You always know Shield.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "3": {
+          "grants": {
+            "spells": [
+              "srd51:spell:blur"
+            ],
+            "features": [
+              {
+                "id": "mirror-spells",
+                "name": "Mirror Spells",
+                "summary": "You always know Shield and Blur.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": [
+              "srd51:spell:haste"
+            ],
+            "features": [
+              {
+                "id": "mirror-spells",
+                "name": "Mirror Spells",
+                "summary": "You always know Shield, Blur and Haste.",
+                "automated": true
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "glass-step",
+                "name": "Glass Step",
+                "summary": "As a bonus action, swap places with your reflection. Nobody gets an opportunity attack.",
+                "automated": true
+              },
+              {
+                "id": "shatterpoint",
+                "name": "Shatterpoint",
+                "summary": "When your reflection is destroyed, dismissed or replaced, it bursts: each creature within 5 ft of it makes a Dexterity save against your spell save DC, taking 2d6 force damage, half on a success.",
+                "automated": true
               }
             ]
           }

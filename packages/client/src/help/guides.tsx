@@ -822,6 +822,17 @@ const HOUSE_RULES: HelpGuide = {
             within 30 ft from taking reactions.
           </li>
           <li>
+            <b>The Bloodbound</b> pays in blood what it lacks in sorcery points, 3 hit points a point, never below 1 hit point: the Metamagic chips and Font of
+            Magic count the blood it could spend, and a red ♥ by the chips shows what the spell will cost. It knows Empowered Spell from 1st level. Below half
+            its hit points its damaging spells hit harder and, from 6th level, it holds concentration better. Crimson Rite (6th level, once per short rest) is
+            the Rite chip: the spell takes no slot, 5 hit points a slot level instead, and the Upcast picker then offers every level it has slots of.
+          </li>
+          <li>
+            <b>The Mirrorsoul</b> casts Reflection (a bonus action) to put a 1-HP copy of itself on the map, moved like a spiritual weapon. While it stands, the
+            Glass chip by the hint bar casts the spell from the reflection's space: range, sight and areas count from there. From 6th level Glass Step, in the
+            start menu, swaps the two, and a reflection that is destroyed, dismissed or replaced bursts for 2d6 force on everyone beside it (Dex save for half).
+          </li>
+          <li>
             <b>The College of Masks</b> wears its masks from the start menu: each is an action and a Bardic Inspiration use, held by concentration for up to a
             minute, a 30-ft aura that moves with the bard. The Devil and the Jester make each foe that starts its turn in the aura, or first enters it, save
             every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.

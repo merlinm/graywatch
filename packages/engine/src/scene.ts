@@ -466,11 +466,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'font.used':
+    case 'glass.stepped':
     case 'weave.siphoned': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'reflection.shattered':
     case 'weave.charged':
     case 'weave.overflow':
     case 'weave.discharged':

@@ -22,6 +22,7 @@ import {
   type RollMode,
   type SpellEntry,
 } from '@graywatch/engine';
+import { castStart, castable } from './MetaChips';
 import type { Action } from './actions';
 import type { Special } from './specials';
 import { ATK_ICONS, AtkIcon, damage, fmt, RollBar } from './Sheet';
@@ -110,7 +111,7 @@ export function StartMenu({
   const t = c.turn;
   const offTurn = inCombat && !isTurn;
   const slotsLeft = (l: number) => (c.spellcasting?.slots[l] ?? 0) - (c.slotsUsed[l] ?? 0);
-  const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
+  const castableLevel = (l: number) => castable(c, l);
   const gone = (castingTime: string): string | null => {
     if (!inCombat) return castingTime === 'reaction' ? 'only as a reaction' : null;
     if (castingTime === 'reaction') return t.reactionUsed ? 'Reaction used' : null;
@@ -132,7 +133,7 @@ export function StartMenu({
   const pick = (a: Action) => {
     onAction(same(a) ? null : a);
   };
-  const cast = (s: SpellEntry) => pick({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] });
+  const cast = (s: SpellEntry) => pick({ kind: 'cast', spellId: s.id, ...castStart(c, s.level), targets: [] });
 
   const known = (c.spellcasting?.spells ?? [])
     .map((id) => spellEntry(id))
@@ -144,7 +145,7 @@ export function StartMenu({
     name: s.name,
     ...(s.castingTime === 'bonus' ? { tag: 'bonus' } : s.castingTime === 'reaction' ? { tag: LEVEL[s.level] } : {}),
     why: gone(s.castingTime),
-    on: same({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] }),
+    on: same({ kind: 'cast', spellId: s.id, ...castStart(c, s.level), targets: [] }),
     go: () => cast(s),
     title: s.summary,
   });

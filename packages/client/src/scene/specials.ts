@@ -3,7 +3,7 @@
  * spell left on the map, a mark moved, a touch made again. One list, read by the sheet and the start menu alike, so
  * that each new one shows in both.
  */
-import { spell, weaveCharge, type Creature, type Song, type SpellZone } from '@graywatch/engine';
+import { MIRROR_REFLECTION, spell, weaveCharge, type Creature, type Song, type SpellZone } from '@graywatch/engine';
 import type { Action } from './actions';
 
 export interface Special {
@@ -143,6 +143,18 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       title: `Once per long rest: the staff's Charge (${charge}) becomes a spell slot of half its level, at most 3rd${level ? ` (level ${level})` : ''}; Gather the Weave ends`,
       why: bonus ?? ((c.usesSpent?.['weave-siphon'] ?? 0) >= weaver.siphon ? 'used until a long rest' : level < 1 ? 'the staff needs 2 Charge' : null),
       intent: { type: 'siphon', creatureId: c.id },
+    });
+  }
+  /* Mirrorsoul: Glass Step trades places with the reflection. */
+  if (c.traits?.mirrorsoul?.step) {
+    const out_ = c.effects.some((f) => f.spellId === MIRROR_REFLECTION && f.mods.summon);
+    out.push({
+      key: 'glass-step',
+      name: 'Glass Step',
+      cost: 'bonus',
+      title: 'Trade places with your reflection, a teleport: no opportunity attacks',
+      why: bonus ?? (out_ ? null : 'no reflection out: cast Reflection first'),
+      intent: { type: 'glass.step', creatureId: c.id },
     });
   }
   /* The College of Song: a verse is a bonus action and an inspiration die, three rounds, no concentration. */

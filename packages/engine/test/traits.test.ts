@@ -6,6 +6,7 @@ import {
   monsterInit,
   movementBudget,
   replayScene,
+  saveContext,
   weapon,
   weaponAttack,
   type Attack,
@@ -1208,6 +1209,116 @@ describe('Channel Weaver', () => {
     expect(t.w.scene.zones ?? []).toEqual([]);
     expect(t.c('g').stifled).toBeFalsy();
     expect(t.c('sorc').usesSpent?.['weave-siphon']).toBe(1);
+    replays(t);
+  });
+});
+
+describe('Bloodbound', () => {
+  const sorc = player('sorc');
+  const blood = (o: { hp?: number; ability?: 'int' | 'str'; meta?: Metamagic[] } = {}) => ({
+    hp: o.hp ?? 20,
+    spellcasting: { ...WIZARD, ability: o.ability ?? 'int' },
+    sheet: { traits: { metamagic: o.meta ?? ['quickened', 'empowered'], bloodbound: { rite: 1, iron: true } } },
+  });
+
+  it('Blood Price: the sorcery points it lacks, paid in hit points, 3 each, never to 0', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, blood());
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([20, 5]);
+    const r = t.do({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], meta: ['quickened'] }, [15, 5, 5], sorc);
+    expect(ev(r, 'hp.paid')).toMatchObject({ amount: 6, hpBefore: 20, hpAfter: 14 });
+    expect(t.c('sorc').hp).toBe(14);
+    expect(t.c('g').hp).toBe(30);
+    replays(t);
+
+    const low = new Table();
+    low.hero('sorc', 1, 1, blood({ hp: 6 }));
+    low.monster(mob('goblin', 'g', 40), 5, 1);
+    low.start([20, 5]);
+    expect(low.refuse({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], meta: ['quickened'] }, sorc)).toBe('invalid');
+  });
+
+  it('Quickened Pulse below half: the spellcasting modifier on the damage; Iron in the Blood holds concentration', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, blood({ hp: 9, ability: 'str' }));
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([20, 5]);
+    /* 2d10 of 5s, +3 (Strength 16 as the casting ability here). */
+    t.do({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'] }, [15, 5, 5], sorc);
+    expect(t.c('g').hp).toBe(27);
+    expect(saveContext(t.c('sorc'), 'con', ['concentration']).mode).toBe('advantage');
+    expect(saveContext(t.c('sorc'), 'con', []).mode).toBe('normal');
+    replays(t);
+  });
+
+  it('Crimson Rite: a spell with no slot, 5 hit points a slot level, once between rests', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, blood());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 5]);
+    const r = t.do({ type: 'cast', casterId: 'sorc', spellId: 'burning-hands', toward: sq(5, 1), slot: 2, rite: true }, [1, 1, 1, 1, 5], sorc);
+    expect(ev(r, 'spell.cast')).toMatchObject({ slot: 2, rite: true });
+    expect(t.c('sorc').hp).toBe(10);
+    expect(t.c('sorc').slotsUsed[2]).toBe(0);
+    expect(t.c('g').hp).toBe(36);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'burning-hands', toward: sq(5, 1), rite: true }, sorc)).toBe('invalid');
+    replays(t);
+  });
+});
+
+describe('Mirrorsoul', () => {
+  const sorc = player('sorc');
+  const REFLECTION = 'original:spell:reflection';
+  const mirror = (step = true, shatter = true) => ({
+    spellcasting: { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:shocking-grasp', REFLECTION] },
+    sheet: { traits: { mirrorsoul: { step, shatter } } },
+  });
+  const glass = (t: Table) => Object.values(t.w.scene.monsters).find((m) => m.summon?.casterId === 'sorc');
+
+  it('Reflection: a token with the AC and 1 HP; spells cast from its space', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, mirror());
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([20, 5]);
+    t.do({ type: 'cast', casterId: 'sorc', spellId: REFLECTION, point: sq(5, 2) }, [], sorc);
+    const r = glass(t)!;
+    expect(t.c(r.id)).toMatchObject({ ac: t.c('sorc').ac, hp: 1, maxHp: 1, pos: sq(5, 2) });
+    expect(t.c('sorc').turn.bonusUsed).toBe(true);
+    /* A touch from 25 ft away: out of reach from where it stands, in reach from the glass. */
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'shocking-grasp', targets: ['g'] }, sorc)).toBe('out_of_range');
+    const hit = t.do({ type: 'cast', casterId: 'sorc', spellId: 'shocking-grasp', targets: ['g'], glass: true }, [15, 4, 4], sorc);
+    expect(ev(hit, 'spell.cast')).toMatchObject({ from: sq(5, 2) });
+    expect(t.c('g').hp).toBe(32);
+    replays(t);
+  });
+
+  it('Glass Step swaps places; Shatterpoint bursts the old reflection as a new one comes', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, mirror());
+    t.monster(mob('goblin', 'g', 40), 6, 2);
+    t.start([20, 5]);
+    t.do({ type: 'cast', casterId: 'sorc', spellId: REFLECTION, point: sq(5, 2) }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    const old = glass(t)!.id;
+    t.do({ type: 'glass.step', creatureId: 'sorc' }, [], sorc);
+    expect(t.c('sorc').pos).toEqual(sq(5, 2));
+    expect(t.c(old).pos).toEqual(sq(1, 1));
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Called anew beside the goblin, then once more: the first bursts, 2d6 (3, 4), the goblin's Dex save (d20 2) fails. */
+    t.do({ type: 'cast', casterId: 'sorc', spellId: REFLECTION, point: sq(7, 2) }, [], sorc);
+    expect(t.c('g').hp).toBe(40);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    const r = t.do({ type: 'cast', casterId: 'sorc', spellId: REFLECTION, point: sq(3, 1) }, [3, 4, 2], sorc);
+    expect(ev(r, 'reflection.shattered')).toMatchObject({ at: sq(7, 2) });
+    expect(t.c('g').hp).toBe(33);
+    expect(glass(t)!.id).not.toBe(old);
+    expect(Object.values(t.w.scene.monsters).filter((m) => m.summon?.casterId === 'sorc')).toHaveLength(1);
     replays(t);
   });
 });

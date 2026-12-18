@@ -34,6 +34,7 @@ import {
   type SpellZone,
   type CharacterSheet,
 } from '@graywatch/engine';
+import { castStart, castable } from './MetaChips';
 import { useEffect, useState } from 'react';
 import { Pips } from '../character/Pips';
 import { PortraitFx } from '../character/PortraitFx';
@@ -379,7 +380,7 @@ export function Sheet({
     return spent && !(c.hasted && !t.hasteUsed) ? (t.attacksMade === 0 ? 'Action used' : 'No attacks left') : null;
   };
   /* Only spells that can be cast now are listed: a slot left for them, and in combat the action they take (spent: greyed). */
-  const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
+  const castableLevel = (l: number) => castable(c, l);
   /*
    * Off its turn in a fight, the reaction spells it could cast now (house rule: at any moment) sit in
    * their own list above the levels, to be cast in a click; the levels then leave them out.
@@ -633,7 +634,7 @@ export function Sheet({
                       className="row"
                       disabled={!canAct}
                       title={s.summary}
-                      onClick={() => onAction({ kind: 'cast', spellId: s.id, slot: defaultSlot(c.spellcasting?.slots ?? [], s.level), targets: [] })}
+                      onClick={() => onAction({ kind: 'cast', spellId: s.id, ...castStart(c, s.level), targets: [] })}
                     >
                       <span className="row-name">{s.name}</span>
                       <span className="row-num">{s.level > 0 ? `level ${defaultSlot(c.spellcasting?.slots ?? [], s.level)}` : 'cantrip'}</span>

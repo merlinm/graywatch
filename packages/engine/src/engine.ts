@@ -175,6 +175,10 @@ interface Ctx extends SceneDecideContext {
   emit(r: Routed): void;
   /** A player's own spell damage dice, typed in: spell damage rolls take them in turn. */
   spellDice?: Rng;
+  /** A spell cast from a Mirrorsoul's reflection: its caster's spell attacks are measured from there. */
+  castFrom?: { id: string; pos: Cell };
+  /** A creature being taken off the scene: what it called up goes quietly (no reflection bursts). */
+  leaving?: string;
 }
 
 /** Actions the GM can take back (within the current turn). */
@@ -192,6 +196,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'inspire',
   'font',
   'siphon',
+  'glass.step',
   'mask.don',
   'verse.sing',
   'dance',
@@ -221,6 +226,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'inspire',
   'font',
   'siphon',
+  'glass.step',
   'mask.don',
   'verse.sing',
   'dance',
@@ -845,6 +851,60 @@ function staticAura(c: Ctx, caster: Creature, effectId: string) {
   });
 }
 
+/* ---------------- Bloodbound ---------------- */
+
+export const BLOOD_PER_POINT = 3;
+export const RITE_PER_LEVEL = 5;
+
+/** Sorcery points a Bloodbound can still pay in blood: 3 hit points each, never down to 0 (`hp`: what it would have). */
+export const bloodPoints = (who: Creature, hp = who.hp) => (who.traits?.bloodbound ? Math.max(0, Math.floor((hp - 1) / BLOOD_PER_POINT)) : 0);
+
+/** Crimson Rite: the slot levels it could pay for now (a use left, a slot of that level, more hit points than it costs). */
+export function riteSlots(who: Creature): number[] {
+  const uses = who.traits?.bloodbound?.rite ?? 0;
+  if (!uses || (who.usesSpent?.['crimson-rite'] ?? 0) >= uses) return [];
+  return (who.spellcasting?.slots ?? []).flatMap((n, l) => (l > 0 && n > 0 && who.hp > RITE_PER_LEVEL * l ? [l] : []));
+}
+
+function payHp(c: Ctx, id: string, amount: number, reason: string) {
+  const x = view(c, id);
+  live(c, id, { type: 'hp.paid', targetId: id, amount, hpBefore: x.hp, hpAfter: x.hp - amount, reason });
+}
+
+/** Sorcery points spent; what is lacking paid in blood (Blood Price). */
+function payPoints(c: Ctx, who: Creature, n: number, reason: string) {
+  const own = Math.min(n, sorceryLeft(who));
+  if (own) spendSorcery(c, who, own, reason);
+  if (n > own) payHp(c, who.id, (n - own) * BLOOD_PER_POINT, `${reason} (Blood Price)`);
+}
+
+/* ---------------- Mirrorsoul ---------------- */
+
+export const MIRROR_REFLECTION = 'original:spell:reflection';
+const SHATTER_FT = 5;
+
+/** A Mirrorsoul's reflection on this map, if it has called one. */
+export function reflectionOf(w: World, who: Creature): Creature | null {
+  const fx = who.effects.find((f) => f.spellId === MIRROR_REFLECTION && f.mods.summon && w.scene.tokens[f.mods.summon]);
+  return fx ? creatureOf(w, fx.mods.summon!) : null;
+}
+
+/** Shatterpoint: the reflection bursts as it goes; each creature within 5 ft of it saves. */
+function shatter(c: Ctx, casterId: string, reflectionId: string) {
+  const caster = creatureOf(c.w, casterId);
+  const at = c.w.scene.tokens[reflectionId]?.pos;
+  if (!caster?.traits?.mirrorsoul?.shatter || !at || c.leaving === casterId) return;
+  scene(c, { type: 'reflection.shattered', creatureId: casterId, at: { ...at } });
+  const caught = Object.values(board(c).creatures).filter(
+    (x) => x.id !== casterId && x.id !== reflectionId && !x.ethereal && isAlive(x) && !x.death.dead && withinFt({ pos: at, sizeFt: 5 }, x, SHATTER_FT),
+  );
+  if (!caught.length) return;
+  const r = rollDice('2d6', c.rng);
+  const damage: RolledDamage[] = [{ type: 'force', dice: '2d6', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+  const dc = caster.spellcasting?.saveDc ?? 8 + caster.profBonus + abilityMod(caster.abilities.cha);
+  for (const x of caught) requestSave(c, x, 'dex', dc, 'Shatterpoint', casterId, { op: 'spell', damage, half: true, effect: null });
+}
+
 /** Spends one of a bard's inspiration uses. */
 function spendInspiration(c: Ctx, who: Creature, reason: string) {
   live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'bardic-inspiration', used: (who.usesSpent?.['bardic-inspiration'] ?? 0) + 1, reason });
@@ -1082,7 +1142,15 @@ function prepareAttack(
   spellId: string | undefined,
   ruled: RollMode | null,
 ) {
-  const ctx = attackContext(board(c), attackerId, targetId, attackId);
+  /* Cast from a Mirrorsoul's reflection: the spell attack is made from its space. */
+  const b = board(c);
+  const from = spellId && c.castFrom?.id === attackerId ? c.castFrom.pos : null;
+  const ctx = attackContext(
+    from ? { ...b, creatures: { ...b.creatures, [attackerId]: { ...b.creatures[attackerId]!, pos: { ...from } } } } : b,
+    attackerId,
+    targetId,
+    attackId,
+  );
   /* The GM's ruling on advantage stands over the rules'. */
   if (ruled) {
     ctx.mode = ruled;
@@ -1630,7 +1698,9 @@ function spellOfSummon(c: Ctx, link: { casterId: string; effectId: string }): st
 function removeToken(c: Ctx, tokenId: string) {
   const who = view(c, tokenId);
   /* What it called up goes with it (Spiritual Weapon). */
+  c.leaving = who.id;
   for (const fx of [...who.effects]) if (fx.mods.summon) loseEffect(c, who.id, fx.id, `${who.name} left`);
+  delete c.leaving;
   const cb = c.w.scene.combat;
   let patch: { order: string[]; turnIndex: number } | null = null;
   let wasCurrent = false;
@@ -2249,7 +2319,8 @@ function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, 
   }
   for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
   if (fx.aftermath) sufferAftermath(c, holderId, fx);
-  /* The weapon it kept on the map goes with it (Spiritual Weapon). */
+  /* The weapon it kept on the map goes with it (Spiritual Weapon); a Mirrorsoul's reflection may burst as it goes. */
+  if (fx.mods.summon && fx.spellId === MIRROR_REFLECTION) shatter(c, holderId, fx.mods.summon);
   if (fx.mods.summon && c.w.scene.tokens[fx.mods.summon]) removeToken(c, fx.mods.summon);
   /* Heroism's temporary hit points go with it. */
   if (fx.mods.heroism) {
@@ -2365,7 +2436,12 @@ function spellExtras(caster: Creature, sp: SpellDef, types: DamageType[], first 
       (!x.spells || x.spells.includes(sp.id)) &&
       (!x.types || x.types.some((y) => types.includes(y))),
   );
-  return { bonus: all.reduce((n, x) => n + x.bonus, 0), dice: all.flatMap((x) => (x.dice ? [x.dice] : [])) };
+  /* Quickened Pulse (Bloodbound): below half its hit points, its spellcasting modifier on one damage roll. */
+  const pulse =
+    first && caster.traits?.bloodbound && caster.spellcasting && caster.hp * 2 < caster.maxHp
+      ? Math.max(0, abilityMod(caster.abilities[caster.spellcasting.ability]))
+      : 0;
+  return { bonus: all.reduce((n, x) => n + x.bonus, 0) + pulse, dice: all.flatMap((x) => (x.dice ? [x.dice] : [])) };
 }
 
 /** A spell's damage dice as cast: scaled for the slot and the caster's level, with what features add. */
@@ -2465,6 +2541,10 @@ interface CastPlan {
   heightened: string | null;
   /** Empowered Spell: how many damage dice may be rolled again. */
   empower: number;
+  /** Crimson Rite: no slot spent, hit points instead. */
+  rite: boolean;
+  /** Cast from the Mirrorsoul's reflection: its space. */
+  glass: { id: string; pos: Cell } | null;
 }
 
 /** What a Metamagic option costs on this spell cast with this slot (Twinned: the spell's level, 1 for a cantrip). */
@@ -2548,12 +2628,23 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
 
   let slot = 0;
+  const rite = !!i.rite;
   if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
-    const left = (sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0);
-    if (left <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
-  }
+    if (rite) {
+      /* Crimson Rite: a slot level it has, paid in hit points, once between rests. */
+      const uses = who.traits?.bloodbound?.rite ?? 0;
+      if (!uses) fail('invalid', `${who.name} knows no Crimson Rite`);
+      if ((who.usesSpent?.['crimson-rite'] ?? 0) >= uses) fail('invalid', `${who.name} has used Crimson Rite: it comes back after a rest`);
+      if (!((sc!.slots[slot] ?? 0) > 0)) fail('no_slot', `${who.name} has no level ${slot} slots`);
+      if (who.hp <= RITE_PER_LEVEL * slot)
+        fail('invalid', `Crimson Rite at level ${slot} takes ${RITE_PER_LEVEL * slot} hit points; ${who.name} has ${who.hp}`);
+    } else {
+      const left = (sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0);
+      if (left <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
+    }
+  } else if (rite) fail('invalid', 'Crimson Rite is for a spell of 1st level or higher');
   if (sp.id === WEAVE_DISCHARGE && weaveCharge(who) <= 0) fail('invalid', `${who.name}'s staff holds no Charge`);
   for (const m of meta) {
     const why = metamagicWhy(m, sp, slot);
@@ -2564,27 +2655,40 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (ward && (!who.traits?.affinity || !spellDamageTypes(sp).includes(who.traits.affinity)))
     fail('invalid', `${who.name} can ward only casting a spell of their ancestor's damage type`);
   const points = meta.reduce((n, m) => n + metamagicCost(m, slot), 0) + (ward ? 1 : 0);
-  if (points > sorceryLeft(who)) fail('invalid', `${who.name} has ${sorceryLeft(who)} sorcery points; that takes ${points}`);
+  /* Blood Price: what points it lacks, a Bloodbound pays in hit points (left after a Crimson Rite). */
+  const payable = sorceryLeft(who) + bloodPoints(who, who.hp - (rite ? RITE_PER_LEVEL * slot : 0));
+  if (points > payable) fail('invalid', `${who.name} has ${payable} sorcery points to spend; that takes ${points}`);
   /* Distant Spell: twice the range, or 30 ft for a touch. Extended Spell: twice as long, up to 24 hours. */
   if (meta.includes('distant')) sp = { ...sp, rangeFt: sp.rangeFt === 'touch' ? 30 : sp.rangeFt === 'self' ? sp.rangeFt : sp.rangeFt * 2 };
   if (meta.includes('extended') && sp.durationRounds !== null) sp = { ...sp, durationRounds: Math.min(14_400, sp.durationRounds * 2) };
   const twin = meta.includes('twinned');
 
+  /* Cast from the glass (Mirrorsoul): range, sight and areas are measured from the reflection. */
+  let from: Creature = who;
+  let glass: { id: string; pos: Cell } | null = null;
+  if (i.glass) {
+    if (!who.traits?.mirrorsoul) fail('invalid', `${who.name} has no reflection to cast from`);
+    if (sp.id === MIRROR_REFLECTION) fail('invalid', 'the reflection is called from where you stand');
+    const r = reflectionOf(c.w, who) ?? fail('invalid', `${who.name}'s reflection is not on the map`);
+    from = { ...who, pos: { ...r.pos } };
+    glass = { id: r.id, pos: { ...r.pos } };
+  }
   const b = board(c);
   const t = sp.target;
   let targets: string[] = [];
   let area: string[] | null = null;
   if (isArea(t)) {
-    area = spellArea(b, sp, who, i.point, i.toward).creatures;
+    area = spellArea(b, sp, from, i.point, i.toward).creatures.filter((id) => id !== glass?.id);
     targets = area;
   } else if (t.kind === 'point') {
-    const at = checkSpellPoint(b, sp, who, i.point);
+    const at = checkSpellPoint(b, sp, from, i.point);
     /* A weapon appears in an open space, and may strike a creature beside it at once (Spiritual Weapon). */
     if (sp.steps.some((st) => st.op === 'summon')) {
       if (!fits(b.map, at, 5)) fail('blocked', 'that space is not open floor');
       if (occupantsAt(b, at, 5).length) fail('occupied', 'that space is taken');
       const ids = Array.isArray(i.targets) ? i.targets : [];
       if (ids.length > 1) fail('invalid', `${sp.name} strikes one creature as it appears`);
+      if (ids.length && sp.id === MIRROR_REFLECTION) fail('invalid', 'a reflection strikes nobody');
       for (const id of ids) {
         const x = view(c, id);
         if (!isAlive(x) || x.death.dead) fail('target_dead', `${x.name} is dead`);
@@ -2599,7 +2703,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
       const x = b.creatures[id];
       if (!x || x.ethereal || x.id === who.id || !isAlive(x) || x.death.dead || x.hp === 0 || !isHostile(who, x)) return false;
       try {
-        checkSpellTarget(b, sp, who, x);
+        checkSpellTarget(b, sp, from, x);
         return true;
       } catch {
         return false;
@@ -2625,7 +2729,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
       if (t.kind === 'creatures' && t.unarmored && x.armored) fail('invalid', `${x.name} is wearing armor`);
       if (isHostileSpell(sp) && x.id === who.id) fail('invalid', `${who.name} cannot target themselves with ${sp.name}`);
       if (isHostileSpell(sp) && charmedBy(who).includes(x.id)) fail('charmed', `${who.name} is charmed by ${x.name} and cannot target them with ${sp.name}`);
-      checkSpellTarget(b, sp, who, x);
+      checkSpellTarget(b, sp, from, x);
     }
     if (t.kind === 'creatures' && t.nearFirstFt) {
       const [first, ...rest] = ids.map((id) => view(c, id));
@@ -2654,6 +2758,8 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     meta,
     points,
     ward,
+    rite,
+    glass,
     ...spellMeta(c, who, meta, targets, i.heightened),
   };
 }
@@ -2718,10 +2824,25 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(pool ? { pool } : {}),
     ...(plan.meta.length ? { meta: plan.meta } : {}),
     ...(plan.points ? { points: plan.points } : {}),
+    ...(plan.rite ? { rite: true } : {}),
+    ...(plan.glass ? { from: { ...plan.glass.pos } } : {}),
   });
-  if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (slot > 0 && !plan.rite) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  /* Crimson Rite: hit points for the slot, once between rests. */
+  if (plan.rite) {
+    payHp(c, caster.id, RITE_PER_LEVEL * slot, `Crimson Rite (${sp.name})`);
+    live(c, caster.id, {
+      type: 'uses.spent',
+      targetId: caster.id,
+      featureId: 'crimson-rite',
+      used: (caster.usesSpent?.['crimson-rite'] ?? 0) + 1,
+      reason: 'Crimson Rite',
+    });
+  }
+  if (plan.glass) c.castFrom = { id: caster.id, pos: { ...plan.glass.pos } };
   if (discharge) scene(c, { type: 'weave.discharged', creatureId: caster.id, ...discharge });
-  if (plan.points) spendSorcery(c, caster, plan.points, [...plan.meta.map((m) => METAMAGIC_NAMES[m]), ...(plan.ward ? ['Elemental Affinity'] : [])].join(', '));
+  if (plan.points)
+    payPoints(c, view(c, caster.id), plan.points, [...plan.meta.map((m) => METAMAGIC_NAMES[m]), ...(plan.ward ? ['Elemental Affinity'] : [])].join(', '));
   /* Elemental Affinity: resistance to the ancestor's damage type for an hour. */
   if (plan.ward && caster.traits?.affinity)
     gainEffect(c, caster.id, {
@@ -2806,7 +2927,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           if (!x || !isAlive(x) || x.death.dead) continue;
           /* Potent Cantrip: a cantrip's damage still halves on a success. */
           const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
-          const push = st.pushFt ? { push: { from: { ...caster.pos }, ft: st.pushFt } } : {};
+          const push = st.pushFt ? { push: { from: { ...(plan.glass?.pos ?? caster.pos) }, ft: st.pushFt } } : {};
           const meta = { ...(plan.careful.includes(id) ? { careful: true } : {}), ...(plan.heightened === id ? { heightened: true } : {}) };
           requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push, ...meta });
         }
@@ -2898,6 +3019,10 @@ function castSpell(c: Ctx, plan: CastPlan) {
         const at = plan.point ?? fail('invalid', `${sp.name} needs a point`);
         const up = Math.max(0, slot - sp.level);
         const mod = abilityMod(caster.abilities[sc.ability]);
+        /* A Mirrorsoul has one reflection: a new one ends the old (which may burst). */
+        const mirror = sp.id === MIRROR_REFLECTION;
+        if (mirror)
+          for (const old of view(c, caster.id).effects.filter((f) => f.spellId === MIRROR_REFLECTION)) loseEffect(c, caster.id, old.id, 'a new reflection');
         const fx = makeEffect(c, sp, caster, { mods: {} }, null);
         let id = `m${c.w.scene.version + 1}`;
         while (c.w.scene.tokens[id] || c.w.characters[id]) id += 'w';
@@ -2907,31 +3032,34 @@ function castSpell(c: Ctx, plan: CastPlan) {
         const monster: Monster = {
           id,
           sourceRef: null,
-          name: uniqueName(c, st.name),
+          name: uniqueName(c, mirror ? `${caster.name}'s reflection` : st.name),
           creatureType: 'object',
           sizeFt: 5,
-          ac: saveDc,
+          /* A reflection: the sorcerer's AC, and its likeness. */
+          ac: mirror ? caster.ac : saveDc,
           maxHp: hp,
           speedFt: 0,
-          abilities: ten,
+          abilities: mirror ? { ...caster.abilities } : ten,
           profBonus: caster.profBonus,
           saveProfs: [],
           initiativeBonus: 0,
           attacksPerAction: 1,
-          attacks: [
-            {
-              id: 'strike',
-              name: sp.name,
-              kind: 'melee',
-              toHit: attackBonus,
-              reachFt: 5,
-              damage: st.damage.map((d, k) => ({
-                dice: scaleDice(d.dice, 1, k === 0 ? st.perTwoSlots : undefined, Math.floor(up / 2)),
-                bonus: (d.bonus ?? 0) + (k === 0 ? mod : 0),
-                type: d.type,
-              })),
-            },
-          ],
+          attacks: mirror
+            ? []
+            : [
+                {
+                  id: 'strike',
+                  name: sp.name,
+                  kind: 'melee',
+                  toHit: attackBonus,
+                  reachFt: 5,
+                  damage: st.damage.map((d, k) => ({
+                    dice: scaleDice(d.dice, 1, k === 0 ? st.perTwoSlots : undefined, Math.floor(up / 2)),
+                    bonus: (d.bonus ?? 0) + (k === 0 ? mod : 0),
+                    type: d.type,
+                  })),
+                },
+              ],
           resist: [],
           immune: ['poison', 'psychic'],
           vulnerable: [],
@@ -2949,7 +3077,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
         };
         scene(c, {
           type: 'token.placed',
-          token: { id, kind: 'monster', pos: { ...at }, side: caster.side, hidden: false, art: st.art },
+          token: { id, kind: 'monster', pos: { ...at }, side: caster.side, hidden: false, art: mirror ? (c.w.scene.tokens[caster.id]?.art ?? st.art) : st.art },
           monster,
         });
         gainEffect(c, caster.id, fx);
@@ -2995,6 +3123,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
       }
     }
   }
+  delete c.castFrom;
   for (const id of vanishing) loseEffect(c, caster.id, id, `${caster.name} cast ${sp.name}`);
   /* Discharge empties the staff, and Gather the Weave ends. */
   if (discharge) {
@@ -3773,8 +3902,8 @@ const HANDLERS: Handlers = {
       if (occupantsAt(board(c), i.point, w.sizeFt, w.id).length) fail('occupied', 'that space is taken');
       to = { x: i.point.x, y: i.point.y };
     }
-    const attack = w.attacks[0] ?? fail('invalid', `${w.name} cannot strike`);
-    if (i.targetId !== undefined) {
+    const attack = i.targetId !== undefined ? (w.attacks[0] ?? fail('invalid', `${w.name} cannot strike`)) : null;
+    if (i.targetId !== undefined && attack) {
       const t = view(c, i.targetId);
       if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
       if (t.id === w.id || t.id === who.id) fail('invalid', `${w.name} cannot strike that`);
@@ -3783,7 +3912,7 @@ const HANDLERS: Handlers = {
       if (charmedBy(who).includes(t.id)) fail('charmed', `${who.name} is charmed by ${t.name} and cannot attack them`);
     }
     scene(c, { type: 'summon.acted', summonId: w.id, casterId: who.id, cost: inFight ? 'bonus' : 'none', from: { ...w.pos }, to });
-    if (i.targetId !== undefined) resolveAttack(c, w.id, i.targetId, attack, false, spellOfSummon(c, link));
+    if (i.targetId !== undefined && attack) resolveAttack(c, w.id, i.targetId, attack, false, spellOfSummon(c, link));
   },
 
   'zone.clear'(c, i) {
@@ -4317,6 +4446,23 @@ const HANDLERS: Handlers = {
     });
   },
 
+  'glass.step'(c, i) {
+    /* A bonus action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) noPending(c);
+    control(c, who);
+    if (!who.traits?.mirrorsoul?.step) fail('invalid', `${who.name} cannot Glass Step`);
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const r = reflectionOf(c.w, who) ?? fail('invalid', `${who.name}'s reflection is not on the map`);
+    const here = { ...who.pos };
+    scene(c, { type: 'glass.stepped', creatureId: who.id, reflectionId: r.id, cost: inFight ? 'bonus' : 'none' });
+    scene(c, { type: 'teleported', creatureId: who.id, from: here, to: { ...r.pos } });
+    scene(c, { type: 'teleported', creatureId: r.id, from: { ...r.pos }, to: here });
+  },
+
   siphon(c, i) {
     /* A bonus action on its own turn in a fight; out of one, any time. */
     const seen = view(c, i.creatureId);
@@ -4355,10 +4501,12 @@ const HANDLERS: Handlers = {
     const cost = inFight ? 'bonus' : 'none';
     if (i.make !== undefined) {
       const price = FONT_COST[i.make] ?? fail('invalid', 'Font of Magic makes slots of 1st to 5th level');
-      if (left < price) fail('invalid', `${who.name} has ${left} sorcery points; a level ${i.make} slot takes ${price}`);
-      spendSorcery(c, who, price, `a level ${i.make} slot`);
+      /* Blood Price: a Bloodbound pays what it lacks in hit points. */
+      if (left + bloodPoints(who) < price)
+        fail('invalid', `${who.name} has ${left + bloodPoints(who)} sorcery points to spend; a level ${i.make} slot takes ${price}`);
+      payPoints(c, who, price, `a level ${i.make} slot`);
       live(c, who.id, { type: 'slot.used', targetId: who.id, level: i.make, n: -1 });
-      scene(c, { type: 'font.used', creatureId: who.id, make: i.make, points: left - price, cost });
+      scene(c, { type: 'font.used', creatureId: who.id, make: i.make, points: Math.max(0, left - price), cost });
       return;
     }
     const level = i.burn!;

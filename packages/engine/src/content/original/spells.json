@@ -370,6 +370,20 @@
     "classes": []
   },
   {
+    "id": "original:spell:reflection",
+    "name": "Reflection",
+    "level": 0,
+    "school": "illusion",
+    "castingTime": "bonus",
+    "rangeFt": 30,
+    "concentration": false,
+    "durationRounds": 10,
+    "target": { "kind": "point" },
+    "steps": [{ "op": "summon", "name": "Reflection", "art": "builtin/spiritual-weapon.svg", "hp": 1, "hpPerSlot": 0, "moveFt": 30, "damage": [] }],
+    "summary": "Your reflection steps out into an open space within 30 ft for a minute: it has your AC and 1 hit point, succeeds on every save and makes no attacks. As a bonus action on later turns you may move it up to 30 ft. A Mirrorsoul may cast spells from its space. A new reflection ends the old one.",
+    "classes": []
+  },
+  {
     "id": "original:spell:weave-discharge",
     "name": "Discharge",
     "level": 0,

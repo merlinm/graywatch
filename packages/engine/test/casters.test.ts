@@ -40,7 +40,8 @@ function autoBuild(
     const r = deriveSheet(b, opts);
     /* A pick whose own grants clash (an invocation's skill already held): drop it and pick again without it. */
     for (const e of r.errors) {
-      const m = /^(.*)=([^=/]+)\/?[^=]*$/.exec(e.path);
+      /* The pick itself (a metamagic a subclass already gave), or the pick a nested choice hangs from. */
+      const m = b.choices[e.path]?.includes(e.option ?? '') ? ['', e.path, e.option!] : /^(.*)=([^=/]+)\/?[^=]*$/.exec(e.path);
       if (!e.option || !m || !b.choices[m[1]!]?.includes(m[2]!)) continue;
       shun.add(`${m[1]}:${m[2]}`);
       b.choices[m[1]!] = b.choices[m[1]!]!.filter((x) => x !== m[2]);
@@ -383,8 +384,6 @@ describe("Graywatch's own subclasses", () => {
     const siege = autoBuild(C('barbarian'), 10, 'siegebreaker');
     expect(atk(siege, 'Greataxe')).toMatchObject({ reachFt: 10, critOn: 19 });
     expect(atk(siege, 'Greataxe').damage[0]!.bonus).toBe(atk(autoBuild(C('barbarian'), 10), 'Greataxe').damage[0]!.bonus + 2);
-    /* A Starborn sorcerer's skin: 13 + Dex with no armor (Dex 14). */
-    expect(autoBuild(C('sorcerer'), 1, 'starborn').sheet.ac.value).toBe(15);
     /* A Kengo Disciple: +2 AC holding a monk weapon (no armor, no shield); Whirlwind from 6th level. */
     const kengo3 = autoBuild(C('monk'), 3, 'kengo').sheet;
     expect(kengo3.attacks.some((a) => a.monk && a.name !== 'Unarmed strike')).toBe(true);
@@ -436,6 +435,16 @@ describe("Graywatch's own subclasses", () => {
       expect.arrayContaining(['original:spell:gather-the-weave', 'original:spell:weave-discharge', 'original:spell:shimmery-barbs', 'srd51:spell:slow']),
     );
     expect(autoBuild(C('sorcerer'), 1, 'weaver').sheet.traits?.weaver).toEqual({ level: 1, static: false, siphon: 0, steady: false });
+    /* Bloodbound: Empowered Spell from 1st level, paid in blood; Crimson Rite and Iron in the Blood at 6th. */
+    const blood1 = autoBuild(C('sorcerer'), 1, 'bloodbound').sheet;
+    expect(blood1.traits).toMatchObject({ bloodbound: { rite: 0, iron: false }, metamagic: ['empowered'] });
+    expect(autoBuild(C('sorcerer'), 6, 'bloodbound').sheet.traits?.bloodbound).toEqual({ rite: 1, iron: true });
+    /* Mirrorsoul: Reflection and Shield at 1st; Glass Step and Shatterpoint at 6th. */
+    const mirror = autoBuild(C('sorcerer'), 6, 'mirrorsoul').sheet;
+    expect(mirror.traits?.mirrorsoul).toEqual({ step: true, shatter: true });
+    expect(mirror.spellcasting?.spells).toEqual(
+      expect.arrayContaining(['original:spell:reflection', 'srd51:spell:shield', 'srd51:spell:blur', 'srd51:spell:haste']),
+    );
     /* A Dance bard: a fighting style and the dances at 3rd, Extra Attack at 6th; the dances know when it wears medium armor. */
     const dancer = autoBuild(C('bard'), 6, 'starlight').sheet;
     expect(dancer.features.map((f) => f.id)).toEqual(expect.arrayContaining(['dances', 'extra-attack']));

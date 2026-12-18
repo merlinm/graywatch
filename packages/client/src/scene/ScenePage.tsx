@@ -40,6 +40,10 @@ import {
   numbered,
   defaultSlot,
   sorceryLeft,
+  bloodPoints,
+  BLOOD_PER_POINT,
+  reflectionOf,
+  riteSlots,
   weaveCharge,
   WEAVE_GATHER,
   FONT_COST,
@@ -122,7 +126,7 @@ import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
 import { useLore } from '../lore/useLore';
 import { START_OPEN, StartMenu } from './StartMenu';
 import { Upcast } from './Upcast';
-import { MetaChips, metaFor } from './MetaChips';
+import { MetaChips, castStart, metaFor } from './MetaChips';
 import { FloatChat } from './FloatChat';
 import { Sheet, WieldBar } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, edgeOf, followThroughNow, provocation, spellOptions, type Edge, type Option } from './targeting';
@@ -1277,13 +1281,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (castSpell && isArea(castSpell.target)) {
       try {
         const atPoint = aimsAtPoint(castSpell.target);
-        return { path: null, area: spellArea(board, castSpell, actor, atPoint ? at : null, atPoint ? null : at).cells, warn: null };
+        /* Mirror Spells: the area reaches out from the reflection's space. */
+        const glass = action?.kind === 'cast' && action.glass && world ? reflectionOf(world, actor) : null;
+        const from = glass ? { ...actor, pos: glass.pos } : actor;
+        return { path: null, area: spellArea(board, castSpell, from, atPoint ? at : null, atPoint ? null : at).cells, warn: null };
       } catch {
         return { path: null, area: null, warn: null };
       }
     }
     return { path: null, area: null, warn: null };
-  }, [board, actor, hover, action, castSpell, planPath]);
+  }, [board, world, actor, hover, action, castSpell, planPath]);
 
   const logCtx: LogContext = useMemo(
     () => ({
@@ -1479,7 +1486,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* A spell on oneself (Spirit Guardians), or on every enemy in sight (Falling Stars), has nothing to aim: picking it casts it. */
   const chooseAction = (a: Action | null, who: Creature | null = actor) => {
     const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
-    if (a?.kind === 'cast' && sp && (sp.target.kind === 'self' || sp.target.kind === 'foes') && who && (engineOff || !metaFor(who, sp, a.slot))) {
+    if (
+      a?.kind === 'cast' &&
+      sp &&
+      (sp.target.kind === 'self' || sp.target.kind === 'foes') &&
+      who &&
+      (engineOff || !metaFor(who, sp, a.slot, !!world && !!reflectionOf(world, who)))
+    ) {
       setAction(null);
       void submit({ type: 'cast', casterId: who.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) });
       return;
@@ -1533,6 +1546,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       ...(a.variant ? { variant: a.variant } : {}),
       ...(a.meta?.length ? { meta: a.meta } : {}),
       ...(a.ward ? { ward: true } : {}),
+      ...(a.rite ? { rite: true } : {}),
+      ...(a.glass ? { glass: true } : {}),
     };
     /* Nothing to aim (held back only for its Metamagic). */
     if (sp.target.kind === 'self' || sp.target.kind === 'foes') return base;
@@ -3188,9 +3203,15 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 <Upcast
                   base={castSpell.level}
                   slot={action.slot}
-                  levels={(actor?.spellcasting?.slots ?? []).flatMap((_, l) =>
-                    l >= castSpell.level && slotsLeft(l) > 0 ? [{ level: l, left: slotsLeft(l) }] : [],
-                  )}
+                  levels={
+                    action.rite
+                      ? riteSlots(actor!)
+                          .filter((l) => l >= castSpell.level)
+                          .map((l) => ({ level: l, left: slotsLeft(l), note: `♥${5 * l}` }))
+                      : (actor?.spellcasting?.slots ?? []).flatMap((_, l) =>
+                          l >= castSpell.level && slotsLeft(l) > 0 ? [{ level: l, left: slotsLeft(l) }] : [],
+                        )
+                  }
                   onPick={(slot) => setAction({ ...action, slot })}
                 />
               )}
@@ -3199,20 +3220,29 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   caster={actor}
                   spell={castSpell}
                   slot={action.slot}
-                  meta={action.meta ?? []}
-                  ward={!!action.ward}
-                  onChange={(meta, ward) => {
+                  pick={{ meta: action.meta ?? [], ward: !!action.ward, rite: !!action.rite, glass: !!action.glass }}
+                  reflection={!!world && !!reflectionOf(world, actor)}
+                  onChange={({ meta, ward, rite, glass }) => {
                     /* Twinned no more: the second target goes. */
                     const twin = meta.includes('twinned');
                     const keep = twin ? action.targets : action.targets.slice(0, Math.max(1, targetCount() - (action.meta?.includes('twinned') ? 1 : 0)));
-                    setAction({ ...action, meta, ward, targets: keep });
+                    /* Crimson Rite takes a level the caster has slots of; without it, one with a slot left. */
+                    const rites = riteSlots(actor).filter((l) => l >= castSpell.level);
+                    const slot = rite
+                      ? rites.includes(action.slot)
+                        ? action.slot
+                        : (rites[0] ?? action.slot)
+                      : slotsLeft(action.slot) > 0
+                        ? action.slot
+                        : castStart(actor, castSpell.level).slot;
+                    setAction({ ...action, meta, ward, rite, glass, slot, targets: keep });
                   }}
                 />
               )}
               {action?.kind === 'cast' &&
                 actor &&
                 castSpell &&
-                (castSpell.target.kind !== 'self' || metaFor(actor, castSpell, action.slot)) &&
+                (castSpell.target.kind !== 'self' || metaFor(actor, castSpell, action.slot, !!world && !!reflectionOf(world, actor))) &&
                 /* Aimed at creatures with none picked yet: it backs out of the spell instead. */
                 (targetCount() > 0 && !action.targets.length ? (
                   <button className="cast-go cancel" onClick={() => setAction(null)}>
@@ -3580,10 +3610,12 @@ function fontItems(c: Creature, send: (i: SceneIntent) => void): MenuItem[] {
   const room = (c.sorceryMax ?? 0) - left;
   const bonus = c.inCombat && c.turn.bonusUsed ? 'bonus action used' : null;
   const slots = c.spellcasting?.slots ?? [];
+  /* A Bloodbound pays the points it lacks in hit points. */
+  const blood = bloodPoints(c);
   const make = Object.entries(FONT_COST).map(([lv, cost]) => ({
     label: `Make a level ${lv} slot`,
-    note: `${cost} points`,
-    reason: bonus ?? (left < cost ? `needs ${cost} points` : null),
+    note: left < cost && left + blood >= cost ? `${cost} points (♥${(cost - left) * BLOOD_PER_POINT})` : `${cost} points`,
+    reason: bonus ?? (left + blood < cost ? `needs ${cost} points` : null),
     run: () => send({ type: 'font', creatureId: c.id, make: Number(lv) }),
   }));
   const burn = slots.flatMap((n, lv) => {

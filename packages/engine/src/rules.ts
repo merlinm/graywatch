@@ -29,6 +29,8 @@ export function saveContext(c: Creature, ability: Ability, threats: readonly Sav
   const senses = !['blinded', 'deafened', 'incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'].some((k) => c.conditions.includes(k as never));
   const adv =
     (ability === 'str' && c.resize === 'enlarge') ||
+    /* Iron in the Blood (Bloodbound): below half its hit points, concentration holds. */
+    (!!c.traits?.bloodbound?.iron && threats.includes('concentration') && c.hp * 2 < c.maxHp) ||
     (c.traits?.saveAdvantage ?? []).some(
       (x) => (!x.abilities || x.abilities.includes(ability)) && (!x.vs || threats.includes(x.vs)) && (!x.unlessBlinded || senses),
     );
