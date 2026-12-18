@@ -680,6 +680,7 @@
         "id": "bite",
         "name": "Bite",
         "kind": "melee",
+        "bonusAction": true,
         "toHit": 4,
         "reachFt": 5,
         "damage": [
