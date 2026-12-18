@@ -3143,7 +3143,14 @@ export function Board(props: BoardProps) {
       /* On a side, a little below the seat: clear of the dice, which land just in from it. */
       clientY: clamp(top + (h * d.sy) / 100 + (Math.abs(d.nx) > 0.5 ? 46 : 0), top + Math.min(22, h / 2), top + h - Math.min(22, h / 2)),
     });
-    const placed = { x: p.x * PX, y: p.y * PX, scale: Math.min(3, Math.max(0.4, 1 / live.current.zoom)), edge: { x: e.x * PX, y: e.y * PX } };
+    const mid = at({ clientX: left + w / 2, clientY: top + h / 2 });
+    const placed = {
+      x: p.x * PX,
+      y: p.y * PX,
+      scale: Math.min(3, Math.max(0.4, 1 / live.current.zoom)),
+      edge: { x: e.x * PX, y: e.y * PX },
+      mid: { x: mid.x * PX, y: mid.y * PX },
+    };
     if (lying.current.size > 40) for (const id of lying.current.keys()) if (!props.dice?.some((x) => x.id === id)) lying.current.delete(id);
     lying.current.set(d.id, placed);
     return placed;

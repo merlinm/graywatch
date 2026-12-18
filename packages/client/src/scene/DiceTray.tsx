@@ -6,12 +6,19 @@
  * click on a throw puts it away.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { ShownDie, Throw } from './dice';
 
 /** How long dice tumble, and how long a throw stays once landed. */
 export const ROLL_MS = 900;
 export const LINGER_MS = 2600;
+/** A player's natural 20: its rise to the middle of the view and the hold there, added to its throw's stay. */
+export const HERO_MS = 2400;
+
+/** The natural 20 the viewer rolled in a throw, if any (a d20 kept, not dropped): the die that rises, on their screen alone. */
+export function heroOf(t: Throw & { mine?: boolean }): number {
+  return t.by === null || !t.mine ? -1 : t.dice.slice(0, MAX_DICE).findIndex((d) => d.sides === 20 && !d.dropped && d.value === 20);
+}
 
 export interface Shown extends Throw {
   /** Ms after it appears that its dice start to roll. */
@@ -24,6 +31,8 @@ export interface Shown extends Throw {
   ny: number;
   /** Who threw, as the table knows them (a player's name, "You", "GM"): shown at the seat for a moment. */
   who?: string;
+  /** Thrown by the viewer: a natural 20 in it rises (for them alone). */
+  mine?: boolean;
   /** The seat itself, on the visible board's edge, in percent. */
   sx: number;
   sy: number;
@@ -94,6 +103,8 @@ export interface Lying {
   scale: number;
   /** The thrower's seat, just in from the edge (board pixels): where the caption shows. */
   edge: { x: number; y: number };
+  /** The middle of the view as the throw came (board pixels): where a natural 20 rises to. */
+  mid: { x: number; y: number };
 }
 
 /** The throws of one batch, all rolled at once, each landing by its thrower's seat; several from one seat side by side. */
@@ -230,14 +241,42 @@ function Poly({ sides, value, delay, from }: { sides: number; value: number; del
   );
 }
 
-function Die({ die, delay, at, from }: { die: ShownDie; delay: number; at: { x: number; y: number }; from: Shown }) {
+/*
+ * A player's natural 20, once landed: it lifts off the table and glides to
+ * the middle of the view, twice its size, raised on its shadow, and holds
+ * there till the throw goes.
+ */
+function useHero(el: RefObject<HTMLSpanElement | null>, hero: { dx: number; dy: number } | undefined, landAt: number) {
+  useEffect(() => {
+    if (!hero || !el.current) return;
+    const up = `translate(${hero.dx}px, ${hero.dy}px) scale(2)`;
+    const raised = 'drop-shadow(0 22px 12px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 14px rgba(255, 207, 106, 0.9))';
+    const a = el.current.animate(
+      [
+        { offset: 0, transform: 'none', filter: 'drop-shadow(0 5px 4px rgba(0, 0, 0, 0.45))' },
+        { offset: 0.12, transform: `translate(0, -10px) scale(1.25)` },
+        { offset: 400 / HERO_MS, transform: up, filter: raised },
+        { offset: 1, transform: up, filter: raised },
+      ],
+      { duration: HERO_MS, delay: landAt + 150, fill: 'forwards', easing: 'ease-out' },
+    );
+    return () => a.cancel();
+  }, [hero?.dx, hero?.dy, landAt]); /* eslint-disable-line react-hooks/exhaustive-deps */
+}
+
+function Die({ die, delay, at, from, hero }: { die: ShownDie; delay: number; at: { x: number; y: number }; from: Shown; hero?: { dx: number; dy: number } }) {
   const mark = die.sides === 20 && !die.dropped ? (die.value === 20 ? ' nat20' : die.value === 1 ? ' nat1' : '') : '';
+  const el = useRef<HTMLSpanElement>(null);
+  useHero(el, hero, delay + ROLL_MS);
   return (
     <span
-      className={`die d${die.sides}${die.dropped ? ' dropped' : ''}${mark}`}
+      ref={el}
+      className={`die d${die.sides}${die.dropped ? ' dropped' : ''}${mark}${hero ? ' hero' : ''}`}
       title={`d${die.sides}: ${die.value}`}
       style={{ left: `${at.x}px`, top: `${at.y}px` }}
     >
+      {/* Risen, it burns: a flickering fire behind it, kindled as it lifts. */}
+      {hero && <i className="hero-fire" aria-hidden="true" style={{ animationDelay: `${delay + ROLL_MS + 250}ms, ${delay + ROLL_MS + 250}ms` }} />}
       {die.sides === 6 ? <Cube value={die.value} delay={delay} from={from} /> : <Poly sides={die.sides} value={die.value} delay={delay} from={from} />}
     </span>
   );
@@ -268,6 +307,9 @@ function Throwing({ t, at, dismiss }: { t: Shown; at: Lying; dismiss: (id: numbe
   const dice = t.dice.slice(0, MAX_DICE);
   const spots = useMemo(() => scatter(dice.length), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
   const jitter = useMemo(() => dice.map(() => rnd(0, 120)), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  /* A player's natural 20: from its spot to the middle of the view, in the throw's own (scaled) units. */
+  const heroAt = heroOf(t);
+  const hero = heroAt >= 0 ? { dx: (at.mid.x - at.x) / at.scale - spots[heroAt]!.x, dy: (at.mid.y - at.y) / at.scale - spots[heroAt]!.y } : undefined;
   return (
     <>
       {/* Who threw, and what for, at their seat on the edge: a moment, then gone. */}
@@ -293,7 +335,7 @@ function Throwing({ t, at, dismiss }: { t: Shown; at: Lying; dismiss: (id: numbe
           top: `${at.y}px`,
           transform: `scale(${at.scale})`,
           ['--land' as string]: `${t.delay + ROLL_MS}ms`,
-          ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms`,
+          ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS + (heroAt >= 0 ? HERO_MS : 0)}ms`,
         }}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
@@ -303,7 +345,7 @@ function Throwing({ t, at, dismiss }: { t: Shown; at: Lying; dismiss: (id: numbe
         title="Click to put away"
       >
         {dice.map((d, i) => (
-          <Die key={i} die={d} delay={t.delay + jitter[i]!} at={spots[i]!} from={t} />
+          <Die key={i} die={d} delay={t.delay + jitter[i]!} at={spots[i]!} from={t} {...(i === heroAt && hero ? { hero } : {})} />
         ))}
       </div>
     </>

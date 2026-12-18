@@ -16088,3 +16088,57 @@ button.cast-go.ready {
     transform: none;
   }
 }
+
+/* A player's natural 20, risen to the middle of the view: over the other dice. */
+.dice-throw .die.hero {
+  z-index: 4;
+}
+/* Its fire: a glow behind it, kindled as it rises, then flickering like a flame. */
+.die.hero .hero-fire {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 190%;
+  height: 210%;
+  margin: -115% 0 0 -95%;
+  z-index: -1;
+  border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
+  background:
+    radial-gradient(ellipse at 50% 62%, rgba(255, 246, 200, 0.95) 0 16%, rgba(255, 176, 40, 0.85) 30%, rgba(240, 82, 10, 0.55) 50%, transparent 70%),
+    radial-gradient(ellipse at 42% 30%, rgba(255, 120, 20, 0.55), transparent 55%),
+    radial-gradient(ellipse at 60% 26%, rgba(255, 90, 10, 0.45), transparent 50%);
+  filter: blur(3px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 70%;
+  animation:
+    hero-kindle 500ms ease-out both,
+    hero-flicker 380ms ease-in-out infinite alternate;
+}
+@keyframes hero-kindle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hero-flicker {
+  0% {
+    transform: scale(1, 1) skewX(0deg);
+    filter: blur(3px) brightness(1);
+  }
+  35% {
+    transform: scale(1.06, 1.12) skewX(-3deg);
+    filter: blur(3.5px) brightness(1.15);
+  }
+  70% {
+    transform: scale(0.97, 1.05) skewX(2deg);
+    filter: blur(2.5px) brightness(0.95);
+  }
+  100% {
+    transform: scale(1.03, 1.16) skewX(-1deg);
+    filter: blur(3px) brightness(1.1);
+  }
+}

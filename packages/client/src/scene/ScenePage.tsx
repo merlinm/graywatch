@@ -96,7 +96,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
 import { DEFAULT_MOTION, PACE, motionOf, type Motion } from '../motion';
-import { HEAD, LINGER_MS, ROLL_MS, placeThrows, seatAngles, seatsFor, type Seat, type Shown } from './DiceTray';
+import { HEAD, HERO_MS, LINGER_MS, ROLL_MS, heroOf, placeThrows, seatAngles, seatsFor, type Seat, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
@@ -338,10 +338,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const made: Shown[] = placeThrows(throwsFor(held, boardRef.current, showsDice.current), seatOf.current).map((m) => ({
         ...m,
         who: whoThrew.current(m.by, m.from),
+        /* A natural 20 rises only for the one who rolled it. */
+        mine: m.by === String(me.accountId),
       }));
       if (!made.length) return;
       setRolling((r) => [...r, ...made].slice(-5));
-      for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + 500);
+      for (const m of made)
+        setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + (heroOf(m) >= 0 ? HERO_MS : 0) + 500);
     }, 90);
   }, []);
   /* The rules engine off (kept up to date below): spell attacks are drawn from their cast. */
@@ -683,6 +686,26 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     for (let i = 0; i < sight.length; i++) if (sight[i]) trail.current[i] = 1;
   }
   const board = useMemo(() => (sight && fullBoard && fogView ? seenBoard(fullBoard, sight) : fullBoard), [sight, fullBoard, fogView]);
+  /*
+   * The creatures this viewer has ever had in sight here (kept in this
+   * browser): one never seen stays off the turn order; once seen, out of
+   * sight again, it shows there as a "?".
+   */
+  const seenKey = `gw.seen.${campaignId}.${sceneId}`;
+  const seenEver = useRef<Set<string> | null>(null);
+  if (!seenEver.current) {
+    try {
+      seenEver.current = new Set(JSON.parse(localStorage.getItem(seenKey) ?? '[]') as string[]);
+    } catch {
+      seenEver.current = new Set();
+    }
+  }
+  useEffect(() => {
+    if (!board) return;
+    const had = seenEver.current!.size;
+    for (const id of Object.keys(board.creatures)) seenEver.current!.add(id);
+    if (seenEver.current!.size !== had) localStorage.setItem(seenKey, JSON.stringify([...seenEver.current!]));
+  }, [board, seenKey]);
   /* What to shade: fog (unexplored, remembered) and the light (dim, dark). */
   const fog = useMemo(
     () => {
@@ -2776,7 +2799,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   if (c?.kind === 'monster' && isDead(c) && id !== activeId) return null;
                   const here = id === activeId;
                   if (!c)
-                    return fullBoard?.creatures[id] ? (
+                    return fullBoard?.creatures[id] && seenEver.current?.has(id) ? (
                       <span key={id} className={`init-tok hidden-tok ${here ? 'active' : ''}`} data-init={id} title="Out of sight">
                         <span className="face">?</span>
                       </span>
