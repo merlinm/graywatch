@@ -74,6 +74,12 @@ const CONTROLS: Card[] = [
     why: 'speed up a big fight, or put the dice back in hands for the moment that matters.',
   },
   { key: 'time', title: 'Time', what: 'passes minutes, hours or a rest.', why: 'torches burn down, spells end, rests cost hours: time is a resource.' },
+  {
+    key: 'hud',
+    title: 'GM HUD (C)',
+    what: "your board over the map: sweeping changes to a fight, every creature's card, a timer, and the campaign's guide.",
+    why: 'tip a fight that has gone wrong, check everyone at a glance, and keep your notes where you play.',
+  },
 ];
 
 /* A part of the screen with a line to its card: found by its data-help key, or by a selector. */

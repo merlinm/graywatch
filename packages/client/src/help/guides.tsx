@@ -620,6 +620,38 @@ const GM_GUIDE: HelpGuide = {
       ),
     },
     {
+      id: 'hud',
+      title: 'The GM HUD',
+      body: (
+        <>
+          <p>
+            Press <b>C</b> on a map, or <b>HUD</b> in the top bar, to lay your board over it (again to put it away). Players never see it.
+          </p>
+          <ul>
+            <li>
+              <b>God effects:</b> heal every enemy 8 HP (never past their maximum) or take 8 from them (which can drop them); set every player character to 1
+              HP, or drop them all. Everything is in the log.
+            </li>
+            <li>
+              <b>Scale an encounter</b> a step up or down, up to four steps either way. A step is our own rule of thumb, roughly a challenge rating: ±1 AC, ±1
+              to hit, ±2 damage on its main hit, ±1 to its save DCs, and its maximum hit points ×1.25 (or ÷1.25). Wounds keep their share of its hit points.
+              Back to 0 steps, it is as it was made.
+            </li>
+            <li>
+              <b>Cards</b> for every player character and NPC on the map: hit points, AC, conditions, spell slots. Click one to find it on the map.
+            </li>
+            <li>
+              <b>A timer</b> with a name, for a ritual, a fuse or a flood; tick <b>Players see it</b> to show it to them too.
+            </li>
+            <li>
+              <b>The campaign guide:</b> places (lit up on their map), events to come, the people met (with notes you can add to in play, and how they talk),
+              and puzzles (hints, and the answer behind a click). Write it on the campaign page's <b>Guide</b> tab; the built-in campaigns come with theirs.
+            </li>
+          </ul>
+        </>
+      ),
+    },
+    {
       id: 'maps',
       title: 'Maps: heights, lights and doors',
       body: (

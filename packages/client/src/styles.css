@@ -16878,3 +16878,90 @@ html.acting .who {
   stroke: rgba(0, 0, 0, 0.75);
   stroke-width: 3px;
 }
+
+/* The campaign page's Guide tab: entries as folding cards, a form each, and a bar to add and save. */
+.guide-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.guide-editor .hud-tabs button {
+  font-size: 14px;
+  padding: 6px 8px;
+}
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.guide-item {
+  border: 1px solid #d8c59a;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+.guide-item.open {
+  border-color: #b08a3a;
+}
+.guide-item-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.guide-item-head small {
+  flex: 1;
+  color: #7a6a4a;
+}
+.guide-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.guide-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: #5a4a2a;
+}
+.guide-form label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.guide-form textarea {
+  resize: vertical;
+  font: inherit;
+}
+.guide-feet {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.guide-feet input {
+  width: 100%;
+}
+.guide-item-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.guide-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.guide-bar .grow {
+  flex: 1;
+}

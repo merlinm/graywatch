@@ -9,6 +9,7 @@
 import { MotionBox } from '../motion';
 import { CampaignRollsBox } from '../rolls';
 import { LoreManager } from '../lore/LoreManager';
+import { GuideEditor } from './GuideEditor';
 import { useLore } from '../lore/useLore';
 import { deleteCampaign } from './deleteCampaign';
 import { ask } from '../dialog';
@@ -584,7 +585,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   const [picked, setPicked] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   /* The right side's tab: the first (maps, or play) each time the page opens. */
-  const [tab, setTab] = useState<'main' | 'lore'>('main');
+  const [tab, setTab] = useState<'main' | 'lore' | 'guide'>('main');
   const lore = useLore(campaignId, me.accountId);
 
   const load = useCallback(async () => {
@@ -845,8 +846,15 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
             <button role="tab" aria-selected={tab === 'lore'} className={tab === 'lore' ? 'on' : ''} onClick={() => setTab('lore')}>
               Lore<span className="count">{lore.list.length}</span>
             </button>
+            {gm && (
+              <button role="tab" aria-selected={tab === 'guide'} className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>
+                Guide
+              </button>
+            )}
           </div>
-          {tab === 'lore' ? (
+          {tab === 'guide' && gm ? (
+            <GuideEditor view={view} />
+          ) : tab === 'lore' ? (
             <LoreManager me={me} view={view} reload={load} lore={lore} />
           ) : !gm ? (
             <Play view={view} />
