@@ -105,8 +105,9 @@ const PLAYER_GUIDE: HelpGuide = {
             warning shows where the way passes an enemy who could strike as you leave.
           </li>
           <li>
-            <b>Or click your token, then right-click</b> where it should go. Too far for this turn, it goes as far as it can (the way drawn in yellow); a red
-            cross means it can't get there at all. Hold <b>Shift</b> to see the way before you click.
+            <b>Or click your token, then right-click</b> where it should go. Too far for this turn, it goes as far as it can (the way drawn in yellow); a cross
+            means it can't get there at all, and a ladder that the spot is higher or lower with no ramp or ladder on the way (it goes as near as it can). Hold{' '}
+            <b>Shift</b> to see the way before you click.
           </li>
           <li>
             <b>Right-click another token</b> to walk up to it; a friend's space can be shared. Into fog, your token goes as near as it can along what it can

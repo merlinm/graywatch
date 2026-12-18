@@ -262,8 +262,11 @@ export interface BoardProps {
 
 /** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
 /** A move previewed: its path, where it provokes, and its cost in feet. */
-/** aim: where it leads is not plain: 'unclear', into ground never seen (it goes as far as it can); 'obstructed', walled or taken (as near as it can). */
-export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number; aim?: 'unclear' | 'obstructed' | 'short' };
+/**
+ * aim: where it leads is not plain: 'unclear', into ground never seen (it goes as far as it can); 'obstructed', walled or taken (as near as it
+ * can); 'ledge', up or down a height with no ramp or ladder on the way (as near as it can); 'short', too far for this turn.
+ */
+export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number; aim?: 'unclear' | 'obstructed' | 'ledge' | 'short' };
 
 /** A creature walking its path (cells, from where it stood), from start (ms since the epoch) for duration ms. */
 export interface Walk {
@@ -2185,6 +2188,9 @@ const SHORT_BADGE =
 /* A dark disc at the top right, crossed out: no way through. */
 const CROSS_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.5 5l6 6M54.5 5l-6 6' stroke='#ffc61a' stroke-width='2.2' stroke-linecap='round'/>";
+/* A dark disc at the top right, with a ladder in it: another height, with no ramp or ladder on the way there. */
+const LADDER_BADGE =
+  "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.6 3v10M54.4 3v10M48.6 5.4h5.8M48.6 8h5.8M48.6 10.6h5.8' fill='none' stroke='#ffc61a' stroke-width='1.6' stroke-linecap='round'/>";
 /* An attack's edge, badged at the top right: a green disc with a chevron up (advantage), a red one with a chevron down (disadvantage). */
 const edgeBadge = (mode: Edge['mode'], cx: number) =>
   mode === 'advantage'
@@ -2198,7 +2204,7 @@ const aimCursor = (edge: Edge | null | undefined) => (edge ? cursorOf(40, AIM_SV
 const edgeCursor = (kind: 'strike' | 'shoot', edge: Edge) =>
   cursorOf(62, ARROW_SVG + SLASH_SVG + (kind === 'strike' ? BLADES_SVG : BOW_SVG) + edgeBadge(edge.mode, 53.5), [2, 2], 'pointer');
 /* A Shift peek's end, badged as its cursor is. */
-const PEEK_BADGES = { unclear: ASK_BADGE, short: SHORT_BADGE, obstructed: CROSS_BADGE } as const;
+const PEEK_BADGES = { unclear: ASK_BADGE, short: SHORT_BADGE, obstructed: CROSS_BADGE, ledge: LADDER_BADGE } as const;
 /* What a Shift peek shows: a walk (aim: how it falls short), or a cross where a right click would not move. */
 type Peek = { path: Cell[]; aim: keyof typeof PEEK_BADGES | null; warn: Cell | null } | { no: Cell };
 const RIGHT_CURSORS = {
@@ -2216,6 +2222,8 @@ const RIGHT_CURSORS = {
   /* Too far for this turn's movement: yellow footsteps and the Dash chevrons; it goes as near as it can. */
   short: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + SHORT_BADGE, [2, 2], 'pointer'),
   obstructed: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + CROSS_BADGE, [2, 2], 'pointer'),
+  /* Up or down a height with no ramp or ladder on the way: the footsteps in warning yellow, and a ladder; it goes as near as it can. */
+  ledge: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + LADDER_BADGE, [2, 2], 'pointer'),
 } as const;
 
 type Gesture =
@@ -3706,7 +3714,8 @@ export function Board(props: BoardProps) {
   const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : peek ? peekWalk?.path : props.path;
   const warn = drag ? (drag.plan?.warn ?? null) : peek ? (peekWalk?.warn ?? null) : props.warn;
   /* A peek that goes only as near as it can: drawn in the warning yellow of its cursor. */
-  const peekAim = !drag && peekWalk?.aim ? peekWalk.aim : null;
+  /* A drag too, when what stops it is a height: the ladder at where it stops. */
+  const peekAim = drag ? (drag.plan?.aim === 'ledge' ? 'ledge' : null) : peekWalk?.aim ? peekWalk.aim : null;
   const pathFrom = drag ? board.creatures[drag.id]?.pos : props.selectedId ? board.creatures[props.selectedId]?.pos : null;
   const c = (v: number) => (v + 0.5) * PX;
   /*

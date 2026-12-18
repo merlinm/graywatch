@@ -1091,7 +1091,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       let aim: MovePlan['aim'] = fogged ? 'unclear' : undefined;
       if (!found && !freeMoves) {
         /* Never seen, walled or taken, or only too far for this turn's movement: as near as it can get. */
-        aim ??= Number.isFinite(budget(c)) && findPath(board!, id, to) ? 'short' : 'obstructed';
+        /* No way at all, but there would be on flat ground: a height in the way, with no ramp or ladder to it. */
+        aim ??=
+          Number.isFinite(budget(c)) && findPath(board!, id, to)
+            ? 'short'
+            : board!.heights && findPath({ ...board!, heights: null }, id, to)
+              ? 'ledge'
+              : 'obstructed';
         found = toward(c, to);
       }
       if (!found) return null;
