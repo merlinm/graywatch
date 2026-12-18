@@ -440,7 +440,7 @@ const GM_GUIDE: HelpGuide = {
               </tr>
               <tr>
                 <th>Monster hit points</th>
-                <td>Players see how hurt a monster looks (“bloodied”), not its numbers.</td>
+                <td>Players see no bar and no numbers on a monster, only how it looks on hover (“wounded, but still full of fight”).</td>
               </tr>
               <tr>
                 <th>Players' saves</th>

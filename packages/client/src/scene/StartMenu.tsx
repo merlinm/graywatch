@@ -168,8 +168,8 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
       why: tiles.every((x) => x.why) ? (tiles[0]?.why ?? null) : null,
       cascade: true,
       on: level === l,
+      /* No note on hover: its spells open beside it at once. */
       go: () => setLevel(level === l ? null : l),
-      title: tiles.map((x) => x.name).join(', '),
     };
   });
   const sub = level !== null && !offTurn ? spellsAt(level).map(spellTile) : [];

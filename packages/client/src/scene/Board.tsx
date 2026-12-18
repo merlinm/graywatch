@@ -107,11 +107,13 @@ export const HEIGHT_COLORS: Record<Height, string> = {
   low: 'rgba(20, 30, 70, 0.36)',
 };
 
-/** Players see a monster's health as a band, not a number. */
-export function hpBand(c: Creature): { label: string; frac: number } {
-  if (c.hp <= 0) return { label: 'down', frac: 0 };
-  if (c.hp >= c.maxHp) return { label: 'unhurt', frac: 1 };
-  return c.hp * 2 > c.maxHp ? { label: 'hurt', frac: 0.75 } : { label: 'bloodied', frac: 0.35 };
+/** Players see a monster's health as the table would tell it, not as a number (and no bar). */
+export function hpBand(c: Creature): { label: string } {
+  if (c.hp <= 0) return { label: 'fallen' };
+  if (c.hp >= c.maxHp) return { label: 'not a scratch on it' };
+  if (c.hp * 2 > c.maxHp) return { label: 'wounded, but still full of fight' };
+  if (c.hp * 4 > c.maxHp) return { label: 'bleeding badly and slowing' };
+  return { label: 'barely on its feet' };
 }
 
 export interface BoardProps {
@@ -3867,7 +3869,7 @@ export function Board(props: BoardProps) {
     const k = dead ? 0 : cam.rise;
     const status = dead ? [] : statusOf(cr, props.clock ?? 0, cr.inCombat).filter((e) => e.kind !== 'concentration');
     const exact = props.exactHp(cr);
-    const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    const frac = Math.max(0, cr.hp / cr.maxHp);
     const b = Math.min(16, Math.max(10, r * 0.6));
     const lv = 1 - (1 - lightAt(cr.pos)) * cam.rise;
     return (
@@ -3917,9 +3919,11 @@ export function Board(props: BoardProps) {
         {!dead && (
           <div className="standee-label">
             <span>{cr.name}</span>
-            <i>
-              <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
-            </i>
+            {exact && (
+              <i>
+                <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
+              </i>
+            )}
           </div>
         )}
       </div>
@@ -3938,7 +3942,6 @@ export function Board(props: BoardProps) {
     const k = dead ? 0 : cam.rise;
     const status = dead ? [] : statusOf(cr, props.clock ?? 0, cr.inCombat).filter((e) => e.kind !== 'concentration');
     const exact = props.exactHp(cr);
-    const frac = exact ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
     const b = Math.min(16, Math.max(10, r * 0.6));
     const lv = 1 - (1 - lightAt(cr.pos)) * cam.rise;
     const color = cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side];
@@ -4017,7 +4020,8 @@ export function Board(props: BoardProps) {
     const v = viewOf(cam, zoom, offset);
     const p = onScreen({ x: c(cr.pos.x), y: c(cr.pos.y) }, zAt(cr.pos) + h, v);
     const up = zoom * r * Math.cos(rad(cam.tilt)) + 2;
-    const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    const exact = props.exactHp(cr);
+    const frac = Math.max(0, cr.hp / cr.maxHp);
     return (
       <div
         key={`chip-label-${cr.id}`}
@@ -4025,9 +4029,11 @@ export function Board(props: BoardProps) {
         style={{ left: p.x, top: p.y - up, opacity: cr.hidden ? 0.6 : 1, transform: `translate(-50%, -100%) scale(${zoom})` }}
       >
         <span>{cr.name}</span>
-        <i>
-          <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
-        </i>
+        {exact && (
+          <i>
+            <b style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#228b22' : '#e8a923' }} />
+          </i>
+        )}
       </div>
     );
   };
@@ -4258,9 +4264,11 @@ export function Board(props: BoardProps) {
       {cr.name}
     </text>
   );
+  /* Only where the numbers are known: players read a monster's state from its hover note, not a bar. */
   const hpBar = (cr: Creature) => {
+    if (!props.exactHp(cr)) return null;
     const r = radius(cr);
-    const frac = props.exactHp(cr) ? Math.max(0, cr.hp / cr.maxHp) : hpBand(cr).frac;
+    const frac = Math.max(0, cr.hp / cr.maxHp);
     const x = c(cr.pos.x) - 0.75 * r;
     const y = c(cr.pos.y) + r + 4;
     return (
