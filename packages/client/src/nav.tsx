@@ -49,6 +49,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
     return [{ label: top, href: `#/${lore[1]}` }, { label: name }];
   }
   if (/^#\/invite\//.test(hash)) return [{ label: 'Invitation' }];
+  if (hash === '#/about') return [{ label: 'About' }];
   const help = /^#\/help(?:\/([a-z-]+))?/.exec(hash);
   if (help) {
     const g = GUIDES.find((x) => x.slug === help[1]);
@@ -154,6 +155,10 @@ export function HelpMenu({ newTab = false }: { newTab?: boolean }) {
         </a>
         <a role="menuitem" href="#/help" onClick={close} {...target}>
           All help
+        </a>
+        <hr />
+        <a role="menuitem" href="#/about" onClick={close} {...target}>
+          About Graywatch
         </a>
       </div>
     </details>

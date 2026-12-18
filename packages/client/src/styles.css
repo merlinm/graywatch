@@ -17414,3 +17414,72 @@ html.acting .who {
     animation-duration: 0.6s;
   }
 }
+
+/* ---------------- About ---------------- */
+.about-page {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.about-card {
+  padding: 28px 34px;
+}
+.about-card h1 {
+  margin-top: 0;
+}
+.about-blurb {
+  font-style: italic;
+}
+.about-back {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+.about-maker {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+}
+.about-maker h3 {
+  margin: 0 0 4px;
+}
+.about-maker .muted {
+  margin: 0 0 10px;
+}
+.about-mono {
+  flex: 0 0 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #3b2f22;
+  color: #e9d9b4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 34px serif;
+  border: 3px solid #b08a4a;
+}
+.about-thanks {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.about-thanks li {
+  flex: 1 1 240px;
+  border: 1px solid #b08a4a;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.about-thanks b {
+  font-size: 1.1em;
+}
+.nav-menu-list hr {
+  border: 0;
+  border-top: 1px solid rgba(138, 106, 42, 0.4);
+  margin: 4px 0;
+}
+@media (max-width: 600px) {
+  .about-maker {
+    flex-direction: column;
+  }
+}

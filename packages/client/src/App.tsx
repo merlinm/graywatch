@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]]. */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]], #/about (signed out too). */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -23,6 +23,7 @@ import { CampaignLibraryPage } from './CampaignLibraryPage';
 import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
 import { HelpPage } from './help/HelpPage';
+import { AboutPage } from './AboutPage';
 import { AdminMenu, AdminPage, loadAdmin, type AdminState } from './admin';
 
 const useHash = () => {
@@ -69,7 +70,7 @@ export function App() {
 
   if (error) return <p className="error">{error}</p>;
   if (me === undefined) return <p>Loading…</p>;
-  if (me === null) return <SignIn onDone={load} />;
+  if (me === null) return hash === '#/about' ? <AboutPage signedOut /> : <SignIn onDone={load} />;
 
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
   /* The full-window pages draw their own frame; the confirm window goes with them, or their questions are never shown. */
@@ -159,6 +160,8 @@ export function App() {
               <SpellLibrary />
             </div>
           </div>
+        ) : hash === '#/about' ? (
+          <AboutPage />
         ) : help ? (
           <HelpPage guide={help[1]} section={help[2]} />
         ) : invite ? (
@@ -244,7 +247,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
         </>
       )}
       <p className="muted small">
-        <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
+        <a href="#/about">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
       </p>
     </div>
   );
