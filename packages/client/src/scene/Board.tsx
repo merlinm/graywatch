@@ -3235,6 +3235,44 @@ export function Board(props: BoardProps) {
     if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe) setRightAim(next);
   };
   const rightCursor = rightAim ? RIGHT_CURSORS[rightAim.kind] : null;
+  /*
+   * Shift held, with a token chosen: the way a right click would take it to the point under the pointer, drawn on the map and
+   * redrawn as the pointer moves; let go of Shift and it is gone. Not into ground never seen (that would show what the fog hides).
+   */
+  const lastPtr = useRef<{ clientX: number; clientY: number; target: EventTarget | null } | null>(null);
+  const shiftHeld = useRef(false);
+  const [peek, setPeek] = useState<Cell[] | null>(null);
+  const peekAt = (e: { clientX: number; clientY: number; target: EventTarget | null } | null) => {
+    const t = e && shiftHeld.current ? rightTarget(e) : null;
+    const path = t?.kind === 'move' && t.aim !== 'unclear' ? t.path : t?.kind === 'strike' && t.plan.path.length ? t.plan.path : null;
+    setPeek((was) => (was === path ? was : path));
+  };
+  const peekRef = useRef(peekAt);
+  peekRef.current = peekAt;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || shiftHeld.current) return;
+      shiftHeld.current = true;
+      peekRef.current(lastPtr.current);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift') return;
+      shiftHeld.current = false;
+      setPeek(null);
+    };
+    const off = () => {
+      shiftHeld.current = false;
+      setPeek(null);
+    };
+    addEventListener('keydown', down);
+    addEventListener('keyup', up);
+    addEventListener('blur', off);
+    return () => {
+      removeEventListener('keydown', down);
+      removeEventListener('keyup', up);
+      removeEventListener('blur', off);
+    };
+  }, []);
   /* Over a token: the strike cursor on the foe a right click would strike. */
   const tokenCursor = (id: string) => (props.aiming ? 'crosshair' : rightAim?.foe === id && rightCursor ? rightCursor : 'pointer');
 
@@ -3329,6 +3367,8 @@ export function Board(props: BoardProps) {
       const over = !!props.onMoveObject && props.tool === 'inspect' && !props.aiming && !!objectNear(p);
       if (over !== overObj) setOverObj(over);
       aimAt(over ? null : e);
+      lastPtr.current = { clientX: e.clientX, clientY: e.clientY, target: e.target };
+      if (shiftHeld.current) peekAt(over ? null : e);
       return;
     }
     if (g.kind === 'pan') setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
@@ -3545,8 +3585,8 @@ export function Board(props: BoardProps) {
   const w = map.width * PX;
   const h = map.height * PX;
   /* Into the fog: no line, nor where it stops (that would show what the fog hides). */
-  const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : props.path;
-  const warn = drag ? (drag.plan?.warn ?? null) : props.warn;
+  const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : (peek ?? props.path);
+  const warn = drag ? (drag.plan?.warn ?? null) : peek ? null : props.warn;
   const pathFrom = drag ? board.creatures[drag.id]?.pos : props.selectedId ? board.creatures[props.selectedId]?.pos : null;
   const c = (v: number) => (v + 0.5) * PX;
   /*
@@ -4174,6 +4214,8 @@ export function Board(props: BoardProps) {
         props.onHover(null);
         setPointer(null);
         aimAt(null);
+        lastPtr.current = null;
+        setPeek(null);
       }}
       onAuxClick={(e) => e.preventDefault()}
       onDragOver={(e) => {
