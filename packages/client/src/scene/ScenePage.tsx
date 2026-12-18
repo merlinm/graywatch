@@ -2905,6 +2905,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 .filter((c) => c.id === actor?.id && c.controller === String(me.accountId) && c.concentration)
                 .map((c) => ({ who: c.name, entry: statusOf(c, scene.clock, c.inCombat).find((e) => e.kind === 'concentration')! }))}
               onDrop={(effectId) => void submit({ type: 'effect.end', effectId })}
+              beside={!leftOpen && !!menuC}
             />
           )}
 

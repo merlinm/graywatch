@@ -308,13 +308,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'gm.massed': {
       const n = (p.creatureIds as string[]).length;
       const whom = p.label ?? `${n} creature${n === 1 ? '' : 's'}`;
-      return p.op === 'heal'
-        ? `GM: ${whom} heal ${p.amount} HP`
-        : p.op === 'damage'
-          ? `GM: ${whom} lose ${p.amount} HP`
-          : p.op === 'one'
-            ? `GM: ${whom} drop to 1 HP`
-            : `GM: ${whom} fall`;
+      return `GM: ${whom}: ${p.op === 'heal' ? `+${p.amount} HP` : p.op === 'damage' ? `−${p.amount} HP` : p.op === 'one' ? 'down to 1 HP' : 'downed'}`;
     }
     case 'monster.scaled':
       /* The GM's own business: those who see the monster's numbers (the GM) read it. */

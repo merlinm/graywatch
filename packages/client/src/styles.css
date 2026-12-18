@@ -2123,6 +2123,31 @@ table.pointbuy td.bonus-choice button {
     transform: translateY(-26px);
   }
 }
+/* In the 3D view: the same numbers, on the screen over the figure. */
+.fx-float-3d {
+  position: absolute;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.fx-float-3d .fx-float {
+  display: block;
+  color: #c0201a;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 2px #fff,
+    0 0 3px #fff;
+}
+.fx-float-3d .fx-crit {
+  font-size: 24px;
+}
+.fx-float-3d .fx-heal {
+  color: #2c8a3a;
+}
+.fx-float-3d .fx-miss {
+  color: #6b6253;
+  font-size: 14px;
+}
 /* An effect that waits its turn (a delayed leap): unseen until its delay is up. */
 .fx-wait {
   animation: fx-wait 1ms step-end both;
@@ -10948,38 +10973,70 @@ button.link.danger-link {
 }
 .map-conc {
   position: absolute;
-  left: 14px;
+  left: 10px;
   /* Above the End turn row, which sits bottom centre and would cover it on a narrow map. */
   bottom: 66px;
-  z-index: 3;
+  z-index: 6;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: auto;
 }
-.map-conc-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px 4px 4px;
-  border-radius: 999px;
-  background: rgba(30, 22, 14, 0.86);
+/* Beside the start button: the same row, just to its right. */
+.map-conc.beside {
+  left: 72px;
+  bottom: 14px;
+}
+.map-conc-icon {
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 50%;
+  border: 1px solid #c99a2e;
+  background: rgba(30, 22, 14, 0.88);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.map-conc-icon img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.map-conc-icon:hover,
+.map-conc-icon.open {
+  border-color: #f3cd5a;
+  box-shadow:
+    0 0 0 2px rgba(243, 205, 90, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.map-conc-card {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 280px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(30, 22, 14, 0.94);
   border: 1px solid #c99a2e;
   color: #f3e6c4;
   font-size: 13px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
-.map-conc-row button.map-conc-x {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  line-height: 1;
-  font-size: 13px;
+.map-conc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.map-conc-row small {
+.map-conc-head small {
+  display: block;
   color: #d8c08a;
 }
-.map-conc-row button {
+.map-conc-card p {
+  margin: 6px 0 0;
+  max-height: 140px;
+  overflow: auto;
+}
+.map-conc-card button {
   padding: 3px 12px;
   border-radius: 999px;
 }
@@ -12262,6 +12319,11 @@ button.lore-leaf.picture:hover:not(:disabled) {
 .raised-top svg,
 .standees svg.flat-token {
   overflow: visible;
+}
+/* Laid along a ramp's slope about their middles. */
+.standees svg.flat-token,
+.standees .standee-shadow {
+  transform-origin: 50% 50%;
 }
 /* Turning the map in the 3D view: north on the compass between the two turn buttons. */
 .zoom-controls button.compass {

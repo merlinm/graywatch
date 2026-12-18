@@ -118,51 +118,80 @@ export function StatusStrip({
 }
 
 /**
- * On the map, for a player: each of their creatures holding a spell, with a
- * button to let it go (and a second click to be sure). Concentration is the
- * one status a player ends by choice, often in a hurry, so it sits on the map.
+ * On the map, for a player: a gold eye beside the start button for each of
+ * their creatures holding a spell. A click opens its card: the spell, the
+ * time left, and a way to let it go (a second click to be sure).
  */
-export function ConcentrationBar({ items, onDrop }: { items: { who: string; entry: StatusEntry }[]; onDrop(effectId: string): void }) {
-  const [sure, setSure] = useState<string | null>(null);
+export function ConcentrationBar({
+  items,
+  onDrop,
+  beside,
+}: {
+  items: { who: string; entry: StatusEntry }[];
+  onDrop(effectId: string): void;
+  beside?: boolean;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [sure, setSure] = useState(false);
   if (!items.length) return null;
+  const at = items.find((x) => x.entry.key === open);
+  const spell = (e: StatusEntry) => e.label.replace(/^Concentrating on /, '');
   return (
-    <div className="map-conc" aria-label="Concentration">
-      {items.map(({ who, entry: e }) => (
-        <div key={e.key} className="map-conc-row" title={`${e.label}. ${e.detail}`}>
-          <img src={statusIconUrl('concentration')} width={26} height={26} alt="" />
-          <span>
-            <b>{who}: </b>
-            {e.label.replace(/^Concentrating on /, '')}
-            {e.left && <small> · {e.left}</small>}
-          </span>
-          {sure === e.key ? (
-            <>
-              <button type="button" onClick={() => setSure(null)}>
-                Keep
+    <div className={`map-conc ${beside ? 'beside' : ''}`} aria-label="Concentration">
+      {at && (
+        <div className="map-conc-card" role="dialog" aria-label={at.entry.label}>
+          <div className="map-conc-head">
+            <img src={statusIconUrl('concentration')} width={28} height={28} alt="" />
+            <div>
+              <b>{spell(at.entry)}</b>
+              <small>
+                {at.who} concentrates{at.entry.left ? ` · ${at.entry.left} left` : ''}
+              </small>
+            </div>
+          </div>
+          {at.entry.detail && <p>{at.entry.detail}</p>}
+          <div className="status-end">
+            {sure ? (
+              <>
+                <span>Stop concentrating? {spell(at.entry)} ends for everyone it holds.</span>
+                <button type="button" onClick={() => setSure(false)}>
+                  Keep
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setSure(false);
+                    setOpen(null);
+                    onDrop(at.entry.effectId!);
+                  }}
+                >
+                  Drop it
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setSure(true)}>
+                Drop concentration…
               </button>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  setSure(null);
-                  onDrop(e.effectId!);
-                }}
-              >
-                Drop it
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="map-conc-x"
-              onClick={() => setSure(e.key)}
-              title="Stop concentrating: the spell ends for everyone it holds"
-              aria-label={`Drop concentration on ${e.label.replace(/^Concentrating on /, '')}`}
-            >
-              ✕
-            </button>
-          )}
+            )}
+          </div>
         </div>
+      )}
+      {items.map(({ who, entry: e }) => (
+        <button
+          key={e.key}
+          type="button"
+          className={`map-conc-icon ${open === e.key ? 'open' : ''}`}
+          title={`${who}: ${spell(e)}${e.left ? ` · ${e.left}` : ''}`}
+          aria-label={`${who} concentrates on ${spell(e)}`}
+          aria-expanded={open === e.key}
+          onClick={() => {
+            setSure(false);
+            setOpen(open === e.key ? null : e.key);
+          }}
+        >
+          <img src={statusIconUrl('concentration')} alt="" />
+        </button>
       ))}
     </div>
   );

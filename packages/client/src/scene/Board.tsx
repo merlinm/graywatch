@@ -2657,6 +2657,41 @@ export function Board(props: BoardProps) {
   const lift = raised ? cam.rise : 0;
   /** The ground's height (px, as drawn) under a cell. */
   const zAt = (p: Cell) => groundZ(raised, map.width, p.x + 0.5, p.y + 0.5) * lift;
+  /*
+   * Near a ramp, for something lying on the ground about a creature's
+   * middle (radius r, px): with its middle on the ramp, the turn that lays
+   * it along the slope; with only its edge over a ramp, no turn, but the
+   * height (px) of the highest ground under it, so the slope does not bury
+   * part of it. A standing card's foot comes up to that height too.
+   */
+  const slopeAt = (p: Cell, r: number): { turn: string; z: number } => {
+    const base = zAt(p);
+    if (!raised?.ramps.length || !lift) return { turn: '', z: base };
+    const k = raised.rampOf[p.y * map.width + p.x] ?? -1;
+    if (k >= 0) {
+      const ramp = raised.ramps[k]!;
+      const deg = (Math.atan2((ramp.zTo - ramp.zFrom) * lift, (ramp.northSouth ? ramp.h : ramp.w) * PX) * 180) / Math.PI;
+      return { turn: ramp.northSouth ? ` rotateX(${deg.toFixed(2)}deg)` : ` rotateY(${(-deg).toFixed(2)}deg)`, z: base };
+    }
+    const f = r / PX;
+    let z = base;
+    for (const [dx, dy] of [
+      [f, 0],
+      [-f, 0],
+      [0, f],
+      [0, -f],
+      [0.7 * f, 0.7 * f],
+      [-0.7 * f, 0.7 * f],
+      [0.7 * f, -0.7 * f],
+      [-0.7 * f, -0.7 * f],
+    ] as const) {
+      const x = p.x + 0.5 + dx;
+      const y = p.y + 0.5 + dy;
+      if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue;
+      if ((raised.rampOf[Math.floor(y) * map.width + Math.floor(x)] ?? -1) >= 0) z = Math.max(z, groundZ(raised, map.width, x, y) * lift);
+    }
+    return { turn: '', z };
+  };
   /**
    * The point of the board (px) under a point of the viewport, in the 3D
    * view: of every surface the pointer's line meets (the board, each raised
@@ -3923,7 +3958,7 @@ export function Board(props: BoardProps) {
           height: tall,
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
           cursor: tokenCursor(cr.id),
-          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${zAt(cr.pos) + (dead ? 0.5 : chosen(cr) ? 2 : 1)}px) rotateZ(${-cam.yaw * k}deg) rotateX(${-up}deg) scaleY(${stretch.toFixed(4)}) translate(${-r}px, ${-r - (tall - r) * k}px)`,
+          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${slopeAt(cr.pos, r).z + (dead ? 0.5 : chosen(cr) ? 2 : 1)}px)${dead ? slopeAt(cr.pos, r).turn : ''} rotateZ(${-cam.yaw * k}deg) rotateX(${-up}deg) scaleY(${stretch.toFixed(4)}) translate(${-r}px, ${-r - (tall - r) * k}px)`,
         }}
       >
         {/* Carrying a light: it glows round the figure. */}
@@ -3986,7 +4021,8 @@ export function Board(props: BoardProps) {
     const lv = 1 - (1 - lightAt(cr.pos)) * cam.rise;
     const color = cr.hp <= 0 ? '#555' : SIDE_COLORS[cr.side];
     /* The chosen one lifts a little off the board. */
-    const z = zAt(cr.pos) + (dead ? 0.5 : 1) + (chosen(cr) ? Math.max(4, d * 0.15) * k : 0);
+    const slope = slopeAt(cr.pos, r);
+    const z = slope.z + (dead ? 0.5 : 1) + (chosen(cr) ? Math.max(4, d * 0.15) * k : 0);
     return (
       <div
         key={`chip-${cr.id}`}
@@ -3996,7 +4032,7 @@ export function Board(props: BoardProps) {
         style={{
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
           cursor: tokenCursor(cr.id),
-          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${z}px)`,
+          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${z}px)${slope.turn}`,
         }}
       >
         {Array.from({ length: h }, (_, j) => (
@@ -4077,6 +4113,33 @@ export function Board(props: BoardProps) {
       </div>
     );
   };
+  /*
+   * In the 3D view, a number rising from a creature: drawn flat on the screen
+   * from just over its figure's head (the card's top, or a chip's label), and
+   * rising straight up the screen, as if into the air over it.
+   */
+  const floatTag = (f: Extract<Fx, { kind: 'float' }>) => {
+    const cr = board.creatures[f.creatureId];
+    const at = cr?.pos ?? f.at;
+    const v = viewOf(cam, zoom, offset);
+    const q = onScreen({ x: c(at.x), y: c(at.y) }, zAt(at), v);
+    const r = cr ? radius(cr) : PX / 2 - 2;
+    const d = 2 * r;
+    const lie = r * Math.cos(rad(cam.tilt)) * zoom;
+    const lift =
+      cr && isDead(cr) ? lie : props.view3d?.chips ? lie + 22 * zoom : (d + Math.max(6, d * 0.45)) * cam.rise * zoom + lie * (1 - cam.rise) + 26 * zoom;
+    return (
+      <div
+        key={f.id}
+        className="fx-float-3d"
+        style={{ left: q.x, top: q.y - lift - f.rise * zoom, transform: `translate(-50%, -100%) scale(${Math.max(0.7, Math.min(1.6, zoom)).toFixed(3)})` }}
+      >
+        <span className={`fx-float fx-${f.tone}`} style={{ animationDelay: `${f.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}>
+          {f.text}
+        </span>
+      </div>
+    );
+  };
   /** A figure's shadow on the board under it, thrown away from a light near it. */
   const shadow = (cr: Creature) => {
     if (isDead(cr)) return null;
@@ -4095,7 +4158,7 @@ export function Board(props: BoardProps) {
           width: w,
           height: h,
           opacity: cam.rise * (cr.hidden ? 0.3 : 0.6),
-          transform: `translate3d(${c(cr.pos.x) + off.x - w / 2}px, ${c(cr.pos.y) + off.y - h / 2}px, ${zAt(cr.pos) + 0.3}px)`,
+          transform: `translate3d(${c(cr.pos.x) + off.x - w / 2}px, ${c(cr.pos.y) + off.y - h / 2}px, ${slopeAt(cr.pos, d / 2).z + 0.3}px)${slopeAt(cr.pos, d / 2).turn}`,
         }}
       />
     );
@@ -4253,7 +4316,7 @@ export function Board(props: BoardProps) {
         <ShoveFx key={f.id} fx={f} />
       ) : f.kind === 'shimmer' ? (
         <ShimmerFx key={f.id} fx={f} />
-      ) : (
+      ) : tilted ? null /* In the 3D view a number rises up the screen, over the figure (floatTag). */ : (
         <Floater key={f.id} fx={f} turn={flatUp(cpx(f.at.x), cpx(f.at.y))} />
       ),
     );
@@ -4288,7 +4351,7 @@ export function Board(props: BoardProps) {
         width={2 * R}
         height={2 * R}
         viewBox={`${cx - R} ${cy - R} ${2 * R} ${2 * R}`}
-        style={{ transform: `translate3d(${cx - R}px, ${cy - R}px, ${zAt(cr.pos) + 0.2}px)` }}
+        style={{ transform: `translate3d(${cx - R}px, ${cy - R}px, ${slopeAt(cr.pos, R - 14).z + 0.2}px)${slopeAt(cr.pos, R - 14).turn}` }}
       >
         {token(cr)}
       </svg>
@@ -4810,6 +4873,9 @@ export function Board(props: BoardProps) {
             )
             .map(chipLabel)}
         </div>
+      )}
+      {tilted && props.fx.some((f) => f.kind === 'float') && (
+        <div className="chip-labels">{props.fx.flatMap((f) => (f.kind === 'float' ? [floatTag(f)] : []))}</div>
       )}
       {striking &&
         board.creatures[striking.targetId] &&
