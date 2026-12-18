@@ -690,7 +690,8 @@ function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
   }
   if (straddles(board, p, c.sizeFt))
     return new RuleError('blocked', `${c.name} can't stand across a ledge or a ramp's side at ${p.x},${p.y}: heights change only along a ramp or a ladder`);
-  const hostile = occupantsAt(board, p, c.sizeFt, c.id).find((o) => isHostile(c, o));
+  /* Tarantella: a dancer tumbles through enemies' spaces. */
+  const hostile = c.tumbling ? undefined : occupantsAt(board, p, c.sizeFt, c.id).find((o) => isHostile(c, o));
   if (hostile) return new RuleError('blocked', `${hostile.name} blocks the way`);
   return null;
 }
@@ -1012,7 +1013,7 @@ function walking(board: Board, c: Creature, ground = climbs(board, c)) {
   /* Points where a hostile's base would be in the way (overlapping by more than CROWD_FT, as occupantsAt): marked once, around each hostile. */
   const foe = new Uint8Array(width * height);
   for (const o of Object.values(board.creatures)) {
-    if (o.id === c.id || o.ethereal || !isAlive(o) || !isHostile(c, o)) continue;
+    if (o.id === c.id || o.ethereal || c.tumbling || !isAlive(o) || !isHostile(c, o)) continue;
     const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
     for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
       for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)

@@ -48,12 +48,12 @@ _Battle-singers who carry the party on a song: a verse to stand firm, a verse to
 - **Level 3.** **Verses** (auto): As a bonus action, spend a use of Bardic Inspiration to sing a verse for 3 rounds. It needs no concentration: you can hold a spell and sing at once. You and your allies within 30 ft of you share it, wherever you go; it ends early if you are incapacitated or drop to 0 HP. One verse at a time: a new one takes the old one's place. Verse of Valor: weapon hits deal 1d4 more thunder damage. Verse of Swiftness: +10 ft of speed. Verse of Resolve: temporary hit points equal to your Charisma modifier at the start of each turn, and advantage on saves against being frightened or charmed.
 - **Level 6.** **Encore** (auto): You can sing two different verses at once (each its own use of Bardic Inspiration), and your verses reach 60 ft.
 
-### College of Starlight
+### College of Dance
 
-_Astronomer-poets who read fate in the night sky and sing it down as light._
+_Blade-dancers for whom a duel is a performance, and every step is a strike._
 
-- **Level 3.** **Star Chart** (auto): You gain proficiency in Arcana and always know Falling Star and Guiding Bolt. Spells always ready: Falling Star, Guiding Bolt. Skill: Arcana (another if you have it).
-- **Level 6.** **Night Eyes** (auto): You see in darkness within 60 ft, and you always know Starward Blessing. **Constellation Ward** (auto): Faint stars circle you: +1 AC. Spells always ready: Starward Blessing. Also: darkvision 60 ft.
+- **Level 3.** **Dances** (auto): You train with martial weapons and a fighting style. As a bonus action on your turn, spend a use of Bardic Inspiration to dance; none can be danced in medium or heavy armor. Ballet of the Warrior: until your turn ends your moves provoke no opportunity attacks, and you strike each enemy within your reach as you begin, or that you come within reach of as you move, once each (no attack of yours spent). Waltz of the Mirror: until your next turn attacks against you have disadvantage, and the first melee attack that misses you is answered with a riposte, for your reaction. Tarantella: until your turn ends +15 ft of speed, you move through enemies' spaces, and each one you pass through makes a Dexterity save against your spell DC or falls prone. Pas de Deux: swap places with an ally of your size within 30 ft; its next attack adds your inspiration die to the roll, and to the damage if it hits. Also: martial weapons. Choose a fighting style: Dueling or Two-Weapon Fighting.
+- **Level 6.** **Extra Attack** (auto): You attack twice when you take the Attack action.
 
 ## Cleric
 

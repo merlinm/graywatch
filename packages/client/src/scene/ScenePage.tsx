@@ -76,7 +76,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { CampaignGuide, LogContext, ScreenFx } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
-import type { Action } from './actions';
+import { targetIntent, type Action } from './actions';
 import {
   Board,
   hpBand,
@@ -1370,7 +1370,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
   const onToken = async (id: string) => {
     if (action?.kind === 'target' && actor && id !== actor.id) {
-      if (await submit({ type: action.intent, casterId: actor.id, targetId: id })) setAction(null);
+      if (await submit(targetIntent(action, actor.id, id))) setAction(null);
       return;
     }
     if (action?.kind === 'help' && actor && id !== actor.id) {
@@ -1849,7 +1849,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       : [];
   const targetList =
     action?.kind === 'target' && actor && world
-      ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, { type: action.intent, casterId: actor.id, targetId: t.id }))
+      ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, targetIntent(action, actor.id, t.id)))
       : [];
   const candidates =
     action?.kind === 'attack'

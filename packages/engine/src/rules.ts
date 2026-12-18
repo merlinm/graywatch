@@ -115,6 +115,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (t.guided) adv.push('target lit by Guiding Bolt');
   if (a.edge) adv.push('Shimmery Barbs');
   if (t.warded) dis.push('target warded by Shimmery Barbs');
+  if (t.waltzing) dis.push('target dancing (Waltz of the Mirror)');
   /* The Help action: an ally of the attacker (not the attacker) helped against this target. */
   const help =
     (t.helps ?? []).find((h) => h.kind === 'attack' && h.helperId !== a.id && board.creatures[h.helperId]?.side === a.side && a.side !== 'neutral') ?? null;

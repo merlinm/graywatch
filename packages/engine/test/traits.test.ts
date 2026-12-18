@@ -795,6 +795,97 @@ describe('College of Song', () => {
   });
 });
 
+describe('College of Dance', () => {
+  const bard = player('bard');
+  const INSPIRATION = {
+    id: 'bardic-inspiration',
+    name: 'Bardic Inspiration',
+    summary: 's',
+    automated: false,
+    uses: { max: 4, per: 'long' as const },
+    source: 'test',
+  };
+  const dancer = (armored = false) => ({
+    attacks: [sword()],
+    sheet: { traits: { inspiration: { die: 'd6' }, dances: { armored } }, features: [INSPIRATION] },
+  });
+  const FIELD = ['#'.repeat(22), ...Array.from({ length: 6 }, () => `#${'.'.repeat(20)}#`), '#'.repeat(22)];
+
+  it('Ballet of the Warrior: no opportunity attacks, and a free strike at each enemy as it comes into reach', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, dancer());
+    t.monster(mob('goblin', 'a', 40), 2, 1);
+    t.monster(mob('goblin', 'b', 40), 5, 3);
+    t.start([20, 5, 4]);
+    expect(t.refuse({ type: 'dance', creatureId: 'bard', dance: 'ballet' }, { ...bard, userId: 'nobody' })).toBe('forbidden');
+    /* Dancing strikes the goblin already beside it (d20 15, damage 4). */
+    const r = t.do({ type: 'dance', creatureId: 'bard', dance: 'ballet' }, [15, 4], bard);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ targetId: 'a', ballet: true });
+    expect(t.c('bard').turn).toMatchObject({ bonusUsed: true, actionUsed: false, attacksMade: 0, ballet: true, danced: ['a'] });
+    /* Away from a and past b: no opportunity attack, and b is struck as it comes into reach. */
+    const m = t.do({ type: 'move', creatureId: 'bard', path: [sq(1, 3), sq(4, 3)] }, [15, 4], bard);
+    expect(m.some((e) => e.event.type === 'reaction.pending')).toBe(false);
+    expect(m.filter((e) => e.event.type === 'attack.rolled').map((e) => (e.event as { targetId: string }).targetId)).toEqual(['b']);
+    expect(t.c('bard').pos).toEqual(sq(4, 3));
+  });
+
+  it('no dance in medium or heavy armor', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, dancer(true));
+    t.monster(mob('goblin', 'a', 40), 8, 1);
+    t.start([20, 5]);
+    expect(t.refuse({ type: 'dance', creatureId: 'bard', dance: 'waltz' }, bard)).toBe('invalid');
+  });
+
+  it('Waltz of the Mirror: attacks against the dancer at disadvantage; a melee miss is answered with a riposte', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, dancer());
+    t.monster(mob('goblin', 'g', 40), 2, 1);
+    t.start([20, 5]);
+    t.do({ type: 'dance', creatureId: 'bard', dance: 'waltz' }, [], bard);
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    /* The goblin rolls 3 and 2 (disadvantage): a miss; the riposte hits (15) for 4. */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'bard', attackId: t.c('g').attacks[0]!.id }, [3, 2, 15, 4]);
+    const rolls = r.filter((e) => e.event.type === 'attack.rolled').map((e) => e.event as { attackerId: string; disadvantage: string[]; reaction: boolean });
+    expect(rolls[0]!.disadvantage).toContain('target dancing (Waltz of the Mirror)');
+    expect(rolls[1]).toMatchObject({ attackerId: 'bard', reaction: true });
+    expect(ev(r, 'reaction.used')).toMatchObject({ creatureId: 'bard', name: 'Riposte' });
+  });
+
+  it("Tarantella: more speed, through enemies' spaces, and each one passed saves or falls prone", () => {
+    const t = new Table({ rows: FIELD, settings: { monsterReactions: 'never' } });
+    t.hero('bard', 1, 1, dancer());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 5]);
+    t.do({ type: 'dance', creatureId: 'bard', dance: 'tarantella' }, [], bard);
+    expect(t.c('bard').speedFt).toBe(45);
+    /* Straight through the goblin (its opportunity attack switched off here); it fails its save (2) and falls. */
+    const r = t.do({ type: 'move', creatureId: 'bard', path: [sq(5, 1)] }, [2], bard);
+    expect(ev(r, 'save.rolled')).toMatchObject({ targetId: 'g', ability: 'dex', success: false });
+    expect(t.c('g').conditions).toContain('prone');
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    expect(t.c('bard').speedFt).toBe(30);
+  });
+
+  it('Pas de Deux: swaps places with an ally, whose next attack adds the die to roll and damage', () => {
+    const t = new Table({ rows: FIELD });
+    t.hero('bard', 1, 1, dancer());
+    t.hero('ana', 4, 1, { attacks: [sword()] });
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([20, 15, 5]);
+    t.do({ type: 'dance', creatureId: 'bard', dance: 'pas-de-deux', targetId: 'ana' }, [], bard);
+    expect(t.c('bard').pos).toEqual(sq(4, 1));
+    expect(t.c('ana').pos).toEqual(sq(1, 1));
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(4, 2)] }, [], ana);
+    /* 7 + 5 = 12 against AC 15; the die (5) makes it 17, a hit; damage 3 + 3 + 5. */
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [7, 5, 3], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'hit', partnered: { die: 'd6', roll: 5 } });
+    expect(ev(r, 'damage.dealt').parts[0]).toMatchObject({ raw: 3 + 3 + 5 });
+    expect(t.c('ana').effects).toEqual([]);
+  });
+});
+
 describe('Circle of the Primeval Forest', () => {
   const dru = player('dru');
   const SONG = { id: 'song-of-the-dryad', name: 'Song of the Dryad', summary: 's', automated: true, uses: { max: 1, per: 'short' as const }, source: 'test' };

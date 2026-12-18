@@ -1989,6 +1989,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       traits.inspiration = { die: lv >= 15 ? 'd12' : lv >= 10 ? 'd10' : lv >= 5 ? 'd8' : 'd6' };
     }
     if (f.id === 'cutting-words') traits.cuttingWords = true;
+    if (f.id === 'dances') traits.dances = { armored: !!worn && (worn.category === 'medium' || worn.category === 'heavy') };
     if (f.id === 'verses') traits.verses = acc.features.some((x) => x.id === 'encore') ? { radiusFt: 60, max: 2 } : { radiusFt: 30, max: 1 };
     if (f.id === 'masks') traits.masks = acc.features.some((x) => x.id === 'masterful-masks') ? { dcBonus: 2, rally: 3 } : { dcBonus: 0, rally: 1 };
     if (f.id === 'action-surge') traits.actionSurge = { uses: f.uses?.max ?? 1 };

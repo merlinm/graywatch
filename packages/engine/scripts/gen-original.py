@@ -196,13 +196,11 @@ sub('bard', 'iron-chorus', 'College of Song', 'Battle-singers who carry the part
     '6': G(features=[
         feat('encore', 'Encore', 'You can sing two different verses at once (each its own use of Bardic Inspiration), and your verses reach 60 ft.')]),
 })
-sub('bard', 'starlight', 'College of Starlight', 'Astronomer-poets who read fate in the night sky and sing it down as light.', {
-    '3': G(skills=['arcana'], spells=sp('falling-star', 'guiding-bolt'), features=[
-        feat('star-chart', 'Star Chart', 'You gain proficiency in Arcana and always know Falling Star and Guiding Bolt.')]),
-    '6': G(spells=sp('starward-blessing'), darkvisionFt=60, features=[
-        feat('night-eyes', 'Night Eyes', 'You see in darkness within 60 ft, and you always know Starward Blessing.'),
-        feat('constellation-ward', 'Constellation Ward', 'Faint stars circle you: +1 AC.', data={'acBonus': {'value': 1}})]),
+sub('bard', 'starlight', 'College of Dance', 'Blade-dancers for whom a duel is a performance, and every step is a strike.', {
+    '3': G(weaponProf=['martial'], features=[feat('dances', 'Dances', "You train with martial weapons and a fighting style. As a bonus action on your turn, spend a use of Bardic Inspiration to dance; none can be danced in medium or heavy armor. Ballet of the Warrior: until your turn ends your moves provoke no opportunity attacks, and you strike each enemy within your reach as you begin, or that you come within reach of as you move, once each (no attack of yours spent). Waltz of the Mirror: until your next turn attacks against you have disadvantage, and the first melee attack that misses you is answered with a riposte, for your reaction. Tarantella: until your turn ends +15 ft of speed, you move through enemies' spaces, and each one you pass through makes a Dexterity save against your spell DC or falls prone. Pas de Deux: swap places with an ally of your size within 30 ft; its next attack adds your inspiration die to the roll, and to the damage if it hits.")]),
+    '6': G(features=[feat('extra-attack', 'Extra Attack', 'You attack twice when you take the Attack action.', data={'attacksPerAction': 2})]),
 })
+# The fighting-style choice at 3rd (Dueling or Two-Weapon Fighting) was added by hand to subclasses.json.
 
 # ---------------------------------------------------------------- cleric (1, 2, 6, 8; domain spells at 1, 3, 5, 7, 9)
 

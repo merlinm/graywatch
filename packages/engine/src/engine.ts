@@ -135,6 +135,8 @@ import {
   type Mask,
   VERSES,
   type Verse,
+  DANCES,
+  type Dance,
   type ScaleBase,
   type Spellcasting,
 } from './types';
@@ -186,6 +188,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'inspire',
   'mask.don',
   'verse.sing',
+  'dance',
   'spell.repeat',
   'summon.act',
   'reaction.respond',
@@ -212,6 +215,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'inspire',
   'mask.don',
   'verse.sing',
+  'dance',
   'spell.repeat',
   'summon.act',
 ]);
@@ -628,6 +632,70 @@ const dieSides = (die: string) => Number(die.replace(/^1?d/, '')) || 0;
 export const MASK_NAMES: Record<Mask, string> = { devil: 'Mask of the Devil', jester: 'Mask of the Jester', myrmidon: 'Mask of the Myrmidon' };
 const MASK_FT = 30;
 
+/* ---------------- dances (College of Dance) ---------------- */
+
+export const DANCE_NAMES: Record<Dance, string> = {
+  ballet: 'Ballet of the Warrior',
+  waltz: 'Waltz of the Mirror',
+  tarantella: 'Tarantella',
+  'pas-de-deux': 'Pas de Deux',
+};
+
+/**
+ * Waltz of the Mirror: a melee attack that missed the dancer is answered,
+ * for its reaction, with a strike back (automatic, unless switched off).
+ */
+function riposte(c: Ctx, dancerId: string, attackerId: string, attack: Attack) {
+  if (attack.kind !== 'melee' || dancerId === attackerId) return;
+  const d = creatureOf(c.w, dancerId);
+  const a = creatureOf(c.w, attackerId);
+  if (!d?.waltzing || !a || !isAlive(a) || a.death.dead || !isHostile(d, a) || !autoReady(c, d, 'riposte')) return;
+  const id = reactionAttack(c, dancerId, attackerId);
+  if (!id) return;
+  scene(c, { type: 'reaction.used', creatureId: dancerId, name: 'Riposte', forId: null });
+  resolveAttack(c, dancerId, attackerId, id, true);
+}
+
+/** Ballet of the Warrior: the dancer strikes each enemy in its reach now that it has not struck this turn. */
+function balletStrikes(c: Ctx, dancerId: string) {
+  const d = creatureOf(c.w, dancerId);
+  if (!d?.turn.ballet || !isAlive(d) || d.hp === 0) return;
+  const b = board(c);
+  for (const id of c.w.scene.tokenOrder) {
+    const x = b.creatures[id];
+    const now = creatureOf(c.w, dancerId);
+    if (!x || !now || x.id === dancerId || x.ethereal || !isAlive(x) || x.death.dead || !isHostile(now, x) || (now.turn.danced ?? []).includes(x.id)) continue;
+    const attackId = reactionAttack(c, dancerId, x.id);
+    if (!attackId) continue;
+    scene(c, { type: 'dance.passed', creatureId: dancerId, targetId: x.id, dance: 'ballet' });
+    resolveAttack(c, dancerId, x.id, attackId, false, undefined, 'ballet');
+  }
+}
+
+/** Tarantella: each enemy whose space the dancer's path crossed, not yet tumbled this turn, saves or falls prone. */
+function tumbles(c: Ctx, dancerId: string, from: Cell, path: Cell[]) {
+  const d = creatureOf(c.w, dancerId);
+  if (!d?.tumbling) return;
+  const crossed = new Set<string>();
+  let prev = from;
+  for (const to of path) {
+    const n = Math.max(1, Math.ceil(Math.hypot(to.x - prev.x, to.y - prev.y)));
+    for (let k = 1; k <= n; k++) {
+      const p = { x: Math.round(prev.x + ((to.x - prev.x) * k) / n), y: Math.round(prev.y + ((to.y - prev.y) * k) / n) };
+      for (const o of occupantsAt(board(c), p, d.sizeFt, d.id)) if (isHostile(d, o)) crossed.add(o.id);
+    }
+    prev = to;
+  }
+  const dc = d.spellcasting?.saveDc ?? 8 + d.profBonus + abilityMod(d.abilities.cha);
+  for (const id of c.w.scene.tokenOrder) {
+    if (!crossed.has(id) || (creatureOf(c.w, dancerId)?.turn.tumbled ?? []).includes(id)) continue;
+    const x = creatureOf(c.w, id);
+    if (!x || !isAlive(x) || x.death.dead) continue;
+    scene(c, { type: 'dance.passed', creatureId: dancerId, targetId: id, dance: 'tarantella' });
+    requestSave(c, x, 'dex', dc, 'Tarantella', dancerId, { op: 'condition', condition: 'prone' });
+  }
+}
+
 /** The College of Song's verses: their names, and how many rounds one lasts. */
 export const VERSE_NAMES: Record<Verse, string> = { valor: 'Verse of Valor', swiftness: 'Verse of Swiftness', resolve: 'Verse of Resolve' };
 const VERSE_ROUNDS = 3;
@@ -985,7 +1053,7 @@ function resolveAttack(
   attackId: string | Attack,
   reaction: boolean,
   spellId?: string,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | null = null,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | null = null,
   ruled: RollMode | null = null,
 ): 'hit' | 'crit' | 'miss' {
   const { outcome, carry } = attackToHit(c, attackerId, targetId, attackId, reaction, spellId, how, ruled);
@@ -1001,7 +1069,7 @@ function attackToHit(
   attackId: string | Attack,
   reaction: boolean,
   spellId: string | undefined,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | null,
+  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | null,
   ruled: RollMode | null,
   natural?: number[],
 ): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
@@ -1048,6 +1116,13 @@ function attackToHit(
     total -= cut.roll;
     if (total < targetAc) outcome = 'miss';
   }
+  /* Pas de Deux: the partner's die, on this attack roll whatever it is, and on the damage if it hits. */
+  const partner = attacker.effects.find((fx) => fx.mods.partnered);
+  const partnered = partner ? { die: partner.mods.partnered!, roll: rollDice(`1${partner.mods.partnered!}`, c.rng).total } : undefined;
+  if (partnered) {
+    total += partnered.roll;
+    if (outcome === 'miss' && roll.natural !== 1 && total >= targetAc) outcome = 'hit';
+  }
   /* Bardic Inspiration: the attacker's die, on a miss (not a natural 1) that the die could still turn into a hit. */
   const muse = outcome === 'miss' && roll.natural !== 1 ? inspiredBy(attacker, targetAc - total) : undefined;
   let inspired: { creatureId: string; die: string; roll: number } | undefined;
@@ -1086,8 +1161,10 @@ function attackToHit(
     ...(chaos && roll.natural === 1 ? { backfire: true } : {}),
     ...(cut ? { cut } : {}),
     ...(inspired ? { inspired } : {}),
+    ...(partnered ? { partnered } : {}),
   });
   if (muse) loseEffect(c, attackerId, muse.id, INSPIRATION_SPENT);
+  if (partner) loseEffect(c, attackerId, partner.id, INSPIRATION_SPENT);
   /* Chaos Channeler: a natural 1 turns the spell on its caster, 1d4 force for each of its levels. */
   if (chaos && roll.natural === 1) {
     const dice = `${Math.max(1, spell(spellId!)?.level ?? 1)}d4`;
@@ -1109,10 +1186,21 @@ function attackToHit(
     }
     return { outcome: 'miss', carry: null };
   }
-  if (outcome === 'miss') return { outcome, carry: null };
+  if (outcome === 'miss') {
+    riposte(c, t.id, attackerId, ctx.attack);
+    return { outcome, carry: null };
+  }
   return {
     outcome,
-    carry: { attackerId, targetId, attack: ctx.attack, extras: extras.map((x) => x.id), crit: outcome === 'crit', ...(spellId ? { spellId } : {}) },
+    carry: {
+      attackerId,
+      targetId,
+      attack: ctx.attack,
+      extras: extras.map((x) => x.id),
+      crit: outcome === 'crit',
+      ...(spellId ? { spellId } : {}),
+      ...(partnered ? { bonusDamage: partnered.roll } : {}),
+    },
   };
 }
 
@@ -1129,8 +1217,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   const marks = spellId ? [] : t.effects.filter((fx) => fx.mods.mark && fx.caster.id === me.id && fx.caster.sceneId === me.sceneId);
   /* Branding Smite: the attacker's next weapon hit deals more, radiant. */
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
-  /* Mask of the Myrmidon: more on each attack hit, added to the attack's own damage. */
-  const rally = attacker.rallied ?? 0;
+  /* Mask of the Myrmidon: more on each attack hit, added to the attack's own damage; Pas de Deux's die too. */
+  const rally = (attacker.rallied ?? 0) + (carry.bonusDamage ?? 0);
   return [
     ...ctx.attack.damage.map((d, k) => (k === 0 && rally ? { ...d, bonus: d.bonus + rally } : d)),
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
@@ -2805,23 +2893,69 @@ function freeMove(c: Ctx, who: Creature, path: Cell[], combat: boolean) {
   if (!who.ethereal) zonesEntered(c, who.id, who.pos, [to]);
 }
 
+/**
+ * Ballet of the Warrior's walk: waypoint by waypoint (each straight run cut
+ * into 5-ft steps), stopping to strike whenever an enemy not yet struck comes
+ * into reach. Provokes nothing.
+ */
+function balletMove(c: Ctx, who: Creature, path: Cell[]) {
+  const steps: Cell[] = [];
+  let prev = who.pos;
+  for (const to of path) {
+    const n = Math.max(1, Math.ceil(Math.hypot(to.x - prev.x, to.y - prev.y) / 5));
+    for (let k = 1; k <= n; k++) steps.push({ x: Math.round(prev.x + ((to.x - prev.x) * k) / n), y: Math.round(prev.y + ((to.y - prev.y) * k) / n) });
+    prev = to;
+  }
+  let start = 0;
+  for (let k = 0; k < steps.length; k++) {
+    const now = view(c, who.id);
+    if (!now.turn.ballet || now.hp === 0) return;
+    const at = { ...now, pos: steps[k]! };
+    const b = board(c);
+    const due = Object.values(b.creatures).some(
+      (x) =>
+        x.id !== who.id &&
+        !x.ethereal &&
+        isAlive(x) &&
+        !x.death.dead &&
+        isHostile(now, x) &&
+        !(now.turn.danced ?? []).includes(x.id) &&
+        now.attacks.some((a) => a.kind === 'melee' && withinFt(at, x, a.reachFt ?? 5)),
+    );
+    if (!due && k < steps.length - 1) continue;
+    /* Walk there (if it may stand there: not in another's space), then strike. */
+    const leg = steps.slice(start, k + 1);
+    if (occupantsAt(b, steps[k]!, now.sizeFt, now.id).length && k < steps.length - 1) continue;
+    const cost = checkPath(b, now, leg, { provoke: false });
+    scene(c, { type: 'moved', creatureId: who.id, from: { ...now.pos }, path: leg, costFt: cost.costFt });
+    zonesEntered(c, who.id, now.pos, leg);
+    tumbles(c, who.id, now.pos, leg);
+    start = k + 1;
+    balletStrikes(c, who.id);
+  }
+}
+
 function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const who = view(c, moverId);
   if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
   /* Ethereal: straight there, through anything, provoking nothing. */
   if (!pathfinding(c) || who.ethereal) return freeMove(c, who, path, true);
-  const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged, ignore: asked });
+  const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged && !who.turn.ballet, ignore: asked });
   const left = movementBudget(who);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
+  /* Ballet of the Warrior: the dance stops at each enemy it comes within reach of, strikes, and goes on. */
+  if (who.turn.ballet) return balletMove(c, who, path);
   const stop = check.firstLeave;
   if (!stop) {
     scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: path.map((p) => ({ x: p.x, y: p.y })), costFt: check.costFt });
     zonesEntered(c, moverId, who.pos, path);
+    tumbles(c, moverId, who.pos, path);
     return;
   }
   if (stop.travelled.length) {
     scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: stop.travelled, costFt: stop.costFt });
     zonesEntered(c, moverId, who.pos, stop.travelled);
+    tumbles(c, moverId, who.pos, stop.travelled);
   }
   openReaction(c, moverId, stop.remaining, stop.leaves, asked);
 }
@@ -3899,6 +4033,57 @@ const HANDLERS: Handlers = {
       endsAt: c.w.scene.clock + 600,
       tickOn: null,
     });
+  },
+
+  dance(c, i) {
+    /* A bonus action on its own turn, in a fight. */
+    const who = acting(c, i.creatureId);
+    control(c, who);
+    const d = who.traits?.dances ?? fail('invalid', `${who.name} has no dances`);
+    if (!DANCES.includes(i.dance)) fail('invalid', 'no such dance');
+    if (d.armored) fail('invalid', `${who.name} cannot dance in medium or heavy armor`);
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (inspirationLeft(who) <= 0) fail('invalid', `${who.name} has no Bardic Inspiration left until a rest`);
+    const name = DANCE_NAMES[i.dance];
+    let partner: Creature | null = null;
+    if (i.dance === 'pas-de-deux') {
+      partner = view(c, i.targetId ?? fail('invalid', `${name} needs an ally`));
+      if (partner.id === who.id || isHostile(who, partner) || partner.side !== who.side) fail('invalid', `${name} is danced with an ally`);
+      if (!withinFt(who, partner, 30)) fail('out_of_range', `${partner.name} is more than 30 ft away`);
+      if (partner.sizeFt !== who.sizeFt) fail('invalid', `${name} swaps places with a creature of the same size`);
+    }
+    const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+    spendInspiration(c, view(c, who.id), name);
+    scene(c, { type: 'dance.started', creatureId: who.id, dance: i.dance, ...(partner ? { targetId: partner.id } : {}) });
+    const fx = (mods: EffectMods, untilTurnEnd: boolean): CreatureEffect => ({
+      id,
+      spellId: `dance-${i.dance}`,
+      name,
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods,
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 6,
+      tickOn: who.id,
+      ...(untilTurnEnd ? { untilTurnEnd: turnMark(c) - 1 } : { nextTurn: true }),
+    });
+    if (i.dance === 'ballet') balletStrikes(c, who.id);
+    else if (i.dance === 'waltz') gainEffect(c, who.id, fx({ waltz: true }, false));
+    else if (i.dance === 'tarantella') gainEffect(c, who.id, fx({ tumbling: true, speedBonus: 15 }, true));
+    else if (partner) {
+      const here = { ...who.pos };
+      scene(c, { type: 'teleported', creatureId: who.id, from: here, to: { ...partner.pos } });
+      scene(c, { type: 'teleported', creatureId: partner.id, from: { ...partner.pos }, to: here });
+      gainEffect(c, partner.id, {
+        ...fx({ partnered: who.traits?.inspiration?.die ?? 'd6' }, false),
+        tickOn: null,
+        nextTurn: undefined,
+        endsAt: c.w.scene.clock + 60,
+      });
+    }
   },
 
   'verse.sing'(c, i) {

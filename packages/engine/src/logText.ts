@@ -175,13 +175,13 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       /* A spell's weapon striking is named for the spell already: "Spiritual Weapon strikes Goblin". */
       const what = p.spellId && name(p.attackerId).startsWith(spellName(p.spellId)) ? 'strikes' : p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
-      const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.hasted ? 'hasted: ' : '';
+      const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.ballet ? 'dances past: ' : p.hasted ? 'hasted: ' : '';
       /* Mirror Image: the d20 for a duplicate comes first; an attack that went to one is at the duplicate, and a hit destroys it. */
       const m = p.mirror as { natural: number; needed: number; images: number; struck: boolean } | undefined;
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
       const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
       const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.partnered ? ` + ${p.partnered.roll} (Pas de Deux)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
@@ -271,6 +271,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       if (p.effect.mods?.glowing) return `${name(p.targetId)} is branded and sheds light (${p.effect.name})`;
       return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'mark.moved':
+      return null;
+    case 'dance.started':
+      return `${name(p.creatureId)} dances the ${({ ballet: 'Ballet of the Warrior: no opportunity attacks this turn, and a strike at each enemy it comes within reach of', waltz: 'Waltz of the Mirror: attacks against it have disadvantage until its next turn, and a melee miss is answered with a riposte', tarantella: "Tarantella: +15 ft of speed this turn, through enemies' spaces, and each it tumbles through saves or falls prone", 'pas-de-deux': 'Pas de Deux' } as Record<string, string>)[p.dance]}${p.dance === 'pas-de-deux' && p.targetId ? ` with ${name(p.targetId)}: they swap places, and its next attack gains the inspiration die` : ''}`;
+    case 'dance.passed':
       return null;
     case 'verse.sung':
       return `${name(p.creatureId)} sings the ${({ valor: 'Verse of Valor: weapon hits ring with 1d4 more thunder', swiftness: 'Verse of Swiftness: +10 ft of speed', resolve: 'Verse of Resolve: temporary hit points each turn, and courage against fear and charm' } as Record<string, string>)[p.verse]}, for 3 rounds`;

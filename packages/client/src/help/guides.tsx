@@ -813,6 +813,14 @@ const HOUSE_RULES: HelpGuide = {
             is incapacitated or drops to 0 HP. Encore (level 6) holds two different verses at once, out to 60 ft.
           </li>
           <li>
+            <b>The College of Dance</b> dances from the start menu's Bonus row, on its own turn in a fight: a bonus action and a Bardic Inspiration use each,
+            and none in medium or heavy armor. <i>Ballet of the Warrior</i>: for the rest of the turn the bard provokes no opportunity attacks and strikes, for
+            free, each enemy within reach and each one it comes within reach of as it moves (once each). <i>Waltz of the Mirror</i>: until its next turn attacks
+            on the bard have disadvantage, and a melee attack that misses draws a Riposte (automatic, for the reaction). <i>Tarantella</i>: +15 ft of speed this
+            turn and the bard moves through enemies; each one passed makes a Dexterity save or falls prone. <i>Pas de Deux</i>: pick an ally of the bard's size
+            within 30 ft; the two swap places, and the ally's next attack within a minute adds the bard's die to its roll and damage.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

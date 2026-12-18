@@ -55,6 +55,22 @@ const VERSES_SHOWN: ['valor' | 'swiftness' | 'resolve', string, string][] = [
   ],
 ];
 
+/** The dances, with what each does. */
+const DANCES_SHOWN: ['ballet' | 'waltz' | 'tarantella' | 'pas-de-deux', string, string][] = [
+  [
+    'ballet',
+    'Ballet of the Warrior',
+    'until the end of your turn you provoke no opportunity attacks, and you strike each enemy that starts within your reach or that you come within reach of, once each',
+  ],
+  ['waltz', 'Waltz of the Mirror', 'until your next turn, attacks against you have disadvantage, and you riposte each melee attack that misses you'],
+  ['tarantella', 'Tarantella', 'this turn, +15 ft of speed and you move through enemies; each one you pass makes a Dexterity save or falls prone'],
+  [
+    'pas-de-deux',
+    'Pas de Deux',
+    'swap places with an ally of your size within 30 ft; for a minute its next attack adds your inspiration die to the roll and to the damage',
+  ],
+];
+
 export interface SpecialContext {
   inCombat: boolean;
   isTurn: boolean;
@@ -131,6 +147,24 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         intent: { type: 'verse.sing', creatureId: c.id, verse },
         lit: sung.has(verse),
       });
+  }
+  /* The College of Dance: a dance is a bonus action and an inspiration die, on its own turn, not in medium or heavy armor. */
+  const dances = c.traits?.dances;
+  if (dances && inCombat) {
+    const left = (c.inspirationMax ?? 0) - (c.usesSpent?.['bardic-inspiration'] ?? 0);
+    const lit = new Set([c.waltzing && 'waltz', c.tumbling && 'tarantella', t.ballet && 'ballet']);
+    for (const [dance, name, what] of DANCES_SHOWN) {
+      const intent = { type: 'dance', creatureId: c.id, dance };
+      out.push({
+        key: `dance-${dance}`,
+        name,
+        cost: 'bonus',
+        title: `Bardic Inspiration (${left} left): ${what}`,
+        why: bonus ?? (dances.armored ? 'not in medium or heavy armor' : left < 1 ? 'no Bardic Inspiration left until a rest' : null),
+        ...(dance === 'pas-de-deux' ? { pick: { kind: 'target', intent: 'dance', name, send: intent } as const } : { intent }),
+        lit: lit.has(dance),
+      });
+    }
   }
   const song = c.traits?.dryadSong;
   if (song) {

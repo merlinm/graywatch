@@ -1,4 +1,4 @@
-import type { Cell, RollMode } from '@graywatch/engine';
+import type { Cell, RollMode, SceneIntent } from '@graywatch/engine';
 
 /* An action chosen on the sheet, waiting for its target on the map. */
 
@@ -16,5 +16,12 @@ export type Action =
   | { kind: 'summon'; summonId: string }
   /** Song of the Dryad: where each dryad appears (`count` of them), clicked one after another. */
   | { kind: 'dryad'; points: Cell[]; count: number }
-  /** A creature to click for something held in concentration: a mark moved (Hunter's Mark), a touch made again (Vampiric Touch). */
-  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat' | 'inspire'; name: string };
+  /**
+   * A creature to click: a mark moved (Hunter's Mark), a touch made again (Vampiric Touch), an inspiration die given; or, with `send`, that
+   * intent with the creature as its targetId (a partner for Pas de Deux).
+   */
+  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance'; name: string; send?: object };
+
+/** The intent a target pick sends for the creature clicked. */
+export const targetIntent = (a: Extract<Action, { kind: 'target' }>, actorId: string, targetId: string): SceneIntent =>
+  (a.send ? { ...a.send, targetId } : { type: a.intent, casterId: actorId, targetId }) as SceneIntent;

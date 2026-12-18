@@ -415,6 +415,15 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.dances
+      ? [
+          {
+            kind: 'riposte' as const,
+            name: 'Riposte',
+            title: 'While you dance the Waltz of the Mirror, a melee attack that misses you draws a weapon attack back, for your reaction',
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

@@ -424,6 +424,12 @@ describe("Graywatch's own subclasses", () => {
     expect(atk(autoBuild(C('monk'), 3, 'serpent'), 'Unarmed strike').reachFt).toBe(10);
     /* Initiative: plus Charisma +3 (15, +1 for a human) for a Masks bard's Spotlight. */
     expect(autoBuild(C('bard'), 6, 'masks').sheet.initiative).toBe(autoBuild(C('bard'), 6).sheet.initiative + 3);
+    /* A Dance bard: a fighting style and the dances at 3rd, Extra Attack at 6th; the dances know when it wears medium armor. */
+    const dancer = autoBuild(C('bard'), 6, 'starlight').sheet;
+    expect(dancer.features.map((f) => f.id)).toEqual(expect.arrayContaining(['dances', 'extra-attack']));
+    expect(dancer.features.some((f) => f.id === 'style-dueling' || f.id === 'style-two-weapon')).toBe(true);
+    expect(dancer.attacksPerAction).toBe(2);
+    expect(dancer.traits?.dances).toEqual({ armored: false });
     /* The Hive circle's guard of bees: +2 AC on the same druid. */
     expect(autoBuild(C('druid'), 10, 'hive').sheet.ac.value).toBe(autoBuild(C('druid'), 10, 'land-forest').sheet.ac.value + 2);
     /* Wizard schools: a necromancer resists necrotic and adds Intelligence to necrotic spell damage; a diviner's initiative has advantage; an illusionist knows Minor Illusion. */

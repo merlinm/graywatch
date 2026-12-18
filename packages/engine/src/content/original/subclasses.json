@@ -338,51 +338,70 @@
     },
     {
       "id": "starlight",
-      "label": "College of Starlight",
-      "summary": "Astronomer-poets who read fate in the night sky and sing it down as light.",
+      "label": "College of Dance",
+      "summary": "Blade-dancers for whom a duel is a performance, and every step is a strike.",
       "levels": {
         "3": {
           "grants": {
-            "spells": ["original:spell:falling-star", "srd51:spell:guiding-bolt"],
+            "weaponProf": ["martial"],
             "features": [
               {
-                "id": "star-chart",
-                "name": "Star Chart",
-                "summary": "You gain proficiency in Arcana and always know Falling Stars and Guiding Bolt.",
+                "id": "dances",
+                "name": "Dances",
+                "summary": "You train with martial weapons and a fighting style. As a bonus action on your turn, spend a use of Bardic Inspiration to dance; none can be danced in medium or heavy armor. Ballet of the Warrior: until your turn ends your moves provoke no opportunity attacks, and you strike each enemy within your reach as you begin, or that you come within reach of as you move, once each (no attack of yours spent). Waltz of the Mirror: until your next turn attacks against you have disadvantage, and the first melee attack that misses you is answered with a riposte, for your reaction. Tarantella: until your turn ends +15 ft of speed, you move through enemies' spaces, and each one you pass through makes a Dexterity save against your spell DC or falls prone. Pas de Deux: swap places with an ally of your size within 30 ft; its next attack adds your inspiration die to the roll, and to the damage if it hits.",
                 "automated": true
               }
             ]
           },
           "choices": [
             {
-              "id": "skill",
-              "label": "Skill: Arcana (another if you have it)",
-              "kind": "skill",
+              "id": "style",
+              "label": "Fighting style",
+              "kind": "option",
               "count": 1,
-              "from": ["arcana", "history", "religion", "investigation"]
+              "options": [
+                {
+                  "id": "dueling",
+                  "label": "Dueling",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-dueling",
+                        "name": "Dueling",
+                        "summary": "+2 damage with a melee weapon held in one hand and no other weapon.",
+                        "automated": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "two-weapon",
+                  "label": "Two-Weapon Fighting",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-two-weapon",
+                        "name": "Two-Weapon Fighting",
+                        "summary": "Add your ability modifier to the damage of your off-hand attack.",
+                        "automated": true
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
         "6": {
           "grants": {
-            "spells": ["original:spell:starward-blessing"],
-            "darkvisionFt": 60,
             "features": [
               {
-                "id": "night-eyes",
-                "name": "Night Eyes",
-                "summary": "You see in darkness within 60 ft, and you always know Starward Blessing.",
-                "automated": true
-              },
-              {
-                "id": "constellation-ward",
-                "name": "Constellation Ward",
-                "summary": "Faint stars circle you: +1 AC.",
+                "id": "extra-attack",
+                "name": "Extra Attack",
+                "summary": "You attack twice when you take the Attack action.",
                 "automated": true,
                 "data": {
-                  "acBonus": {
-                    "value": 1
-                  }
+                  "attacksPerAction": 2
                 }
               }
             ]

@@ -216,6 +216,11 @@ export interface CreatureTraits {
    */
   verses?: { radiusFt: number; max: number };
   /**
+   * Dances (College of Dance): a bonus action and a Bardic Inspiration use
+   * each; `armored`: it wears medium or heavy armor, and cannot dance.
+   */
+  dances?: { armored: boolean };
+  /**
    * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
    * than they would be; a natural 1 on one hurts it, 1d4 force damage for
    * each level of the spell (a cantrip as 1st).
@@ -278,6 +283,14 @@ export interface TurnBudget {
   bonusDashed?: boolean;
   /** It surged this turn (Action Surge): its action came back, once. */
   surged?: boolean;
+  /**
+   * Ballet of the Warrior: its moves provoke nothing this turn, and it strikes
+   * each enemy it comes within reach of, once (`danced`: those struck).
+   */
+  ballet?: boolean;
+  danced?: string[];
+  /** Tarantella: the enemies whose space it has tumbled through this turn (each saves once). */
+  tumbled?: string[];
 }
 
 export interface DeathState {
@@ -438,6 +451,12 @@ export interface EffectMods {
    * missed attack roll or failed save that the die could still turn round.
    */
   inspired?: string;
+  /** Waltz of the Mirror: attacks against the holder have disadvantage, and its reaction answers a melee miss with a riposte. */
+  waltz?: boolean;
+  /** Tarantella: it moves through enemies' spaces (and more speed, in speedBonus). */
+  tumbling?: boolean;
+  /** Pas de Deux: this die is added to its next attack roll, and to the damage if it hits; then it is gone. */
+  partnered?: string;
   /** Unarmored AC base: AC is at least this + Dex modifier (+ shield), unless the holder wears armor (Mage Armor: 13). */
   acBase?: number;
   /** Added to AC (Haste: 2). */
@@ -653,6 +672,8 @@ export interface HitCarry {
   extras: string[];
   crit: boolean;
   spellId?: string;
+  /** Pas de Deux: added to the first damage part. */
+  bonusDamage?: number;
 }
 
 /**
@@ -738,8 +759,8 @@ export interface BonusDie {
  * 'never' turns it off (missing: on). The master off leaves the others' own
  * settings as they are, and skips them all.
  */
-export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words';
-export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard', 'cutting-words'];
+export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte';
+export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard', 'cutting-words', 'riposte'];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
 export interface ReactionAnswer {
@@ -1213,6 +1234,10 @@ export interface Creature extends CreatureStats, Vitals {
   weaponBonus?: number;
   /** Mask of the Myrmidon: standing in a friendly bard's mask, added to the damage of its attack hits. */
   rallied?: number;
+  /** Waltz of the Mirror is on it (EffectMods.waltz). */
+  waltzing?: boolean;
+  /** Tarantella is on it: it moves through enemies' spaces. */
+  tumbling?: boolean;
   /** The verses it stands in (College of Song): Valor's thunder on weapon hits; Swiftness and Resolve are already in its speed and save advantages. */
   verses?: Verse[];
   /** Fire Shield: the element its flames burn attackers with (warm: fire; chill: cold). */
@@ -1294,6 +1319,9 @@ export interface SpellZone {
   endsAt?: number;
   tempHp?: number;
 }
+
+export type Dance = 'ballet' | 'waltz' | 'tarantella' | 'pas-de-deux';
+export const DANCES: readonly Dance[] = ['ballet', 'waltz', 'tarantella', 'pas-de-deux'];
 
 export type Verse = 'valor' | 'swiftness' | 'resolve';
 export const VERSES: readonly Verse[] = ['valor', 'swiftness', 'resolve'];
@@ -1377,6 +1405,8 @@ export type SceneIntent =
   | { type: 'inspire'; casterId: string; targetId: string }
   | { type: 'mask.don'; creatureId: string; mask: Mask }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
+  /** `targetId`: the ally Pas de Deux swaps places with. */
+  | { type: 'dance'; creatureId: string; dance: Dance; targetId?: string }
   /** The spell the caster concentrates on, made again at a creature (Vampiric Touch's touch). */
   | { type: 'spell.repeat'; casterId: string; targetId: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
@@ -1696,6 +1726,9 @@ export type SceneEvent =
   | { type: 'inspired'; casterId: string; targetId: string; die: string; cost: 'bonus' | 'none' }
   | { type: 'mask.donned'; creatureId: string; mask: Mask; cost: 'action' | 'none' }
   | { type: 'verse.sung'; creatureId: string; verse: Verse; cost: 'bonus' | 'none' }
+  | { type: 'dance.started'; creatureId: string; dance: Dance; targetId?: string }
+  /** Ballet of the Warrior struck `targetId`; Tarantella tumbled through it. */
+  | { type: 'dance.passed'; creatureId: string; targetId: string; dance: 'ballet' | 'tarantella' }
   | { type: 'spell.repeated'; casterId: string; spellId: string; targetId: string; cost: 'action' | 'none' }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }
@@ -1820,6 +1853,10 @@ export type SceneEvent =
       cut?: { creatureId: string; die: string; roll: number };
       /** Bardic Inspiration: the attacker's die added to the roll (in total), from `creatureId`. */
       inspired?: { creatureId: string; die: string; roll: number };
+      /** Pas de Deux: the partner's die, added to the roll (in total) and, on a hit, to the damage. */
+      partnered?: { die: string; roll: number };
+      /** Ballet of the Warrior's strike, as the dancer passes: it costs no attack. */
+      ballet?: boolean;
     }
   | {
       type: 'save.rolled';

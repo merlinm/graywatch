@@ -441,6 +441,20 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
+    case 'dance.started': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) {
+        turn.bonusUsed = true;
+        if (e.dance === 'ballet') turn.ballet = true;
+      }
+      break;
+    }
+    case 'dance.passed': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.dance === 'ballet') turn.danced = [...(turn.danced ?? []), e.targetId];
+      if (turn && e.dance === 'tarantella') turn.tumbled = [...(turn.tumbled ?? []), e.targetId];
+      break;
+    }
     case 'verse.sung': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
@@ -560,7 +574,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (!e.reaction && !(turn.targets ?? []).includes(e.targetId)) turn.targets = [...(turn.targets ?? []), e.targetId];
       if (e.reaction) turn.reactionUsed = true;
-      else if (e.whirlwind) break;
+      else if (e.whirlwind || e.ballet) break;
       else if (e.followThrough) turn.followThrough = true;
       else if (e.hasted) turn.hasteUsed = true;
       else if (e.offHand || e.bonus) turn.bonusUsed = true;
@@ -849,6 +863,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     saveDice: [...active.filter((fx) => fx.mods.saveDice).map((fx) => ({ effectId: fx.id, dice: fx.mods.saveDice! })), ...rallyDice],
     ...(rallies.length ? { rallied: Math.max(...rallies.map((z) => z.rally!)) } : {}),
     ...(verses.length ? { verses } : {}),
+    ...(mods.some((m) => m.waltz) ? { waltzing: true } : {}),
+    ...(mods.some((m) => m.tumbling) ? { tumbling: true } : {}),
     ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };
 }

@@ -44,9 +44,9 @@
     "rangeFt": 100,
     "concentration": false,
     "durationRounds": null,
-    "target": { "kind": "foes" },
-    "steps": [{ "op": "damage", "damage": [{ "dice": "2d4", "type": "radiant", "perSlot": "1d4" }] }],
-    "summary": "Starlight rains down from above on every enemy within 100 ft that you can see: 2d4 radiant each, no attack roll or save. 1d4 more per slot level.",
+    "target": { "kind": "sphere", "radiusFt": 15 },
+    "steps": [{ "op": "save", "ability": "dex", "half": true, "damage": [{ "dice": "2d4", "type": "radiant", "perSlot": "1d4" }] }],
+    "summary": "Starlight rains down in a 15-ft radius at a point within 100 ft: each creature there makes a Dexterity save, 2d4 radiant, half on a success. 1d4 more per slot level.",
     "classes": []
   },
   {
