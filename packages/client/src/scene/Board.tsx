@@ -3881,6 +3881,13 @@ export function Board(props: BoardProps) {
     const frac = Math.max(0, cr.hp / cr.maxHp);
     const b = Math.min(16, Math.max(10, r * 0.6));
     const lv = 1 - (1 - lightAt(cr.pos)) * cam.rise;
+    /*
+     * The card stands upright on its square, stretched up by as much as the
+     * tilt squashes it, so it looks as one facing the viewer but leans into
+     * no square behind it: a wall or door there stays behind the card.
+     */
+    const up = 90 * k;
+    const stretch = Math.cos(rad(cam.tilt * (1 - k))) / Math.cos(rad(up - cam.tilt));
     return (
       <div
         key={`stand-${cr.id}`}
@@ -3892,7 +3899,7 @@ export function Board(props: BoardProps) {
           height: tall,
           opacity: cr.hidden ? 0.45 : dead ? 0.6 : 1,
           cursor: tokenCursor(cr.id),
-          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${zAt(cr.pos) + (dead ? 0.5 : chosen(cr) ? 2 : 1)}px) rotateZ(${-cam.yaw * k}deg) rotateX(${-cam.tilt * k}deg) translate(${-r}px, ${-r - (tall - r) * k}px)`,
+          transform: `translate3d(${c(cr.pos.x)}px, ${c(cr.pos.y)}px, ${zAt(cr.pos) + (dead ? 0.5 : chosen(cr) ? 2 : 1)}px) rotateZ(${-cam.yaw * k}deg) rotateX(${-up}deg) scaleY(${stretch.toFixed(4)}) translate(${-r}px, ${-r - (tall - r) * k}px)`,
         }}
       >
         {/* Carrying a light: it glows round the figure. */}
