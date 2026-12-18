@@ -626,7 +626,8 @@ const GM_GUIDE: HelpGuide = {
         <>
           <p>
             Press <b>C</b> on a map, or <b>HUD</b> in the top bar, to lay your board over it (again to put it away). Players never see it. Its sections are tabs
-            along its top: <b>God effects</b>, <b>Game effects</b>, <b>Campaign</b> and <b>Info</b>; it opens on the one you used last.
+            along its top: <b>God effects</b>, <b>Game effects</b>, <b>Campaign</b> and <b>Info</b>; it opens on the one you used last. The two effects tabs
+            stack their effects as cards, each saying what it does, with its buttons.
           </p>
           <ul>
             <li>

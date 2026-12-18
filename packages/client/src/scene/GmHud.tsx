@@ -44,6 +44,22 @@ function Panel({ title, children, className }: { title: string; children: React.
   );
 }
 
+/** One effect in the HUD's stack: a seal, a name, what it does, and its controls. */
+function FxCard({ mark, title, blurb, tone, children }: { mark: string; title: string; blurb: string; tone?: string; children: React.ReactNode }) {
+  return (
+    <article className={`hud-fx${tone ? ` ${tone}` : ''}`} aria-label={title}>
+      <span className="hud-fx-mark" aria-hidden="true">
+        {mark}
+      </span>
+      <div className="hud-fx-body">
+        <h5>{title}</h5>
+        <p>{blurb}</p>
+        <div className="hud-row">{children}</div>
+      </div>
+    </article>
+  );
+}
+
 const sameScene = (a: string, b: string) => !a.trim() || a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export interface GmHudProps {
@@ -128,10 +144,7 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
     void submit({ type: 'gm.mass', op, creatureIds: ids, label, ...(amount ? { amount } : {}) });
   return (
     <Panel title="God effects" className="hud-god">
-      <div className="hud-row">
-        <span className="hud-label">
-          Enemies <b>{enemies.length}</b>
-        </span>
+      <FxCard mark="⚔" title={`Enemies · ${enemies.length}`} blurb="Every enemy in the fight (or in sight, out of one) heals or takes 8." tone="foe">
         <button
           disabled={!enemies.length}
           title="Every enemy heals 8 hit points, up to its maximum"
@@ -160,11 +173,13 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
         >
           −8 HP
         </button>
-      </div>
-      <div className="hud-row">
-        <span className="hud-label">
-          Players <b>{players.length}</b>
-        </span>
+      </FxCard>
+      <FxCard
+        mark="☠"
+        title={`Players · ${players.length}`}
+        blurb="Every player character drops to 1 hit point, or to 0 and dying. You are asked first."
+        tone="danger"
+      >
         <button
           disabled={!players.length}
           title="Every player's character drops to 1 hit point (one at 0 gets up at 1)"
@@ -207,9 +222,8 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
         >
           Down all
         </button>
-      </div>
-      <div className="hud-row">
-        <span className="hud-label">Encounter</span>
+      </FxCard>
+      <FxCard mark="⚖" title="Scale the encounter" blurb="Monsters keep their stat blocks; AC, to-hit, damage, save DCs and HP move one CR step. Reversible.">
         <select aria-label="Which monsters to scale" value={enc} onChange={(e) => setEnc(e.currentTarget.value)}>
           {combat && <option value="fight">The fight</option>}
           {encounters.map((e) => (
@@ -220,8 +234,6 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
           ))}
           <option value="map">Every enemy on the map</option>
         </select>
-      </div>
-      <div className="hud-row">
         <span className="hud-label">
           {scaleIds.length} · <i>{stepText}</i>
         </span>
@@ -239,7 +251,7 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
         >
           +1 CR
         </button>
-      </div>
+      </FxCard>
     </Panel>
   );
 }
@@ -266,52 +278,58 @@ function GameEffects({ scene, submit }: GmHudProps) {
   const t = scene.timer;
   return (
     <Panel title="Game effects" className="hud-game">
-      {t ? (
-        <div className="hud-row">
-          <span className="hud-label">
-            Timer: <b>{t.name}</b> {t.shown ? '' : <i className="muted">(yours alone)</i>}
-          </span>
-          <Countdown timer={t} />
-          <button onClick={() => void submit({ type: 'timer.clear' })}>Stop</button>
-        </div>
-      ) : (
-        <form
-          className="hud-row hud-timer-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) void submit({ type: 'timer.set', name: name.trim(), seconds, shown });
-          }}
-        >
-          <input
-            aria-label="Timer name"
-            placeholder="Timer name: the ritual ends…"
-            value={name}
-            maxLength={80}
-            onChange={(e) => setName(e.currentTarget.value)}
-          />
-          <select aria-label="How long" value={seconds} onChange={(e) => setSeconds(Number(e.currentTarget.value))}>
-            {TIMES.map(([s, label]) => (
-              <option key={s} value={s}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <label className="hud-check" title="The players see the timer too">
-            <input type="checkbox" checked={shown} onChange={(e) => setShown(e.currentTarget.checked)} /> Players see it
-          </label>
-          <button type="submit" className="primary" disabled={!name.trim()}>
-            Start
-          </button>
-        </form>
-      )}
-      <div className="hud-row hud-screen" role="group" aria-label="What everyone sees">
-        <span className="hud-label">Screen</span>
-        <button title="The ground shakes: everyone's screen trembles for a couple of seconds" onClick={() => void submit({ type: 'screen.fx', kind: 'shake' })}>
-          Quake
-        </button>
-        <button title="A blinding flash that fades out" onClick={() => void submit({ type: 'screen.fx', kind: 'flash' })}>
-          Flash
-        </button>
+      <FxCard mark="⧗" title="Timer" blurb="A named countdown on the map, for a ritual, a fuse or a flood. You choose whether the players see it.">
+        {t ? (
+          <div className="hud-row">
+            <span className="hud-label">
+              Timer: <b>{t.name}</b> {t.shown ? '' : <i className="muted">(yours alone)</i>}
+            </span>
+            <Countdown timer={t} />
+            <button onClick={() => void submit({ type: 'timer.clear' })}>Stop</button>
+          </div>
+        ) : (
+          <form
+            className="hud-row hud-timer-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) void submit({ type: 'timer.set', name: name.trim(), seconds, shown });
+            }}
+          >
+            <input
+              aria-label="Timer name"
+              placeholder="Timer name: the ritual ends…"
+              value={name}
+              maxLength={80}
+              onChange={(e) => setName(e.currentTarget.value)}
+            />
+            <select aria-label="How long" value={seconds} onChange={(e) => setSeconds(Number(e.currentTarget.value))}>
+              {TIMES.map(([s, label]) => (
+                <option key={s} value={s}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <label className="hud-check" title="The players see the timer too">
+              <input type="checkbox" checked={shown} onChange={(e) => setShown(e.currentTarget.checked)} /> Players see it
+            </label>
+            <button type="submit" className="primary" disabled={!name.trim()}>
+              Start
+            </button>
+          </form>
+        )}
+      </FxCard>
+      <FxCard mark="≋" title="Quake" blurb="The ground shakes: everyone's screen trembles for a couple of seconds.">
+        <button onClick={() => void submit({ type: 'screen.fx', kind: 'shake' })}>Shake the screen</button>
+      </FxCard>
+      <FxCard mark="✸" title="Flash" blurb="A blinding white flash that fades out, for a blast or a burst of holy light.">
+        <button onClick={() => void submit({ type: 'screen.fx', kind: 'flash' })}>Flash</button>
+      </FxCard>
+      <FxCard
+        mark="●"
+        title="Fade to black"
+        blurb="Every player's screen goes black until you lift it or move them to another map. You see the table dimmed."
+        tone={scene.dark ? 'dark on' : 'dark'}
+      >
         <button
           className={scene.dark ? 'on' : undefined}
           aria-pressed={!!scene.dark}
@@ -320,7 +338,7 @@ function GameEffects({ scene, submit }: GmHudProps) {
         >
           {scene.dark ? 'Lift the dark' : 'Fade to black'}
         </button>
-      </div>
+      </FxCard>
     </Panel>
   );
 }
