@@ -33,41 +33,37 @@ export interface Seat {
 }
 
 /*
- * Seats round the table as the points of an eight-pointed star: the viewer at
- * the foot (bottom), the GM at the head (top), and round the six points
- * between them the other players, spread evenly, and the characters a bot or
- * the GM plays for no one at the table, each at a point of its own, the same
- * one every time. A point is where its ray from the middle meets the visible
- * board's edge.
+ * Seats round the table, like people standing round it: the viewer at the
+ * foot (bottom), the GM at the head (top), and everyone else, however many,
+ * taking turns left side and right side, spaced evenly from foot to head
+ * (so two face each other across it). The other players come first, then the
+ * characters a bot or the GM plays for no one at the table, each in a fixed
+ * order. A seat is where its ray from the middle meets the visible board's
+ * edge.
  */
-const POINTS = 8;
-const HEAD = POINTS / 2;
-function seatAtPoint(k: number): Seat {
-  const a = Math.PI / 2 + (k * 2 * Math.PI) / POINTS;
-  const dx = Math.cos(a);
-  const dy = Math.sin(a);
+function seatAt(angle: number): Seat {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
   const m = Math.max(Math.abs(dx), Math.abs(dy));
   return { x: 50 + (50 * dx) / m, y: 50 + (50 * dy) / m, nx: dx, ny: dy };
 }
-/* The six points beside the foot and the head, round the table in order. */
-const SIDES = [1, 2, 3, 5, 6, 7];
-const hashOf = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const FOOT = Math.PI / 2;
 
-/**
- * Seats at the table for the viewer (`me`): players by account, and the
- * characters no player at the table plays (`unplayed`: a bot's, the GM's), by
- * creature, together spread evenly round the sides in a fixed order.
- */
+/** Seats at the table for the viewer (`me`): players by account, and the characters no player at the table plays (`unplayed`), by creature. */
 export function seatsFor(players: string[], me: string, unplayed: string[] = []): (t: { by: string | null; from: string | null }) => Seat {
   const byId = (a: string, b: string) => Number(a) - Number(b) || a.localeCompare(b);
   const others = [...players.filter((p) => p !== me).sort(byId), ...[...unplayed].sort(byId)];
+  const n = others.length;
   return (t) => {
-    if (t.by === me) return seatAtPoint(0);
+    if (t.by === me) return seatAt(FOOT);
     /* The GM's: monsters and the GM's own rolls. */
-    if (t.by === null) return seatAtPoint(HEAD);
+    if (t.by === null) return seatAt(-FOOT);
     const i = others.includes(t.by) ? others.indexOf(t.by) : t.from ? others.indexOf(t.from) : -1;
-    if (i >= 0) return seatAtPoint(SIDES[Math.floor(((i + 0.5) * SIDES.length) / others.length) % SIDES.length]!);
-    return seatAtPoint(SIDES[hashOf(t.from ?? t.by) % SIDES.length]!);
+    if (i < 0) return seatAt(-FOOT);
+    const left = i % 2 === 0;
+    const k = left ? Math.ceil(n / 2) : Math.floor(n / 2);
+    const turn = ((Math.floor(i / 2) + 1) / (k + 1)) * Math.PI;
+    return seatAt(left ? FOOT + turn : FOOT - turn);
   };
 }
 
