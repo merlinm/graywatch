@@ -15454,3 +15454,39 @@ a.hm-name:hover {
 .features li button.diamond-use:disabled .pips.acts i {
   opacity: 0.55;
 }
+/* Who threw and what for, at their seat on the board's edge: in, held a moment, gone within two seconds. Under the spell effects, as the dice are. */
+.dice-caption {
+  position: absolute;
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  white-space: nowrap;
+  padding: 3px 11px;
+  border-radius: 13px;
+  background: rgba(24, 16, 8, 0.8);
+  color: #f4e7cf;
+  font-family: var(--serif);
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  animation: dc-show 2000ms ease both;
+}
+.dice-caption b {
+  color: #f1c45a;
+}
+.dice-caption i {
+  font-style: normal;
+  opacity: 0.75;
+}
+@keyframes dc-show {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

@@ -319,6 +319,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const showsDice = useRef<((creatureId: string | null, by: string | null) => boolean) | null>(null);
   /* Where each thrower sits round the table (kept up to date below). */
   const seatOf = useRef<(t: { by: string | null; from: string | null }) => Seat>(seatsFor([], String(me.accountId)));
+  /* Who threw, by account, as the table knows them (kept up to date below). */
+  const whoThrew = useRef<(by: string | null, from: string | null) => string>(() => 'GM');
   const diceHeld = useRef<StoredEvent[]>([]);
   const diceTimer = useRef<number | null>(null);
   const rollDice = useCallback((events: StoredEvent[]) => {
@@ -330,7 +332,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const held = diceHeld.current.sort((a, b) => a.gpos - b.gpos);
       diceHeld.current = [];
       if (!boardRef.current || !showsDice.current) return;
-      const made: Shown[] = placeThrows(throwsFor(held, boardRef.current, showsDice.current), seatOf.current);
+      const made: Shown[] = placeThrows(throwsFor(held, boardRef.current, showsDice.current), seatOf.current).map((m) => ({
+        ...m,
+        who: whoThrew.current(m.by, m.from),
+      }));
       if (!made.length) return;
       setRolling((r) => [...r, ...made].slice(-5));
       for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + 500);
@@ -741,6 +746,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         .sort()
         .join(',')
     : '';
+  /* You; a player at the table by name; a character a bot or the GM plays, by the character's; else the GM. */
+  whoThrew.current = (by, from) => {
+    if (by === String(me.accountId)) return 'You';
+    const player = by !== null ? view?.members.find((m) => String(m.accountId) === by && m.role !== 'gm') : undefined;
+    if (player) return player.displayName;
+    const ch = from ? board?.creatures[from] : undefined;
+    return by !== null && ch?.kind === 'character' ? ch.name : 'GM';
+  };
   useEffect(() => {
     seatOf.current = seatsFor(playerIds ? playerIds.split(',') : [], String(me.accountId), unplayed ? unplayed.split(',') : []);
   }, [playerIds, me.accountId, unplayed]);

@@ -3104,7 +3104,17 @@ export function Board(props: BoardProps) {
       clientX: clamp(left + (w * d.x) / 100, left + inset, left + w - inset),
       clientY: clamp(top + (h * d.y) / 100, top + inset, top + h - inset),
     });
-    const placed = { x: p.x * PX, y: p.y * PX, scale: Math.min(3, Math.max(0.4, 1 / live.current.zoom)) };
+    /* The caption at the seat, just in from the edge (at the head or foot, room left either side for its words). */
+    const room = Math.abs(d.nx) > 0.5 ? Math.min(12, w / 2) : Math.min(150, w / 2);
+    /* Clear of the map's tool rail, where it stands over the board's left edge. */
+    const rail = document.querySelector('.toolbar[aria-label="Map tools"]')?.getBoundingClientRect();
+    const railRight = rail && rail.width && rail.left < left + w / 2 ? Math.max(0, rail.right - left + 8) : 0;
+    const e = at({
+      clientX: clamp(left + (w * d.sx) / 100, left + Math.max(room, d.nx < -0.5 ? railRight : 0), left + w - room),
+      /* On a side, a little below the seat: clear of the dice, which land just in from it. */
+      clientY: clamp(top + (h * d.sy) / 100 + (Math.abs(d.nx) > 0.5 ? 46 : 0), top + Math.min(22, h / 2), top + h - Math.min(22, h / 2)),
+    });
+    const placed = { x: p.x * PX, y: p.y * PX, scale: Math.min(3, Math.max(0.4, 1 / live.current.zoom)), edge: { x: e.x * PX, y: e.y * PX } };
     if (lying.current.size > 40) for (const id of lying.current.keys()) if (!props.dice?.some((x) => x.id === id)) lying.current.delete(id);
     lying.current.set(d.id, placed);
     return placed;

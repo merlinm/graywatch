@@ -22,6 +22,11 @@ export interface Shown extends Throw {
   /** The way out to the thrower's seat (a unit vector): the dice fly in from there. */
   nx: number;
   ny: number;
+  /** Who threw, as the table knows them (a player's name, "You", "GM"): shown at the seat for a moment. */
+  who?: string;
+  /** The seat itself, on the visible board's edge, in percent. */
+  sx: number;
+  sy: number;
 }
 
 /** Where on the visible board's edge a thrower sits, in percent, and the way out (a unit vector) and along the edge. */
@@ -72,6 +77,8 @@ export interface Lying {
   x: number;
   y: number;
   scale: number;
+  /** The thrower's seat, just in from the edge (board pixels): where the caption shows. */
+  edge: { x: number; y: number };
 }
 
 /** The throws of one batch, all rolled at once, each landing by its thrower's seat; several from one seat side by side. */
@@ -88,7 +95,7 @@ export function placeThrows(throws: Throw[], seatOf: (t: Throw) => Seat): Shown[
     /* Side by side across the seat's ray, about its point. */
     const along = (i - ((count.get(key(seat)) ?? 1) - 1) / 2) * 16 + rnd(-3, 3);
     const clamp = (v: number) => Math.min(100, Math.max(0, v));
-    return { ...t, delay: 0, x: clamp(seat.x - seat.ny * along), y: clamp(seat.y + seat.nx * along), nx: seat.nx, ny: seat.ny };
+    return { ...t, delay: 0, x: clamp(seat.x - seat.ny * along), y: clamp(seat.y + seat.nx * along), nx: seat.nx, ny: seat.ny, sx: seat.x, sy: seat.y };
   });
 }
 
@@ -235,31 +242,56 @@ function scatter(n: number): { x: number; y: number }[] {
   });
 }
 
+/* The dice of a throw as an expression: "1d20", "2d6 + 1d8". */
+function exprOf(dice: ShownDie[]): string {
+  const n = new Map<number, number>();
+  for (const d of dice) n.set(d.sides, (n.get(d.sides) ?? 0) + 1);
+  return [...n].map(([sides, k]) => `${k}d${sides === 100 ? '%' : sides}`).join(' + ');
+}
+
 function Throwing({ t, at, dismiss }: { t: Shown; at: Lying; dismiss: (id: number) => void }) {
   const dice = t.dice.slice(0, MAX_DICE);
   const spots = useMemo(() => scatter(dice.length), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
   const jitter = useMemo(() => dice.map(() => rnd(0, 120)), [t.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
   return (
-    <div
-      className={`dice-throw ${t.tone}`}
-      style={{
-        left: `${at.x}px`,
-        top: `${at.y}px`,
-        transform: `scale(${at.scale})`,
-        ['--land' as string]: `${t.delay + ROLL_MS}ms`,
-        ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms`,
-      }}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        dismiss(t.id);
-      }}
-      title="Click to put away"
-    >
-      {dice.map((d, i) => (
-        <Die key={i} die={d} delay={t.delay + jitter[i]!} at={spots[i]!} from={t} />
-      ))}
-    </div>
+    <>
+      {/* Who threw, and what for, at their seat on the edge: a moment, then gone. */}
+      <div
+        className="dice-caption"
+        style={{
+          left: `${at.edge.x}px`,
+          top: `${at.edge.y}px`,
+          /* Held against its own edge: on a side, it reaches in from that side. */
+          transform: `translate(${t.nx > 0.5 ? '-100%' : t.nx < -0.5 ? '0' : '-50%'}, -50%) scale(${at.scale})`,
+          transformOrigin: t.nx > 0.5 ? 'right center' : t.nx < -0.5 ? 'left center' : 'center',
+          animationDelay: `${t.delay}ms`,
+        }}
+      >
+        {t.who && <b>{t.who}</b>}
+        {!t.plain && <span>{t.who && t.label.startsWith(t.who) ? t.label.slice(t.who.length).replace(/^:?\s+/, '') : t.label}</span>}
+        {!t.plain && dice.length > 0 && <i>{exprOf(t.dice)}</i>}
+      </div>
+      <div
+        className={`dice-throw ${t.tone}`}
+        style={{
+          left: `${at.x}px`,
+          top: `${at.y}px`,
+          transform: `scale(${at.scale})`,
+          ['--land' as string]: `${t.delay + ROLL_MS}ms`,
+          ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS}ms`,
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          dismiss(t.id);
+        }}
+        title="Click to put away"
+      >
+        {dice.map((d, i) => (
+          <Die key={i} die={d} delay={t.delay + jitter[i]!} at={spots[i]!} from={t} />
+        ))}
+      </div>
+    </>
   );
 }
 

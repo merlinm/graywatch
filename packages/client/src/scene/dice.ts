@@ -25,6 +25,8 @@ export interface Throw {
   by: string | null;
   /** The creature the roll is for, if any: the GM's creatures each throw from a seat of their own. */
   from: string | null;
+  /** From the dice roller (a roll asked for by hand): its caption names only who threw. */
+  plain?: boolean;
 }
 
 let next = 1;
@@ -196,6 +198,7 @@ export function throwsFor(events: StoredEvent[], board: Board, shows: (creatureI
           id: next++,
           by: p.by ?? whose(p.creatureId),
           from: p.creatureId ?? null,
+          plain: true,
           label: p.label ? `${p.creatureId ? `${name(p.creatureId)}: ` : ''}${p.label}` : `${p.creatureId ? `${name(p.creatureId)} rolls ` : ''}${p.expr}`,
           dice,
           result: String(p.total),
