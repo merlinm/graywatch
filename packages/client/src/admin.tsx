@@ -91,7 +91,12 @@ interface Account {
   you: boolean;
 }
 
-const when = (t: string | null) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
+/* A short date: the year only when it is not this one. */
+const when = (t: string | null) => {
+  if (!t) return '—';
+  const d = new Date(t);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: '2-digit' } : {}) });
+};
 
 /** #/admin: the unlock, then the players. */
 export function AdminPage({ state, onChange }: { state: AdminState | null; onChange(): void }) {
@@ -100,7 +105,7 @@ export function AdminPage({ state, onChange }: { state: AdminState | null; onCha
     return (
       <div className="page admin-page">
         <h1>Admin</h1>
-        <p className="muted">This server has no admin. Its owner sets one up with GRAYWATCH_ADMIN_TOKEN in the server's settings.</p>
+        <p className="muted">Not available.</p>
       </div>
     );
   return state.admin ? <Players /> : <Unlock onChange={onChange} />;
@@ -130,7 +135,7 @@ function Unlock({ onChange }: { onChange(): void }) {
           }
         }}
       >
-        <label htmlFor="admin-token">The admin token, from the server's settings</label>
+        <label htmlFor="admin-token">Token</label>
         <input id="admin-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} autoFocus />
         <button className="primary" disabled={busy || !token.trim()}>
           Unlock
@@ -223,11 +228,11 @@ function Players() {
               <tr>
                 <th>#</th>
                 <th>Name</th>
-                <th>Sign-in email</th>
+                <th>Email</th>
                 <th>Joined</th>
-                <th>Last seen</th>
-                <th title="Campaigns, as GM or player">Campaigns</th>
-                <th>Characters</th>
+                <th>Seen</th>
+                <th title="Campaigns, as GM or player">Games</th>
+                <th title="Characters">Chars</th>
                 <th />
               </tr>
             </thead>

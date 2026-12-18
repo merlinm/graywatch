@@ -16258,7 +16258,7 @@ table.admin-players {
 }
 table.admin-players th,
 table.admin-players td {
-  padding: 6px 8px;
+  padding: 6px 6px;
   border-bottom: 1px solid rgba(92, 58, 24, 0.15);
   text-align: left;
   vertical-align: top;
@@ -16275,11 +16275,22 @@ table.admin-players tr.banned td {
   color: var(--crimson);
   font-weight: 600;
 }
+/* Narrow enough for a small window: dates and counts on one line, emails broken where need be, the actions one over the other. */
+table.admin-players td:nth-child(4),
+table.admin-players td:nth-child(5) {
+  white-space: nowrap;
+}
+table.admin-players td:nth-child(3) {
+  overflow-wrap: anywhere;
+}
 .admin-actions {
   white-space: nowrap;
 }
+.admin-actions button {
+  display: block;
+}
 .admin-actions button + button {
-  margin-left: 12px;
+  margin-top: 4px;
 }
 button.link.danger {
   color: var(--crimson);
