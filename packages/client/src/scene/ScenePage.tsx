@@ -3048,6 +3048,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
                 onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
                 helping={action?.kind === 'help' && selected === activeId}
+                inspiring={action?.kind === 'target' && action.intent === 'inspire' && selected === activeId}
+                onInspire={
+                  engineOff
+                    ? undefined
+                    : () => {
+                        const again = action?.kind === 'target' && action.intent === 'inspire' && selected === activeId;
+                        setSelected(activeId);
+                        setAction(again ? null : { kind: 'target', intent: 'inspire', name: 'Bardic Inspiration' });
+                      }
+                }
                 onHelp={
                   engineOff || board.creatures[activeId]!.singer
                     ? undefined
@@ -3336,8 +3346,13 @@ function TurnPips({
   helping = false,
   onHelp,
   onSurge,
+  inspiring = false,
+  onInspire,
 }: {
   c: Creature;
+  /** Bardic Inspiration: the bard's dice left, clicked, pick whom to give one (a bonus action). */
+  onInspire?(): void;
+  inspiring?: boolean;
   /** Action Surge: the spent action pip, clicked, brings the action back. */
   onSurge?(): void;
   /** Crossbow Mechanic: the crossbows that have fired their two bolts this fight. */
@@ -3373,6 +3388,25 @@ function TurnPips({
   const surge = c.traits?.actionSurge;
   const surgeLeft = onSurge && surge && c.turn.actionUsed && !c.turn.surged ? surge.uses - (c.usesSpent?.['action-surge'] ?? 0) : 0;
   if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
+  /* Bardic Inspiration: a resource, its dice left; giving one takes the bonus action. Other bard features draw on them too. */
+  const die = c.traits?.inspiration?.die;
+  const diceLeft = Math.max(0, (c.inspirationMax ?? 0) - (c.usesSpent?.['bardic-inspiration'] ?? 0));
+  const inspireWhy = !diceLeft ? 'none left until a rest' : c.turn.bonusUsed ? 'bonus action used' : null;
+  const inspiration = die ? (
+    <button
+      type="button"
+      className={`turn-pip inspire ${inspiring ? 'on' : ''} ${diceLeft ? '' : 'spent'}`}
+      disabled={!onInspire || !!inspireWhy}
+      title={`Bardic Inspiration: ${diceLeft} ${die} left${inspireWhy ? ` (${inspireWhy})` : '. Click, then a creature within 60 ft, to give one (bonus action)'}`}
+      aria-label={`Bardic Inspiration, ${diceLeft} left`}
+      aria-pressed={inspiring}
+      onClick={onInspire}
+    >
+      ♪<span className="turn-pip-count">{diceLeft}</span>
+    </button>
+  ) : null;
+  /* An inspiration die this creature holds: spent on its own. */
+  const held = c.effects.find((fx) => fx.mods.inspired);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
   const left = movementBudget(c);
   const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
@@ -3442,6 +3476,16 @@ function TurnPips({
             {p.glyph}
           </span>
         ),
+      )}
+      {inspiration}
+      {held && (
+        <span
+          className="turn-pip inspired"
+          title={`${held.name}: added on its own to a missed attack roll or failed save it can turn round`}
+          aria-label={held.name}
+        >
+          {held.mods.inspired}
+        </span>
       )}
     </span>
   );

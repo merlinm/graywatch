@@ -739,6 +739,48 @@ html.map-moving * {
   background: #a8321f;
   border: 1px solid #f0d8a8;
 }
+/* Bardic Inspiration: the bard's dice left, a violet gem with its count; a die someone holds, its size. */
+.turn-pip.inspire {
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  border-color: #f0b8e8;
+  background: radial-gradient(circle at 35% 30%, #f2b6e6, #a0428f 70%, #4a1641);
+}
+.turn-pip.inspire:disabled {
+  cursor: default;
+  filter: saturate(0.45) brightness(0.8);
+}
+.turn-pip.inspire.on {
+  box-shadow:
+    0 0 0 2px #fff4c2,
+    0 0 10px #f2b6e6;
+}
+.turn-pip-count {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  color: #111;
+  background: #f2d0ec;
+  border: 1px solid #111;
+}
+.turn-pip.inspire.spent::after {
+  content: none;
+}
+.turn-pip.inspired {
+  font-size: 10px;
+  font-weight: 700;
+  border-color: #f0b8e8;
+  background: radial-gradient(circle at 35% 30%, #f2b6e6, #a0428f 70%, #4a1641);
+}
 /* Action Surge ready: the spent action gem glows, and a click brings the action back. */
 .turn-pip.surge-ready {
   padding: 0;

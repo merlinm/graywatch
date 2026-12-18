@@ -1984,6 +1984,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       traits.bonusDisengage = true;
     }
     if (f.id === 'uncanny-dodge') traits.uncannyDodge = true;
+    if (f.id === 'bardic-inspiration') {
+      const lv = levelFor('bardic-inspiration');
+      traits.inspiration = { die: lv >= 15 ? 'd12' : lv >= 10 ? 'd10' : lv >= 5 ? 'd8' : 'd6' };
+    }
+    if (f.id === 'cutting-words') traits.cuttingWords = true;
     if (f.id === 'action-surge') traits.actionSurge = { uses: f.uses?.max ?? 1 };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;

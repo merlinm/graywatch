@@ -562,6 +562,96 @@ describe('automatic reactions (switched on or off by standing order)', () => {
   });
 });
 
+describe('Bardic Inspiration and Cutting Words', () => {
+  const bard = player('bard');
+  const INSPIRATION = {
+    id: 'bardic-inspiration',
+    name: 'Bardic Inspiration',
+    summary: 's',
+    automated: false,
+    uses: { max: 2, per: 'long' as const },
+    source: 'test',
+  };
+  const lore = (cut = true) => ({ sheet: { traits: { inspiration: { die: 'd6' }, ...(cut ? { cuttingWords: true } : {}) }, features: [INSPIRATION] } });
+
+  it('a bonus action gives a die, spent on a miss it turns into a hit', () => {
+    const t = new Table();
+    t.hero('bard', 1, 1, lore(false));
+    t.hero('ana', 2, 1, { attacks: [sword()] });
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 15, 5]);
+    expect(t.refuse({ type: 'inspire', casterId: 'bard', targetId: 'bard' }, bard)).toBe('invalid');
+    t.do({ type: 'inspire', casterId: 'bard', targetId: 'ana' }, [], bard);
+    expect(t.c('bard').turn.bonusUsed).toBe(true);
+    expect(t.c('bard').usesSpent?.['bardic-inspiration']).toBe(1);
+    expect(t.c('ana').effects[0]!.mods.inspired).toBe('d6');
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    /* 2 + 5 = 7 against AC 15: no d6 makes that up, so the die stays. */
+    const a = ev(t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [2], ana), 'attack.rolled');
+    expect(a).toMatchObject({ outcome: 'miss', total: 7 });
+    expect(a.inspired).toBeUndefined();
+    expect(t.c('ana').effects).toHaveLength(1);
+  });
+
+  it('the die turns a missed attack into a hit and is gone', () => {
+    const t = new Table();
+    t.hero('bard', 1, 1, lore(false));
+    t.hero('ana', 2, 1, { attacks: [sword()] });
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 15, 5]);
+    t.do({ type: 'inspire', casterId: 'bard', targetId: 'ana' }, [], bard);
+    t.do({ type: 'turn.end', creatureId: 'bard' }, [], bard);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [8, 4, 5], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'hit', total: 8 + 5 + 4, inspired: { creatureId: 'bard', die: 'd6', roll: 4 } });
+    expect(t.c('ana').effects).toEqual([]);
+  });
+
+  it('a failed save the die can turn round succeeds', () => {
+    const t = new Table();
+    t.hero('bard', 1, 1, lore(false));
+    t.hero('ana', 2, 1);
+    t.monster(mob('mage', 'mage'), 8, 1);
+    t.do({ type: 'inspire', casterId: 'bard', targetId: 'ana' }, [], bard);
+    t.start([1, 1, 20]);
+    const r = t.do({ type: 'cast', casterId: 'mage', spellId: 'fireball', point: sq(2, 2) }, [3, 3, 3, 3, 3, 3, 3, 3, 20, 10, 6]);
+    const saves = r.filter((e) => e.event.type === 'save.rolled').map((e) => e.event as Extract<SceneLogEvent, { type: 'save.rolled' }>);
+    const s = saves.find((x) => x.targetId === 'ana')!;
+    expect(s.inspired).toMatchObject({ creatureId: 'bard', roll: 6 });
+    expect(s.success).toBe(true);
+    expect(t.c('ana').effects).toEqual([]);
+  });
+
+  it("Cutting Words takes the bard's die off a hit it can turn into a miss, for the reaction; off, it does not", () => {
+    const t = new Table();
+    t.monster(mob('goblin', 'g'), 3, 1);
+    t.hero('ana', 2, 1);
+    t.hero('bard', 1, 3, lore());
+    t.start([15, 10, 5]);
+    const g = t.c('g').attacks[0]!.id;
+    /* 13 + 4 = 17 against AC 16: a d6 can take that off. */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [13, 3]);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'miss', total: 14, cut: { creatureId: 'bard', die: 'd6', roll: 3 } });
+    expect(ev(r, 'reaction.used')).toMatchObject({ creatureId: 'bard', name: 'Cutting Words', forId: 'ana' });
+    expect(t.c('bard').turn.reactionUsed).toBe(true);
+    expect(t.c('bard').usesSpent?.['bardic-inspiration']).toBe(1);
+
+    const u = new Table();
+    u.monster(mob('goblin', 'g'), 3, 1);
+    u.hero('ana', 2, 1);
+    u.hero('bard', 1, 3, { ...lore(), reactionOrders: { 'cutting-words': 'never' } });
+    u.start([15, 10, 5]);
+    expect(ev(u.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [13, 3]), 'attack.rolled').outcome).toBe('hit');
+    expect(u.c('bard').turn.reactionUsed).toBe(false);
+    /* A hit by more than the die could take off is left alone. */
+    const v = new Table();
+    v.monster(mob('goblin', 'g'), 3, 1);
+    v.hero('ana', 2, 1);
+    v.hero('bard', 1, 3, lore());
+    v.start([15, 10, 5]);
+    expect(ev(v.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [19, 3]), 'attack.rolled').cut).toBeUndefined();
+  });
+});
+
 describe('Circle of the Primeval Forest', () => {
   const dru = player('dru');
   const SONG = { id: 'song-of-the-dryad', name: 'Song of the Dryad', summary: 's', automated: true, uses: { max: 1, per: 'short' as const }, source: 'test' };

@@ -793,6 +793,16 @@ const HOUSE_RULES: HelpGuide = {
             them off to keep your reaction for an opportunity attack.
           </li>
           <li>
+            <b>Cutting Words</b> (College of Lore) is automatic too, and only on attack rolls: when a foe within 60 ft of the bard hits an ally by less than the
+            bard's inspiration die could take off, the bard's reaction and one Bardic Inspiration use roll the die and subtract it, which may turn the hit into
+            a miss. A critical hit is never undone.
+          </li>
+          <li>
+            <b>Bardic Inspiration</b> is a resource on the turn bar: the violet gem counts the bard's dice left (other bard features draw on them too). Click
+            it, then a creature within 60 ft, to give a die for the bonus action. The holder never has to decide when to use it: the die is added by itself to
+            the first missed attack roll or failed save it could turn round, and is spent only then. It lasts 10 minutes; one die at a time.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

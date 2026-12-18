@@ -195,6 +195,14 @@ export interface CreatureTraits {
   bonusDisengage?: boolean;
   /** Uncanny Dodge: its reaction halves the damage of an attacker's hit (automatic, unless switched off). */
   uncannyDodge?: boolean;
+  /** Bardic Inspiration: the die it gives (d6, d8 at bard level 5, d10 at 10, d12 at 15); its uses are `Creature.inspirationMax`. */
+  inspiration?: { die: string };
+  /**
+   * Cutting Words: its reaction takes an inspiration die off a hostile
+   * creature's attack roll within 60 ft, spending a use (automatic, unless
+   * switched off): only when the die could turn a hit into a miss.
+   */
+  cuttingWords?: boolean;
   /**
    * Chaos Channeler (a feat): its spell attacks are critical hits on 2 less
    * than they would be; a natural 1 on one hurts it, 1d4 force damage for
@@ -325,6 +333,8 @@ export interface CreatureStats {
   kiMax?: number;
   /** Channel Divinity uses it has between rests (a cleric or paladin); spent ones are in Vitals.usesSpent['channel-divinity']. */
   divinityMax?: number;
+  /** Bardic Inspiration uses it has between rests (a bard); spent ones are in Vitals.usesSpent['bardic-inspiration']. Other bard features draw on them too. */
+  inspirationMax?: number;
   /**
    * Ethereal (a summoned dryad): no one can target it or harm it, it moves
    * straight through walls and creatures with no pathfinding and provokes
@@ -411,6 +421,11 @@ export interface EffectMods {
   /** Dice added to the holder's attack rolls and saves (Bless: 1d4; Bane: -1d4). */
   attackDice?: string;
   saveDice?: string;
+  /**
+   * A bard's inspiration die (Bardic Inspiration): spent on the holder's first
+   * missed attack roll or failed save that the die could still turn round.
+   */
+  inspired?: string;
   /** Unarmored AC base: AC is at least this + Dex modifier (+ shield), unless the holder wears armor (Mage Armor: 13). */
   acBase?: number;
   /** Added to AC (Haste: 2). */
@@ -711,8 +726,8 @@ export interface BonusDie {
  * 'never' turns it off (missing: on). The master off leaves the others' own
  * settings as they are, and skips them all.
  */
-export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard';
-export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard'];
+export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words';
+export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard', 'cutting-words'];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
 export interface ReactionAnswer {
@@ -1321,6 +1336,7 @@ export type SceneIntent =
   | { type: 'zone.clear'; id: string }
   /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
   | { type: 'mark.move'; casterId: string; targetId: string }
+  | { type: 'inspire'; casterId: string; targetId: string }
   /** The spell the caster concentrates on, made again at a creature (Vampiric Touch's touch). */
   | { type: 'spell.repeat'; casterId: string; targetId: string }
   /** Moves an object (GM), or lights or douses a light (anyone). */
@@ -1637,6 +1653,7 @@ export type SceneEvent =
   | { type: 'zone.removed'; id: string; reason: string }
   /** A mark (Hunter's Mark) moved to `targetId`; in combat it took the caster's bonus action. */
   | { type: 'mark.moved'; casterId: string; effectId: string; targetId: string; cost: 'bonus' | 'none' }
+  | { type: 'inspired'; casterId: string; targetId: string; die: string; cost: 'bonus' | 'none' }
   | { type: 'spell.repeated'; casterId: string; spellId: string; targetId: string; cost: 'action' | 'none' }
   | { type: 'object.set'; id: string; before: { pos?: Cell; lit?: boolean }; after: { pos?: Cell; lit?: boolean } }
   | { type: 'fog.set'; on: boolean }
@@ -1757,6 +1774,10 @@ export type SceneEvent =
       backfire?: boolean;
       /** Crossbow Mechanic: the two bolts it held, fired (-2 in toHit, its dice once more on a hit), by its load ("<attack id>" or "<attack id>:off"). */
       doubleLoaded?: string;
+      /** Cutting Words: the bard's die taken off the roll (in total). */
+      cut?: { creatureId: string; die: string; roll: number };
+      /** Bardic Inspiration: the attacker's die added to the roll (in total), from `creatureId`. */
+      inspired?: { creatureId: string; die: string; roll: number };
     }
   | {
       type: 'save.rolled';
@@ -1773,6 +1794,8 @@ export type SceneEvent =
       /** What the save was for, and who rolled the d20. */
       label?: string;
       bonusDice?: BonusDie[];
+      /** Bardic Inspiration: the die added to a failed save (in total), from `creatureId`. */
+      inspired?: { creatureId: string; die: string; roll: number };
       by?: 'server' | 'player' | 'entered' | 'timeout';
     }
   | {

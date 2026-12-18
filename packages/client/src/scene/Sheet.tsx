@@ -406,6 +406,15 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.cuttingWords
+      ? [
+          {
+            kind: 'cutting-words' as const,
+            name: 'Cutting Words',
+            title: "Takes your inspiration die off a foe's attack roll within 60 ft when that could turn its hit into a miss, for your reaction and a use",
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

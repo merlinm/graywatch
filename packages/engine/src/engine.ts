@@ -179,6 +179,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'dryad.summon',
   'dryad.sing',
   'mark.move',
+  'inspire',
   'spell.repeat',
   'summon.act',
   'reaction.respond',
@@ -202,6 +203,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'effect.add',
   'condition.remove',
   'mark.move',
+  'inspire',
   'spell.repeat',
   'summon.act',
 ]);
@@ -597,6 +599,53 @@ function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; r
 }
 
 /** Rolls the extra dice effects add to a roll (Bless). */
+/* ---------------- bardic inspiration ---------------- */
+
+/** What an inspiration die's end says (the log keeps quiet about it: the roll says it). */
+export const INSPIRATION_SPENT = 'the inspiration was spent';
+
+/** How high a die (`d8`) can roll. */
+const dieSides = (die: string) => Number(die.replace(/^1?d/, '')) || 0;
+
+/** Bardic Inspiration uses a bard has left until a rest (other bard features draw on them too). */
+const inspirationLeft = (who: Creature) => (who.inspirationMax ?? 0) - (who.usesSpent?.['bardic-inspiration'] ?? 0);
+
+/** Spends one of a bard's inspiration uses. */
+function spendInspiration(c: Ctx, who: Creature, reason: string) {
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'bardic-inspiration', used: (who.usesSpent?.['bardic-inspiration'] ?? 0) + 1, reason });
+}
+
+/** The inspiration die a creature holds, when it could make up `short` (Graywatch spends it only then: a roll it can turn round). */
+function inspiredBy(who: Creature, short: number): CreatureEffect | undefined {
+  const fx = who.effects.find((x) => x.mods.inspired);
+  return fx && short > 0 && dieSides(fx.mods.inspired!) >= short ? fx : undefined;
+}
+
+/**
+ * A bard whose Cutting Words could turn this hit (by `over`, 0 = just made
+ * it) into a miss: within 60 ft of the attacker, seeing it, hostile to it and
+ * friendly to the target, its reaction ready and a use left.
+ */
+function cuttingWords(c: Ctx, attacker: Creature, t: Creature, over: number): Creature | undefined {
+  if (attacker.conditionImmune.includes('charmed') || attacker.conditions.includes('invisible')) return undefined;
+  const b = board(c);
+  return c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .find(
+      (g): g is Creature =>
+        !!g?.traits?.cuttingWords &&
+        !!g.traits.inspiration &&
+        g.id !== attacker.id &&
+        isHostile(g, attacker) &&
+        !isHostile(g, t) &&
+        !g.conditions.includes('blinded') &&
+        withinFt(g, attacker, 60) &&
+        dieSides(g.traits.inspiration.die) > over &&
+        inspirationLeft(g) > 0 &&
+        autoReady(c, g, 'cutting-words'),
+    );
+}
+
 function rollBonusDice(c: Ctx, dice: { effectId: string; dice: string }[]): BonusDie[] {
   return dice.map((d) => {
     const r = rollDice(d.dice, c.rng);
@@ -638,6 +687,14 @@ function rollSave(
     total = roll.natural + sc.bonus + bonusDice.reduce((n, b) => n + b.total, 0);
     success = total >= dc;
   }
+  /* Bardic Inspiration: the die, on a failed save that it could still turn round. */
+  const muse = !success && roll && !sc.autoFail ? inspiredBy(target, dc - total) : undefined;
+  let inspired: { creatureId: string; die: string; roll: number } | undefined;
+  if (muse) {
+    inspired = { creatureId: muse.caster.id, die: muse.mods.inspired!, roll: rollDice(`1${muse.mods.inspired!}`, c.rng).total };
+    total += inspired.roll;
+    success = total >= dc;
+  }
   scene(c, {
     type: 'save.rolled',
     targetId: target.id,
@@ -651,8 +708,10 @@ function rollSave(
     ...(sure ? { autoSuccess: true } : {}),
     label,
     ...(bonusDice.length ? { bonusDice } : {}),
+    ...(inspired ? { inspired } : {}),
     by,
   });
+  if (muse) loseEffect(c, target.id, muse.id, INSPIRATION_SPENT);
   return success;
 }
 
@@ -950,9 +1009,28 @@ function attackToHit(
   const roll = natural !== undefined ? typedRoll(natural, ctx.mode) : d20(c, attacker, ctx.mode);
   if (ctx.help) scene(c, { type: 'help.ended', helpId: ctx.help.id, reason: 'used' });
   const bonusDice = rollBonusDice(c, attacker.attackDice);
-  const total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
+  let total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
   let outcome: 'hit' | 'crit' | 'miss' =
     roll.natural >= Math.max(2, ctx.attack.critOn ?? 20) ? 'crit' : roll.natural === 1 ? 'miss' : total >= targetAc ? 'hit' : 'miss';
+  /* Cutting Words: a bard's reaction takes its die off a hit that the die could turn into a miss. */
+  let cut: { creatureId: string; die: string; roll: number } | undefined;
+  const cutter = outcome === 'hit' && !ruled ? cuttingWords(c, attacker, t, total - targetAc) : undefined;
+  if (cutter) {
+    const die = cutter.traits!.inspiration!.die;
+    cut = { creatureId: cutter.id, die, roll: rollDice(`1${die}`, c.rng).total };
+    spendInspiration(c, cutter, 'Cutting Words');
+    scene(c, { type: 'reaction.used', creatureId: cutter.id, name: 'Cutting Words', forId: t.id });
+    total -= cut.roll;
+    if (total < targetAc) outcome = 'miss';
+  }
+  /* Bardic Inspiration: the attacker's die, on a miss (not a natural 1) that the die could still turn into a hit. */
+  const muse = outcome === 'miss' && roll.natural !== 1 ? inspiredBy(attacker, targetAc - total) : undefined;
+  let inspired: { creatureId: string; die: string; roll: number } | undefined;
+  if (muse) {
+    inspired = { creatureId: muse.caster.id, die: muse.mods.inspired!, roll: rollDice(`1${muse.mods.inspired!}`, c.rng).total };
+    total += inspired.roll;
+    if (total >= targetAc) outcome = 'hit';
+  }
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
   /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
   const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
@@ -981,7 +1059,10 @@ function attackToHit(
     ...(natural !== undefined ? { entered: true } : {}),
     ...(doubled ? { doubleLoaded: load! } : {}),
     ...(chaos && roll.natural === 1 ? { backfire: true } : {}),
+    ...(cut ? { cut } : {}),
+    ...(inspired ? { inspired } : {}),
   });
+  if (muse) loseEffect(c, attackerId, muse.id, INSPIRATION_SPENT);
   /* Chaos Channeler: a natural 1 turns the spell on its caster, 1d4 force for each of its levels. */
   if (chaos && roll.natural === 1) {
     const dice = `${Math.max(1, spell(spellId!)?.level ?? 1)}d4`;
@@ -3721,6 +3802,41 @@ const HANDLERS: Handlers = {
     if (spent >= surge.uses) fail('invalid', `${who.name} has no Action Surge left until a rest`);
     live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'action-surge', used: spent + 1, reason: 'Action Surge' });
     scene(c, { type: 'action.surged', creatureId: who.id });
+  },
+
+  inspire(c, i) {
+    /* A bonus action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.casterId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) noPending(c);
+    control(c, who);
+    const die = who.traits?.inspiration?.die ?? fail('invalid', `${who.name} has no Bardic Inspiration`);
+    if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (inspirationLeft(who) <= 0) fail('invalid', `${who.name} has no Bardic Inspiration left until a rest`);
+    const t = view(c, i.targetId);
+    if (t.id === who.id) fail('invalid', 'a bard inspires someone else');
+    if (t.hp === 0 || t.death.dead) fail('invalid', `${t.name} is down`);
+    if (t.conditions.includes('deafened')) fail('invalid', `${t.name} cannot hear ${who.name}`);
+    if (t.effects.some((x) => x.mods.inspired)) fail('invalid', `${t.name} already holds an inspiration die`);
+    if (!withinFt(who, t, 60)) fail('out_of_range', `${t.name} is more than 60 ft away`);
+    const id = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+    spendInspiration(c, who, 'Bardic Inspiration');
+    scene(c, { type: 'inspired', casterId: who.id, targetId: t.id, die, cost: inFight ? 'bonus' : 'none' });
+    gainEffect(c, t.id, {
+      id,
+      spellId: 'bardic-inspiration',
+      name: `Bardic Inspiration (${die})`,
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { inspired: die },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 600,
+      tickOn: null,
+    });
   },
 
   'second.wind'(c, i) {

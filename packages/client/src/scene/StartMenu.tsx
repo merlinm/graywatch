@@ -223,6 +223,7 @@ export function StartMenu({
       : [
           ...(c.traits?.uncannyDodge ? [{ kind: 'uncanny-dodge', name: 'Uncanny Dodge' }] : []),
           ...(c.traits?.guard ? [{ kind: 'guard', name: c.traits.guard.name }] : []),
+          ...(c.traits?.cuttingWords ? [{ kind: 'cutting-words', name: 'Cutting Words' }] : []),
         ]
   ).map((r): Tile => ({
     key: r.kind,

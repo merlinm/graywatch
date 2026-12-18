@@ -441,7 +441,8 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
-    case 'mark.moved': {
+    case 'mark.moved':
+    case 'inspired': {
       const turn = s.combat?.turns[e.casterId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
@@ -662,6 +663,9 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     ...(sheet.features.some((f) => f.id === 'ki' && f.uses) ? { kiMax: sheet.features.find((f) => f.id === 'ki')!.uses!.max } : {}),
     ...(sheet.features.some((f) => f.id === 'channel-divinity' && f.uses)
       ? { divinityMax: sheet.features.find((f) => f.id === 'channel-divinity')!.uses!.max }
+      : {}),
+    ...(sheet.features.some((f) => f.id === 'bardic-inspiration' && f.uses)
+      ? { inspirationMax: sheet.features.find((f) => f.id === 'bardic-inspiration' && f.uses)!.uses!.max }
       : {}),
   };
 }

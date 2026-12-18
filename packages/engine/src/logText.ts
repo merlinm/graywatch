@@ -181,10 +181,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
       const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
       const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
-      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
+      return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
     case 'spell.cast':
       return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}`;
     case 'save.prompted':
@@ -266,16 +266,18 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       if (p.effect.mods?.mark) return `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})`;
       if (p.effect.mods?.touch) return null;
       /* Song of the Dryad: the dryads' coming and their songs have lines of their own. */
-      if (p.effect.spellId === 'song-of-the-dryad') return null;
+      if (p.effect.spellId === 'song-of-the-dryad' || p.effect.spellId === 'bardic-inspiration') return null;
       if (p.effect.mods?.smite) return `${name(p.targetId)}'s weapon gleams with radiance (${p.effect.name})`;
       if (p.effect.mods?.glowing) return `${name(p.targetId)} is branded and sheds light (${p.effect.name})`;
       return `${name(p.targetId)} is under ${p.effect.name}`;
     case 'mark.moved':
       return null;
+    case 'inspired':
+      return `${name(p.casterId)} inspires ${name(p.targetId)} (Bardic Inspiration, ${p.die})`;
     case 'spell.repeated':
       return `${name(p.casterId)} reaches for ${name(p.targetId)} again (${spell(p.spellId)?.name ?? 'a spell'})`;
     case 'effect.lost':
-      if (p.reason === 'the smite struck' || p.reason === 'a new song') return null;
+      if (p.reason === 'the smite struck' || p.reason === 'a new song' || p.reason === 'the inspiration was spent') return null;
       return `${name(p.targetId)} is free of an effect (${p.reason})`;
     case 'concentration.ended':
       return `${name(p.targetId)} stops concentrating (${p.reason})`;
