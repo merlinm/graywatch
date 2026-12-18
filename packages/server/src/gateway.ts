@@ -404,6 +404,14 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return r;
   }) as typeof pool.query;
   const staticRoot = opts.staticDir && existsSync(opts.staticDir) ? resolve(opts.staticDir) : null;
+  /* The client's build, as the page it loads names its scripts: the live feed tells each page, so one left open across a deploy knows. */
+  const build =
+    staticRoot && existsSync(join(staticRoot, 'index.html'))
+      ? createHash('sha256')
+          .update(readFileSync(join(staticRoot, 'index.html')))
+          .digest('hex')
+          .slice(0, 12)
+      : null;
   const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`;
 
   /*
@@ -1315,7 +1323,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
               ws.send(JSON.stringify({ op: 'error', message: err instanceof HttpError ? err.message : 'something went wrong' }));
             });
           });
-          ws.send(JSON.stringify({ op: 'hello', accountId }));
+          ws.send(JSON.stringify({ op: 'hello', accountId, build }));
         });
       })
       .catch(() => socket.destroy());

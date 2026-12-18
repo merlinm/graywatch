@@ -2,6 +2,7 @@
 
 import type { Cell } from '@graywatch/engine';
 import type { StoredEvent } from './api';
+import { noteBuild } from './build';
 
 export interface Mark {
   pos: Cell;
@@ -47,7 +48,8 @@ export function watchScene(
     };
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      if (m.op === 'events') on.events(m.events);
+      if (m.op === 'hello') noteBuild(m.build);
+      else if (m.op === 'events') on.events(m.events);
       else if (m.op === 'mark') on.mark({ pos: m.pos, accountId: m.accountId, at: Date.now() });
       else if (m.op === 'current' && m.campaignId === campaignId) on.current(m.sceneId, m.open !== false);
       else if (m.op === 'lore' && m.campaignId === campaignId) on.lore?.(m.loreId, m.shown === true);
