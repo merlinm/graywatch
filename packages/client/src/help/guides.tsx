@@ -647,8 +647,8 @@ const GM_GUIDE: HelpGuide = {
               <b>A timer</b> with a name, for a ritual, a fuse or a flood; tick <b>Players see it</b> to show it to them too.
             </li>
             <li>
-              <b>The campaign guide:</b> places (lit up on their map), events to come, and puzzles (hints, and the answer behind a click). Write it on the
-              campaign page's <b>Guide</b> tab; the built-in campaigns come with theirs.
+              <b>The campaign guide:</b> places (lit up on their map) and puzzles, each on a scroll (click one to open it beside the HUD: for a puzzle, its
+              hints and answer), and events to come. Write it on the campaign page's <b>Guide</b> tab; the built-in campaigns come with theirs.
             </li>
           </ul>
         </>

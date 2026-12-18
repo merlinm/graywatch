@@ -7,7 +7,16 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { statusOf, type CampaignGuide, type Creature, type GuideNpc, type SceneIntent, type SceneState, type SceneTimer } from '@graywatch/engine';
+import {
+  statusOf,
+  type CampaignGuide,
+  type Creature,
+  type GuideArea,
+  type GuideNpc,
+  type SceneIntent,
+  type SceneState,
+  type SceneTimer,
+} from '@graywatch/engine';
 import { isDead } from './Board';
 import { ask } from '../dialog';
 import { StatusBadges, statusLine } from '../status';
@@ -506,36 +515,105 @@ function CampaignPanel(p: GmHudProps) {
   );
 }
 
+/** The first words of a note, plain, for a line of the scroll. */
+function gist(md: string, n = 80): string {
+  const t = md
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, '')
+    .replace(/[#*_`>[\]]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
+}
+
+/** A parchment scroll of entries, rolled at both ends; the one picked opens beside the HUD. */
+function Scroll<T extends { id: string; name: string }>({
+  items,
+  picked,
+  onPick,
+  mark,
+  sub,
+}: {
+  items: T[];
+  picked: string | null;
+  onPick(item: T): void;
+  mark: string;
+  sub(item: T): string;
+}) {
+  return (
+    <div className="hud-scroll">
+      <ul className="hud-scroll-list">
+        {items.map((x) => (
+          <li key={x.id}>
+            <button className={x.id === picked ? 'on' : ''} aria-pressed={x.id === picked} onClick={() => onPick(x)}>
+              <i className="hud-scroll-mark" aria-hidden="true">
+                {mark}
+              </i>
+              <span>
+                <b>{x.name}</b>
+                {sub(x) && <small>{sub(x)}</small>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A guide entry opened beside the HUD, with its close button. */
+function Side({ title, onClose, children, extra }: { title: string; onClose(): void; children: React.ReactNode; extra?: React.ReactNode }) {
+  return (
+    <div className="hud-side">
+      <div className="hud-detail">
+        <h4>
+          {title}
+          {extra}
+          <button className="link hud-x" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </h4>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Areas({ guide, sceneName, showAreas, setShowAreas, pickedArea, setPickedArea, onCenterAt }: GmHudProps & { guide: CampaignGuide }) {
   const areas = guide.areas.filter((a) => sameScene(a.scene, sceneName));
   const elsewhere = guide.areas.length - areas.length;
   const picked = areas.find((a) => a.id === pickedArea);
+  const center = (a: GuideArea) => onCenterAt({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.max(a.w, a.h) / 2 + 15);
   return (
     <>
       <label className="hud-check">
         <input type="checkbox" checked={showAreas} onChange={(e) => setShowAreas(e.currentTarget.checked)} /> Highlight them on the map
       </label>
-      {!areas.length && <p className="muted small">No places marked on this map{elsewhere ? ` (${elsewhere} on other maps)` : ''}.</p>}
-      <ul className="hud-list">
-        {areas.map((a) => (
-          <li key={a.id}>
-            <button
-              className={a.id === pickedArea ? 'on' : ''}
-              onClick={() => {
-                setPickedArea(a.id === pickedArea ? null : a.id);
-                if (a.id !== pickedArea) onCenterAt({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.max(a.w, a.h) / 2 + 15);
-              }}
-            >
-              {a.name}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {areas.length ? (
+        <Scroll
+          items={areas}
+          picked={pickedArea}
+          mark="⌖"
+          sub={(a) => gist(a.todo)}
+          onPick={(a) => {
+            setPickedArea(a.id === pickedArea ? null : a.id);
+            if (a.id !== pickedArea) center(a);
+          }}
+        />
+      ) : (
+        <p className="muted small">No places marked on this map{elsewhere ? ` (${elsewhere} on other maps)` : ''}.</p>
+      )}
       {picked && (
-        <div className="hud-detail">
-          <h4>{picked.name}</h4>
+        <Side
+          title={picked.name}
+          onClose={() => setPickedArea(null)}
+          extra={
+            <button className="link small" onClick={() => center(picked)}>
+              Show on the map
+            </button>
+          }
+        >
           <Md text={picked.todo} empty="Nothing noted to do here." />
-        </div>
+        </Side>
       )}
     </>
   );
@@ -667,34 +745,27 @@ function freeId(taken: string[], stem: string): string {
 function Puzzles({ guide, sceneName }: GmHudProps & { guide: CampaignGuide }) {
   const [all, setAll] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
-  const [solution, setSolution] = useState(false);
   const list = guide.puzzles.filter((x) => all || sameScene(x.scene, sceneName));
-  const pz = guide.puzzles.find((x) => x.id === pick);
+  const pz = list.find((x) => x.id === pick);
   return (
     <>
       <label className="hud-check">
         <input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} /> Every puzzle in the campaign ({guide.puzzles.length})
       </label>
-      {!list.length && <p className="muted small">No puzzles on this map.</p>}
-      <ul className="hud-list">
-        {list.map((x) => (
-          <li key={x.id}>
-            <button
-              className={x.id === pick ? 'on' : ''}
-              onClick={() => {
-                setPick(x.id === pick ? null : x.id);
-                setSolution(false);
-              }}
-            >
-              {x.name}
-              {all && x.scene && <span className="muted"> · {x.scene}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {list.length ? (
+        <Scroll
+          items={list}
+          picked={pick}
+          mark="✦"
+          sub={(x) => (all && x.scene ? x.scene : gist(x.details))}
+          onPick={(x) => setPick(x.id === pick ? null : x.id)}
+        />
+      ) : (
+        <p className="muted small">No puzzles on this map.</p>
+      )}
       {pz && (
-        <div className="hud-detail">
-          <h4>{pz.name}</h4>
+        <Side title={pz.name} onClose={() => setPick(null)}>
+          {pz.scene && <p className="muted small">At: {pz.scene}</p>}
           <Md text={pz.details} />
           {pz.hints.trim() && (
             <>
@@ -702,14 +773,9 @@ function Puzzles({ guide, sceneName }: GmHudProps & { guide: CampaignGuide }) {
               <Md text={pz.hints} />
             </>
           )}
-          <h5>
-            Solution
-            <button className="link small" onClick={() => setSolution(!solution)}>
-              {solution ? 'Hide' : 'Show'}
-            </button>
-          </h5>
-          {solution && <Md text={pz.solution} empty="No solution written." />}
-        </div>
+          <h5>Solution</h5>
+          <Md text={pz.solution} empty="No solution written." />
+        </Side>
       )}
     </>
   );

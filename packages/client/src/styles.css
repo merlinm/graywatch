@@ -17006,7 +17006,8 @@ html.acting .who {
   margin: 0;
 }
 /* The NPC picked in the HUD's Info list: its guide notes open just to the left of the list. */
-.hud-card.on {
+.hud-card.on,
+.hud-card.on:hover:not(:disabled) {
   background: #fff1cc;
   color: var(--ink);
   outline: 2px solid #b8862c;
@@ -17026,7 +17027,8 @@ html.acting .who {
   letter-spacing: 0.04em;
   color: var(--ink-soft);
 }
-.hud-npc-side {
+.hud-npc-side,
+.hud-side {
   position: absolute;
   top: 0;
   right: calc(100% + 8px);
@@ -17040,11 +17042,101 @@ html.acting .who {
   pointer-events: auto;
   font-size: 13px;
 }
-.hud-npc-side .hud-detail {
+.hud-npc-side .hud-detail,
+.hud-side .hud-detail {
   border: none;
   background: none;
 }
-.hud-npc-side .hud-x {
+.hud-npc-side .hud-x,
+.hud-side .hud-x {
   margin-left: auto;
   font-size: 16px;
+}
+/* The guide's places and puzzles: a parchment scroll, rolled on a wooden rod at each end. */
+.hud-scroll {
+  position: relative;
+  margin: 10px 4px 8px;
+  padding: 10px 8px;
+  border-left: 1px solid #c9a96a;
+  border-right: 1px solid #c9a96a;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(120, 80, 30, 0.12), transparent 60%),
+    radial-gradient(ellipse at 50% 100%, rgba(120, 80, 30, 0.12), transparent 60%),
+    linear-gradient(90deg, #e8d3a0, #f6e8c4 12%, #f8ecce 50%, #f6e8c4 88%, #e8d3a0);
+  box-shadow: inset 0 0 18px rgba(120, 80, 30, 0.18);
+}
+.hud-scroll::before,
+.hud-scroll::after {
+  content: '';
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(#9a6a35, #5a3615 55%, #3d240d);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.hud-scroll::before {
+  top: -6px;
+}
+.hud-scroll::after {
+  bottom: -6px;
+}
+.hud-scroll-list {
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.hud-scroll-list li + li {
+  border-top: 1px dashed rgba(138, 106, 42, 0.45);
+}
+.hud-scroll-list button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: #3a2810;
+  cursor: pointer;
+}
+.hud-scroll-list button:hover {
+  background: rgba(184, 134, 44, 0.12);
+}
+.hud-scroll-list button.on,
+.hud-scroll-list button.on:hover:not(:disabled) {
+  background: rgba(184, 134, 44, 0.24);
+}
+.hud-scroll-list b {
+  display: block;
+  font: 700 13px var(--serif);
+}
+.hud-scroll-list small {
+  display: block;
+  margin-top: 1px;
+  color: #6b5232;
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.3;
+}
+/* A wax seal beside each entry. */
+.hud-scroll-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c8483a, #8e1f16);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color: #f6dcc0;
+  font-size: 11px;
+  font-style: normal;
 }
