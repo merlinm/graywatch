@@ -5,6 +5,7 @@
  */
 
 import { spell, spellEntry } from './spells';
+import { METAMAGIC_NAMES, type Metamagic } from './types';
 
 /** An event as stored: its type, the stream it is on, and what it says. */
 export interface LogEvent {
@@ -187,7 +188,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
     case 'spell.cast':
-      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}`;
+      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}`;
     case 'save.prompted':
       return `${name(p.prompt.creatureId)} must make a ${p.prompt.ability.toUpperCase()} save (${p.prompt.label})`;
     case 'reaction.pending':

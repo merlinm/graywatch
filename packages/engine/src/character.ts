@@ -35,6 +35,8 @@ import {
   type Spellcasting,
   DEFAULT_CAMPAIGN_ROLLS,
   type CampaignRolls,
+  METAMAGIC,
+  type Metamagic,
 } from './types';
 
 /* ================================================================== */
@@ -1995,6 +1997,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'action-surge') traits.actionSurge = { uses: f.uses?.max ?? 1 };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
+    if (f.id.startsWith('metamagic-') && METAMAGIC.includes(f.id.slice(10) as Metamagic)) (traits.metamagic ??= []).push(f.id.slice(10) as Metamagic);
+    if (f.id === 'elemental-affinity' && ancestor) traits.affinity = ancestor;
     /* Protection wants a shield on the arm (not set aside); the others an open hand or none. */
     if (f.id === 'style-protection' && shield) traits.guard = { name: f.name, near: 'target' };
     if (f.id === 'guardians-instinct') traits.guard = { name: f.name, near: 'target' };

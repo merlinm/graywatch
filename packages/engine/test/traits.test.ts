@@ -11,6 +11,7 @@ import {
   type Attack,
   type CharacterEvent,
   type CreatureTraits,
+  type Metamagic,
   type SceneLogEvent,
 } from '../src';
 import { CLERIC, ev, player, sq, Table, WIZARD } from './helpers';
@@ -998,6 +999,110 @@ describe('Font of Magic', () => {
     t.do({ type: 'font', creatureId: 'sorc', burn: 2 }, [], sorc);
     expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(0);
     expect(t.c('sorc').slotsUsed[2]).toBe(1);
+    replays(t);
+  });
+});
+
+describe('Metamagic', () => {
+  const sorc = player('sorc');
+  const FONT = { id: 'font-of-magic', name: 'Font of Magic', summary: 's', automated: true, uses: { max: 6, per: 'long' as const }, source: 'test' };
+  const CASTER = {
+    ...WIZARD,
+    spells: ['srd51:spell:fire-bolt', 'srd51:spell:shocking-grasp', 'srd51:spell:bless', 'srd51:spell:fireball'],
+  };
+  const knows = (meta: Metamagic[], affinity?: 'fire') => ({
+    spellcasting: CASTER,
+    sheet: { features: [FONT], traits: { metamagic: meta, ...(affinity ? { affinity } : {}) } },
+  });
+
+  it('Quickened: an action spell for the bonus action, 2 points; Empowered rolls the worst die again', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, knows(['quickened', 'empowered', 'twinned']));
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([20, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], meta: ['quickened', 'twinned'] }, sorc)).toBe('invalid');
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], meta: ['heightened'] }, sorc)).toBe('invalid');
+    /* d20 15 hits; 2d10 (caster level 5) land 1 and 5: the 1, the worst, is rolled again, 9. */
+    const r = t.do({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], meta: ['quickened', 'empowered'] }, [15, 1, 5, 9], sorc);
+    expect(ev(r, 'spell.cast')).toMatchObject({ cost: 'bonus', meta: ['quickened', 'empowered'], points: 3 });
+    expect(t.c('g').hp).toBe(26);
+    expect(t.c('sorc').turn).toMatchObject({ bonusUsed: true, actionUsed: false });
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(3);
+    replays(t);
+  });
+
+  it('Twinned: a one-target spell at two creatures, its level in points (1 for a cantrip)', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, knows(['twinned']));
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.monster(mob('goblin', 'g2', 40), 5, 3);
+    t.start([20, 5, 4]);
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g', 'g2'] }, sorc)).toBe('invalid');
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], meta: ['twinned'] }, sorc)).toBe('invalid');
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'fireball', point: sq(5, 2), meta: ['twinned'] }, sorc)).toBe('invalid');
+    t.do({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g', 'g2'], meta: ['twinned'] }, [15, 5, 5, 15, 6, 6], sorc);
+    expect(t.c('g').hp).toBe(30);
+    expect(t.c('g2').hp).toBe(28);
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(1);
+    replays(t);
+  });
+
+  it('Distant: a touch spell reaches 30 ft', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, knows(['distant']));
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([20, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'shocking-grasp', targets: ['g'] }, sorc)).toBe('out_of_range');
+    t.do({ type: 'cast', casterId: 'sorc', spellId: 'shocking-grasp', targets: ['g'], meta: ['distant'] }, [15, 4, 4], sorc);
+    expect(t.c('g').hp).toBe(32);
+    replays(t);
+  });
+
+  it('Extended: twice as long', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, knows(['extended']));
+    t.hero('ana', 2, 1);
+    t.monster(mob('goblin', 'g', 40), 8, 1);
+    t.start([20, 10, 5]);
+    t.do({ type: 'cast', casterId: 'sorc', spellId: 'bless', targets: ['ana'], meta: ['extended'] }, [], sorc);
+    const fx = t.c('ana').effects[0]!;
+    expect(fx.endsAt! - t.w.scene.clock).toBe(120);
+    replays(t);
+  });
+
+  it('Careful spares an ally in the blast (a sure save, half damage); Heightened puts a foe at disadvantage', () => {
+    const t = new Table({ rows: ['#'.repeat(22), ...Array.from({ length: 4 }, () => `#${'.'.repeat(20)}#`), '#'.repeat(22)] });
+    t.hero('sorc', 1, 1, knows(['careful', 'heightened']));
+    t.hero('ana', 6, 2);
+    t.monster(mob('goblin', 'g', 40), 12, 2);
+    t.start([20, 10, 5]);
+    /* 8d6 of 3s = 24: Ana saves at once and takes 12; the goblin fails. */
+    t.do({ type: 'cast', casterId: 'sorc', spellId: 'fireball', point: sq(9, 2), meta: ['careful'] }, [3, 3, 3, 3, 3, 3, 3, 3, 2], sorc);
+    expect(t.c('ana').hp).toBe(t.c('ana').maxHp - 12);
+    expect(t.c('g').hp).toBe(16);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Heightened: the goblin rolls two d20s, 18 and 2, and keeps the 2. */
+    const h = t.do(
+      { type: 'cast', casterId: 'sorc', spellId: 'fireball', slot: 3, point: sq(14, 2), meta: ['heightened'] },
+      [1, 1, 1, 1, 1, 1, 1, 1, 18, 2],
+      sorc,
+    );
+    expect(ev(h, 'save.rolled')).toMatchObject({ targetId: 'g', success: false, roll: { mode: 'disadvantage' } });
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(4);
+    replays(t);
+  });
+
+  it("Elemental Affinity: a point to resist the ancestor's type for an hour, casting a spell of it", () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, knows([], 'fire'));
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([20, 5]);
+    expect(t.refuse({ type: 'cast', casterId: 'sorc', spellId: 'shocking-grasp', targets: ['g'], ward: true }, sorc)).toBe('invalid');
+    t.do({ type: 'cast', casterId: 'sorc', spellId: 'fire-bolt', targets: ['g'], ward: true }, [2], sorc);
+    expect(t.c('sorc').resist).toContain('fire');
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(1);
     replays(t);
   });
 });

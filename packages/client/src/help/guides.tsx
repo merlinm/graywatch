@@ -808,6 +808,13 @@ const HOUSE_RULES: HelpGuide = {
             bonus action in a fight. A slot you make lasts until your next long rest, and shows as an extra pip by your slots.
           </li>
           <li>
+            <b>Metamagic</b> is picked as you aim a spell: the ember chips by the hint bar are the options you know, each with its cost in sorcery points,
+            greyed with the reason when it can't go on that spell. One per spell, though Empowered goes with another. Quickened makes it a bonus action; Twinned
+            asks for a second creature; Careful spares the allies in it, up to your Charisma modifier (they still take half where a save halves); Heightened
+            gives the first enemy disadvantage on its first save; Empowered rolls your worst damage dice again; Distant and Extended double range and duration.
+            Subtle stays with the GM. A Draconic sorcerer also gets a Ward chip on spells of their ancestor's type: 1 point to resist it for an hour.
+          </li>
+          <li>
             <b>The College of Masks</b> wears its masks from the start menu: each is an action and a Bardic Inspiration use, held by concentration for up to a
             minute, a 30-ft aura that moves with the bard. The Devil and the Jester make each foe that starts its turn in the aura, or first enters it, save
             every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.

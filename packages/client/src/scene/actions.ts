@@ -1,4 +1,4 @@
-import type { Cell, RollMode, SceneIntent } from '@graywatch/engine';
+import type { Cell, Metamagic, RollMode, SceneIntent } from '@graywatch/engine';
 
 /* An action chosen on the sheet, waiting for its target on the map. */
 
@@ -9,7 +9,18 @@ export type Action =
   /** The Help action: an enemy within 5 ft (an ally's next attack on it) or an ally (its next check). */
   | { kind: 'help' }
   /** `aim`: where an area spell was clicked; it is cast only from the Cast button. */
-  | { kind: 'cast'; spellId: string; slot: number; targets: string[]; aim?: Cell; /** The form picked (a spell's variants). */ variant?: string }
+  | {
+      kind: 'cast';
+      spellId: string;
+      slot: number;
+      targets: string[];
+      aim?: Cell;
+      /** The form picked (a spell's variants). */
+      variant?: string;
+      /** A sorcerer's Metamagic for it, and Elemental Affinity's ward. */
+      meta?: Metamagic[];
+      ward?: boolean;
+    }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
   | { kind: 'zone'; zoneId: string }
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */

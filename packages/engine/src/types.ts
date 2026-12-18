@@ -129,6 +129,8 @@ export interface Attack {
   critExtraDice?: number;
   /** Damage dice of this many or less are rolled again, once (Great Weapon Fighting: 2). */
   rerollBelow?: number;
+  /** Empowered Spell: this many of the damage dice, the worst, rolled again once. */
+  empower?: number;
   /** Extra damage on a hit only sometimes: once a turn, with advantage or an ally at hand, or on a wounded foe. */
   conditional?: ConditionalDamage[];
   /**
@@ -173,6 +175,10 @@ export interface CreatureTraits {
   healBonuses?: { bonus: number; plusSpellLevel?: boolean; spells?: string[]; school?: string; source: string }[];
   /** Its cantrips' damage still halves on a successful save (Potent Cantrip). */
   potentCantrip?: boolean;
+  /** The Metamagic options it knows (a sorcerer); paid from its sorcery points. */
+  metamagic?: Metamagic[];
+  /** Elemental Affinity: the damage type it may spend a sorcery point to resist, casting a spell of it. */
+  affinity?: DamageType;
   /** An ability modifier added to the damage of matching spells: once a cast, or to each hit (Agonizing Blast). */
   spellDamage?: { school?: string; types?: DamageType[]; spells?: string[]; bonus: number; dice?: string; eachHit?: boolean; source: string }[];
   /** Temporary hit points when it drops a hostile creature to 0 (Dark One's Blessing). */
@@ -255,7 +261,8 @@ export interface KengoTraits {
 }
 /** What a save is against, for advantages that only count against some things. */
 /** What a save is against, for features that give advantage on some ('concentration': keeping a spell up after damage). */
-export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concentration';
+/** `careful`: Careful Spell, the save is made at once; `heightened`: Heightened Spell, it is made with disadvantage. */
+export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concentration' | 'careful' | 'heightened';
 
 export type Side = 'party' | 'foe' | 'neutral';
 
@@ -728,7 +735,16 @@ export interface InitiativeWait {
 
 export type SaveOutcome =
   /** A spell's save: damage (pre-rolled; halved on a success if `half`) and/or an effect taken on a failure. */
-  | { op: 'spell'; damage: RolledDamage[]; half: boolean; effect: CreatureEffect | null; push?: { from: Cell; ft: number } }
+  | {
+      op: 'spell';
+      damage: RolledDamage[];
+      half: boolean;
+      effect: CreatureEffect | null;
+      push?: { from: Cell; ft: number };
+      /** Metamagic on this creature's save: Careful (it succeeds), Heightened (disadvantage). */
+      careful?: boolean;
+      heightened?: boolean;
+    }
   /** Keep concentrating, or lose the effect. */
   | { op: 'concentration'; effectId: string }
   /** End-of-turn save to shake off an effect. */
@@ -1322,6 +1338,20 @@ export interface SpellZone {
   tempHp?: number;
 }
 
+/** A sorcerer's Metamagic, picked as the spell is cast (Subtle has nothing to change in Graywatch yet). */
+export type Metamagic = 'careful' | 'distant' | 'empowered' | 'extended' | 'heightened' | 'quickened' | 'subtle' | 'twinned';
+export const METAMAGIC: readonly Metamagic[] = ['careful', 'distant', 'empowered', 'extended', 'heightened', 'quickened', 'subtle', 'twinned'];
+export const METAMAGIC_NAMES: Record<Metamagic, string> = {
+  careful: 'Careful Spell',
+  distant: 'Distant Spell',
+  empowered: 'Empowered Spell',
+  extended: 'Extended Spell',
+  heightened: 'Heightened Spell',
+  quickened: 'Quickened Spell',
+  subtle: 'Subtle Spell',
+  twinned: 'Twinned Spell',
+};
+
 export type Dance = 'ballet' | 'waltz' | 'tarantella' | 'pas-de-deux';
 export const DANCES: readonly Dance[] = ['ballet', 'waltz', 'tarantella', 'pas-de-deux'];
 
@@ -1520,6 +1550,12 @@ export type SceneIntent =
        * an ally, reduce an enemy.
        */
       variant?: string;
+      /** A sorcerer's Metamagic for this cast, paid in sorcery points (only Empowered goes with another). */
+      meta?: Metamagic[];
+      /** Heightened Spell: whose save has disadvantage (left out: the first enemy targeted). */
+      heightened?: string;
+      /** Elemental Affinity: 1 sorcery point to resist the ancestor's damage type for an hour. */
+      ward?: boolean;
     }
   | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
   | { type: 'save.expire'; promptId: string }
@@ -1898,6 +1934,9 @@ export type SceneEvent =
       area: string[] | null;
       /** Sleep's hit point pool. */
       pool?: { dice: string; rolls: number[]; total: number };
+      /** Metamagic used, and the sorcery points it cost (Elemental Affinity's ward included). */
+      meta?: Metamagic[];
+      points?: number;
     }
   | { type: 'save.prompted'; prompt: SavePrompt }
   | { type: 'save.closed'; promptId: string }

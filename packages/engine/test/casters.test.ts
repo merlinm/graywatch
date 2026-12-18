@@ -424,6 +424,11 @@ describe("Graywatch's own subclasses", () => {
     expect(atk(autoBuild(C('monk'), 3, 'serpent'), 'Unarmed strike').reachFt).toBe(10);
     /* Initiative: plus Charisma +3 (15, +1 for a human) for a Masks bard's Spotlight. */
     expect(autoBuild(C('bard'), 6, 'masks').sheet.initiative).toBe(autoBuild(C('bard'), 6).sheet.initiative + 3);
+    /* A Draconic sorcerer: its Metamagic picks and Elemental Affinity's type on the traits; sorcery points on Font of Magic. */
+    const drac = autoBuild(C('sorcerer'), 6, 'draconic').sheet;
+    expect(drac.traits?.metamagic).toHaveLength(2);
+    expect(drac.traits?.affinity).toBe(drac.features.find((f) => f.id === 'dragon-ancestor')!.data!.damageType);
+    expect(drac.features.find((f) => f.id === 'font-of-magic')?.uses).toEqual({ max: 6, per: 'long' });
     /* A Dance bard: a fighting style and the dances at 3rd, Extra Attack at 6th; the dances know when it wears medium armor. */
     const dancer = autoBuild(C('bard'), 6, 'starlight').sheet;
     expect(dancer.features.map((f) => f.id)).toEqual(expect.arrayContaining(['dances', 'extra-attack']));

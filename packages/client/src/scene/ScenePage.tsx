@@ -120,6 +120,7 @@ import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
 import { useLore } from '../lore/useLore';
 import { START_OPEN, StartMenu } from './StartMenu';
 import { Upcast } from './Upcast';
+import { MetaChips, metaFor } from './MetaChips';
 import { FloatChat } from './FloatChat';
 import { Sheet, WieldBar } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, edgeOf, followThroughNow, provocation, spellOptions, type Edge, type Option } from './targeting';
@@ -1347,7 +1348,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const targetCount = () => {
     const t = castSpell?.target;
     if (!t || (t.kind !== 'creatures' && t.kind !== 'darts') || action?.kind !== 'cast') return 0;
-    return t.count + (t.perSlot ?? 0) * Math.max(0, action.slot - castSpell!.level);
+    return t.count + (t.perSlot ?? 0) * Math.max(0, action.slot - castSpell!.level) + (action.meta?.includes('twinned') ? 1 : 0);
   };
 
   const summons = (sp: SpellDef) => sp.steps.some((st) => st.op === 'summon');
@@ -1446,7 +1447,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
    * button or, with every target picked, a click on any target.
    */
   const addTarget = async (a: Extract<Action, { kind: 'cast' }>, sp: SpellDef, id: string) => {
-    const max = spellTargets(sp, a.slot);
+    const max = spellTargets(sp, a.slot) + (a.meta?.includes('twinned') ? 1 : 0);
     if (max > 0 && a.targets.length >= max) {
       const intent = castIntent(a);
       if (intent && (await submit(intent))) setAction(null);
@@ -1476,7 +1477,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* A spell on oneself (Spirit Guardians), or on every enemy in sight (Falling Stars), has nothing to aim: picking it casts it. */
   const chooseAction = (a: Action | null, who: Creature | null = actor) => {
     const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
-    if (a?.kind === 'cast' && (sp?.target.kind === 'self' || sp?.target.kind === 'foes') && who) {
+    if (a?.kind === 'cast' && sp && (sp.target.kind === 'self' || sp.target.kind === 'foes') && who && (engineOff || !metaFor(who, sp, a.slot))) {
       setAction(null);
       void submit({ type: 'cast', casterId: who.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) });
       return;
@@ -1522,7 +1523,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const castIntent = (a: Extract<Action, { kind: 'cast' }>): SceneIntent | null => {
     const sp = spell(a.spellId);
     if (!actor || !sp) return null;
-    const base = { type: 'cast' as const, casterId: actor.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) };
+    const base = {
+      type: 'cast' as const,
+      casterId: actor.id,
+      spellId: sp.id,
+      slot: a.slot,
+      ...(a.variant ? { variant: a.variant } : {}),
+      ...(a.meta?.length ? { meta: a.meta } : {}),
+      ...(a.ward ? { ward: true } : {}),
+    };
+    /* Nothing to aim (held back only for its Metamagic). */
+    if (sp.target.kind === 'self' || sp.target.kind === 'foes') return base;
     if (sp.target.kind === 'creatures' || sp.target.kind === 'darts') {
       if (!a.targets.length) return null;
       /* Darts cast before all are aimed: the rest go to the last one picked. */
@@ -3181,10 +3192,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                   onPick={(slot) => setAction({ ...action, slot })}
                 />
               )}
+              {action?.kind === 'cast' && actor && castSpell && !engineOff && (
+                <MetaChips
+                  caster={actor}
+                  spell={castSpell}
+                  slot={action.slot}
+                  meta={action.meta ?? []}
+                  ward={!!action.ward}
+                  onChange={(meta, ward) => {
+                    /* Twinned no more: the second target goes. */
+                    const twin = meta.includes('twinned');
+                    const keep = twin ? action.targets : action.targets.slice(0, Math.max(1, targetCount() - (action.meta?.includes('twinned') ? 1 : 0)));
+                    setAction({ ...action, meta, ward, targets: keep });
+                  }}
+                />
+              )}
               {action?.kind === 'cast' &&
                 actor &&
                 castSpell &&
-                castSpell.target.kind !== 'self' &&
+                (castSpell.target.kind !== 'self' || metaFor(actor, castSpell, action.slot)) &&
                 /* Aimed at creatures with none picked yet: it backs out of the spell instead. */
                 (targetCount() > 0 && !action.targets.length ? (
                   <button className="cast-go cancel" onClick={() => setAction(null)}>

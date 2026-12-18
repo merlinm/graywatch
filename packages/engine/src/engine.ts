@@ -13,6 +13,7 @@ import {
   rollD20,
   resolveMode,
   rollDice,
+  rerollWorst,
   type D20Roll,
   type RollMode,
 } from './dice';
@@ -136,6 +137,9 @@ import {
   VERSES,
   type Verse,
   DANCES,
+  METAMAGIC,
+  METAMAGIC_NAMES,
+  type Metamagic,
   type Dance,
   type ScaleBase,
   type Spellcasting,
@@ -505,13 +509,18 @@ function downedAreProne(c: Ctx, ids: readonly string[]) {
 }
 
 function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean, attack?: Attack, halve = false): DamageRecord[] {
-  return parts.map((p, i) => {
-    /* Savage Attacks, Brutal Critical: the weapon's die once more on a critical hit. */
-    const r = rollDice(p.dice, c.rng, {
+  /* Savage Attacks, Brutal Critical: the weapon's die once more on a critical hit. */
+  const rolled = parts.map((p, i) =>
+    rollDice(p.dice, c.rng, {
       doubleDice: crit,
       ...(crit && i === 0 && attack?.critExtraDice ? { extraDice: attack.critExtraDice } : {}),
       ...(i === 0 && attack?.rerollBelow ? { rerollBelow: attack.rerollBelow } : {}),
-    });
+    }),
+  );
+  /* Empowered Spell: the worst dice again. */
+  if (attack?.empower) rerollWorst(rolled, attack.empower, c.rng);
+  return parts.map((p, i) => {
+    const r = rolled[i]!;
     const whole = Math.max(0, r.total + p.bonus);
     const raw = halve ? Math.floor(whole / 2) : whole;
     return { type: p.type, dice: p.dice, rolls: keptRolls(r), bonus: p.bonus, raw, ...adjustDamage(target, p, raw) };
@@ -779,8 +788,8 @@ function rollSave(
   let total = 0;
   let success = false;
   let bonusDice: BonusDie[] = [];
-  /* A spell's summoned weapon shrugs off every save (house rule). */
-  const sure = !!target.summon;
+  /* A spell's summoned weapon shrugs off every save (house rule); so does a creature a sorcerer's Careful Spell spares. */
+  const sure = !!target.summon || threats.includes('careful');
   if (sure) success = true;
   else if (!sc.autoFail) {
     if (natural) {
@@ -847,13 +856,15 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
   if (conditions.includes('charmed')) out.add('charmed');
   if (conditions.includes('frightened')) out.add('frightened');
   if (then.op === 'concentration') out.add('concentration');
+  if (then.op === 'spell' && then.careful) out.add('careful');
+  if (then.op === 'spell' && then.heightened) out.add('heightened');
   return [...out];
 }
 
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
   const mode = rollBy(c.w.scene.settings, target.controller, 'saves');
   const threats = threatsOf(c, target.id, then);
-  if (mode === 'engine' || target.controller === null || target.summon || saveContext(target, ability, threats).autoFail) {
+  if (mode === 'engine' || target.controller === null || target.summon || threats.includes('careful') || saveContext(target, ability, threats).autoFail) {
     const success = rollSave(c, target, ability, dc, label, 'server', undefined, threats);
     saveOutcome(c, target.id, success, then, sourceId, ability);
     return;
@@ -1287,7 +1298,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
           },
         }
       : c;
-    const records = rollDamage(typed, t, parts, crit, flat ? { ...ctx.attack, rerollBelow: undefined } : ctx.attack, halve);
+    const records = rollDamage(typed, t, parts, crit, flat ? { ...ctx.attack, rerollBelow: undefined, empower: undefined } : ctx.attack, halve);
     if (flat && k !== flat.length) fail('invalid', `${flat.length - k} dice too many`);
     dealDamage(c, attackerId, targetId, records, crit);
   }
@@ -2251,11 +2262,15 @@ function diceCount(expr: string): number {
   return parseDice(expr).reduce((n, t) => n + ('sides' in t ? t.count : 0), 0);
 }
 
-function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature): RolledDamage[] {
+function spellDamage(c: Ctx, specs: DamageSpec[], sp: SpellDef, slot: number, caster: Creature, empower = 0): RolledDamage[] {
   /* The player's own dice where they rolled them. */
   const rng = c.spellDice ?? c.rng;
-  return spellDamageDice(specs, sp, slot, caster).map((d) => {
-    const r = rollDice(d.dice, rng);
+  const parts = spellDamageDice(specs, sp, slot, caster);
+  const rolled = parts.map((d) => rollDice(d.dice, rng));
+  /* Empowered Spell: the worst dice rolled again, by the server. */
+  if (empower) rerollWorst(rolled, empower, c.rng);
+  return parts.map((d, k) => {
+    const r = rolled[k]!;
     return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
   });
 }
@@ -2309,13 +2324,55 @@ interface CastPlan {
   toward: Cell | null;
   /** The form picked (a spell's variants; Enlarge/Reduce: enlarge or reduce). */
   variant: string | null;
+  /** Metamagic, and what it costs in sorcery points with Elemental Affinity's ward. */
+  meta: Metamagic[];
+  points: number;
+  ward: boolean;
+  /** Careful Spell: the creatures spared; Heightened Spell: the one whose save has disadvantage. */
+  careful: string[];
+  heightened: string | null;
+  /** Empowered Spell: how many damage dice may be rolled again. */
+  empower: number;
+}
+
+/** What a Metamagic option costs on this spell cast with this slot (Twinned: the spell's level, 1 for a cantrip). */
+export const metamagicCost = (m: Metamagic, slot: number) => (m === 'twinned' ? Math.max(1, slot) : m === 'heightened' ? 3 : m === 'quickened' ? 2 : 1);
+
+/** The damage types a spell deals. */
+const spellDamageTypes = (sp: SpellDef): DamageType[] =>
+  sp.steps.flatMap((st) => ((st.op === 'save' || st.op === 'damage' || st.op === 'attack') && st.damage ? st.damage.map((d) => d.type) : []));
+
+/** Why this Metamagic does nothing for this spell (null: it can be used). */
+export function metamagicWhy(m: Metamagic, sp: SpellDef, slot: number): string | null {
+  const t = sp.target;
+  const saves = sp.steps.some((st) => st.op === 'save');
+  switch (m) {
+    case 'careful':
+      return saves ? null : 'only on a spell that calls for saves';
+    case 'heightened':
+      return saves ? null : 'only on a spell that calls for a save';
+    case 'empowered':
+      return spellDamageTypes(sp).length ? null : 'only on a spell that deals damage';
+    case 'extended':
+      return sp.durationRounds !== null && sp.durationRounds >= 10 ? null : 'only on a spell that lasts a minute or more';
+    case 'distant':
+      return sp.rangeFt === 'self' ? 'not on a spell with a range of self' : null;
+    case 'quickened':
+      return sp.castingTime === 'action' ? null : 'only on a spell cast with an action';
+    case 'twinned':
+      return isArea(t) || t.kind === 'self' || t.kind === 'foes' || t.kind === 'point' || t.kind === 'darts' || targetCount(sp, slot) !== 1
+        ? 'only on a spell that targets one creature and no more'
+        : null;
+    case 'subtle':
+      return 'nothing to hide here: no one in Graywatch counters a spell by seeing it cast';
+  }
 }
 
 /** Checks everything about a cast before anything happens. */
 function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   const gmSpell = typeof i.spellId === 'string' && !spell(i.spellId) ? spellEntry(i.spellId) : undefined;
   if (gmSpell) fail('invalid', `${gmSpell.name} is played with the GM: tick its slot off by hand`);
-  const sp = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
+  let sp: SpellDef = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
   const who = view(c, i.casterId);
   const inFight = c.w.scene.mode === 'combat' && who.inCombat;
   /* A reaction spell (house rule): cast at any moment, on anyone's turn, with the reaction; never in the middle of something waiting. */
@@ -2346,7 +2403,14 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
       );
   }
   if (inFight && sp.castingTime === 'longer') fail('wrong_mode', `${sp.name} takes ${sp.castingText ?? 'too long'} to cast: not in the middle of combat`);
-  const cost = inFight && sp.castingTime !== 'longer' ? sp.castingTime : 'none';
+  /* Metamagic: known, not more than one (Empowered aside), and of use on this spell. */
+  const meta = Array.isArray(i.meta) ? [...new Set(i.meta)] : [];
+  for (const m of meta) {
+    if (!METAMAGIC.includes(m)) fail('invalid', `no Metamagic "${String(m).slice(0, 32)}"`);
+    if (!who.traits?.metamagic?.includes(m)) fail('invalid', `${who.name} does not know ${METAMAGIC_NAMES[m]}`);
+  }
+  if (meta.filter((m) => m !== 'empowered').length > 1) fail('invalid', 'only one Metamagic on a spell, besides Empowered Spell');
+  const cost = inFight && sp.castingTime !== 'longer' ? (meta.includes('quickened') && sp.castingTime === 'action' ? 'bonus' : sp.castingTime) : 'none';
   if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
   if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
 
@@ -2357,6 +2421,20 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     const left = (sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0);
     if (left <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
   }
+  for (const m of meta) {
+    const why = metamagicWhy(m, sp, slot);
+    if (why) fail('invalid', `${METAMAGIC_NAMES[m]}: ${why}`);
+  }
+  /* Elemental Affinity: a spell of the ancestor's damage type. */
+  const ward = !!i.ward;
+  if (ward && (!who.traits?.affinity || !spellDamageTypes(sp).includes(who.traits.affinity)))
+    fail('invalid', `${who.name} can ward only casting a spell of their ancestor's damage type`);
+  const points = meta.reduce((n, m) => n + metamagicCost(m, slot), 0) + (ward ? 1 : 0);
+  if (points > sorceryLeft(who)) fail('invalid', `${who.name} has ${sorceryLeft(who)} sorcery points; that takes ${points}`);
+  /* Distant Spell: twice the range, or 30 ft for a touch. Extended Spell: twice as long, up to 24 hours. */
+  if (meta.includes('distant')) sp = { ...sp, rangeFt: sp.rangeFt === 'touch' ? 30 : sp.rangeFt === 'self' ? sp.rangeFt : sp.rangeFt * 2 };
+  if (meta.includes('extended') && sp.durationRounds !== null) sp = { ...sp, durationRounds: Math.min(14_400, sp.durationRounds * 2) };
+  const twin = meta.includes('twinned');
 
   const b = board(c);
   const t = sp.target;
@@ -2398,7 +2476,8 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     /* Nothing to aim. */
   } else {
     const ids = Array.isArray(i.targets) && i.targets.length ? i.targets : fail('invalid', `${sp.name} needs a target`);
-    const n = targetCount(sp, slot);
+    const n = targetCount(sp, slot) + (twin ? 1 : 0);
+    if (twin && new Set(ids).size !== 2) fail('invalid', 'Twinned Spell: name two creatures');
     if (t.kind === 'darts') {
       if (ids.length !== n) fail('invalid', `${sp.name} has ${n} darts: name a target for each`);
     } else {
@@ -2438,7 +2517,24 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     point: aimsAtPoint(t) && isPt(i.point) ? { x: i.point.x, y: i.point.y } : null,
     toward: aimsToward(t) && isPt(i.toward) ? { x: i.toward.x, y: i.toward.y } : null,
     variant: variantOf(sp, i.variant),
+    meta,
+    points,
+    ward,
+    ...spellMeta(c, who, meta, targets, i.heightened),
   };
+}
+
+/** Careful Spell's spared (allies among the targets, up to the Charisma modifier); Heightened Spell's one; Empowered Spell's dice. */
+function spellMeta(c: Ctx, who: Creature, meta: Metamagic[], targets: string[], pick: unknown) {
+  const cha = Math.max(1, abilityMod(who.abilities.cha));
+  const unique = [...new Set(targets)];
+  const careful = meta.includes('careful') ? unique.filter((id) => !isHostile(who, view(c, id))).slice(0, cha) : [];
+  let heightened: string | null = null;
+  if (meta.includes('heightened')) {
+    if (pick !== undefined && !unique.includes(pick as string)) fail('invalid', "Heightened Spell: pick one of the spell's targets");
+    heightened = (pick as string | undefined) ?? unique.find((id) => isHostile(who, view(c, id))) ?? unique[0] ?? null;
+  }
+  return { careful, heightened, empower: meta.includes('empowered') ? cha : 0 };
 }
 
 /** The form a cast picks: one of the spell's variants (it must pick one), or Enlarge/Reduce's. */
@@ -2478,8 +2574,26 @@ function castSpell(c: Ctx, plan: CastPlan) {
     toward: plan.toward,
     area: plan.area,
     ...(pool ? { pool } : {}),
+    ...(plan.meta.length ? { meta: plan.meta } : {}),
+    ...(plan.points ? { points: plan.points } : {}),
   });
   if (slot > 0) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (plan.points) spendSorcery(c, caster, plan.points, [...plan.meta.map((m) => METAMAGIC_NAMES[m]), ...(plan.ward ? ['Elemental Affinity'] : [])].join(', '));
+  /* Elemental Affinity: resistance to the ancestor's damage type for an hour. */
+  if (plan.ward && caster.traits?.affinity)
+    gainEffect(c, caster.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}`,
+      spellId: 'elemental-affinity',
+      name: `Elemental Affinity (resist ${caster.traits.affinity})`,
+      caster: refOf(c, caster.id),
+      concentration: false,
+      conditions: [],
+      mods: { resist: [caster.traits.affinity] },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 3600,
+      tickOn: null,
+    });
   if (actionUses(sp)) {
     const key = actionUseKey(sp.id);
     live(c, caster.id, { type: 'uses.spent', targetId: caster.id, featureId: key, used: (caster.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
@@ -2501,6 +2615,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
           toHit: attackBonus,
           damage: [],
           ...(st.kind === 'melee' ? { reachFt: Math.max(5, range) } : { rangeFt: [range, range] as [number, number] }),
+          ...(plan.empower ? { empower: plan.empower } : {}),
         };
         /* One attack per target; per ray when the spell has several (Scorching Ray), the same target again included. */
         const shots = sp.target.kind === 'darts' ? plan.targets : unique;
@@ -2541,7 +2656,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
         break;
       }
       case 'save': {
-        const damage = st.damage ? spellDamage(c, st.damage, sp, slot, caster) : [];
+        const damage = st.damage ? spellDamage(c, st.damage, sp, slot, caster, plan.empower) : [];
         const fx = st.effect ? makeEffect(c, sp, caster, st.effect, { ability: st.ability, dc: saveDc }) : null;
         for (const id of unique) {
           const x = creatureOf(c.w, id);
@@ -2549,7 +2664,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
           /* Potent Cantrip: a cantrip's damage still halves on a success. */
           const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
           const push = st.pushFt ? { push: { from: { ...caster.pos }, ft: st.pushFt } } : {};
-          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push });
+          const meta = { ...(plan.careful.includes(id) ? { careful: true } : {}), ...(plan.heightened === id ? { heightened: true } : {}) };
+          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage, half, effect: fx, ...push, ...meta });
         }
         if (fx?.concentration) settleConcentration(c, caster.id);
         break;
@@ -2558,7 +2674,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
         for (const id of plan.targets) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
-          dealDamage(c, caster.id, id, toRecords(x, spellDamage(c, st.damage, sp, slot, caster)), false);
+          dealDamage(c, caster.id, id, toRecords(x, spellDamage(c, st.damage, sp, slot, caster, plan.empower)), false);
         }
         break;
       case 'heal':

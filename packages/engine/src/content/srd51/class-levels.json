@@ -2546,7 +2546,7 @@
                     "id": "metamagic-careful",
                     "name": "Careful Spell",
                     "summary": "1 sorcery point: when you cast a spell that forces saves, up to your Charisma modifier (at least 1) of the creatures you choose succeed automatically.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2560,7 +2560,7 @@
                     "id": "metamagic-distant",
                     "name": "Distant Spell",
                     "summary": "1 sorcery point: double a spell's range, or make a touch spell's range 30 ft.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2574,7 +2574,7 @@
                     "id": "metamagic-empowered",
                     "name": "Empowered Spell",
                     "summary": "1 sorcery point: reroll up to your Charisma modifier (at least 1) of a spell's damage dice, keeping the new rolls. Works alongside other Metamagic.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2588,7 +2588,7 @@
                     "id": "metamagic-extended",
                     "name": "Extended Spell",
                     "summary": "1 sorcery point: double a spell's duration of 1 minute or longer, up to 24 hours.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2602,7 +2602,7 @@
                     "id": "metamagic-heightened",
                     "name": "Heightened Spell",
                     "summary": "3 sorcery points: one target of the spell has disadvantage on its first save against it.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2616,7 +2616,7 @@
                     "id": "metamagic-quickened",
                     "name": "Quickened Spell",
                     "summary": "2 sorcery points: cast a spell whose casting time is 1 action as a bonus action.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2644,7 +2644,7 @@
                     "id": "metamagic-twinned",
                     "name": "Twinned Spell",
                     "summary": "Sorcery points equal to the spell's level (1 for a cantrip): a spell that targets one creature and can't target more also targets a second creature in range.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2789,7 +2789,7 @@
                     "id": "metamagic-careful",
                     "name": "Careful Spell",
                     "summary": "1 sorcery point: when you cast a spell that forces saves, up to your Charisma modifier (at least 1) of the creatures you choose succeed automatically.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2803,7 +2803,7 @@
                     "id": "metamagic-distant",
                     "name": "Distant Spell",
                     "summary": "1 sorcery point: double a spell's range, or make a touch spell's range 30 ft.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2817,7 +2817,7 @@
                     "id": "metamagic-empowered",
                     "name": "Empowered Spell",
                     "summary": "1 sorcery point: reroll up to your Charisma modifier (at least 1) of a spell's damage dice, keeping the new rolls. Works alongside other Metamagic.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2831,7 +2831,7 @@
                     "id": "metamagic-extended",
                     "name": "Extended Spell",
                     "summary": "1 sorcery point: double a spell's duration of 1 minute or longer, up to 24 hours.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2845,7 +2845,7 @@
                     "id": "metamagic-heightened",
                     "name": "Heightened Spell",
                     "summary": "3 sorcery points: one target of the spell has disadvantage on its first save against it.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2859,7 +2859,7 @@
                     "id": "metamagic-quickened",
                     "name": "Quickened Spell",
                     "summary": "2 sorcery points: cast a spell whose casting time is 1 action as a bonus action.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -2887,7 +2887,7 @@
                     "id": "metamagic-twinned",
                     "name": "Twinned Spell",
                     "summary": "Sorcery points equal to the spell's level (1 for a cantrip): a spell that targets one creature and can't target more also targets a second creature in range.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }

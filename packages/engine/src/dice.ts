@@ -105,6 +105,23 @@ export function rollDice(expr: string, rng: Rng, opts: RollOptions = {}): DiceRe
   return { expr, total, terms };
 }
 
+/**
+ * Empowered Spell: rolls again up to `n` of the dice, the worst first (those
+ * under their average only), and the new rolls stand. Changes the results in
+ * place; dice under a keep rule are left alone.
+ */
+export function rerollWorst(results: DiceResult[], n: number, rng: Rng): void {
+  const low: { r: DiceResult; t: RolledDiceTerm; i: number; by: number }[] = [];
+  for (const r of results)
+    for (const t of r.terms)
+      if ('rolls' in t && !t.keep) t.rolls.forEach((v, i) => (v < (t.sides + 1) / 2 ? low.push({ r, t, i, by: v - (t.sides + 1) / 2 }) : null));
+  for (const x of low.sort((a, b) => a.by - b.by).slice(0, Math.max(0, n))) {
+    const again = rng.int(x.t.sides);
+    x.r.total += x.t.sign * (again - x.t.rolls[x.i]!);
+    x.t.rolls[x.i] = again;
+  }
+}
+
 /** Flat list of every die that counted, for compact event payloads. */
 export const keptRolls = (r: DiceResult): number[] => r.terms.flatMap((t) => ('rolls' in t ? t.kept.map((i) => t.rolls[i]!) : []));
 
