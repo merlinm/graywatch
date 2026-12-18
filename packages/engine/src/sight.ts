@@ -127,23 +127,24 @@ export const DIM_SIGHT_FT = 60;
 export const DARK_SIGHT_FT = 0;
 
 /**
- * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light). `lit`: lightCells, if
+ * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light; in bright light an
+ * extra point may look only so far, `rangeFt`). `lit`: lightCells, if
  * already worked out. `whose`: only these of the party look (a player's own tokens). `known`: cells already revealed ('1' each), whose
  * being seen by a light's grace needn't be found out again (the fog's reveal asks only what is new).
  */
 export function partySight(
   board: Board,
   light: LightLevel,
-  extra: { creature: Creature; at: Cell }[] = [],
+  extra: { creature: Creature; at: Cell; rangeFt?: number }[] = [],
   lit?: Uint8Array,
   whose?: (c: Creature) => boolean,
   known?: string | null,
 ): Uint8Array {
   const out = new Uint8Array(board.map.width * board.map.height);
   const eyes = partyEyes(board).filter((c) => !whose || whose(c));
-  const looks = [...eyes.map((c) => ({ creature: c, at: c.pos })), ...extra];
+  const looks: { creature: Creature; at: Cell; rangeFt?: number }[] = [...eyes.map((c) => ({ creature: c, at: c.pos })), ...extra];
   if (light === 'bright') {
-    for (const e of looks) viewshed(board.map, e.at, Infinity, out);
+    for (const e of looks) viewshed(board.map, e.at, e.rangeFt ?? Infinity, out);
     return out;
   }
   /*

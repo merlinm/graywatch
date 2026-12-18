@@ -264,6 +264,14 @@ export function decideScene(world: World, intent: SceneIntent, ctx: SceneDecideC
 
 /** How often along a path the party looks around as it walks, in feet. */
 const LOOK_EVERY_FT = 5;
+/*
+ * In bright light a look sees across the map: most looks along a path go
+ * only so far (what is near changes step by step: a door passed, a corner
+ * turned), and one in so many feet, at each turn of the path, and where it
+ * ends, looks all the way (from a few feet on, what is far looks the same).
+ */
+const NEAR_LOOK_FT = 60;
+const FAR_LOOK_EVERY_FT = 20;
 
 /**
  * With the fog on and not paused: whatever the party now sees, from where
@@ -275,20 +283,26 @@ function revealFog(c: Ctx, events: Routed[]) {
   const b = board(c);
   const light = c.w.scene.light ?? 'bright';
   const eyes = new Set(partyEyes(b).map((x) => x.id));
-  const along: { creature: Creature; at: Cell }[] = [];
+  const along: { creature: Creature; at: Cell; rangeFt?: number }[] = [];
   for (const r of events) {
     if (r.event.type !== 'moved' || !eyes.has(r.event.creatureId)) continue;
     const who = b.creatures[r.event.creatureId]!;
-    /* Waypoints joined by straight lines: look around every few feet along each. */
+    /* Waypoints joined by straight lines: look around every few feet along each (all the way at each waypoint, and every so often). */
     const points = [r.event.from, ...r.event.path];
+    let sinceFar = 0;
     for (let k = 1; k < points.length; k++) {
       const a = points[k - 1]!;
       const z = points[k]!;
       const len = Math.hypot(z.x - a.x, z.y - a.y);
-      for (let d = 0; d < len; d += LOOK_EVERY_FT)
-        along.push({ creature: who, at: { x: Math.round(a.x + ((z.x - a.x) * d) / len), y: Math.round(a.y + ((z.y - a.y) * d) / len) } });
+      for (let d = 0; d < len; d += LOOK_EVERY_FT) {
+        const far = d === 0 || sinceFar >= FAR_LOOK_EVERY_FT;
+        sinceFar = far ? LOOK_EVERY_FT : sinceFar + LOOK_EVERY_FT;
+        const at = { x: Math.round(a.x + ((z.x - a.x) * d) / len), y: Math.round(a.y + ((z.y - a.y) * d) / len) };
+        along.push(far ? { creature: who, at } : { creature: who, at, rangeFt: NEAR_LOOK_FT });
+      }
     }
   }
+  /* Where the walk ends, the walker looks all the way: it stands there (with the party's other eyes). */
   const runs = newlyRevealed(partySight(b, light, along, undefined, undefined, f.revealed), f.revealed);
   if (runs.length) scene(c, { type: 'fog.revealed', runs });
 }
