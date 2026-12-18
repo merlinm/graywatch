@@ -907,6 +907,39 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const costFt = Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9);
     return costFt <= budget(c) ? { path: [to], costFt } : null;
   };
+  /*
+   * Ground in the fog the viewer has never seen: a move there that cannot be
+   * made (a wall, a drop they don't know of) goes as near as it can, and
+   * stops there, rather than say no and give away what the fog hides. What
+   * each point costs to walk to is worked out once per board and token.
+   */
+  const fogCosts = useRef<{ board: RulesBoard; id: string; budgetFt: number; costFt: Float64Array } | null>(null);
+  const towardFog = (c: Creature, to: Cell): { path: Cell[]; costFt: number } | null => {
+    if (!board || !fogView || !fog || freeMoves) return null;
+    const { width: w, height: h } = board.map;
+    if (to.x < 0 || to.y < 0 || to.x >= w || to.y >= h || fog.cells[to.y * w + to.x] !== 0) return null;
+    const budgetFt = budget(c);
+    let f = fogCosts.current;
+    if (!f || f.board !== board || f.id !== c.id || f.budgetFt !== budgetFt) {
+      const walk = walkCosts(board, c.id, budgetFt);
+      if (!walk) return null;
+      f = fogCosts.current = { board, id: c.id, budgetFt, costFt: walk.costFt };
+    }
+    /* Ring by ring out from the target: the nearest point it can get to (no ring past the best found can hold a nearer one). */
+    let best: Cell | null = null;
+    let bestD = Infinity;
+    for (let r = 1; r < Math.max(w, h) && r < bestD; r++)
+      for (let y = Math.max(0, to.y - r); y <= Math.min(h - 1, to.y + r); y++) {
+        const edge = y === to.y - r || y === to.y + r;
+        const xs = edge ? Array.from({ length: 2 * r + 1 }, (_, k) => to.x - r + k) : [to.x - r, to.x + r];
+        for (const x of xs) {
+          if (x < 0 || x >= w || (x === c.pos.x && y === c.pos.y) || !Number.isFinite(f.costFt[y * w + x]!)) continue;
+          const d = Math.hypot(x - to.x, y - to.y);
+          if (d < bestD) ((bestD = d), (best = { x, y }));
+        }
+      }
+    return best ? route(c.id, best) : null;
+  };
   const planPath = useCallback(
     (id: string, to: Cell) => {
       const c = board?.creatures[id];
@@ -916,12 +949,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         const off = to.x < 0 || to.y < 0 || to.x >= width || to.y >= height || (to.x === c.pos.x && to.y === c.pos.y);
         return off ? null : { path: [to], warn: null, ...(freeHand ? {} : { costFt: Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9) }) };
       }
-      const found = c && route(id, to);
+      const found = c && (route(id, to) ?? towardFog(c, to));
       if (found && freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
       if (!found) return null;
       return { path: found.path, warn: provocation(board!, c!, found.path, !!combat && c!.inCombat)?.at ?? null, costFt: found.costFt };
     },
-    [board, combat, freeMoves, freeHand],
+    [board, combat, freeMoves, freeHand, fog, fogView],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   /*
    * How far a dragged token may go this turn: its feet of movement left, and
