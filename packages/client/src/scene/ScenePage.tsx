@@ -39,6 +39,8 @@ import {
   movementBudget,
   numbered,
   defaultSlot,
+  sorceryLeft,
+  FONT_COST,
   spell,
   SHAPE_COLORS,
   spellArea,
@@ -237,6 +239,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [hover, setHover] = useState<Cell | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number; p: Cell; tokenId: string | null } | null>(null);
+  /* Font of Magic's menu, opened from the turn bar's sorcery gem: where, and for whom. */
+  const [fontMenu, setFontMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [menuArea, setMenuArea] = useState<Set<number> | null>(null);
   const [timeMenu, setTimeMenu] = useState(false);
   /* The GM's help over the map screen, open. */
@@ -3049,6 +3053,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
                 helping={action?.kind === 'help' && selected === activeId}
                 inspiring={action?.kind === 'target' && action.intent === 'inspire' && selected === activeId}
+                onFont={
+                  engineOff
+                    ? undefined
+                    : (at) => {
+                        const r = mapArea.current?.getBoundingClientRect();
+                        if (r) setFontMenu(fontMenu ? null : { x: at.left - r.left, y: at.top - r.top, id: activeId });
+                      }
+                }
                 onInspire={
                   engineOff
                     ? undefined
@@ -3224,6 +3236,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               ) : null;
             })()}
 
+          {fontMenu && board.creatures[fontMenu.id] && (
+            <ContextMenu
+              x={fontMenu.x}
+              y={fontMenu.y}
+              title="Font of Magic"
+              subtitle={`${sorceryLeft(board.creatures[fontMenu.id]!)} of ${board.creatures[fontMenu.id]!.sorceryMax} sorcery points${combat ? ', for the bonus action' : ''}`}
+              items={fontItems(board.creatures[fontMenu.id]!, (i) => void submit(i))}
+              onClose={() => setFontMenu(null)}
+            />
+          )}
+
           <PromptModal scene={scene} board={board} mine={mine} answers={answersFor} gm={gm} submit={submit} />
           {gm && effectFor && board?.creatures[effectFor] && (
             <EffectModal
@@ -3348,8 +3371,11 @@ function TurnPips({
   onSurge,
   inspiring = false,
   onInspire,
+  onFont,
 }: {
   c: Creature;
+  /** Sorcery points: the sorcerer's gem, clicked, opens Font of Magic's menu by it. */
+  onFont?(at: DOMRect): void;
   /** Bardic Inspiration: the bard's dice left, clicked, pick whom to give one (a bonus action). */
   onInspire?(): void;
   inspiring?: boolean;
@@ -3405,6 +3431,21 @@ function TurnPips({
       ♪<span className="turn-pip-count">{diceLeft}</span>
     </button>
   ) : null;
+  /* Sorcery points: a resource, made into spell slots and back again (Font of Magic); Metamagic draws on them too. */
+  const points = c.sorceryMax ? sorceryLeft(c) : null;
+  const sorcery =
+    points === null ? null : (
+      <button
+        type="button"
+        className={`turn-pip sorcery ${points ? '' : 'spent'}`}
+        disabled={!onFont}
+        title={`Sorcery points: ${points} of ${c.sorceryMax}. Click for Font of Magic: make a spell slot from points, or a slot into points (bonus action)`}
+        aria-label={`Sorcery points, ${points} left`}
+        onClick={(e) => onFont?.(e.currentTarget.getBoundingClientRect())}
+      >
+        ✷<span className="turn-pip-count">{points}</span>
+      </button>
+    );
   /* An inspiration die this creature holds: spent on its own. */
   const held = c.effects.find((fx) => fx.mods.inspired);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
@@ -3478,6 +3519,7 @@ function TurnPips({
         ),
       )}
       {inspiration}
+      {sorcery}
       {held && (
         <span
           className="turn-pip inspired"
@@ -3489,4 +3531,32 @@ function TurnPips({
       )}
     </span>
   );
+}
+
+/** Font of Magic's menu: a slot made from sorcery points (1st-5th), or a slot left burned into points. */
+function fontItems(c: Creature, send: (i: SceneIntent) => void): MenuItem[] {
+  const left = sorceryLeft(c);
+  const room = (c.sorceryMax ?? 0) - left;
+  const bonus = c.inCombat && c.turn.bonusUsed ? 'bonus action used' : null;
+  const slots = c.spellcasting?.slots ?? [];
+  const make = Object.entries(FONT_COST).map(([lv, cost]) => ({
+    label: `Make a level ${lv} slot`,
+    note: `${cost} points`,
+    reason: bonus ?? (left < cost ? `needs ${cost} points` : null),
+    run: () => send({ type: 'font', creatureId: c.id, make: Number(lv) }),
+  }));
+  const burn = slots.flatMap((n, lv) => {
+    const have = lv > 0 ? n - (c.slotsUsed[lv] ?? 0) : 0;
+    return have > 0
+      ? [
+          {
+            label: `Burn a level ${lv} slot (${have} left)`,
+            note: `+${Math.min(lv, room)} points`,
+            reason: bonus ?? (room <= 0 ? 'sorcery points full' : null),
+            run: () => send({ type: 'font', creatureId: c.id, burn: lv }),
+          },
+        ]
+      : [];
+  });
+  return [...make, ...burn];
 }

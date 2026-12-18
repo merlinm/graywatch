@@ -965,3 +965,39 @@ describe('Circle of the Primeval Forest', () => {
     replays(t);
   });
 });
+
+describe('Font of Magic', () => {
+  const sorc = player('sorc');
+  const FONT = { id: 'font-of-magic', name: 'Font of Magic', summary: 's', automated: true, uses: { max: 4, per: 'long' as const }, source: 'test' };
+  const SORCERER = { ...WIZARD, spells: ['srd51:spell:magic-missile'], slots: [0, 4, 2, 0, 0, 0, 0, 0, 0, 0] };
+
+  it('makes a slot from points for the bonus action, burns a slot into points, never past the most it holds', () => {
+    const t = new Table();
+    t.hero('sorc', 1, 1, { spellcasting: SORCERER, sheet: { features: [FONT] } });
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([20, 5]);
+    expect(t.c('sorc').sorceryMax).toBe(4);
+    /* A 3rd-level slot takes 5: too dear. A 2nd takes 3. */
+    expect(t.refuse({ type: 'font', creatureId: 'sorc', make: 3 }, sorc)).toBe('invalid');
+    expect(t.refuse({ type: 'font', creatureId: 'sorc', make: 6 }, sorc)).toBe('invalid');
+    expect(t.refuse({ type: 'font', creatureId: 'sorc', burn: 1 }, sorc)).toBe('invalid');
+    t.do({ type: 'font', creatureId: 'sorc', make: 2 }, [], sorc);
+    expect(t.c('sorc').turn.bonusUsed).toBe(true);
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(3);
+    expect(t.c('sorc').slotsUsed[2]).toBe(-1);
+    expect(t.refuse({ type: 'font', creatureId: 'sorc', burn: 1 }, sorc)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Three 2nd-level slots now: burn one for 2 points (1 + 2 = 3 left). */
+    t.do({ type: 'font', creatureId: 'sorc', burn: 2 }, [], sorc);
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(1);
+    expect(t.c('sorc').slotsUsed[2]).toBe(0);
+    t.do({ type: 'turn.end', creatureId: 'sorc' }, [], sorc);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* A 2nd-level slot for 2 more would make 5 of 4: it gives only 1. */
+    t.do({ type: 'font', creatureId: 'sorc', burn: 2 }, [], sorc);
+    expect(t.c('sorc').usesSpent?.['font-of-magic']).toBe(0);
+    expect(t.c('sorc').slotsUsed[2]).toBe(1);
+    replays(t);
+  });
+});

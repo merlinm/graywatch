@@ -186,6 +186,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'dryad.sing',
   'mark.move',
   'inspire',
+  'font',
   'mask.don',
   'verse.sing',
   'dance',
@@ -213,6 +214,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'condition.remove',
   'mark.move',
   'inspire',
+  'font',
   'mask.don',
   'verse.sing',
   'dance',
@@ -702,6 +704,18 @@ const VERSE_ROUNDS = 3;
 
 /** Bardic Inspiration uses a bard has left until a rest (other bard features draw on them too). */
 const inspirationLeft = (who: Creature) => (who.inspirationMax ?? 0) - (who.usesSpent?.['bardic-inspiration'] ?? 0);
+
+/** Sorcery points a sorcerer has left until a long rest. */
+export const sorceryLeft = (who: Creature) => Math.max(0, (who.sorceryMax ?? 0) - (who.usesSpent?.['font-of-magic'] ?? 0));
+
+/** Font of Magic: what a slot of each level costs to make, in sorcery points (none above 5th). */
+export const FONT_COST: Record<number, number> = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 };
+
+/** Spends (or, with `n` below 0, gets back) sorcery points. */
+function spendSorcery(c: Ctx, who: Creature, n: number, reason: string) {
+  const used = Math.max(0, (who.usesSpent?.['font-of-magic'] ?? 0) + n);
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'font-of-magic', used, reason });
+}
 
 /** Spends one of a bard's inspiration uses. */
 function spendInspiration(c: Ctx, who: Creature, reason: string) {
@@ -3153,8 +3167,9 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
     (!Array.isArray(set.conditions) || set.conditions.some((k) => !CONDITIONS.includes(k)) || new Set(set.conditions).size !== set.conditions.length)
   )
     fail('invalid', 'conditions must be a list of distinct condition names');
-  if (has('slotsUsed') && (!Array.isArray(set.slotsUsed) || set.slotsUsed.length !== 10 || set.slotsUsed.some((n) => !num(n, 0))))
-    fail('invalid', 'slotsUsed is ten whole numbers ≥ 0, one per spell level 0-9');
+  /* Below 0: slots made with Font of Magic, beyond the usual. */
+  if (has('slotsUsed') && (!Array.isArray(set.slotsUsed) || set.slotsUsed.length !== 10 || set.slotsUsed.some((n) => !num(n, -9))))
+    fail('invalid', 'slotsUsed is ten whole numbers ≥ -9, one per spell level 0-9');
   if (has('pos')) {
     const p = set.pos!;
     if (!num(p?.x, 0) || !num(p?.y, 0) || p.x >= c.w.scene.map.width || p.y >= c.w.scene.map.height) fail('invalid', 'position is off the map');
@@ -4033,6 +4048,38 @@ const HANDLERS: Handlers = {
       endsAt: c.w.scene.clock + 600,
       tickOn: null,
     });
+  },
+
+  font(c, i) {
+    /* A bonus action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) noPending(c);
+    control(c, who);
+    if (!who.sorceryMax) fail('invalid', `${who.name} has no sorcery points`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if ((i.make === undefined) === (i.burn === undefined)) fail('invalid', 'make a slot or burn one, not both');
+    const slots = who.spellcasting?.slots ?? [];
+    const left = sorceryLeft(who);
+    const cost = inFight ? 'bonus' : 'none';
+    if (i.make !== undefined) {
+      const price = FONT_COST[i.make] ?? fail('invalid', 'Font of Magic makes slots of 1st to 5th level');
+      if (left < price) fail('invalid', `${who.name} has ${left} sorcery points; a level ${i.make} slot takes ${price}`);
+      spendSorcery(c, who, price, `a level ${i.make} slot`);
+      live(c, who.id, { type: 'slot.used', targetId: who.id, level: i.make, n: -1 });
+      scene(c, { type: 'font.used', creatureId: who.id, make: i.make, points: left - price, cost });
+      return;
+    }
+    const level = i.burn!;
+    if (!Number.isInteger(level) || level < 1 || level > 9) fail('invalid', 'no such slot level');
+    if ((slots[level] ?? 0) - (who.slotsUsed[level] ?? 0) <= 0) fail('no_slot', `${who.name} has no level ${level} slots left`);
+    if (left >= who.sorceryMax!) fail('invalid', `${who.name}'s sorcery points are full`);
+    const gain = Math.min(level, who.sorceryMax! - left);
+    live(c, who.id, { type: 'slot.used', targetId: who.id, level });
+    spendSorcery(c, who, -gain, `a level ${level} slot`);
+    scene(c, { type: 'font.used', creatureId: who.id, burn: level, points: left + gain, cost });
   },
 
   dance(c, i) {

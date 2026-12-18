@@ -141,8 +141,9 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} spins into a Whirlwind against ${p.targets.map(name).join(', ')}`;
     case 'uses.spent':
       if (p.featureId === 'channel-divinity') return `${name(p.targetId)} channels divinity: ${p.reason}`;
-      if (p.featureId === 'song-of-the-dryad' || p.featureId === 'action-surge' || p.featureId === 'second-wind') return null;
-      return `${name(p.targetId)} spends ki on ${p.reason}`;
+      if (p.featureId === 'ki') return `${name(p.targetId)} spends ki on ${p.reason}`;
+      /* The rest are told by their own lines (the spell cast, the die given, the slot made). */
+      return null;
     case 'dryads.summoned':
       return `${name(p.creatureId)} sings up ${p.dryads.length === 1 ? 'a dryad' : `${p.dryads.length} dryads`}${p.wolves.length ? `, with ${p.wolves.length === 1 ? 'a dire wolf' : `${p.wolves.length} dire wolves`}` : ''}, for a minute`;
     case 'song.sung':
@@ -280,6 +281,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} sings the ${({ valor: 'Verse of Valor: weapon hits ring with 1d4 more thunder', swiftness: 'Verse of Swiftness: +10 ft of speed', resolve: 'Verse of Resolve: temporary hit points each turn, and courage against fear and charm' } as Record<string, string>)[p.verse]}, for 3 rounds`;
     case 'mask.donned':
       return `${name(p.creatureId)} puts on the ${({ devil: 'Mask of the Devil: foes within 30 ft save or are frightened', jester: 'Mask of the Jester: foes within 30 ft save or fall about laughing', myrmidon: 'Mask of the Myrmidon: allies within 30 ft are blessed and hit harder' } as Record<string, string>)[p.mask]}`;
+    case 'font.used':
+      return p.make
+        ? `${name(p.creatureId)} shapes sorcery into a level ${p.make} spell slot (${p.points} sorcery points left)`
+        : `${name(p.creatureId)} burns a level ${p.burn} spell slot into sorcery (${p.points} sorcery points)`;
     case 'inspired':
       return `${name(p.casterId)} inspires ${name(p.targetId)} (Bardic Inspiration, ${p.die})`;
     case 'spell.repeated':

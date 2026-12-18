@@ -803,6 +803,11 @@ const HOUSE_RULES: HelpGuide = {
             the first missed attack roll or failed save it could turn round, and is spent only then. It lasts 10 minutes; one die at a time.
           </li>
           <li>
+            <b>Sorcery points</b> are a resource on the turn bar too: the ember gem counts the sorcerer's points left. Click it for Font of Magic: make a spell
+            slot of 1st to 5th level from points (2, 3, 5, 6 or 7), or burn a slot you have into points equal to its level, never past your most. It takes the
+            bonus action in a fight. A slot you make lasts until your next long rest, and shows as an extra pip by your slots.
+          </li>
+          <li>
             <b>The College of Masks</b> wears its masks from the start menu: each is an action and a Bardic Inspiration use, held by concentration for up to a
             minute, a 30-ft aura that moves with the bard. The Devil and the Jester make each foe that starts its turn in the aura, or first enters it, save
             every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.

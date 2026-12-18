@@ -324,6 +324,9 @@ export const actionUseKey = (id: string) => `action:${id}`;
 /** A spell does harm (attack, damage, save, sleep): only cast in combat, at creatures, like an attack. */
 export const isHostileSpell = (s: SpellDef) => s.steps.some((st) => st.op !== 'heal' && st.op !== 'apply' && st.op !== 'tempHp');
 
+/** The slots of a level it holds at most just now: its own, and those made beyond them (Font of Magic, shown as fewer than none spent). */
+export const slotCap = (c: Pick<Creature, 'spellcasting' | 'slotsUsed'>, l: number) => (c.spellcasting?.slots[l] ?? 0) + Math.max(0, -(c.slotsUsed[l] ?? 0));
+
 /**
  * The slot a spell is cast with unless the caster says otherwise: its own
  * level, or for a caster with no slots of that level (a warlock's are all

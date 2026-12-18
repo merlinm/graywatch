@@ -360,6 +360,8 @@ export interface CreatureStats {
   divinityMax?: number;
   /** Bardic Inspiration uses it has between rests (a bard); spent ones are in Vitals.usesSpent['bardic-inspiration']. Other bard features draw on them too. */
   inspirationMax?: number;
+  /** Sorcery points it has at most (a sorcerer); spent ones are in Vitals.usesSpent['font-of-magic']. */
+  sorceryMax?: number;
   /**
    * Ethereal (a summoned dryad): no one can target it or harm it, it moves
    * straight through walls and creatures with no pathfinding and provokes
@@ -1403,6 +1405,8 @@ export type SceneIntent =
   /** The caster moves its mark (Hunter's Mark) off a creature that has dropped to 0 HP, or gone, onto another: a bonus action in combat. */
   | { type: 'mark.move'; casterId: string; targetId: string }
   | { type: 'inspire'; casterId: string; targetId: string }
+  /** Font of Magic: sorcery points made into a spell slot of level `make` (1-5), or a slot of level `burn` made into points. */
+  | { type: 'font'; creatureId: string; make?: number; burn?: number }
   | { type: 'mask.don'; creatureId: string; mask: Mask }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** `targetId`: the ally Pas de Deux swaps places with. */
@@ -1645,7 +1649,8 @@ export type LiveEvent =
     }
   | { type: 'death.outcome'; creatureId: string; outcome: 'stable' | 'dead' | 'massive-damage' }
   | { type: 'vitals.set'; targetId: string; before: Partial<Vitals>; after: Partial<Vitals>; cause: 'gm' | 'undo' | 'owner' | 'effect'; reason: string | null }
-  | { type: 'slot.used'; targetId: string; level: number }
+  /** `n`: how many (default 1); -1 is a slot made (Font of Magic), which a long rest takes away again. */
+  | { type: 'slot.used'; targetId: string; level: number; n?: number }
   | { type: 'effect.gained'; targetId: string; effect: CreatureEffect }
   | { type: 'effect.lost'; targetId: string; effectId: string; reason: string }
   | { type: 'concentration.started'; targetId: string; concentration: Concentration }
@@ -1724,6 +1729,8 @@ export type SceneEvent =
   /** A mark (Hunter's Mark) moved to `targetId`; in combat it took the caster's bonus action. */
   | { type: 'mark.moved'; casterId: string; effectId: string; targetId: string; cost: 'bonus' | 'none' }
   | { type: 'inspired'; casterId: string; targetId: string; die: string; cost: 'bonus' | 'none' }
+  /** Font of Magic: a slot made (`make`, its level) or burned into sorcery points (`burn`); `points` left after. */
+  | { type: 'font.used'; creatureId: string; make?: number; burn?: number; points: number; cost: 'bonus' | 'none' }
   | { type: 'mask.donned'; creatureId: string; mask: Mask; cost: 'action' | 'none' }
   | { type: 'verse.sung'; creatureId: string; verse: Verse; cost: 'bonus' | 'none' }
   | { type: 'dance.started'; creatureId: string; dance: Dance; targetId?: string }

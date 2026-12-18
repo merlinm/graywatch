@@ -106,7 +106,7 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       break;
     case 'slot.used': {
       const used = [...(v.slotsUsed ?? freshSlots())];
-      used[e.level] = (used[e.level] ?? 0) + 1;
+      used[e.level] = (used[e.level] ?? 0) + (e.n ?? 1);
       v.slotsUsed = used;
       break;
     }

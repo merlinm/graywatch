@@ -10,6 +10,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  slotCap,
   defaultSlot,
   playable,
   spellEntry,
@@ -241,7 +242,7 @@ export function StartMenu({
   const spellLevels = [...new Set(known.filter((s) => !s.monsterAction && s.castingTime !== 'reaction').map((s) => s.level))];
   const levelTiles = spellLevels.map((l): Tile => {
     const tiles = spellsAt(l).map(spellTile);
-    const max = c.spellcasting?.slots[l] ?? 0;
+    const max = slotCap(c, l);
     return {
       key: `level-${l}`,
       name: l === 0 ? 'Cantrips' : `${ORDINAL[l]} level`,

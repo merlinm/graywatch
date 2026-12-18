@@ -6,6 +6,7 @@
 
 import { specialActs } from './specials';
 import {
+  slotCap,
   ABILITIES,
   defaultSlot,
   movementBudget,
@@ -275,7 +276,7 @@ export function Sheet({
   const spells = known.filter((s) => !s.monsterAction);
   const actions = known.filter((s) => s.monsterAction);
   const actionLeft = (s: SpellEntry) => (actionUses(s) || 1) - (c.usesSpent?.[actionUseKey(s.id)] ?? 0);
-  const slotLevels = (c.spellcasting?.slots ?? []).map((n, l) => (l > 0 && n > 0 ? l : 0)).filter((l) => l > 0);
+  const slotLevels = (c.spellcasting?.slots ?? []).map((_, l) => (l > 0 && slotCap(c, l) > 0 ? l : 0)).filter((l) => l > 0);
   const levels = [...new Set([...spells.map((s) => s.level), ...slotLevels])].sort((a, b) => a - b);
   /* Post a spell's description to the log: for whoever controls the creature, or the GM. */
   const share = (s: { id: string }) => (canAct || gm ? () => void submit({ type: 'spell.share', creatureId: c.id, spellId: s.id }) : undefined);
@@ -812,7 +813,7 @@ export function Sheet({
             )}
           </h3>
           {levels
-            .filter((l) => (l > 0 && (c.spellcasting?.slots[l] ?? 0) > 0) || spells.some((s) => s.level === l && shown(s)))
+            .filter((l) => (l > 0 && slotCap(c, l) > 0) || spells.some((s) => s.level === l && shown(s)))
             .map((l) => (
               <div key={l}>
                 <div
@@ -833,8 +834,8 @@ export function Sheet({
                     <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                       <Pips
                         className="pips"
-                        max={c.spellcasting?.slots[l] ?? 0}
-                        used={c.slotsUsed[l] ?? 0}
+                        max={slotCap(c, l)}
+                        used={Math.max(0, c.slotsUsed[l] ?? 0)}
                         label={`Level ${l} slots`}
                         {...(onResource ? { onSet: (u: number) => onResource(`slot:${l}`, u) } : {})}
                       />

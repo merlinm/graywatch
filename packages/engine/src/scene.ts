@@ -465,6 +465,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
+    case 'font.used': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'mark.moved':
     case 'inspired': {
       const turn = s.combat?.turns[e.casterId];
@@ -690,6 +695,9 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
       : {}),
     ...(sheet.features.some((f) => f.id === 'bardic-inspiration' && f.uses)
       ? { inspirationMax: sheet.features.find((f) => f.id === 'bardic-inspiration' && f.uses)!.uses!.max }
+      : {}),
+    ...(sheet.features.some((f) => f.id === 'font-of-magic' && f.uses)
+      ? { sorceryMax: sheet.features.find((f) => f.id === 'font-of-magic' && f.uses)!.uses!.max }
       : {}),
   };
 }

@@ -6,6 +6,7 @@
  */
 
 import {
+  slotCap,
   aimsAtPoint,
   aimsToward,
   attackContext,
@@ -203,7 +204,7 @@ export function castMenu(world: World, actor: Actor, who: Creature): Option[] {
   const cantrips = spellsAt(0);
   if (cantrips.length) rows.push({ label: 'Cantrips', note: 'no slot', reason: null, sub: cantrips });
   for (let l = 1; l < sc.slots.length; l++) {
-    const max = sc.slots[l] ?? 0;
+    const max = slotCap(who, l);
     if (!max) continue;
     const sub = spellsAt(l);
     if (!sub.length) continue;
