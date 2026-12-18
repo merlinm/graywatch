@@ -76,8 +76,8 @@ describe('spell content', () => {
         t.hero('wiz', 1, 1, { spellcasting: all });
         t.hero('bo', 1, 2);
         t.monster(mob('goblin', 'g'), 2, 1);
-        /* A spell that takes minutes is cast outside combat; a reaction on another's turn. */
-        if (s.castingTime !== 'longer') t.start(s.castingTime === 'reaction' ? [5, 15, 10] : [15, 5, 10]);
+        /* A spell that takes minutes is cast outside combat. */
+        if (s.castingTime !== 'longer') t.start([15, 5, 10]);
         const base = {
           type: 'cast' as const,
           casterId: 'wiz',
@@ -1994,13 +1994,14 @@ describe('Shield, a reaction cast at any moment (house rule)', () => {
     expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, player('bob'))).toBe('forbidden');
   });
 
-  it('not on its own turn', () => {
+  it('on its own turn too, with the reaction', () => {
     const t = new Table();
     t.hero('wiz', 1, 1, { spellcasting: MAGE });
     t.monster(mob('goblin', 'g'), 6, 1);
     t.start([15, 5]);
-    expect(t.refuse({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, wiz)).toBe('no_action');
-    expect(t.c('wiz').turn.reactionUsed).toBe(false);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'shield' }, [], wiz);
+    expect(t.c('wiz').turn.reactionUsed).toBe(true);
+    expect(t.c('wiz').turn.actionUsed).toBe(false);
   });
 });
 

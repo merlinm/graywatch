@@ -2072,12 +2072,10 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   const sp = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
   const who = view(c, i.casterId);
   const inFight = c.w.scene.mode === 'combat' && who.inCombat;
-  /* A reaction spell (house rule): cast at any moment on another's turn, with the reaction; never on its own turn, nor in the middle of something waiting. */
+  /* A reaction spell (house rule): cast at any moment, on anyone's turn, with the reaction; never in the middle of something waiting. */
   if (inFight && sp.castingTime === 'reaction') {
     noPending(c);
     control(c, who);
-    const cb = c.w.scene.combat!;
-    if (cb.order[cb.turnIndex] === who.id) fail('no_action', `${who.name} cannot take a reaction on their own turn`);
     if (who.turn.reactionUsed) fail('no_action', `${who.name} has already used their reaction this round`);
     if (who.effects.some((fx) => fx.mods.slowed)) fail('no_action', `${who.name} is slowed and cannot take reactions`);
   } else if (inFight) acting(c, who.id);
