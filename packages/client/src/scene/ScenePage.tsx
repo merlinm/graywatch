@@ -101,6 +101,7 @@ import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
 import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
+import { specialActs } from './specials';
 import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
 import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
@@ -1364,7 +1365,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return null;
   };
 
+  /* Its spells left on the map that it moves or calls on (Moonbeam, Flaming Sphere, Call Lightning). */
+  const movableZones = (id: string) => (board.zones ?? []).filter((z) => z.casterId === id && z.kind !== 'aura' && z.kind !== 'growth' && z.kind !== 'cloud');
+
   const onToken = async (id: string) => {
+    if (action?.kind === 'target' && actor && id !== actor.id) {
+      if (await submit({ type: action.intent, casterId: actor.id, targetId: id })) setAction(null);
+      return;
+    }
     if (action?.kind === 'help' && actor && id !== actor.id) {
       if (await submit({ type: 'help', creatureId: actor.id, targetId: id })) setAction(null);
       return;
@@ -1839,8 +1847,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     action?.kind === 'help' && actor && world
       ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, { type: 'help', creatureId: actor.id, targetId: t.id }))
       : [];
+  const targetList =
+    action?.kind === 'target' && actor && world
+      ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, { type: action.intent, casterId: actor.id, targetId: t.id }))
+      : [];
   const candidates =
-    action?.kind === 'attack' ? attackList.map((x) => x.target.id) : action?.kind === 'help' ? helpList.map((t) => t.id) : spellList.map((t) => t.id);
+    action?.kind === 'attack'
+      ? attackList.map((x) => x.target.id)
+      : action?.kind === 'help'
+        ? helpList.map((t) => t.id)
+        : action?.kind === 'target'
+          ? targetList.map((t) => t.id)
+          : spellList.map((t) => t.id);
 
   const menuFor = (): { title: string; subtitle?: string; items: MenuItem[] } | null => {
     if (!menu || !world) return null;
@@ -2091,6 +2109,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (action.kind === 'dryad')
       return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
+    if (action.kind === 'target') return targetList.length ? `${action.name}: click a creature.` : `${action.name}: no creature to pick now.`;
     if (action.kind === 'summon') {
       const w = board.creatures[action.summonId];
       return `${w?.name ?? 'The weapon'}: click a creature to strike (it flies up to ${w?.summon?.moveFt ?? 20} ft to reach it), or a place to move it.`;
@@ -2165,7 +2184,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       gm={gm}
       editable={gm}
       onAction={chooseAction}
-      zones={(board.zones ?? []).filter((z) => z.casterId === actor.id && z.kind !== 'aura' && z.kind !== 'growth' && z.kind !== 'cloud')}
+      zones={movableZones(actor.id)}
+      creatures={board.creatures}
       submit={submit}
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
         ? {
@@ -2988,6 +3008,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               }}
               submit={submit}
               engineOff={engineOff}
+              specials={specialActs(menuC, {
+                inCombat: !!combat && menuC.inCombat,
+                isTurn: activeId === menuC.id,
+                engineOff,
+                zones: movableZones(menuC.id),
+                creatures: board.creatures,
+              })}
               footer={
                 mine(menuC.id) && view.characters[menuC.id]?.sheet?.wield && view.characters[menuC.id]?.live ? (
                   <WieldBar

@@ -156,6 +156,11 @@ const PLAYER_GUIDE: HelpGuide = {
             used now.
           </p>
           <p>
+            The rarer things your character can do sit in the row of what they cost, as on your sheet: standing up, a feature's own action, moving a spell left
+            on the map (Moonbeam, Flaming Sphere), using a spell's weapon, moving <b>Hunter's Mark</b> once its creature drops, or Vampiric Touch's touch again.
+            Pick one, then click the creature or the place on the map.
+          </p>
+          <p>
             It stays open while you play, so you needn't open it each turn: only its button, or opening your sheet, closes it. Off your turn it shows just your
             reactions.
           </p>

@@ -22,6 +22,7 @@ import {
   type SpellEntry,
 } from '@graywatch/engine';
 import type { Action } from './actions';
+import type { Special } from './specials';
 import { ATK_ICONS, AtkIcon, damage, fmt, RollBar } from './Sheet';
 
 /** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
@@ -53,6 +54,8 @@ interface StartMenuProps {
   engineOff?: boolean;
   /** At the menu's foot, shown and hidden with it: what is in hand. */
   footer?: ReactNode;
+  /** The rarer things it can do (as its sheet lists them): each in the row of what it costs. */
+  specials?: Special[];
 }
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
@@ -71,6 +74,7 @@ export function StartMenu({
   submit,
   engineOff = false,
   footer,
+  specials = [],
 }: StartMenuProps) {
   /* The engine off, nothing is counted: as out of a fight, every row open. */
   const inCombat = fighting && !engineOff;
@@ -247,6 +251,16 @@ export function StartMenu({
       go: () => setLevel(level === l ? null : l),
     };
   });
+  const specialTile = (x: Special): Tile => ({
+    key: `special-${x.key}`,
+    name: x.name,
+    ...(x.cost === 'free' ? { tag: 'free' } : {}),
+    why: x.why,
+    on: !!x.lit || (!!x.pick && same(x.pick)),
+    go: () => (x.pick ? pick(x.pick) : x.intent && void submit(x.intent)),
+    title: x.title,
+  });
+  const specialsBy = (cost: Special['cost']) => specials.filter((x) => x.cost === cost).map(specialTile);
   const sub = level !== null && !offTurn ? spellsAt(level).map(spellTile) : [];
   const reactions = [...known.filter((s) => s.castingTime === 'reaction').map(spellTile), ...autoReactions];
   const groups: Group[] = offTurn
@@ -260,6 +274,8 @@ export function StartMenu({
           tiles: [
             ...c.attacks.filter((a) => !a.bonusAction).map(attackTile),
             ...known.filter((s) => s.monsterAction && s.castingTime === 'action' && left(s) > 0).map(spellTile),
+            ...specialsBy('action'),
+            ...specialsBy('free'),
           ],
         },
         {
@@ -268,6 +284,7 @@ export function StartMenu({
           tiles: [
             ...c.attacks.filter((a) => a.bonusAction).map(attackTile),
             ...known.filter((s) => s.monsterAction && s.castingTime === 'bonus' && left(s) > 0).map(spellTile),
+            ...specialsBy('bonus'),
           ],
         },
         { name: 'Features', kind: 'feature', tiles: features },

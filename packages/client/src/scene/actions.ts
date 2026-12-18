@@ -15,4 +15,6 @@ export type Action =
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
   | { kind: 'summon'; summonId: string }
   /** Song of the Dryad: where each dryad appears (`count` of them), clicked one after another. */
-  | { kind: 'dryad'; points: Cell[]; count: number };
+  | { kind: 'dryad'; points: Cell[]; count: number }
+  /** A creature to click for something held in concentration: a mark moved (Hunter's Mark), a touch made again (Vampiric Touch). */
+  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat'; name: string };
