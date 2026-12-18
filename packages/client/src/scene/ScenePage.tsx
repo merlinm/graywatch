@@ -745,8 +745,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (strip && tok) strip.scrollTo({ left: tok.offsetLeft - (strip.clientWidth - tok.offsetWidth) / 2, behavior: 'smooth' });
   }, [activeId]);
   /* When a turn starts, show its creature if it is mine (the GM: on the sheet tab only if it is already open). */
+  /* With more than one token in hand (the GM always), the map also closes in on it, as a double click on its initiative token does. */
   useEffect(() => {
-    if (activeId && mine(activeId)) setSelected(activeId);
+    if (!activeId || !mine(activeId)) return;
+    setSelected(activeId);
+    if (gm || own.length > 1) setCenterOn((o) => ({ id: activeId, n: (o?.n ?? 0) + 1, radiusFt: 40 }));
   }, [activeId, board !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!board) return;
