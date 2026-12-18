@@ -125,7 +125,8 @@ export interface BoardProps {
   /** A token pointed at elsewhere (the initiative strip): ringed on the map. */
   highlightId?: string | null;
   /** Bring a token to the middle of the view: each new `n` moves it once; with `radiusFt`, zoomed to show that far round it. */
-  centerOn?: { id: string; n: number; radiusFt?: number } | null;
+  /** inOnly: closes in to radiusFt if the map is further out, never draws back from a closer view. */
+  centerOn?: { id: string; n: number; radiusFt?: number; inOnly?: boolean } | null;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -2167,9 +2168,9 @@ const FEET_WARN = FEET_SVG.replace("fill='#fff'", "fill='#ffc61a'");
 /* A dark disc at the top right, with a question mark in it. */
 const ASK_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.8 6.2a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.2.9-1.2 1.8v.6' fill='none' stroke='#ffc61a' stroke-width='2' stroke-linecap='round'/><circle cx='51.5' cy='13.4' r='1.2' fill='#ffc61a'/>";
-/* A dark disc at the top right, with an hourglass: not movement enough left this turn. */
+/* A dark disc at the top right, with the Dash chevrons: not movement enough left this turn. */
 const SHORT_BADGE =
-  "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48 3.6h7M48 12.4h7M48.8 3.6c0 3 5.4 3.4 5.4 4.4s-5.4 1.4-5.4 4.4M54.2 3.6c0 3-5.4 3.4-5.4 4.4s5.4 1.4 5.4 4.4' fill='none' stroke='#ffc61a' stroke-width='1.3' stroke-linecap='round'/><path d='M49.8 11.6l1.7-1.8 1.7 1.8z' fill='#ffc61a'/>";
+  "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path transform='translate(45.6 2.1) scale(0.5)' d='M4 6l6 6-6 6M12 6l6 6-6 6' fill='none' stroke='#ffc61a' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/>";
 /* A dark disc at the top right, crossed out: no way through. */
 const CROSS_BADGE =
   "<circle cx='51.5' cy='8' r='7.5' fill='#111' stroke='#ffc61a' stroke-width='1.4'/><path d='M48.5 5l6 6M54.5 5l-6 6' stroke='#ffc61a' stroke-width='2.2' stroke-linecap='round'/>";
@@ -2185,7 +2186,7 @@ const RIGHT_CURSORS = {
   /* Into ground never seen: the footsteps in warning yellow, and a question; it goes as far as it can. */
   unclear: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + ASK_BADGE, [2, 2], 'pointer'),
   /* Walled or taken: the footsteps in warning yellow, and a barrier; it goes as near as it can. */
-  /* Too far for this turn's movement: yellow footsteps and an hourglass; it goes as near as it can. */
+  /* Too far for this turn's movement: yellow footsteps and the Dash chevrons; it goes as near as it can. */
   short: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + SHORT_BADGE, [2, 2], 'pointer'),
   obstructed: cursorOf(60, ARROW_SVG + SLASH_SVG + `<g transform='translate(24 0)'>${FEET_WARN}</g>` + CROSS_BADGE, [2, 2], 'pointer'),
 } as const;
@@ -2921,7 +2922,8 @@ export function Board(props: BoardProps) {
     const cr = props.centerOn ? board.creatures[props.centerOn.id] : undefined;
     if (!v || !cr) return;
     const want = props.centerOn!.radiusFt;
-    const z = want ? Math.min(4, Math.max(0.25, Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
+    const close = want ? Math.min(4, Math.max(0.25, Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
+    const z = props.centerOn!.inOnly ? Math.max(close, live.current.zoom) : close;
     const s0 = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam, z, { x: 0, y: 0 }));
     if (z !== live.current.zoom) setZoom(z);
     setOffset({ x: v.clientWidth / 2 - s0.x, y: v.clientHeight / 2 - s0.y });

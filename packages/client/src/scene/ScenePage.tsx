@@ -223,7 +223,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [selected, setSelected] = useState<string | null>(null);
   /* The initiative strip: the token pointed at there (ringed on the map too), and a token to bring to the middle of the map. */
   const [initHover, setInitHover] = useState<string | null>(null);
-  const [centerOn, setCenterOn] = useState<{ id: string; n: number; radiusFt?: number } | null>(null);
+  const [centerOn, setCenterOn] = useState<{ id: string; n: number; radiusFt?: number; inOnly?: boolean } | null>(null);
   const initStrip = useRef<HTMLDivElement>(null);
   const initBox = useRef<HTMLDivElement>(null);
   const [inspect, setInspect] = useState<string | null>(null);
@@ -745,11 +745,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (strip && tok) strip.scrollTo({ left: tok.offsetLeft - (strip.clientWidth - tok.offsetWidth) / 2, behavior: 'smooth' });
   }, [activeId]);
   /* When a turn starts, show its creature if it is mine (the GM: on the sheet tab only if it is already open). */
-  /* With more than one token in hand (the GM always), the map also closes in on it, as a double click on its initiative token does. */
+  /* The map centres on it too, closing in as a double click on its initiative token does, if it is further out (never drawing back). */
   useEffect(() => {
     if (!activeId || !mine(activeId)) return;
     setSelected(activeId);
-    if (gm || own.length > 1) setCenterOn((o) => ({ id: activeId, n: (o?.n ?? 0) + 1, radiusFt: 40 }));
+    /* For whoever plays it: the GM only for an NPC (none of the players' own tokens). */
+    const ctl = board?.creatures[activeId]?.controller;
+    if (gm && ctl && ctl !== String(me.accountId)) return;
+    setCenterOn((o) => ({ id: activeId, n: (o?.n ?? 0) + 1, radiusFt: 40, inOnly: true }));
   }, [activeId, board !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!board) return;
