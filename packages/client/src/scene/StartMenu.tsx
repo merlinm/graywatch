@@ -82,7 +82,7 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
   const castableLevel = (l: number) => l === 0 || (c.spellcasting?.slots ?? []).some((_, sl) => sl >= l && slotsLeft(sl) > 0);
   const gone = (castingTime: string): string | null => {
     if (!inCombat) return castingTime === 'reaction' ? 'only as a reaction' : null;
-    if (castingTime === 'reaction') return t.reactionUsed ? 'Reaction used' : isTurn ? 'off its turn' : null;
+    if (castingTime === 'reaction') return t.reactionUsed ? 'Reaction used' : isTurn ? "only on another's turn" : null;
     if (castingTime === 'longer') return 'too long to cast in a fight';
     if (!isTurn) return 'on its turn';
     if (castingTime === 'action' && t.actionUsed) return 'Action used';
