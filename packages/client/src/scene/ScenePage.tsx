@@ -1336,7 +1336,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (!world || freeHand || !a || !t || a.id === t.id || !isHostile(a, t) || !isAlive(t) || t.death.dead) return null;
     /* A bow in hand: the strike draws the readied melee weapon first (else fists), and is tried as if drawn. */
     const d = drawn(a);
-    if (d && shoot) return shotAt(a, t);
+    /* A shot from where it stands: the ranged weapon in hand, or a ranged attack picked on the sheet (a monster's javelin). */
+    const pickedRanged = action?.kind === 'attack' && actor?.id === a.id && a.attacks.some((x) => x.id === action.attackId && x.kind === 'ranged');
+    if (shoot && (d || pickedRanged)) return shotAt(a, t);
     const base = d?.world ?? world;
     const atk = d
       ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed' && !x.bonusAction) ?? d.attacks.find((x) => x.kind === 'melee' && !x.bonusAction))
@@ -1821,7 +1823,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         return attackList.length
           ? `${a?.name}: Follow-Through (1 ki) — attack someone new?`
           : `${a?.name}: no one new to follow through on within ${range} ft.`;
-      return attackList.length ? `${a?.name}: attack whom?` : `${a?.name}: nothing to attack within ${range} ft.`;
+      /* Picked on the sheet, the attack is settled on the map (a click or right click on the foe), with no list to choose from. */
+      return null;
     }
     if (action.kind === 'dryad')
       return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
@@ -2348,7 +2351,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             map={board.map}
             board={board}
             tool={tool}
-            aiming={!!action}
+            aiming={!!action && action.kind !== 'attack'}
             selectedId={selected}
             activeId={activeId}
             inspectId={inspect}
@@ -2379,7 +2382,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
             exactHp={(c) => gm || c.kind !== 'monster'}
             clock={scene.clock}
-            canDrag={(id) => (freeHand || mine(id)) && !action}
+            canDrag={(id) => (freeHand || mine(id)) && (!action || action.kind === 'attack')}
             moveLocked={lockedWalking}
             planPath={planPath}
             moveRange={moveRange}
@@ -2699,15 +2702,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {(hint || error) && (
             <div className={`hintbar ${error ? 'error' : ''}`} role={error ? 'alert' : 'status'}>
               {error ?? hint}
-              {!error && attackList.length > 0 && (
-                <span className="target-list">
-                  {attackList.map(({ target, option }) => (
-                    <button key={target.id} onClick={() => onToken(target.id)} title={option.note}>
-                      {target.name} <small>{option.note}</small>
-                    </button>
-                  ))}
-                </span>
-              )}
               {action?.kind === 'cast' && castSpell && castSpell.level > 0 && (
                 <select aria-label="Spell slot" value={action.slot} onChange={(e) => setAction({ ...action, slot: Number(e.target.value) })}>
                   {(actor?.spellcasting?.slots ?? []).map((_, l) =>
