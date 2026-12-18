@@ -169,7 +169,8 @@ export interface BoardProps {
   /** A token dropped at the end of a path; while what it returns is pending, the token shows where it was dropped. */
   onDrop(id: string, path: Cell[]): unknown;
   /** A token dragged onto a foe: the strike it would make, coming in from `approach` (feet); null: none (the drag goes on as a move). */
-  strikeAt?(attackerId: string, targetId: string, approach: Cell): StrikePlan | null;
+  /** shoot: a right click, with a ranged weapon in hand: shot from where it stands, never a step (a drag draws the melee weapon instead). */
+  strikeAt?(attackerId: string, targetId: string, approach: Cell, shoot?: boolean): StrikePlan | null;
   /** A strike dropped: move (if it must) and attack. */
   onStrike?(attackerId: string, targetId: string, plan: StrikePlan): unknown;
   /**
@@ -309,6 +310,9 @@ export interface StrikePlan {
   reason: string | null;
   /** Taken in hand first: the readied melee weapons, or none, where a ranged one is held. */
   draw?: 'melee' | 'unarmed';
+  /** A shot from where it stands, with the ranged weapon in hand; `refused`: one that can't be made (out of range, out of sight): no strike, and no move either. */
+  shot?: boolean;
+  refused?: boolean;
 }
 
 /*
@@ -2156,6 +2160,9 @@ const BLADES_SVG =
   "<g transform='translate(28 3)' fill='none' stroke-linecap='round'><path d='M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4' stroke='#111' stroke-width='5'/><path d='M5 5l12 12M17 5L5 17M4 14l4 4M18 14l-4 4' stroke='#fff' stroke-width='2.4'/></g>";
 const BLADES_NO =
   "<line x1='29' y1='25' x2='51' y2='3' stroke='#111' stroke-width='5'/><line x1='29' y1='25' x2='51' y2='3' stroke='#e03131' stroke-width='2.6'/>";
+/* A bow drawn, its arrow on the string pointing right. */
+const BOW_SVG =
+  "<g transform='translate(28 3)' fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='M8 1Q-1 11 8 21M8 1V21M3 11H21M17 7l4 4-4 4M5 8l-2 3 2 3' stroke='#111' stroke-width='4.6'/><path d='M8 1Q-1 11 8 21M3 11H21M17 7l4 4-4 4M5 8l-2 3 2 3' stroke='#fff' stroke-width='2.2'/><path d='M8 1V21' stroke='#fff' stroke-width='1.2'/></g>";
 const FEET_WARN = FEET_SVG.replace("fill='#fff'", "fill='#ffc61a'");
 /* A dark disc at the top right, with a question mark in it. */
 const ASK_BADGE =
@@ -2167,6 +2174,9 @@ const RIGHT_CURSORS = {
   move: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>`, [2, 2], 'pointer'),
   strike: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG, [2, 2], 'pointer'),
   spent: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG + BLADES_NO, [2, 2], 'pointer'),
+  /* The ranged weapon in hand: a shot from where it stands; struck through when the action is spent, or it can't be made (range, sight). */
+  shoot: cursorOf(54, ARROW_SVG + SLASH_SVG + BOW_SVG, [2, 2], 'pointer'),
+  noShot: cursorOf(54, ARROW_SVG + SLASH_SVG + BOW_SVG + BLADES_NO, [2, 2], 'not-allowed'),
   /* Ground it cannot reach: the footsteps struck through, and a right click there does nothing. */
   blocked: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>` + BLADES_NO, [2, 2], 'not-allowed'),
   /* Into ground never seen: the footsteps in warning yellow, and a question; it goes as far as it can. */
@@ -3189,12 +3199,13 @@ export function Board(props: BoardProps) {
     const key = beside ? `by:${beside}` : `${cell.x},${cell.y}`;
     const r = rightPlans.current;
     if (!(r && r.board === board && r.mover === rightMover && r.key === key)) {
-      const strike = foe && props.strikeAt && props.onStrike ? { foe, plan: props.strikeAt(rightMover, foe, mc!.pos) } : null;
+      const strike = foe && props.strikeAt && props.onStrike ? { foe, plan: props.strikeAt(rightMover, foe, mc!.pos, true) } : null;
       rightPlans.current = { board, mover: rightMover, key, strike, move: strike?.plan ? null : props.planPath(rightMover, cell, beside ?? undefined) };
     }
     const now = rightPlans.current!;
     /* On its walk in an encounter: no other move, nor a strike that needs a step first. */
     const locked = !!props.moveLocked?.(rightMover);
+    if (foe && now.strike?.plan?.refused) return { kind: 'noShot' as const, near: other };
     if (foe && now.strike?.plan)
       return locked && now.strike.plan.path.length ? { kind: 'blocked' as const, near: other } : { kind: 'strike' as const, foe, plan: now.strike.plan };
     if (!now.move || locked) return { kind: 'blocked' as const, near: other };
@@ -3206,8 +3217,19 @@ export function Board(props: BoardProps) {
     const next =
       t && t.kind !== 'menu'
         ? {
-            kind: t.kind === 'strike' && !t.plan.canAttack ? ('spent' as const) : t.kind === 'move' && t.aim ? t.aim : t.kind,
-            foe: t.kind === 'strike' ? t.foe : t.kind === 'move' || t.kind === 'blocked' ? (t.near ?? null) : null,
+            kind:
+              t.kind === 'strike'
+                ? t.plan.shot
+                  ? t.plan.canAttack
+                    ? ('shoot' as const)
+                    : ('noShot' as const)
+                  : t.plan.canAttack
+                    ? ('strike' as const)
+                    : ('spent' as const)
+                : t.kind === 'move' && t.aim
+                  ? t.aim
+                  : t.kind,
+            foe: t.kind === 'strike' ? t.foe : t.kind === 'move' || t.kind === 'blocked' || t.kind === 'noShot' ? (t.near ?? null) : null,
           }
         : null;
     if (next?.kind !== rightAim?.kind || next?.foe !== rightAim?.foe) setRightAim(next);
@@ -3411,7 +3433,7 @@ export function Board(props: BoardProps) {
         return;
       }
       /* Out of reach: the cursor says so, and nothing happens. */
-      if (t?.kind === 'blocked') return;
+      if (t?.kind === 'blocked' || t?.kind === 'noShot') return;
       props.onMenu(g.cell, g.id, g.at);
       return;
     }

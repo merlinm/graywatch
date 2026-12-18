@@ -1330,12 +1330,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (r.errors.length) return null;
     return { draw, world: { ...world, characters: { ...world.characters, [a.id]: { ...ch, sheet: r.sheet } } }, attacks: r.sheet.attacks };
   };
-  const strikeAt = (attackerId: string, targetId: string, approach: Cell): StrikePlan | null => {
+  const strikeAt = (attackerId: string, targetId: string, approach: Cell, shoot = false): StrikePlan | null => {
     const a = board.creatures[attackerId];
     const t = board.creatures[targetId];
     if (!world || freeHand || !a || !t || a.id === t.id || !isHostile(a, t) || !isAlive(t) || t.death.dead) return null;
     /* A bow in hand: the strike draws the readied melee weapon first (else fists), and is tried as if drawn. */
     const d = drawn(a);
+    if (d && shoot) return shotAt(a, t);
     const base = d?.world ?? world;
     const atk = d
       ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed' && !x.bonusAction) ?? d.attacks.find((x) => x.kind === 'melee' && !x.bonusAction))
@@ -1422,6 +1423,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         };
     }
     return null;
+  };
+  /*
+   * A right click on a foe with the ranged weapon in hand: a shot from where it stands (the weapon picked for the attack, else the
+   * first ranged one), never a step. Out of range or sight: refused, and nothing moves. Its action spent: the swords crossed out.
+   */
+  const shotAt = (a: Creature, t: Creature): StrikePlan | null => {
+    const picked = action?.kind === 'attack' && actor?.id === a.id ? a.attacks.find((x) => x.id === action.attackId && x.kind === 'ranged') : undefined;
+    const atk = picked ?? a.attacks.find((x) => x.kind === 'ranged' && !x.bonusAction);
+    if (!atk || !world) return null;
+    const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
+    const tried = decideScene(world, { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id }, ctx);
+    const code = tried.ok ? null : tried.error.code;
+    const base = { to: a.pos, path: [], costFt: 0, attackId: atk.id, attackName: atk.name, shot: true };
+    if (code === null || code === 'reaction_pending' || code === 'save_pending') return { ...base, canAttack: true, reason: null };
+    if (code === 'no_action' || code === 'no_attacks_left') return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message };
+    if (['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated'].includes(code)) return null;
+    return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message, refused: true };
   };
   const strike = async (attackerId: string, targetId: string, plan: StrikePlan) => {
     /* Drawing is free: the wield changes first, then the move and the attack. */
