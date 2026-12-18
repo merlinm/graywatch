@@ -47,13 +47,13 @@ const CONTROLS: Card[] = [
   {
     key: 'pathfinding',
     title: 'Pathfinding',
-    what: 'off, tokens go straight where dropped, through walls; the rest of the rules stay on.',
+    what: 'off, tokens go straight where dropped, through walls, the engine on or off; on, they walk round them.',
     why: 'for flying, climbing, or a map whose walls are drawn wrong.',
   },
   {
     key: 'free-hand',
     title: 'Free hand',
-    what: 'you move any token anywhere, outside the rules, at no cost.',
+    what: 'you move any token anywhere, outside the rules and pathfinding, at no cost; players still follow them.',
     why: 'set up a scene, put a creature where a shove sent it, or fix a mistake.',
   },
   { key: 'fog', title: 'Fog of war', what: "hides what the party hasn't seen; lift it or bring it back.", why: 'exploring should feel like exploring.' },

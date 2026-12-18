@@ -45,13 +45,21 @@ describe('the engine off', () => {
     replays(t);
   });
 
-  it('moves go anywhere, any time, any distance, through walls; a lock still holds players', () => {
+  it('moves go any time, any distance, round walls with pathfinding on and through them with it off; a lock still holds players', () => {
     const t = fight();
-    /* Ana's turn: the wizard moves out of turn, far, through the wall. */
+    /* Ana's turn: the wizard moves out of turn, round the wall, as far as it likes. */
     expect(t.current).toBe('ana');
-    const r = t.do({ type: 'move', creatureId: 'wiz', path: [sq(8, 1)] }, [], wiz);
-    expect(t.c('wiz').pos).toEqual(sq(8, 1));
+    expect(t.refuse({ type: 'move', creatureId: 'wiz', path: [sq(4, 4)] }, wiz)).toBe('blocked');
+    const round = [sq(5, 2), sq(5, 4), sq(4, 4)];
+    const r0 = t.do({ type: 'move', creatureId: 'wiz', path: round }, [], wiz);
+    expect(ev(r0, 'moved')).toMatchObject({ costFt: 0, path: round });
+    expect(t.c('wiz').pos).toEqual(sq(4, 4));
+    /* Pathfinding off (the engine still off): straight there, through the wall. */
+    t.do({ type: 'scene.pathfinding', on: false });
+    const r = t.do({ type: 'move', creatureId: 'wiz', path: [sq(4, 2)] }, [], wiz);
+    expect(t.c('wiz').pos).toEqual(sq(4, 2));
     expect(ev(r, 'moved')).toMatchObject({ costFt: 0 });
+    t.do({ type: 'move', creatureId: 'wiz', path: [sq(8, 1)] }, [], wiz);
     /* Players move only their own. */
     expect(t.refuse({ type: 'move', creatureId: 'g', path: [sq(7, 4)] }, wiz)).toBe('forbidden');
     t.do({ type: 'scene.lock', locked: true });
@@ -157,7 +165,6 @@ describe('the engine off', () => {
     expect(t.current).toBe('ana');
     expect(t.w.scene.clock).toBe(clock);
     expect(t.refuse({ type: 'time.advance', seconds: 60 })).toBe('engine_off');
-    expect(t.refuse({ type: 'scene.pathfinding', on: false })).toBe('engine_off');
     replays(t);
   });
 

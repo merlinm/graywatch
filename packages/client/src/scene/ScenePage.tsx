@@ -406,9 +406,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const motion = useRef<Motion>(DEFAULT_MOTION);
   /* How a creature's moves show now: by whether it is in the fight. */
   const motionFor = (cr: Creature) => (cr.inCombat ? motion.current.combat : motion.current.explore);
-  /* Whether a creature's moves play as walks now: the GM's choice for in or out of an encounter, along a path (pathfinding and the rules engine on). */
+  /* Whether a creature's moves play as walks now: the GM's choice for in or out of an encounter, along a path (pathfinding on, the rules engine on or off). */
   const walks_ = (id: string) => {
-    if (!walking.current.pathfinding || engineOffRef.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (!walking.current.pathfinding || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const cr = staged()?.creatures[id] ?? fullRef.current?.creatures[id];
     return !!cr && motionFor(cr).walk && !cr.ethereal;
   };
@@ -1003,10 +1003,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   useEffect(() => strikeWhenFree.current(), [world]);
   const me_: Actor = useMemo(() => ({ userId: String(me.accountId), role: gm ? 'gm' : 'player' }), [me.accountId, gm]);
   /** A path to a point within reach this turn, and where it would provoke an opportunity attack. */
-  const freeMoves = scene?.pathfinding === false || engineOff;
+  /* Pathfinding is the table's, the rules engine on or off; the GM's free hand is the GM's own way past it. */
+  const freeMoves = scene?.pathfinding === false;
   /* The GM's free hand: their drags put any token anywhere, any time, outside the rules (gm.set); remembered in this browser. */
   const [freeHandOn, setFreeHand] = useState(() => localStorage.getItem('graywatch.freeHand') === 'on');
-  const freeHand = gm && freeHandOn && !engineOff;
+  const freeHand = gm && freeHandOn;
   const toggleFreeHand = () => {
     localStorage.setItem('graywatch.freeHand', freeHandOn ? 'off' : 'on');
     setFreeHand(!freeHandOn);
@@ -2242,16 +2243,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </button>
             <button
               className="icon"
-              disabled={engineOff}
               data-help="pathfinding"
               aria-label={freeMoves ? 'Turn pathfinding on' : 'Turn pathfinding off'}
               aria-pressed={freeMoves}
               title={
-                engineOff
-                  ? 'Pathfinding is for the rules engine: with it off, every token goes straight where it is put'
-                  : freeMoves
-                    ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
-                    : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
+                freeMoves
+                  ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
+                  : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
               }
               onClick={() => void submit({ type: 'scene.pathfinding', on: freeMoves })}
             >
@@ -2263,7 +2261,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             </button>
             <button
               className={freeHand ? 'icon free-hand' : 'icon'}
-              disabled={engineOff}
               data-help="free-hand"
               aria-label={freeHand ? 'Follow the rules when moving tokens' : 'Move tokens with a free hand'}
               aria-pressed={freeHand}
@@ -2398,28 +2395,27 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             )}
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
             {scene.locked && <span className="chip">movement locked</span>}
-            {engineOff ? (
+            {engineOff && (
               <a
                 className="chip"
                 href={helpHref('gm', 'engine')}
                 target="_blank"
                 rel="noopener"
-                title="The GM has the rules engine off: moves are free, attacks are dice by hand, and the GM rules on the rest. Click for more."
+                title="The GM has the rules engine off: moves go any time and any distance, attacks are dice by hand, and the GM rules on the rest. Click for more."
               >
                 engine off
               </a>
-            ) : (
-              freeMoves && (
-                <a
-                  className="chip"
-                  href={helpHref('gm', 'pathfinding')}
-                  target="_blank"
-                  rel="noopener"
-                  title="Tokens go straight where they are put, through walls. Click for more."
-                >
-                  pathfinding off
-                </a>
-              )
+            )}
+            {freeMoves && (
+              <a
+                className="chip"
+                href={helpHref('gm', 'pathfinding')}
+                target="_blank"
+                rel="noopener"
+                title="Tokens go straight where they are put, through walls. Click for more."
+              >
+                pathfinding off
+              </a>
             )}
           </>
         )}

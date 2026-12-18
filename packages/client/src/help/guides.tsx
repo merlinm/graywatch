@@ -236,8 +236,9 @@ const GM_GUIDE: HelpGuide = {
           <h3>What changes while it is off</h3>
           <ul>
             <li>
-              <b>Moves</b> go straight where they are put, anywhere, at any time: no turns, no speed, no walls, no opportunity attacks. (Pathfinding, free hand
-              and the clock are greyed out: they belong to the engine.)
+              <b>Moves</b> go at any time and any distance: no turns, no speed, no opportunity attacks. With pathfinding on they still go round walls and
+              creatures, walking their way; with it off, straight where they are put. Your free hand works as ever. (The clock is greyed out: it belongs to the
+              engine.)
             </li>
             <li>
               <b>Attacks</b> are dice by hand: the sheet's attack buttons roll to hit, with advantage or disadvantage if you choose, and roll damage, doubled
@@ -279,9 +280,10 @@ const GM_GUIDE: HelpGuide = {
       body: (
         <>
           <p>
-            With the engine on but pathfinding off, every token, players' too, goes in a straight line to where it is dropped, through walls and creatures. In
-            combat the move still costs its straight-line distance against the creature's speed, but it provokes no opportunity attacks. Everything else
-            (attacks, spells, turns, time) is still the engine's.
+            With pathfinding off, every token, players' too, goes in a straight line to where it is dropped, through walls and creatures, and appears there
+            rather than walking. With the engine on, a move in combat still costs its straight-line distance against the creature's speed, but it provokes no
+            opportunity attacks; everything else (attacks, spells, turns, time) is still the engine's. It works the same with the engine off, where no move
+            costs anything anyway.
           </p>
           <p>
             Useful on a map whose walls are drawn wrong, for flying or climbing the map doesn't know about, or when the table is moving through an area quickly.
@@ -297,7 +299,7 @@ const GM_GUIDE: HelpGuide = {
         <p>
           Free hand is yours alone: while it is on, you move any token anywhere, at any time, outside the rules (turn, speed, walls), and nothing is charged for
           it. Players still move by the rules. Use it to set a scene up, to put a token where a spell or a shove sent it, or to fix a mistake, then turn it off
-          again. It is not available with the engine off, when every move is free anyway.
+          again. It works with the engine on or off: with pathfinding on, it is your own way past walls.
         </p>
       ),
     },

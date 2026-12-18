@@ -181,7 +181,6 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'summon.act',
   'reaction.respond',
   'time.advance',
-  'scene.pathfinding',
 ]);
 
 const UNDOABLE = new Set<SceneIntent['type']>([
@@ -2508,6 +2507,20 @@ function handMove(c: Ctx, who: Creature, path: Cell[]) {
   control(c, who);
   if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
   if (!Array.isArray(path) || !path.length) fail('invalid', 'path is empty');
+  /* Pathfinding on: round walls and past creatures as the rules would have it, though no speed, turn or opportunity attack counts. */
+  if (pathfinding(c) && !who.ethereal) {
+    checkPath(board(c), who, path);
+    const gm = c.actor.role === 'gm' && who.controller !== null && who.controller !== c.actor.userId;
+    scene(c, {
+      type: 'moved',
+      creatureId: who.id,
+      from: { ...who.pos },
+      path: path.map((p) => ({ x: p.x, y: p.y })),
+      costFt: 0,
+      ...(gm ? { gm: true as const } : {}),
+    });
+    return;
+  }
   const to = path[path.length - 1]!;
   if (!isCell(to) || !onMap(c, to)) fail('blocked', 'that point is off the map');
   if (to.x === who.pos.x && to.y === who.pos.y) fail('invalid', `${who.name} is already there`);
