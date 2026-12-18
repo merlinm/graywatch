@@ -2,7 +2,7 @@
  * The log and chat floating over the map, with the right panel folded away:
  * its lines fade out upward. Its button, at the map's foot opposite the start
  * menu, steps through small, medium, large (a quarter, half, three quarters of
- * the map's height) and off; small to begin with.
+ * the map's height) and off; off to begin with.
  */
 
 import { useEffect, useState, type ComponentProps } from 'react';
@@ -16,7 +16,7 @@ const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%'
 export function FloatChat({ dumped = false, onSize, ...props }: ComponentProps<typeof LogTab> & { dumped?: boolean; onSize?: () => void }) {
   const [size, setSize] = useState<Size>(() => {
     const s = localStorage.getItem('gw.floatChat') as Size | null;
-    return s && SIZES.includes(s) ? s : 'small';
+    return s && SIZES.includes(s) ? s : 'off';
   });
   /* Its size changes the room left at the map's foot. */
   useEffect(() => onSize?.(), [size, onSize]);

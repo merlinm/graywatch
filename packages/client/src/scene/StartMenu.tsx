@@ -48,6 +48,8 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
   /* The spell level whose spells stand in the submenu beside it. */
   const [level, setLevel] = useState<number | null>(null);
   /* Where the submenu stands: beside its row, growing down from it in the menu's upper half, up from it in the lower. */
+  /* The row under the pointer, told beside the menu in the table's own style (no plain browser tooltip). */
+  const [tip, setTip] = useState<{ name: string; text: string; why: string | null; at: { top: number } | { bottom: number }; sub: boolean } | null>(null);
   const [subAt, setSubAt] = useState<{ top: number } | { bottom: number }>({ bottom: 0 });
   const place = (row: HTMLElement) => {
     const b = box.current!.getBoundingClientRect();
@@ -59,7 +61,9 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
   }, [open]);
   const box = useRef<HTMLDivElement>(null);
   /* Closed by a click elsewhere, Escape, or another creature picked: unless pinned. */
-  useEffect(() => done(), [c.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  useEffect(() => {
+    done();
+  }, [c.id]); /* eslint-disable-line react-hooks/exhaustive-deps */
   useEffect(() => {
     if (!open || pinned) return;
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
@@ -161,7 +165,8 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
     tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'any',
     why: t.reactionUsed ? 'Reaction used' : null,
     go: done,
-    title: 'Taken by itself when it applies: switched on or off on the sheet',
+    /* What it does, as the sheet tells it. */
+    title: (character?.sheet?.features ?? []).find((f) => f.name === r.name)?.summary ?? r.name,
   }));
 
   /* Spells by level: a tile a level (its slots left), its spells in a submenu. */
@@ -218,9 +223,15 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
       aria-haspopup={x.cascade ? 'menu' : undefined}
       aria-expanded={x.cascade ? !!x.on : undefined}
       className={`start-tile ${x.on ? 'on' : ''} ${x.why ? 'spent' : ''} ${x.cascade ? 'cascade' : ''}`}
-      disabled={!!x.why}
-      title={x.why ? `${x.name}: ${x.why}` : (x.title ?? x.name)}
+      /* Not disabled outright: a spent row still tells why on hover. */
+      aria-disabled={!!x.why}
       onMouseEnter={(e) => {
+        const b = box.current!.getBoundingClientRect();
+        const text = x.title && x.title !== x.name ? x.title : '';
+        const r = e.currentTarget.getBoundingClientRect();
+        /* Beside its row: down from it in the upper half of the screen, up from it in the lower. */
+        const at = r.top < window.innerHeight / 2 ? { top: r.top - b.top } : { bottom: b.bottom - r.bottom };
+        setTip(text || x.why ? { name: x.name, text, why: x.why, at, sub: inSub } : null);
         if (inSub) return;
         if (x.cascade && !x.why) {
           place(e.currentTarget);
@@ -228,6 +239,7 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
         } else if (!x.cascade) setLevel(null);
       }}
       onClick={(e) => {
+        if (x.why) return;
         if (x.cascade) place(e.currentTarget);
         x.go();
       }}
@@ -240,7 +252,7 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
   );
 
   return (
-    <div className={`start-menu ${offTurn ? 'off-turn' : ''}`} ref={box}>
+    <div className={`start-menu ${offTurn ? 'off-turn' : ''}`} ref={box} onMouseLeave={() => setTip(null)}>
       {open && (
         <div className="start-pop" role="menu" aria-label={`${c.name}: what it can do`}>
           <div className="start-head">
@@ -270,6 +282,13 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
       {open && sub.length > 0 && (
         <div className="start-sub start-group spell" style={subAt} role="menu" aria-label={`${level === 0 ? 'Cantrips' : `${ORDINAL[level!]} level spells`}`}>
           <div className="start-tiles">{sub.map((x) => tile(x, true))}</div>
+        </div>
+      )}
+      {open && tip && (
+        <div className={`start-tip ${tip.sub ? 'sub' : ''}`} style={tip.at} role="tooltip">
+          <b>{tip.name}</b>
+          {tip.text && <p>{tip.text}</p>}
+          {tip.why && <p className="start-tip-why">{tip.why}</p>}
         </div>
       )}
       <button
