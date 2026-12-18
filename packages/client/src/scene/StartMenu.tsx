@@ -150,7 +150,7 @@ export function StartMenu({ creature: c, character, inCombat, isTurn, action, on
   ].map((r): Tile => ({
     key: r.kind,
     name: r.name,
-    tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'auto',
+    tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'any',
     why: t.reactionUsed ? 'Reaction used' : null,
     go: () => setOpen(false),
     title: 'Taken by itself when it applies: switched on or off on the sheet',
