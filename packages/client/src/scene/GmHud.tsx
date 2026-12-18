@@ -12,6 +12,7 @@ import {
   type CampaignGuide,
   type Creature,
   type GuideArea,
+  type GuideEvent,
   type GuideNpc,
   type SceneIntent,
   type SceneState,
@@ -469,18 +470,19 @@ function InfoPanel(p: GmHudProps) {
 
 /* ---------------- the campaign's guide ---------------- */
 
-type GuideTab = 'areas' | 'events' | 'puzzles';
-
 function CampaignPanel(p: GmHudProps) {
-  const { guide, sceneName, campaignId } = p;
-  const [tab, setTab] = useState<GuideTab>('areas');
+  const { guide, sceneName, campaignId, pickedArea, setPickedArea } = p;
+  /* The one entry open beside the HUD: an event or a puzzle here, a place by the map's own pick (lit up on the map). */
+  const [side, setSide] = useState<{ kind: 'event' | 'puzzle'; id: string } | null>(null);
   if (!guide) return <Panel title="Campaign">{<p className="muted small">Loading the campaign's guide…</p>}</Panel>;
   const empty = !guide.areas.length && !guide.events.length && !guide.npcs.length && !guide.puzzles.length;
-  const here = (s: string) => sameScene(s, sceneName);
-  const counts: Record<GuideTab, number> = {
-    areas: guide.areas.filter((a) => here(a.scene)).length,
-    events: guide.events.filter((e) => !e.done).length,
-    puzzles: guide.puzzles.filter((x) => here(x.scene)).length,
+  const openSide = (kind: 'event' | 'puzzle', id: string) => {
+    setPickedArea(null);
+    setSide(side?.kind === kind && side.id === id ? null : { kind, id });
+  };
+  const pickArea = (id: string | null) => {
+    setSide(null);
+    setPickedArea(id);
   };
   return (
     <Panel title="Campaign" className="hud-campaign">
@@ -490,26 +492,17 @@ function CampaignPanel(p: GmHudProps) {
           or add a built-in campaign there.
         </p>
       ) : (
-        <>
-          <div className="tabs hud-tabs" role="tablist">
-            {(
-              [
-                ['areas', 'Places'],
-                ['events', 'Events'],
-                ['puzzles', 'Puzzles'],
-              ] as const
-            ).map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-                {label} <span className="muted">{counts[k]}</span>
-              </button>
-            ))}
-          </div>
-          <div className="hud-guide">
-            {tab === 'areas' && <Areas {...p} guide={guide} />}
-            {tab === 'events' && <Events {...p} guide={guide} />}
-            {tab === 'puzzles' && <Puzzles {...p} guide={guide} />}
-          </div>
-        </>
+        <div className="hud-guide stacked">
+          <Areas {...p} guide={guide} setPickedArea={pickArea} />
+          <Events {...p} guide={guide} picked={side?.kind === 'event' ? side.id : null} onPick={(id) => openSide('event', id)} onClose={() => setSide(null)} />
+          <Puzzles
+            {...p}
+            guide={guide}
+            picked={side?.kind === 'puzzle' ? side.id : null}
+            onPick={(id) => openSide('puzzle', id)}
+            onClose={() => setSide(null)}
+          />
+        </div>
       )}
     </Panel>
   );
@@ -532,21 +525,25 @@ function Scroll<T extends { id: string; name: string }>({
   onPick,
   mark,
   sub,
+  markOf,
+  classOf,
 }: {
   items: T[];
   picked: string | null;
   onPick(item: T): void;
   mark: string;
   sub(item: T): string;
+  markOf?(item: T): string;
+  classOf?(item: T): string;
 }) {
   return (
     <div className="hud-scroll">
       <ul className="hud-scroll-list">
         {items.map((x) => (
-          <li key={x.id}>
+          <li key={x.id} className={classOf?.(x) ?? ''}>
             <button className={x.id === picked ? 'on' : ''} aria-pressed={x.id === picked} onClick={() => onPick(x)}>
               <i className="hud-scroll-mark" aria-hidden="true">
-                {mark}
+                {markOf?.(x) ?? mark}
               </i>
               <span>
                 <b>{x.name}</b>
@@ -584,10 +581,13 @@ function Areas({ guide, sceneName, showAreas, setShowAreas, pickedArea, setPicke
   const picked = areas.find((a) => a.id === pickedArea);
   const center = (a: GuideArea) => onCenterAt({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.max(a.w, a.h) / 2 + 15);
   return (
-    <>
-      <label className="hud-check">
-        <input type="checkbox" checked={showAreas} onChange={(e) => setShowAreas(e.currentTarget.checked)} /> Highlight them on the map
-      </label>
+    <section className="hud-guide-part">
+      <h5 className="hud-scroll-title">
+        Places <span>{areas.length}</span>
+        <label className="hud-check">
+          <input type="checkbox" checked={showAreas} onChange={(e) => setShowAreas(e.currentTarget.checked)} /> Light them on the map
+        </label>
+      </h5>
       {areas.length ? (
         <Scroll
           items={areas}
@@ -615,41 +615,110 @@ function Areas({ guide, sceneName, showAreas, setShowAreas, pickedArea, setPicke
           <Md text={picked.todo} empty="Nothing noted to do here." />
         </Side>
       )}
-    </>
+    </section>
   );
 }
 
-function Events({ guide, onGuide }: GmHudProps & { guide: CampaignGuide }) {
-  const [open, setOpen] = useState<string | null>(null);
+function Events({
+  guide,
+  onGuide,
+  picked,
+  onPick,
+  onClose,
+}: GmHudProps & { guide: CampaignGuide; picked: string | null; onPick(id: string): void; onClose(): void }) {
   const [err, setErr] = useState<string | null>(null);
-  const list = [...guide.events].sort((a, b) => Number(a.done) - Number(b.done));
-  if (!list.length) return <p className="muted small">No events set out.</p>;
+  const events = guide.events;
+  const byId = new Map(events.map((e) => [e.id, e]));
+  /* Waiting: an event it comes after is not done yet. */
+  const waitsOn = (e: GuideEvent) => e.after.map((id) => byId.get(id)).filter((x): x is GuideEvent => !!x && !x.done);
+  const stateOf = (e: GuideEvent) => (e.done ? 'done' : waitsOn(e).length ? 'waiting' : 'ready');
+  const rank = { ready: 0, waiting: 1, done: 2 } as const;
+  /* Ready first, then waiting, then done; within each, as the guide sets them out. */
+  const list = events
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => rank[stateOf(a.e)] - rank[stateOf(b.e)] || a.i - b.i)
+    .map((x) => x.e);
+  const ev = events.find((e) => e.id === picked);
+  const setDone = async (e: GuideEvent, done: boolean) =>
+    setErr(await onGuide({ ...guide, events: guide.events.map((y) => (y.id === e.id ? { ...y, done } : y)) }));
+  const open = events.filter((e) => !e.done).length;
   return (
-    <>
+    <section className="hud-guide-part">
+      <h5 className="hud-scroll-title">
+        Events <span>{open ? `${open} to come` : 'all done'}</span>
+      </h5>
       {err && <p className="error small">{err}</p>}
-      <ul className="hud-list events">
-        {list.map((e) => (
-          <li key={e.id} className={e.done ? 'done' : ''}>
-            <span className="hud-event-row">
-              <input
-                type="checkbox"
-                aria-label={`${e.title}: done`}
-                checked={e.done}
-                onChange={async (x) => {
-                  const done = x.currentTarget.checked;
-                  setErr(await onGuide({ ...guide, events: guide.events.map((y) => (y.id === e.id ? { ...y, done } : y)) }));
-                }}
-              />
-              <button className={open === e.id ? 'on' : ''} onClick={() => setOpen(open === e.id ? null : e.id)}>
-                {e.title}
-                {e.when && <span className="muted"> · {e.when}</span>}
-              </button>
-            </span>
-            {open === e.id && <Md text={e.details} empty="No details." />}
-          </li>
-        ))}
-      </ul>
-    </>
+      {list.length ? (
+        <Scroll
+          items={list.map((e) => ({ ...e, name: e.title }))}
+          picked={picked}
+          mark="!"
+          markOf={(e) => (e.done ? '✓' : waitsOn(e).length ? '⧗' : '!')}
+          classOf={(e) => `ev-${stateOf(e)}`}
+          sub={(e) => {
+            const w = waitsOn(e);
+            return w.length ? `After: ${w.map((x) => x.title).join('; ')}` : e.when;
+          }}
+          onPick={(e) => onPick(e.id)}
+        />
+      ) : (
+        <p className="muted small">No events set out.</p>
+      )}
+      {ev && (
+        <Side
+          title={ev.title}
+          onClose={onClose}
+          extra={<i className={`hud-ev-state ev-${stateOf(ev)}`}>{stateOf(ev) === 'done' ? 'done' : stateOf(ev) === 'waiting' ? 'waiting' : 'ready'}</i>}
+        >
+          {ev.when && (
+            <p className="small">
+              <b>When:</b> {ev.when}
+            </p>
+          )}
+          <Md text={ev.details} empty="No details." />
+          {ev.after.length > 0 && (
+            <>
+              <h5>Comes after</h5>
+              <ul className="hud-chain">
+                {ev.after
+                  .map((id) => byId.get(id))
+                  .filter((x): x is GuideEvent => !!x)
+                  .map((x) => (
+                    <li key={x.id} className={x.done ? 'done' : 'open'}>
+                      <button className="link" onClick={() => onPick(x.id)}>
+                        {x.done ? '✓' : '⧗'} {x.title}
+                      </button>
+                      <span className="muted small">{x.done ? 'done' : 'not yet'}</span>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+          {events.some((x) => x.after.includes(ev.id)) && (
+            <>
+              <h5>Leads to</h5>
+              <ul className="hud-chain">
+                {events
+                  .filter((x) => x.after.includes(ev.id))
+                  .map((x) => (
+                    <li key={x.id} className={x.done ? 'done' : 'open'}>
+                      <button className="link" onClick={() => onPick(x.id)}>
+                        → {x.title}
+                      </button>
+                      {x.when && <span className="muted small">{x.when}</span>}
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+          <span className="hud-row">
+            <button className={ev.done ? '' : 'primary'} onClick={() => void setDone(ev, !ev.done)}>
+              {ev.done ? 'Not done after all' : waitsOn(ev).length ? 'Mark done anyway' : 'Mark done'}
+            </button>
+          </span>
+        </Side>
+      )}
+    </section>
   );
 }
 
@@ -742,29 +811,31 @@ function freeId(taken: string[], stem: string): string {
   return `${stem}-${n}`;
 }
 
-function Puzzles({ guide, sceneName }: GmHudProps & { guide: CampaignGuide }) {
+function Puzzles({
+  guide,
+  sceneName,
+  picked: pick,
+  onPick,
+  onClose,
+}: GmHudProps & { guide: CampaignGuide; picked: string | null; onPick(id: string): void; onClose(): void }) {
   const [all, setAll] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
   const list = guide.puzzles.filter((x) => all || sameScene(x.scene, sceneName));
   const pz = list.find((x) => x.id === pick);
   return (
-    <>
-      <label className="hud-check">
-        <input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} /> Every puzzle in the campaign ({guide.puzzles.length})
-      </label>
+    <section className="hud-guide-part">
+      <h5 className="hud-scroll-title">
+        Puzzles <span>{list.length}</span>
+        <label className="hud-check">
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} /> All {guide.puzzles.length}
+        </label>
+      </h5>
       {list.length ? (
-        <Scroll
-          items={list}
-          picked={pick}
-          mark="✦"
-          sub={(x) => (all && x.scene ? x.scene : gist(x.details))}
-          onPick={(x) => setPick(x.id === pick ? null : x.id)}
-        />
+        <Scroll items={list} picked={pick} mark="✦" sub={(x) => (all && x.scene ? x.scene : gist(x.details))} onPick={(x) => onPick(x.id)} />
       ) : (
         <p className="muted small">No puzzles on this map.</p>
       )}
       {pz && (
-        <Side title={pz.name} onClose={() => setPick(null)}>
+        <Side title={pz.name} onClose={onClose}>
           {pz.scene && <p className="muted small">At: {pz.scene}</p>}
           <Md text={pz.details} />
           {pz.hints.trim() && (
@@ -777,6 +848,6 @@ function Puzzles({ guide, sceneName }: GmHudProps & { guide: CampaignGuide }) {
           <Md text={pz.solution} empty="No solution written." />
         </Side>
       )}
-    </>
+    </section>
   );
 }

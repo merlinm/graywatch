@@ -720,98 +720,112 @@
         "title": "The frozen column at the Elbow",
         "when": "Day one, the seventh mile",
         "details": "Krage's lupren are looting the column the dragon froze. Fight, then search the dead: Fenwick's body gives *A Watch Song* and the steward's note. Pip's tracks lead up the road.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:shepcote"]
       },
       {
         "id": "watch:event:hut",
         "title": "The night at the Halfway Hut",
         "when": "Dusk on day one",
         "details": "Smoke from the chimney: Pip has kept the fire three days. Over soup: a white dragon with a collar; small figures at the edge of the firelight. Locker puzzle. Three watches: a figure by the woodstore; wood runs low and the Hollow test the light; a gust threatens the fire. Gone at first light.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:elbow"]
       },
       {
         "id": "watch:event:hornstair",
         "title": "Day two on the Hornstair",
         "when": "The second day's climb",
         "details": "Morning: the white wing overhead (**DC 15 Perception** sees the collar). Midday blizzard: lightly obscured, ranged attacks at disadvantage, **DC 13 Survival** hourly or lose an hour. Cairns count down 11 to 1; at six, the false cairn. Then the bothy fight and, late afternoon, winter wolves on the last switchbacks.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:hut"]
       },
       {
         "id": "watch:event:gate",
         "title": "At the gate of the Gray Watch",
         "when": "Dusk on day two",
         "details": "Gaffer Wick at the gate; a soft voice (Merle) says the commander is ill and sees no one. Guests are lodged in the barracks. Chapter 2 begins.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:hornstair"]
       },
       {
         "id": "watch:event:suspicion",
         "title": "Sythe grows suspicious",
         "when": "Each time the party acts unlike honest guests",
         "details": "Steps: 1. courtesy and a hope they leave; 2. a sealed note confining them to barracks after dusk, Hobb on the door; 3. **knives in the night**; 4. a sealed arrest order read in the hall by Hobb, forcing **the garrison's choice**. Moves down one step for asking twice to see the commander, visiting the ice cellar, long talks with Ambel, prising the hearthstone.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:gate"]
       },
       {
         "id": "watch:event:knives",
         "title": "Knives in the night",
         "when": "Sythe's suspicion reaches step 3, in the small hours",
         "details": "Pardin come up the Old Cut into the barracks to kill the party and leave Fang tokens. Merle sits in the hall all night as an alibi. Waking soldiers see strangers fighting pardin: a point for the party.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:suspicion"]
       },
       {
         "id": "watch:event:thieves",
         "title": "Thieves in the ice cellar",
         "when": "A night the party is in the undercroft, or watches it after Linnet speaks",
         "details": "Fang haulers come through the plank door for the third of the rations the adjutant sets aside. The stacked stores are proof the garrison is being starved on purpose.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:gate"]
       },
       {
         "id": "watch:event:choice",
         "title": "The garrison's choice",
         "when": "When the case is made in the hall, or the arrest order is read",
         "details": "Run as a scene, not a roll. Without the body **DC 18 Persuasion**; body or log **DC 13**; both plus Holloway, no check. Restored stores and the barracks fight each lower the DC by 2. Hobb objects; Holloway decides last and the garrison follows her. Won over: the garrison fights beside the party. Lost: Hobb tries to arrest the weakest-looking.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:gate"]
       },
       {
         "id": "watch:event:unmask",
         "title": "Unmasking and the green flare",
         "when": "When the party confronts Merle (or he them)",
         "details": "Sythe flees toward the kitchens and the Cut; bargains below 30 hp. If he has a moment he fires a **green flare** at the postern: the Fang come through the postern and over the gatehouse at once. Afterwards the party reaches **6th level**, and Holloway asks: *Who gives the orders now?*",
-        "done": false
+        "done": false,
+        "after": ["watch:event:gate"]
       },
       {
         "id": "watch:event:wagon",
         "title": "The dark of the moon: the tithe wagon",
         "when": "Four nights after the calendar is found (the second bell that night)",
         "details": "Before it: Ambel's hearth-flame lantern and potions; Holloway holds the cellar arch if won over. By day the picket at the byre; the cistern; the runaway gate; the narrows. That night Vorne's wagon with five children and the Hollow; then the rearguard as the children are carried to the arch. If the wagon gets out, the sledge can be caught on the pass within the hour (Medicine DC 15).",
-        "done": false
+        "done": false,
+        "after": ["watch:event:gate"]
       },
       {
         "id": "watch:event:after",
         "title": "The morning after the wagon",
         "when": "The next day",
         "details": "Children wake round Ambel's hearth. Robin asks after a friend who is one of the eleven tally marks: those who crossed the pass are gone. The troll sledge team comes into the Cut from the upper mouth. That evening Ambel gives *The Lineage Fragment* by the chapel fire.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:wagon"]
       },
       {
         "id": "watch:event:dawn",
         "title": "Skelvarre strikes the north wall",
         "when": "Dawn after the Cut is dealt with",
         "details": "The bell, a white shape over the wall, the walk sheathed in ice, Wat Farrow frozen. Lupren come over on grapnels. Round 3 the dragon beats the air over the wall and is dragged away. A captive: the keeper is on the glacier three miles up; 'the white one does not want to'.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:wagon"]
       },
       {
         "id": "watch:event:climb",
         "title": "The climb to the nest",
         "when": "After the wall is held",
         "details": "Four hours, difficult terrain, **DC 13 Athletics** per hour without gear, extreme cold, crevasse field (**DC 15 Perception/Survival**; the chart gives advantage), the cornice. The hungry snows half-way. Then the keeper's dogs, and Skelvarre with Orvek. She can be killed, freed, or kept collared.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:dawn"]
       },
       {
         "id": "watch:event:highlight",
         "title": "The High Light",
         "when": "Dusk, back at the Watch",
         "details": "Needs fuel (Pip: burn the order wall and the adjutant's desk), the mirrors set, Ambel's kept flame, and a vigil (Hobb: *Is that an order?*). The last of the Hollow come over the north wall. Ask who lights it. Read the glimpse of the city and the still figure. Party reaches **7th level**; ask what they do with the Warden's order.",
-        "done": false
+        "done": false,
+        "after": ["watch:event:climb"]
       }
     ],
     "npcs": [

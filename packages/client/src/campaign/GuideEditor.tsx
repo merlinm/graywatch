@@ -30,7 +30,7 @@ function nextId(g: CampaignGuide, kind: Kind): string {
 function blank(g: CampaignGuide, kind: Kind): GuideArea | GuideEvent | GuideNpc | GuidePuzzle {
   const id = nextId(g, kind);
   if (kind === 'areas') return { id, scene: '', name: 'New place', x: 0, y: 0, w: 20, h: 20, todo: '' };
-  if (kind === 'events') return { id, title: 'New event', when: '', details: '', done: false };
+  if (kind === 'events') return { id, title: 'New event', when: '', details: '', done: false, after: [] };
   if (kind === 'npcs') return { id, name: 'New person', scene: '', role: '', info: '', dialog: '' };
   return { id, name: 'New puzzle', scene: '', details: '', solution: '', hints: '' };
 }
@@ -103,6 +103,58 @@ export function GuideEditor({ view }: { view: CampaignView }) {
       )}
     </label>
   );
+  /*
+   * The events one comes after: each as a chip to take off, and a list to add another. Left out of the
+   * list: itself, those already picked, and those that come (in any chain) after it, which would loop.
+   */
+  const afterPick = (e: GuideEvent) => {
+    const later = new Set<string>([e.id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const y of draft.events)
+        if (!later.has(y.id) && y.after.some((id) => later.has(id))) {
+          later.add(y.id);
+          grew = true;
+        }
+    }
+    const can = draft.events.filter((y) => !later.has(y.id) && !e.after.includes(y.id));
+    const nameOf = (id: string) => draft.events.find((y) => y.id === id)?.title ?? id;
+    return (
+      <div className="guide-after">
+        <span>Comes after</span>
+        <span className="guide-chips">
+          {e.after.length === 0 && <i className="muted small">nothing: it can come any time</i>}
+          {e.after.map((id) => (
+            <span key={id} className="guide-chip">
+              {nameOf(id)}
+              <button
+                type="button"
+                className="link"
+                aria-label={`Not after ${nameOf(id)}`}
+                onClick={() => setItem(e.id, { after: e.after.filter((a) => a !== id) })}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </span>
+        {can.length > 0 && (
+          <select
+            aria-label="Add an event it comes after"
+            value=""
+            onChange={(ev) => ev.target.value && setItem(e.id, { after: [...e.after, ev.target.value] })}
+          >
+            <option value="">Add an event it comes after…</option>
+            {can.map((y) => (
+              <option key={y.id} value={y.id}>
+                {y.title}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    );
+  };
   const feet = (label: string, value: number, onChange: (v: number) => void) => (
     <label className="feet">
       {label}
@@ -163,6 +215,7 @@ export function GuideEditor({ view }: { view: CampaignView }) {
                         {text('Title', e.title, (v) => setItem(e.id, { title: v }))}
                         {text('When', e.when, (v) => setItem(e.id, { when: v }), 0, 'the second night')}
                         {text('What happens', e.details, (v) => setItem(e.id, { details: v }), 5)}
+                        {afterPick(e)}
                         <label className="check">
                           <input type="checkbox" checked={e.done} onChange={(ev) => setItem(e.id, { done: ev.target.checked })} /> Done
                         </label>
@@ -202,7 +255,13 @@ export function GuideEditor({ view }: { view: CampaignView }) {
                     onClick={async () => {
                       if (!(await ask({ title: `Remove ${titleOf(x) || 'this'} from the guide?`, body: 'It goes when you save.', ok: 'Remove', danger: true })))
                         return;
-                      setDraft({ ...draft, [kind]: list.filter((y) => y.id !== x.id) } as CampaignGuide);
+                      {
+                        const left = { ...draft, [kind]: list.filter((y) => y.id !== x.id) } as CampaignGuide;
+                        /* An event removed: the events that came after it no longer wait on it. */
+                        if (kind === 'events')
+                          left.events = left.events.map((y) => (y.after.includes(x.id) ? { ...y, after: y.after.filter((id) => id !== x.id) } : y));
+                        setDraft(left);
+                      }
                     }}
                   >
                     Remove

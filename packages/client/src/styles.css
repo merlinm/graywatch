@@ -17142,3 +17142,107 @@ html.acting .who {
   font-size: 11px;
   font-style: normal;
 }
+/* The Campaign tab: places, events and puzzles, a scroll each, stacked. */
+.hud-guide.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hud-guide.stacked .hud-scroll-list {
+  max-height: 24vh;
+}
+.hud-scroll-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 0;
+  font: 700 13px var(--serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5a3615;
+}
+.hud-scroll-title > span {
+  font: italic 400 12px var(--serif);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #8a6a3a;
+}
+.hud-scroll-title .hud-check {
+  margin-left: auto;
+  font: 400 11.5px var(--sans, inherit);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+}
+/* An event's seal: red when it can come now, grey while it waits on another, green once done. */
+.hud-scroll-list li.ev-waiting .hud-scroll-mark {
+  background: radial-gradient(circle at 35% 35%, #9a9184, #5d564c);
+}
+.hud-scroll-list li.ev-waiting b {
+  color: #6b5a44;
+}
+.hud-scroll-list li.ev-done .hud-scroll-mark {
+  background: radial-gradient(circle at 35% 35%, #5c9a4e, #2f5f26);
+}
+.hud-scroll-list li.ev-done b {
+  text-decoration: line-through;
+  text-decoration-color: rgba(90, 54, 21, 0.5);
+  color: #7a6a52;
+}
+.hud-ev-state {
+  padding: 0 6px;
+  border-radius: 8px;
+  font: italic 400 11px var(--serif);
+  background: #f3d9b8;
+  color: #8e1f16;
+}
+.hud-ev-state.ev-waiting {
+  background: #e4e0d8;
+  color: #5d564c;
+}
+.hud-ev-state.ev-done {
+  background: #d9ead2;
+  color: #2f5f26;
+}
+.hud-chain {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.hud-chain li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+.hud-chain li.open .link {
+  font-weight: 700;
+}
+/* The guide editor: the events an event comes after, as chips. */
+.guide-after {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #5a4a2a;
+}
+.guide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.guide-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px 1px 8px;
+  border: 1px solid #c9b38a;
+  border-radius: 999px;
+  background: #fbf3df;
+  color: #3a2810;
+}
+.guide-after select {
+  align-self: flex-start;
+  max-width: 100%;
+}

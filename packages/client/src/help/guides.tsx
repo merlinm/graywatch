@@ -647,8 +647,11 @@ const GM_GUIDE: HelpGuide = {
               <b>A timer</b> with a name, for a ritual, a fuse or a flood; tick <b>Players see it</b> to show it to them too.
             </li>
             <li>
-              <b>The campaign guide:</b> places (lit up on their map) and puzzles, each on a scroll (click one to open it beside the HUD: for a puzzle, its
-              hints and answer), and events to come. Write it on the campaign page's <b>Guide</b> tab; the built-in campaigns come with theirs.
+              <b>The campaign guide:</b> places (lit up on their map), events and puzzles, a scroll each, stacked; click an entry to open it beside the HUD (for
+              a puzzle, its hints and answer). An event can come after others: its seal is red when it can happen now, grey while an event it comes after is not
+              done (the scroll says which), and green once done; opened, it lists what it comes after and what it leads to, and you mark it done there. Write
+              the guide on the campaign page's <b>Guide</b> tab (an event's <b>Comes after</b> sets its order); the built-in campaigns come with theirs, and
+              adding one again brings in its events' order.
             </li>
           </ul>
         </>

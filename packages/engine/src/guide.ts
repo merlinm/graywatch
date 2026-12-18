@@ -28,6 +28,8 @@ export interface GuideEvent {
   when: string;
   details: string;
   done: boolean;
+  /** The events it comes after, by id: it waits until they are done. */
+  after: string[];
 }
 
 /** Someone the party meets: who they are, and how they talk. */
@@ -99,8 +101,41 @@ function list<T>(v: unknown, what: string, one: (x: Record<string, unknown>, at:
   });
 }
 
+/** A list of ids, each once. */
+function ids(v: unknown, what: string): string[] {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) throw new GuideError(`${what} is a list of event ids`);
+  return [...new Set((v as string[]).map((x) => x.trim()).filter(Boolean))];
+}
+
+/** Each event comes after events that are there, never itself, and no chain of them comes round again. */
+function checkOrder(events: GuideEvent[]): void {
+  const byId = new Map(events.map((e) => [e.id, e]));
+  for (const e of events)
+    for (const id of e.after) {
+      if (id === e.id) throw new GuideError(`event ${e.title}: it cannot come after itself`);
+      if (!byId.has(id)) throw new GuideError(`event ${e.title}: comes after ${id}, which is no event`);
+    }
+  /* Depth first: an event met again while its own chain is being walked closes a loop. */
+  const state = new Map<string, 'walking' | 'done'>();
+  const walk = (e: GuideEvent) => {
+    if (state.get(e.id) === 'done') return;
+    if (state.get(e.id) === 'walking') throw new GuideError(`event ${e.title}: the events it comes after come round to it again`);
+    state.set(e.id, 'walking');
+    for (const id of e.after) walk(byId.get(id)!);
+    state.set(e.id, 'done');
+  };
+  events.forEach(walk);
+}
+
 /** The guide as sent, checked and trimmed; a GuideError says what is wrong. */
 export function cleanGuide(v: unknown): CampaignGuide {
+  const g = cleanParts(v);
+  checkOrder(g.events);
+  return g;
+}
+
+function cleanParts(v: unknown): CampaignGuide {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new GuideError('the guide is an object');
   const g = v as Record<string, unknown>;
   const { name, text } = GUIDE_LIMITS;
@@ -121,6 +156,7 @@ export function cleanGuide(v: unknown): CampaignGuide {
       when: str(o.when, `${at}: when`, name),
       details: str(o.details, `${at}: details`, text),
       done: o.done === true,
+      after: ids(o.after, `${at}: comes after`),
     })),
     npcs: list(g.npcs, 'npcs', (o, at) => ({
       id: String(o.id).trim(),
@@ -144,5 +180,12 @@ export function cleanGuide(v: unknown): CampaignGuide {
 /** A guide with `more`'s entries added where `g` has none of the same id: what the GM changed stays. */
 export function mergeGuide(g: CampaignGuide, more: CampaignGuide): CampaignGuide {
   const add = <T extends { id: string }>(a: T[], b: T[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
-  return { areas: add(g.areas, more.areas), events: add(g.events, more.events), npcs: add(g.npcs, more.npcs), puzzles: add(g.puzzles, more.puzzles) };
+  const events = add(g.events, more.events);
+  /* An event of the GM's with nothing it comes after takes the order the campaign sets out (made before events had one), where those events are there. */
+  const there = new Set(events.map((e) => e.id));
+  const ordered = events.map((e) => {
+    const theirs = more.events.find((x) => x.id === e.id);
+    return !e.after.length && theirs?.after.length && theirs.after.every((id) => there.has(id)) ? { ...e, after: theirs.after } : e;
+  });
+  return { areas: add(g.areas, more.areas), events: ordered, npcs: add(g.npcs, more.npcs), puzzles: add(g.puzzles, more.puzzles) };
 }

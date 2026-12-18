@@ -793,98 +793,112 @@
         "title": "Wolves on the river road",
         "when": "Dusk, on the road to the ferry",
         "details": "Hungry wolves test the rearmost. They flee at half strength. Tracks lead toward the thorn wood (**Survival DC 12**).",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:hired"]
       },
       {
         "id": "lanterns:event:night-wagon",
         "title": "The night wagon crosses",
         "when": "After midnight, the night after the party arrives",
         "details": "Pell drives, Skarn rides, raiders walk the wheels; going south empty to collect four at Sallow. Stopping it gives 2 more hours on the chapter 3 clock; letting it go costs 1. Pell, caught: the payer \"keeps a book at the inn with the kettle on its sign\".",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:wolves"]
       },
       {
         "id": "lanterns:event:ferry-vigil",
         "title": "The Ferry vigil",
         "when": "The night after the wagon, once three keepers are won",
         "details": "Dusk: wind on the flame. Midnight: Skarn returns (or the wisp calls the kits). Before dawn: a keeper dozes. At dawn Granfer cuts the first notch in two years. Maud then gives the party the **kept hand-lantern**.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:night-wagon"]
       },
       {
         "id": "lanterns:event:collectors",
         "title": "Vesk comes for the miners",
         "when": "The first evening at Ditchley",
         "details": "Vesk and hired bruisers come to break Quill's hands for keeping Sorrel's silver and not leaving. Standing up for the miners begins winning Agate.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:ferry-vigil"]
       },
       {
         "id": "lanterns:event:dell-vigil",
         "title": "The Dell vigil",
         "when": "After the mine is cleared or Hask has parleyed",
         "details": "The miners go down in a line with lamps lit from the hand-lantern. Dusk: panic in the Weeping Drift. Midnight: the light-shaft mirrors. Before dawn: a starving whelp or Brakka in the drift. Dawn: Agate sees the red star on the hill. **Level 4.**",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:collectors"]
       },
       {
         "id": "lanterns:event:fen-clock",
         "title": "The fen clock",
         "when": "Chapter 3: dusk (4th hour after noon) at Reedwick",
         "details": "Track hours. **9th hour:** the Lesser Hollow reaches Granny's hut. **10th:** it walks the children to the Causeway End. **Midnight:** the wagon arrives; if no Hollow, the escort comes up the reed walk. **1st hour after midnight:** it leaves north. +2 hours if the ferry wagon was stopped, -1 if it got away.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:dell-vigil"]
       },
       {
         "id": "lanterns:event:granny-bargain",
         "title": "Granny's bargain",
         "when": "When the party reaches the hut",
         "details": "100 gp a head, a secret, a lock of hair, or one riddle per child. Her parting words: she said nothing about who else has come to fetch them.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:fen-clock"]
       },
       {
         "id": "lanterns:event:lamp-isle",
         "title": "Clearing Lamp Isle",
         "when": "The night after the rescue, before the Fen vigil",
         "details": "Withy Marsh's specter and the wisps hold the dry shrine until the lamp is lit.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:fen-clock"]
       },
       {
         "id": "lanterns:event:fen-vigil",
         "title": "The Fen vigil",
         "when": "The night after the rescue",
         "details": "Needs Elder Tasker's confession to win most of the village. Dusk: voices in the reeds. Midnight: a Lesser Hollow at the light's edge. Before dawn: Granny's offer, or the cold. Afterward Maud fetches *From the Keepers' Book* on seeing Wren's acorn.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:lamp-isle"]
       },
       {
         "id": "lanterns:event:dinner",
         "title": "Dinner with Sorrel",
         "when": "Arrival at the Crook and Kettle",
         "details": "Sorrel offers 200 gp each to go south, then sells Gil. Refused, he says goodnight and sends Moth to the hayloft.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:fen-vigil"]
       },
       {
         "id": "lanterns:event:hayloft",
         "title": "The knife in the hayloft",
         "when": "The first night at the inn, when the party goes for Gil",
         "details": "Moth's crew in the stalls, ordered to leave nobody alive, Gil included.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:dinner"]
       },
       {
         "id": "lanterns:event:escape",
         "title": "Sorrel runs",
         "when": "When the party moves on the ledger",
         "details": "Hypnotic pattern, mirror image, disguise as the Gages, out the back stairs to his horse. If the ledger is threatened he sets it alight: act next turn to save it, or only one page survives (there is always that page). Optional chase to the Wend bridge.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:hayloft"]
       },
       {
         "id": "lanterns:event:hill-vigil",
         "title": "The last vigil on Beacon Hill",
         "when": "The night the party brings the ledger home",
         "details": "Dusk: Vorne rides by and watches. Midnight: small grey shapes at the stones, then Garrow's band. Before dawn: Millrace comes up with oil, restoring all Resolve. The reeve says *\"The light is kept.\"* **Level 5.**",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:escape"]
       },
       {
         "id": "lanterns:event:epilogue",
         "title": "No rider from the Watch",
         "when": "A day after the last vigil",
         "details": "Pip, without her grin: no rider from the Gray Watch for a month, the gate would not open for the oat cart, and the High Light is dark. Maud: the High Light looks up the pass. Next campaign begins here.",
-        "done": false
+        "done": false,
+        "after": ["lanterns:event:hill-vigil"]
       }
     ],
     "npcs": [
