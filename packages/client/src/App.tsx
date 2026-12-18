@@ -23,7 +23,7 @@ import { CampaignLibraryPage } from './CampaignLibraryPage';
 import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
 import { HelpPage } from './help/HelpPage';
-import { ActingBanner, AdminMenu, AdminPage, loadAdmin, type AdminState } from './admin';
+import { AdminMenu, AdminPage, loadAdmin, type AdminState } from './admin';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -61,6 +61,11 @@ export function App() {
   useEffect(() => {
     if (signedIn) reloadAdmin();
   }, [signedIn, reloadAdmin]);
+  /* Signed in as a player by the admin: the account's name shows red, here and on the map. */
+  const acting = !!admin?.impersonating;
+  useEffect(() => {
+    document.documentElement.classList.toggle('acting', acting);
+  }, [acting]);
 
   if (error) return <p className="error">{error}</p>;
   if (me === undefined) return <p>Loading…</p>;
@@ -72,7 +77,6 @@ export function App() {
     return (
       <>
         <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />
-        {admin?.impersonating && <ActingBanner name={me.displayName} floating />}
         <DialogHost />
       </>
     );
@@ -81,7 +85,6 @@ export function App() {
     return (
       <>
         <MapEditorPage key={hash} owner={Number(mapPage[1])} mapId={Number(mapPage[2])} />
-        {admin?.impersonating && <ActingBanner name={me.displayName} floating />}
         <DialogHost />
       </>
     );
@@ -103,8 +106,12 @@ export function App() {
   };
   return (
     <div className="shell">
-      <TopNav me={me} crumbs={crumbsFor(hash, me)} onSignOut={signOut} admin={admin?.admin && <AdminMenu onChange={reloadAdmin} />} />
-      {admin?.impersonating && <ActingBanner name={me.displayName} />}
+      <TopNav
+        me={me}
+        crumbs={crumbsFor(hash, me)}
+        onSignOut={signOut}
+        admin={(admin?.admin || admin?.impersonating) && <AdminMenu state={admin} onChange={reloadAdmin} />}
+      />
       <main className="shell-main">
         {unchosenName(me.displayName) && hash !== '#/account' && (
           <p className="choose-name">

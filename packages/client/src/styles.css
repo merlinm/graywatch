@@ -16216,7 +16216,7 @@ button.cast-go.ready {
   }
 }
 
-/* The site admin (admin.tsx): the menu's lock as a menu row, the players' table, and the banner while signed in as a player. */
+/* The site admin (admin.tsx): the menu's lock as a menu row, the players' table, and the name while signed in as a player. */
 .topnav .nav-menu-list button.link {
   padding: 6px 14px;
   text-decoration: none;
@@ -16295,25 +16295,7 @@ table.admin-players td:nth-child(3) {
 button.link.danger {
   color: var(--crimson);
 }
-.acting-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 6px 12px;
-  background: #5a1a1a;
-  color: #f4e7c8;
-  font-family: var(--serif);
-}
-.acting-banner button.link {
-  color: #ffd34d;
-}
-.acting-banner.floating {
-  position: fixed;
-  top: 52px;
-  right: 10px;
-  z-index: 50;
-  border: 1px solid #b58a2a;
-  border-radius: 4px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+/* Signed in as a player by the admin: the name in the top bar, red. */
+html.acting .who {
+  color: #e8473a;
 }

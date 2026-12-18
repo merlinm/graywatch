@@ -1,7 +1,7 @@
 /*
  * The site admin: unlocked in this browser by the server's admin token
  * (GRAYWATCH_ADMIN_TOKEN), it lists the players and can ban them or sign in
- * as one; a banner then leads back to the admin's own account.
+ * as one; the account's name then shows red, and the Admin menu leads back.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -40,42 +40,39 @@ export async function backToAdmin() {
   freshStart('#/admin');
 }
 
-/** The top bar's Admin menu, once unlocked. */
-export function AdminMenu({ onChange }: { onChange(): void }) {
+/** The top bar's Admin menu: once unlocked, or while signed in as a player (the way back). */
+export function AdminMenu({ state, onChange }: { state: AdminState; onChange(): void }) {
   const box = useMenuBox();
   const close = () => box.current && (box.current.open = false);
   return (
     <details ref={box} className="nav-menu admin-menu">
       <summary>Admin</summary>
       <div className="nav-menu-list" role="menu">
-        <a role="menuitem" href="#/admin" onClick={close}>
-          Players
-        </a>
-        <button
-          role="menuitem"
-          className="link"
-          onClick={async () => {
-            close();
-            await api('POST', '/admin/lock');
-            onChange();
-          }}
-        >
-          Lock admin
-        </button>
+        {state.admin && (
+          <a role="menuitem" href="#/admin" onClick={close}>
+            Players
+          </a>
+        )}
+        {state.impersonating && (
+          <button role="menuitem" className="link" onClick={() => void backToAdmin()}>
+            Back to my account
+          </button>
+        )}
+        {state.admin && (
+          <button
+            role="menuitem"
+            className="link"
+            onClick={async () => {
+              close();
+              await api('POST', '/admin/lock');
+              onChange();
+            }}
+          >
+            Lock admin
+          </button>
+        )}
       </div>
     </details>
-  );
-}
-
-/** While signed in as a player: who, and the way back. */
-export function ActingBanner({ name, floating = false }: { name: string; floating?: boolean }) {
-  return (
-    <div className={`acting-banner ${floating ? 'floating' : ''}`} role="status">
-      Signed in as <b>{name}</b> by the admin
-      <button className="link" onClick={() => void backToAdmin()}>
-        Back to my account
-      </button>
-    </div>
   );
 }
 
