@@ -862,11 +862,13 @@ export function Sheet({
                   : s.perRest
                     ? `ready${dc ? ` · DC ${dc}` : ''}`
                     : `${left}/${s.perDay ?? 1} a day`;
+                /* Not to be used now, for whatever reason (its action spent, or not the viewer's to use): greyed out, not just inert. */
+                const off = !canAct || !playable(s) || !!economyGone(s.castingTime);
                 return (
                   <li key={s.id}>
                     <button
-                      className={`row ${active ? 'on' : ''} ${economyGone(s.castingTime) ? 'spent' : ''}`}
-                      disabled={!canAct || !playable(s) || !!economyGone(s.castingTime)}
+                      className={`row ${active ? 'on' : ''} ${off ? 'spent' : ''}`}
+                      disabled={off}
                       title={economyGone(s.castingTime) ? `${economyGone(s.castingTime)}: ${s.summary}` : s.summary}
                       onClick={() => onAction(active ? null : { kind: 'cast', spellId: s.id, slot: 0, targets: [] })}
                     >
