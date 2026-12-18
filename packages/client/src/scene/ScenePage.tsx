@@ -2176,9 +2176,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               </select>
             </label>
             {/* The GM can look at (and set up) another map while the players stay where they are; opening and closing the campaign is on its page. */}
-            {playersAt !== null && playersAt !== sceneId && (
+            {/* Shown while help is open too, so that it can be told of; inert then if the players are already here. */}
+            {playersAt !== null && (playersAt !== sceneId || mapHelp) && (
               <button
                 className="players-here"
+                data-help="show"
+                disabled={playersAt === sceneId}
                 title="Players see only the map they are on: move them to this one"
                 aria-label="Show this map to the players"
                 onClick={() =>

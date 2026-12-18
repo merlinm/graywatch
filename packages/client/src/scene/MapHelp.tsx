@@ -1,10 +1,13 @@
 /*
- * The GM's help over the map screen: the screen dims, each control and
- * panel is outlined, and a card says what it is and why you would reach
- * for it. The top bar's controls sit too close together for lines, so each
- * has a numbered badge and its card goes in a grid below; the bigger parts
- * of the screen get a line to their card. Whatever is not on screen just
- * now (the turn bar outside a fight) has no card. Click or Escape closes it.
+ * The GM's help over the map screen, in two steps. First the screen dims and
+ * its four areas (the top bar, the left side, the right side, the map's foot)
+ * are outlined, each with a card: pick one. Then that area alone is opened:
+ * each control or panel in it outlined, and a card says what it is and why
+ * you would reach for it. The top bar's controls sit too close together for
+ * lines, so each has a numbered badge and its card goes in a grid below; the
+ * rest get a line to their card. Whatever is not on screen just now (the
+ * turn bar outside a fight) has no card. Back (or Escape, or a click on the
+ * dimmed screen) returns to the areas; from there it closes.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -24,6 +27,12 @@ const CONTROLS: Card[] = [
     title: 'Maps',
     what: 'every map in the campaign; open one to prepare it.',
     why: 'get the next place ready while the players are still in this one, and show it as they arrive.',
+  },
+  {
+    key: 'show',
+    title: 'Show',
+    what: 'moves the players to the map you are looking at (shown only while they are on another).',
+    why: 'set up the next place in peace, then bring everyone there in one click.',
   },
   {
     key: '3d',
@@ -67,21 +76,107 @@ const CONTROLS: Card[] = [
   { key: 'time', title: 'Time', what: 'passes minutes, hours or a rest.', why: 'torches burn down, spells end, rests cost hours: time is a resource.' },
 ];
 
-/* The bigger parts of the screen, each with a line to its card. */
-const PARTS: Card[] = [
+/* A part of the screen with a line to its card: found by its data-help key, or by a selector. */
+interface Part extends Card {
+  sel?: string;
+}
+
+const ENCOUNTERS: Part = {
+  key: 'encounters',
+  title: 'Encounters and creatures',
+  what: 'your prepared fights and every creature on the map.',
+  why: "starting a fight is a click, and any creature's numbers change mid-fight without hunting for its token.",
+};
+
+type AreaKey = 'top' | 'left' | 'right' | 'bottom';
+interface Area {
+  key: AreaKey;
+  title: string;
+  what: string;
+  /** What outlines it: each that is on screen. */
+  sels: string[];
+  /** The top bar's controls, badged (the top only). */
+  controls?: Card[];
+  parts: Part[];
+}
+
+const AREAS: Area[] = [
   {
-    key: 'encounters',
-    title: 'Encounters and creatures',
-    what: 'your prepared fights and every creature on the map.',
-    why: "starting a fight is a click, and any creature's numbers change mid-fight without hunting for its token.",
+    key: 'top',
+    title: 'The top bar',
+    what: "the table's switches: maps, 3D, undo, the rules, fog, light, who rolls and time; in a fight, the turn order under it.",
+    sels: ['.topbar', '.initiative'],
+    controls: CONTROLS,
+    parts: [
+      {
+        key: 'order',
+        sel: '.initiative',
+        title: 'The turn order',
+        what: 'everyone in the fight, in turn; click a face to find it on the map.',
+        why: 'who is next, at a glance, without asking.',
+      },
+    ],
   },
   {
-    key: 'turn',
-    title: 'The turn in hand',
-    what: 'what the creature still has, and the button to end its turn.',
-    why: "on a monster's turn it is yours to play, so the fight never stalls.",
+    key: 'left',
+    title: 'The left side',
+    what: 'encounters and creatures, and the map tools.',
+    sels: ['.panel.left', '.toolbar[aria-label="Map tools"]'],
+    parts: [
+      ENCOUNTERS,
+      {
+        key: 'tools',
+        sel: '.toolbar[aria-label="Map tools"]',
+        title: 'Map tools',
+        what: 'inspect, ping, ruler, drag the map, shapes and painting heights; each has a key (I, P, R, H, B, G).',
+        why: 'point the table at something, measure a jump, or reshape the ground mid-scene.',
+      },
+    ],
   },
-  { key: 'view', title: 'Your view', what: 'zoom, fit and turn the map.', why: 'match the map to how the table pictures it.' },
+  {
+    key: 'right',
+    title: 'The right side',
+    what: 'the log and chat, dice and lore; and the view rail.',
+    sels: ['.panel.right', '[data-help="view"]'],
+    parts: [
+      {
+        key: 'log',
+        sel: '.panel.right',
+        title: 'Log, dice and lore',
+        what: 'every roll and what came of it, the chat, dice to roll by hand, and the lore you hand out.',
+        why: 'settle "what did I roll?" in a glance, and give the players a letter or a map when they find it.',
+      },
+      { key: 'view', title: 'Your view', what: 'zoom, fit and turn the map.', why: 'match the map to how the table pictures it.' },
+    ],
+  },
+  {
+    key: 'bottom',
+    title: "The map's foot",
+    what: 'the turn in hand: what it has left, and End turn.',
+    sels: ['[data-help="turn"]', '.start-menu', '.float-chat-button'],
+    parts: [
+      {
+        key: 'turn',
+        title: 'The turn in hand',
+        what: 'what the creature still has, and the button to end its turn.',
+        why: "on a monster's turn it is yours to play, so the fight never stalls.",
+      },
+      {
+        key: 'start',
+        sel: '.start-menu',
+        title: 'Start menu',
+        what: 'everything the selected creature can do: spells, attacks, features, reactions.',
+        why: 'play a turn with the side panel folded away and the map at its biggest.',
+      },
+      {
+        key: 'chat',
+        sel: '.float-chat-button',
+        title: 'Chat over the map',
+        what: 'the log and chat in a window over the map, small, medium or large.',
+        why: 'keep talking with the side panel folded away.',
+      },
+    ],
+  },
 ];
 
 interface Box {
@@ -94,12 +189,20 @@ interface Box {
 const PAD = 4;
 
 /** Where a part of the screen is, outlined with a little room; null when it is not showing. */
-function boxOf(key: string): Box | null {
-  const el = document.querySelector(`[data-help="${key}"]`);
+function boxOfEl(el: Element | null | undefined): Box | null {
   const r = el?.getBoundingClientRect();
   if (!r || !r.width || !r.height) return null;
   return { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD };
 }
+const boxOf = (c: Part) => boxOfEl(document.querySelector(c.sel ?? `[data-help="${c.key}"]`));
+
+/** The box round several. */
+const union = (bs: Box[]): Box | null => {
+  if (!bs.length) return null;
+  const x = Math.min(...bs.map((b) => b.x));
+  const y = Math.min(...bs.map((b) => b.y));
+  return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
+};
 
 /** The nearest point of a box to a point. */
 const nearest = (b: Box, x: number, y: number) => ({ x: Math.max(b.x, Math.min(x, b.x + b.w)), y: Math.max(b.y, Math.min(y, b.y + b.h)) });
@@ -121,58 +224,79 @@ function CardBody({ n, card }: { n: number; card: Card }) {
   );
 }
 
+type Measured = { size: { w: number; h: number }; boxes: Record<string, Box | null>; rings: Record<AreaKey, Box[]> };
+
+function measure(): Measured {
+  const boxes: Record<string, Box | null> = {};
+  for (const c of CONTROLS) boxes[c.key] = boxOf(c);
+  for (const a of AREAS) for (const p of a.parts) boxes[p.key] = boxOf(p);
+  const rings = Object.fromEntries(
+    AREAS.map((a) => [a.key, a.sels.flatMap((sel) => [...document.querySelectorAll(sel)].map(boxOfEl).filter((b): b is Box => !!b))]),
+  ) as Record<AreaKey, Box[]>;
+  return { size: { w: innerWidth, h: innerHeight }, boxes, rings };
+}
+
 export function MapHelp({ onClose }: { onClose(): void }) {
-  const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
-  const [boxes, setBoxes] = useState<Record<string, Box | null>>({});
+  const [m, setM] = useState<Measured>(() => ({ size: { w: innerWidth, h: innerHeight }, boxes: {}, rings: { top: [], left: [], right: [], bottom: [] } }));
+  const [area, setArea] = useState<AreaKey | null>(null);
   const [lines, setLines] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } }[]>([]);
   const partRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const gridRef = useRef<HTMLDivElement | null>(null);
-  /* When the cards would not all fit: 1 smaller cards, 2 also over the left panel, 3 also more columns. */
+  /* When the top bar's cards would not all fit: 1 smaller cards, 2 also over the left panel, 3 also more columns. */
   const [squeeze, setSqueeze] = useState(0);
   const compact = squeeze > 0;
 
   /* Measure the screen as it is, and again whenever the window changes size. */
   useLayoutEffect(() => {
-    const measure = () => {
-      setSize({ w: innerWidth, h: innerHeight });
+    const again = () => {
       setSqueeze(0);
-      setBoxes(Object.fromEntries([...CONTROLS, ...PARTS].map((c) => [c.key, boxOf(c.key)])));
+      setM(measure());
     };
-    measure();
-    addEventListener('resize', measure);
-    return () => removeEventListener('resize', measure);
+    again();
+    addEventListener('resize', again);
+    return () => removeEventListener('resize', again);
   }, []);
 
+  const back = () => (area ? setArea(null) : onClose());
   useEffect(() => {
     /* Before the map screen's own keys (its Escape cancels what is being aimed). */
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      onClose();
+      back();
     };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
-  }, [onClose]);
+  }); /* eslint-disable-line react-hooks/exhaustive-deps */
 
-  const controls = CONTROLS.filter((c) => boxes[c.key]);
-  const parts = PARTS.filter((c) => boxes[c.key]);
+  const { size, boxes, rings } = m;
+  const areas = AREAS.filter((a) => rings[a.key].length > 0);
+  const open = area ? AREAS.find((a) => a.key === area)! : null;
+  const controls = (open?.controls ?? []).filter((c) => boxes[c.key]);
+  const parts = (open?.parts ?? []).filter((c) => boxes[c.key]);
 
-  /* The cards' room: right of the left panel and its tool rail, below the initiative bar, above the bottom row. */
-  /* Clear of the view rail on the right, which stands halfway down the screen. */
-  const right = (boxes.view ? boxes.view.x : size.w) - 14;
-  /* Too narrow beside the left panel (both panels open, a small window): the cards lie over it, dimmed as it is. */
-  const besidePanel = (boxes.encounters ? boxes.encounters.x + boxes.encounters.w : 0) + 66;
-  const left = squeeze < 2 && right - besidePanel >= 640 ? besidePanel : 14;
-  /* Below the controls' number badges; when room is short, over the turn order (dimmed) too. */
-  const badges = Math.max(0, ...controls.map((c) => boxes[c.key]!.y + boxes[c.key]!.h + 24));
-  const top = squeeze > 2 ? badges : Math.max(128, badges);
-  /* Only the parts along the map's foot end the cards' room; the rail and the left panel stand beside it. */
-  const bottomTargets = parts.filter((p) => p.key !== 'encounters' && p.key !== 'view' && boxes[p.key]!.y > size.h / 2).map((p) => boxes[p.key]!.y);
-  /* With the parts' cards among the rest, the cards may lie over the map's foot too, down to the help bar. */
-  const bottom = squeeze >= 2 ? size.h - 56 : Math.min(bottomTargets.length ? Math.min(...bottomTargets) - 14 : size.h, size.h - 56);
-  const cols = Math.max(1, Math.min(squeeze > 2 ? 6 : 4, Math.floor((right - left + 10) / (squeeze > 2 ? 190 : 240))));
+  /* Where the opened area's cards go: the top's in a grid below it; a side's in a column beside it; the foot's in a row above it. */
+  const areaBox = open ? union(rings[open.key]) : null;
+  const cardsAt = ((): { left: number; top: number; width: number; height: number; kind: 'grid' | 'column' | 'row' } | null => {
+    if (!open || !areaBox) return null;
+    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: Math.max(90, areaBox.y + 60), width: 300, height: size.h - 160, kind: 'column' };
+    if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: Math.max(90, areaBox.y + 60), width: 300, height: size.h - 160, kind: 'column' };
+    if (open.key === 'bottom') {
+      const width = Math.min(size.w - 40, 960);
+      return { left: (size.w - width) / 2, top: 128, width, height: areaBox.y - 40 - 128, kind: 'row' };
+    }
+    /* The top: as before, clear of the view rail, and of the left panel while there is room. */
+    const right = (boxes.view ? boxes.view.x : size.w) - 14;
+    const besidePanel = (boxes.encounters ? boxes.encounters.x + boxes.encounters.w : 0) + 66;
+    const left = squeeze < 2 && right - besidePanel >= 640 ? besidePanel : 14;
+    const badges = Math.max(0, ...controls.map((c) => boxes[c.key]!.y + boxes[c.key]!.h + 24));
+    const order = boxes.order ? boxes.order.y + boxes.order.h + 16 : 0;
+    const top = Math.max(squeeze > 2 ? badges : Math.max(128, badges), order);
+    return { left, top, width: right - left, height: size.h - 56 - top, kind: 'grid' };
+  })();
+  const cols = cardsAt?.kind === 'grid' ? Math.max(1, Math.min(squeeze > 2 ? 6 : 4, Math.floor((cardsAt.width + 10) / (squeeze > 2 ? 190 : 240)))) : 1;
 
-  /* Lines from each part's card to the part, once the cards are laid out. */
+  /* Lines from each part's card to the part, once the cards are laid out; and the top's cards squeezed until they fit. */
   useLayoutEffect(() => {
     const out: typeof lines = [];
     for (const p of parts) {
@@ -187,10 +311,10 @@ export function MapHelp({ onClose }: { onClose(): void }) {
     }
     setLines(out);
     const g = gridRef.current;
-    if (g && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
-  }, [boxes, size, squeeze]);
+    if (g && open?.key === 'top' && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
+  }, [m, area, squeeze]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
-  /* The parts' cards: in a row of their own above the map's foot, or with the rest when room is short. */
+  const shown = open ? [...controls, ...parts].map((c) => boxes[c.key]!) : areas.flatMap((a) => rings[a.key]);
   const partCards = parts.map((c, i) => (
     <div
       key={c.key}
@@ -202,9 +326,19 @@ export function MapHelp({ onClose }: { onClose(): void }) {
       <CardBody n={controls.length + i + 1} card={c} />
     </div>
   ));
-  const shown = [...controls, ...parts].map((c) => boxes[c.key]!);
+
+  /* Where an area's card sits in the first step: inside or beside the area, toward the middle of the screen. */
+  const pickAt = (a: Area): { left: number; top: number } => {
+    const b = union(rings[a.key])!;
+    const w = 260;
+    if (a.key === 'top') return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.min(size.h / 2 - 120, b.y + b.h + 16) };
+    if (a.key === 'left') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20), top: size.h / 2 - 40 };
+    if (a.key === 'right') return { left: Math.max(b.x - w - 24, size.w / 2 + 20), top: size.h / 2 - 40 };
+    return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.max(size.h / 2 + 70, b.y - 120) };
+  };
+
   return (
-    <div className="map-help" role="dialog" aria-label="Help: the map screen" onClick={onClose}>
+    <div className={`map-help ${open ? 'opened' : 'picking'}`} role="dialog" aria-label="Help: the map screen" onClick={back}>
       <svg className="map-help-svg" width={size.w} height={size.h} aria-hidden="true">
         <path className="map-help-dim" fillRule="evenodd" d={`M0 0H${size.w}V${size.h}H0z ${shown.map((b) => rounded(b)).join(' ')}`} />
         {shown.map((b, i) => (
@@ -229,24 +363,77 @@ export function MapHelp({ onClose }: { onClose(): void }) {
           );
         })}
       </svg>
-      <div className="map-help-head">
-        Help · <b>The map screen</b>
-        <a href={helpHref('gm', 'toolbar')} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>
+      {/* The first step: each area clickable where it stands, and its card. */}
+      {!open &&
+        areas.map((a) => (
+          <div key={a.key}>
+            {rings[a.key].map((b, i) => (
+              <button
+                key={i}
+                className="map-help-area"
+                style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
+                aria-label={a.title}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setArea(a.key);
+                }}
+              />
+            ))}
+            <button
+              className="map-help-card map-help-pick"
+              style={pickAt(a)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setArea(a.key);
+              }}
+            >
+              <b className="map-help-title">{a.title}</b>
+              <span className="map-help-text">{a.what}</span>
+              <span className="map-help-more">
+                {(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => boxes[c.key]).length} to see ▸
+              </span>
+            </button>
+          </div>
+        ))}
+      <div className="map-help-head" onClick={(e) => e.stopPropagation()}>
+        {open && (
+          <button className="map-help-back" onClick={() => setArea(null)}>
+            ◂ Back
+          </button>
+        )}
+        <span>
+          Help · <b>{open ? open.title : 'The map screen: pick an area'}</b>
+        </span>
+        <a href={helpHref('gm', 'toolbar')} target="_blank" rel="noopener">
           The GM guide ↗
         </a>
-        <span className="map-help-close">Click anywhere to close ✕</span>
+        <button className="map-help-close" onClick={onClose}>
+          Close ✕
+        </button>
       </div>
-      <div className={compact ? 'map-help-cards compact' : 'map-help-cards'} style={{ left, top, width: right - left, height: bottom - top }}>
-        <div ref={gridRef} className="map-help-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-          {controls.map((c, i) => (
-            <div key={c.key} className="map-help-card">
-              <CardBody n={i + 1} card={c} />
-            </div>
-          ))}
-          {squeeze >= 2 && partCards}
+      {open && cardsAt && (
+        <div
+          className={`map-help-cards ${cardsAt.kind} ${compact ? 'compact' : ''}`}
+          onClick={(e) => e.stopPropagation()}
+          style={{ left: cardsAt.left, top: cardsAt.top, width: cardsAt.width, height: cardsAt.height }}
+        >
+          {cardsAt.kind === 'grid' ? (
+            <>
+              <div ref={gridRef} className="map-help-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+                {controls.map((c, i) => (
+                  <div key={c.key} className="map-help-card">
+                    <CardBody n={i + 1} card={c} />
+                  </div>
+                ))}
+                {squeeze >= 2 && partCards}
+              </div>
+              {squeeze < 2 && <div className="map-help-row">{partCards}</div>}
+            </>
+          ) : (
+            <div className="map-help-list">{partCards}</div>
+          )}
         </div>
-        {squeeze < 2 && <div className="map-help-row">{partCards}</div>}
-      </div>
+      )}
     </div>
   );
 }
