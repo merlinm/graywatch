@@ -111,7 +111,7 @@ function Entry({
   );
 }
 
-function LogTab({
+export function LogTab({
   log,
   ctx,
   gm,

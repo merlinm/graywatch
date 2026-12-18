@@ -1,0 +1,53 @@
+/*
+ * The log and chat floating over the map, with the right panel folded away:
+ * its lines fade out upward. Its button, at the map's foot opposite the start
+ * menu, steps through small, medium, large (a quarter, half, three quarters of
+ * the map's height) and off; small to begin with.
+ */
+
+import { useState, type ComponentProps } from 'react';
+import { LogTab } from './RightPanel';
+
+const SIZES = ['small', 'medium', 'large', 'off'] as const;
+type Size = (typeof SIZES)[number];
+const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%', off: '0' };
+
+export function FloatChat(props: ComponentProps<typeof LogTab>) {
+  const [size, setSize] = useState<Size>(() => {
+    const s = localStorage.getItem('gw.floatChat') as Size | null;
+    return s && SIZES.includes(s) ? s : 'small';
+  });
+  const next = () => {
+    const s = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]!;
+    setSize(s);
+    localStorage.setItem('gw.floatChat', s);
+  };
+  return (
+    <>
+      {size !== 'off' && (
+        <div className={`float-chat ${size}`} style={{ height: HEIGHT[size] }} aria-label="Log and chat">
+          <LogTab {...props} />
+        </div>
+      )}
+      <button
+        className={`float-chat-button ${size}`}
+        aria-label={`Chat: ${size}`}
+        title={`Chat over the map: ${size} (click for ${SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]})`}
+        onClick={next}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 5h16v11H9l-5 4z" />
+          {size !== 'off' && (
+            <rect
+              className="lvl"
+              x="7"
+              y={size === 'small' ? 11 : size === 'medium' ? 9 : 7}
+              width="10"
+              height={size === 'small' ? 2 : size === 'medium' ? 4 : 6}
+            />
+          )}
+        </svg>
+      </button>
+    </>
+  );
+}

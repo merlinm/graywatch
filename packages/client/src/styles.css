@@ -432,6 +432,13 @@ html.map-moving * {
   gap: 3px;
   pointer-events: none;
 }
+/* With one side panel open, the turn order still centres on the window: its box gives up the open panel's width on the other side. */
+.scene-body.left-open:not(.right-open) .initiative {
+  right: 400px;
+}
+.scene-body.right-open:not(.left-open) .initiative {
+  left: 400px;
+}
 /* The turn order as small tokens; too many to show, a strip that scrolls (the current one held at the edge). */
 .init-strip {
   pointer-events: auto;
@@ -15489,4 +15496,243 @@ a.hm-name:hover {
   100% {
     opacity: 0;
   }
+}
+
+/* The log and chat over the map (right panel folded away): lines fade out upward; its button mirrors the start menu's. */
+.float-chat {
+  position: absolute;
+  right: 256px;
+  bottom: 74px;
+  width: 340px;
+  z-index: 5;
+  pointer-events: none;
+}
+.float-chat .logtab {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.float-chat .log {
+  pointer-events: auto;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: linear-gradient(to top, rgba(30, 22, 14, 0.78), rgba(30, 22, 14, 0.35));
+  color: #f3ead6;
+  mask-image: linear-gradient(to top, #000 55%, transparent);
+  scrollbar-width: none;
+}
+.float-chat .log li {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.float-chat .chatbox {
+  pointer-events: auto;
+  margin-top: 4px;
+}
+.float-chat .chatbox input {
+  background: rgba(255, 253, 248, 0.92);
+}
+.float-chat .log-chat-toggle {
+  pointer-events: auto;
+  color: #f3ead6;
+}
+.float-chat-button {
+  position: absolute;
+  right: 256px;
+  bottom: 10px;
+  z-index: 6;
+  width: 52px;
+  height: 52px;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid #5b4a30;
+  background: linear-gradient(#fffdf8, #d8ccb0);
+  color: #3a2d1c;
+  box-shadow:
+    0 3px 0 #5b4a30,
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.float-chat-button:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 0 0 #5b4a30,
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.float-chat-button.off {
+  opacity: 0.7;
+}
+.float-chat-button svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.float-chat-button .lvl {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* The start menu: a square button at the map's foot, with the sheet panel folded away; its pop-up of what the creature can do, a stacked list, spell levels cascading to the right. */
+.start-menu {
+  position: absolute;
+  left: 10px;
+  bottom: 14px;
+  z-index: 6;
+}
+/* Open, it takes the map tool rail's place. */
+.scene-body:has(.start-pop) .toolbar[aria-label='Map tools'] {
+  display: none;
+}
+.start-button {
+  width: 52px;
+  height: 52px;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid #9a6b00;
+  background: linear-gradient(#ffe48a, #e0a820);
+  color: #4a3000;
+  box-shadow:
+    0 3px 0 #9a6b00,
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.start-button:active,
+.start-button.open {
+  transform: translateY(3px);
+  box-shadow:
+    0 0 0 #9a6b00,
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.start-button.idle {
+  filter: saturate(0.25) brightness(0.9);
+}
+.start-button svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.off-turn .start-button {
+  border-color: #1b3f80;
+  background: linear-gradient(#a9c8ff, #4f7fd6);
+  color: #0c2350;
+  box-shadow:
+    0 3px 0 #1b3f80,
+    0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.off-turn .start-button path {
+  fill: currentColor;
+}
+.start-pop,
+.start-sub {
+  position: absolute;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(30, 22, 14, 0.95);
+  color: #f3ead6;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.start-pop {
+  left: 0;
+  bottom: 64px;
+  width: 230px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}
+.start-sub {
+  left: 236px;
+  width: 230px;
+}
+.start-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 4px 4px;
+}
+.start-head .muted,
+.start-pop p.muted {
+  color: #b9ab8e;
+  font-size: 0.75rem;
+}
+.start-group h4 {
+  margin: 6px 4px 2px;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #e0c070;
+}
+.start-group.bonus h4 {
+  color: #7fd28a;
+}
+.start-group.spell h4 {
+  color: #c9a8ff;
+}
+.start-group.reaction h4 {
+  color: #8fb6ff;
+}
+.start-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.start-tile {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  column-gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-left: 3px solid #e0a820;
+  border-radius: 5px;
+  background: transparent;
+  color: #f3ead6;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+.start-group.bonus .start-tile {
+  border-left-color: #3fae55;
+}
+.start-group.spell .start-tile {
+  border-left-color: #9a6bea;
+}
+.start-group.feature .start-tile {
+  border-left-color: #ffc61a;
+}
+.start-group.reaction .start-tile {
+  border-left-color: #4f7fd6;
+}
+.start-tile:hover:not(:disabled) {
+  background: #4c3b24;
+}
+.start-tile.on,
+.start-tile.on:hover:not(:disabled) {
+  background: #5a4520;
+  color: #fff3c8;
+}
+.start-tile.spent {
+  opacity: 0.45;
+  cursor: default;
+}
+.start-tag {
+  font-size: 0.7rem;
+  color: #b9ab8e;
+}
+.start-more {
+  color: #c9a8ff;
+}
+.start-why {
+  grid-column: 1 / -1;
+  font-size: 0.68rem;
+  color: #b9ab8e;
 }

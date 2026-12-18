@@ -114,6 +114,8 @@ import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
 import { useLore } from '../lore/useLore';
+import { StartMenu } from './StartMenu';
+import { FloatChat } from './FloatChat';
 import { Sheet } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, followThroughNow, provocation, spellOptions, type Option } from './targeting';
 import { ask } from '../dialog';
@@ -2296,7 +2298,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         </button>
       </header>
 
-      <div className="scene-body">
+      <div className={`scene-body ${leftOpen ? 'left-open' : ''} ${rightOpen ? 'right-open' : ''}`}>
         {leftOpen && (
           <aside className="panel left" aria-label="Sheet" data-help="encounters">
             {gm ? (
@@ -2631,6 +2633,35 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 .filter((c) => c.id === actor?.id && c.controller === String(me.accountId) && c.concentration)
                 .map((c) => ({ who: c.name, entry: statusOf(c, scene.clock, c.inCombat).find((e) => e.kind === 'concentration')! }))}
               onDrop={(effectId) => void submit({ type: 'effect.end', effectId })}
+            />
+          )}
+
+          {/* The log and chat over the map, with the right panel folded away. */}
+          {!rightOpen && (
+            <FloatChat
+              log={log}
+              ctx={logCtx}
+              gm={gm}
+              secretIds={new Set((scene.secretRolls ?? []).map((r) => r.rollId))}
+              submit={submit}
+              discordChat={!!view.discordChat}
+              openLore={(id) => {
+                const l = lore.list.find((x) => x.id === id);
+                if (l) openLore(l);
+              }}
+            />
+          )}
+
+          {/* The start menu: with the sheet folded away, what the player's selected creature can do, a click away. Players only. */}
+          {!gm && !leftOpen && actor && mineC(actor) && !engineOff && (
+            <StartMenu
+              creature={actor}
+              character={view.characters[actor.id] ?? null}
+              inCombat={!!combat && actor.inCombat}
+              isTurn={activeId === actor.id}
+              action={action}
+              onAction={chooseAction}
+              submit={submit}
             />
           )}
 
