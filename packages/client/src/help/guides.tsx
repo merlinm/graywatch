@@ -625,7 +625,8 @@ const GM_GUIDE: HelpGuide = {
       body: (
         <>
           <p>
-            Press <b>C</b> on a map, or <b>HUD</b> in the top bar, to lay your board over it (again to put it away). Players never see it.
+            Press <b>C</b> on a map, or <b>HUD</b> in the top bar, to lay your board over it (again to put it away). Players never see it. Its sections are tabs
+            along its top: <b>God effects</b>, <b>Game effects</b>, <b>Campaign</b> and <b>Info</b>; it opens on the one you used last.
           </p>
           <ul>
             <li>
@@ -638,14 +639,16 @@ const GM_GUIDE: HelpGuide = {
               Back to 0 steps, it is as it was made.
             </li>
             <li>
-              <b>Cards</b> for every player character and NPC on the map: hit points, AC, conditions, spell slots. Click one to find it on the map.
+              <b>Cards</b> for every player character and NPC on the map: hit points, AC, conditions, spell slots. Click one to find it on the map. Click an NPC
+              to open its notes from the guide beside the list (what you know, which you can add to in play, and how they talk); one with none gets them from{' '}
+              <b>Add notes</b>. Below the NPCs are the guide's people not on this map.
             </li>
             <li>
               <b>A timer</b> with a name, for a ritual, a fuse or a flood; tick <b>Players see it</b> to show it to them too.
             </li>
             <li>
-              <b>The campaign guide:</b> places (lit up on their map), events to come, the people met (with notes you can add to in play, and how they talk),
-              and puzzles (hints, and the answer behind a click). Write it on the campaign page's <b>Guide</b> tab; the built-in campaigns come with theirs.
+              <b>The campaign guide:</b> places (lit up on their map), events to come, and puzzles (hints, and the answer behind a click). Write it on the
+              campaign page's <b>Guide</b> tab; the built-in campaigns come with theirs.
             </li>
           </ul>
         </>

@@ -14,7 +14,7 @@ type Kind = 'areas' | 'events' | 'npcs' | 'puzzles';
 const KINDS: { kind: Kind; label: string; one: string }[] = [
   { kind: 'areas', label: 'Places', one: 'place' },
   { kind: 'events', label: 'Events', one: 'event' },
-  { kind: 'npcs', label: 'People', one: 'person' },
+  { kind: 'npcs', label: 'NPCs', one: 'NPC' },
   { kind: 'puzzles', label: 'Puzzles', one: 'puzzle' },
 ];
 

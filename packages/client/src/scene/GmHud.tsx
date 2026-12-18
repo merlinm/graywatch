@@ -25,16 +25,11 @@ function Md({ text, empty }: { text: string; empty?: string }) {
   );
 }
 
-/** A panel of the HUD that folds to its title. */
-function Panel({ title, children, className, defaultOpen = true }: { title: string; children: React.ReactNode; className?: string; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+/** A section of the HUD: one tab's page. */
+function Panel({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`hud-panel ${className ?? ''}${open ? '' : ' folded'}`}>
-      <button className="hud-panel-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{title}</span>
-        <i aria-hidden="true">{open ? '▾' : '▸'}</i>
-      </button>
-      {open && <div className="hud-panel-body">{children}</div>}
+    <section className={`hud-panel ${className ?? ''}`} aria-label={title}>
+      <div className="hud-panel-body">{children}</div>
     </section>
   );
 }
@@ -59,10 +54,29 @@ export interface GmHudProps {
   onClose(): void;
 }
 
+/* The HUD's sections, one tab each; more come as tabs. */
+const SECTIONS = [
+  { key: 'god', label: 'God effects', Page: GodEffects },
+  { key: 'game', label: 'Game effects', Page: GameEffects },
+  { key: 'campaign', label: 'Campaign', Page: CampaignPanel },
+  { key: 'info', label: 'Info', Page: InfoPanel },
+] as const;
+type Section = (typeof SECTIONS)[number]['key'];
+
 export function GmHud(p: GmHudProps) {
+  /* The tab last open stays open the next time, in this browser. */
+  const [tab, setTab] = useState<Section>(() => {
+    const t = localStorage.getItem('gw.hudTab');
+    return SECTIONS.some((x) => x.key === t) ? (t as Section) : 'god';
+  });
+  const pick = (t: Section) => {
+    setTab(t);
+    localStorage.setItem('gw.hudTab', t);
+  };
+  const { Page } = SECTIONS.find((x) => x.key === tab)!;
   return (
     <div className="gm-hud" aria-label="GM HUD">
-      <div className="hud-col hud-left">
+      <div className="hud-col hud-right">
         <div className="hud-title">
           <b>GM HUD</b>
           <span className="muted small">C to close</span>
@@ -70,12 +84,14 @@ export function GmHud(p: GmHudProps) {
             ×
           </button>
         </div>
-        <GodEffects {...p} />
-        <GameEffects {...p} />
-        <CampaignPanel {...p} />
-      </div>
-      <div className="hud-col hud-right">
-        <InfoPanel {...p} />
+        <div className="hud-sections" role="tablist">
+          {SECTIONS.map((x) => (
+            <button key={x.key} role="tab" aria-selected={tab === x.key} className={tab === x.key ? 'on' : ''} onClick={() => pick(x.key)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <Page {...p} />
       </div>
     </div>
   );
@@ -314,15 +330,21 @@ export function TimerBanner({ timer, onStop }: { timer: SceneTimer; onStop?: () 
 
 /* ---------------- info cards ---------------- */
 
-function InfoCard({ c, scene, onCenter }: { c: Creature; scene: SceneState; onCenter(id: string): void }) {
+function InfoCard({ c, scene, onCenter, on, noted }: { c: Creature; scene: SceneState; onCenter(id: string): void; on?: boolean; noted?: boolean }) {
   const frac = c.maxHp ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 0;
   const status = statusOf(c, scene.clock, c.inCombat);
   const slots = (c.spellcasting?.slots ?? []).map((n, l) => ({ l, n, left: n - (c.slotsUsed[l] ?? 0) })).filter((x) => x.l > 0 && x.n > 0);
   const steps = c.kind === 'monster' ? scene.monsters[c.id]?.scaled?.steps : 0;
   return (
-    <button className={`hud-card side-${c.side}${isDead(c) ? ' dead' : ''}`} title="Show on the map" onClick={() => onCenter(c.id)}>
+    <button
+      className={`hud-card side-${c.side}${isDead(c) ? ' dead' : ''}${on ? ' on' : ''}`}
+      title={noted === undefined ? 'Show on the map' : 'Show on the map, and its notes'}
+      aria-pressed={on}
+      onClick={() => onCenter(c.id)}
+    >
       <span className="hud-card-head">
         <b>{c.name}</b>
+        {noted && <i className="hud-tag noted">notes</i>}
         {c.hidden && <i className="hud-tag">hidden</i>}
         {steps ? <i className="hud-tag">{`${steps > 0 ? '+' : ''}${steps} CR`}</i> : null}
         <StatusBadges entries={status} max={5} size={15} />
@@ -356,13 +378,26 @@ function InfoCard({ c, scene, onCenter }: { c: Creature; scene: SceneState; onCe
   );
 }
 
-function InfoPanel({ creatures, scene, onCenter }: GmHudProps) {
+function InfoPanel(p: GmHudProps) {
+  const { creatures, scene, sceneName, guide, onCenter } = p;
   const [tab, setTab] = useState<'party' | 'npcs'>('party');
+  /* The NPC whose guide notes open to the left: a token on the map, or a person of the guide not on it. */
+  const [pick, setPick] = useState<{ tokenId?: string; guideId?: string } | null>(null);
+  const [all, setAll] = useState(false);
   const party = creatures.filter((c) => c.kind === 'character');
   const npcs = creatures
     .filter((c) => c.kind === 'monster')
     .sort((a, b) => Number(b.inCombat) - Number(a.inCombat) || Number(a.hidden) - Number(b.hidden) || a.name.localeCompare(b.name));
   const list = tab === 'party' ? party : npcs;
+  const named = (name: string) => name.trim().toLowerCase();
+  const entryOf = (c: Creature) => guide?.npcs.find((n) => named(n.name) === named(c.name));
+  /* The guide's people not on the map: those met here, or everyone in the campaign. */
+  const offMap = (guide?.npcs ?? []).filter(
+    (n) => !npcs.some((c) => named(c.name) === named(n.name)) && (all ? true : !!n.scene.trim() && sameScene(n.scene, sceneName)),
+  );
+  const token = pick?.tokenId ? npcs.find((c) => c.id === pick.tokenId) : undefined;
+  const entry = token ? entryOf(token) : guide?.npcs.find((n) => n.id === pick?.guideId);
+  const shown = tab === 'npcs' && pick && (token || entry);
   return (
     <Panel title="Info" className="hud-info">
       <div className="tabs hud-tabs" role="tablist">
@@ -374,15 +409,58 @@ function InfoPanel({ creatures, scene, onCenter }: GmHudProps) {
         </button>
       </div>
       <div className="hud-cards">
-        {list.length ? list.map((c) => <InfoCard key={c.id} c={c} scene={scene} onCenter={onCenter} />) : <p className="muted small">No one here.</p>}
+        {list.length ? (
+          list.map((c) => (
+            <InfoCard
+              key={c.id}
+              c={c}
+              scene={scene}
+              on={tab === 'npcs' && pick?.tokenId === c.id}
+              noted={tab === 'npcs' && !!entryOf(c)}
+              onCenter={(id) => {
+                onCenter(id);
+                if (tab === 'npcs') setPick(pick?.tokenId === id ? null : { tokenId: id });
+              }}
+            />
+          ))
+        ) : (
+          <p className="muted small">No one here.</p>
+        )}
+        {tab === 'npcs' && guide && guide.npcs.length > 0 && (
+          <div className="hud-offmap">
+            <h5>In the guide, not on this map</h5>
+            <label className="hud-check">
+              <input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} /> Everyone in the campaign
+            </label>
+            {offMap.length ? (
+              <ul className="hud-list">
+                {offMap.map((n) => (
+                  <li key={n.id}>
+                    <button className={pick?.guideId === n.id ? 'on' : ''} onClick={() => setPick(pick?.guideId === n.id ? null : { guideId: n.id })}>
+                      {n.name}
+                      {n.role && <span className="muted"> · {n.role}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">No one else.</p>
+            )}
+          </div>
+        )}
       </div>
+      {shown && (
+        <div className="hud-npc-side">
+          <NpcNotes key={entry?.id ?? token?.id} {...p} guide={guide} token={token} entry={entry} onClose={() => setPick(null)} />
+        </div>
+      )}
     </Panel>
   );
 }
 
 /* ---------------- the campaign's guide ---------------- */
 
-type GuideTab = 'areas' | 'events' | 'npcs' | 'puzzles';
+type GuideTab = 'areas' | 'events' | 'puzzles';
 
 function CampaignPanel(p: GmHudProps) {
   const { guide, sceneName, campaignId } = p;
@@ -393,7 +471,6 @@ function CampaignPanel(p: GmHudProps) {
   const counts: Record<GuideTab, number> = {
     areas: guide.areas.filter((a) => here(a.scene)).length,
     events: guide.events.filter((e) => !e.done).length,
-    npcs: guide.npcs.length,
     puzzles: guide.puzzles.filter((x) => here(x.scene)).length,
   };
   return (
@@ -410,7 +487,6 @@ function CampaignPanel(p: GmHudProps) {
               [
                 ['areas', 'Places'],
                 ['events', 'Events'],
-                ['npcs', 'People'],
                 ['puzzles', 'Puzzles'],
               ] as const
             ).map(([k, label]) => (
@@ -422,7 +498,6 @@ function CampaignPanel(p: GmHudProps) {
           <div className="hud-guide">
             {tab === 'areas' && <Areas {...p} guide={guide} />}
             {tab === 'events' && <Events {...p} guide={guide} />}
-            {tab === 'npcs' && <People {...p} guide={guide} />}
             {tab === 'puzzles' && <Puzzles {...p} guide={guide} />}
           </div>
         </>
@@ -500,85 +575,93 @@ function Events({ guide, onGuide }: GmHudProps & { guide: CampaignGuide }) {
   );
 }
 
-function People({ guide, sceneName, creatures, onGuide, onCenter }: GmHudProps & { guide: CampaignGuide }) {
-  const [all, setAll] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
+/** An NPC's notes from the campaign guide, beside the NPC list: what the GM knows (kept up to date in play) and the dialog guide. */
+function NpcNotes({ guide, sceneName, onGuide, onCenter, token, entry, onClose }: GmHudProps & { token?: Creature; entry?: GuideNpc; onClose(): void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const onMap = (n: GuideNpc) => creatures.find((c) => c.name.trim().toLowerCase() === n.name.trim().toLowerCase());
-  const list = guide.npcs.filter((n) => all || sameScene(n.scene, sceneName) || !!onMap(n));
-  const npc = guide.npcs.find((n) => n.id === pick);
-  const token = npc ? onMap(npc) : undefined;
+  const name = entry?.name ?? token?.name ?? '';
+  /* Saves what the GM knows; an NPC with no entry yet gets one, named as its token. */
+  const save = async (info: string) => {
+    if (!guide) return;
+    const npcs = entry
+      ? guide.npcs.map((x) => (x.id === entry.id ? { ...x, info } : x))
+      : [
+          ...guide.npcs,
+          {
+            id: freeId(
+              guide.npcs.map((x) => x.id),
+              'npc',
+            ),
+            name,
+            scene: sceneName,
+            role: '',
+            info,
+            dialog: '',
+          },
+        ];
+    const e2 = await onGuide({ ...guide, npcs });
+    setErr(e2);
+    if (!e2) setEditing(null);
+  };
   return (
-    <>
-      <label className="hud-check">
-        <input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} /> Everyone in the campaign ({guide.npcs.length})
-      </label>
-      {!list.length && <p className="muted small">No one set out for this map.</p>}
-      <ul className="hud-list">
-        {list.map((n) => (
-          <li key={n.id}>
-            <button
-              className={n.id === pick ? 'on' : ''}
-              onClick={() => {
-                setPick(n.id === pick ? null : n.id);
-                setEditing(null);
-              }}
-            >
-              {n.name}
-              {n.role && <span className="muted"> · {n.role}</span>}
+    <div className="hud-detail">
+      <h4>
+        {name}
+        {token && (
+          <button className="link small" onClick={() => onCenter(token.id)}>
+            Show on the map
+          </button>
+        )}
+        <button className="link hud-x" aria-label="Close the notes" onClick={onClose}>
+          ×
+        </button>
+      </h4>
+      {entry?.role && <p className="small">{entry.role}</p>}
+      {entry?.scene && <p className="muted small">Met at: {entry.scene}</p>}
+      <h5>
+        What you know
+        {editing === null && guide && (
+          <button className="link small" onClick={() => setEditing(entry?.info ?? '')}>
+            {entry ? 'Update' : 'Add notes'}
+          </button>
+        )}
+      </h5>
+      {editing !== null ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(editing);
+          }}
+        >
+          <textarea aria-label={`What you know of ${name}`} rows={6} value={editing} onChange={(e) => setEditing(e.currentTarget.value)} />
+          {err && <p className="error small">{err}</p>}
+          <span className="hud-row">
+            <button type="submit" className="primary">
+              Save
             </button>
-          </li>
-        ))}
-      </ul>
-      {npc && (
-        <div className="hud-detail">
-          <h4>
-            {npc.name}
-            {token && (
-              <button className="link small" onClick={() => onCenter(token.id)}>
-                Show on the map
-              </button>
-            )}
-          </h4>
-          {npc.scene && <p className="muted small">Met at: {npc.scene}</p>}
-          <h5>
-            What you know
-            {editing === null && (
-              <button className="link small" onClick={() => setEditing(npc.info)}>
-                Update
-              </button>
-            )}
-          </h5>
-          {editing !== null ? (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const e2 = await onGuide({ ...guide, npcs: guide.npcs.map((x) => (x.id === npc.id ? { ...x, info: editing } : x)) });
-                setErr(e2);
-                if (!e2) setEditing(null);
-              }}
-            >
-              <textarea aria-label={`What you know of ${npc.name}`} rows={6} value={editing} onChange={(e) => setEditing(e.currentTarget.value)} />
-              {err && <p className="error small">{err}</p>}
-              <span className="hud-row">
-                <button type="submit" className="primary">
-                  Save
-                </button>
-                <button type="button" onClick={() => setEditing(null)}>
-                  Cancel
-                </button>
-              </span>
-            </form>
-          ) : (
-            <Md text={npc.info} empty="Nothing yet." />
-          )}
-          <h5>Dialog guide</h5>
-          <Md text={npc.dialog} empty="No dialog guide." />
-        </div>
+            <button type="button" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </span>
+        </form>
+      ) : (
+        <Md text={entry?.info ?? ''} empty={entry ? 'Nothing yet.' : 'Nothing in the campaign guide about them.'} />
       )}
-    </>
+      {entry && (
+        <>
+          <h5>Dialog guide</h5>
+          <Md text={entry.dialog} empty="No dialog guide." />
+        </>
+      )}
+    </div>
   );
+}
+
+/** A new id for a guide item: the stem and the first number not taken. */
+function freeId(taken: string[], stem: string): string {
+  let n = 1;
+  while (taken.includes(`${stem}-${n}`)) n++;
+  return `${stem}-${n}`;
 }
 
 function Puzzles({ guide, sceneName }: GmHudProps & { guide: CampaignGuide }) {
