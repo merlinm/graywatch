@@ -17246,3 +17246,105 @@ html.acting .who {
   align-self: flex-start;
   max-width: 100%;
 }
+
+/* ---------------- the GM's screen effects ---------------- */
+.scene-layout.shaking {
+  animation: quake 2.2s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes quake {
+  0%,
+  100% {
+    transform: none;
+  }
+  5% {
+    transform: translate(-7px, 3px) rotate(-0.4deg);
+  }
+  10% {
+    transform: translate(8px, -4px) rotate(0.5deg);
+  }
+  15% {
+    transform: translate(-10px, -2px) rotate(-0.3deg);
+  }
+  20% {
+    transform: translate(9px, 5px) rotate(0.4deg);
+  }
+  25% {
+    transform: translate(-8px, -5px) rotate(-0.5deg);
+  }
+  30% {
+    transform: translate(10px, 2px) rotate(0.3deg);
+  }
+  40% {
+    transform: translate(-7px, 4px) rotate(-0.3deg);
+  }
+  50% {
+    transform: translate(6px, -3px) rotate(0.2deg);
+  }
+  60% {
+    transform: translate(-5px, 2px);
+  }
+  70% {
+    transform: translate(4px, -2px);
+  }
+  80% {
+    transform: translate(-2px, 1px);
+  }
+  90% {
+    transform: translate(1px, -1px);
+  }
+}
+.screen-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, #fff 0%, #fffdf3 55%, #f4f0e0 100%);
+  animation: flashbang 2.6s ease-out forwards;
+}
+@keyframes flashbang {
+  0% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.screen-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 890;
+  background: #000;
+  animation: fade-dark 1.6s ease-in both;
+}
+/* The GM still sees the table through it, and can reach the HUD. */
+.screen-dark.gm {
+  background: rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 140px;
+}
+.screen-dark.gm button {
+  pointer-events: auto;
+}
+@keyframes fade-dark {
+  from {
+    opacity: 0;
+  }
+}
+.hud-screen button.on {
+  background: #111;
+  color: #eee;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-layout.shaking {
+    animation-duration: 0.6s;
+  }
+}

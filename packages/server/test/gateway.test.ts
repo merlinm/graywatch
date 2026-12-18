@@ -372,7 +372,12 @@ describe('gateway', () => {
     a.ws.send(JSON.stringify({ op: 'watch', campaignId: 1, sceneId: 1 }));
     expect((await a.next('error')).message).toMatch(/not opened this map/);
     a.ws.close();
+    /* A screen darkened on the map the players leave lifts as they go. */
+    const dark = { sessionId: gs.sessionId, intentNo: 2, target: { campaignId: 1, sceneId: vault }, intent: { type: 'screen.dark', on: true } };
+    expect((await gm.call('POST', '/api/intents', dark)).status).toBe(200);
+    expect((await gm.call('GET', `/api/scenes/1/${vault}`)).body.scene.dark).toBe(true);
     await gm.call('POST', '/api/campaigns/1/current', { sceneId: 1 });
+    expect((await gm.call('GET', `/api/scenes/1/${vault}`)).body.scene.dark).toBeUndefined();
   });
   it('lets the GM choose how moves show, in an encounter and out of one', async () => {
     const gm = new Browser();

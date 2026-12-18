@@ -317,6 +317,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'timer.set':
       return p.timer.shown ? `GM: a timer, ${p.timer.name}, ${Math.round((p.timer.endsAt - p.timer.startedAt) / 1000)} s` : null;
     case 'timer.cleared':
+    case 'screen.fx':
+    case 'screen.dark':
       return null;
     default:
       return null;

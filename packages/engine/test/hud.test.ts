@@ -133,3 +133,27 @@ describe('timer', () => {
     expect(t.refuse({ type: 'timer.clear' })).toBe('invalid');
   });
 });
+
+describe('screen effects', () => {
+  it('shakes and flashes at the GM word, changing nothing', () => {
+    const t = room();
+    expect(t.refuse({ type: 'screen.fx', kind: 'shake' }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'screen.fx', kind: 'boom' } as never)).toBe('invalid');
+    const before = structuredClone(t.w.scene);
+    t.do({ type: 'screen.fx', kind: 'shake' });
+    t.do({ type: 'screen.fx', kind: 'flash' });
+    expect(t.w.scene.dark).toBeUndefined();
+    expect({ ...t.w.scene, version: before.version }).toEqual(before);
+  });
+
+  it('darkens the screen until the GM lifts it', () => {
+    const t = room();
+    expect(t.refuse({ type: 'screen.dark', on: true }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'screen.dark', on: false })).toBe('invalid');
+    t.do({ type: 'screen.dark', on: true });
+    expect(t.w.scene.dark).toBe(true);
+    expect(t.refuse({ type: 'screen.dark', on: true })).toBe('invalid');
+    t.do({ type: 'screen.dark', on: false });
+    expect(t.w.scene.dark).toBeUndefined();
+  });
+});

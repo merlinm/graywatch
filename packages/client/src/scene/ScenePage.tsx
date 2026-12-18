@@ -74,7 +74,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
 };
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
-import type { CampaignGuide, LogContext } from '@graywatch/engine';
+import type { CampaignGuide, LogContext, ScreenFx } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import type { Action } from './actions';
 import {
@@ -100,7 +100,7 @@ import { HEAD, HERO_MS, LINGER_MS, ROLL_MS, heroOf, placeThrows, seatAngles, sea
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
-import { GmHud, TimerBanner } from './GmHud';
+import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
 import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
 import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
@@ -351,6 +351,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const feed = useRef<Feed | null>(null);
 
   const [fx, setFx] = useState<Fx[]>([]);
+  /* The GM's passing screen effect (a shake, a flash), played as it happens and not on replay. */
+  const [jolt, setJolt] = useState<{ kind: ScreenFx; n: number } | null>(null);
   const boardRef = useRef<RulesBoard | null>(null);
   /* The edges the cursor shows, by creature, for one world and one action (see edgeAt). */
   const edges = useRef<{ world: unknown; action: unknown; by: Map<string, Edge | null> }>({ world: null, action: null, by: new Map() });
@@ -498,6 +500,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const b = staged();
       if (!b) return;
       rollDice(events);
+      const sfx = [...events].reverse().find((e) => e.type === 'screen.fx');
+      if (sfx) {
+        const kind = (sfx.payload as { kind: ScreenFx }).kind;
+        const n = sfx.gpos;
+        setJolt({ kind, n });
+        setTimeout(() => setJolt((j) => (j?.n === n ? null : j)), kind === 'shake' ? SHAKE_MS : FLASH_MS);
+      }
       const made = effectsFor(events, b, { engineOff: engineOffRef.current });
       if (made.length) {
         setFx((f) => [...f, ...made]);
@@ -2191,7 +2200,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   );
 
   return (
-    <div className="scene-layout">
+    <div className={`scene-layout${jolt?.kind === 'shake' ? ' shaking' : ''}`}>
       {mapHelp && (
         <MapHelp
           onClose={closeHelp}
@@ -2886,6 +2895,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           )}
 
           {/* The timer, for whoever may see it (the server keeps the GM's own from the players). */}
+          {jolt?.kind === 'flash' && <div key={jolt.n} className="screen-flash" aria-hidden="true" />}
+          {scene.dark && (
+            <div className={gm ? 'screen-dark gm' : 'screen-dark'} role="status" aria-label="The screen is dark">
+              {gm && (
+                <button className="primary" onClick={() => void submit({ type: 'screen.dark', on: false })}>
+                  Lift the dark
+                </button>
+              )}
+            </div>
+          )}
           {scene.timer && <TimerBanner timer={scene.timer} onStop={gm ? () => void submit({ type: 'timer.clear' }) : undefined} />}
 
           {gm && hud && (

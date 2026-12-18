@@ -647,6 +647,11 @@ const GM_GUIDE: HelpGuide = {
               <b>A timer</b> with a name, for a ritual, a fuse or a flood; tick <b>Players see it</b> to show it to them too.
             </li>
             <li>
+              <b>Screen effects</b> everyone at the table sees: <b>Quake</b> shakes the screen for a couple of seconds, <b>Flash</b> blinds with white that
+              fades out, and <b>Fade to black</b> darkens every player's screen until you click <b>Lift the dark</b> or move the players to another map (you see
+              the table dimmed, to keep working).
+            </li>
+            <li>
               <b>The campaign guide:</b> places (lit up on their map), events and puzzles, a scroll each, stacked; click an entry to open it beside the HUD (for
               a puzzle, its hints and answer). An event can come after others: its seal is red when it can happen now, grey while an event it comes after is not
               done (the scroll says which), and green once done; opened, it lists what it comes after and what it leads to, and you mark it done there. Write

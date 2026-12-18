@@ -1271,8 +1271,14 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (method === 'POST' && path.length === 3 && path[2] === 'current') {
         if ((await requireMember(accountId, campaignId)) !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM moves the players');
         const sceneId = posInt((await readJson(req)).sceneId, 'sceneId');
+        const was = (await pool.query<{ current: number | null }>('SELECT gw.campaign_current($1) AS current', [campaignId])).rows[0]?.current ?? null;
         const r = await pool.query<{ ok: boolean }>('SELECT gw.campaign_current_set($1, $2) AS ok', [campaignId, sceneId]);
         if (!r.rows[0]?.ok) throw new HttpError(404, 'not_found', 'no such map in this campaign');
+        /* A screen the GM darkened lifts when the players leave that map. */
+        if (was !== null && was !== sceneId && (await loadScene(pool, campaignId, was))?.dark) {
+          const sessionId = await openSession(pool, accountId);
+          await submitSceneIntent(pool, { accountId, sessionId, intentNo: 1, campaignId, sceneId: was, intent: { type: 'screen.dark', on: false } });
+        }
         return send(res, 200, { currentSceneId: sceneId });
       }
       /* The GM opens the campaign to the players (on a map) or closes it. */

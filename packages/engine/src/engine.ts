@@ -4356,6 +4356,19 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'timer.cleared' });
   },
 
+  'screen.fx'(c, i) {
+    gmOnly(c);
+    if (i.kind !== 'shake' && i.kind !== 'flash') fail('invalid', 'kind is shake or flash');
+    scene(c, { type: 'screen.fx', kind: i.kind });
+  },
+
+  'screen.dark'(c, i) {
+    gmOnly(c);
+    if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+    if (!!c.w.scene.dark === i.on) fail('invalid', i.on ? 'the screen is dark already' : 'the screen is not dark');
+    scene(c, { type: 'screen.dark', on: i.on });
+  },
+
   'combat.reorder'(c, i) {
     gmOnly(c);
     inMode(c, 'combat');

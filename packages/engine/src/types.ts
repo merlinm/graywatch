@@ -1016,6 +1016,9 @@ export interface ScaleBase {
 }
 
 /** A named countdown on the map. */
+/** A passing screen effect: an earthquake's shake, or a flash that blinds and fades. */
+export type ScreenFx = 'shake' | 'flash';
+
 export interface SceneTimer {
   name: string;
   /** When it was set and when it runs out, in epoch ms. */
@@ -1088,6 +1091,8 @@ export interface SceneState {
   objectSeq?: number;
   /** The GM's countdown on the map. Missing or null: none. */
   timer?: SceneTimer | null;
+  /** The GM has darkened the screen: everyone at the table sees black until the GM lifts it or moves the players. Missing: not dark. */
+  dark?: boolean;
   /** Lingering spell areas held by concentration (Moonbeam, Spirit Guardians, Call Lightning). Missing: none. */
   zones?: SpellZone[];
   mode: 'free' | 'combat';
@@ -1463,6 +1468,10 @@ export type SceneIntent =
   /** A named countdown on the map (the GM's); `shown`: the players see it too. seconds 0 or less: no timer. */
   | { type: 'timer.set'; name: string; seconds: number; shown: boolean }
   | { type: 'timer.clear' }
+  /** A moment everyone at the table sees: the screen shakes, or a blinding flash fades out. */
+  | { type: 'screen.fx'; kind: ScreenFx }
+  /** The GM darkens the screen for everyone (on) or lifts the dark (off). */
+  | { type: 'screen.dark'; on: boolean }
   | { type: 'action.undo' }
   | {
       type: 'roll';
@@ -1652,6 +1661,8 @@ export type SceneEvent =
     }
   | { type: 'timer.set'; timer: SceneTimer }
   | { type: 'timer.cleared' }
+  | { type: 'screen.fx'; kind: ScreenFx }
+  | { type: 'screen.dark'; on: boolean }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

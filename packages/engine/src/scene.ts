@@ -205,6 +205,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'timer.cleared':
       s.timer = null;
       break;
+    case 'screen.fx':
+      break;
+    case 'screen.dark':
+      if (e.on) s.dark = true;
+      else delete s.dark;
+      break;
     case 'gm.massed':
       break;
     case 'monster.scaled': {

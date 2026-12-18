@@ -255,6 +255,10 @@ const TIMES = [
   [1800, '30 min'],
 ] as const;
 
+/** How long the screen shakes, and how long a flash takes to fade. */
+export const SHAKE_MS = 2200;
+export const FLASH_MS = 2600;
+
 function GameEffects({ scene, submit }: GmHudProps) {
   const [name, setName] = useState('');
   const [seconds, setSeconds] = useState(60);
@@ -300,6 +304,23 @@ function GameEffects({ scene, submit }: GmHudProps) {
           </button>
         </form>
       )}
+      <div className="hud-row hud-screen" role="group" aria-label="What everyone sees">
+        <span className="hud-label">Screen</span>
+        <button title="The ground shakes: everyone's screen trembles for a couple of seconds" onClick={() => void submit({ type: 'screen.fx', kind: 'shake' })}>
+          Quake
+        </button>
+        <button title="A blinding flash that fades out" onClick={() => void submit({ type: 'screen.fx', kind: 'flash' })}>
+          Flash
+        </button>
+        <button
+          className={scene.dark ? 'on' : undefined}
+          aria-pressed={!!scene.dark}
+          title={scene.dark ? 'Lift the dark' : 'Fade everyone to black until you lift it, or move the players to another map'}
+          onClick={() => void submit({ type: 'screen.dark', on: !scene.dark })}
+        >
+          {scene.dark ? 'Lift the dark' : 'Fade to black'}
+        </button>
+      </div>
     </Panel>
   );
 }
