@@ -1613,6 +1613,24 @@ function ZoneMark({ zone, at }: { zone: SpellZone; at: Cell }) {
         <circle className="zone-beam-rim" cx={x} cy={y} r={r} fill="none" stroke="#dfe8ff" strokeWidth={1.5} />
       </g>
     );
+  /* A globe (Globe of Invulnerability): a shimmering sphere, its rim brighter, a soft sheen slowly turning. */
+  if (zone.kind === 'aura' && zone.globe !== undefined)
+    return (
+      <g className="zone zone-globe" pointerEvents="none">
+        <title>{zone.name}</title>
+        <circle cx={x} cy={y} r={r} fill="url(#zone-globe)" stroke="rgba(190, 225, 255, 0.85)" strokeWidth={2} />
+        <g className="zone-aura-spin" style={{ transformOrigin: `${x}px ${y}px` }}>
+          <ellipse
+            cx={x - r * 0.3}
+            cy={y - r * 0.35}
+            rx={r * 0.38}
+            ry={r * 0.16}
+            fill="rgba(255, 255, 255, 0.22)"
+            transform={`rotate(-30 ${x - r * 0.3} ${y - r * 0.35})`}
+          />
+        </g>
+      </g>
+    );
   if (zone.kind === 'aura') {
     /* A bard's mask has its own colour: the Devil red, the Jester violet; a verse sky blue; a weaver's static indigo; spirits and the Myrmidon gold. */
     const [rgb, mote] =
@@ -5149,6 +5167,11 @@ export function Board(props: BoardProps) {
                 <stop offset="0%" stopColor="rgba(235, 242, 255, 0.55)" />
                 <stop offset="70%" stopColor="rgba(200, 215, 255, 0.3)" />
                 <stop offset="100%" stopColor="rgba(180, 200, 255, 0.08)" />
+              </radialGradient>
+              <radialGradient id="zone-globe">
+                <stop offset="0%" stopColor="rgba(180, 215, 255, 0.04)" />
+                <stop offset="75%" stopColor="rgba(170, 210, 255, 0.12)" />
+                <stop offset="100%" stopColor="rgba(150, 200, 255, 0.35)" />
               </radialGradient>
               <GrowthPatterns />
               <filter id="token-lift" x="-50%" y="-50%" width="200%" height="200%">

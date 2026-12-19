@@ -1155,6 +1155,10 @@ const HOUSE_RULES: HelpGuide = {
           <li>
             <b>Slow</b> is simpler: a slowed creature has −2 AC, −2 on Dexterity saves, −2 to hit, and no reactions.
           </li>
+          <li>
+            <b>Globe of Invulnerability</b> moves with its caster instead of staying where it was cast. A spell of 5th level or lower (higher with a higher
+            slot) cast from outside does nothing to anyone inside it, and an area reaching in from outside, a beam or another&apos;s aura, stops at its edge.
+          </li>
         </ul>
       ),
     },

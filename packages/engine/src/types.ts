@@ -1874,6 +1874,14 @@ export interface SpellZone {
   slows: boolean;
   /** A Channel Weaver's static aura: enemies inside cannot take reactions and have disadvantage on concentration saves. It hurts nobody. */
   stifles?: boolean;
+  /**
+   * A globe (Globe of Invulnerability): no harm of its own; a spell of this
+   * level or lower cast from outside it cannot touch a creature inside, and an
+   * area from outside (a beam, another's aura) stops at its edge.
+   */
+  globe?: number;
+  /** The slot it was cast with (zones from before this was kept have none, and no globe stops them). */
+  slot?: number;
   /** Who it has struck, with the turn mark it happened on: once a turn each. */
   struck: Record<string, number>;
   /** Growth: what each foot of movement inside costs on top of the foot itself (1: difficult terrain; 3: Plant Growth's 4 ft per foot). */
@@ -2759,6 +2767,8 @@ export type SceneEvent =
       from?: Cell;
       /** Delivered by the caster's familiar (its token id): `from` is its space. */
       via?: string;
+      /** Creatures it was aimed at or caught that a globe kept it from (Globe of Invulnerability): it does nothing to them. */
+      warded?: string[];
     }
   | { type: 'save.prompted'; prompt: SavePrompt }
   | { type: 'save.closed'; promptId: string }

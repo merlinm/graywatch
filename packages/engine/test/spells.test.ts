@@ -47,7 +47,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 27 (granted by its subclasses and patrons, or on class lists of their own choosing). */
     expect(SPELL_LIST.length).toBe(295);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(112);
+    expect(SPELLS).toHaveLength(113);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);
@@ -1171,6 +1171,42 @@ describe('zone spells', () => {
     const walk = t.do({ type: 'move', creatureId: 'g2', path: [sq(4, 1)] }, [1, 1, 1, 20]);
     expect(ev(walk, 'save.rolled')).toBeDefined();
     expect(t.c('g2').hp).toBe(6);
+    replays(t);
+  });
+
+  it('Globe of Invulnerability: spells of 5th level or lower from outside do nothing inside; it moves with its caster', () => {
+    const t = new Table({ rows: HALL });
+    const GLOBE: Spellcasting = { ...WIZARD, spells: [...WIZARD.spells, 'srd51:spell:globe-of-invulnerability'], slots: [0, 4, 3, 3, 3, 2, 1, 1, 0, 0] };
+    t.hero('wiz', 1, 1, { spellcasting: GLOBE });
+    t.hero('mage', 18, 1, { spellcasting: WIZARD });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.monster(mob('goblin', 'g2'), 8, 1);
+    t.start([15, 10, 5, 1]);
+    t.do({ type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:globe-of-invulnerability', slot: 6 }, [], wiz);
+    expect(t.w.scene.zones).toMatchObject([{ kind: 'aura', at: null, radiusFt: 10, globe: 5, slot: 6 }]);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    /* From outside: a Fire Bolt at the goblin inside is turned away, no roll. */
+    const bolt = t.do({ type: 'cast', casterId: 'mage', spellId: 'srd51:spell:fire-bolt', targets: ['g'] }, [], player('mage'));
+    expect(ev(bolt, 'spell.cast')).toMatchObject({ targets: [], warded: ['g'] });
+    expect(t.c('g').hp).toBe(7);
+    t.do({ type: 'turn.end', creatureId: 'mage' }, [], player('mage'));
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    /* From inside, the caster's own spell lands as ever. */
+    const own = t.do(
+      { type: 'cast', casterId: 'wiz', spellId: 'srd51:spell:fire-bolt', targets: ['g'] },
+      [15, 15, 5, 5],
+      wiz,
+    ); /* disadvantage: the goblin is beside it */
+    expect(ev(own, 'spell.cast')?.warded).toBeUndefined();
+    expect(t.c('g').hp).toBe(0);
+    /* It moves with the caster: walked away, the goblin out at 8 is inside it now. */
+    t.do({ type: 'move', creatureId: 'wiz', path: [sq(6, 1)] }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    const ball = t.do({ type: 'cast', casterId: 'mage', spellId: 'srd51:spell:fireball', slot: 3, point: sq(8, 1) }, Array(8).fill(1), player('mage'));
+    expect(ev(ball, 'spell.cast')).toMatchObject({ warded: expect.arrayContaining(['g2', 'wiz']) });
+    expect(t.c('g2').hp).toBe(7);
+    expect(t.c('wiz').hp).toBe(20);
     replays(t);
   });
 

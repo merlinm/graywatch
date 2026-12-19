@@ -3401,7 +3401,9 @@
     "rangeText": "self (10-ft radius)",
     "concentration": true,
     "durationRounds": 10,
-    "summary": "Spells of 5th level or lower cast from outside cannot affect anything inside.",
+    "target": { "kind": "self" },
+    "steps": [{ "op": "zone", "zone": "aura", "radiusFt": 10, "reachFt": 0, "ability": "con", "half": false, "damage": [], "globe": 5 }],
+    "summary": "A shimmering sphere 10 ft around you, moving with you: a spell of 5th level or lower cast from outside it does nothing to anyone inside, and an area from outside stops at its edge. One level more per slot level above 6th.",
     "classes": ["sorcerer", "wizard"]
   },
   {

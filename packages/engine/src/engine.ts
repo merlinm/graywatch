@@ -3479,6 +3479,8 @@ function placeZone(
     ...(st.costFt ? { costFt: st.costFt } : {}),
     ...(st.everyFt ? { everyFt: st.everyFt } : {}),
     ...(st.slipFt ? { slipFt: st.slipFt } : {}),
+    ...(st.globe !== undefined ? { globe: st.globe + slot - sp.level } : {}),
+    slot,
   };
   scene(c, { type: 'zone.added', zone });
   return zone;
@@ -3500,6 +3502,20 @@ function inZone(c: Ctx, z: SpellZone, who: Creature, pos: Cell = who.pos): boole
   const map = board(c).map;
   const ground = groundCells(map, o, z.radiusFt);
   return footCells(pos, who.sizeFt).every((p) => ground.has(p.y * map.width + p.x));
+}
+
+/**
+ * Whether a globe keeps a spell of this slot level, coming from `from`, off
+ * a creature: it stands inside a globe that holds out that level, and the
+ * spell comes from outside that globe (one cast inside, or the globe's own
+ * caster's, is not stopped).
+ */
+function warded(c: Ctx, slot: number, from: Cell | null, x: Creature): boolean {
+  return (c.w.scene.zones ?? []).some((g) => {
+    if (g.globe === undefined || slot > g.globe || !inZone(c, g, x)) return false;
+    const o = zoneCentre(c, g);
+    return !!o && !!from && Math.hypot(from.x - o.x, from.y - o.y) > g.radiusFt;
+  });
 }
 
 /** The mark a zone's once-a-turn rule counts by: the turn in combat; outside it, the clock (time has to pass). */
@@ -3547,9 +3563,11 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
   if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
   /* Mask of the Myrmidon and a bard's verses only help, as long as friends stand in them (creatureOf). */
-  if (z.rally || z.verse || z.stifles) return;
+  if (z.rally || z.verse || z.stifles || z.globe !== undefined) return;
   const x = creatureOf(c.w, id);
   if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
+  /* An area reaching in from outside a globe stops at its edge. */
+  if (z.slot !== undefined && warded(c, z.slot, zoneCentre(c, z), x)) return;
   const caster = creatureOf(c.w, z.casterId);
   if (z.enemiesOnly && (!caster || !isHostile(caster, x))) return;
   const mark = zoneMark(c);
@@ -4834,7 +4852,20 @@ function variantOf(sp: SpellDef, v: unknown): string | null {
   return fail('invalid', `${sp.name} has no form "${String(v)}"`);
 }
 
-function castSpell(c: Ctx, plan: CastPlan) {
+function castSpell(c: Ctx, asked: CastPlan) {
+  /* A globe (Globe of Invulnerability) keeps the spell off those inside it, if it comes from outside: it does nothing to them. */
+  const from = asked.glass?.pos ?? asked.caster.pos;
+  const keptOff = [...new Set([...asked.targets, ...(asked.area ?? [])])].filter((id) => {
+    const x = creatureOf(c.w, id);
+    return !!x && warded(c, asked.slot, from, x);
+  });
+  const plan: CastPlan = keptOff.length
+    ? {
+        ...asked,
+        targets: asked.targets.filter((id) => !keptOff.includes(id)),
+        area: asked.area ? asked.area.filter((id) => !keptOff.includes(id)) : null,
+      }
+    : asked;
   const { caster, slot } = plan;
   let sp = plan.sp;
   /* Discharge: a d6 for each Charge, of a type the d8 picks. */
@@ -4873,6 +4904,7 @@ function castSpell(c: Ctx, plan: CastPlan) {
     ...(plan.rite ? { rite: true } : {}),
     ...(plan.glass ? { from: { ...plan.glass.pos } } : {}),
     ...(plan.glass?.familiar ? { via: plan.glass.id } : {}),
+    ...(keptOff.length ? { warded: keptOff } : {}),
   });
   if (slot > 0 && !plan.rite && !plan.grant?.free) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
   if (plan.grant?.limited)

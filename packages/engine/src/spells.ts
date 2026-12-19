@@ -128,6 +128,8 @@ export type SpellStep =
       everyFt?: number;
       /** Growth: a save for every this many feet moved inside, or fall prone (SpellZone.slipFt). */
       slipFt?: number;
+      /** A globe: the highest spell level it keeps out, at the spell's own level; one more for each slot level above (SpellZone.globe). */
+      globe?: number;
     };
 
 export type TargetSpec =
