@@ -18174,33 +18174,43 @@ html.acting .who {
 }
 .gloom-leaf {
   position: absolute;
-  left: -30px;
+  left: -40px;
   opacity: 0.9;
   animation-name: gloom-blow;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
   will-change: transform;
 }
-.gloom-leaf svg {
+.gloom-flutter,
+.gloom-tumble {
+  display: block;
+  will-change: transform;
+  animation-iteration-count: infinite;
+}
+.gloom-flutter {
+  animation-name: gloom-flutter;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+.gloom-tumble {
+  animation-name: gloom-tumble;
+  animation-timing-function: linear;
+}
+.gloom-tumble svg {
   display: block;
   width: 100%;
   height: 100%;
 }
+/* Across on the leaf's own slant (--dk of the frame's height) and bow (--bow). */
 @keyframes gloom-blow {
   0% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  25% {
-    transform: translate(calc(var(--gw, 1000px) * 0.27), var(--sway)) rotate(calc(var(--spin) * 0.25));
+    transform: translate(0, 0);
   }
   50% {
-    transform: translate(calc(var(--gw, 1000px) * 0.53), var(--lift)) rotate(calc(var(--spin) * 0.5));
-  }
-  75% {
-    transform: translate(calc(var(--gw, 1000px) * 0.79), calc(var(--sway) * -1)) rotate(calc(var(--spin) * 0.75));
+    transform: translate(calc(var(--gw, 1000px) * 0.5 + 20px), calc(var(--gh, 600px) * var(--dk) * 0.5 + var(--bow)));
   }
   100% {
-    transform: translate(calc(var(--gw, 1000px) + 60px), calc(var(--lift) + var(--sway))) rotate(var(--spin));
+    transform: translate(calc(var(--gw, 1000px) + 80px), calc(var(--gh, 600px) * var(--dk)));
   }
 }
 /* A gust: its leaves cross together in the first third of its cycle, then wait off the map for the next. */
@@ -18210,11 +18220,44 @@ html.acting .who {
 }
 @keyframes gloom-gust {
   0% {
-    transform: translate(0, 0) rotate(0deg);
+    transform: translate(0, 0);
   }
   30%,
   100% {
-    transform: translate(calc(var(--gw, 1000px) + 60px), var(--lift)) rotate(var(--spin));
+    transform: translate(calc(var(--gw, 1000px) + 80px), calc(var(--gh, 600px) * var(--dk) * 0.6));
+  }
+}
+/* A small wandering loop, back and forth. */
+@keyframes gloom-flutter {
+  0% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(var(--fx), calc(var(--fy) * -1));
+  }
+  66% {
+    transform: translate(calc(var(--fx) * -0.6), var(--fy));
+  }
+  100% {
+    transform: translate(calc(var(--fx) * 0.3), calc(var(--fy) * 0.4));
+  }
+}
+/* A turn, the leaf going edge-on twice on the way round. */
+@keyframes gloom-tumble {
+  0% {
+    transform: rotate(0deg) scaleX(1);
+  }
+  25% {
+    transform: rotate(90deg) scaleX(0.25);
+  }
+  50% {
+    transform: rotate(180deg) scaleX(1);
+  }
+  75% {
+    transform: rotate(270deg) scaleX(-0.35);
+  }
+  100% {
+    transform: rotate(360deg) scaleX(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
