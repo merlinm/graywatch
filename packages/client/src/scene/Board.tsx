@@ -141,6 +141,8 @@ export interface BoardProps {
     /** Only if it is off screen now (or at its very edge): a token already in view stays where it is. */
     ifHidden?: boolean;
   } | null;
+  /** Tokens that must be on screen when the map is first shown (a player's own): if fitting the map leaves any out, the view fits them instead. */
+  keepInView?: string[];
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -3333,6 +3335,12 @@ export function Board(props: BoardProps) {
    */
   const sides = useMemo(() => raised?.faces.map(side), [raised, fog, lighting]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
+  /* The furthest out the view goes: the whole map in the viewport (with a little room), or 0.25 if that is closer. */
+  const floorZoom = () => {
+    const v = viewport.current;
+    if (!v) return 0.25;
+    return Math.min(0.25, 0.9 * Math.min(v.clientWidth / (map.width * PX), v.clientHeight / (map.height * PX)));
+  };
   /* Fit the map to the viewport once; again on "fit". */
   const fit = () => {
     const v = viewport.current;
@@ -3349,9 +3357,38 @@ export function Board(props: BoardProps) {
     const x1 = Math.max(...corners.map((p) => p.x));
     const y0 = Math.min(...corners.map((p) => p.y));
     const y1 = Math.max(...corners.map((p) => p.y));
-    const z = Math.min(2.5, Math.max(0.3, Math.min((v.clientWidth - 40) / (x1 - x0), (v.clientHeight - 80) / (y1 - y0))));
-    setZoom(z);
-    setOffset({ x: v.clientWidth / 2 - (z * (x0 + x1)) / 2, y: Math.max(56, (v.clientHeight - (y1 - y0) * z) / 2) - z * y0 });
+    const z = Math.min(2.5, Math.max(Math.min(0.3, floorZoom()), Math.min((v.clientWidth - 40) / (x1 - x0), (v.clientHeight - 80) / (y1 - y0))));
+    const o = { x: v.clientWidth / 2 - (z * (x0 + x1)) / 2, y: Math.max(56, (v.clientHeight - (y1 - y0) * z) / 2) - z * y0 };
+    /* The tokens that must show, where they sit at zoom 1 (not moved); with a margin of 30 ft round them. */
+    const keepAt = (props.keepInView ?? [])
+      .map((id) => board.creatures[id])
+      .filter((c) => !!c)
+      .map((c) => onScreen({ x: (c!.pos.x + 0.5) * PX, y: (c!.pos.y + 0.5) * PX }, 0, at1));
+    const edge = 40;
+    const shown = keepAt.every((p) => {
+      const sx = p.x * z + o.x;
+      const sy = p.y * z + o.y;
+      return sx >= edge && sy >= edge + 16 && sx <= v.clientWidth - edge && sy <= v.clientHeight - edge;
+    });
+    /* A map too big to show whole at a readable size: the player starts round their own tokens instead. */
+    if (shown && (z >= 0.3 || !keepAt.length)) {
+      setZoom(z);
+      setOffset(o);
+      return;
+    }
+    /* Some would be off screen, or too small to make out: fit them (no closer than 1:1), centred, the map kept to the view's edges where it is bigger. */
+    const m = 30 * PX;
+    const bx0 = Math.min(...keepAt.map((p) => p.x)) - m;
+    const bx1 = Math.max(...keepAt.map((p) => p.x)) + m;
+    const by0 = Math.min(...keepAt.map((p) => p.y)) - m;
+    const by1 = Math.max(...keepAt.map((p) => p.y)) + m;
+    const zk = Math.max(floorZoom(), Math.min(1, Math.max(z, 0.5), (v.clientWidth - 40) / (bx1 - bx0), (v.clientHeight - 80) / (by1 - by0)));
+    const keep = (c: number, lo: number, hi: number, view: number) => (hi - lo > view ? Math.min(-lo, Math.max(view - hi, c)) : c);
+    const cx = v.clientWidth / 2 - (zk * (bx0 + bx1)) / 2;
+    const cy = v.clientHeight / 2 - (zk * (by0 + by1)) / 2;
+    const tilted = !!live.current.cam.tilt;
+    setZoom(zk);
+    setOffset({ x: tilted ? cx : keep(cx, x0 * zk, x1 * zk, v.clientWidth), y: tilted ? cy : keep(cy, y0 * zk, y1 * zk, v.clientHeight) });
   };
   /* Centre a token: where it shows at no offset, moved to the middle of the viewport (at the zoom as it is). */
   const centerN = props.centerOn?.n;
@@ -3365,7 +3402,7 @@ export function Board(props: BoardProps) {
       if (at.x >= edge && at.y >= edge && at.x <= v.clientWidth - edge && at.y <= v.clientHeight - edge) return;
     }
     const want = props.centerOn!.radiusFt;
-    const close = want ? Math.min(4, Math.max(0.25, Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
+    const close = want ? Math.min(4, Math.max(floorZoom(), Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
     const z = props.centerOn!.inOnly ? Math.max(close, live.current.zoom) : close;
     const s0 = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam, z, { x: 0, y: 0 }));
     if (z !== live.current.zoom) setZoom(z);
@@ -3445,7 +3482,7 @@ export function Board(props: BoardProps) {
     };
     const apply = (dy: number, mx: number, my: number) => {
       const { zoom: z, offset: o } = live.current;
-      const nz = Math.min(4, Math.max(0.25, z * Math.exp(-dy * 0.0015)));
+      const nz = Math.min(4, Math.max(floorZoom(), z * Math.exp(-dy * 0.0015)));
       if (nz === z) return false;
       const next = { x: mx - ((mx - o.x) * nz) / z, y: my - ((my - o.y) * nz) / z };
       live.current = { ...live.current, zoom: nz, offset: next };
@@ -5291,7 +5328,7 @@ export function Board(props: BoardProps) {
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>
           +
         </button>
-        <button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.25, z / 1.25))}>
+        <button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(floorZoom(), z / 1.25))}>
           −
         </button>
         <button aria-label="Fit the map" onClick={fit}>

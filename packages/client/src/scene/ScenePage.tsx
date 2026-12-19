@@ -2885,6 +2885,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             inspectId={inspect}
             highlightId={initHover}
             centerOn={centerOn}
+            keepInView={gm ? undefined : own.map((c) => c.id)}
             highlights={hudAreas}
             targets={action?.kind === 'cast' ? action.targets : []}
             candidates={candidates}
