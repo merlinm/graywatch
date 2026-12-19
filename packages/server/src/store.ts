@@ -11,7 +11,7 @@
  */
 
 import { ownClassDef } from './classes';
-import { packScene, unpackScene } from './packScene';
+import { packScene, sceneHead, unpackScene } from './packScene';
 import { stage } from './timing';
 import {
   applyCharacter,
@@ -423,11 +423,18 @@ async function hold(db: Db, campaignId: number, sceneId: number, accountId: numb
   held.delete(name);
   const w = (
     await db.query<{
-      w: { role: 'gm' | 'player' | null; state: SceneState | null; seq: number; born: number; characters: Record<string, Snapshot<CharacterState>> } | null;
+      w: {
+        role: 'gm' | 'player' | null;
+        state: SceneState | null;
+        fog: unknown;
+        seq: number;
+        born: number;
+        characters: Record<string, Snapshot<CharacterState>>;
+      } | null;
     }>('SELECT gw.scene_world($1, $2, $3) AS w', [campaignId, sceneId, accountId])
   ).rows[0]?.w;
   if (!w?.state) return null;
-  w.state = unpackScene(w.state);
+  w.state = unpackScene(w.state, w.fog);
   const characters = w.characters;
   for (const tried = new Set(Object.keys(characters)); ;) {
     const states = Object.fromEntries(Object.entries(characters).map(([id, c]) => [id, c.state]));
@@ -523,7 +530,7 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
         ...base,
         events: routedRows(result.events),
         engine_version: ENGINE_VERSION,
-        state: packScene(result.world.scene, result.events),
+        head: sceneHead(result.world.scene, result.events),
         tokens: tokenRows(result.world),
         characters: [...touched].map((id) => {
           const state = result.world.characters[id]!;
@@ -534,10 +541,12 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
     }
 
     const sent = JSON.stringify(a);
+    /* The state apart, as json: the database stores it as it comes, never parsing it. */
+    const state = result.ok ? JSON.stringify(packScene(result.world.scene)) : null;
     stage('pack', since);
     let r: Applied;
     try {
-      r = (await pool.query<{ r: Applied }>('SELECT gw.scene_apply($1) AS r', [sent])).rows[0]!.r;
+      r = (await pool.query<{ r: Applied }>('SELECT gw.scene_apply($1, $2) AS r', [sent, state])).rows[0]!.r;
     } catch (err) {
       /* Locked against another server's intent in the other order (rare): try again. */
       if ((err as { code?: string }).code === '40P01') {
@@ -644,6 +653,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   const row = (
     await c.query<{
       state: SceneState | null;
+      fog: unknown;
       last_seq: number;
       role: 'gm' | 'player' | null;
       is_open: boolean;
@@ -672,7 +682,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   }
 
   const name = sceneName(input.campaignId, input.sceneId);
-  const state = unpackScene(row.state) ?? emptyScene(name);
+  const state = unpackScene(row.state, row.fog) ?? emptyScene(name);
   const chars = await lockCharacters(c, state, input.intent);
   const mapId = input.intent?.type === 'scene.create' ? input.intent.mapId : state.map.id;
   const map = typeof mapId === 'string' ? await loadMap(c, mapId) : null;
@@ -717,14 +727,15 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
     return { id: Number(id), state, preview: previewOf(state), events };
   });
   const rows = (
-    await c.query<StoredRow>('SELECT * FROM gw.scene_commit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)', [
+    await c.query<StoredRow>('SELECT * FROM gw.scene_commit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [
       ...keyArgs(x),
       input.campaignId,
       input.sceneId,
       JSON.stringify(x.intent),
       JSON.stringify(routedRows(result.events)),
       ENGINE_VERSION,
-      JSON.stringify(packScene(result.world.scene, result.events)),
+      JSON.stringify(packScene(result.world.scene)),
+      JSON.stringify(sceneHead(result.world.scene, result.events)),
       JSON.stringify(tokenRows(result.world)),
       JSON.stringify(characters),
     ])
@@ -1227,11 +1238,11 @@ export async function readSceneLog(db: Db, campaignId: number, sceneId: number, 
 }
 
 export async function loadScene(db: Db, campaignId: number, sceneId: number): Promise<SceneState | null> {
-  const r = await db.query<{ state: SceneState | null }>(
-    'SELECT gw.scene_with_fog(state, campaign_id, scene_id) AS state FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2',
+  const r = await db.query<{ state: SceneState | null; fog: unknown }>(
+    'SELECT state, gw.scene_fog_blocks(campaign_id, scene_id) AS fog FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2',
     [campaignId, sceneId],
   );
-  for (const row of r.rows) row.state = unpackScene(row.state);
+  for (const row of r.rows) row.state = unpackScene(row.state, row.fog);
   return r.rows[0]?.state ?? null;
 }
 

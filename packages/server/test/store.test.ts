@@ -480,7 +480,7 @@ describe('fog of war', () => {
     /* An older snapshot's fog (a character per cell) moves into blocks at start. */
     const cells = '0'.repeat(300 * 100).split('');
     cells[50 * 300 + 250] = '1';
-    await pool.query("UPDATE gw.scene SET state = jsonb_set(state, '{fog,revealed}', to_jsonb($3::TEXT)) WHERE campaign_id = $1 AND scene_id = $2", [
+    await pool.query("UPDATE gw.scene SET state = jsonb_set(state::JSONB, '{fog,revealed}', to_jsonb($3::TEXT))::JSON WHERE campaign_id = $1 AND scene_id = $2", [
       campaign,
       sceneId,
       cells.join(''),
@@ -488,6 +488,6 @@ describe('fog of war', () => {
     expect(await convertOldFog(pool)).toBeGreaterThanOrEqual(1);
     const moved = (await sceneState(sceneId))!.fog!.revealed;
     expect(fogAt(fogBits(moved, { width: 300, height: 100 }), L, 250, 50)).toBe(true);
-    expect((await pool.query("SELECT 1 FROM gw.scene WHERE state->'fog'->'revealed' <> 'null'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM gw.scene WHERE (state->'fog'->'revealed')::JSONB <> 'null'")).rowCount).toBe(0);
   });
 });

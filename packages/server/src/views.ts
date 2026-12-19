@@ -272,15 +272,14 @@ export async function sceneRead(
 ): Promise<{ access: SceneAccess; view: SceneView | null } | null> {
   const r = (
     await db.query<
-      SceneAccess & { state: SceneState | null; characters: Record<string, CharacterState>; members: SceneView['members']; discord_chat: boolean }
+      SceneAccess & { state: SceneState | null; fog: unknown; characters: Record<string, CharacterState>; members: SceneView['members']; discord_chat: boolean }
     >('SELECT * FROM gw.scene_read($1, $2, $3)', [campaignId, sceneId, accountId])
   ).rows[0];
   if (!r) return null;
   const access = { role: r.role, is_open: r.is_open, current: r.current };
   if (!r.state) return { access, view: null };
   /* The page gets the fog's blocks as they are (only those it lacks): no need to put them together here. */
-  const fogBlocks = fogBlocksOf(r.state);
-  if (r.state.fog) (r.state.fog as { blocks?: unknown }).blocks = [];
+  const fogBlocks = fogBlocksOf(r.fog);
   r.state = unpackScene(r.state);
   const characters = r.characters;
   for (;;) {

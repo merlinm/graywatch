@@ -6,11 +6,12 @@
  * ({z: base64}) and comes back as it was.
  *
  * The fog's revealed cells live in their own table, a row per 40 ft block
- * (gw.scene_fog): the snapshot is stored without them, and with the blocks
- * this intent changed (fog.write, taken out and written by gw.scene_save).
- * Read back, the snapshot comes with every block (fog.blocks), put together
- * into the bits the engine holds. Older snapshots held the fog as one
- * character per cell (maybe deflated): see convertOldFog.
+ * (gw.scene_fog): the snapshot is stored without them. The blocks an
+ * intent changed go beside it, in its head (sceneHead), with what else
+ * gw.scene_save needs from the state: the state itself is stored as json,
+ * never looked into. Read back, the blocks come in their own column, put
+ * together into the bits the engine holds. Older snapshots held the fog as
+ * one character per cell (maybe deflated): see convertOldFog.
  */
 
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
@@ -42,27 +43,39 @@ export function fogWrites(events: { event: SceneEvent | { type: string } }[]): {
   return reset || blocks.size ? { reset, blocks: [...blocks] } : null;
 }
 
-/** The scene as stored: its heights deflated, its fog without its cells, and the blocks these events changed. */
-export function packScene(s: SceneState, events: { event: SceneEvent | { type: string } }[] = []): unknown {
+/** The scene as stored: its heights deflated, its fog without its cells. */
+export function packScene(s: SceneState): unknown {
   const heights = typeof s.heights === 'string' ? { heights: pack(s.heights) } : {};
-  if (!s.fog) return { ...s, ...heights };
-  const write = fogWrites(events);
-  return { ...s, ...heights, fog: { ...s.fog, revealed: null, ...(write ? { write } : {}) } };
+  return s.fog ? { ...s, ...heights, fog: { ...s.fog, revealed: null } } : { ...s, ...heights };
 }
 
-/** The fog's blocks as read with a snapshot (none: an empty list). */
-export function fogBlocksOf(stored: unknown): FogBlockRow[] {
-  const b = (stored as { fog?: { blocks?: unknown } } | null)?.fog?.blocks;
-  return Array.isArray(b) ? (b as FogBlockRow[]) : [];
+/** What gw.scene_save takes from a scene beside its state: its columns, and the fog blocks these events changed. */
+export function sceneHead(s: SceneState, events: { event: SceneEvent | { type: string } }[] = []) {
+  const fog = s.fog ? fogWrites(events) : null;
+  return {
+    version: s.version,
+    status: s.status,
+    mode: s.mode,
+    locked: s.locked,
+    round: s.combat?.round ?? 0,
+    clock: s.clock,
+    name: s.name,
+    ...(fog ? { fog } : {}),
+  };
 }
 
-/** The scene as stored, as the engine has it: heights unpacked, the fog's blocks put together. */
-export function unpackScene<T extends SceneState | null | undefined>(s: T): T {
+/** The fog's blocks as read beside a snapshot (none: an empty list). */
+export function fogBlocksOf(read: unknown): FogBlockRow[] {
+  return Array.isArray(read) ? (read as FogBlockRow[]) : [];
+}
+
+/** The scene as stored, as the engine has it: heights unpacked, the fog's blocks (read beside it) put together. */
+export function unpackScene<T extends SceneState | null | undefined>(s: T, blocks: unknown = []): T {
   if (!s) return s;
   const heights = { ...('heights' in s ? { heights: unpack(s.heights) as SceneState['heights'] } : {}) };
   if (!s.fog) return { ...s, ...heights };
   const { blocks: _, ...fog } = s.fog as SceneState['fog'] & { blocks?: unknown };
-  const rows = fogBlocksOf(s);
+  const rows = fogBlocksOf(blocks);
   /* An older snapshot's cells (a character each, maybe deflated) stand until convertOldFog moves them to blocks. */
   const old = fog.revealed !== null && fog.revealed !== undefined ? (unpack(fog.revealed) as string) : null;
   const revealed = rows.length ? fogText(fogFromBlocks(rows.map(([block, , b]) => ({ block, bytes: Buffer.from(b, 'base64') })), s.map)) : old;
@@ -79,7 +92,7 @@ export async function convertOldFog(pool: pg.Pool): Promise<number> {
     await pool.query<{ campaign_id: string; scene_id: number; state: SceneState }>(
       `SELECT s.campaign_id, s.scene_id, s.state
          FROM gw.scene s
-        WHERE jsonb_typeof(s.state->'fog'->'revealed') IN ('string', 'object')`,
+        WHERE json_typeof(s.state->'fog'->'revealed') IN ('string', 'object')`,
     )
   ).rows;
   for (const row of rows) {
@@ -99,8 +112,8 @@ export async function convertOldFog(pool: pg.Pool): Promise<number> {
            FROM gw.scene s, jsonb_to_recordset($3) AS x (block INT, bits TEXT)
           WHERE s.campaign_id = $1 AND s.scene_id = $2
          ON CONFLICT (campaign_id, scene_id, block) DO UPDATE SET bits = excluded.bits, version = excluded.version)
-       UPDATE gw.scene SET state = jsonb_set(state, '{fog,revealed}', 'null')
-        WHERE campaign_id = $1 AND scene_id = $2 AND state->'fog'->'revealed' = $4::jsonb`,
+       UPDATE gw.scene SET state = jsonb_set(state::JSONB, '{fog,revealed}', 'null')::JSON
+        WHERE campaign_id = $1 AND scene_id = $2 AND (state->'fog'->'revealed')::JSONB = $4::JSONB`,
       [row.campaign_id, row.scene_id, JSON.stringify(blocks), JSON.stringify(row.state.fog!.revealed)],
     );
   }
