@@ -17,7 +17,7 @@ import {
   type D20Roll,
   type RollMode,
 } from './dice';
-import { SRD_CONTENT, type FeatureData } from './character';
+import { SRD_CONTENT, attackNotes, type FeatureData } from './character';
 import {
   checkPath,
   feetInside,
@@ -8891,6 +8891,10 @@ const HANDLERS: Handlers = {
     const sign = (n: number) => (n < 0 ? `${n}` : `+${n}`);
     const damage = a.damage.map((d) => `${d.dice}${d.bonus ? sign(d.bonus) : ''} ${d.type}`).join(' + ');
     const reach = a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
+    /* What it does beyond its numbers (a brand, a weapon effect), each by name. */
+    const notes = attackNotes(a, c.w.characters[who.id]?.sheet?.items)
+      .map((n) => (n.text ? `${n.name}: ${n.text}` : `${n.name}.`))
+      .join(' ');
     /* Told as a feature is: its name and, for a summary, how it hits. */
     scene(c, {
       type: 'feature.shared',
@@ -8898,7 +8902,7 @@ const HANDLERS: Handlers = {
       creatureId: who.id,
       featureId: `attack:${a.id}`,
       name: a.name,
-      summary: `${sign(a.toHit)} to hit · ${damage} · ${reach}`,
+      summary: `${sign(a.toHit)} to hit · ${damage} · ${reach}${notes ? `. ${notes}` : ''}`,
     });
   },
 

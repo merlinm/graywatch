@@ -18289,3 +18289,50 @@ html.acting .who {
     display: none;
   }
 }
+/* The book beside an attack that does more than its numbers, and the card it opens (AttackBook). */
+.atk-book {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 5px;
+  vertical-align: middle;
+  border-radius: 4px;
+  color: #8a6a2a;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.atk-book:hover,
+.atk-book:focus-visible,
+.atk-book[aria-expanded='true'] {
+  opacity: 1;
+  background: rgba(201, 162, 74, 0.25);
+}
+.atk-book-card {
+  position: fixed;
+  z-index: 10000;
+  width: 280px;
+  padding: 10px 12px;
+  border: 1px solid rgba(138, 106, 42, 0.8);
+  border-radius: 6px;
+  background: #fbf5e6;
+  color: #2a2116;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.atk-book-card .atk-book-name {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.atk-book-card p {
+  margin: 0 0 6px;
+}
+.atk-book-card .atk-book-share {
+  margin-top: 4px;
+  font-size: 12px;
+  padding: 3px 10px;
+}

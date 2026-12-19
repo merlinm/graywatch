@@ -15,7 +15,7 @@ import originalSubclassesJson from './content/original/subclasses.json';
 import { fromSource } from './sources';
 import listsJson from './content/srd51/lists.json';
 import racesJson from './content/srd51/races.json';
-import { WEAPONS, weaponAttack, type WeaponDef } from './content';
+import { WEAPONS, weaponAttack, weaponEffectsOf, type WeaponDef } from './content';
 import { keptRolls, rollDice } from './dice';
 import type { Rng } from './rng';
 import { abilityMod, proficiencyBonus } from './rules';
@@ -651,6 +651,24 @@ export function brandWords(b: Brand): string {
     case 'arrow-catching':
       return 'Arrow-catching: +2 AC against ranged attacks';
   }
+}
+
+/**
+ * What an attack's weapon does beyond its numbers, each told by name: its
+ * brands and its weapon effects. Bonuses to hit and damage are not told: they
+ * are in its numbers. Empty: nothing to read up on (a bite, a plain weapon).
+ */
+export function attackNotes(a: Attack, items?: readonly { id: string; mod?: ItemMod }[]): { name: string; text: string }[] {
+  const out: { name: string; text: string }[] = [];
+  const item = a.source ? items?.find((x) => x.id === a.source) : undefined;
+  for (const b of item?.mod?.brands ?? []) {
+    const words = brandWords(b);
+    const at = words.indexOf(': ');
+    out.push(at < 0 ? { name: words, text: '' } : { name: words.slice(0, at), text: `${words.charAt(at + 2).toUpperCase()}${words.slice(at + 3)}.` });
+  }
+  /* Each says what it costs and that it comes back on a short rest. */
+  for (const fx of weaponEffectsOf(a.source)) out.push({ name: fx.name, text: fx.summary });
+  return out;
 }
 
 /** What an item is, for its brands: a weapon, body armor, or a shield. */

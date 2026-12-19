@@ -36,6 +36,7 @@ import {
   type SpellZone,
   type CharacterSheet,
   type WeaponEffectDef,
+  attackNotes,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
 import { useEffect, useState } from 'react';
@@ -44,6 +45,7 @@ import { PortraitFx } from '../character/PortraitFx';
 import { StatShape } from '../character/StatShape';
 import { artUrl } from '../art';
 import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
+import { AttackBook } from '../AttackBook';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
 import { GLYPH } from '../character/EquipSlots';
@@ -815,6 +817,11 @@ export function Sheet({
                     <span className="row-name">
                       {a.name}
                       {a.notProficient && <NoProf />}
+                      <AttackBook
+                        name={a.name}
+                        notes={attackNotes(a, sheet?.items)}
+                        onShare={canAct || gm ? () => void submit({ type: 'attack.share', creatureId: c.id, attackId: a.id }) : undefined}
+                      />
                     </span>
                     <span className="atk-acts" role="group" aria-label={`${a.name}: roll`}>
                       {engineOff ? (

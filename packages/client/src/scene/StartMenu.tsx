@@ -23,10 +23,12 @@ import {
   type Creature,
   type RollMode,
   type SpellEntry,
+  attackNotes,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
 import type { Action } from './actions';
 import type { Special } from './specials';
+import { AttackBook } from '../AttackBook';
 import { ATK_ICONS, AtkIcon, damage, fmt, fxAttack, fxInstant, fxLine, RollBar } from './Sheet';
 
 /** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
@@ -43,6 +45,8 @@ type Tile = {
   rolls?: Roll[];
   /** A line under the name: an attack's to hit and damage. */
   detail?: string;
+  /** An attack that does more than its numbers: the book beside its name, and what to post from it. */
+  book?: { notes: { name: string; text: string }[]; share(): void };
 };
 type Group = { name: string; kind: 'action' | 'bonus' | 'spell' | 'feature' | 'reaction'; tiles: Tile[] };
 
@@ -160,11 +164,17 @@ export function StartMenu({
     go: () => cast(s),
     title: s.summary,
   });
+  /* An attack that does more than its numbers (a brand, a weapon effect): its book, and posting it to chat. */
+  const bookOf = (a: Attack): Pick<Tile, 'book'> => {
+    const notes = attackNotes(a, character?.sheet?.items);
+    return notes.length ? { book: { notes, share: () => void submit({ type: 'attack.share', creatureId: c.id, attackId: a.id }) } } : {};
+  };
   const attackTile = (a: Attack): Tile =>
     engineOff
       ? {
           key: a.id,
           name: a.name,
+          ...bookOf(a),
           why: null,
           go: () => {},
           title: `${fmt(a.toHit)} to hit · ${damage(a)}`,
@@ -194,6 +204,7 @@ export function StartMenu({
       : {
           key: a.id,
           name: a.name,
+          ...bookOf(a),
           detail: `${fmt(a.toHit)} to hit · ${damage(a)}`,
           why: attackGone(a),
           on: same({ kind: 'attack', attackId: a.id }),
@@ -406,7 +417,10 @@ export function StartMenu({
           </button>
         ))}
       </span>
-      <span className="start-name">{x.name}</span>
+      <span className="start-name">
+        {x.name}
+        {x.book && <AttackBook name={x.name} notes={x.book.notes} onShare={x.book.share} />}
+      </span>
       {x.detail && <span className="start-detail">{x.detail}</span>}
     </div>
   );
@@ -436,7 +450,10 @@ export function StartMenu({
           x.go();
         }}
       >
-        <span className="start-name">{x.name}</span>
+        <span className="start-name">
+          {x.name}
+          {x.book && <AttackBook name={x.name} notes={x.book.notes} onShare={x.book.share} />}
+        </span>
         {x.tag && <span className="start-tag">{x.tag}</span>}
         {x.cascade && <span className="start-more">▸</span>}
         {x.detail && <span className="start-detail">{x.detail}</span>}

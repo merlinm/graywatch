@@ -1,7 +1,7 @@
 /* Weapon effects: special uses a weapon class gives (Overdraw, for bows), once per character between short rests. */
 
 import { describe, expect, it } from 'vitest';
-import { decideCharacter, monster, monsterInit, scriptedRng, weapon, weaponAttack, weaponEffectsOf, type Attack } from '../src';
+import { attackNotes, decideCharacter, monster, monsterInit, scriptedRng, weapon, weaponAttack, weaponEffectsOf, type Attack } from '../src';
 import { ev, player, sq, Table } from './helpers';
 
 const ana = player('ana');
@@ -350,5 +350,24 @@ describe('Cleave and Brace', () => {
     expect(t.c('g2').hp).toBe(75);
     t.do({ type: 'turn.end', creatureId: 'g2' });
     expect(t.c('ana').turn.bracing).toBeUndefined();
+  });
+});
+
+describe('attack notes (the book beside an attack)', () => {
+  it('tells brands and weapon effects, not plain bonuses', () => {
+    const club = weaponAttack(weapon('club')!, { abilities: ABIL, profBonus: 2, proficient: true });
+    expect(attackNotes({ ...club, source: 'srd51:weapon:club' }).map((n) => n.name)).toEqual(['Thump']);
+    const sword = {
+      ...weaponAttack(weapon('shortsword')!, { abilities: ABIL, profBonus: 2, proficient: true }),
+      source: 'srd51:weapon:shortsword#1',
+    };
+    const items = [{ id: 'srd51:weapon:shortsword#1', mod: { hit: 3, dmg: 3, brands: [{ id: 'holy-avenger' as const }] } }];
+    const notes = attackNotes(sword, items);
+    expect(notes.map((n) => n.name)).toEqual(['Holy Avenger', 'Flourish']);
+    expect(notes[0]!.text).toMatch(/^\+2d10 radiant against fiends and undead/);
+    /* A +3 alone is in its numbers: only the club's own effect is told; an attack with no weapon, nothing. */
+    const plus3 = [{ id: 'srd51:weapon:club#1', mod: { hit: 3, dmg: 3 } }];
+    expect(attackNotes({ ...club, source: 'srd51:weapon:club#1' }, plus3).map((n) => n.name)).toEqual(['Thump']);
+    expect(attackNotes(club)).toEqual([]);
   });
 });
