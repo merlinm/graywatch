@@ -28,7 +28,7 @@ import {
 import { castStart, castable } from './MetaChips';
 import type { Action } from './actions';
 import type { Special } from './specials';
-import { AttackBook } from '../AttackBook';
+import { NamedBook } from '../AttackBook';
 import { ATK_ICONS, AtkIcon, damage, fmt, fxAttack, fxInstant, fxLine, RollBar } from './Sheet';
 
 /** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
@@ -417,10 +417,7 @@ export function StartMenu({
           </button>
         ))}
       </span>
-      <span className="start-name">
-        {x.name}
-        {x.book && <AttackBook name={x.name} notes={x.book.notes} onShare={x.book.share} />}
-      </span>
+      <span className="start-name">{x.book ? <NamedBook name={x.name} notes={x.book.notes} onShare={x.book.share} /> : x.name}</span>
       {x.detail && <span className="start-detail">{x.detail}</span>}
     </div>
   );
@@ -450,10 +447,7 @@ export function StartMenu({
           x.go();
         }}
       >
-        <span className="start-name">
-          {x.name}
-          {x.book && <AttackBook name={x.name} notes={x.book.notes} onShare={x.book.share} />}
-        </span>
+        <span className="start-name">{x.book ? <NamedBook name={x.name} notes={x.book.notes} onShare={x.book.share} /> : x.name}</span>
         {x.tag && <span className="start-tag">{x.tag}</span>}
         {x.cascade && <span className="start-more">▸</span>}
         {x.detail && <span className="start-detail">{x.detail}</span>}

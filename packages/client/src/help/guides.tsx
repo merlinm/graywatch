@@ -166,8 +166,8 @@ const PLAYER_GUIDE: HelpGuide = {
           </p>
           <p>
             With the rules engine off it is a dice roller: always open in full, with no turns to wait for. Each attack has buttons to roll to hit, damage or a
-            critical into the log, and the strip under the attacks gives the next roll to hit advantage or disadvantage. Saving throws and the rest are on your
-            sheet.
+            critical into the log, and the strip under the attacks gives the next roll to hit advantage or disadvantage. A paladin can still ready Divine Smite:
+            the next melee damage roll spends the slot and rolls the radiant dice on lines of their own. Saving throws and the rest are on your sheet.
           </p>
         </>
       ),

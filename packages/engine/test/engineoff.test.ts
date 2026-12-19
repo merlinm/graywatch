@@ -132,6 +132,30 @@ describe('the engine off', () => {
     replays(t);
   });
 
+  it('Divine Smite readies with the engine off; the melee damage roll spends the slot and rolls its dice, the undead die apart', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1, {
+      sheet: { traits: { divineSmite: true } },
+      spellcasting: { ability: 'cha', saveDc: 12, attackBonus: 4, casterLevel: 2, spells: [], slots: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0] },
+    });
+    t.monster(mob('goblin', 'g', 7), 6, 1);
+    t.start([15, 5]);
+    t.do({ type: 'scene.engine', on: false });
+    t.do({ type: 'smite.ready', creatureId: 'ana', level: 1 }, [], ana);
+    const attackId = t.c('ana').attacks.find((a) => a.kind === 'melee')!.id;
+    const rolled = (r: ReturnType<typeof t.do>) => r.map((x) => x.event).flatMap((e) => (e.type === 'dice.rolled' ? [e] : []));
+    const r = rolled(t.do({ type: 'damage.roll', creatureId: 'ana', attackId }, Array(4).fill(3), ana));
+    expect(r.slice(-2).map((e) => [(e.label ?? '').replace(/^[^:]*: /, ''), e.total])).toEqual([
+      ['Divine Smite (level 1), radiant damage', 6],
+      ['Divine Smite, radiant damage, only against fiend or undead', 3],
+    ]);
+    expect(t.c('ana').slotsUsed[1]).toBe(1);
+    expect(t.c('ana').effects.some((fx) => fx.mods.divineSmite)).toBe(false);
+    /* Spent: the next roll is the weapon's alone. */
+    expect(rolled(t.do({ type: 'damage.roll', creatureId: 'ana', attackId }, [3], ana)).some((e) => e.label?.includes('Smite'))).toBe(false);
+    replays(t);
+  });
+
   it('a spell spends its slot and is drawn, and does nothing more', () => {
     const t = fight();
     const hp = t.c('g').hp;

@@ -248,7 +248,6 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'pin.pull',
   'earth.shake',
   'sun.flare',
-  'smite.ready',
   'stun.ready',
   'stillness',
   'wholeness',
@@ -8160,6 +8159,16 @@ const HANDLERS: Handlers = {
       const only = x.vs?.length ? `, only against ${x.vs.join(' or ')}` : x.not?.length ? `, not against ${x.not.join(' or ')}` : '';
       const nat = x.natural20 ? ', on a natural 20' : '';
       handRoll(c, who, x.dice, `${attack.name}: ${x.name}, ${x.type ?? base} damage${only}${nat}${crit}`, i.crit ? { doubleDice: true } : {});
+    }
+    /* Divine Smite, readied: a melee weapon's damage spends the slot; the die more on undead and fiends on a line of its own. */
+    const fx = attack.kind === 'melee' ? who.effects.find((x) => x.mods.divineSmite) : undefined;
+    const level = fx?.mods.divineSmite ?? 0;
+    if (fx && (who.spellcasting?.slots[level] ?? 0) - (who.slotsUsed[level] ?? 0) > 0) {
+      live(c, who.id, { type: 'slot.used', targetId: who.id, level });
+      loseEffect(c, who.id, fx.id, 'the smite struck', true);
+      const dbl = i.crit ? { doubleDice: true } : {};
+      handRoll(c, who, `${Math.min(5, level + 1)}d8`, `${attack.name}: Divine Smite (level ${level}), radiant damage${crit}`, dbl);
+      handRoll(c, who, '1d8', `${attack.name}: Divine Smite, radiant damage, only against fiend or undead${crit}`, dbl);
     }
   },
 

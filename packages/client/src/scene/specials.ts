@@ -123,6 +123,33 @@ export interface SpecialContext {
 }
 
 /** Everything rarer it can do now, or could on its turn (with why not). */
+/** The paladin's own. Divine Smite: a slot readied, spent by the next melee weapon hit (free; click again to stand it down). */
+function smiteActs(c: Creature): Special[] {
+  const out: Special[] = [];
+  if (c.traits?.divineSmite) {
+    const slots = c.spellcasting?.slots ?? [];
+    const readied = c.effects.find((fx) => fx.mods.divineSmite)?.mods.divineSmite ?? null;
+    for (let level = 1; level <= 5; level++) {
+      const left = (slots[level] ?? 0) - (c.slotsUsed[level] ?? 0);
+      if (!(slots[level] ?? 0)) continue;
+      const dice = Math.min(5, level + 1);
+      out.push({
+        key: `smite-${level}`,
+        name: `Divine Smite (level ${level})`,
+        cost: 'free',
+        title:
+          readied === level
+            ? `Readied: your next melee weapon hit spends a level ${level} slot for ${dice}d8 radiant (1d8 more on undead and fiends). Click to stand it down`
+            : `Ready a level ${level} slot (${left} left): your next melee weapon hit deals ${dice}d8 more radiant, 1d8 more on undead and fiends. Nothing is spent on a miss`,
+        why: readied === level ? null : left < 1 ? 'no slots of that level left' : null,
+        intent: { type: 'smite.ready', creatureId: c.id, level: readied === level ? null : level },
+        lit: readied === level,
+      });
+    }
+  }
+  return out;
+}
+
 export function specialActs(c: Creature, o: SpecialContext): Special[] {
   const { inCombat, isTurn, engineOff } = o;
   const t = c.turn;
@@ -132,7 +159,8 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
   const out: Special[] = [];
   if (c.conditions.includes('prone'))
     out.push({ key: 'stand', name: 'Stand up', cost: 'free', title: 'Stand up: half your movement', why: null, intent: { type: 'stand', creatureId: c.id } });
-  if (engineOff) return [...out, ...zoneActs(c, o)];
+  /* With the rules engine off, Divine Smite still readies: the damage roll spends the slot and rolls its dice. */
+  if (engineOff) return [...out, ...smiteActs(c), ...zoneActs(c, o)];
 
   /* A Defending weapon in hand: once a turn, some of its bonus moved to AC until the next turn. */
   const defending = c.traits?.defending;
@@ -229,28 +257,7 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
       intent: { type: 'timeflux', creatureId: c.id },
     });
-  /* The paladin's own. Divine Smite: a slot readied, spent by the next melee weapon hit (free; click again to stand it down). */
-  if (c.traits?.divineSmite) {
-    const slots = c.spellcasting?.slots ?? [];
-    const readied = c.effects.find((fx) => fx.mods.divineSmite)?.mods.divineSmite ?? null;
-    for (let level = 1; level <= 5; level++) {
-      const left = (slots[level] ?? 0) - (c.slotsUsed[level] ?? 0);
-      if (!(slots[level] ?? 0)) continue;
-      const dice = Math.min(5, level + 1);
-      out.push({
-        key: `smite-${level}`,
-        name: `Divine Smite (level ${level})`,
-        cost: 'free',
-        title:
-          readied === level
-            ? `Readied: your next melee weapon hit spends a level ${level} slot for ${dice}d8 radiant (1d8 more on undead and fiends). Click to stand it down`
-            : `Ready a level ${level} slot (${left} left): your next melee weapon hit deals ${dice}d8 more radiant, 1d8 more on undead and fiends. Nothing is spent on a miss`,
-        why: readied === level ? null : left < 1 ? 'no slots of that level left' : null,
-        intent: { type: 'smite.ready', creatureId: c.id, level: readied === level ? null : level },
-        lit: readied === level,
-      });
-    }
-  }
+  out.push(...smiteActs(c));
   const hands = c.traits?.layOnHands;
   if (hands) {
     const pool = hands.pool - (c.usesSpent?.['lay-on-hands'] ?? 0);

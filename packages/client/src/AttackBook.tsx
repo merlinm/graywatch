@@ -5,12 +5,27 @@
  * sits inside a menu row that is itself a button.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface AttackNote {
   name: string;
   text: string;
+}
+
+/** A name with its book held to the last word, so a long name that wraps never leaves the book a line to itself. */
+export function NamedBook({ name, notes, onShare, children }: { name: string; notes: AttackNote[]; onShare?: (() => void) | undefined; children?: ReactNode }) {
+  const cut = name.lastIndexOf(' ');
+  return (
+    <>
+      {name.slice(0, cut + 1)}
+      <span className="atk-book-tail">
+        {name.slice(cut + 1)}
+        {children}
+        <AttackBook name={name} notes={notes} onShare={onShare} />
+      </span>
+    </>
+  );
 }
 
 export function AttackBook({ name, notes, onShare }: { name: string; notes: AttackNote[]; onShare?: (() => void) | undefined }) {

@@ -1606,6 +1606,7 @@ describe('multiclassing', () => {
     expect(r.sheet.castings ?? [r.sheet.casting]).toHaveLength(1);
     expect(r.sheet.casting).toMatchObject({ list: 'paladin', maxSpellLevel: 1, preparedMax: Math.max(1, r.sheet.mods.cha + 1) });
     expect(r.sheet.casting!.preparable).toContain('srd51:spell:bless');
+    expect(r.sheet.traits?.divineSmite).toBe(true);
   });
 
   it('takes at most four classes', () => {

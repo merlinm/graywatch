@@ -18304,6 +18304,10 @@ html.acting .who {
   }
 }
 /* The book beside an attack that does more than its numbers, and the card it opens (AttackBook). */
+/* The name's last word and the book stay together: a wrapped name never leaves the book alone on a line. */
+.atk-book-tail {
+  white-space: nowrap;
+}
 .atk-book {
   display: inline-grid;
   place-items: center;

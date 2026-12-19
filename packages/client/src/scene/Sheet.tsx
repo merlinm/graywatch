@@ -45,7 +45,7 @@ import { PortraitFx } from '../character/PortraitFx';
 import { StatShape } from '../character/StatShape';
 import { artUrl } from '../art';
 import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
-import { AttackBook } from '../AttackBook';
+import { NamedBook } from '../AttackBook';
 import type { Action } from './actions';
 import { NoProf } from '../character/NoProf';
 import { GLYPH } from '../character/EquipSlots';
@@ -880,13 +880,13 @@ export function Sheet({
                   <li key={a.id} className="atk-li">
                     <div className={`row atk-card ${picked ? 'on' : ''} ${gone ? 'spent' : ''}`}>
                       <span className="row-name">
-                        {a.name}
-                        {a.notProficient && <NoProf />}
-                        <AttackBook
+                        <NamedBook
                           name={a.name}
                           notes={attackNotes(a, sheet?.items)}
                           onShare={canAct || gm ? () => void submit({ type: 'attack.share', creatureId: c.id, attackId: a.id }) : undefined}
-                        />
+                        >
+                          {a.notProficient && <NoProf />}
+                        </NamedBook>
                       </span>
                       <span className="atk-acts" role="group" aria-label={`${a.name}: roll`}>
                         {engineOff ? (
