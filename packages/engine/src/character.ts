@@ -2070,6 +2070,23 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (offAttack) traits.offHand = { attackId: offAttack.id, ...(twoWeaponStyle ? { fullDamage: true } : {}) };
   }
   const ancestor = acc.features.find((f) => typeof f.data?.damageType === 'string')?.data?.damageType as DamageType | undefined;
+  /* A monk's base techniques: most of them need it unarmored and without a shield. */
+  if (has('martial-arts') || has('ki')) {
+    const unarmored = !worn && !shieldCarried;
+    const lv = levelFor(has('ki') ? 'ki' : 'martial-arts');
+    traits.monk = {
+      level: lv,
+      dc: 8 + prof + mods.wis,
+      ...(has('martial-arts') && unarmored ? { martialArts: true } : {}),
+      ...(has('ki') ? { ki: true } : {}),
+      ...(has('deflect-missiles') ? { deflect: { amount: mods.dex + lv } } : {}),
+      ...(has('stunning-strike') ? { stun: true } : {}),
+      ...(has('slow-fall') ? { slowFall: true } : {}),
+      ...(has('stillness-of-mind') ? { stillness: true } : {}),
+      ...(has('ki-empowered-strikes') ? { empowered: true } : {}),
+      ...(has('unarmored-movement-2') && unarmored ? { wallRun: true } : {}),
+    };
+  }
   for (const f of acc.features) {
     /* Cunning Action: Dash or Disengage as a bonus action (Hide stays with the GM). */
     if (f.id === 'cunning-action') {

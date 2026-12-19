@@ -823,6 +823,18 @@ html.map-moving * {
 .turn-pip.rage.raging {
   box-shadow: 0 0 8px 2px #ff5a3a;
 }
+/* A monk's ki: jade, ringed bright while a Stunning Strike is readied. */
+.turn-pip.ki {
+  font-size: 13px;
+  border-color: #b8f0d0;
+  background: radial-gradient(circle at 35% 30%, #d8ffe8, #2e9a62 70%, #08321c);
+}
+.turn-pip.ki .turn-pip-count {
+  background: #e4fff0;
+}
+.turn-pip.ki.stun {
+  box-shadow: 0 0 8px 2px #7affc0;
+}
 /* A Channel Weaver's staff: the Charge it holds, crackling violet. */
 /* A Sigil Knight's lit sigils on its token. */
 .token-sigil circle {

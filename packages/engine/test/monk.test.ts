@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { boardOf, checkPath, monster, monsterInit, weapon, weaponAttack, type Attack, type CharacterEvent, type MonkTraits, type SceneLogEvent } from '../src';
+import { applyCharacter, replayScene } from '../src';
+import { ev, GM, player, sq, Table } from './helpers';
+
+/* The monk's own (SRD): Martial Arts, Flurry of Blows, Patient Defense, Step of the Wind, Stunning Strike, Deflect Missiles, Stillness of Mind, Unarmored Movement; and the house rules for Slow Fall and Ki-Empowered Strikes. */
+
+const mo = player('mo');
+const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
+const abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 };
+const UNARMED: Attack = {
+  id: 'unarmed',
+  name: 'Unarmed strike',
+  kind: 'melee',
+  ability: 'str',
+  toHit: 5,
+  reachFt: 5,
+  damage: [{ dice: '1d4', bonus: 3, type: 'bludgeoning' }],
+  monk: true,
+};
+const SWORD = { ...weaponAttack(weapon('shortsword')!, { abilities, profBonus: 2, proficient: true }), monk: true };
+const KI = (max: number) => ({ id: 'ki', name: 'Ki', summary: 'ki', automated: false, uses: { max, per: 'short' as const }, source: 'test' });
+const ALL: MonkTraits = {
+  level: 5,
+  dc: 13,
+  martialArts: true,
+  ki: true,
+  deflect: { amount: 6 },
+  stun: true,
+  slowFall: true,
+  stillness: true,
+  empowered: true,
+};
+const monk = (t: Partial<MonkTraits> = {}, ki = 3, more: object = {}) => ({
+  attacks: [SWORD, UNARMED],
+  sheet: { traits: { monk: { ...ALL, ...t } }, features: [KI(ki)] },
+  ...more,
+});
+
+function replays(t: Table) {
+  for (const id of Object.keys(t.initial)) {
+    const evs = t.log.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
+    expect(evs.reduce((s, e) => applyCharacter(s, e), t.initial[id]!)).toEqual(t.w.characters[id]);
+  }
+  const sceneEvents = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+  expect(replayScene(t.w.scene.id, sceneEvents)).toEqual(t.w.scene);
+}
+
+describe('Martial Arts and Flurry of Blows', () => {
+  it('after the Attack action, an unarmed strike as the bonus action', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    expect(t.refuse({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', martial: true }, mo)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    const r = t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', martial: true }, [15, 2], mo);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ attackId: 'unarmed', bonus: true, outcome: 'hit' });
+    expect(ev(r, 'damage.dealt').total).toBe(5);
+    expect(t.c('mo').turn).toMatchObject({ bonusUsed: true, attacksMade: 1 });
+    expect(t.refuse({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', martial: true }, mo)).toBe('no_action');
+    replays(t);
+  });
+
+  it('not in armor: no Martial Arts strike', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({ martialArts: false }));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    expect(t.refuse({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', martial: true }, mo)).toBe('invalid');
+  });
+
+  it('Flurry of Blows: 1 ki and the bonus action for two unarmed strikes', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    expect(t.refuse({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, mo)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    const one = t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, [15, 1], mo);
+    expect(ev(one, 'uses.spent')).toMatchObject({ featureId: 'ki', used: 1, reason: 'Flurry of Blows' });
+    expect(ev(one, 'attack.rolled')).toMatchObject({ flurry: true });
+    expect(t.c('mo').turn).toMatchObject({ bonusUsed: true, flurry: 1 });
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, [1], mo);
+    expect(t.c('mo').turn.flurry).toBe(0);
+    expect(t.c('mo').usesSpent?.ki).toBe(1);
+    expect(t.refuse({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, mo)).toBe('no_action');
+    replays(t);
+  });
+
+  it('Flurry of Blows needs ki', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({}, 0));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    expect(t.refuse({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, mo)).toBe('no_ki');
+  });
+
+  it('Ki-Empowered Strikes: an unarmed strike is not resisted', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster({ ...mob('goblin', 'g', 40), resist: ['bludgeoning'] } as ReturnType<typeof mob>, 3, 1);
+    t.start([20, 1]);
+    const r = t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed' }, [15, 3], mo);
+    expect(ev(r, 'damage.dealt').total).toBe(6);
+  });
+});
+
+describe('Patient Defense and Step of the Wind', () => {
+  it('1 ki: Dodge, or Dash or Disengage, as the bonus action', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([20, 1]);
+    const r = t.do({ type: 'action', creatureId: 'mo', action: 'dodge', bonus: true, ki: true }, [], mo);
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'ki', reason: 'Patient Defense' });
+    expect(t.c('mo').turn).toMatchObject({ dodging: true, bonusUsed: true, actionUsed: false });
+    expect(t.refuse({ type: 'action', creatureId: 'mo', action: 'dash', bonus: true, ki: true }, mo)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'action', creatureId: 'mo', action: 'dash', bonus: true, ki: true }, [], mo);
+    expect(t.c('mo').turn).toMatchObject({ bonusDashed: true, bonusUsed: true });
+    expect(t.c('mo').usesSpent?.ki).toBe(2);
+    replays(t);
+  });
+
+  it('no ki techniques, no ki: refused', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({}, 0));
+    t.hero('ana', 2, 3);
+    t.start([20, 10]);
+    expect(t.refuse({ type: 'action', creatureId: 'mo', action: 'dodge', bonus: true, ki: true }, mo)).toBe('no_ki');
+  });
+});
+
+describe('Stunning Strike', () => {
+  it('readied, a miss spends nothing; a hit spends 1 ki, and a failed Con save stuns until the end of the monk’s next turn', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({}, 3, { attacks: [SWORD, UNARMED] }));
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'stun.ready', creatureId: 'mo', on: true }, [], mo);
+    expect(t.refuse({ type: 'stun.ready', creatureId: 'mo', on: true }, mo)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    expect(t.c('mo').usesSpent?.ki ?? 0).toBe(0);
+    expect(t.c('mo').effects.some((fx) => fx.mods.stunningStrike)).toBe(true);
+    /* Martial Arts: the hit spends the ki; the goblin's Con save (1) fails against DC 13. */
+    const r = t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', martial: true }, [15, 1, 1], mo);
+    expect(ev(r, 'uses.spent')).toMatchObject({ featureId: 'ki', reason: 'Stunning Strike' });
+    expect(t.c('mo').effects.some((fx) => fx.mods.stunningStrike)).toBe(false);
+    expect(t.c('g').conditions).toContain('stunned');
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('g').conditions).toContain('stunned');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('g').conditions).toContain('stunned');
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('g').conditions).not.toContain('stunned');
+    replays(t);
+  });
+
+  it('a save made: the ki is spent all the same; stood down, nothing', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'stun.ready', creatureId: 'mo', on: true }, [], mo);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [15, 1, 20], mo);
+    expect(t.c('mo').usesSpent?.ki).toBe(1);
+    expect(t.c('g').conditions).not.toContain('stunned');
+    t.do({ type: 'stun.ready', creatureId: 'mo', on: true }, [], mo);
+    t.do({ type: 'stun.ready', creatureId: 'mo', on: false }, [], mo);
+    expect(t.c('mo').effects.some((fx) => fx.mods.stunningStrike)).toBe(false);
+  });
+});
+
+describe('Deflect Missiles', () => {
+  it('its reaction takes 1d10 + Dex + level off a ranged hit; caught whole, 1 ki throws it back', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.start([1, 20]);
+    /* 1d6 (1) + 2 = 3; deflected by 1 + 6: caught, and thrown back (d20 15, 1d4 2 + 1). */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'shortbow' }, [18, 1, 1, 15, 2]);
+    expect(ev(r, 'missile.deflected')).toMatchObject({ creatureId: 'mo', amount: 3, caught: true });
+    expect(t.c('mo').hp).toBe(20);
+    expect(t.c('mo').usesSpent?.ki).toBe(1);
+    const back = r.filter((e) => e.event.type === 'attack.rolled').map((e) => e.event as { attackerId: string; attackId: string; reaction: boolean });
+    expect(back[1]).toMatchObject({ attackerId: 'mo', attackId: 'deflected', reaction: true });
+    expect(t.c('g').hp).toBe(37);
+    expect(t.c('mo').turn.reactionUsed).toBe(true);
+    replays(t);
+  });
+
+  it('a big hit is cut, not caught; switched off, nothing', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({ deflect: { amount: 0 } }));
+    t.hero('off', 2, 3, monk({}, 3, { reactionOrders: { 'deflect-missiles': 'never' } }));
+    t.monster(mob('goblin', 'g', 40), 5, 1);
+    t.monster(mob('goblin', 'm', 40), 5, 3);
+    t.start([1, 1, 20, 20]);
+    /* 6 + 2 = 8, less 1d10 (3): 5. */
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'shortbow' }, [18, 6, 3]);
+    expect(t.c('mo').hp).toBe(15);
+    expect(t.c('mo').usesSpent?.ki ?? 0).toBe(0);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'attack', attackerId: 'm', targetId: 'off', attackId: 'shortbow' }, [18, 1]);
+    expect(t.c('off').hp).toBe(17);
+  });
+});
+
+describe('Slow Fall, Stillness of Mind, Unarmored Movement', () => {
+  it('Slow Fall: a knockdown spends its reaction instead', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('wolf', 'w', 40), 3, 1);
+    t.start([1, 20]);
+    /* Bite 2d4 (1, 1) + 2; Str save 1 fails. */
+    const r = t.do({ type: 'attack', attackerId: 'w', targetId: 'mo', attackId: 'bite' }, [18, 1, 1, 1]);
+    expect(ev(r, 'fall.slowed')).toMatchObject({ creatureId: 'mo' });
+    expect(t.c('mo').conditions).not.toContain('prone');
+    expect(t.c('mo').turn.reactionUsed).toBe(true);
+    replays(t);
+  });
+
+  it('Stillness of Mind: the action ends frightened', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk());
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.do({ type: 'effect.add', creatureId: 'mo', conditions: ['frightened'] }, [], GM);
+    t.start([20, 1]);
+    expect(t.c('mo').conditions).toContain('frightened');
+    const r = t.do({ type: 'stillness', creatureId: 'mo' }, [], mo);
+    expect(ev(r, 'mind.stilled')).toMatchObject({ ended: ['frightened'], action: true });
+    expect(t.c('mo').conditions).not.toContain('frightened');
+    expect(t.c('mo').turn.actionUsed).toBe(true);
+    expect(t.refuse({ type: 'stillness', creatureId: 'mo' }, mo)).toBe('no_action');
+    replays(t);
+  });
+
+  it('at 9th level, unarmored: up walls and ledges, and over water without slowing', () => {
+    const rows = ['#######', '#.~~~.#', '#.~~~.#', '#######'];
+    const t = new Table({ rows });
+    t.hero('mo', 1, 1, monk({ wallRun: true }));
+    t.hero('ana', 1, 2, monk());
+    const b = boardOf(t.w);
+    expect(b.creatures['mo']!.climbing).toBe(true);
+    expect(checkPath(b, b.creatures['mo']!, [sq(5, 1)]).costFt).toBe(20);
+    expect(checkPath(b, b.creatures['ana']!, [sq(5, 2)]).costFt).toBe(35);
+  });
+});

@@ -152,6 +152,14 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} sings up ${p.dryads.length === 1 ? 'a dryad' : `${p.dryads.length} dryads`}${p.wolves.length ? `, with ${p.wolves.length === 1 ? 'a dire wolf' : `${p.wolves.length} dire wolves`}` : ''}, for a minute`;
     case 'song.sung':
       return `${name(p.creatureId)} sings the ${p.song === 'wolf' ? 'Song of the Wolf: +2 to hit and damage beside a friend' : p.song === 'eagle' ? 'Song of the Eagle: +10 ft and 5 temporary HP at turn start' : 'Song of the Spring: 3 HP back at turn start'}, within 30 ft`;
+    case 'flurry.begun':
+      return null;
+    case 'missile.deflected':
+      return `${name(p.creatureId)} deflects the missile (Deflect Missiles), ${p.amount} damage less${p.caught ? ': caught whole' : ''}`;
+    case 'fall.slowed':
+      return `${name(p.creatureId)} lands on their feet (Slow Fall): not prone`;
+    case 'mind.stilled':
+      return `${name(p.creatureId)} stills their mind: no longer ${p.ended.join(' or ')}`;
     case 'wind.caught':
       return `${name(p.creatureId)} catches a Second Wind${p.cost === 'bonus' ? ' (bonus action)' : ''}`;
     case 'action.surged':
@@ -198,9 +206,11 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
                     ? 'storm of shafts: '
                     : p.nock
                       ? 'nocks and looses: '
-                      : p.hasted
-                        ? 'hasted: '
-                        : '';
+                      : p.flurry
+                        ? 'flurry of blows: '
+                        : p.hasted
+                          ? 'hasted: '
+                          : '';
       /* Mirror Image: the d20 for a duplicate comes first; an attack that went to one is at the duplicate, and a hit destroys it. */
       const m = p.mirror as { natural: number; needed: number; images: number; struck: boolean } | undefined;
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';

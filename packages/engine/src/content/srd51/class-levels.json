@@ -1093,8 +1093,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "2 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "2 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 2, "per": "short" }
           },
           {
@@ -1114,15 +1114,15 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "3 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "3 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 3, "per": "short" }
           },
           {
             "id": "deflect-missiles",
             "name": "Deflect Missiles",
             "summary": "Reaction when hit by a ranged weapon attack: reduce the damage by 1d10 + Dex + monk level; at 0, catch it and throw it back for 1 ki.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -1158,15 +1158,15 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "4 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "4 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 4, "per": "short" }
           },
           {
             "id": "slow-fall",
             "name": "Slow Fall",
-            "summary": "Reaction when you fall: reduce the falling damage by five times your monk level.",
-            "automated": false
+            "summary": "House rule: when a foe would knock you prone, your reaction keeps you on your feet (switch it off on your sheet).",
+            "automated": true
           }
         ]
       },
@@ -1178,8 +1178,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "5 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "5 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 5, "per": "short" }
           },
           {
@@ -1200,7 +1200,7 @@
             "id": "stunning-strike",
             "name": "Stunning Strike",
             "summary": "When you hit with a melee weapon attack, spend 1 ki: the target makes a Constitution save (8 + proficiency + Wis) or is stunned until the end of your next turn.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -1212,8 +1212,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "6 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "6 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 6, "per": "short" }
           },
           {
@@ -1226,8 +1226,8 @@
           {
             "id": "ki-empowered-strikes",
             "name": "Ki-Empowered Strikes",
-            "summary": "Your unarmed strikes count as magical for overcoming resistance and immunity.",
-            "automated": false
+            "summary": "House rule: your unarmed strikes ignore resistance to bludgeoning damage.",
+            "automated": true
           }
         ]
       },
@@ -1254,8 +1254,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "7 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "7 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 7, "per": "short" }
           },
           {
@@ -1269,7 +1269,7 @@
             "id": "stillness-of-mind",
             "name": "Stillness of Mind",
             "summary": "Action: end one effect on yourself that charms or frightens you.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -1281,8 +1281,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "8 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "8 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 8, "per": "short" }
           }
         ]
@@ -1295,15 +1295,15 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "9 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "9 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 9, "per": "short" }
           },
           {
             "id": "unarmored-movement-2",
             "name": "Unarmored Movement (walls and water)",
-            "summary": "Move along vertical surfaces and across liquids on your turn without falling.",
-            "automated": false
+            "summary": "Unarmored, you run up walls and over ledges on your turn, and shallow water does not slow you.",
+            "automated": true
           }
         ]
       },
@@ -1315,8 +1315,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "10 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "10 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 10, "per": "short" }
           },
           {
@@ -1343,8 +1343,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "11 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "11 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 11, "per": "short" }
           },
           {
@@ -1378,8 +1378,8 @@
           {
             "id": "ki",
             "name": "Ki",
-            "summary": "12 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action, and your jumps double.",
-            "automated": false,
+            "summary": "12 ki points per short rest. Flurry of Blows (1 ki): two unarmed strikes as a bonus action after the Attack action. Patient Defense (1 ki): Dodge as a bonus action. Step of the Wind (1 ki): Dash or Disengage as a bonus action.",
+            "automated": true,
             "uses": { "max": 12, "per": "short" }
           }
         ]

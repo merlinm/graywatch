@@ -317,6 +317,8 @@ export interface CreatureTraits {
   packTactics?: boolean;
   /** Kengo Disciple: ki for one more attack at a new target; giving up movement to steady ranged shots; a whirling attack on every foe in reach. */
   kengo?: KengoTraits;
+  /** A monk's ki techniques (MonkTraits). */
+  monk?: MonkTraits;
   /** Untouched by time's hand (Fate Domain): Slow and other slowing effects do not take hold on it. */
   timeless?: boolean;
   /** Can Dash as a bonus action. */
@@ -414,6 +416,29 @@ export interface CreatureTraits {
   pactChain?: boolean;
 }
 
+/** A monk's base techniques; ki is Creature.kiMax, spent as Vitals.usesSpent.ki. */
+export interface MonkTraits {
+  /** Monk level. */
+  level: number;
+  /** Save DC for its ki: 8 + proficiency + Wisdom. */
+  dc: number;
+  /** Martial Arts: unarmored and without a shield, an unarmed strike as a bonus action after the Attack action. */
+  martialArts?: boolean;
+  /** Flurry of Blows, Patient Defense and Step of the Wind (1 ki each). */
+  ki?: boolean;
+  /** Deflect Missiles: its reaction cuts a ranged weapon hit's damage by 1d10 + `amount`; to 0, and 1 ki throws it back. */
+  deflect?: { amount: number };
+  /** Stunning Strike: readied, its next melee hit spends 1 ki; Con save or stunned. */
+  stun?: boolean;
+  /** Slow Fall (house rule): its reaction keeps it on its feet when it would be knocked prone. */
+  slowFall?: boolean;
+  /** Stillness of Mind: an action ends charmed or frightened on itself. */
+  stillness?: boolean;
+  /** Ki-Empowered Strikes (house rule): its unarmed strikes ignore resistance to bludgeoning. */
+  empowered?: boolean;
+  /** Unarmored Movement at 9th level: unarmored, on its own turn it runs up walls and over water. */
+  wallRun?: boolean;
+}
 export interface KengoTraits {
   /** Once a turn, its attacks spent, 1 ki buys one more attack against a creature it has not attacked this turn. */
   followThrough?: boolean;
@@ -474,6 +499,8 @@ export interface TurnBudget {
   tumbled?: string[];
   /** A Fletchwarden's marked shaft on the string, for its next bow shot; `fated`: the Fated Shaft (two shots, a sure critical hit). */
   nocked?: { shots: Shot[]; fated?: boolean };
+  /** Flurry of Blows: its unarmed strikes still to make (the bonus action and the ki are spent). */
+  flurry?: number;
 }
 
 export interface DeathState {
@@ -627,6 +654,8 @@ export interface CreatureEffect {
   aftermath?: { name: string; mods: EffectMods } | null;
   /** In combat: runs out as the holder ends a turn that started after this mark (see turnMark): "until after its next turn". */
   untilTurnEnd?: number | null;
+  /** With `untilTurnEnd`: whose turn ending takes it away, if not the holder's ("until the end of the monk's next turn"). */
+  untilTurnEndOf?: string;
   /** The holder repeats the save at the end of each of its turns; a success frees it. */
   repeatSave: { ability: Ability; dc: number } | null;
   /** Taking damage frees the holder (Sleep). */
@@ -771,6 +800,8 @@ export interface EffectMods {
   weaponToHit?: number;
   /** Divine Smite, readied: the slot level the next melee weapon hit spends. */
   divineSmite?: number;
+  /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
+  stunningStrike?: boolean;
   /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
   flyFt?: number;
   /** The first time it would drop to 0 hit points it drops to 1 instead, and the effect ends (Death Ward). */
@@ -956,7 +987,7 @@ export interface AttackWait {
   /** The attack's id, or the off hand's (its damage without the ability bonus). */
   attack: string | Attack;
   name: string;
-  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | null;
+  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | 'flurry' | null;
   /** The GM's ruling on advantage. */
   ruled: RollMode | null;
   mode: RollMode;
@@ -1049,7 +1080,18 @@ export interface BonusDie {
  * settings as they are, and skips them all.
  */
 export type ReactionKind =
-  'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds' | 'guiding-star' | 'battering-ram' | 'indomitable';
+  | 'opportunity-attack'
+  | 'auto'
+  | 'uncanny-dodge'
+  | 'guard'
+  | 'cutting-words'
+  | 'riposte'
+  | 'bear-wounds'
+  | 'guiding-star'
+  | 'battering-ram'
+  | 'indomitable'
+  | 'deflect-missiles'
+  | 'slow-fall';
 export const REACTION_KINDS: readonly ReactionKind[] = [
   'opportunity-attack',
   'auto',
@@ -1061,6 +1103,8 @@ export const REACTION_KINDS: readonly ReactionKind[] = [
   'guiding-star',
   'battering-ram',
   'indomitable',
+  'deflect-missiles',
+  'slow-fall',
 ];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
@@ -1783,6 +1827,10 @@ export type SceneIntent =
   | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
   | { type: 'smite.ready'; creatureId: string; level: number | null }
+  /** Stunning Strike: readied (`on`) for the next melee hit, or stood down. */
+  | { type: 'stun.ready'; creatureId: string; on: boolean }
+  /** Stillness of Mind: the action ends charmed and frightened on itself. */
+  | { type: 'stillness'; creatureId: string }
   /** Lay on Hands: heal what `targetId` is missing from the pool, or spend 5 to cure its poison (`cure`). */
   | { type: 'lay.hands'; creatureId: string; targetId: string; cure?: boolean }
   | { type: 'divine.sense'; creatureId: string }
@@ -1850,7 +1898,8 @@ export type SceneIntent =
   | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
   | { type: 'stand'; creatureId: string }
   /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash). */
-  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; bonus?: boolean }
+  /** `ki`: with `bonus`, for 1 ki (a monk's Patient Defense, Dodge; Step of the Wind, Dash or Disengage). */
+  | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; bonus?: boolean; ki?: boolean }
   /** The Help action: an enemy within 5 ft (help the next attack on it) or an ally (help its next check). */
   | { type: 'help'; creatureId: string; targetId: string }
   /** `followThrough`: one more attack, for 1 ki, once the attacks are spent (Kengo Disciple). */
@@ -1864,6 +1913,8 @@ export type SceneIntent =
       mode?: RollMode;
       /** The off hand's bonus-action attack (CreatureTraits.offHand). */ offHand?: boolean;
       /** Nock and Loose: a bonus-action bow shot after the Attack action (CreatureTraits.fletchwarden). */ nock?: boolean;
+      /** Martial Arts: an unarmed strike as a bonus action after the Attack action (MonkTraits.martialArts). */ martial?: boolean;
+      /** Flurry of Blows: the first spends 1 ki and the bonus action for two unarmed strikes after the Attack action. */ flurry?: boolean;
     }
   /**
    * A Fletchwarden nocks a marked shaft for its next bow shot this turn (once a
@@ -2274,7 +2325,15 @@ export type SceneEvent =
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */
-  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; hasted?: boolean; bonus?: boolean }
+  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; hasted?: boolean; bonus?: boolean; ki?: boolean }
+  /** Flurry of Blows: the bonus action (its ki spent apart) for two unarmed strikes. */
+  | { type: 'flurry.begun'; creatureId: string }
+  /** Deflect Missiles: the reaction took `amount` off a ranged hit; `caught`: all of it, the missile in hand. */
+  | { type: 'missile.deflected'; creatureId: string; amount: number; caught: boolean }
+  /** Slow Fall (house rule): the reaction kept it on its feet. */
+  | { type: 'fall.slowed'; creatureId: string }
+  /** Stillness of Mind: the conditions it ended; `action`: in a fight, its action spent. */
+  | { type: 'mind.stilled'; creatureId: string; ended: Condition[]; action: boolean }
   /** `action`: it spent the helper's action (in combat). */
   | { type: 'help.given'; help: Help; action: boolean }
   | { type: 'help.ended'; helpId: string; reason: 'used' | 'lapsed' | 'replaced' }
@@ -2306,8 +2365,10 @@ export type SceneEvent =
       whirlwind?: boolean;
       /** The off hand's attack, a bonus action (two-weapon fighting). */
       offHand?: boolean;
-      /** An attack made as a bonus action of its own (Attack.bonusAction). */
+      /** An attack made as a bonus action of its own (Attack.bonusAction), or a Martial Arts strike. */
       bonus?: boolean;
+      /** One of Flurry of Blows' strikes. */
+      flurry?: boolean;
       braced?: boolean;
       /** A ranged weapon attack from higher ground: the bonus it added (in toHit). */
       highGround?: number;

@@ -704,6 +704,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
         turn.bonusUsed = true;
         if (e.action === 'dash') turn.bonusDashed = true;
         if (e.action === 'disengage') turn.disengaged = true;
+        if (e.action === 'dodge') turn.dodging = true;
         break;
       }
       if (e.hasted) {
@@ -719,6 +720,18 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.action === 'disengage') turn.disengaged = true;
       break;
     }
+    case 'mind.stilled':
+      if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
+      break;
+    case 'missile.deflected':
+    case 'fall.slowed':
+      break;
+    case 'flurry.begun': {
+      const turn = combat().turns[e.creatureId]!;
+      turn.bonusUsed = true;
+      turn.flurry = 2;
+      break;
+    }
     case 'attack.rolled': {
       if (e.spellId) break;
       if (e.doubleLoaded) {
@@ -732,6 +745,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.reaction) turn.reactionUsed = true;
       else if (e.whirlwind || e.ballet || e.cleave || e.ricochet || e.skewer || e.volley) break;
       else if (e.followThrough) turn.followThrough = true;
+      else if (e.flurry) turn.flurry = Math.max(0, (turn.flurry ?? 0) - 1);
       else if (e.hasted) turn.hasteUsed = true;
       else if (e.offHand || e.bonus || e.nock) turn.bonusUsed = true;
       else {
@@ -1026,7 +1040,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(has('stifled') || stifles.length ? { stifled: true } : {}),
     ...(stifles.length ? { frayed: true } : {}),
     /* A flier goes over ledges and heights as a climber does. */
-    climbing: has('climbing') || mods.some((m) => m.flyFt),
+    climbing: has('climbing') || mods.some((m) => m.flyFt) || !!traits?.monk?.wallRun,
     guided: has('guided'),
     resize: mods.find((m) => m.resize)?.resize ?? null,
     /* Enlarged: twice the size; reduced: half, though nothing goes under a 5 ft square. */

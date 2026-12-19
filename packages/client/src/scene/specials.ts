@@ -589,6 +589,74 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         lit: singing,
       });
     }
+  /* The monk's own: Martial Arts and Flurry of Blows after the Attack action, ki for Patient Defense and Step of the Wind, Stunning Strike readied, Stillness of Mind. */
+  const monk = c.traits?.monk;
+  if (monk) {
+    const kiLeft = (c.kiMax ?? 0) - (c.usesSpent?.ki ?? 0);
+    const noKi = kiLeft < 1 ? 'no ki left' : null;
+    const fist = c.attacks.find((a) => a.id === 'unarmed');
+    const afterAttack = inCombat && t.attacksMade === 0 ? 'after the Attack action' : null;
+    if (monk.martialArts && fist && inCombat)
+      out.push({
+        key: 'martial-arts',
+        name: 'Martial Arts strike',
+        cost: 'bonus',
+        title: 'After the Attack action: one unarmed strike as your bonus action',
+        why: bonus ?? afterAttack,
+        pick: { kind: 'target', intent: 'attack', name: 'Martial Arts strike', send: { type: 'attack', attackerId: c.id, attackId: 'unarmed', martial: true } },
+      });
+    if (monk.ki && fist && inCombat) {
+      const going = (t.flurry ?? 0) > 0;
+      out.push({
+        key: 'flurry',
+        name: going ? `Flurry of Blows (${t.flurry} left)` : 'Flurry of Blows',
+        cost: going ? 'free' : 'bonus',
+        title: going
+          ? `Your flurry's next unarmed strike (${t.flurry} left this turn)`
+          : `1 ki (${kiLeft} left), after the Attack action: two unarmed strikes as your bonus action`,
+        why: going ? offTurn : (bonus ?? afterAttack ?? noKi),
+        lit: going,
+        pick: { kind: 'target', intent: 'attack', name: 'Flurry of Blows', send: { type: 'attack', attackerId: c.id, attackId: 'unarmed', flurry: true } },
+      });
+    }
+    if (monk.ki && inCombat) {
+      const kiAct = (key: string, name: string, act: 'dodge' | 'dash' | 'disengage', what: string) =>
+        out.push({
+          key,
+          name,
+          cost: 'bonus',
+          title: `1 ki (${kiLeft} left): ${what} as your bonus action`,
+          why: bonus ?? noKi,
+          intent: { type: 'action', creatureId: c.id, action: act, bonus: true, ki: true },
+        });
+      kiAct('patient-defense', 'Patient Defense', 'dodge', 'the Dodge action');
+      kiAct('step-dash', 'Step of the Wind: Dash', 'dash', 'the Dash action');
+      kiAct('step-disengage', 'Step of the Wind: Disengage', 'disengage', 'the Disengage action');
+    }
+    if (monk.stun) {
+      const readied = c.effects.some((fx) => fx.mods.stunningStrike);
+      out.push({
+        key: 'stunning-strike',
+        name: 'Stunning Strike',
+        cost: 'free',
+        title: readied
+          ? `Readied: your next melee weapon hit spends 1 ki, and the target makes a DC ${monk.dc} Constitution save or is stunned until the end of your next turn. Click to stand it down`
+          : `Ready it (${kiLeft} ki left): your next melee weapon hit spends 1 ki, and the target makes a DC ${monk.dc} Constitution save or is stunned until the end of your next turn. A miss spends nothing`,
+        why: readied ? null : noKi,
+        lit: readied,
+        intent: { type: 'stun.ready', creatureId: c.id, on: !readied },
+      });
+    }
+    if (monk.stillness && (c.conditions.includes('charmed') || c.conditions.includes('frightened')))
+      out.push({
+        key: 'stillness',
+        name: 'Stillness of Mind',
+        cost: 'action',
+        title: 'Your action: end being charmed or frightened',
+        why: inCombat ? action : null,
+        intent: { type: 'stillness', creatureId: c.id },
+      });
+  }
   const whirlWith = c.attacks
     .filter((a) => a.kind === 'melee' && a.monk)
     .sort((a, b) => (a.id === 'unarmed' ? 1 : 0) - (b.id === 'unarmed' ? 1 : 0) || b.toHit - a.toHit)[0];

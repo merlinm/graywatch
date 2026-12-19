@@ -890,6 +890,20 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
+            <b>The monk's ki</b> is a jade gem on the turn bar. After the Attack action the start menu offers a <i>Martial Arts strike</i> (one unarmed strike
+            for the bonus action) and <i>Flurry of Blows</i> (1 ki and the bonus action, then two unarmed strikes, each picked in turn). <i>Patient Defense</i>{' '}
+            (Dodge) and <i>Step of the Wind</i> (Dash or Disengage; no jumping) cost 1 ki and the bonus action. <i>Stunning Strike</i> is readied like Divine
+            Smite: the next melee weapon hit spends the ki and asks the Constitution save, and a miss spends nothing. <i>Deflect Missiles</i> is an automatic
+            reaction when a ranged weapon attack hits; a missile caught whole is thrown back for 1 ki (20/60 ft, your Martial Arts die).{' '}
+            <i>Stillness of Mind</i> shows in the start menu while you are charmed or frightened. At 9th level, unarmored, you run up walls and ledges on your
+            turn and shallow water does not slow you.
+          </li>
+          <li>
+            <b>Slow Fall</b> (monk) has no falling to soften here, so it lands you on your feet instead: when a foe would knock you prone, your reaction keeps
+            you standing. It is an automatic reaction, switched off under Reactions. <b>Ki-Empowered Strikes</b> has no magic resistance to overcome either:
+            your unarmed strikes ignore resistance to bludgeoning damage.
+          </li>
+          <li>
             <b>The barbarian's Rage</b> is a bonus action with its uses as a red gem on the turn bar. While it lasts (a minute) Strength melee weapon hits deal
             more, bludgeoning, piercing and slashing are resisted, Strength checks and saves have advantage, and no spells are cast. It dies down at the end of
             a turn in which you neither attacked a foe nor took damage; <i>the turn you start it counts</i>, so it never fizzles at once. <i>Reckless Attack</i>{' '}

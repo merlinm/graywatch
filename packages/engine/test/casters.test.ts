@@ -442,6 +442,12 @@ describe("Graywatch's own subclasses", () => {
     expect(sun.sheet.traits).toMatchObject({ noonHeat: true, sunstrike: true, dawnbreak: { amount: 10 }, solarFlare: { dc: 8 + 4 + sun.sheet.mods.con } });
     expect(atk(sun, 'Greataxe').damage).toHaveLength(1);
     expect(sun.sheet.resist).not.toContain('fire');
+    /* A monk's base: ki techniques by level, its DC 8 + proficiency + Wisdom; wall-running from 9th. */
+    const m5 = autoBuild(C('monk'), 5).sheet;
+    expect(m5.traits?.monk).toMatchObject({ level: 5, dc: 8 + 3 + m5.mods.wis, martialArts: true, ki: true, stun: true, slowFall: true });
+    expect(m5.traits?.monk?.deflect).toEqual({ amount: m5.mods.dex + 5 });
+    expect(m5.traits?.monk?.wallRun).toBeUndefined();
+    expect(autoBuild(C('monk'), 9).sheet.traits?.monk).toMatchObject({ stillness: true, empowered: true, wallRun: true });
     /* A Kengo Disciple: +2 AC holding a monk weapon (no armor, no shield); Whirlwind from 6th level. */
     const kengo3 = autoBuild(C('monk'), 3, 'kengo').sheet;
     expect(kengo3.attacks.some((a) => a.monk && a.name !== 'Unarmed strike')).toBe(true);

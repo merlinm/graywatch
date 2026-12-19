@@ -227,6 +227,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'earth.shake',
   'sun.flare',
   'smite.ready',
+  'stun.ready',
+  'stillness',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -283,6 +285,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'earth.shake',
   'sun.flare',
   'smite.ready',
+  'stun.ready',
+  'stillness',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -561,6 +565,20 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   /* Hold the Breach: nor a raging Siegebreaker. */
   const braced = condition === 'prone' && target.traits?.holdBreach && sourceId !== target.id && target.hp > 0;
   if (braced && creatureOf(c.w, target.id)?.raging !== undefined) return;
+  /* Slow Fall (house rule): a monk's reaction lands it on its feet. */
+  if (
+    condition === 'prone' &&
+    target.traits?.monk?.slowFall &&
+    sourceId !== null &&
+    sourceId !== target.id &&
+    target.hp > 0 &&
+    !view(c, target.id).conditions.includes('prone') &&
+    autoReady(c, view(c, target.id), 'slow-fall')
+  ) {
+    scene(c, { type: 'reaction.used', creatureId: target.id, name: 'Slow Fall', forId: null });
+    scene(c, { type: 'fall.slowed', creatureId: target.id });
+    return;
+  }
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
   /* Incapacitated creatures can't concentrate. */
   if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`, true);
@@ -1483,7 +1501,7 @@ function waitForAttack(
   a: Creature,
   targetId: string,
   attack: string | Attack,
-  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | null,
+  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | 'flurry' | null,
   ruled: RollMode | null,
 ): boolean {
   if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks') === 'engine') return false;
@@ -1531,7 +1549,7 @@ function typedRoll(natural: number[], mode: RollMode): D20Roll {
 }
 
 /** How an attack is made, beyond the Attack action: each spends what it spends (scene.ts, attack.rolled). */
-type How = 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | 'cleave' | 'ricochet' | 'skewer' | 'volley' | 'nock' | null;
+type How = 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | 'cleave' | 'ricochet' | 'skewer' | 'volley' | 'nock' | 'flurry' | null;
 
 function resolveAttack(
   c: Ctx,
@@ -1833,8 +1851,11 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
   const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
   const weak = !spellId && attacker.weakened && strength;
+  /* Deflect Missiles: the target's reaction takes 1d10 + Dex + monk level off a ranged weapon hit. */
+  const deflect = !spellId && carry.attack.kind === 'ranged' && t.traits?.monk?.deflect && attacker.id !== t.id && autoReady(c, t, 'deflect-missiles');
+  if (deflect) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Deflect Missiles', forId: null });
   /* Uncanny Dodge: the target's reaction halves the hit. */
-  const dodge = t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
+  const dodge = !deflect && t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
   if (dodge) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Uncanny Dodge', forId: null });
   const halve = weak || !!dodge;
   if (parts.length) {
@@ -1853,14 +1874,22 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
           },
         }
       : c;
-    const records = rollDamage(typed, t, parts, crit, flat ? { ...ctx.attack, rerollBelow: undefined, empower: undefined } : ctx.attack, halve);
+    let records = rollDamage(typed, t, parts, crit, flat ? { ...ctx.attack, rerollBelow: undefined, empower: undefined } : ctx.attack, halve);
     if (flat && k !== flat.length) fail('invalid', `${flat.length - k} dice too many`);
+    /* Ki-Empowered Strikes (house rule): an unarmed strike's bludgeoning ignores resistance. */
+    if (attacker.traits?.monk?.empowered && carry.attack.id === 'unarmed')
+      records = records.map((p) => (p.modifier === 'resisted' && p.type === 'bludgeoning' ? { ...p, applied: p.raw, modifier: 'none' as const } : p));
+    if (deflect) records = deflectMissile(c, t, records);
     dealDamage(c, attackerId, targetId, records, crit);
+    if (deflect && records.every((p) => p.applied === 0)) throwBack(c, targetId, attackerId, carry.attack);
   }
   if (smite) brand(c, attackerId, targetId, smite);
   /* Weight of the Vow: the hit that earned its necrotic drags the target's feet until the end of its next turn. */
   const weighed = carry.extras.includes('weight-of-the-vow') ? creatureOf(c.w, targetId) : undefined;
   if (weighed && isAlive(weighed) && !weighed.death.dead) vowWeighs(c, attackerId, weighed);
+  /* Stunning Strike: a melee weapon hit spends the ki; the target saves or is stunned until the end of the monk's next turn. */
+  const stun = !spellId && carry.attack.kind === 'melee' ? attacker.effects.find((fx) => fx.mods.stunningStrike) : undefined;
+  if (stun) stunningStrike(c, view(c, attackerId), targetId, stun.id);
   /* Divine Smite: the hit spends the readied slot. */
   if (divine) {
     live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
@@ -3619,6 +3648,74 @@ const kiLeft = (who: Creature) => (who.kiMax ?? 0) - (who.usesSpent?.ki ?? 0);
 function spendKi(c: Ctx, who: Creature, n: number, reason: string) {
   if (kiLeft(who) < n) fail('no_ki', `${who.name} has no ki points left`);
   live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'ki', used: (who.usesSpent?.ki ?? 0) + n, reason });
+}
+
+/** Deflect Missiles: 1d10 + Dex + monk level off the hit's damage, part by part. */
+function deflectMissile(c: Ctx, t: Creature, records: DamageRecord[]): DamageRecord[] {
+  const r = rollDice('1d10', c.rng);
+  let cut = r.total + t.traits!.monk!.deflect!.amount;
+  const before = records.reduce((n, p) => n + p.applied, 0);
+  const left = records.map((p) => {
+    const take = Math.min(p.applied, cut);
+    cut -= take;
+    return take > 0 ? { ...p, applied: p.applied - take } : p;
+  });
+  const after = left.reduce((n, p) => n + p.applied, 0);
+  scene(c, { type: 'missile.deflected', creatureId: t.id, amount: before - after, caught: after === 0 });
+  return left;
+}
+
+/** A missile caught whole is thrown back, for 1 ki: a ranged attack (20/60 ft) with the monk's Martial Arts die. */
+function throwBack(c: Ctx, monkId: string, attackerId: string, missile: Attack) {
+  const m = creatureOf(c.w, monkId);
+  const a = creatureOf(c.w, attackerId);
+  if (!m || !a || m.hp === 0 || isIncapacitated(m) || !isAlive(a) || a.death.dead || !isHostile(m, a) || kiLeft(m) < 1) return;
+  const strike = m.attacks.find((x) => x.id === 'unarmed');
+  if (!strike) return;
+  const dex = abilityMod(m.abilities.dex);
+  const prof = strike.toHit - abilityMod(m.abilities[strike.ability ?? 'str']);
+  const back: Attack = {
+    id: 'deflected',
+    name: `${missile.name} (thrown back)`,
+    kind: 'ranged',
+    ability: 'dex',
+    toHit: dex + prof,
+    rangeFt: [20, 60],
+    damage: [{ dice: strike.damage[0]?.dice ?? '1d4', bonus: dex, type: missile.damage[0]?.type ?? 'piercing' }],
+    monk: true,
+  };
+  try {
+    attackContext(board(c), monkId, attackerId, back);
+  } catch (err) {
+    if (err instanceof RuleError) return;
+    throw err;
+  }
+  spendKi(c, m, 1, 'Deflect Missiles');
+  resolveAttack(c, monkId, attackerId, back, true);
+}
+
+/** Stunning Strike, readied, on a melee hit: 1 ki, and a Con save against the monk's ki DC or stunned until the end of its next turn. */
+function stunningStrike(c: Ctx, m: Creature, targetId: string, readyId: string) {
+  loseEffect(c, m.id, readyId, 'the strike landed', true);
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || kiLeft(m) < 1 || !m.traits?.monk) return;
+  spendKi(c, m, 1, 'Stunning Strike');
+  const stunned: CreatureEffect = {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-stun-${t.id}`,
+    spellId: 'stunning-strike',
+    name: 'Stunning Strike',
+    caster: refOf(c, m.id),
+    concentration: false,
+    conditions: ['stunned'],
+    mods: {},
+    repeatSave: null,
+    endsOnDamage: false,
+    /* In a fight, the monk's next turn ending takes it away; the clock is a backstop. */
+    endsAt: c.w.scene.clock + 12,
+    tickOn: m.id,
+    ...(c.w.scene.combat ? { untilTurnEnd: turnMark(c), untilTurnEndOf: m.id } : {}),
+  };
+  requestSave(c, t, 'con', m.traits.monk.dc, 'Stunning Strike', m.id, { op: 'spell', damage: [], half: false, effect: stunned });
 }
 
 /** Follow-Through: its attacks spent, once a turn, 1 ki for one more attack at a creature it has not attacked this turn. */
@@ -5837,6 +5934,15 @@ const HANDLERS: Handlers = {
     }
     const who = acting(c, i.creatureId);
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
+    if (i.ki) {
+      /* Patient Defense (Dodge) and Step of the Wind (Dash or Disengage): a bonus action for 1 ki. */
+      if (!who.traits?.monk?.ki) fail('invalid', `${who.name} has no ki techniques`);
+      if (i.action === 'reload') fail('invalid', 'ki does not reload');
+      if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+      spendKi(c, who, 1, i.action === 'dodge' ? 'Patient Defense' : 'Step of the Wind');
+      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, bonus: true, ki: true });
+      return;
+    }
     if (i.bonus) {
       const may = i.action === 'dash' ? who.traits?.bonusDash : i.action === 'disengage' ? who.traits?.bonusDisengage : false;
       if (!may) fail('invalid', `${who.name} cannot ${i.action} as a bonus action`);
@@ -6156,6 +6262,47 @@ const HANDLERS: Handlers = {
       endsAt: null,
       tickOn: null,
     });
+  },
+
+  /* Stunning Strike: readied for the next melee weapon hit, which spends the ki (a miss spends nothing). */
+  'stun.ready'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    if (!who.traits?.monk?.stun) fail('invalid', `${who.name} has no Stunning Strike`);
+    const old = who.effects.find((fx) => fx.mods.stunningStrike);
+    if (!i.on) {
+      const ready = old ?? fail('invalid', `${who.name} has no Stunning Strike readied`);
+      loseEffect(c, who.id, ready.id, 'stood down');
+      return;
+    }
+    if (old) fail('invalid', `${who.name} already has Stunning Strike readied`);
+    if (kiLeft(who) < 1) fail('no_ki', `${who.name} has no ki points left`);
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-stunready`,
+      spellId: 'stunning-strike-ready',
+      name: 'Stunning Strike (readied)',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { stunningStrike: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+    });
+  },
+
+  /* Stillness of Mind: the action ends charmed and frightened on itself (the effects that impose them end). */
+  stillness(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    if (!who.traits?.monk?.stillness) fail('invalid', `${who.name} has no Stillness of Mind`);
+    const calm: Condition[] = ['charmed', 'frightened'];
+    const ended = calm.filter((k) => who.conditions.includes(k));
+    if (!ended.length) fail('invalid', `${who.name} is neither charmed nor frightened`);
+    scene(c, { type: 'mind.stilled', creatureId: who.id, ended, action: c.w.scene.mode === 'combat' && who.inCombat });
+    for (const fx of [...who.effects]) if (fx.conditions.some((k) => calm.includes(k))) loseEffect(c, who.id, fx.id, 'Stillness of Mind');
+    const now = view(c, who.id);
+    for (const k of calm) if (now.conditions.includes(k)) removeCondition(c, now, k);
   },
 
   'lay.hands'(c, i) {
@@ -6923,6 +7070,27 @@ const HANDLERS: Handlers = {
       resolveAttack(c, a.id, i.targetId, quick, false, undefined, 'nock', mode);
       return;
     }
+    if (i.martial || i.flurry) {
+      /* Martial Arts and Flurry of Blows: unarmed strikes, a bonus action after the Attack action. */
+      const monk = a.traits?.monk ?? fail('invalid', `${a.name} knows no martial arts`);
+      const strike = a.attacks.find((x) => x.id === 'unarmed') ?? fail('unknown_attack', `${a.name} has no unarmed strike`);
+      const going = i.flurry && (a.turn.flurry ?? 0) > 0;
+      if (!going) {
+        if (i.martial ? !monk.martialArts : !monk.ki) fail('invalid', `${a.name} cannot ${i.martial ? 'strike with Martial Arts' : 'use Flurry of Blows'}`);
+        if (a.turn.attacksMade === 0) fail('invalid', `${a.name} strikes as a bonus action only after attacking with the Attack action`);
+        if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+      }
+      view(c, i.targetId);
+      attackContext(board(c), a.id, i.targetId, strike.id);
+      if (i.flurry && !going) {
+        spendKi(c, a, 1, 'Flurry of Blows');
+        scene(c, { type: 'flurry.begun', creatureId: a.id });
+      }
+      const how = i.flurry ? 'flurry' : 'bonus';
+      if (waitForAttack(c, view(c, a.id), i.targetId, strike.id, how, mode)) return;
+      resolveAttack(c, a.id, i.targetId, strike.id, false, undefined, how, mode);
+      return;
+    }
     /* An attack the body makes as a bonus action (a brackan's bite): not part of the Attack action. */
     const chosen = a.attacks.find((x) => x.id === i.attackId);
     if (chosen?.bonusAction) {
@@ -7353,7 +7521,12 @@ const HANDLERS: Handlers = {
       return;
     }
     /* Effects that last until after this creature's next turn (Haste's lethargy). */
-    for (const fx of [...who.effects]) if (fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, who.id, fx.id, 'its turn ended');
+    for (const fx of [...who.effects])
+      if (fx.untilTurnEnd != null && !fx.untilTurnEndOf && turnMark(c) > fx.untilTurnEnd) loseEffect(c, who.id, fx.id, 'its turn ended');
+    /* And those this creature's turn ending takes off others (Stunning Strike). */
+    for (const id of loadedIds(c))
+      for (const fx of [...(vitalsOf(c, id)?.effects ?? [])])
+        if (fx.untilTurnEndOf === who.id && fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, id, fx.id, `${who.name}'s turn ended`);
     rageAtTurnEnd(c, who.id);
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...who.effects])

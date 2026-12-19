@@ -3648,6 +3648,19 @@ function TurnPips({
         ✊<span className="turn-pip-count">{rages}</span>
       </span>
     );
+  /* A monk's ki points (a stunning strike readied glows). */
+  const kiLeft = c.kiMax ? c.kiMax - (c.usesSpent?.ki ?? 0) : null;
+  const stunReady = c.effects.some((fx) => fx.mods.stunningStrike);
+  const ki =
+    kiLeft === null ? null : (
+      <span
+        className={`turn-pip ki ${kiLeft > 0 ? '' : 'spent'} ${stunReady ? 'stun' : ''}`}
+        title={`Ki: ${kiLeft} of ${c.kiMax} left until a short rest${stunReady ? ' (Stunning Strike readied)' : ''}${c.turn.flurry ? ` · ${c.turn.flurry} flurry strike${c.turn.flurry === 1 ? '' : 's'} left` : ''}`}
+        aria-label={`Ki, ${kiLeft} left`}
+      >
+        ☯<span className="turn-pip-count">{kiLeft}</span>
+      </span>
+    );
   /* A Sigil Knight's lit sigils: a gem each, in its element's colour. */
   const sigilGems = c.traits?.sigilKnight
     ? (c.sigils?.length ? c.sigils : [null]).map((g) => (
@@ -3751,6 +3764,7 @@ function TurnPips({
       {channel}
       {hands}
       {fury}
+      {ki}
       {sigilGems}
       {shaftGem}
       {held && (

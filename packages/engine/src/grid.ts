@@ -781,8 +781,23 @@ const isPoint = (p: unknown): p is Cell => !!p && Number.isInteger((p as Cell).x
  * (stacking), plus LADDER_PENALTY_FT each time it gets onto a ladder.
  * Throws RuleError. The total is rounded up to the foot.
  */
-/** The board as a creature's moves meet it: flat, for one that climbs (Spider Climb). */
-const climbs = (board: Board, c: Creature): Board => (c.climbing && board.heights ? { ...board, heights: null } : board);
+/** The map with shallow water as plain floor, once per map: a monk's Unarmored Movement runs over it. */
+const dryCache = new WeakMap<GridMap, GridMap>();
+function dryMap(map: GridMap): GridMap {
+  let dry = dryCache.get(map);
+  if (!dry) dryCache.set(map, (dry = map.terrain.includes('~') ? { ...map, terrain: map.terrain.replaceAll('~', '.') } : map));
+  return dry;
+}
+
+/** The board as a creature's moves meet it: flat, for one that climbs (Spider Climb); dry, for one that runs on water. */
+function climbs(board: Board, c: Creature): Board {
+  let b = c.climbing && board.heights ? { ...board, heights: null } : board;
+  if (c.traits?.monk?.wallRun) {
+    const map = dryMap(b.map);
+    if (map !== b.map) b = { ...b, map };
+  }
+  return b;
+}
 
 export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOptions = {}): PathCheck {
   if (!Array.isArray(path) || path.length === 0) throw new RuleError('invalid', 'path is empty');
@@ -825,7 +840,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
           throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: heights change only by a ramp, entered at its ends, or a ladder`);
       }
       stuck &&= blocked !== null;
-      mults += 1 + extraAt(board, p) + crawl;
+      mults += 1 + extraAt(ground, p) + crawl;
       const climb = ladderStep(ground, prev, p);
       flat += climb;
       const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);

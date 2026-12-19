@@ -464,6 +464,24 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.monk?.deflect
+      ? [
+          {
+            kind: 'deflect-missiles' as const,
+            name: 'Deflect Missiles',
+            title: `When a ranged weapon attack hits you, your reaction takes 1d10 + ${c.traits.monk.deflect.amount} off its damage; caught whole, 1 ki throws it back`,
+          },
+        ]
+      : []),
+    ...(c.traits?.monk?.slowFall
+      ? [
+          {
+            kind: 'slow-fall' as const,
+            name: 'Slow Fall',
+            title: 'When a foe would knock you prone, your reaction keeps you on your feet',
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

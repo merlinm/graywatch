@@ -233,6 +233,8 @@ export function StartMenu({
           ...(c.traits?.guidingStar ? [{ kind: 'guiding-star', name: 'Guiding Star' }] : []),
           ...(c.traits?.batteringRam ? [{ kind: 'battering-ram', name: 'Battering Ram' }] : []),
           ...(c.traits?.indomitable ? [{ kind: 'indomitable', name: 'Indomitable' }] : []),
+          ...(c.traits?.monk?.deflect ? [{ kind: 'deflect-missiles', name: 'Deflect Missiles' }] : []),
+          ...(c.traits?.monk?.slowFall ? [{ kind: 'slow-fall', name: 'Slow Fall' }] : []),
         ]
   ).map((r): Tile => ({
     key: r.kind,
