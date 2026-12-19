@@ -936,6 +936,79 @@ function ShimmerFx({ fx }: { fx: Extract<Fx, { kind: 'shimmer' }> }) {
   );
 }
 
+/*
+ * The signs a caster's sigil can show, in a square two units across about its
+ * centre: holy ones (an ankh, a sun cross, an eye in a triangle) and arcane
+ * ones (a six-pointed star, a circle in a triangle, an eight-pointed star).
+ */
+const HOLY_SIGNS = [
+  'M0 -0.2 C-0.42 -0.45 -0.3 -0.98 0 -0.98 C0.3 -0.98 0.42 -0.45 0 -0.2 Z M-0.5 -0.12 L0.5 -0.12 M0 -0.2 L0 0.98',
+  'M0 0 m-0.42 0 a0.42 0.42 0 1 0 0.84 0 a0.42 0.42 0 1 0 -0.84 0 M0 -0.95 L0 0.95 M-0.95 0 L0.95 0 M0.5 -0.5 L0.7 -0.7 M-0.5 -0.5 L-0.7 -0.7 M0.5 0.5 L0.7 0.7 M-0.5 0.5 L-0.7 0.7',
+  'M0 -0.92 L0.88 0.62 L-0.88 0.62 Z M-0.44 0.14 Q0 -0.24 0.44 0.14 Q0 0.5 -0.44 0.14 Z M0 0.14 m-0.11 0 a0.11 0.11 0 1 0 0.22 0 a0.11 0.11 0 1 0 -0.22 0',
+];
+const ARCANE_SIGNS = [
+  'M0 -0.95 L0.82 0.48 L-0.82 0.48 Z M0 0.95 L0.82 -0.48 L-0.82 -0.48 Z M0 0 m-0.2 0 a0.2 0.2 0 1 0 0.4 0 a0.2 0.2 0 1 0 -0.4 0',
+  'M0 -0.95 L0.84 0.5 L-0.84 0.5 Z M0 0.02 m-0.47 0 a0.47 0.47 0 1 0 0.94 0 a0.47 0.47 0 1 0 -0.94 0 M0 -0.95 L0 0.5 M0 0.02 m-0.08 0 a0.08 0.08 0 1 0 0.16 0 a0.08 0.08 0 1 0 -0.16 0',
+  'M-0.66 -0.66 L0.66 -0.66 L0.66 0.66 L-0.66 0.66 Z M0 -0.93 L0.93 0 L0 0.93 L-0.93 0 Z M0 0 m-0.3 0 a0.3 0.3 0 1 0 0.6 0 a0.3 0.3 0 1 0 -0.6 0',
+];
+
+/**
+ * A spell going off: a ring of light turns about the caster, marked with rays
+ * (a holy spell) or runes (an arcane one), while a sign rises over it; each
+ * stroke a bright core in a coloured glow, like a neon tube.
+ */
+function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
+  const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
+  const r = (fx.sizeFt / 2) * PX;
+  const R = r * 1.3 + 4;
+  const ticks = useMemo(() => {
+    const rand = seeded(fx.seed);
+    const n = fx.divine ? 12 : 10;
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const [cx, cy, ux, uy] = [Math.cos(a) * R * 1.13, Math.sin(a) * R * 1.13, Math.cos(a), Math.sin(a)];
+      const k = 4.5;
+      if (fx.divine)
+        d += i % 3 ? `M${cx - ux * 2} ${cy - uy * 2}L${cx + ux * 3} ${cy + uy * 3}` : `M${cx - ux * 3} ${cy - uy * 3}L${cx + ux * 9} ${cy + uy * 9}`;
+      else {
+        /* A little rune across the band: a stroke and a hook, or a chevron. */
+        const [tx, ty] = [-uy, ux];
+        const p = (s: number, t: number) => `${(cx + ux * s * k + tx * t * k).toFixed(1)} ${(cy + uy * s * k + ty * t * k).toFixed(1)}`;
+        const v = Math.floor(rand() * 3);
+        d +=
+          v === 0
+            ? `M${p(-1, -0.6)}L${p(1, -0.6)}L${p(0.2, 0.6)}`
+            : v === 1
+              ? `M${p(-1, 0)}L${p(1, 0)}M${p(0, -0.7)}L${p(0, 0.7)}`
+              : `M${p(-1, -0.7)}L${p(0.4, 0)}L${p(-1, 0.7)}`;
+      }
+    }
+    return d;
+  }, [fx.seed, fx.divine, R]);
+  const sign = (fx.divine ? HOLY_SIGNS : ARCANE_SIGNS)[fx.glyph % 3]!;
+  const s = Math.max(r * 0.9, 16);
+  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
+  const tube = (d: string, key: string) => (
+    <g key={key}>
+      <path d={d} className="sigil-glow" />
+      <path d={d} className="sigil-core" />
+    </g>
+  );
+  const ringD = `M0 0 m-${R} 0 a${R} ${R} 0 1 0 ${2 * R} 0 a${R} ${R} 0 1 0 ${-2 * R} 0 M0 0 m-${R * 1.26} 0 a${R * 1.26} ${R * 1.26} 0 1 0 ${2.52 * R} 0 a${R * 1.26} ${R * 1.26} 0 1 0 ${-2.52 * R} 0`;
+  return (
+    <g pointerEvents="none" className="fx-sigil" transform={`translate(${x} ${y})`} style={{ color: fx.color }}>
+      <g className={`sigil-ring${fx.divine ? ' sigil-holy' : ''}`} style={style}>
+        {tube(ringD, 'ring')}
+        {tube(ticks, 'ticks')}
+      </g>
+      <g className="sigil-sign" style={{ ...style, '--rise': `${-(r + s * 0.9)}px` } as React.CSSProperties}>
+        <g transform={`scale(${s})`}>{tube(sign, 'sign')}</g>
+      </g>
+    </g>
+  );
+}
+
 function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX + 6;
@@ -4577,6 +4650,8 @@ export function Board(props: BoardProps) {
         <ShoveFx key={f.id} fx={f} />
       ) : f.kind === 'shimmer' ? (
         <ShimmerFx key={f.id} fx={f} />
+      ) : f.kind === 'sigil' ? (
+        <SigilFx key={f.id} fx={f} />
       ) : tilted ? null /* In the 3D view a number rises up the screen, over the figure (floatTag). */ : (
         <Floater key={f.id} fx={f} turn={flatUp(cpx(f.at.x), cpx(f.at.y))} />
       ),
