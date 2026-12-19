@@ -25,7 +25,7 @@ const RANK: Record<string, number> = { [HEIGHT_CODE.low]: 0, [HEIGHT_CODE.ramp]:
 const OUT = fileURLToPath(new URL('../../client/public/art/', import.meta.url));
 
 /** Pixels to a foot: smaller for big maps, so pictures stay a few MB at most. */
-export const pxPerFt = (w: number, h: number) => (Math.max(w, h) <= 150 ? 16 : Math.max(w, h) <= 250 ? 12 : 8);
+export const pxPerFt = (w: number, h: number) => (Math.max(w, h) <= 150 ? 16 : Math.max(w, h) <= 250 ? 12 : Math.max(w, h) <= 500 ? 8 : 4);
 
 /* ------------------------------------------------------------ noise */
 

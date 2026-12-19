@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { TERRAIN, validateMap } from '@graywatch/engine';
+import { MAP_LIMITS, TERRAIN, validateMap } from '@graywatch/engine';
 import { MAP_LIBRARY } from '../src/mapLibrary';
 import { LIBRARY_PLANS } from '../src/maps';
 import { reachable } from '../src/maps/check';
@@ -21,9 +21,9 @@ describe('the planned map library', () => {
       const { map, steps } = p.build();
       expect([map.width, map.height]).toEqual([m.width, m.height]);
       expect(m.width).toBeGreaterThanOrEqual(100);
-      expect(m.width).toBeLessThanOrEqual(400);
+      expect(m.width).toBeLessThanOrEqual(MAP_LIMITS.maxFt);
       expect(m.height).toBeGreaterThanOrEqual(100);
-      expect(m.height).toBeLessThanOrEqual(400);
+      expect(m.height).toBeLessThanOrEqual(MAP_LIMITS.maxFt);
       validateMap({ id: 'x', ...map });
       expect([...new Set(map.terrain)].every((c) => TERRAIN[c])).toBe(true);
       expect(p.lights.length).toBeLessThanOrEqual(200);
