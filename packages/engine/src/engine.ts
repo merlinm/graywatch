@@ -8104,16 +8104,31 @@ const HANDLERS: Handlers = {
     const { who, attack } = handAttack(c, i.creatureId, i.attackId);
     if (i.crit !== undefined && typeof i.crit !== 'boolean') fail('invalid', 'crit is true or false');
     if (!attack.damage.length) fail('invalid', `${attack.name} does no damage`);
+    /*
+     * Each part on its own line, a second of the same type too, so the table can apply what holds. A
+     * brand that turns on the target (Holy Avenger, Bane) is taken to hold, and named so; one that needs
+     * a natural 20 (Vicious) comes with a critical. Features' extras (Sneak Attack) are the player's to add.
+     */
     const parts = attack.damage.map((d, k) => ({ ...d, bonus: d.bonus + (k === 0 ? (who.weaponBonus ?? 0) : 0) }));
-    const expr = parts.map((d) => `${d.dice}${d.bonus ? `${d.bonus < 0 ? '-' : '+'}${Math.abs(d.bonus)}` : ''}`).join('+');
-    const types = [...new Set(parts.map((d) => d.type))].join(' and ');
-    handRoll(
-      c,
-      who,
-      expr,
-      `${attack.name}: ${types} damage${i.crit ? ' (critical)' : ''}`,
-      i.crit ? { doubleDice: true, extraDice: attack.critExtraDice } : {},
+    const sign = (n: number) => (n ? `${n < 0 ? '-' : '+'}${Math.abs(n)}` : '');
+    const crit = i.crit ? ' (critical)' : '';
+    parts.forEach((d, k) =>
+      handRoll(
+        c,
+        who,
+        `${d.dice}${sign(d.bonus)}`,
+        `${attack.name}: ${d.type} damage${crit}`,
+        i.crit ? { doubleDice: true, ...(k === 0 ? { extraDice: attack.critExtraDice } : {}) } : {},
+      ),
     );
+    const base = parts[0]!.type;
+    for (const x of attack.conditional ?? []) {
+      if (x.wound || x.oncePerTurn || x.when || !/[1-9]/.test(x.dice)) continue;
+      if (x.natural20 ? !i.crit : !x.vs?.length && !x.not?.length) continue;
+      const only = x.vs?.length ? `, only against ${x.vs.join(' or ')}` : x.not?.length ? `, not against ${x.not.join(' or ')}` : '';
+      const nat = x.natural20 ? ', on a natural 20' : '';
+      handRoll(c, who, x.dice, `${attack.name}: ${x.name}, ${x.type ?? base} damage${only}${nat}${crit}`, i.crit ? { doubleDice: true } : {});
+    }
   },
 
   brace(c, i) {

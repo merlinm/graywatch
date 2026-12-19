@@ -470,7 +470,9 @@ const GM_GUIDE: HelpGuide = {
             </li>
             <li>
               <b>Attacks</b> are dice by hand: the sheet's attack buttons roll to hit, with advantage or disadvantage if you choose, and roll damage, doubled
-              for a critical. Nothing is taken off anyone's hit points until you or the player adjust them.
+              for a critical. Damage comes one part to a line, even two of the same type, so the table can apply what holds; a weapon's extra against certain
+              foes (Holy Avenger, Bane) is rolled and named for them, and one that needs a natural 20 (Vicious) comes with the critical. Nothing is taken off
+              anyone's hit points until you or the player adjust them.
             </li>
             <li>
               <b>Spells</b> spend their slot and are drawn on the map where they were aimed, so everyone sees what was cast; nothing is rolled, and you rule on

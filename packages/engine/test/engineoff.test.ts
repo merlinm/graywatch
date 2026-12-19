@@ -94,6 +94,44 @@ describe('the engine off', () => {
     replays(t);
   });
 
+  it('damage is rolled part by part, a brand on the target taken to hold, a natural-20 one only with a critical', () => {
+    const plain = new Table();
+    plain.hero('ana', 1, 1);
+    const sword = {
+      ...plain.c('ana').attacks[0]!,
+      damage: [
+        { dice: '1d6', bonus: 3, type: 'piercing' as const },
+        { dice: '1d4', bonus: 0, type: 'piercing' as const },
+      ],
+      conditional: [
+        { id: 'holy-avenger', name: 'Holy Avenger', dice: '2d10', type: 'radiant' as const, vs: ['fiend', 'undead'] },
+        { id: 'vicious', name: 'Vicious', dice: '7', natural20: true },
+        { id: 'sneak', name: 'Sneak Attack', dice: '2d6', oncePerTurn: true },
+      ],
+    };
+    const t = new Table();
+    t.hero('ana', 1, 1, { attacks: [sword] });
+    t.monster(mob('goblin', 'g', 7), 6, 1);
+    t.start([15, 5]);
+    t.do({ type: 'scene.engine', on: false });
+    const rolled = (r: ReturnType<typeof t.do>) => r.map((x) => x.event).flatMap((e) => (e.type === 'dice.rolled' ? [e] : []));
+    const r = rolled(t.do({ type: 'damage.roll', creatureId: 'ana', attackId: sword.id }, [4, 2, 5, 6], ana));
+    expect(r.map((e) => [e.label, e.total])).toEqual([
+      [`${sword.name}: piercing damage`, 7],
+      [`${sword.name}: piercing damage`, 2],
+      [`${sword.name}: Holy Avenger, radiant damage, only against fiend or undead`, 11],
+    ]);
+    const crit = rolled(t.do({ type: 'damage.roll', creatureId: 'ana', attackId: sword.id, crit: true }, Array(8).fill(1), ana));
+    expect(crit.map((e) => (e.label ?? '').replace(`${sword.name}: `, ''))).toEqual([
+      'piercing damage (critical)',
+      'piercing damage (critical)',
+      'Holy Avenger, radiant damage, only against fiend or undead (critical)',
+      'Vicious, piercing damage, on a natural 20 (critical)',
+    ]);
+    expect(crit.at(-1)!.total).toBe(7);
+    replays(t);
+  });
+
   it('a spell spends its slot and is drawn, and does nothing more', () => {
     const t = fight();
     const hp = t.c('g').hp;
