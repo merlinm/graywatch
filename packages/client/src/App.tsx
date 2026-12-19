@@ -24,7 +24,7 @@ import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
 import { HelpPage } from './help/HelpPage';
 import { AboutPage } from './AboutPage';
-import { AdminMenu, AdminPage, loadAdmin, type AdminState } from './admin';
+import { AdminItems, AdminPage, loadAdmin, type AdminState } from './admin';
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -111,7 +111,7 @@ export function App() {
         me={me}
         crumbs={crumbsFor(hash, me)}
         onSignOut={signOut}
-        admin={(admin?.admin || admin?.impersonating) && <AdminMenu state={admin} onChange={reloadAdmin} />}
+        admin={admin?.admin || admin?.impersonating ? (close) => <AdminItems state={admin} onChange={reloadAdmin} close={close} /> : null}
       />
       <main className="shell-main">
         {unchosenName(me.displayName) && hash !== '#/account' && (

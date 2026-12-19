@@ -4,7 +4,7 @@
  * who is signed in.
  */
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SRD_CONTENT } from '@graywatch/engine';
 import type { Me } from './api';
 import { Crest } from './Crest';
@@ -82,91 +82,141 @@ export function useMenuBox() {
 }
 
 /**
- * The Library menu, the same for everyone: spells, classes, races, feats,
+ * The Library's links, the same for everyone: spells, classes, races, feats,
  * items, monsters, maps, campaigns, and the token library of each campaign
  * the account is in. `newTab`: open them beside the page (from the map, so
  * the table stays where it is).
  */
-export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }) {
-  const box = useMenuBox();
+function LibraryLinks({ me, newTab = false, close }: { me: Me; newTab?: boolean; close(): void }) {
   const ins = me.campaigns;
   const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
+  return (
+    <>
+      <a role="menuitem" href="#/spells" onClick={close} {...target}>
+        Spells
+      </a>
+      <a role="menuitem" href="#/classes" onClick={close} {...target}>
+        Classes
+      </a>
+      <a role="menuitem" href="#/races" onClick={close} {...target}>
+        Races
+      </a>
+      <a role="menuitem" href="#/feats" onClick={close} {...target}>
+        Feats
+      </a>
+      <a role="menuitem" href="#/items" onClick={close} {...target}>
+        Items
+      </a>
+      <a role="menuitem" href="#/monsters" onClick={close} {...target}>
+        Monsters
+      </a>
+      <a role="menuitem" href="#/maps" onClick={close} {...target}>
+        Maps
+      </a>
+      <a role="menuitem" href="#/campaigns" onClick={close} {...target}>
+        Campaigns
+      </a>
+      <a role="menuitem" href="#/homebrew" onClick={close} {...target}>
+        Homebrew
+      </a>
+      {ins.map((c) => (
+        <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
+          Tokens{ins.length > 1 ? <small> · {c.name}</small> : null}
+        </a>
+      ))}
+    </>
+  );
+}
+
+/** The Library menu on the map's bar. */
+export function LibraryMenu({ me, newTab = false }: { me: Me; newTab?: boolean }) {
+  const box = useMenuBox();
   const close = () => box.current && (box.current.open = false);
   return (
     <details ref={box} className="nav-menu">
       <summary>Library</summary>
       <div className="nav-menu-list" role="menu">
-        <a role="menuitem" href="#/spells" onClick={close} {...target}>
-          Spells
-        </a>
-        <a role="menuitem" href="#/classes" onClick={close} {...target}>
-          Classes
-        </a>
-        <a role="menuitem" href="#/races" onClick={close} {...target}>
-          Races
-        </a>
-        <a role="menuitem" href="#/feats" onClick={close} {...target}>
-          Feats
-        </a>
-        <a role="menuitem" href="#/items" onClick={close} {...target}>
-          Items
-        </a>
-        <a role="menuitem" href="#/monsters" onClick={close} {...target}>
-          Monsters
-        </a>
-        <a role="menuitem" href="#/maps" onClick={close} {...target}>
-          Maps
-        </a>
-        <a role="menuitem" href="#/campaigns" onClick={close} {...target}>
-          Campaigns
-        </a>
-        <a role="menuitem" href="#/homebrew" onClick={close} {...target}>
-          Homebrew
-        </a>
-        {ins.map((c) => (
-          <a role="menuitem" key={c.campaignId} href={`#/campaign/${c.campaignId}/tokens`} onClick={close} {...target}>
-            Tokens{ins.length > 1 ? <small> · {c.name}</small> : null}
-          </a>
-        ))}
+        <LibraryLinks me={me} newTab={newTab} close={close} />
       </div>
     </details>
   );
 }
 
-/** The Help menu: the guides, and the map format. `newTab` as for the Library. */
+/** The Help links: the guides, the welcome, the map format, all help, About. `newTab` as for the Library. */
+function HelpLinks({ newTab = false, close }: { newTab?: boolean; close(): void }) {
+  const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
+  return (
+    <>
+      {GUIDES.map((g) => (
+        <a role="menuitem" key={g.slug} href={`#/help/${g.slug}`} onClick={close} {...target}>
+          {g.title}
+        </a>
+      ))}
+      <a role="menuitem" href="#/welcome" onClick={close}>
+        Welcome and demo battle
+      </a>
+      <a role="menuitem" href="/map-format.html" onClick={close} target="_blank" rel="noopener">
+        Map format
+      </a>
+      <a role="menuitem" href="#/help" onClick={close} {...target}>
+        All help
+      </a>
+      <hr />
+      <a role="menuitem" href="#/about" onClick={close} {...target}>
+        About Graywatch
+      </a>
+    </>
+  );
+}
+
+/** The Help menu on the map's bar. */
 export function HelpMenu({ newTab = false }: { newTab?: boolean }) {
   const box = useMenuBox();
-  const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
   const close = () => box.current && (box.current.open = false);
   return (
     <details ref={box} className="nav-menu">
       <summary>Help</summary>
       <div className="nav-menu-list" role="menu">
-        {GUIDES.map((g) => (
-          <a role="menuitem" key={g.slug} href={`#/help/${g.slug}`} onClick={close} {...target}>
-            {g.title}
-          </a>
-        ))}
-        <a role="menuitem" href="#/welcome" onClick={close}>
-          Welcome and demo battle
-        </a>
-        <a role="menuitem" href="/map-format.html" onClick={close} target="_blank" rel="noopener">
-          Map format
-        </a>
-        <a role="menuitem" href="#/help" onClick={close} {...target}>
-          All help
-        </a>
-        <hr />
-        <a role="menuitem" href="#/about" onClick={close} {...target}>
-          About Graywatch
-        </a>
+        <HelpLinks newTab={newTab} close={close} />
       </div>
     </details>
   );
 }
 
-/** `admin`: the Admin menu, where this browser has unlocked it. */
-export function TopNav({ me, crumbs, onSignOut, admin }: { me: Me; crumbs: Crumb[]; onSignOut(): void; admin?: ReactNode }) {
+type Sub = 'library' | 'help' | 'admin';
+
+/**
+ * Everything but where you are, in one menu under your name: the Library,
+ * Help and (where this browser has unlocked it) Admin, each opening to the
+ * side; your account; signing out. `admin`: the Admin rows, given a way to
+ * close the menu.
+ */
+export function TopNav({ me, crumbs, onSignOut, admin }: { me: Me; crumbs: Crumb[]; onSignOut(): void; admin?: ((close: () => void) => ReactNode) | null }) {
+  const box = useMenuBox();
+  const [sub, setSub] = useState<Sub | null>(null);
+  const close = () => {
+    if (box.current) box.current.open = false;
+    setSub(null);
+  };
+  const side = (key: Sub, label: string, rows: ReactNode) => (
+    <div className={`nav-sub${sub === key ? ' open' : ''}`} onPointerEnter={(e) => e.pointerType === 'mouse' && setSub(key)}>
+      <button
+        type="button"
+        role="menuitem"
+        className="link nav-sub-head"
+        aria-haspopup="menu"
+        aria-expanded={sub === key}
+        onClick={() => setSub(sub === key ? null : key)}
+      >
+        {label}
+      </button>
+      {sub === key && (
+        <div className="nav-menu-list nav-sub-list" role="menu" aria-label={label}>
+          {rows}
+        </div>
+      )}
+    </div>
+  );
   return (
     <header className="topnav">
       <Brand />
@@ -179,15 +229,31 @@ export function TopNav({ me, crumbs, onSignOut, admin }: { me: Me; crumbs: Crumb
           </span>
         ))}
       </nav>
-      <LibraryMenu me={me} />
-      <HelpMenu />
-      {admin}
-      <a className="who" href="#/account" title="Your account: the name other players see">
-        {me.displayName}
-      </a>
-      <button className="link signout" onClick={onSignOut}>
-        Sign out
-      </button>
+      <details ref={box} className="nav-menu main-menu" onToggle={(e) => !e.currentTarget.open && setSub(null)}>
+        <summary className="who" title="The Library, Help, your account">
+          {me.displayName}
+        </summary>
+        <div className="nav-menu-list" role="menu" onPointerLeave={(e) => e.pointerType === 'mouse' && setSub(null)}>
+          {side('library', 'Library', <LibraryLinks me={me} close={close} />)}
+          {side('help', 'Help', <HelpLinks close={close} />)}
+          {admin && side('admin', 'Admin', admin(close))}
+          <hr />
+          <a role="menuitem" href="#/account" onClick={close} title="Your account: the name other players see">
+            Your account
+          </a>
+          <button
+            type="button"
+            role="menuitem"
+            className="link"
+            onClick={() => {
+              close();
+              onSignOut();
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </details>
     </header>
   );
 }

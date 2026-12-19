@@ -41,38 +41,34 @@ export async function backToAdmin() {
 }
 
 /** The top bar's Admin menu: once unlocked, or while signed in as a player (the way back). */
-export function AdminMenu({ state, onChange }: { state: AdminState; onChange(): void }) {
-  const box = useMenuBox();
-  const close = () => box.current && (box.current.open = false);
+/** The Admin rows of the menu under your name: the players, back to your own account while acting as a player, locking it again. */
+export function AdminItems({ state, onChange, close }: { state: AdminState; onChange(): void; close(): void }) {
   return (
-    <details ref={box} className="nav-menu admin-menu">
-      <summary>Admin</summary>
-      <div className="nav-menu-list" role="menu">
-        {state.admin && (
-          <a role="menuitem" href="#/admin" onClick={close}>
-            Players
-          </a>
-        )}
-        {state.impersonating && (
-          <button role="menuitem" className="link" onClick={() => void backToAdmin()}>
-            Back to my account
-          </button>
-        )}
-        {state.admin && (
-          <button
-            role="menuitem"
-            className="link"
-            onClick={async () => {
-              close();
-              await api('POST', '/admin/lock');
-              onChange();
-            }}
-          >
-            Lock admin
-          </button>
-        )}
-      </div>
-    </details>
+    <>
+      {state.admin && (
+        <a role="menuitem" href="#/admin" onClick={close}>
+          Players
+        </a>
+      )}
+      {state.impersonating && (
+        <button role="menuitem" className="link" onClick={() => void backToAdmin()}>
+          Back to my account
+        </button>
+      )}
+      {state.admin && (
+        <button
+          role="menuitem"
+          className="link"
+          onClick={async () => {
+            close();
+            await api('POST', '/admin/lock');
+            onChange();
+          }}
+        >
+          Lock admin
+        </button>
+      )}
+    </>
   );
 }
 

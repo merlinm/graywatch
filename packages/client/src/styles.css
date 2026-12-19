@@ -9670,6 +9670,42 @@ button.primary.ignite:not(:disabled) {
   color: var(--ink);
   text-decoration: none;
 }
+/* The one menu under your name: the Library, Help and Admin open to its left, one at a time. */
+.topnav .main-menu {
+  margin-left: auto;
+}
+.topnav .main-menu summary.who {
+  font-variant: normal;
+  font-style: italic;
+  letter-spacing: normal;
+}
+.nav-sub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.topnav .nav-menu-list .nav-sub-head {
+  padding: 6px 14px 6px 22px;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.topnav .nav-menu-list .nav-sub-head::before {
+  content: '‹';
+  position: absolute;
+  left: 9px;
+  color: var(--gilt-dark);
+}
+.nav-sub.open > .nav-sub-head {
+  background: #efe7d6;
+}
+.nav-sub-list {
+  right: 100%;
+  top: -5px;
+  max-height: 75vh;
+  overflow-y: auto;
+}
 .nav-menu-list small {
   color: var(--ink-soft);
 }
