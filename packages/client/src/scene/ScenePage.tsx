@@ -1228,7 +1228,31 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const by = beside ? board!.creatures[beside] : undefined;
       if (by && !freeMoves) {
         const found = toward(c, to, by);
-        return found ? { path: found.path, warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null, costFt: found.costFt } : null;
+        if (!found) return null;
+        /*
+         * Not beside it at the end: short, if a spot beside it could be walked to with more movement (a Dash); obstructed, if none
+         * can be reached at all.
+         */
+        const end = found.path[found.path.length - 1]!;
+        let aim: MovePlan['aim'];
+        if (distanceFt({ pos: end, sizeFt: c.sizeFt }, by) > 5) {
+          const all = walkCosts(board!, id, Infinity);
+          const { width: w, height: h } = board!.map;
+          const r = Math.ceil((c.sizeFt + by.sizeFt) / 2 + 5);
+          let near = false;
+          for (let y = Math.max(0, by.pos.y - r); !near && y <= Math.min(h - 1, by.pos.y + r); y++)
+            for (let x = Math.max(0, by.pos.x - r); !near && x <= Math.min(w - 1, by.pos.x + r); x++) {
+              const here = { pos: { x, y }, sizeFt: c.sizeFt };
+              near = !!all && Number.isFinite(all.costFt[y * w + x]!) && !crowds(here, by) && distanceFt(here, by) <= 5;
+            }
+          aim = near && Number.isFinite(budget(c)) ? 'short' : 'obstructed';
+        }
+        return {
+          path: found.path,
+          warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null,
+          costFt: found.costFt,
+          ...(aim ? { aim } : {}),
+        };
       }
       const fogged = unseen(to);
       let found = route(id, to);
