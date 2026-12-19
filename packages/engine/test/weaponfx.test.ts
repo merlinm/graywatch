@@ -265,3 +265,90 @@ describe('bonus-action weapon effects that move or throw', () => {
     expect(t.c('ana').turn.bonusUsed).toBe(false);
   });
 });
+
+describe('Cleave and Brace', () => {
+  const arm = (id: string): Attack => ({
+    ...weaponAttack(weapon(id)!, { abilities: ABIL, profBonus: 2, proficient: true }),
+    source: `srd51:weapon:${id}`,
+  });
+  function table(id: string, foes: [string, number, number][], settings?: ConstructorParameters<typeof Table>[0]) {
+    const t = new Table(settings);
+    t.hero('ana', 2, 1, { attacks: [arm(id)], sheet: { attacksPerAction: 2 } });
+    for (const [fid, x, y] of foes) t.monster(monsterInit(monster('goblin')!, { id: fid, hp: 80 }), x, y);
+    t.start([15, ...foes.map(() => 10)]);
+    return t;
+  }
+  const cleave = (alsoId?: string) =>
+    ({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'greatsword', effect: 'cleave', ...(alsoId ? { alsoId } : {}) }) as const;
+
+  it('Cleave: one attack of the action, two creatures side by side, each its own roll, the dice alone', () => {
+    const t = table('greatsword', [
+      ['g', 3, 1],
+      ['g2', 3, 2],
+    ]);
+    const r = t.do(cleave('g2'), [15, 3, 4, 15, 2, 2], ana);
+    expect(t.types(r).filter((x) => x === 'attack.rolled').length).toBe(2);
+    /* 2d6 (3, 4) and 2d6 (2, 2), no Strength. */
+    expect(t.c('g').hp).toBe(73);
+    expect(t.c('g2').hp).toBe(76);
+    expect(t.c('ana').turn.attacksMade).toBe(1);
+    expect(t.c('ana').usesSpent?.['wfx:cleave']).toBe(1);
+  });
+
+  it('Cleave needs a second creature next to the first; a refusal spends nothing', () => {
+    const t = table('greatsword', [
+      ['g', 3, 1],
+      ['g2', 6, 1],
+    ]);
+    expect(t.refuse(cleave(), ana)).toBe('invalid');
+    expect(t.refuse(cleave('g2'), ana)).toBe('invalid');
+    expect(t.c('ana').usesSpent?.['wfx:cleave'] ?? 0).toBe(0);
+  });
+
+  it("Cleave with the player's own rolls: the second strike waits for the first to settle; calling off the first gives the use back", () => {
+    const rolls = { saves: 'player', attacks: 'player', initiative: 'engine', checks: 'engine', spellDamage: 'engine' } as const;
+    const settings = { settings: { reactionTimeoutSec: 30, players: { [ana.userId]: rolls } } };
+    const t = table(
+      'greatsword',
+      [
+        ['g', 3, 1],
+        ['g2', 3, 2],
+      ],
+      settings,
+    );
+    t.do(cleave('g2'), [], ana);
+    expect(t.w.scene.attackWait).toMatchObject({ targetId: 'g', stage: 'hit', next: { targetId: 'g2' } });
+    t.do({ type: 'attack.cancel' }, [], ana);
+    expect(t.w.scene.attackWait).toBeFalsy();
+    expect(t.c('ana').usesSpent?.['wfx:cleave']).toBe(0);
+    t.do(cleave('g2'), [], ana);
+    /* The first misses: on to the second. */
+    t.do({ type: 'attack.hit' }, [2], ana);
+    expect(t.w.scene.attackWait).toMatchObject({ targetId: 'g2', stage: 'hit', how: 'cleave' });
+    t.do({ type: 'attack.hit' }, [15], ana);
+    t.do({ type: 'attack.damage' }, [3, 3], ana);
+    expect(t.c('g2').hp).toBe(74);
+    expect(t.w.scene.attackWait).toBeFalsy();
+    expect(t.c('ana').turn.attacksMade).toBe(1);
+  });
+
+  it('Brace: a foe moving into reach takes the weapon damage, once; it lasts until the next turn starts', () => {
+    const t = table('spear', [
+      ['g', 5, 1],
+      ['g2', 6, 2],
+    ]);
+    t.do({ type: 'weapon.effect', creatureId: 'ana', attackId: 'spear', effect: 'brace' }, [], ana);
+    expect(t.c('ana').turn).toMatchObject({ bonusUsed: true, bracing: 'spear' });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    /* 1d6 4 + 3. */
+    const r = t.do({ type: 'move', creatureId: 'g', path: [sq(4, 1), sq(3, 1)] }, [4]);
+    expect(ev(r, 'brace.struck')).toMatchObject({ creatureId: 'ana', targetId: 'g' });
+    expect(t.c('g').hp).toBe(73);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Another foe is struck too. */
+    t.do({ type: 'move', creatureId: 'g2', path: [sq(5, 2), sq(4, 2), sq(3, 2)] }, [2]);
+    expect(t.c('g2').hp).toBe(75);
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    expect(t.c('ana').turn.bracing).toBeUndefined();
+  });
+});

@@ -50,10 +50,10 @@ import { GLYPH } from '../character/EquipSlots';
 
 export const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
-/** A weapon effect's attack as the engine makes it: its to hit and damage (Quick Throw: without the ability modifier). */
+/** A weapon effect's attack as the engine makes it: its to hit and damage (Quick Throw, Cleave: without the ability modifier). */
 export function fxAttack(fx: WeaponEffectDef, a: Attack, abilities: Record<Ability, number>): Attack {
   const add = fx.weapons[a.source?.split('#')[0] ?? '']?.damage ?? 0;
-  const cut = fx.throw ? Math.max(0, mod(abilities[a.ability ?? (a.kind === 'melee' ? 'str' : 'dex')])) : 0;
+  const cut = fx.throw || fx.diceOnly ? Math.max(0, mod(abilities[a.ability ?? (a.kind === 'melee' ? 'str' : 'dex')])) : 0;
   return {
     ...a,
     toHit: a.toHit + (fx.toHit ?? 0),
@@ -71,6 +71,7 @@ export const fxLine = (fx: WeaponEffectDef) =>
     fx.ac ? `+${fx.ac} AC until your next turn` : '',
     fx.slipFt ? `${fx.slipFt} ft free of opportunity attacks` : '',
     fx.poised ? `+${fx.poised} on your next attack` : '',
+    fx.brace ? 'foes moving into reach take its damage, until your next turn' : '',
   ]
     .filter(Boolean)
     .join(', ');

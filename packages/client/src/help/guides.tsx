@@ -1118,6 +1118,14 @@ const HOUSE_RULES: HelpGuide = {
                 <i>Quick Throw</i> (dagger, handaxe, light hammer, javelin, dart): a bonus action, the weapon thrown at a target in its range, without your
                 ability modifier on its damage. Pick it, then click the target.
               </li>
+              <li>
+                <i>Cleave</i> (greatsword, greataxe): one swing at two creatures side by side, both in reach. Pick it, click the first, then the second. Each
+                gets its own roll to hit, and a hit deals the damage dice without your ability modifier.
+              </li>
+              <li>
+                <i>Brace</i> (spear, trident): a bonus action on your turn. Until the start of your next turn, each foe that moves into your reach takes your
+                weapon's damage, once each: no roll to hit, and no reaction spent.
+              </li>
             </ul>
           </li>
           <li>

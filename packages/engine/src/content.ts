@@ -105,6 +105,12 @@ export interface WeaponEffectDef {
   poised?: number;
   /** A bonus-action attack: the weapon thrown at a target, without the ability modifier on its damage (Quick Throw). */
   throw?: boolean;
+  /** Its damage without the ability modifier (Cleave). */
+  diceOnly?: boolean;
+  /** One swing at two creatures next to each other, both in reach, each with its own roll (Cleave). */
+  second?: boolean;
+  /** Until the start of its next turn, each foe that moves into its reach takes the weapon's damage, once (Brace). */
+  brace?: boolean;
   weapons: Record<string, { damage?: number }>;
   summary: string;
 }

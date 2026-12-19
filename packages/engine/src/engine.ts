@@ -1592,16 +1592,55 @@ function waitForAttack(
   a: Creature,
   targetId: string,
   attack: string | Attack,
-  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | 'flurry' | null,
+  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | 'flurry' | 'cleave' | null,
   ruled: RollMode | null,
+  next?: AttackWait['next'],
 ): boolean {
   if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks') === 'engine') return false;
   const { ctx } = prepareAttack(c, a.id, targetId, attack, false, undefined, ruled);
   scene(c, {
     type: 'attack.waiting',
-    wait: { attackerId: a.id, targetId, attack, name: ctx.attack.name, how, ruled, mode: ctx.mode, stage: 'hit', deadline: deadlineFrom(c) },
+    wait: {
+      attackerId: a.id,
+      targetId,
+      attack,
+      name: ctx.attack.name,
+      how,
+      ...(next ? { next } : {}),
+      ruled,
+      mode: ctx.mode,
+      stage: 'hit',
+      deadline: deadlineFrom(c),
+    },
   });
   return true;
+}
+
+/** Cleave: the second creature, next to the first, in the weapon's reach, and not the first. */
+function cleaveTarget(c: Ctx, a: Creature, targetId: string, alsoId: string | undefined, attackId: string): string {
+  const name = weaponEffect('cleave')?.name ?? 'Cleave';
+  if (alsoId === undefined) return fail('invalid', `${name} strikes two creatures: pick a second, next to the first`);
+  if (alsoId === targetId || alsoId === a.id) fail('invalid', `${name} strikes two different creatures`);
+  const first = view(c, targetId);
+  const other = view(c, alsoId);
+  if (!withinFt(first, other, 5)) fail('invalid', `${other.name} is not next to ${first.name}`);
+  attackContext(board(c), a.id, alsoId, attackId);
+  return alsoId;
+}
+
+/** Cleave's second strike, once the first has settled: waiting for the player's dice, or rolled now. */
+function followOn(c: Ctx, attackerId: string, next: NonNullable<AttackWait['next']>, ruled: RollMode | null) {
+  const a = creatureOf(c.w, attackerId);
+  const t = creatureOf(c.w, next.targetId);
+  if (!a || !t || !isAlive(a) || a.death.dead || a.hp === 0 || !isAlive(t) || t.death.dead) return;
+  try {
+    attackContext(board(c), attackerId, next.targetId, next.attack);
+  } catch (err) {
+    if (err instanceof RuleError) return;
+    throw err;
+  }
+  if (waitForAttack(c, view(c, attackerId), next.targetId, next.attack, 'cleave', ruled)) return;
+  resolveAttack(c, attackerId, next.targetId, next.attack, false, undefined, 'cleave', ruled);
 }
 
 /** The attack waiting at this stage, for whoever controls the attacker; typed dice only where the player rolls by hand. */
@@ -2449,6 +2488,8 @@ function shaftWeapon(a: Attack): boolean {
 function effectAttack(c: Ctx, a: Creature, attackId: string, effectId: string): Attack {
   const { fx, attack, with_ } = effectReady(c, a, attackId, effectId, 'attack');
   const own = attack.damage[0]?.type ?? 'bludgeoning';
+  /* Cleave: the dice alone, without the ability modifier (a penalty stays). */
+  const cut = fx.diceOnly ? Math.max(0, abilityMod(a.abilities[attack.ability ?? (attack.kind === 'melee' ? 'str' : 'dex')])) : 0;
   /* Sweep: a Strength save against 8 + proficiency + the wielder's Strength modifier, or prone. */
   const save = fx.prone?.save;
   return {
@@ -2456,7 +2497,7 @@ function effectAttack(c: Ctx, a: Creature, attackId: string, effectId: string): 
     name: `${attack.name}: ${fx.name}`,
     toHit: attack.toHit + (fx.toHit ?? 0),
     damage: [
-      ...attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + (with_.damage ?? 0) } : d)),
+      ...attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + (with_.damage ?? 0) - cut } : d)),
       ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: own }] : []),
     ],
     ...(fx.steady ? { steady: true } : {}),
@@ -3531,6 +3572,7 @@ function zoneStrike(c: Ctx, z: SpellZone, point: Cell) {
  * catches it, and thorny ground it crossed (Spike Growth) cuts it.
  */
 function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
+  braceStrikes(c, id, from, path);
   slips(c, id, from, path);
   for (const z of [...(c.w.scene.zones ?? [])]) {
     if (z.kind === 'growth') {
@@ -3544,6 +3586,29 @@ function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
     if (!x) return;
     if (inZone(c, z, x, from)) continue;
     if (path.some((p) => inZone(c, z, x, p))) zoneTouch(c, z, id);
+  }
+}
+
+/** Brace: each foe that moves into a braced weapon's reach takes its damage, once while it is braced; no reaction, no roll to hit. */
+function braceStrikes(c: Ctx, moverId: string, from: Cell, path: Cell[]) {
+  const cb = c.w.scene.combat;
+  if (!cb) return;
+  const b = board(c);
+  const mover = b.creatures[moverId];
+  if (!mover) return;
+  for (const id of c.w.scene.tokenOrder) {
+    const g = b.creatures[id];
+    const turn = cb.turns[id];
+    if (!g || !turn?.bracing || id === moverId || !isHostile(g, mover) || (turn.braceHit ?? []).includes(moverId)) continue;
+    if (!isAlive(g) || g.death.dead || g.hp === 0 || isIncapacitated(g)) continue;
+    const atk = g.attacks.find((x) => x.id === turn.bracing);
+    if (!atk) continue;
+    const reach = atk.reachFt ?? 5;
+    if (withinFt(g, { ...mover, pos: from }, reach) || !path.some((p) => withinFt(g, { ...mover, pos: p }, reach))) continue;
+    const now = creatureOf(c.w, moverId);
+    if (!now || !isAlive(now) || now.death.dead) return;
+    scene(c, { type: 'brace.struck', creatureId: id, targetId: moverId });
+    dealDamage(c, id, moverId, rollDamage(c, view(c, moverId), atk.damage, false, atk), false);
   }
 }
 
@@ -7118,8 +7183,9 @@ const HANDLERS: Handlers = {
       name: fx.name,
       ...(fx.slipFt ? { slipFt: fx.slipFt } : {}),
       ...(fx.poised ? { poised: fx.poised } : {}),
+      ...(fx.brace ? { brace: i.attackId } : {}),
     });
-    if (fx.ac)
+    if (fx.ac || fx.brace)
       gainEffect(c, who.id, {
         id: `${c.w.scene.id}/${c.w.scene.version + 1}-wfx-${fx.id}`,
         spellId: `wfx:${fx.id}`,
@@ -7127,7 +7193,7 @@ const HANDLERS: Handlers = {
         caster: refOf(c, who.id),
         concentration: false,
         conditions: [],
-        mods: { acBonus: fx.ac },
+        mods: fx.ac ? { acBonus: fx.ac } : {},
         repeatSave: null,
         endsOnDamage: false,
         endsAt: c.w.scene.clock + 6,
@@ -7968,16 +8034,23 @@ const HANDLERS: Handlers = {
     if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
     view(c, i.targetId);
     /* A weapon effect (Overdraw): one attack of the Attack action, changed as the effect says, its use spent as it goes. */
+    /* Cleave: a second creature, next to the first and in reach too; checked before the use is spent. */
+    const twin = i.effect !== undefined && weaponEffect(i.effect)?.second ? cleaveTarget(c, a, i.targetId, i.alsoId, i.attackId) : null;
     const made: string | Attack = i.effect === undefined ? i.attackId : effectAttack(c, a, i.attackId, i.effect);
-    if (waitForAttack(c, a, i.targetId, made, hasted ? 'hasted' : null, mode)) return;
+    /* The second strike: the same swing, its use already spent (calling it off gives nothing back). */
+    const next = twin && typeof made === 'object' ? { targetId: twin, attack: { ...made, weaponFx: undefined } } : undefined;
+    if (waitForAttack(c, a, i.targetId, made, hasted ? 'hasted' : null, mode, next)) return;
     resolveAttack(c, a.id, i.targetId, made, false, undefined, hasted ? 'hasted' : null, mode);
+    if (next) followOn(c, a.id, next, mode);
   },
 
   'attack.hit'(c, i) {
     const w = attackWaiting(c, 'hit', i.natural);
     const { carry } = attackToHit(c, w.attackerId, w.targetId, w.attack, false, undefined, w.how, w.ruled, i.natural);
-    if (!carry) scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: null });
-    else scene(c, { type: 'attack.waiting', wait: { ...w, stage: 'damage', deadline: deadlineFrom(c), carry, parts: partsToRoll(c, carry) } });
+    if (!carry) {
+      scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: null });
+      if (w.next) followOn(c, w.attackerId, w.next, w.ruled);
+    } else scene(c, { type: 'attack.waiting', wait: { ...w, stage: 'damage', deadline: deadlineFrom(c), carry, parts: partsToRoll(c, carry) } });
   },
 
   'attack.damage'(c, i) {
@@ -7989,6 +8062,7 @@ const HANDLERS: Handlers = {
     }
     scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: null });
     attackDamage(c, w.carry!, i.dice);
+    if (w.next) followOn(c, w.attackerId, w.next, w.ruled);
   },
 
   'attack.cancel'(c) {
@@ -8012,6 +8086,7 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: late ? 'timeout' : 'gm' });
     const carry = w.stage === 'damage' ? w.carry! : attackToHit(c, w.attackerId, w.targetId, w.attack, false, undefined, w.how, w.ruled).carry;
     if (carry) attackDamage(c, carry);
+    if (w.next) followOn(c, w.attackerId, w.next, w.ruled);
   },
 
   'attack.roll'(c, i) {

@@ -777,6 +777,16 @@ WEAPON_EFFECTS = [{
     'id': 'quick-throw', 'name': 'Quick Throw', 'cost': 'bonus', 'throw': True,
     'weapons': {W('dagger'): {}, W('handaxe'): {}, W('light-hammer'): {}, W('javelin'): {}, W('dart'): {}},
     'summary': 'Bonus action: the weapon thrown at a target in its range, without your ability modifier on its damage. Once between short rests.',
+}, {
+    'id': 'cleave', 'name': 'Cleave', 'cost': 'attack', 'second': True, 'diceOnly': True,
+    'weapons': {W('greatsword'): {}, W('greataxe'): {}},
+    'summary': 'One attack of your Attack action, a single swing through two creatures next to each other, both within your reach: roll to hit each '
+               'one, and each hit deals the damage dice without your ability modifier. Once between short rests.',
+}, {
+    'id': 'brace', 'name': 'Brace', 'cost': 'bonus', 'brace': True,
+    'weapons': {W('spear'): {}, W('trident'): {}},
+    'summary': 'Bonus action: you set the butt against the ground and the point at the foe. Until the start of your next turn, each foe that moves into '
+               "your reach takes the weapon's damage, once each (no roll to hit, no reaction). Once between short rests.",
 }]
 
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)

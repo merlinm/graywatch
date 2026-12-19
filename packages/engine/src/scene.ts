@@ -550,6 +550,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       turn.bonusUsed = true;
       if (e.slipFt) turn.slipFt = turn.movementUsedFt + e.slipFt;
       if (e.poised) turn.poised = e.poised;
+      if (e.brace) turn.bracing = e.brace;
+      break;
+    }
+    case 'brace.struck': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.braceHit = [...(turn.braceHit ?? []), e.targetId];
       break;
     }
     case 'defend.shifted': {

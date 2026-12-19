@@ -75,6 +75,7 @@ import {
   rollBy,
   SHOT_NAME,
   SIGIL_NAME,
+  weaponEffect,
 } from '@graywatch/engine';
 import { GmRollSwitches, PlayerRollPick } from '../rolls';
 import { ConcentrationBar, StatusStrip } from '../status';
@@ -1568,7 +1569,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
        */
       const t = board.creatures[id];
       const picked = actor.attacks.find((x) => x.id === action.attackId);
-      if (t && picked?.kind === 'melee' && !withinFt(actor, t, picked.reachFt ?? 5)) {
+      /* Cleave: two creatures side by side, clicked one after the other; no walking in for it. */
+      const twin = !!action.effect && !!weaponEffect(action.effect)?.second;
+      const first = action.targets?.[0];
+      if (twin && first === undefined) {
+        if (t && picked && !withinFt(actor, t, picked.reachFt ?? 5)) return setError(`${t.name} is out of reach`);
+        setAction({ ...action, targets: [id] });
+        return;
+      }
+      if (twin && first === id) return setAction({ ...action, targets: [] });
+      if (!twin && t && picked?.kind === 'melee' && !withinFt(actor, t, picked.reachFt ?? 5)) {
         const plan = strikeAt(actor.id, id, { x: actor.pos.x + 0.5, y: actor.pos.y + 0.5 });
         if (!plan) return setError(`${actor.name} cannot reach ${t.name} this turn`);
         setAction(null);
@@ -1579,11 +1589,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const ok = await submit({
         type: 'attack',
         attackerId: actor.id,
-        targetId: id,
+        targetId: twin && first !== undefined ? first : id,
         attackId: action.attackId,
         ...(follow ? { followThrough: true } : {}),
         ...(action.mode ? { mode: action.mode } : {}),
         ...(action.effect ? { effect: action.effect } : {}),
+        ...(twin && first !== undefined ? { alsoId: id } : {}),
       });
       if (ok && before && !follow) offHandAfter(actor.id, id, before);
       /* A Kengo Disciple may follow through next: keep the attack picked. */
@@ -2372,6 +2383,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   })();
   /* Beside the pointer while a spell is aimed: how many targets are still to pick. */
   const follower = (() => {
+    /* Cleave: its two creatures, one after the other. */
+    const twin = action?.kind === 'attack' && action.effect ? weaponEffect(action.effect) : undefined;
+    if (action?.kind === 'attack' && twin?.second)
+      return `${twin.name}: ${action.targets?.length ? 'now a creature next to the first' : 'click the first of two creatures side by side'}`;
     if (action?.kind !== 'cast' || !castSpell) return null;
     const t = castSpell.target;
     if (t.kind !== 'darts' && t.kind !== 'creatures') return `${castSpell.name}: ${action.aim ? 'click to move it, or Cast' : 'click to place it'}`;
@@ -2904,7 +2919,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             fall={fall}
             gloom={!!scene.gloom && !gm}
             highlights={hudAreas}
-            targets={action?.kind === 'cast' ? action.targets : []}
+            targets={action?.kind === 'cast' || action?.kind === 'attack' ? (action.targets ?? []) : []}
             candidates={candidates}
             path={preview.path}
             warn={preview.warn}

@@ -114,5 +114,22 @@
     "throw": true,
     "weapons": {"srd51:weapon:dagger": {}, "srd51:weapon:handaxe": {}, "srd51:weapon:light-hammer": {}, "srd51:weapon:javelin": {}, "srd51:weapon:dart": {}},
     "summary": "Bonus action: the weapon thrown at a target in its range, without your ability modifier on its damage. Once between short rests."
+  },
+  {
+    "id": "cleave",
+    "name": "Cleave",
+    "cost": "attack",
+    "second": true,
+    "diceOnly": true,
+    "weapons": {"srd51:weapon:greatsword": {}, "srd51:weapon:greataxe": {}},
+    "summary": "One attack of your Attack action, a single swing through two creatures next to each other, both within your reach: roll to hit each one, and each hit deals the damage dice without your ability modifier. Once between short rests."
+  },
+  {
+    "id": "brace",
+    "name": "Brace",
+    "cost": "bonus",
+    "brace": true,
+    "weapons": {"srd51:weapon:spear": {}, "srd51:weapon:trident": {}},
+    "summary": "Bonus action: you set the butt against the ground and the point at the foe. Until the start of your next turn, each foe that moves into your reach takes the weapon's damage, once each (no roll to hit, no reaction). Once between short rests."
   }
 ]

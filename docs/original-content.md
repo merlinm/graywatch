@@ -423,6 +423,8 @@ A weapon class can carry a special effect that every weapon of that class shares
 - **Twist the Blade** — daggers and sickles. On a hit, 1d6 more damage, and the wound bleeds 1d4 more at the start of the target's next turn.
 - **Flourish** — shortswords and scimitars. A bonus action: your next 10 ft of movement this turn provokes no opportunity attacks, and your next attack roll this turn has +2.
 - **Quick Throw** — daggers, handaxes, light hammers, javelins and darts. A bonus action: the weapon thrown at a target in its range, without your ability modifier on its damage.
+- **Cleave** — greatswords and greataxes. One attack of the Attack action, a single swing at two creatures next to each other, both in reach: a roll to hit for each, and each hit deals the damage dice without the ability modifier.
+- **Brace** — spears and tridents. A bonus action: until the start of your next turn, each foe that moves into your reach takes the weapon's damage, once each (no roll to hit, no reaction).
 - **Rattle** — maces, morningstars and flails. On a hit, the target's next attack roll before the end of its next turn has disadvantage.
 
 ## Spells
