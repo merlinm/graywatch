@@ -65,17 +65,18 @@ import type { Edge } from './targeting';
 export const PX = 10;
 /*
  * The world falling away: the map's size on screen at t seconds, from s0 at the start. Fast at
- * first and slowing, it is 100 px across at 2.5 s and 20 at 5 s, where it stays. A map
+ * first and slowing, it is 100 px across at 3.75 s and 20 at 7.5 s, where it stays. A map
  * smaller than 500 px at the start cannot pass both on one such curve: it falls to 20 px
- * at 5 s, slowing the same way.
+ * at 7.5 s, slowing the same way. The curve is worked out on a 5 s clock (the first pace
+ * tried) that runs at two thirds of real time.
  */
-export const FALL_S = 5;
+export const FALL_S = 7.5;
 export function fallSize(s0: number, t: number): number {
-  const at = Math.min(t, FALL_S);
+  const at = (Math.min(t, FALL_S) * 5) / FALL_S;
   const end = 20;
   if (s0 <= end) return s0;
   if (s0 > 500) {
-    /* ln S = ln s0 - a (1 - e^(-t/tau)), through 100 at 2.5 s and 20 at 5 s: with u = e^(-2.5/tau), 1 + u = ln(s0/20) / ln(s0/100). */
+    /* ln S = ln s0 - a (1 - e^(-t/tau)), through 100 at 2.5 and 20 at 5 on that clock: with u = e^(-2.5/tau), 1 + u = ln(s0/20) / ln(s0/100). */
     const u = Math.log(s0 / end) / Math.log(s0 / 100) - 1;
     if (u > 0.01 && u < 0.99) {
       const tau = -2.5 / Math.log(u);
@@ -83,7 +84,7 @@ export function fallSize(s0: number, t: number): number {
       return s0 * Math.exp(-a * (1 - Math.exp(-at / tau)));
     }
   }
-  const b = Math.log(s0 / end) / (1 - Math.exp(-FALL_S / 2));
+  const b = Math.log(s0 / end) / (1 - Math.exp(-5 / 2));
   return s0 * Math.exp(-b * (1 - Math.exp(-at / 2)));
 }
 /** Zoomed out past this, the moving board is not made a layer of its own (see markMoving). */
