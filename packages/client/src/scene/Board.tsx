@@ -939,8 +939,9 @@ function ShimmerFx({ fx }: { fx: Extract<Fx, { kind: 'shimmer' }> }) {
 /*
  * The signs a caster's sigil can show, in a square two units across about its
  * centre: holy ones (an ankh, a sun cross, an eye in a triangle) and arcane
- * ones, the old star-gazers' signs (Mercury, Mars, Jupiter, Saturn, the Moon
- * and the Ram).
+ * ones, the old star-gazers' signs (Mercury, Mars, Jupiter, Saturn, the Moon,
+ * the Ram, the Sun, the Bull, the Twins, the Lion, the Scales, the Water
+ * Bearer).
  */
 const HOLY_SIGNS = [
   'M0 -0.1 C-0.46 -0.3 -0.35 -0.66 0 -0.66 C0.35 -0.66 0.46 -0.3 0 -0.1 Z M-0.51 -0.03 L0.51 -0.03 M0 -0.1 L0 0.61',
@@ -954,6 +955,12 @@ const ARCANE_SIGNS = [
   'M-0.36 -0.9 L-0.36 0.24 M-0.64 -0.6 L-0.08 -0.6 M-0.36 0.02 C-0.24 -0.34 0.5 -0.4 0.44 0.08 C0.4 0.38 0.08 0.5 0.12 0.72 C0.14 0.86 0.3 0.9 0.42 0.82',
   'M0.18 -0.86 A0.86 0.86 0 1 0 0.18 0.86 A0.98 0.98 0 0 1 0.18 -0.86 Z',
   'M0 0.92 L0 -0.12 C0 -0.82 -0.74 -0.94 -0.78 -0.42 C-0.8 -0.16 -0.56 -0.06 -0.44 -0.2 M0 -0.12 C0 -0.82 0.74 -0.94 0.78 -0.42 C0.8 -0.16 0.56 -0.06 0.44 -0.2',
+  'M0 0 m-0.8 0 a0.8 0.8 0 1 0 1.6 0 a0.8 0.8 0 1 0 -1.6 0 M0 0 m-0.1 0 a0.1 0.1 0 1 0 0.2 0 a0.1 0.1 0 1 0 -0.2 0',
+  'M-0.8 -0.82 C-0.7 -0.25 0.7 -0.25 0.8 -0.82 M0 0.3 m-0.5 0 a0.5 0.5 0 1 0 1 0 a0.5 0.5 0 1 0 -1 0',
+  'M-0.7 -0.8 Q0 -0.55 0.7 -0.8 M-0.7 0.8 Q0 0.55 0.7 0.8 M-0.32 -0.66 L-0.32 0.66 M0.32 -0.66 L0.32 0.66',
+  'M-0.47 0.38 m-0.25 0 a0.25 0.25 0 1 0 0.5 0 a0.25 0.25 0 1 0 -0.5 0 M-0.22 0.38 C-0.3 -0.3 -0.1 -0.85 0.3 -0.8 C0.75 -0.75 0.7 -0.25 0.45 0.15 C0.25 0.45 0.35 0.85 0.72 0.7',
+  'M-0.85 0.6 L0.85 0.6 M-0.85 0.2 L-0.35 0.2 C-0.6 -0.1 -0.45 -0.7 0 -0.7 C0.45 -0.7 0.6 -0.1 0.35 0.2 L0.85 0.2',
+  'M-0.8 -0.1 L-0.4 -0.4 L0 -0.1 L0.4 -0.4 L0.8 -0.1 M-0.8 0.4 L-0.4 0.1 L0 0.4 L0.4 0.1 L0.8 0.4',
 ];
 
 /* A warlock's pentagram: a five-pointed star drawn in one stroke, in a circle (or two). */
@@ -969,8 +976,6 @@ const PACT_SIGNS = [`${pentagram(0.9)} ${circle(0.97)}`, `${pentagram(0.82)} ${c
 
 /* How big a casting sign shows against the caster's token. */
 const SIGIL_SCALE = 0.6;
-/* How long one arcane glyph lingers as the next comes in. */
-const SIGIL_OVERLAP_MS = 200;
 
 /**
  * A spell going off: its sign shines over the caster, while smaller signs of
@@ -982,9 +987,7 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX;
   const family = fx.style === 'holy' ? HOLY_SIGNS : fx.style === 'pact' ? PACT_SIGNS : ARCANE_SIGNS;
-  /* An arcane caster's sign takes turns: three different glyphs, one after another, each fading into the next. */
-  const signs = fx.style === 'arcane' ? [0, 1, 2].map((i) => (fx.glyph + i * 2) % family.length) : [fx.glyph % family.length];
-  const turn = fx.duration / signs.length;
+  const main = fx.glyph % family.length;
   const s = Math.max(r * 1.4, 24) * SIGIL_SCALE;
   /* The drops: where each winks in (round the caster), how big, which sign, and when. */
   const drops = useMemo(() => {
@@ -996,11 +999,11 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
         x: Math.cos(a) * d,
         y: Math.sin(a) * d,
         k: Math.max(r, 10) * (0.3 + rand() * 0.18) * SIGIL_SCALE,
-        g: Math.floor(rand() * family.length),
+        g: (main + 1 + Math.floor(rand() * (family.length - 1))) % family.length,
         lag: 120 + Math.round((i / 9) * (fx.duration - 900) + rand() * 120),
       };
     });
-  }, [fx.seed, fx.duration, r, s, family.length]);
+  }, [fx.seed, fx.duration, r, s, family.length, main]);
   const tube = (d: string) => (
     <>
       <path d={d} className="sigil-glow" />
@@ -1016,15 +1019,9 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
           </g>
         </g>
       ))}
-      {signs.map((g, i) => (
-        <g
-          key={i}
-          className="sigil-sign"
-          style={{ animationDelay: `${fx.delay + i * turn}ms`, animationDuration: `${turn + (i < signs.length - 1 ? SIGIL_OVERLAP_MS : 0)}ms` }}
-        >
-          <g transform={`scale(${s})`}>{tube(family[g]!)}</g>
-        </g>
-      ))}
+      <g className="sigil-sign" style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` }}>
+        <g transform={`scale(${s})`}>{tube(family[main]!)}</g>
+      </g>
     </g>
   );
 }
