@@ -139,6 +139,8 @@ export interface BoardProps {
     radiusFt?: number;
     inOnly?: boolean;
     /** A place (in feet) rather than a token. */ pos?: { x: number; y: number };
+    /** Only if it is off screen now (or at its very edge): a token already in view stays where it is. */
+    ifHidden?: boolean;
   } | null;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
@@ -3289,6 +3291,11 @@ export function Board(props: BoardProps) {
     const v = viewport.current;
     const cr = props.centerOn?.pos ? { pos: props.centerOn.pos } : props.centerOn ? board.creatures[props.centerOn.id] : undefined;
     if (!v || !cr) return;
+    if (props.centerOn!.ifHidden) {
+      const at = onScreen({ x: (cr.pos.x + 0.5) * PX, y: (cr.pos.y + 0.5) * PX }, 0, viewOf(live.current.cam));
+      const edge = 40;
+      if (at.x >= edge && at.y >= edge && at.x <= v.clientWidth - edge && at.y <= v.clientHeight - edge) return;
+    }
     const want = props.centerOn!.radiusFt;
     const close = want ? Math.min(4, Math.max(0.25, Math.min(v.clientWidth, v.clientHeight) / (2 * want * PX))) : live.current.zoom;
     const z = props.centerOn!.inOnly ? Math.max(close, live.current.zoom) : close;

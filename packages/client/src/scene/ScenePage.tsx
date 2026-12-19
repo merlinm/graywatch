@@ -242,7 +242,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [selected, setSelected] = useState<string | null>(null);
   /* The initiative strip: the token pointed at there (ringed on the map too), and a token to bring to the middle of the map. */
   const [initHover, setInitHover] = useState<string | null>(null);
-  const [centerOn, setCenterOn] = useState<{ id: string; n: number; radiusFt?: number; inOnly?: boolean } | null>(null);
+  const [centerOn, setCenterOn] = useState<{ id: string; n: number; radiusFt?: number; inOnly?: boolean; ifHidden?: boolean } | null>(null);
+  /* When the user last moved the map by hand (a drag, the wheel, the pan keys): the camera leaves it be for a while after. */
+  const handMoved = useRef(0);
+  useEffect(() => {
+    const mark = (e: Event) => {
+      if (e.type === 'keydown' && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes((e as KeyboardEvent).key.toLowerCase()))
+        return;
+      if (e.type !== 'keydown' && !(e.target as HTMLElement | null)?.closest?.('.viewport')) return;
+      handMoved.current = Date.now();
+    };
+    window.addEventListener('wheel', mark, { capture: true, passive: true });
+    window.addEventListener('pointerdown', mark, { capture: true });
+    window.addEventListener('keydown', mark, { capture: true });
+    return () => {
+      window.removeEventListener('wheel', mark, { capture: true });
+      window.removeEventListener('pointerdown', mark, { capture: true });
+      window.removeEventListener('keydown', mark, { capture: true });
+    };
+  }, []);
   const initStrip = useRef<HTMLDivElement>(null);
   const initBox = useRef<HTMLDivElement>(null);
   const [inspect, setInspect] = useState<string | null>(null);
@@ -518,6 +536,25 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const now = Date.now();
     return !!boardRef.current?.creatures[id]?.inCombat && walksRef.current.some((w) => w.creatureId === id && now < w.start + w.duration);
   };
+  /*
+   * An effect's time on the map runs only while the map stands still: its
+   * animations pause while the map pans or zooms (html.map-moving), so it is
+   * taken off only once it has had its whole lifetime in view.
+   */
+  const expireFx = (id: number, ms: number) => {
+    let left = ms;
+    let last = Date.now();
+    const tick = () => {
+      const now = Date.now();
+      if (!document.documentElement.classList.contains('map-moving')) left -= now - last;
+      last = now;
+      if (left <= 0) setFx((f) => f.filter((x) => x.id !== id));
+      else setTimeout(tick, Math.min(100, left));
+    };
+    setTimeout(tick, Math.min(100, ms));
+  };
+  const myId = useRef(String(me.accountId));
+  myId.current = String(me.accountId);
   const show = useCallback(
     (events: StoredEvent[]) => {
       setLog((l) => [...l, ...events].sort((a, b) => a.gpos - b.gpos).slice(-400));
@@ -534,8 +571,14 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       const made = effectsFor(events, b, { engineOff: engineOffRef.current });
       if (made.length) {
         setFx((f) => [...f, ...made]);
-        for (const m of made) setTimeout(() => setFx((f) => f.filter((x) => x.id !== m.id)), lifetime(m));
+        for (const m of made) expireFx(m.id, lifetime(m));
       }
+      /* A spell cast by a creature someone else plays, off screen: the map goes to it, unless the user has just moved the map. */
+      const cast = events.find((e) => e.type === 'spell.cast');
+      const casterId = cast ? (cast.payload as { casterId?: string }).casterId : undefined;
+      const caster = casterId ? b.creatures[casterId] : undefined;
+      const own = caster && (caster.controller === myId.current || (gmRef.current && caster.controller === null));
+      if (caster && !own && Date.now() - handMoved.current > 4000) setCenterOn((o) => ({ id: caster.id, n: (o?.n ?? 0) + 1, ifHidden: true }));
     },
     [rollDice] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
