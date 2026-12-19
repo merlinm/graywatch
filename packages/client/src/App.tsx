@@ -72,12 +72,21 @@ export function App() {
   if (me === undefined) return <p>Loading…</p>;
   if (me === null) return hash === '#/about' ? <AboutPage signedOut /> : <SignIn onDone={load} />;
 
+  const signOut = async () => {
+    await api('POST', '/signout');
+    session.forget();
+    setGreet(false);
+    setAdmin(null);
+    setMe(null);
+  };
+  /* The Admin rows of the menu under the name, where this browser has unlocked it. */
+  const adminRows = admin?.admin || admin?.impersonating ? (close: () => void) => <AdminItems state={admin} onChange={reloadAdmin} close={close} /> : null;
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
   /* The full-window pages draw their own frame; the confirm window goes with them, or their questions are never shown. */
   if (scene)
     return (
       <>
-        <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} />
+        <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} onSignOut={signOut} admin={adminRows} />
         <DialogHost />
       </>
     );
@@ -98,21 +107,9 @@ export function App() {
   const homebrewClass = /^#\/homebrew\/classes\/([a-z0-9-]+)$/.exec(hash);
   const invite = /^#\/invite\/([\w-]+)$/.exec(hash);
   const help = /^#\/help(?:\/([a-z-]+)(?:\/([a-z-]+))?)?$/.exec(hash);
-  const signOut = async () => {
-    await api('POST', '/signout');
-    session.forget();
-    setGreet(false);
-    setAdmin(null);
-    setMe(null);
-  };
   return (
     <div className="shell">
-      <TopNav
-        me={me}
-        crumbs={crumbsFor(hash, me)}
-        onSignOut={signOut}
-        admin={admin?.admin || admin?.impersonating ? (close) => <AdminItems state={admin} onChange={reloadAdmin} close={close} /> : null}
-      />
+      <TopNav me={me} crumbs={crumbsFor(hash, me)} onSignOut={signOut} admin={adminRows} />
       <main className="shell-main">
         {unchosenName(me.displayName) && hash !== '#/account' && (
           <p className="choose-name">

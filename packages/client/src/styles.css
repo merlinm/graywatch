@@ -9694,7 +9694,8 @@ button.primary.ignite:not(:disabled) {
 .topnav .main-menu {
   margin-left: auto;
 }
-.topnav .main-menu summary.who {
+.topnav .main-menu summary.who,
+.topbar .main-menu summary.who {
   font-variant: normal;
   font-style: italic;
   letter-spacing: normal;
@@ -9704,14 +9705,16 @@ button.primary.ignite:not(:disabled) {
   display: flex;
   flex-direction: column;
 }
-.topnav .nav-menu-list .nav-sub-head {
+.topnav .nav-menu-list .nav-sub-head,
+.topbar .nav-menu-list .nav-sub-head {
   padding: 6px 14px 6px 22px;
   text-align: left;
   text-decoration: none;
   color: var(--ink);
   white-space: nowrap;
 }
-.topnav .nav-menu-list .nav-sub-head::before {
+.topnav .nav-menu-list .nav-sub-head::before,
+.topbar .nav-menu-list .nav-sub-head::before {
   content: '‹';
   position: absolute;
   left: 9px;
@@ -16955,16 +16958,23 @@ button.cast-go.ready {
 }
 
 /* The site admin (admin.tsx): the menu's lock as a menu row, the players' table, and the name while signed in as a player. */
-.topnav .nav-menu-list button.link {
+.topnav .nav-menu-list button.link,
+.topbar .nav-menu-list button.link {
   padding: 6px 14px;
   text-decoration: none;
   text-align: left;
   color: var(--ink);
   white-space: nowrap;
 }
-.topnav .nav-menu-list button.link:hover {
+.topnav .nav-menu-list button.link:hover,
+.topbar .nav-menu-list button.link:hover {
   background: #efe7d6;
   text-decoration: none;
+}
+/* A submenu's head keeps room for its arrow. */
+.topnav .nav-menu-list button.nav-sub-head,
+.topbar .nav-menu-list button.nav-sub-head {
+  padding-left: 22px;
 }
 .admin-page .admin-unlock {
   display: flex;

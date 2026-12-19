@@ -87,7 +87,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
   dim: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
   dark: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 };
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { CampaignGuide, LogContext, ScreenFx, Sigil } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
@@ -114,7 +114,7 @@ import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
 import { DEFAULT_MOTION, PACE, motionOf, type Motion } from '../motion';
 import { HEAD, ROLL_MS, heroOf, placeThrows, seatAngles, seatsFor, stayMs, type Seat, type Shown } from './DiceTray';
-import { Brand, HelpMenu, LibraryMenu } from '../nav';
+import { Brand, NameMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
 import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
@@ -225,7 +225,19 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('');
 
-export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: number; sceneId: number }) {
+export function ScenePage({
+  me,
+  campaignId,
+  sceneId,
+  onSignOut,
+  admin,
+}: {
+  me: Me;
+  campaignId: number;
+  sceneId: number;
+  onSignOut(): void;
+  admin?: ((close: () => void) => ReactNode) | null;
+}) {
   const [view, setView] = useState<SceneView | null>(null);
   const viewRef = useRef<SceneView | null>(null);
   viewRef.current = view;
@@ -2777,9 +2789,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                 </>
               )}
             </span>
-            <button className="help-link" title="What these controls are for" aria-label="Help on these controls" onClick={openHelp}>
-              ?
-            </button>
           </span>
         ) : (
           <>
@@ -2815,12 +2824,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </>
         )}
         <span className="spacer" />
-        <LibraryMenu me={me} newTab />
-        <HelpMenu newTab />
-        <a className="muted who" href="#/account" target="_blank" rel="noopener" title="Your account: the name other players see">
-          {me.displayName}
-          {gm ? ' · GM' : ''}
-        </a>
+        <NameMenu me={me} label={`${me.displayName}${gm ? ' · GM' : ''}`} newTab onSignOut={onSignOut} admin={admin} />
+        <button className="help-link" title="What the map's controls are for" aria-label="Help on the map's controls" onClick={openHelp}>
+          ?
+        </button>
         <button
           className="icon"
           aria-label={rightOpen ? 'Hide the log panel' : 'Show the log panel'}
