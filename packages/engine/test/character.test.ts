@@ -923,6 +923,8 @@ describe('character stream', () => {
     adjust(armor, { brands: [{ id: 'resistance', type: 'fire' }, { id: 'adamantine' }] });
     expect(sheet().resist).toContain('fire');
     expect(sheet().traits?.adamantine).toBe(true);
+    /* Told on the map as standing effects: the armor worn, with what it does. */
+    expect(sheet().traits?.gear).toContainEqual({ name: expect.any(String), kind: 'armor', detail: expect.stringMatching(/Resistance: fire.*Adamantine/) });
     /* An arrow-catching shield counts only in use. */
     const shield = 'srd51:armor:shield';
     if (!sheet().items.some((x) => x.id === shield)) c.do({ type: 'character.inventory', op: 'add', item: shield });

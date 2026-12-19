@@ -396,6 +396,8 @@ export interface CreatureTraits {
   adamantine?: boolean;
   /** An Arrow-catching shield carried: +2 AC against ranged attacks. */
   arrowCatching?: boolean;
+  /** Its adjusted gear in use (armor worn, a shield carried, weapons in hand): each one's name and what the engine plays from it. */
+  gear?: { name: string; kind: 'weapon' | 'armor' | 'shield'; detail: string }[];
   /** Sacred Weapon: a Channel Divinity use for `bonus` on weapon attack rolls for a minute. */
   sacredWeapon?: { bonus: number };
   /** Turn Undead or Turn the Unholy: a Channel Divinity use; creatures of `types` within 30 ft save or are turned (destroyed at or under `destroyCr`). */

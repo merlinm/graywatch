@@ -160,6 +160,21 @@ export function timeLeft(endsAt: number | null, clock: number | null, inCombat: 
  * The status of a creature (a scene's creature, or a character's live state
  * off the map). `clock` is the game clock in seconds; null where it isn't known.
  */
+/** Its adjusted gear in use (CreatureTraits.gear), as standing effects: armor and a shield a ward, a weapon a boon. */
+export function gearStatus(traits: CreatureTraits | undefined): StatusEntry[] {
+  return (traits?.gear ?? []).map((g, i) => ({
+    key: `gear:${i}`,
+    kind: 'effect',
+    icon: g.kind === 'weapon' ? 'boon' : 'ward',
+    label: g.name,
+    detail: `${g.detail}.`,
+    bad: false,
+    source: null,
+    left: null,
+    effectId: null,
+  }));
+}
+
 export function statusOf(
   v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'> & { helps?: Help[]; traits?: CreatureTraits; usesSpent?: Record<string, number> },
   clock: number | null,

@@ -9,6 +9,7 @@ import {
   aimsAtPoint,
   deriveSheet,
   type Attack,
+  gearStatus,
   statusOf,
   rangeOf,
   aimsToward,
@@ -3205,7 +3206,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           {!gm &&
             (() => {
               const own = actor && mine(actor.id) ? actor : menuC;
-              const entries = own ? statusOf(own, scene.clock, own.inCombat).filter((e) => e.kind !== 'concentration') : [];
+              const entries = own ? [...statusOf(own, scene.clock, own.inCombat).filter((e) => e.kind !== 'concentration'), ...gearStatus(own.traits)] : [];
               return entries.length ? (
                 <div className="map-status" aria-label={`${own!.name}: effects`}>
                   <StatusStrip key={own!.id} entries={entries} nameOf={nameOf} canEnd={() => false} onEnd={() => undefined} />

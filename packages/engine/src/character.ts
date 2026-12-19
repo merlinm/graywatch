@@ -2287,6 +2287,22 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   if (worn?.mod?.brands?.some((b) => b.id === 'adamantine')) traits.adamantine = true;
   for (const b of worn?.mod?.brands ?? []) if (b.id === 'resistance') acc.resist.add(b.type);
   if (shield && shieldDef?.mod?.brands?.some((b) => b.id === 'arrow-catching')) traits.arrowCatching = true;
+  /* The adjusted gear in use, told as standing effects on the map: its bonus and its brands. */
+  const inUse: { def: { name: string; mod?: ItemMod }; kind: 'weapon' | 'armor' | 'shield' }[] = [
+    ...(worn ? [{ def: worn, kind: 'armor' as const }] : []),
+    ...(shield && shieldDef ? [{ def: shieldDef, kind: 'shield' as const }] : []),
+    ...readied.map((w) => ({ def: w, kind: 'weapon' as const })),
+  ];
+  for (const { def, kind } of inUse) {
+    const m = def.mod;
+    if (plainMod(m)) continue;
+    const parts = [
+      ...(m!.ac ? [`${signed(m!.ac)} AC`] : []),
+      ...(m!.hit || m!.dmg ? [`${signed(m!.hit ?? 0)} to hit, ${signed(m!.dmg ?? 0)} damage`] : []),
+      ...(m!.brands ?? []).map(brandWords),
+    ];
+    if (parts.length) (traits.gear ??= []).push({ name: def.name, kind, detail: parts.join('; ') });
+  }
   /* A Holy Avenger drawn: its aura, 30 ft for a paladin of 17th level, else 10. */
   if (readied.some((w) => w.mod?.brands?.some((b) => b.id === 'holy-avenger')))
     traits.holyAura = { rangeFt: (classLevels.get('srd51:class:paladin') ?? 0) >= 17 ? 30 : 10 };
