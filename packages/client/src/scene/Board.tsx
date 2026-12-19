@@ -969,6 +969,8 @@ const PACT_SIGNS = [`${pentagram(0.9)} ${circle(0.97)}`, `${pentagram(0.82)} ${c
 
 /* How big a casting sign shows against the caster's token. */
 const SIGIL_SCALE = 0.6;
+/* How long one arcane glyph lingers as the next comes in. */
+const SIGIL_OVERLAP_MS = 200;
 
 /**
  * A spell going off: its sign shines over the caster, while smaller signs of
@@ -980,7 +982,9 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX;
   const family = fx.style === 'holy' ? HOLY_SIGNS : fx.style === 'pact' ? PACT_SIGNS : ARCANE_SIGNS;
-  const sign = family[fx.glyph % family.length]!;
+  /* An arcane caster's sign takes turns: three different glyphs, one after another, each fading into the next. */
+  const signs = fx.style === 'arcane' ? [0, 1, 2].map((i) => (fx.glyph + i * 2) % family.length) : [fx.glyph % family.length];
+  const turn = fx.duration / signs.length;
   const s = Math.max(r * 1.4, 24) * SIGIL_SCALE;
   /* The drops: where each winks in (round the caster), how big, which sign, and when. */
   const drops = useMemo(() => {
@@ -1008,17 +1012,19 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
       {drops.map((p, i) => (
         <g key={i} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}>
           <g className="sigil-drop" style={{ animationDelay: `${fx.delay + p.lag}ms` }}>
-            <g className="sigil-turn" style={{ animationDelay: `${fx.delay + p.lag}ms` }}>
-              <g transform={`scale(${p.k.toFixed(2)})`}>{tube(family[p.g]!)}</g>
-            </g>
+            <g transform={`scale(${p.k.toFixed(2)})`}>{tube(family[p.g]!)}</g>
           </g>
         </g>
       ))}
-      <g className="sigil-sign" style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` }}>
-        <g className="sigil-turn" style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` }}>
-          <g transform={`scale(${s})`}>{tube(sign)}</g>
+      {signs.map((g, i) => (
+        <g
+          key={i}
+          className="sigil-sign"
+          style={{ animationDelay: `${fx.delay + i * turn}ms`, animationDuration: `${turn + (i < signs.length - 1 ? SIGIL_OVERLAP_MS : 0)}ms` }}
+        >
+          <g transform={`scale(${s})`}>{tube(family[g]!)}</g>
         </g>
-      </g>
+      ))}
     </g>
   );
 }

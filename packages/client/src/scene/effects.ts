@@ -165,6 +165,8 @@ export const WAVE_TRAVEL_MS = 480;
 export const SHOVE_MS = 420;
 export const SHIMMER_MS = 1400;
 export const SIGIL_MS = 1500;
+/* An arcane caster's sigil runs a little longer: three glyphs take their turn on top. */
+export const ARCANE_SIGIL_MS = 2100;
 
 /** The neon a caster's sigil shines in: gold for a holy sign, argon violet for an arcane one unless what the spell deals has a colour of its own. */
 const DIVINE_NEON = '#ffd84a';
@@ -732,7 +734,7 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
               seed: Math.floor(Math.random() * 1e9),
               color: style === 'holy' ? DIVINE_NEON : style === 'pact' ? PACT_NEON : (NEON[damageTypeOf(sp) ?? ''] ?? ARGON),
               delay: 0,
-              duration: SIGIL_MS,
+              duration: style === 'arcane' ? ARCANE_SIGIL_MS : SIGIL_MS,
             });
         }
         if (engineOff && sp?.steps.some((st) => st.op === 'attack') && !PRISMATIC.has(sp.id))
