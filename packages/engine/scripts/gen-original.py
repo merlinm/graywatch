@@ -359,13 +359,18 @@ sub('paladin', 'thorns', 'Oath of Thorns', 'Penitents who wear the thorn as thei
         data={'vigil': True})]),
     '9': G(spells=sp('beacon-of-hope', 'revivify')),
 })
-sub('paladin', 'broken-chain', 'Oath of the Broken Chain', 'Liberators sworn to break every chain and stand between the weak and those who would bind them.', {
-    '3': G(spells=sp('undertow', 'sanctuary'), resist=['psychic'], features=[
-        feat('unbound', 'Unbound', 'No will but your own: you resist psychic damage, and always have Undertow and Sanctuary prepared.'),
-        feat('cd-shatter-bonds', 'Channel Divinity: Shatter Bonds', 'As an action, end being grappled, restrained or charmed for you and allies within 10 ft.', auto=False)]),
-    '5': G(spells=sp('shatter', 'misty-step')),
-    '7': G(features=[feat('freedoms-stride', "Freedom's Stride", '+10 ft speed.', data={'speedBonus': 10})]),
-    '9': G(spells=sp('haste', 'remove-curse')),
+sub('paladin', 'shackled-knight', 'Shackled Knight', 'Knights who broke their oath and kept its chains. No vow binds them now, only the weight of the one they broke, and they lay that weight on everyone they fight.', {
+    '3': G(spells=sp('command', 'inflict-wounds'), features=[
+        feat('weight-of-the-vow', 'Weight of the Vow', 'The oath is gone, but its weight is not, and you lay it on others. Once on each of your turns, when you hit with a melee weapon attack, the target takes an extra 1d6 necrotic damage and its speed drops by 10 ft until the end of its next turn. You always have Command and Inflict Wounds prepared.',
+             data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d6', 'type': 'necrotic', 'oncePerTurn': True})),
+        feat('cd-binding-chain', 'Channel Divinity: Binding Chain', 'As a bonus action, you cast a spectral chain at one creature you can see within 30 ft. It makes a Strength save against your spell save DC: on a failure it is dragged up to 15 ft toward you and restrained until the end of its next turn.',
+             data={'bindingChain': True}),
+        feat('cd-forsworn-strength', 'Channel Divinity: Forsworn Strength', 'As an action, you draw on the power of the oath you broke. For 1 minute your weapon hits deal an extra 1d8 necrotic damage, and you gain temporary hit points equal to your paladin level.',
+             data={'forswornStrength': True})]),
+    '5': G(spells=sp('hold-person', 'ray-of-enfeeblement')),
+    '7': G(features=[feat('aura-of-shackles', 'Aura of Shackles', "Chains drag at everything near you. While you are conscious, foes within 10 ft of you can't regain hit points, and you and your allies within it have resistance to necrotic damage. At 18th level the aura reaches 30 ft.",
+        data={'shackles': True})]),
+    '9': G(spells=sp('bestow-curse', 'slow')),
 })
 
 # ---------------------------------------------------------------- ranger (3, 7, 11; known: granted spells are always known)

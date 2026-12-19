@@ -168,6 +168,10 @@ export interface FeatureData {
   nova?: boolean;
   guidingStar?: boolean;
   gravity?: boolean;
+  /** Shackled Knight: CreatureTraits.bindingChain, forswornStrength and shackles. */
+  bindingChain?: boolean;
+  forswornStrength?: boolean;
+  shackles?: boolean;
   /** Paladin auras (CreatureTraits.auras). */
   auraProtection?: boolean;
   auraCourage?: boolean;
@@ -2044,6 +2048,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.nova) traits.nova = { bonus: levelFor(f.id) };
     if (f.data?.guidingStar) traits.guidingStar = { bonus: Math.max(1, mods.cha) + prof, dice: '1d8' };
     if (f.data?.gravity) traits.gravity = { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 };
+    if (f.data?.bindingChain) traits.bindingChain = true;
+    if (f.data?.forswornStrength) traits.forswornStrength = { tempHp: levelFor(f.id) };
+    if (f.data?.shackles) traits.shackles = { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

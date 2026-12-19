@@ -202,6 +202,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'shadows.merge',
   'offering.give',
   'nova',
+  'chain.bind',
+  'forsworn.strength',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -241,6 +243,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'shadows.merge',
   'offering.give',
   'nova',
+  'chain.bind',
+  'forsworn.strength',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -691,12 +695,33 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
   }
 }
 
-function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; rolls: number[]; bonus: number }) {
+function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; rolls: number[]; bonus: number }, byGm = false) {
   if (!isAlive(target) || target.death.dead) fail('target_dead', `${target.name} is dead`);
+  /* Aura of Shackles: a foe in a Shackled Knight's aura regains nothing (the GM's own hand still heals). */
+  const knight = byGm ? undefined : shacklerOf(c, target);
+  if (knight) {
+    scene(c, { type: 'healing.denied', targetId: target.id, byId: knight.id });
+    return;
+  }
   const hpAfter = Math.min(target.maxHp, target.hp + amount);
   live(c, target.id, { type: 'hp.healed', targetId: target.id, amount, hpBefore: target.hp, hpAfter, ...(roll ? { roll } : {}) });
   /* Coming back from 0 HP wakes a dying creature, but not one an effect holds asleep. */
   if (target.hp === 0 && hpAfter > 0 && !imposedByEffect(c, target.id, 'unconscious', null)) removeCondition(c, target, 'unconscious');
+}
+
+/** A conscious Shackled Knight hostile to the creature, with it inside the Aura of Shackles. */
+function shacklerOf(c: Ctx, target: Creature): Creature | undefined {
+  if (!c.w.map) return undefined;
+  return Object.values(board(c).creatures).find(
+    (g) =>
+      !!g.traits?.shackles &&
+      g.id !== target.id &&
+      g.hp > 0 &&
+      !g.death.dead &&
+      !g.conditions.includes('unconscious') &&
+      isHostile(g, target) &&
+      withinFt(g, target, g.traits.shackles.rangeFt),
+  );
 }
 
 /** Rolls the extra dice effects add to a roll (Bless). */
@@ -1194,8 +1219,17 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       /* Shoved away (Thunderwave): forced movement, so no cost and no opportunity attacks. Even a creature dropped by the damage goes. */
       if (then.push && !success && creatureOf(c.w, targetId)) {
         const who = view(c, targetId);
-        const p = pushTo(board(c), who, then.push.from, then.push.ft);
-        if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...who.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+        const p = pushTo(board(c), who, then.push.from, then.push.ft, then.push.pull);
+        if (p.ft > 0 || p.stoppedBy)
+          scene(c, {
+            type: 'pushed',
+            creatureId: targetId,
+            from: { ...who.pos },
+            to: p.to,
+            ft: p.ft,
+            stoppedBy: p.stoppedBy,
+            ...(then.push.pull ? { pulled: true } : {}),
+          });
       }
       const fx = then.effect;
       if (fx) {
@@ -1650,6 +1684,9 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     dealDamage(c, attackerId, targetId, records, crit);
   }
   if (smite) brand(c, attackerId, targetId, smite);
+  /* Weight of the Vow: the hit that earned its necrotic drags the target's feet until the end of its next turn. */
+  const weighed = carry.extras.includes('weight-of-the-vow') ? creatureOf(c.w, targetId) : undefined;
+  if (weighed && isAlive(weighed) && !weighed.death.dead) vowWeighs(c, attackerId, weighed);
   /* Divine Smite: the hit spends the readied slot. */
   if (divine) {
     live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
@@ -1740,6 +1777,26 @@ function scourge(c: Ctx, t: Creature) {
     endsAt: inFight ? null : c.w.scene.clock + 12,
     tickOn: null,
     untilTurnEnd: mark,
+  });
+}
+
+/** Weight of the Vow: 10 ft less speed until the end of the creature's next turn (a new weight replaces the old). */
+function vowWeighs(c: Ctx, knightId: string, t: Creature) {
+  const inFight = !!c.w.scene.combat && t.inCombat;
+  for (const fx of t.effects) if (fx.spellId === 'weight-of-the-vow') loseEffect(c, t.id, fx.id, 'weighed anew', true);
+  gainEffect(c, t.id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-vow`,
+    spellId: 'weight-of-the-vow',
+    name: 'Weight of the Vow',
+    caster: refOf(c, knightId),
+    concentration: false,
+    conditions: [],
+    mods: { speedBonus: -10 },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: inFight ? null : c.w.scene.clock + 6,
+    tickOn: null,
+    untilTurnEnd: inFight ? turnMark(c) : null,
   });
 }
 
@@ -1836,7 +1893,7 @@ function divineSmite(attacker: Creature, t: Creature, carry: HitCarry): { level:
 }
 
 /** A creature using a feature's action: on its turn in a fight (its action not yet spent), or at any time outside one. */
-function paladinActs(c: Ctx, id: string): Creature {
+function paladinActs(c: Ctx, id: string, cost: 'action' | 'bonus' = 'action'): Creature {
   const seen = view(c, id);
   const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
   const who = inFight ? acting(c, seen.id) : seen;
@@ -1845,7 +1902,8 @@ function paladinActs(c: Ctx, id: string): Creature {
     control(c, who);
   }
   if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
-  if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+  if (inFight && cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+  if (inFight && cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
   return who;
 }
 
@@ -5315,6 +5373,61 @@ const HANDLERS: Handlers = {
     });
   },
 
+  /* Binding Chain: a bonus action and a Channel Divinity use; a Strength save or dragged 15 ft closer and restrained until the end of its next turn. */
+  'chain.bind'(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    if (!who.traits?.bindingChain) fail('invalid', `${who.name} has no Binding Chain`);
+    const t = view(c, i.targetId);
+    if (t.id === who.id) fail('invalid', 'the chain is cast at someone else');
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is down`);
+    if (!withinFt(who, t, 30)) fail('out_of_range', `${t.name} is more than 30 ft away`);
+    const spent = divinitySpent(who);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Binding Chain' });
+    scene(c, { type: 'chain.bound', creatureId: who.id, targetId: t.id });
+    const inFight = !!c.w.scene.combat && t.inCombat;
+    const effect: CreatureEffect = {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-chain`,
+      spellId: 'binding-chain',
+      name: 'Binding Chain',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: ['restrained'],
+      mods: {},
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: inFight ? null : c.w.scene.clock + 6,
+      tickOn: null,
+      untilTurnEnd: inFight ? turnMark(c) : null,
+    };
+    const dc = who.spellcasting?.saveDc ?? 8 + who.profBonus + abilityMod(who.abilities.cha);
+    requestSave(c, t, 'str', dc, 'Binding Chain', who.id, { op: 'spell', damage: [], half: false, effect, push: { from: { ...who.pos }, ft: 15, pull: true } });
+  },
+
+  /* Forsworn Strength: an action and a Channel Divinity use; 1d8 more necrotic on weapon hits for a minute, and temporary hit points. */
+  'forsworn.strength'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const strength = who.traits?.forswornStrength ?? fail('invalid', `${who.name} has no Forsworn Strength`);
+    const spent = divinitySpent(who);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Forsworn Strength' });
+    scene(c, { type: 'divinity.channeled', creatureId: who.id, name: 'Forsworn Strength' });
+    for (const fx of who.effects) if (fx.spellId === 'forsworn-strength') loseEffect(c, who.id, fx.id, 'channeled anew');
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-forsworn`,
+      spellId: 'forsworn-strength',
+      name: 'Forsworn Strength',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { hitDice: { dice: '1d8', type: 'necrotic' } },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 60,
+      tickOn: who.id,
+    });
+    if (strength.tempHp > who.tempHp)
+      live(c, who.id, { type: 'tempHp.gained', targetId: who.id, before: who.tempHp, after: strength.tempHp, source: 'Forsworn Strength' });
+  },
+
   'turn.unholy'(c, i) {
     const who = paladinActs(c, i.creatureId);
     const turning = who.traits?.turning ?? fail('invalid', `${who.name} cannot turn the unholy`);
@@ -6120,7 +6233,7 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     const t = view(c, i.targetId);
     if (!Number.isInteger(i.amount) || i.amount < 1 || i.amount > 10000) fail('invalid', 'amount must be a positive whole number');
-    heal(c, t, i.amount);
+    heal(c, t, i.amount, undefined, true);
   },
 
   'gm.set'(c, i) {
@@ -6145,10 +6258,10 @@ const HANDLERS: Handlers = {
       const t = creatureOf(c.w, w0.id);
       if (!t || t.death.dead || (t.kind === 'monster' && t.hp === 0)) continue;
       if (i.op === 'heal') {
-        if (t.hp < t.maxHp) heal(c, t, Math.min(amount!, t.maxHp - t.hp));
+        if (t.hp < t.maxHp) heal(c, t, Math.min(amount!, t.maxHp - t.hp), undefined, true);
       } else if (i.op === 'damage') dealDamage(c, null, t.id, gmDamage(amount!), false);
       else if (i.op === 'one') {
-        if (t.hp === 0) heal(c, t, 1);
+        if (t.hp === 0) heal(c, t, 1, undefined, true);
         else if (t.hp > 1 || t.tempHp > 0) gmSet(c, t, { hp: 1, tempHp: 0 }, label ?? 'set to 1 HP');
       } else if (t.hp > 0) dealDamage(c, null, t.id, gmDamage(t.hp + t.tempHp), false);
     }

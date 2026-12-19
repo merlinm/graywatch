@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monster, monsterInit, type CharacterEvent, type CreatureTraits, type SceneLogEvent } from '../src';
+import { monster, monsterInit, weapon, weaponAttack, type CharacterEvent, type CreatureTraits, type SceneLogEvent } from '../src';
 import { applyCharacter, replayScene } from '../src';
 import { ev, GM, player, sq, Table, WIZARD } from './helpers';
 
@@ -408,5 +408,99 @@ describe("the paladin's own (SRD)", () => {
     expect(u.c('z').hp).toBe(0);
     expect(u.c('gh').hp).toBe(22);
     expect(u.c('gh').conditions).toContain('frightened');
+  });
+});
+
+/* The Shackled Knight (Graywatch's own, the oathbreaker): Weight of the Vow, Binding Chain, Forsworn Strength, Aura of Shackles. */
+describe('the Shackled Knight', () => {
+  const abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 };
+  const vowSword = {
+    ...weaponAttack(weapon('longsword')!, { abilities, profBonus: 2, proficient: true }),
+    conditional: [{ id: 'weight-of-the-vow', name: 'Weight of the Vow', dice: '1d6', type: 'necrotic' as const, oncePerTurn: true }],
+  };
+
+  it('Weight of the Vow: a melee hit deals 1d6 more necrotic and takes 10 ft off the target until the end of its next turn', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, { attacks: [vowSword] });
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    expect(t.c('g').speedFt).toBe(30);
+    /* Longsword 4 + 3, the vow 5. */
+    const r = t.do({ type: 'attack', attackerId: 'pal', targetId: 'g', attackId: vowSword.id }, [15, 4, 5], pal);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'g', total: 12 });
+    expect(ev(r, 'damage.dealt').parts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'necrotic', applied: 5 })]));
+    expect(t.c('g').speedFt).toBe(20);
+    t.do({ type: 'turn.end', creatureId: 'pal' }, [], pal);
+    expect(t.c('g').speedFt).toBe(20);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('g').speedFt).toBe(30);
+    replays(t);
+  });
+
+  it('Binding Chain: a bonus action; a failed Strength save drags the creature 15 ft closer and restrains it until the end of its next turn', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, oath({ bindingChain: true }));
+    t.monster(mob('goblin', 'g'), 8, 1);
+    t.monster(mob('goblin', 'g2'), 20, 1);
+    t.start([20, 2, 1]);
+    expect(t.refuse({ type: 'chain.bind', creatureId: 'pal', targetId: 'g2' }, pal)).toBe('out_of_range');
+    /* DC 10 (no spellcasting: 8 + 2 + Cha 0); the goblin rolls 5 - 1. */
+    const r = t.do({ type: 'chain.bind', creatureId: 'pal', targetId: 'g' }, [5], pal);
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g', ft: 15, pulled: true, to: sq(5, 1) });
+    expect(t.c('g').conditions).toContain('restrained');
+    expect(t.c('pal').turn.bonusUsed).toBe(true);
+    expect(t.c('pal').turn.actionUsed).toBe(false);
+    expect(t.c('pal').usesSpent?.['channel-divinity']).toBe(1);
+    for (let k = 0; k < 2; k++) t.do({ type: 'turn.end', creatureId: t.current! }, [], t.current === 'pal' ? pal : GM);
+    expect(t.c('g').conditions).not.toContain('restrained');
+    replays(t);
+
+    /* Saved: it stays where it is, free, and the use is spent all the same. */
+    const u = new Table({ rows: HALL });
+    u.hero('pal', 2, 1, oath({ bindingChain: true }));
+    u.monster(mob('goblin', 'g'), 8, 1);
+    u.start([20, 1]);
+    u.do({ type: 'chain.bind', creatureId: 'pal', targetId: 'g' }, [18], pal);
+    expect(u.c('g').pos).toEqual(sq(8, 1));
+    expect(u.c('g').conditions).not.toContain('restrained');
+    expect(u.c('pal').usesSpent?.['channel-divinity']).toBe(1);
+  });
+
+  it('Forsworn Strength: an action; temporary hit points, and 1d8 more necrotic on weapon hits for a minute', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, oath({ forswornStrength: { tempHp: 5 } }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'forsworn.strength', creatureId: 'pal' }, [], pal);
+    expect(t.c('pal').tempHp).toBe(5);
+    expect(t.c('pal').turn.actionUsed).toBe(true);
+    expect(t.refuse({ type: 'forsworn.strength', creatureId: 'pal' }, pal)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'pal' }, [], pal);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Longsword 4 + 3, the broken oath 6. */
+    const r = t.do({ type: 'attack', attackerId: 'pal', targetId: 'g', attackId: 'longsword' }, [15, 4, 6], pal);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'g', total: 13 });
+    replays(t);
+  });
+
+  it("Aura of Shackles: foes within 10 ft can't regain hit points; the knight's side there resists necrotic", () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, oath({ shackles: { rangeFt: 10 } }));
+    t.hero('ana', 4, 1, {});
+    t.hero('bo', 4, 2, { hp: 10, sheet: { traits: { layOnHands: { pool: 10 } } } }, { side: 'foe' });
+    t.hero('cy', 10, 1, { hp: 10 }, { side: 'foe' });
+    expect(t.c('pal').resist).toContain('necrotic');
+    expect(t.c('ana').resist).toContain('necrotic');
+    expect(t.c('bo').resist).not.toContain('necrotic');
+    /* Bo, within the aura, lays hands on itself: nothing comes back. */
+    const r = t.do({ type: 'lay.hands', creatureId: 'bo', targetId: 'bo' }, [], player('bo'));
+    expect(ev(r, 'healing.denied')).toMatchObject({ targetId: 'bo', byId: 'pal' });
+    expect(t.c('bo').hp).toBe(10);
+    /* Cy, outside it, heals; and the GM's hand heals anyone. */
+    t.do({ type: 'heal', targetId: 'cy', amount: 3 });
+    t.do({ type: 'heal', targetId: 'bo', amount: 3 });
+    expect(t.c('cy').hp).toBe(13);
+    expect(t.c('bo').hp).toBe(13);
+    replays(t);
   });
 });

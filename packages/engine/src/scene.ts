@@ -485,6 +485,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'rewound':
     case 'wounds.borne':
+    case 'healing.denied':
       break;
     case 'nova.burst':
     case 'hands.laid':
@@ -499,6 +500,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'shadows.merged': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
+      break;
+    }
+    case 'chain.bound': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.bonusUsed = true;
       break;
     }
     case 'glass.stepped':
@@ -846,7 +852,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   const walk = Math.max(body.speedFt, ...mods.map((m) => m.flyFt ?? 0)) + mods.reduce((n, m) => n + (m.speedBonus ?? 0), 0);
   let speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), walk);
   const darkvisionFt = Math.max(body.darkvisionFt ?? 0, ...mods.map((m) => m.darkvisionFt ?? 0));
-  const resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
+  let resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
   if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt))) speedFt = Math.floor(speedFt / 2);
   /* A Channel Weaver's static: enemies inside take no reactions and hold concentration less surely. */
@@ -864,6 +870,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     (k) => !body.conditionImmune.includes(k),
   );
   const resolve = verses.includes('resolve');
+  if (aura.shackled && !resist.includes('necrotic')) resist = [...resist, 'necrotic'];
   const traits =
     advSaves.length || resolve
       ? {
@@ -938,18 +945,23 @@ export function creatureOf(w: World, id: string): Creature | null {
 }
 
 /** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
-function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean } {
-  const out = { save: 0, courage: false, devotion: false };
+function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean; shackled: boolean } {
+  const out = { save: 0, courage: false, devotion: false, shackled: false };
   if (t.side === 'neutral') return out;
   for (const id of w.scene.tokenOrder) {
     const p = w.scene.tokens[id];
     const ch = p?.kind === 'character' ? w.characters[id] : undefined;
-    const a = ch?.sheet?.traits?.auras;
-    if (!p || !a || !ch?.live || p.side !== t.side || ch.live.hp <= 0 || ch.live.conditions.includes('unconscious')) continue;
-    if (!withinFt({ pos: p.pos, sizeFt: SIZE_FT[ch.sheet!.size] }, { pos: t.pos, sizeFt }, a.rangeFt)) continue;
-    out.save = Math.max(out.save, a.protection ?? 0);
-    out.courage ||= !!a.courage;
-    out.devotion ||= !!a.devotion;
+    const tr = ch?.sheet?.traits;
+    if (!p || !tr || !ch?.live || p.side !== t.side || ch.live.hp <= 0 || ch.live.conditions.includes('unconscious')) continue;
+    const from = { pos: p.pos, sizeFt: SIZE_FT[ch.sheet!.size] };
+    const a = tr.auras;
+    if (a && withinFt(from, { pos: t.pos, sizeFt }, a.rangeFt)) {
+      out.save = Math.max(out.save, a.protection ?? 0);
+      out.courage ||= !!a.courage;
+      out.devotion ||= !!a.devotion;
+    }
+    /* Aura of Shackles: the knight and its side within it resist necrotic. */
+    if (tr.shackles && withinFt(from, { pos: t.pos, sizeFt }, tr.shackles.rangeFt)) out.shackled = true;
   }
   return out;
 }

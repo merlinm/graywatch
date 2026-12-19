@@ -216,6 +216,27 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'offering.give', creatureId: c.id },
     });
   }
+  /* Shackled Knight: a chain cast to drag a creature in and hold it; the broken oath's strength in the knight's weapon. */
+  if (c.traits?.bindingChain && inCombat)
+    out.push({
+      key: 'binding-chain',
+      name: 'Binding Chain',
+      cost: 'bonus',
+      title: `Channel Divinity (${divinityLeft} left): a creature within 30 ft makes a Strength save or is dragged up to 15 ft toward you and restrained until the end of its next turn`,
+      why: bonus ?? (divinityLeft < 1 ? 'none left until a rest' : null),
+      pick: { kind: 'target', intent: 'chain.bind', name: 'Binding Chain', send: { type: 'chain.bind', creatureId: c.id } },
+    });
+  const forsworn = c.traits?.forswornStrength;
+  if (forsworn)
+    out.push({
+      key: 'forsworn-strength',
+      name: 'Forsworn Strength',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): for a minute your weapon hits deal 1d8 more necrotic, and you gain ${forsworn.tempHp} temporary hit points`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
+      intent: { type: 'forsworn.strength', creatureId: c.id },
+      lit: c.effects.some((fx) => fx.spellId === 'forsworn-strength'),
+    });
   /* The College of Masks: a mask is an action and an inspiration die; a new one takes the old one's place. */
   const masks = c.traits?.masks;
   if (masks) {

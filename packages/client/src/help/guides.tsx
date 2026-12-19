@@ -901,6 +901,14 @@ const HOUSE_RULES: HelpGuide = {
             their turn within 10 ft of you for your Charisma modifier in piercing, and the dying near you roll death saves with advantage.
           </li>
           <li>
+            <b>The Shackled Knight</b> (paladin, which replaces the Oath of the Broken Chain) is Graywatch's own: a knight who broke their oath and kept its
+            chains. <i>Weight of the Vow</i>: once a turn, a melee weapon hit deals 1d6 more necrotic and takes 10 ft off the target's speed until the end of
+            its next turn. Channel Divinity gives <i>Binding Chain</i> (a bonus action: a creature within 30 ft makes a Strength save or is dragged up to 15 ft
+            toward you and restrained until the end of its next turn) and <i>Forsworn Strength</i> (an action: 1d8 more necrotic on your weapon hits for a
+            minute, and temporary hit points equal to your paladin level). At 7th level the <i>Aura of Shackles</i> stops foes within 10 ft of you from
+            regaining hit points, and you and your allies there resist necrotic.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

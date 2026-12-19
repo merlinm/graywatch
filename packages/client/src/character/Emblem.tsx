@@ -62,7 +62,7 @@ const SUB: Record<string, { motif: string; palette?: Palette }> = {
   kengo: { motif: 'sword', palette: P('#7d8fa8', '#0e1420', '#eef4ff') },
   'radiant-star': { motif: 'star', palette: P('#3f6ab0', '#081428', '#fff7dc') },
   thorns: { motif: 'thorn', palette: P('#4f7a3a', '#0e1a08', '#f2e6c8') },
-  'broken-chain': { motif: 'chain', palette: P('#a08a5a', '#1f1808') },
+  'shackled-knight': { motif: 'chain', palette: P('#6e6a78', '#141218') },
   wyrmstalker: { motif: 'claws', palette: P('#9a3a2a', '#1a0804') },
   fogwalker: { motif: 'cloud', palette: P('#6f8494', '#10161c', '#eef4f8') },
   cardsharp: { motif: 'cards', palette: P('#9a2a3a', '#1c0408') },

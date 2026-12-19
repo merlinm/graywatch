@@ -543,6 +543,16 @@ describe("Graywatch's own subclasses", () => {
     expect(autoBuild(C('paladin'), 9, 'radiant-star').sheet.casting!.always).toEqual(
       expect.arrayContaining(['srd51:spell:daylight', 'srd51:spell:dispel-magic']),
     );
+    /* The Shackled Knight: the vow rides its melee weapons, Forsworn Strength grows with the paladin's level, the aura from 7th. */
+    const knight7 = autoBuild(C('paladin'), 7, 'shackled-knight').sheet;
+    expect(knight7.traits).toMatchObject({ bindingChain: true, forswornStrength: { tempHp: 7 }, shackles: { rangeFt: 10 } });
+    expect(
+      knight7.attacks.filter((x) => x.kind === 'melee' && x.source !== 'natural').every((x) => x.conditional?.some((d) => d.id === 'weight-of-the-vow')),
+    ).toBe(true);
+    expect(autoBuild(C('paladin'), 6, 'shackled-knight').sheet.traits?.shackles).toBeUndefined();
+    expect(autoBuild(C('paladin'), 9, 'shackled-knight').sheet.casting!.always).toEqual(
+      expect.arrayContaining(['srd51:spell:command', 'srd51:spell:hold-person', 'srd51:spell:slow']),
+    );
     /* A Bone Orchard warlock may learn Inflict Wounds, which no other warlock can. */
     const orchard = autoBuild(C('warlock'), 5, 'bone-orchard');
     expect(orchard.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('srd51:spell:inflict-wounds');

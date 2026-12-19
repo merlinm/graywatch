@@ -1596,53 +1596,65 @@
       }
     },
     {
-      "id": "broken-chain",
-      "label": "Oath of the Broken Chain",
-      "summary": "Liberators sworn to break every chain and stand between the weak and those who would bind them.",
+      "id": "shackled-knight",
+      "label": "Shackled Knight",
+      "summary": "Knights who broke their oath and kept its chains. No vow binds them now, only the weight of the one they broke, and they lay that weight on everyone they fight.",
       "levels": {
         "3": {
           "grants": {
-            "spells": ["original:spell:undertow", "srd51:spell:sanctuary"],
-            "resist": ["psychic"],
+            "spells": ["srd51:spell:command", "srd51:spell:inflict-wounds"],
             "features": [
               {
-                "id": "unbound",
-                "name": "Unbound",
-                "summary": "No will but your own: you resist psychic damage, and always have Undertow and Sanctuary prepared.",
-                "automated": true
+                "id": "weight-of-the-vow",
+                "name": "Weight of the Vow",
+                "summary": "The oath is gone, but its weight is not, and you lay it on others. Once on each of your turns, when you hit with a melee weapon attack, the target takes an extra 1d6 necrotic damage and its speed drops by 10 ft until the end of its next turn. You always have Command and Inflict Wounds prepared.",
+                "automated": true,
+                "data": {
+                  "weapon": {
+                    "kind": "melee",
+                    "needs": ["simple", "martial"],
+                    "extra": { "dice": "1d6", "type": "necrotic", "oncePerTurn": true }
+                  }
+                }
               },
               {
-                "id": "cd-shatter-bonds",
-                "name": "Channel Divinity: Shatter Bonds",
-                "summary": "As an action, end being grappled, restrained or charmed for you and allies within 10 ft.",
-                "automated": false
+                "id": "cd-binding-chain",
+                "name": "Channel Divinity: Binding Chain",
+                "summary": "As a bonus action, you cast a spectral chain at one creature you can see within 30 ft. It makes a Strength save against your spell save DC: on a failure it is dragged up to 15 ft toward you and restrained until the end of its next turn.",
+                "automated": true,
+                "data": { "bindingChain": true }
+              },
+              {
+                "id": "cd-forsworn-strength",
+                "name": "Channel Divinity: Forsworn Strength",
+                "summary": "As an action, you draw on the power of the oath you broke. For 1 minute your weapon hits deal an extra 1d8 necrotic damage, and you gain temporary hit points equal to your paladin level.",
+                "automated": true,
+                "data": { "forswornStrength": true }
               }
             ]
           }
         },
         "5": {
           "grants": {
-            "spells": ["srd51:spell:shatter", "srd51:spell:misty-step"]
+            "spells": ["srd51:spell:hold-person", "srd51:spell:ray-of-enfeeblement"]
           }
         },
         "7": {
           "grants": {
             "features": [
               {
-                "id": "freedoms-stride",
-                "name": "Freedom's Stride",
-                "summary": "+10 ft speed.",
+                "id": "aura-of-shackles",
+                "name": "Aura of Shackles",
+                "summary": "Chains drag at everything near you. While you are conscious, foes within 10 ft of you can't regain hit points, and you and your allies within it have resistance to necrotic damage. At 18th level the aura reaches 30 ft.",
                 "automated": true,
-                "data": {
-                  "speedBonus": 10
-                }
+                "data": { "shackles": true }
               }
             ]
           }
         },
         "9": {
           "grants": {
-            "spells": ["srd51:spell:haste", "srd51:spell:remove-curse"]
+            "spells": ["srd51:spell:bestow-curse", "srd51:spell:slow"]
           }
         }
       }

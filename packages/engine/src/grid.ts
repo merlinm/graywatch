@@ -702,11 +702,12 @@ function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
  * base fits: before a wall, a ledge or a ramp's side (heights change only
  * along a ramp), the map's edge, or another creature (no shoving through or
  * onto anyone). `stoppedBy` names what cut it short; null if it went the
- * whole way. A creature right on `from` goes nowhere.
+ * whole way. A creature right on `from` goes nowhere. With `pull` it is
+ * dragged toward `from` instead (Binding Chain), stopping against whoever stands there.
  */
-export function pushTo(board: Board, c: Creature, from: Cell, ft: number): { to: Cell; ft: number; stoppedBy: string | null } {
-  const dx = c.pos.x - from.x;
-  const dy = c.pos.y - from.y;
+export function pushTo(board: Board, c: Creature, from: Cell, ft: number, pull = false): { to: Cell; ft: number; stoppedBy: string | null } {
+  const dx = pull ? from.x - c.pos.x : c.pos.x - from.x;
+  const dy = pull ? from.y - c.pos.y : c.pos.y - from.y;
   const len = Math.hypot(dx, dy);
   /* Illuminated Bulwark: a conscious Radiant Star paladin holds its place. */
   const fixed = !!c.traits?.illuminatedBulwark && c.hp > 0 && !c.conditions.includes('unconscious');

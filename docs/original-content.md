@@ -206,14 +206,14 @@ _Penitents who wear the thorn as their vow. They keep vigil in pain, take the wo
 - **Level 7.** **Aura of Vigil** (auto): While you are conscious, any foe that begins its turn within 10 ft of you takes piercing damage equal to your Charisma modifier (at least 1). You and your allies within it have advantage on death saving throws: no one is let go while you keep watch.
 - **Level 9.** Spells always ready: Beacon of Hope, Revivify.
 
-### Oath of the Broken Chain
+### Shackled Knight
 
-_Liberators sworn to break every chain and stand between the weak and those who would bind them._
+_Knights who broke their oath and kept its chains. No vow binds them now, only the weight of the one they broke, and they lay that weight on everyone they fight._
 
-- **Level 3.** **Unbound** (auto): No will but your own: you resist psychic damage, and always have Undertow and Sanctuary prepared. **Channel Divinity: Shatter Bonds** (*with the GM*): As an action, end being grappled, restrained or charmed for you and allies within 10 ft. Spells always ready: Undertow, Sanctuary. Also: resist psychic.
-- **Level 5.** Spells always ready: Shatter, Misty Step.
-- **Level 7.** **Freedom's Stride** (auto): +10 ft speed.
-- **Level 9.** Spells always ready: Haste, Remove Curse.
+- **Level 3.** **Weight of the Vow** (auto): The oath is gone, but its weight is not, and you lay it on others. Once on each of your turns, when you hit with a melee weapon attack, the target takes an extra 1d6 necrotic damage and its speed drops by 10 ft until the end of its next turn. You always have Command and Inflict Wounds prepared. **Channel Divinity: Binding Chain** (auto): As a bonus action, you cast a spectral chain at one creature you can see within 30 ft. It makes a Strength save against your spell save DC: on a failure it is dragged up to 15 ft toward you and restrained until the end of its next turn. **Channel Divinity: Forsworn Strength** (auto): As an action, you draw on the power of the oath you broke. For 1 minute your weapon hits deal an extra 1d8 necrotic damage, and you gain temporary hit points equal to your paladin level. Spells always ready: Command, Inflict Wounds.
+- **Level 5.** Spells always ready: Hold Person, Ray of Enfeeblement.
+- **Level 7.** **Aura of Shackles** (auto): Chains drag at everything near you. While you are conscious, foes within 10 ft of you can't regain hit points, and you and your allies within it have resistance to necrotic damage. At 18th level the aura reaches 30 ft.
+- **Level 9.** Spells always ready: Bestow Curse, Slow.
 
 ## Ranger
 

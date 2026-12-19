@@ -199,6 +199,12 @@ export interface CreatureTraits {
   guidingStar?: { bonus: number; dice: string };
   /** Aura of Gravity: a foe starting its turn within `rangeFt` has its speed halved for that turn. */
   gravity?: { rangeFt: number };
+  /** Binding Chain: as a bonus action and a Channel Divinity use, one creature within 30 ft makes a Str save or is dragged 15 ft closer and restrained. */
+  bindingChain?: boolean;
+  /** Forsworn Strength: as an action and a Channel Divinity use, 1d8 more necrotic on weapon hits for a minute and `tempHp` (its paladin level). */
+  forswornStrength?: { tempHp: number };
+  /** Aura of Shackles: foes within `rangeFt` can't regain hit points; it and its allies there resist necrotic. */
+  shackles?: { rangeFt: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
   divineSmite?: boolean;
   /** Lay on Hands: a pool of `pool` hit points a long rest (Vitals.usesSpent['lay-on-hands']). */
@@ -875,7 +881,8 @@ export type SaveOutcome =
       damage: RolledDamage[];
       half: boolean;
       effect: CreatureEffect | null;
-      push?: { from: Cell; ft: number };
+      /** Shoved `ft` away from `from`; with `pull`, dragged toward it instead. */
+      push?: { from: Cell; ft: number; pull?: boolean };
       /** Metamagic on this creature's save: Careful (it succeeds), Heightened (disadvantage). */
       careful?: boolean;
       heightened?: boolean;
@@ -1611,6 +1618,8 @@ export type SceneIntent =
   | { type: 'shadows.merge'; creatureId: string }
   | { type: 'offering.give'; creatureId: string }
   | { type: 'nova'; creatureId: string }
+  | { type: 'chain.bind'; creatureId: string; targetId: string }
+  | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
   | { type: 'smite.ready'; creatureId: string; level: number | null }
   /** Lay on Hands: heal what `targetId` is missing from the pool, or spend 5 to cure its poison (`cure`). */
@@ -1975,6 +1984,8 @@ export type SceneEvent =
   | { type: 'wounds.borne'; creatureId: string; forId: string }
   /** Nova: starlight bursts from the paladin over `foes`. */
   | { type: 'nova.burst'; creatureId: string; foes: string[] }
+  | { type: 'chain.bound'; creatureId: string; targetId: string }
+  | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
   | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }
   /** Divine Sense: how many of each kind it felt within 60 ft. */
@@ -2044,7 +2055,7 @@ export type SceneEvent =
   /** gm: the GM moved a player's token out of combat (shown as a jump, not a walk). */
   | { type: 'moved'; creatureId: string; from: Cell; path: Cell[]; costFt: number; gm?: true }
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
-  | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null }
+  | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null; pulled?: boolean }
   | { type: 'teleported'; creatureId: string; from: Cell; to: Cell }
   | { type: 'summon.acted'; summonId: string; casterId: string; cost: 'action' | 'bonus' | 'none'; from: Cell; to: Cell }
   /** A familiar or companion came (`petId`: its token), or was sent away. `cost`: what it took of its owner's turn. */

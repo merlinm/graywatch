@@ -117,7 +117,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return null;
     case 'pushed':
       return p.ft > 0
-        ? `${name(p.creatureId)} is pushed ${p.ft} ft${p.stoppedBy ? ` (stopped by ${p.stoppedBy})` : ''}`
+        ? `${name(p.creatureId)} is ${p.pulled ? 'dragged' : 'pushed'} ${p.ft} ft${p.stoppedBy ? ` (stopped by ${p.stoppedBy})` : ''}`
         : `${name(p.creatureId)} isn't moved: ${p.stoppedBy} is in the way`;
     case 'summon.acted': {
       const ft = Math.round(Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y));
@@ -311,6 +311,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} presents the holy symbol: ${p.name}${p.targets.length ? ` (${p.targets.map(name).join(', ')} must save)` : ', but nothing answers'}`;
     case 'divinity.channeled':
       return `${name(p.creatureId)} channels divinity: ${p.name}`;
+    case 'chain.bound':
+      return `${name(p.creatureId)} casts a binding chain at ${name(p.targetId)}`;
+    case 'healing.denied':
+      return `${name(p.targetId)} can't regain hit points: ${name(p.byId)}'s Aura of Shackles holds it`;
     case 'nova.burst':
       return `${name(p.creatureId)} flares into a nova${p.foes.length ? `: ${p.foes.map(name).join(', ')} must save` : ''}`;
     case 'wounds.borne':
