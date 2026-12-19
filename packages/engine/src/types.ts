@@ -360,6 +360,8 @@ export interface CreatureTraits {
   shadowMerge?: boolean;
   /** Dark One's Own Luck: a die it adds to a save it failed and could turn round, `uses` times between rests (Vitals.usesSpent[featureId]). */
   ownLuck?: { featureId: string; name: string; die: string; uses: number };
+  /** Indomitable: a failed save rolled again (the new roll stands), `uses` times a long rest (Vitals.usesSpent[featureId]); its switch is reactionOrders['indomitable']. */
+  indomitable?: { featureId: string; name: string; uses: number };
   /** Repelling Blast: each hit of these spells pushes a Large or smaller creature this far away. */
   repel?: { spells: string[]; ft: number };
   /** Eldritch Spear: these spells reach this far. */
@@ -978,7 +980,7 @@ export interface BonusDie {
  * settings as they are, and skips them all.
  */
 export type ReactionKind =
-  'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds' | 'guiding-star' | 'battering-ram';
+  'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds' | 'guiding-star' | 'battering-ram' | 'indomitable';
 export const REACTION_KINDS: readonly ReactionKind[] = [
   'opportunity-attack',
   'auto',
@@ -989,6 +991,7 @@ export const REACTION_KINDS: readonly ReactionKind[] = [
   'bear-wounds',
   'guiding-star',
   'battering-ram',
+  'indomitable',
 ];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
@@ -2248,6 +2251,8 @@ export type SceneEvent =
       inspired?: { creatureId: string; die: string; roll: number };
       /** Its own luck (Dark One's Own Luck): a die added to a failed save it could turn round (in total). */
       luck?: { name: string; die: string; roll: number };
+      /** Indomitable: the failed roll before it was rolled again (`roll` and `total` are the new one's). */
+      rerolled?: { name: string; roll: D20Roll; total: number };
       by?: 'server' | 'player' | 'entered' | 'timeout';
     }
   | {

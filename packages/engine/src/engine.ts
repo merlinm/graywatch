@@ -1117,6 +1117,22 @@ function rollSave(
     total = roll.natural + sc.bonus + bonusDice.reduce((n, b) => n + b.total, 0);
     success = total >= dc;
   }
+  /* Indomitable: a failed roll is rolled again, its bonuses as before, and the new roll stands; before any die another feature adds, and unless switched off. */
+  const firm = target.traits?.indomitable;
+  let rerolled: { name: string; roll: D20Roll; total: number } | undefined;
+  if (
+    !success &&
+    roll &&
+    !sc.autoFail &&
+    firm &&
+    (target.usesSpent?.[firm.featureId] ?? 0) < firm.uses &&
+    c.w.characters[target.id]?.reactionOrders?.indomitable !== 'never'
+  ) {
+    rerolled = { name: firm.name, roll, total };
+    roll = d20(c, target, sc.mode);
+    total = roll.natural + sc.bonus + bonusDice.reduce((n, b) => n + b.total, 0);
+    success = total >= dc;
+  }
   /* Bardic Inspiration: the die, on a failed save that it could still turn round. */
   const muse = !success && roll && !sc.autoFail ? inspiredBy(target, dc - total) : undefined;
   let inspired: { creatureId: string; die: string; roll: number } | undefined;
@@ -1148,8 +1164,17 @@ function rollSave(
     ...(bonusDice.length ? { bonusDice } : {}),
     ...(inspired ? { inspired } : {}),
     ...(luck ? { luck } : {}),
+    ...(rerolled ? { rerolled } : {}),
     by,
   });
+  if (rerolled && firm)
+    live(c, target.id, {
+      type: 'uses.spent',
+      targetId: target.id,
+      featureId: firm.featureId,
+      used: (target.usesSpent?.[firm.featureId] ?? 0) + 1,
+      reason: firm.name,
+    });
   if (luck && own)
     live(c, target.id, {
       type: 'uses.spent',

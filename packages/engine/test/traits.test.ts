@@ -149,6 +149,16 @@ describe('saving throws', () => {
     expect(bad.t.c('ana').hp).toBe(20 - 12);
   });
 
+  it('Indomitable: a failed save is rolled again and the new roll stands, a use spent; not when switched off', () => {
+    const firm = traits({ indomitable: { featureId: 'indomitable', name: 'Indomitable', uses: 1 } });
+    const { r } = fireball(firm, [2, 18]);
+    expect(ev(r, 'save.rolled')).toMatchObject({ roll: { natural: 18 }, success: true, rerolled: { name: 'Indomitable', roll: { natural: 2 } } });
+    expect(ev(r, 'uses.spent')).toMatchObject({ targetId: 'ana', featureId: 'indomitable', used: 1 });
+    const off = fireball({ ...firm, reactionOrders: { indomitable: 'never' } }, [2]);
+    expect(ev(off.r, 'save.rolled')).toMatchObject({ roll: { natural: 2 }, success: false });
+    expect(ev(off.r, 'save.rolled')).not.toHaveProperty('rerolled');
+  });
+
   it('immunity to a condition: a wolf cannot knock down what will not fall', () => {
     const t = new Table();
     t.hero('ana', 2, 1, { sheet: { conditionImmune: ['prone'] } });

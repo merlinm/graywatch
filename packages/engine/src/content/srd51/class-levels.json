@@ -960,7 +960,8 @@
                 "id": "remarkable-athlete",
                 "name": "Remarkable Athlete",
                 "summary": "Add half your proficiency bonus (rounded up) to Strength, Dexterity and Constitution checks you aren't proficient in; running long jumps go farther by your Strength modifier in feet.",
-                "automated": false
+                "automated": true,
+                "data": { "halfProficiency": { "abilities": ["str", "dex", "con"], "roundUp": true } }
               }
             ]
           }
@@ -974,8 +975,8 @@
           {
             "id": "indomitable",
             "name": "Indomitable",
-            "summary": "Reroll a saving throw you fail; you must use the new roll.",
-            "automated": false,
+            "summary": "Reroll a saving throw you fail; you must use the new roll. Automatic: the first failed save is rolled again (switch it off in your reactions to keep it for later).",
+            "automated": true,
             "uses": { "max": 1, "per": "long" }
           }
         ]
@@ -1058,7 +1059,7 @@
                         "id": "style-two-weapon",
                         "name": "Two-Weapon Fighting",
                         "summary": "Add your ability modifier to the damage of your off-hand attack.",
-                        "automated": false
+                        "automated": true
                       }
                     ]
                   }
@@ -1639,7 +1640,7 @@
                     "id": "style-two-weapon",
                     "name": "Two-Weapon Fighting",
                     "summary": "Add your ability modifier to the damage of your off-hand attack.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }

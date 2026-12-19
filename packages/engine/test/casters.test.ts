@@ -138,6 +138,19 @@ describe('spells known', () => {
     expect(untrained.bonus).toBe(0 + 1);
   });
 
+  it('Remarkable Athlete: half proficiency, rounded up, on Strength, Dexterity and Constitution checks without it', () => {
+    const six = autoBuild(C('fighter'), 6).sheet;
+    const seven = autoBuild(C('fighter'), 7).sheet;
+    expect(seven.features.some((f) => f.id === 'remarkable-athlete')).toBe(true);
+    /* Proficiency 3 at both levels: +2 (rounded up) from 7th, initiative included; not on Intelligence checks. */
+    expect(seven.initiative - six.initiative).toBe(2);
+    const untrained = (sh: typeof six, a: string) => Object.entries(sh.skills).find(([, s]) => !s.proficient && s.ability === a)!;
+    const [athletic] = untrained(seven, 'str');
+    expect(seven.skills[athletic]!.bonus - six.skills[athletic]!.bonus).toBe(2);
+    const [learned] = untrained(seven, 'int');
+    expect(seven.skills[learned]!.bonus - six.skills[learned]!.bonus).toBe(0);
+  });
+
   it('a repeated spell is refused, in words for a class that knows its spells', () => {
     const b = build(C('sorcerer'), {
       'class/origin': ['draconic'],

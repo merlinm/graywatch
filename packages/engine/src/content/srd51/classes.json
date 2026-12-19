@@ -499,7 +499,7 @@
                       "id": "style-protection",
                       "name": "Protection",
                       "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
-                      "automated": false
+                      "automated": true
                     }
                   ]
                 }
@@ -513,7 +513,7 @@
                       "id": "style-two-weapon",
                       "name": "Two-Weapon Fighting",
                       "summary": "Add your ability modifier to the damage of your off-hand attack.",
-                      "automated": false
+                      "automated": true
                     }
                   ]
                 }

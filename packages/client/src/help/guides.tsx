@@ -793,6 +793,10 @@ const HOUSE_RULES: HelpGuide = {
             them off to keep your reaction for an opportunity attack.
           </li>
           <li>
+            <b>Indomitable</b> (fighter, 9th level) is listed with them, though it costs no reaction: the first saving throw the fighter fails is rolled again
+            at once, with the same bonuses, and the new roll stands; once a long rest. Switch it off under Reactions to keep it for a save that matters more.
+          </li>
+          <li>
             <b>Cutting Words</b> (College of Lore) is automatic too, and only on attack rolls: when a foe within 60 ft of the bard hits an ally by less than the
             bard's inspiration die could take off, the bard's reaction and one Bardic Inspiration use roll the die and subtract it, which may turn the hit into
             a miss. A critical hit is never undone.

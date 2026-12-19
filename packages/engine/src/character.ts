@@ -1683,13 +1683,27 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   const prof = proficiencyBonus(level);
   const saves = {} as Record<Ability, number>;
   for (const a of ABILITIES) saves[a] = mods[a] + (acc.saves.has(a) ? prof : 0);
-  /* Jack of All Trades: half the proficiency bonus, rounded down, on ability checks that don't already add it. */
-  const halfProf = acc.features.some((f) => f.data?.halfProficiency) ? Math.floor(prof / 2) : 0;
+  /*
+   * Half the proficiency bonus on ability checks that don't already add it: Jack of All Trades (every ability, rounded down);
+   * Remarkable Athlete (Strength, Dexterity and Constitution, rounded up). The best that applies.
+   */
+  const halfProfFor = (a: Ability) =>
+    acc.features.reduce((best, f) => {
+      const h = f.data?.halfProficiency as boolean | { abilities?: Ability[]; roundUp?: boolean } | undefined;
+      if (!h) return best;
+      if (typeof h === 'object' && h.abilities && !h.abilities.includes(a)) return best;
+      return Math.max(best, typeof h === 'object' && h.roundUp ? Math.ceil(prof / 2) : Math.floor(prof / 2));
+    }, 0);
   const skills: CharacterSheet['skills'] = {};
   for (const s of content.skills) {
     const proficient = acc.skills.has(s.id);
     const expertise = proficient && acc.expertise.includes(s.id);
-    skills[s.id] = { ability: s.ability, proficient, expertise, bonus: mods[s.ability] + (proficient ? prof : halfProf) + (expertise ? prof : 0) };
+    skills[s.id] = {
+      ability: s.ability,
+      proficient,
+      expertise,
+      bonus: mods[s.ability] + (proficient ? prof : halfProfFor(s.ability)) + (expertise ? prof : 0),
+    };
   }
   const hitDie = cls?.hitDie ?? 8;
   const laterHp = (opts.levels ?? []).slice(1).reduce((t, l) => t + l.hp, 0);
@@ -2109,6 +2123,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.fireHunger) traits.fireHunger = { amount: Math.max(1, mods.cha), source: f.name };
     if (f.data?.retaliate) traits.retaliate = { type: f.data.retaliate.type, amount: Math.max(1, mods[f.data.retaliate.ability]), source: f.name };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };
+    if (f.id === 'indomitable') traits.indomitable = { featureId: f.id, name: f.name, uses: f.uses?.max ?? 1 };
     if (f.id === 'chaos-channeler') traits.chaosChanneler = true;
     if (f.id.startsWith('metamagic-') && METAMAGIC.includes(f.id.slice(10) as Metamagic)) (traits.metamagic ??= []).push(f.id.slice(10) as Metamagic);
     if (f.id === 'elemental-affinity' && ancestor) traits.affinity = ancestor;
@@ -2429,7 +2444,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     saves,
     skills,
     passivePerception: 10 + (skills.perception?.bonus ?? mods.wis),
-    initiative: mods.dex + halfProf + acc.features.reduce((t, f) => t + modOrNumber(f.data?.initiative), 0),
+    initiative: mods.dex + halfProfFor('dex') + acc.features.reduce((t, f) => t + modOrNumber(f.data?.initiative), 0),
     hitDie,
     maxHp,
     attacksPerAction,

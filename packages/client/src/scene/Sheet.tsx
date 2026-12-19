@@ -455,6 +455,15 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.indomitable
+      ? [
+          {
+            kind: 'indomitable' as const,
+            name: 'Indomitable',
+            title: `A failed saving throw is rolled again and the new roll stands, ${c.traits.indomitable.uses === 1 ? 'once' : `${c.traits.indomitable.uses} times`} a long rest; switch it off to keep it for a save that matters more (no reaction spent)`,
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);
