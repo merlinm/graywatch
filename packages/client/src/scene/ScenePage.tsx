@@ -2338,8 +2338,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     />
   );
 
-  /* A fight on: said small under the map's name. */
-  const sceneState = combat ? <span className="scene-state">Combat · round {combat.round}</span> : null;
+  /* A fight on: a red badge with the round in it. */
+  const sceneState = combat ? (
+    <span className="combat-round" role="img" aria-label={`Combat, round ${combat.round}`} title={`Combat · round ${combat.round}`}>
+      {combat.round}
+    </span>
+  ) : null;
   return (
     <div className={`scene-layout${jolt?.kind === 'shake' ? ' shaking' : ''}`}>
       {mapHelp && (
@@ -2391,34 +2395,31 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         {/* Only the GM switches maps; players are on the one the GM puts them on. */}
         {gm ? (
           <>
-            <span className="map-title">
-              <label className="map-switch" data-help="maps" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
-                <span className="map-switch-face" aria-hidden="true">
-                  Map ▾
-                </span>
-                <select
-                  aria-label="Switch map"
-                  value={sceneId}
-                  onChange={(e) => {
-                    const v = e.currentTarget.value;
-                    location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
-                  }}
-                >
-                  {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
-                    <option key={m.sceneId} value={m.sceneId}>
-                      {/* The bar no longer names the map: the list marks the one on screen. */}
-                      {m.sceneId === sceneId ? '▸ ' : '\u2003'}
-                      {m.name}
-                      {m.mode === 'combat' ? ' (in combat)' : ''}
-                      {m.sceneId === playersAt ? ' · players here' : ''}
-                      {m.sceneId === sceneId ? ' · viewing' : ''}
-                    </option>
-                  ))}
-                  <option value="all">Add or manage maps…</option>
-                </select>
-              </label>
-              {sceneState}
-            </span>
+            <label className="map-switch" data-help="maps" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
+              <span className="map-switch-face" aria-hidden="true">
+                Map ▾
+              </span>
+              <select
+                aria-label="Switch map"
+                value={sceneId}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
+                }}
+              >
+                {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
+                  <option key={m.sceneId} value={m.sceneId}>
+                    {/* The bar no longer names the map: the list marks the one on screen. */}
+                    {m.sceneId === sceneId ? '▸ ' : '\u2003'}
+                    {m.name}
+                    {m.mode === 'combat' ? ' (in combat)' : ''}
+                    {m.sceneId === playersAt ? ' · players here' : ''}
+                    {m.sceneId === sceneId ? ' · viewing' : ''}
+                  </option>
+                ))}
+                <option value="all">Add or manage maps…</option>
+              </select>
+            </label>
             {/* The GM can look at (and set up) another map while the players stay where they are; opening and closing the campaign is on its page. */}
             {/* Shown while help is open too, so that it can be told of; inert then if the players are already here. */}
             {playersAt !== null && (playersAt !== sceneId || mapHelp) && (
@@ -2440,11 +2441,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             )}
           </>
         ) : (
-          <span className="map-title">
-            <span className="map-name">{scene.name}</span>
-            {sceneState}
-          </span>
+          <span className="map-name">{scene.name}</span>
         )}
+        {sceneState}
         {/* The 3D view, each viewer's own choice (also in the map view panel). */}
         <button
           className="view3d"
@@ -2678,20 +2677,6 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           </>
         )}
         <span className="spacer" />
-        {gm && (
-          <button
-            className={hud ? 'hud-toggle on' : 'hud-toggle'}
-            data-help="hud"
-            aria-pressed={hud}
-            title={hud ? 'Close the GM HUD (C)' : 'The GM HUD (C): god effects, info cards, a timer, and the campaign guide for this map'}
-            onClick={() => setHud(!hud)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 7l4 3 5-6 5 6 4-3-2 11H5zM5 21h14" />
-            </svg>
-            HUD
-          </button>
-        )}
         <LibraryMenu me={me} newTab />
         <HelpMenu newTab />
         <a className="muted who" href="#/account" target="_blank" rel="noopener" title="Your account: the name other players see">
@@ -3096,6 +3081,22 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               onDrop={(effectId) => void submit({ type: 'effect.end', effectId })}
               beside={!leftOpen && !!menuC}
             />
+          )}
+
+          {/* The GM HUD's button, in the map's top right corner (over the HUD, so that it closes it too). */}
+          {gm && (
+            <button
+              className={hud ? 'hud-toggle on' : 'hud-toggle'}
+              data-help="hud"
+              aria-pressed={hud}
+              aria-label={hud ? 'Close the GM HUD' : 'Open the GM HUD'}
+              title={hud ? 'Close the GM HUD (C)' : 'The GM HUD (C): god effects, info cards, a timer, and the campaign guide for this map'}
+              onClick={() => setHud(!hud)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />
+              </svg>
+            </button>
           )}
 
           {/* The log and chat over the map, with the right panel folded away. */}

@@ -6230,10 +6230,9 @@ a {
   color: var(--gilt-light);
 }
 /* The map screen's bar is full of tools: there the crest alone stands for the name, unless the screen is wide. */
-@media (max-width: 1000px) {
-  .topbar .brand-ribbon {
-    display: none;
-  }
+/* The map's bar: the crest alone, the room is the map's. */
+.topbar .brand-ribbon {
+  display: none;
 }
 .crumbs {
   display: flex;
@@ -16719,31 +16718,37 @@ html.acting .who {
 }
 
 /* ---------- the GM HUD (C): god effects, game effects and the campaign guide on the left, info cards on the right ---------- */
-.topbar button.hud-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-right: 6px;
-  padding: 3px 9px;
-  border: 1px solid rgba(232, 185, 35, 0.45);
-  border-radius: 6px;
-  background: none;
-  color: var(--on-leather);
-  font-weight: 700;
-  font-size: 12px;
+/* The GM HUD's button: the map's top right corner, the chat button's size, the map seen through it. */
+.hud-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 26;
+  width: 52px;
+  height: 52px;
+  padding: 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 185, 35, 0.5);
+  background: rgba(30, 22, 14, 0.45);
+  color: #f3ead6;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
-.topbar button.hud-toggle svg {
-  width: 16px;
-  height: 16px;
+.hud-toggle:hover {
+  background: rgba(30, 22, 14, 0.65);
+  border-color: var(--gilt-light);
+}
+.hud-toggle svg {
+  width: 100%;
+  height: 100%;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linejoin: round;
 }
-.topbar button.hud-toggle.on {
+.hud-toggle.on {
   color: #1d1408;
-  background: var(--gilt-light);
+  background: rgba(240, 200, 90, 0.85);
   border-color: var(--gilt-light);
 }
 .gm-hud {
@@ -17758,8 +17763,7 @@ html.acting .who {
 }
 /*
  * A narrow window: nothing in the bar wraps onto a second line. The
- * campaign's name gives way first (cut short), then the scene's state (the
- * turn order says a fight is on).
+ * campaign's name gives way first (cut short).
  */
 .topbar {
   white-space: nowrap;
@@ -17781,34 +17785,28 @@ html.acting .who {
     gap: 9px;
     padding: 0 10px;
   }
-  .topbar .brand-ribbon {
-    display: none;
-  }
 }
-/* Then the account's name, then the HUD button's word (its crown stays). */
+/* Then the account's name. */
 @media (max-width: 1100px) {
   .topbar > .who {
     display: none;
   }
 }
-@media (max-width: 950px) {
-  .topbar button.hud-toggle {
-    font-size: 0;
-    gap: 0;
-  }
-}
-/* The map's name (or the GM's switch) with, in a fight, the round small beneath it. */
-.topbar .map-title {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+/* In a fight: a red badge, the round in it. */
+.topbar .combat-round {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  line-height: 1.15;
-}
-.topbar .map-title .scene-state {
-  margin-top: 2px;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--on-leather);
-  opacity: 0.8;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid #ff8a7a;
+  border-radius: 11px;
+  background: radial-gradient(circle at 35% 30%, #e0473a, #9c1d16);
+  box-shadow: 0 0 6px rgba(224, 71, 58, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: default;
 }
