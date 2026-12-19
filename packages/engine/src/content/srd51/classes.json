@@ -695,14 +695,14 @@
               "id": "divine-sense",
               "name": "Divine Sense",
               "summary": "As an action, until the end of your next turn, you know the location and type of any celestial, fiend or undead within 60 ft that is not behind total cover, and sense consecrated or desecrated places. Uses: 1 + your Charisma modifier per long rest.",
-              "automated": false,
+              "automated": true,
               "uses": { "max": 1, "per": "long", "plusMod": "cha" }
             },
             {
               "id": "lay-on-hands",
               "name": "Lay on Hands",
               "summary": "A pool of healing, five times your paladin level, refilled by a long rest. As an action, touch a creature to restore hit points from the pool, or spend 5 to cure one disease or neutralize one poison. Not on undead or constructs.",
-              "automated": false,
+              "automated": true,
               "uses": { "max": 0, "per": "long", "perLevel": 5 }
             }
           ],

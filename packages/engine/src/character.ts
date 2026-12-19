@@ -168,6 +168,10 @@ export interface FeatureData {
   nova?: boolean;
   guidingStar?: boolean;
   gravity?: boolean;
+  /** Paladin auras (CreatureTraits.auras). */
+  auraProtection?: boolean;
+  auraCourage?: boolean;
+  auraDevotion?: boolean;
   /** Borrowed Moment: an Action Surge whose debt halves its speed until the end of its next turn (CreatureTraits.actionSurge). */
   borrowedMoment?: boolean;
   /** CreatureTraits.rewind (its uses are the feature's). */
@@ -2040,6 +2044,24 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.nova) traits.nova = { bonus: levelFor(f.id) };
     if (f.data?.guidingStar) traits.guidingStar = { bonus: Math.max(1, mods.cha) + prof, dice: '1d8' };
     if (f.data?.gravity) traits.gravity = { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 };
+    /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
+    if (f.id === 'divine-smite') traits.divineSmite = true;
+    if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };
+    if (f.id === 'divine-sense') traits.divineSense = { uses: Math.max(1, 1 + mods.cha) };
+    if (f.id === 'aura-of-protection' || f.id === 'aura-of-courage' || f.id === 'aura-of-devotion') {
+      const a = (traits.auras ??= { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 });
+      if (f.id === 'aura-of-protection') a.protection = Math.max(1, mods.cha);
+      if (f.id === 'aura-of-courage') a.courage = true;
+      if (f.id === 'aura-of-devotion') a.devotion = true;
+    }
+    if (f.id === 'sacred-weapon') traits.sacredWeapon = { bonus: Math.max(1, mods.cha) };
+    if (f.id === 'turn-the-unholy') traits.turning = { name: 'Turn the Unholy', types: ['fiend', 'undead'], destroyCr: null };
+    if (f.id === 'channel-divinity' && !traits.turning) {
+      /* Destroy Undead: 1/2 at 5th cleric level, then 1, 2, 3, 4 at 8th, 11th, 14th and 17th. */
+      const lv = levelFor(f.id);
+      const destroyCr = !acc.features.some((x) => x.id === 'destroy-undead') ? null : lv >= 17 ? 4 : lv >= 14 ? 3 : lv >= 11 ? 2 : lv >= 8 ? 1 : 0.5;
+      traits.turning = { name: 'Turn Undead', types: ['undead'], destroyCr };
+    }
     if (f.data?.fireHunger) traits.fireHunger = { amount: Math.max(1, mods.cha), source: f.name };
     if (f.data?.retaliate) traits.retaliate = { type: f.data.retaliate.type, amount: Math.max(1, mods[f.data.retaliate.ability]), source: f.name };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };

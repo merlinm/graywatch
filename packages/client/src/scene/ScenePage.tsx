@@ -3527,6 +3527,29 @@ function TurnPips({
         ϟ<span className="turn-pip-count">{charge}</span>
       </span>
     );
+  /* Channel Divinity, and a paladin's Lay on Hands pool: what is left until a rest. */
+  const divinity = c.divinityMax ? c.divinityMax - (c.usesSpent?.['channel-divinity'] ?? 0) : null;
+  const channel =
+    divinity === null ? null : (
+      <span
+        className={`turn-pip divinity ${divinity > 0 ? '' : 'spent'}`}
+        title={`Channel Divinity: ${divinity} of ${c.divinityMax} left until a short rest`}
+        aria-label={`Channel Divinity, ${divinity} left`}
+      >
+        ☉<span className="turn-pip-count">{divinity}</span>
+      </span>
+    );
+  const pool = c.traits?.layOnHands ? c.traits.layOnHands.pool - (c.usesSpent?.['lay-on-hands'] ?? 0) : null;
+  const hands =
+    pool === null ? null : (
+      <span
+        className={`turn-pip hands ${pool > 0 ? '' : 'spent'}`}
+        title={`Lay on Hands: ${pool} of ${c.traits!.layOnHands!.pool} hit points left in the pool until a long rest`}
+        aria-label={`Lay on Hands, ${pool} left`}
+      >
+        ✚<span className="turn-pip-count">{pool}</span>
+      </span>
+    );
   /* An inspiration die this creature holds: spent on its own. */
   const held = c.effects.find((fx) => fx.mods.inspired);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
@@ -3602,6 +3625,8 @@ function TurnPips({
       {inspiration}
       {sorcery}
       {staff}
+      {channel}
+      {hands}
       {held && (
         <span
           className="turn-pip inspired"

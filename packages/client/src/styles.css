@@ -794,6 +794,23 @@ html.map-moving * {
 .turn-pip.sorcery .turn-pip-count {
   background: #ffd9b8;
 }
+/* Channel Divinity: a sun of gold. The Lay on Hands pool: warm white. */
+.turn-pip.divinity {
+  font-size: 14px;
+  border-color: #ffe6a0;
+  background: radial-gradient(circle at 35% 30%, #fff0c0, #c89a28 70%, #4a3808);
+}
+.turn-pip.divinity .turn-pip-count {
+  background: #fff0c8;
+}
+.turn-pip.hands {
+  font-size: 13px;
+  border-color: #f4ece0;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c8b89a 70%, #4a4030);
+}
+.turn-pip.hands .turn-pip-count {
+  background: #fff8ec;
+}
 /* A Channel Weaver's staff: the Charge it holds, crackling violet. */
 .turn-pip.weave {
   font-size: 14px;

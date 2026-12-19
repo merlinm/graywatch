@@ -39,7 +39,7 @@ export type Action =
    * A creature to click: a mark moved (Hunter's Mark), a touch made again (Vampiric Touch), an inspiration die given; or, with `send`, that
    * intent with the creature as its targetId (a partner for Pas de Deux).
    */
-  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike'; name: string; send?: object };
+  | { kind: 'target'; intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike' | 'lay.hands'; name: string; send?: object };
 
 /** The intent a target pick sends for the creature clicked. */
 export const targetIntent = (a: Extract<Action, { kind: 'target' }>, actorId: string, targetId: string): SceneIntent =>

@@ -117,6 +117,81 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
       intent: { type: 'timeflux', creatureId: c.id },
     });
+  /* The paladin's own. Divine Smite: a slot readied, spent by the next melee weapon hit (free; click again to stand it down). */
+  if (c.traits?.divineSmite) {
+    const slots = c.spellcasting?.slots ?? [];
+    const readied = c.effects.find((fx) => fx.mods.divineSmite)?.mods.divineSmite ?? null;
+    for (let level = 1; level <= 5; level++) {
+      const left = (slots[level] ?? 0) - (c.slotsUsed[level] ?? 0);
+      if (!(slots[level] ?? 0)) continue;
+      const dice = Math.min(5, level + 1);
+      out.push({
+        key: `smite-${level}`,
+        name: `Divine Smite (level ${level})`,
+        cost: 'free',
+        title:
+          readied === level
+            ? `Readied: your next melee weapon hit spends a level ${level} slot for ${dice}d8 radiant (1d8 more on undead and fiends). Click to stand it down`
+            : `Ready a level ${level} slot (${left} left): your next melee weapon hit deals ${dice}d8 more radiant, 1d8 more on undead and fiends. Nothing is spent on a miss`,
+        why: readied === level ? null : left < 1 ? 'no slots of that level left' : null,
+        intent: { type: 'smite.ready', creatureId: c.id, level: readied === level ? null : level },
+        lit: readied === level,
+      });
+    }
+  }
+  const hands = c.traits?.layOnHands;
+  if (hands) {
+    const pool = hands.pool - (c.usesSpent?.['lay-on-hands'] ?? 0);
+    out.push({
+      key: 'lay-hands',
+      name: 'Lay on Hands',
+      cost: 'action',
+      title: `Touch a creature (or yourself) to heal what it is missing, from your pool (${pool} of ${hands.pool} left); not undead or constructs`,
+      why: action ?? (pool < 1 ? 'the pool is empty until a long rest' : null),
+      pick: { kind: 'target', intent: 'lay.hands', name: 'Lay on Hands', send: { type: 'lay.hands', creatureId: c.id } },
+    });
+    out.push({
+      key: 'lay-hands-cure',
+      name: 'Lay on Hands: cure poison',
+      cost: 'action',
+      title: `Touch a poisoned creature to end its poison, for 5 from your pool (${pool} left)`,
+      why: action ?? (pool < 5 ? 'it takes 5 from the pool' : null),
+      pick: { kind: 'target', intent: 'lay.hands', name: 'Lay on Hands: cure', send: { type: 'lay.hands', creatureId: c.id, cure: true } },
+    });
+  }
+  const sense = c.traits?.divineSense;
+  if (sense) {
+    const left = sense.uses - (c.usesSpent?.['divine-sense'] ?? 0);
+    out.push({
+      key: 'divine-sense',
+      name: 'Divine Sense',
+      cost: 'action',
+      title: `Feel for celestials, fiends and undead within 60 ft (${left} left until a long rest): the log says how many of each`,
+      why: action ?? (left < 1 ? 'none left until a long rest' : null),
+      intent: { type: 'divine.sense', creatureId: c.id },
+    });
+  }
+  const sacred = c.traits?.sacredWeapon;
+  if (sacred)
+    out.push({
+      key: 'sacred-weapon',
+      name: 'Sacred Weapon',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): for a minute, +${sacred.bonus} to your weapon attack rolls, and your weapon shines`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
+      intent: { type: 'sacred.weapon', creatureId: c.id },
+      lit: c.effects.some((fx) => fx.spellId === 'sacred-weapon'),
+    });
+  const turning = c.traits?.turning;
+  if (turning)
+    out.push({
+      key: 'turn-unholy',
+      name: turning.name,
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): each hostile ${turning.types.join(' or ')} within 30 ft makes a Wisdom save or is turned for a minute (frightened, no reactions) until it takes damage${turning.destroyCr !== null ? `; undead of challenge ${turning.destroyCr} or less are destroyed` : ''}`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
+      intent: { type: 'turn.unholy', creatureId: c.id },
+    });
   /* Oath of the Radiant Star: starlight bursts over the foes within 10 ft. */
   const nova = c.traits?.nova;
   if (nova && inCombat)

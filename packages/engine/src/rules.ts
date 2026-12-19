@@ -36,7 +36,8 @@ export function saveContext(c: Creature, ability: Ability, threats: readonly Sav
     );
   /* Slowed: -2 to Dexterity saves. */
   const slow = c.slowed && ability === 'dex' ? -2 : 0;
-  return { bonus: saveBonus(c, ability) + slow, mode: resolveMode(adv, dis), autoFail };
+  /* Aura of Protection: a friendly paladin's Charisma modifier. */
+  return { bonus: saveBonus(c, ability) + slow + (c.auraSave ?? 0), mode: resolveMode(adv, dis), autoFail };
 }
 
 export interface AttackContext {
@@ -76,10 +77,12 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (!own) throw new RuleError('unknown_attack', `${a.name} has no attack "${String(attackId)}"`);
 
   /* Magic Weapon: its weapon attacks (not spells) hit more surely and harder. */
-  const attack =
+  const magic =
     typeof attackId === 'string' && a.weaponBonus
       ? { ...own, toHit: own.toHit + a.weaponBonus, damage: own.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + a.weaponBonus! } : d)) }
       : own;
+  /* Sacred Weapon: its own attacks (not spells) hit more surely. */
+  const attack = typeof attackId === 'string' && a.weaponToHit ? { ...magic, toHit: magic.toHit + a.weaponToHit } : magic;
   const dist = distanceFt(a, t);
   const near = withinFt(a, t, 5);
   const adv: string[] = [];

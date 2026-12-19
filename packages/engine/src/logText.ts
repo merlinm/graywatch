@@ -299,6 +299,18 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} discharges the staff: ${p.charge}d6 ${p.damageType}`;
     case 'offering.given':
       return `${name(p.creatureId)} opens their wounds as an offering (${p.amount} piercing)${p.healed.length ? `: ${p.healed.map(name).join(', ')} regain${p.healed.length === 1 ? 's' : ''} ${p.amount} hit points` : ''}`;
+    case 'hands.laid':
+      return p.cured
+        ? `${name(p.creatureId)} lays on hands: ${name(p.targetId)}'s poison is cured (5 from the pool)`
+        : `${name(p.creatureId)} lays on hands: ${name(p.targetId)} regains ${p.amount} hit points`;
+    case 'divine.sensed': {
+      const found = (['celestial', 'fiend', 'undead'] as const).filter((k) => p.sensed[k] > 0).map((k) => `${p.sensed[k]} ${k}${p.sensed[k] === 1 ? '' : 's'}`);
+      return `${name(p.creatureId)} reaches out with Divine Sense: ${found.length ? `${found.join(', ')} within 60 ft` : 'nothing celestial, fiendish or undead within 60 ft'}`;
+    }
+    case 'unholy.turned':
+      return `${name(p.creatureId)} presents the holy symbol: ${p.name}${p.targets.length ? ` (${p.targets.map(name).join(', ')} must save)` : ', but nothing answers'}`;
+    case 'divinity.channeled':
+      return `${name(p.creatureId)} channels divinity: ${p.name}`;
     case 'nova.burst':
       return `${name(p.creatureId)} flares into a nova${p.foes.length ? `: ${p.foes.map(name).join(', ')} must save` : ''}`;
     case 'wounds.borne':

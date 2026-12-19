@@ -346,7 +346,7 @@
             "id": "channel-divinity",
             "name": "Channel Divinity",
             "summary": "1 use per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
-            "automated": false,
+            "automated": true,
             "uses": { "max": 1, "per": "short" }
           }
         ]
@@ -386,7 +386,7 @@
             "id": "destroy-undead",
             "name": "Destroy Undead",
             "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 1/2 or lower.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -400,7 +400,7 @@
             "id": "channel-divinity",
             "name": "Channel Divinity",
             "summary": "2 uses per short or long rest. Turn Undead: each undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage. Your domain adds more ways to use it.",
-            "automated": false,
+            "automated": true,
             "uses": { "max": 2, "per": "short" }
           }
         ]
@@ -429,7 +429,7 @@
             "id": "destroy-undead",
             "name": "Destroy Undead",
             "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 1 or lower.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -471,7 +471,7 @@
             "id": "destroy-undead",
             "name": "Destroy Undead",
             "summary": "When an undead fails its save against your Turn Undead, it is destroyed instead if its challenge rating is 2 or lower.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -1399,8 +1399,8 @@
           {
             "id": "divine-smite",
             "name": "Divine Smite",
-            "summary": "When you hit with a melee weapon attack, spend a spell slot to deal an extra 2d8 radiant, plus 1d8 per slot level above 1st (at most 5d8), and 1d8 more against undead or fiends. Tick the slot off by hand.",
-            "automated": false
+            "summary": "When you hit with a melee weapon attack, spend a spell slot to deal an extra 2d8 radiant, plus 1d8 per slot level above 1st (at most 5d8), and 1d8 more against undead or fiends. In Graywatch you ready the slot beforehand (free, from your actions): the next melee weapon hit spends it, and a miss spends nothing.",
+            "automated": true
           }
         ]
       },
@@ -1471,7 +1471,7 @@
             "id": "channel-divinity-paladin",
             "name": "Channel Divinity",
             "summary": "One use per short or long rest, on one of your oath's options.",
-            "automated": false,
+            "automated": true,
             "uses": { "max": 1, "per": "short" }
           }
         ]
@@ -1493,13 +1493,13 @@
                     "id": "sacred-weapon",
                     "name": "Channel Divinity: Sacred Weapon",
                     "summary": "As an action, for 1 minute your weapon adds your Charisma modifier (at least 1) to attack rolls, sheds bright light 20 ft, and counts as magical.",
-                    "automated": false
+                    "automated": true
                   },
                   {
                     "id": "turn-the-unholy",
                     "name": "Channel Divinity: Turn the Unholy",
                     "summary": "As an action, each fiend or undead within 30 ft that can see or hear you makes a Wisdom save or is turned for 1 minute or until it takes damage.",
-                    "automated": false
+                    "automated": true
                   }
                 ]
               }
@@ -1532,7 +1532,7 @@
             "id": "aura-of-protection",
             "name": "Aura of Protection",
             "summary": "While you are conscious, you and friendly creatures within 10 ft add your Charisma modifier (at least +1) to saving throws.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -1549,7 +1549,7 @@
                 "id": "aura-of-devotion",
                 "name": "Aura of Devotion",
                 "summary": "While you are conscious, you and friendly creatures within 10 ft cannot be charmed.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -1565,7 +1565,7 @@
             "id": "aura-of-courage",
             "name": "Aura of Courage",
             "summary": "While you are conscious, you and friendly creatures within 10 ft cannot be frightened.",
-            "automated": false
+            "automated": true
           }
         ]
       },

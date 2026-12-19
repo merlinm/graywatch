@@ -878,6 +878,14 @@ const HOUSE_RULES: HelpGuide = {
             scorch melee attackers.
           </li>
           <li>
+            <b>Divine Smite</b> is readied, not chosen after the hit: pick a slot level from your actions (free, at any time), and your next melee weapon hit
+            spends it for the radiant dice. A miss spends nothing; pick the lit smite again to stand it down. <b>Lay on Hands</b> heals what the creature you
+            touch is missing, as far as the pool goes, and its gem shows what is left. <b>Divine Sense</b> tells you, in the log, how many celestials, fiends
+            and undead are within 60 ft, not where. <b>Turn Undead</b> and <b>Turn the Unholy</b> leave a creature that fails its save frightened and without
+            reactions for a minute, until it is hurt; where to run is the GM's call. The paladin's auras (Protection, Courage, Devotion) work by themselves
+            while the paladin is conscious; Aura of Protection does not add to death saves.
+          </li>
+          <li>
             <b>The Oath of the Radiant Star</b> (paladin, which replaces the Oath of the Lighthouse) is Graywatch's own. <i>Illuminated Bulwark</i>: while
             conscious you can't be pushed, pulled or knocked prone against your will. Channel Divinity gives <i>Nova</i> (an action: each foe within 10 ft makes
             a Constitution save, 2d8 + your paladin level radiant and blinded until the end of your next turn, half and not blinded on a success) and{' '}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { monster, monsterInit, type CharacterEvent, type CreatureTraits, type SceneLogEvent } from '../src';
 import { applyCharacter, replayScene } from '../src';
-import { ev, player, sq, Table, WIZARD } from './helpers';
+import { ev, GM, player, sq, Table, WIZARD } from './helpers';
 
 /* The paladin's Oath of Thorns (Graywatch's own): Scourged Zeal, Offering of Blood, Bear Their Wounds, Aura of Vigil. */
 
@@ -271,5 +271,142 @@ describe('the Oath of the Radiant Star', () => {
     expect(pulled('g')).toBe(false);
     expect(pulled('h')).toBe(false);
     replays(t);
+  });
+});
+
+describe("the paladin's own (SRD)", () => {
+  /** A paladin's casting, Cha 16: DC 13, two 1st-level slots and one 2nd. */
+  const PAL = { ...WIZARD, ability: 'cha' as const, spells: [], slots: [0, 2, 1, 0, 0, 0, 0, 0, 0, 0] };
+  const paladin = (t: CreatureTraits, more: object = {}) => ({ spellcasting: PAL, ...oath(t, more) });
+
+  it('Divine Smite: readied, the next melee weapon hit spends the slot for radiant dice; a miss or a bowshot spends nothing', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, paladin({ divineSmite: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.monster(mob('zombie', 'z', 80), 3, 2);
+    t.start([20, 1, 1]);
+    t.do({ type: 'smite.ready', creatureId: 'pal', level: 1 }, [], pal);
+    const readied = () => t.c('pal').effects.find((fx) => fx.mods.divineSmite)?.mods.divineSmite;
+    expect(readied()).toBe(1);
+    /* A miss: nothing spent, still readied. */
+    t.do({ type: 'attack', attackerId: 'pal', targetId: 'g', attackId: 'longsword' }, [2], pal);
+    expect(t.c('pal').slotsUsed[1]).toBe(0);
+    expect(readied()).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'pal' }, [], pal);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'z' });
+    /* A hit on the zombie: longsword 4 + 3, then 3d8 radiant (2d8, 1d8 more on undead) = 9. */
+    const r = t.do({ type: 'attack', attackerId: 'pal', targetId: 'z', attackId: 'longsword' }, [15, 4, 3, 3, 3], pal);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'z', total: 16 });
+    expect(t.c('pal').slotsUsed[1]).toBe(1);
+    expect(readied()).toBeUndefined();
+    /* Stand down a readied level 2; a level with no slot can't be readied. */
+    t.do({ type: 'smite.ready', creatureId: 'pal', level: 2 }, [], pal);
+    t.do({ type: 'smite.ready', creatureId: 'pal', level: null }, [], pal);
+    expect(readied()).toBeUndefined();
+    expect(t.refuse({ type: 'smite.ready', creatureId: 'pal', level: 3 }, pal)).toBe('no_slot');
+    replays(t);
+  });
+
+  it('Lay on Hands: heals what a touched creature is missing from the pool, cures poison for 5', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, paladin({ layOnHands: { pool: 15 } }));
+    t.hero('ana', 3, 1, { hp: 8 });
+    t.hero('bo', 9, 1, { hp: 8 });
+    t.start([20, 15, 10]);
+    expect(t.refuse({ type: 'lay.hands', creatureId: 'pal', targetId: 'bo' }, pal)).toBe('out_of_range');
+    const r = t.do({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana' }, [], pal);
+    expect(ev(r, 'hands.laid')).toMatchObject({ amount: 12, cured: false });
+    expect(t.c('ana').hp).toBe(20);
+    expect(t.c('pal').usesSpent?.['lay-on-hands']).toBe(12);
+    expect(t.c('pal').turn.actionUsed).toBe(true);
+    for (const id of ['pal', 'ana', 'bo']) t.do({ type: 'turn.end', creatureId: id }, [], player(id));
+    t.do({ type: 'gm.set', targetId: 'ana', set: { conditions: ['poisoned'] } });
+    /* 3 left: not enough for a cure. */
+    expect(t.refuse({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana', cure: true }, pal)).toBe('invalid');
+    replays(t);
+
+    const u = new Table({ rows: HALL });
+    u.hero('pal', 2, 1, paladin({ layOnHands: { pool: 15 } }));
+    u.hero('ana', 3, 1, { conditions: ['poisoned'] });
+    u.start([20, 15]);
+    expect(ev(u.do({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana', cure: true }, [], pal), 'hands.laid')).toMatchObject({ amount: 5, cured: true });
+    expect(u.c('ana').conditions).not.toContain('poisoned');
+    expect(u.c('pal').usesSpent?.['lay-on-hands']).toBe(5);
+  });
+
+  it('Divine Sense: counts the undead, fiends and celestials within 60 ft', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, paladin({ divineSense: { uses: 1 } }));
+    t.monster(mob('zombie', 'z'), 8, 1);
+    t.monster(mob('skeleton', 's'), 22, 1); /* 100 ft off */
+    t.monster(mob('goblin', 'g'), 4, 1);
+    t.start([20, 3, 2, 1]);
+    expect(ev(t.do({ type: 'divine.sense', creatureId: 'pal' }, [], pal), 'divine.sensed')).toMatchObject({ sensed: { celestial: 0, fiend: 0, undead: 1 } });
+    for (let k = 0; k < 4; k++) t.do({ type: 'turn.end', creatureId: t.current! }, [], t.current === 'pal' ? pal : GM);
+    expect(t.refuse({ type: 'divine.sense', creatureId: 'pal' }, pal)).toBe('invalid');
+  });
+
+  it('the auras: Protection adds the Charisma modifier to the saves of the side within 10 ft; Courage and Devotion ward off fear and charm', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, paladin({ auras: { rangeFt: 10, protection: 3, courage: true, devotion: true } }));
+    t.hero('ana', 4, 1);
+    t.hero('bo', 9, 1);
+    t.monster(mob('goblin', 'g'), 3, 2);
+    expect(t.c('ana')).toMatchObject({ auraSave: 3 });
+    expect(t.c('ana').conditionImmune).toEqual(expect.arrayContaining(['frightened', 'charmed']));
+    expect(t.c('pal').auraSave).toBe(3);
+    expect(t.c('bo').auraSave).toBeUndefined();
+    expect(t.c('g').auraSave).toBeUndefined();
+    /* Out cold, the paladin covers no one. */
+    t.do({ type: 'gm.set', targetId: 'pal', set: { hp: 0 } });
+    expect(t.c('ana').auraSave).toBeUndefined();
+  });
+
+  it('Sacred Weapon: a Channel Divinity use, the Charisma modifier on weapon attack rolls for a minute', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, paladin({ sacredWeapon: { bonus: 3 } }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'sacred.weapon', creatureId: 'pal' }, [], pal);
+    expect(t.c('pal').usesSpent?.['channel-divinity']).toBe(1);
+    expect(t.c('pal').weaponToHit).toBe(3);
+    t.do({ type: 'turn.end', creatureId: 'pal' }, [], pal);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    const r = t.do({ type: 'attack', attackerId: 'pal', targetId: 'g', attackId: 'longsword' }, [7, 4], pal);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ toHit: 8, total: 15, outcome: 'hit' });
+    replays(t);
+  });
+
+  it('Turn the Unholy: undead and fiends within 30 ft save or are turned until hurt; Destroy Undead ends the weak ones', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('pal', 2, 1, paladin({ turning: { name: 'Turn the Unholy', types: ['fiend', 'undead'], destroyCr: null } }));
+    t.monster(mob('zombie', 'z'), 3, 1);
+    t.monster(mob('skeleton', 's'), 6, 1);
+    t.monster(mob('goblin', 'g'), 5, 3);
+    t.start([20, 3, 2, 1]);
+    /* DC 13: the zombie rolls 5 (-2) and is turned; the skeleton rolls 18 and stands. */
+    const r = t.do({ type: 'turn.unholy', creatureId: 'pal' }, [5, 18], pal);
+    expect(ev(r, 'unholy.turned')).toMatchObject({ targets: ['z', 's'] });
+    expect(t.c('z')).toMatchObject({ stifled: true });
+    expect(t.c('z').conditions).toContain('frightened');
+    expect(t.c('s').conditions).not.toContain('frightened');
+    expect(t.c('g').conditions).not.toContain('frightened');
+    /* Hurt, it is turned no longer (longsword 4 + 3). */
+    for (let k = 0; k < 4; k++) t.do({ type: 'turn.end', creatureId: t.current! }, [], t.current === 'pal' ? pal : GM);
+    expect(t.c('z').conditions).toContain('frightened');
+    t.do({ type: 'attack', attackerId: 'pal', targetId: 'z', attackId: 'longsword' }, [15, 4], pal);
+    expect(t.c('z').conditions).not.toContain('frightened');
+    replays(t);
+
+    const u = new Table({ rows: HALL });
+    u.hero('cl', 2, 1, paladin({ turning: { name: 'Turn Undead', types: ['undead'], destroyCr: 0.5 } }));
+    u.monster(mob('zombie', 'z'), 5, 1);
+    u.monster(mob('ghoul', 'gh'), 6, 1);
+    u.start([20, 2, 1]);
+    u.do({ type: 'turn.unholy', creatureId: 'cl' }, [5, 5], player('cl'));
+    expect(u.c('z').hp).toBe(0);
+    expect(u.c('gh').hp).toBe(22);
+    expect(u.c('gh').conditions).toContain('frightened');
   });
 });

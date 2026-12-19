@@ -199,6 +199,18 @@ export interface CreatureTraits {
   guidingStar?: { bonus: number; dice: string };
   /** Aura of Gravity: a foe starting its turn within `rangeFt` has its speed halved for that turn. */
   gravity?: { rangeFt: number };
+  /** Divine Smite: it can ready a slot for its next melee weapon hit. */
+  divineSmite?: boolean;
+  /** Lay on Hands: a pool of `pool` hit points a long rest (Vitals.usesSpent['lay-on-hands']). */
+  layOnHands?: { pool: number };
+  /** Divine Sense: `uses` a long rest (Vitals.usesSpent['divine-sense']). */
+  divineSense?: { uses: number };
+  /** A paladin's auras, while it is conscious, over friendly creatures within `rangeFt`: Protection (its Charisma modifier on saves), Courage, Devotion. */
+  auras?: { rangeFt: number; protection?: number; courage?: boolean; devotion?: boolean };
+  /** Sacred Weapon: a Channel Divinity use for `bonus` on weapon attack rolls for a minute. */
+  sacredWeapon?: { bonus: number };
+  /** Turn Undead or Turn the Unholy: a Channel Divinity use; creatures of `types` within 30 ft save or are turned (destroyed at or under `destroyCr`). */
+  turning?: { name: string; types: string[]; destroyCr: number | null };
   /** The feature that gives tempHpOnKill, for the log. */
   tempHpOnKillSource?: string;
   /** Rewind: damage that would drop it to 0 HP is undone, `uses` times between long rests (Vitals.usesSpent[featureId]). */
@@ -634,6 +646,10 @@ export interface EffectMods {
   hitDice?: { dice: string; type: DamageType; melee?: boolean };
   /** Added to its weapon attack and damage rolls (Magic Weapon: +1, more from higher slots). */
   weaponBonus?: number;
+  /** Sacred Weapon: added to its weapon attack rolls only. */
+  weaponToHit?: number;
+  /** Divine Smite, readied: the slot level the next melee weapon hit spends. */
+  divineSmite?: number;
   /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
   flyFt?: number;
   /** The first time it would drop to 0 hit points it drops to 1 instead, and the effect ends (Death Ward). */
@@ -871,7 +887,9 @@ export type SaveOutcome =
   /** An attack's on-hit rider (a wolf's bite knocking prone). */
   | { op: 'condition'; condition: Condition }
   /** Reeling in a foul cloud (Stinking Cloud): a failure spends the creature's action this turn. */
-  | { op: 'reel' };
+  | { op: 'reel' }
+  /** Turned (Turn Undead): the effect on a failure, or destroyed outright. */
+  | { op: 'turn'; effect: CreatureEffect; destroy: boolean };
 
 /** Damage dice already rolled, before the target's resistances. */
 export interface RolledDamage {
@@ -1384,6 +1402,10 @@ export interface Creature extends CreatureStats, Vitals {
   weaponBonus?: number;
   /** Mask of the Myrmidon: standing in a friendly bard's mask, added to the damage of its attack hits. */
   rallied?: number;
+  /** Sacred Weapon: added to its weapon attack rolls. */
+  weaponToHit?: number;
+  /** Aura of Protection: a friendly paladin's Charisma modifier, added to its saving throws. */
+  auraSave?: number;
   /** Waltz of the Mirror is on it (EffectMods.waltz). */
   waltzing?: boolean;
   /** Tarantella is on it: it moves through enemies' spaces. */
@@ -1589,6 +1611,14 @@ export type SceneIntent =
   | { type: 'shadows.merge'; creatureId: string }
   | { type: 'offering.give'; creatureId: string }
   | { type: 'nova'; creatureId: string }
+  /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
+  | { type: 'smite.ready'; creatureId: string; level: number | null }
+  /** Lay on Hands: heal what `targetId` is missing from the pool, or spend 5 to cure its poison (`cure`). */
+  | { type: 'lay.hands'; creatureId: string; targetId: string; cure?: boolean }
+  | { type: 'divine.sense'; creatureId: string }
+  | { type: 'sacred.weapon'; creatureId: string }
+  /** Turn Undead / Turn the Unholy (CreatureTraits.turning). */
+  | { type: 'turn.unholy'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** `targetId`: the ally Pas de Deux swaps places with. */
   | { type: 'dance'; creatureId: string; dance: Dance; targetId?: string }
@@ -1945,6 +1975,14 @@ export type SceneEvent =
   | { type: 'wounds.borne'; creatureId: string; forId: string }
   /** Nova: starlight bursts from the paladin over `foes`. */
   | { type: 'nova.burst'; creatureId: string; foes: string[] }
+  /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
+  | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }
+  /** Divine Sense: how many of each kind it felt within 60 ft. */
+  | { type: 'divine.sensed'; creatureId: string; sensed: { celestial: number; fiend: number; undead: number } }
+  /** Turn Undead / Turn the Unholy: `name`, over `targets`. */
+  | { type: 'unholy.turned'; creatureId: string; name: string; targets: string[] }
+  /** A channel of divinity used for an effect on itself (Sacred Weapon), as its action. */
+  | { type: 'divinity.channeled'; creatureId: string; name: string }
   /** Rewind: damage that would have dropped it to 0 HP never landed. */
   | { type: 'rewound'; creatureId: string; amount: number; source: string }
   /** Shatterpoint: the reflection burst where it stood. */

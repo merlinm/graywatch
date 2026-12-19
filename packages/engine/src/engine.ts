@@ -202,6 +202,11 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'shadows.merge',
   'offering.give',
   'nova',
+  'smite.ready',
+  'lay.hands',
+  'divine.sense',
+  'sacred.weapon',
+  'turn.unholy',
   'familiar.strike',
   'mask.don',
   'verse.sing',
@@ -236,6 +241,11 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'shadows.merge',
   'offering.give',
   'nova',
+  'smite.ready',
+  'lay.hands',
+  'divine.sense',
+  'sacred.weapon',
+  'turn.unholy',
   'pet.call',
   'pet.dismiss',
   'familiar.strike',
@@ -1117,6 +1127,7 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
     out.add('magic');
     conditions.push(...(creatureOf(c.w, targetId)?.effects.find((f) => f.id === then.effectId)?.conditions ?? []));
   } else if (then.op === 'condition') conditions.push(then.condition);
+  else if (then.op === 'turn') conditions.push(...then.effect.conditions);
   else if (then.op === 'reel') {
     out.add('magic');
     out.add('poison');
@@ -1202,6 +1213,16 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       return;
     case 'condition':
       if (!success && isAlive(t) && !t.death.dead) addCondition(c, t, then.condition, sourceId);
+      return;
+    case 'turn':
+      if (success || !isAlive(t) || t.death.dead) return;
+      /* Destroy Undead: too weak to bear it, it is gone. */
+      if (then.destroy) {
+        const all = t.hp + t.tempHp;
+        dealDamage(c, sourceId, targetId, [{ type: 'radiant', dice: '0', rolls: [], bonus: all, raw: all, applied: all, modifier: 'none' }], false);
+        return;
+      }
+      gainEffect(c, targetId, then.effect);
       return;
     case 'reel': {
       const turn = c.w.scene.combat?.turns[targetId];
@@ -1555,6 +1576,7 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   const marks = spellId ? [] : t.effects.filter((fx) => fx.mods.mark && fx.caster.id === me.id && fx.caster.sceneId === me.sceneId);
   /* Branding Smite: the attacker's next weapon hit deals more, radiant. */
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
+  const divine = divineSmite(attacker, t, carry);
   /* Mask of the Myrmidon: more on each attack hit, added to the attack's own damage; Pas de Deux's die too. */
   const rally = (attacker.rallied ?? 0) + (carry.bonusDamage ?? 0);
   return [
@@ -1564,6 +1586,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     /* Eldritch Curse: the caster's spell hits deal more force. */
     ...(spellId && curseOn(c, attackerId) ? [{ dice: '0', bonus: curseOn(c, attackerId), type: 'force' as const }] : []),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
+    /* Divine Smite, readied: its slot's radiant dice. */
+    ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const }] : []),
     /* Guiding Star's light on the hit it made. */
     ...(carry.extraDice ?? []).map((d) => ({ dice: d.dice, bonus: 0, type: d.type })),
     /* Verse of Valor: 1d4 more thunder on a weapon hit. */
@@ -1591,6 +1615,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   const t = view(c, targetId);
   const attacker = view(c, attackerId);
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
+  const divine = divineSmite(attacker, t, carry);
   const parts = hitParts(c, carry);
   /* Reduced: 1d4 less on a weapon hit, taken off the weapon's own damage (it still deals at least 1). */
   if (!spellId && attacker.resize === 'reduce' && parts[0]) {
@@ -1625,6 +1650,11 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     dealDamage(c, attackerId, targetId, records, crit);
   }
   if (smite) brand(c, attackerId, targetId, smite);
+  /* Divine Smite: the hit spends the readied slot. */
+  if (divine) {
+    live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
+    loseEffect(c, attackerId, divine.effectId, 'the smite struck', true);
+  }
   /* Repelling Blast: the hit shoves a Large or smaller creature straight away from the caster. */
   const repel = spellId && attacker.traits?.repel?.spells.includes(spellId) ? attacker.traits.repel : null;
   const shoved = repel ? creatureOf(c.w, targetId) : null;
@@ -1792,6 +1822,46 @@ function drain(c: Ctx, casterId: string, before: Creature) {
   const lost = before.hp + before.tempHp - (after ? after.hp + after.tempHp : 0);
   const me = view(c, casterId);
   if (lost >= 2 && isAlive(me) && !me.death.dead) heal(c, me, Math.floor(lost / 2));
+}
+
+/** Divine Smite, readied for this hit: a melee weapon hit, with a slot of its level still left. 2d8, 1d8 a level above 1st, at most 5d8; 1d8 more on undead and fiends. */
+function divineSmite(attacker: Creature, t: Creature, carry: HitCarry): { level: number; dice: string; effectId: string } | null {
+  if (carry.spellId || carry.attack.kind !== 'melee') return null;
+  const fx = attacker.effects.find((x) => x.mods.divineSmite);
+  if (!fx) return null;
+  const level = fx.mods.divineSmite!;
+  if ((attacker.spellcasting?.slots[level] ?? 0) - (attacker.slotsUsed[level] ?? 0) <= 0) return null;
+  const n = Math.min(5, level + 1) + (t.creatureType === 'undead' || t.creatureType === 'fiend' ? 1 : 0);
+  return { level, dice: `${n}d8`, effectId: fx.id };
+}
+
+/** A creature using a feature's action: on its turn in a fight (its action not yet spent), or at any time outside one. */
+function paladinActs(c: Ctx, id: string): Creature {
+  const seen = view(c, id);
+  const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+  const who = inFight ? acting(c, seen.id) : seen;
+  if (!inFight) {
+    noPending(c);
+    control(c, who);
+  }
+  if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+  if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+  return who;
+}
+
+/** Channel Divinity spent so far; refused when none is left. */
+function divinitySpent(who: Creature): number {
+  const spent = who.usesSpent?.['channel-divinity'] ?? 0;
+  if (spent >= (who.divinityMax ?? 0)) fail('invalid', `${who.name} has no Channel Divinity left until a rest`);
+  return spent;
+}
+
+/** A challenge rating ("1/4", "2") as a number. */
+function crValue(cr: string | number | undefined): number | null {
+  if (cr === undefined) return null;
+  if (typeof cr === 'number') return cr;
+  const [a, b] = cr.split('/').map(Number);
+  return b ? a! / b : (a ?? null);
 }
 
 /** Branding Smite lands: the smite leaves the attacker and the creature hit glows, for as long as the caster concentrates. */
@@ -5148,6 +5218,134 @@ const HANDLERS: Handlers = {
         tickOn: who.id,
       };
       requestSave(c, x, 'con', dc, 'Nova', who.id, { op: 'spell', damage, half: true, effect: blind });
+    }
+  },
+
+  'smite.ready'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    if (!who.traits?.divineSmite) fail('invalid', `${who.name} has no Divine Smite`);
+    const old = who.effects.find((fx) => fx.mods.divineSmite);
+    if (i.level === null) {
+      const ready = old ?? fail('invalid', `${who.name} has no smite readied`);
+      loseEffect(c, who.id, ready.id, 'stood down');
+      return;
+    }
+    const level = i.level;
+    if (!Number.isInteger(level) || level < 1 || level > 9) fail('invalid', 'no such slot level');
+    if ((who.spellcasting?.slots[level] ?? 0) - (who.slotsUsed[level] ?? 0) <= 0) fail('no_slot', `${who.name} has no level ${level} slots left`);
+    if (old) loseEffect(c, who.id, old.id, 'readied anew');
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-smite`,
+      spellId: 'divine-smite',
+      name: 'Divine Smite',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { divineSmite: level },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+    });
+  },
+
+  'lay.hands'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const hands = who.traits?.layOnHands ?? fail('invalid', `${who.name} cannot lay on hands`);
+    const t = view(c, i.targetId);
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+    if (t.creatureType === 'undead' || t.creatureType === 'construct') fail('invalid', `Lay on Hands does nothing for ${t.creatureType}s`);
+    if (t.id !== who.id && !withinFt(who, t, 5)) fail('out_of_range', `${t.name} is out of reach: a touch takes 5 ft`);
+    const spent = who.usesSpent?.['lay-on-hands'] ?? 0;
+    const left = hands.pool - spent;
+    let amount: number;
+    if (i.cure) {
+      if (!t.conditions.includes('poisoned')) fail('invalid', `${t.name} is not poisoned`);
+      if (left < 5) fail('invalid', `${who.name} has ${left} left in the pool; a cure takes 5`);
+      amount = 5;
+    } else {
+      if (left < 1) fail('invalid', `${who.name}'s pool is empty until a long rest`);
+      amount = Math.min(left, t.maxHp - t.hp);
+      if (amount < 1) fail('invalid', `${t.name} is not hurt`);
+    }
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'lay-on-hands', used: spent + amount, reason: 'Lay on Hands' });
+    scene(c, { type: 'hands.laid', creatureId: who.id, targetId: t.id, amount, cured: !!i.cure });
+    if (!i.cure) {
+      heal(c, t, amount);
+      return;
+    }
+    for (const fx of t.effects) if (fx.conditions.includes('poisoned')) loseEffect(c, t.id, fx.id, 'cured by Lay on Hands');
+    const now = view(c, t.id);
+    if (now.conditions.includes('poisoned')) removeCondition(c, now, 'poisoned');
+  },
+
+  'divine.sense'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const sense = who.traits?.divineSense ?? fail('invalid', `${who.name} has no Divine Sense`);
+    const spent = who.usesSpent?.['divine-sense'] ?? 0;
+    if (spent >= sense.uses) fail('invalid', `${who.name} has no Divine Sense left until a long rest`);
+    const sensed = { celestial: 0, fiend: 0, undead: 0 };
+    for (const x of Object.values(board(c).creatures))
+      if (x.id !== who.id && isAlive(x) && !x.death.dead && x.creatureType in sensed && withinFt(who, x, 60))
+        sensed[x.creatureType as keyof typeof sensed] += 1;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'divine-sense', used: spent + 1, reason: 'Divine Sense' });
+    scene(c, { type: 'divine.sensed', creatureId: who.id, sensed });
+  },
+
+  'sacred.weapon'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const sacred = who.traits?.sacredWeapon ?? fail('invalid', `${who.name} has no Sacred Weapon`);
+    const spent = divinitySpent(who);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Sacred Weapon' });
+    scene(c, { type: 'divinity.channeled', creatureId: who.id, name: 'Sacred Weapon' });
+    for (const fx of who.effects) if (fx.spellId === 'sacred-weapon') loseEffect(c, who.id, fx.id, 'channeled anew');
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-sacred`,
+      spellId: 'sacred-weapon',
+      name: 'Sacred Weapon',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { weaponToHit: sacred.bonus, glowing: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 60,
+      tickOn: who.id,
+    });
+  },
+
+  'turn.unholy'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const turning = who.traits?.turning ?? fail('invalid', `${who.name} cannot turn the unholy`);
+    const spent = divinitySpent(who);
+    const b = board(c);
+    const targets = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature =>
+          !!x && x.id !== who.id && isHostile(x, who) && isAlive(x) && !x.death.dead && turning.types.includes(x.creatureType) && withinFt(who, x, 30),
+      );
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: turning.name });
+    scene(c, { type: 'unholy.turned', creatureId: who.id, name: turning.name, targets: targets.map((x) => x.id) });
+    const dc = who.spellcasting?.saveDc ?? 8 + who.profBonus + abilityMod(who.abilities.cha);
+    for (const x of targets) {
+      const cr = x.kind === 'monster' ? crValue(monsterDef(c.w.scene.monsters[x.id]?.sourceRef ?? '')?.cr) : null;
+      const destroy = turning.destroyCr !== null && x.creatureType === 'undead' && cr !== null && cr <= turning.destroyCr;
+      const effect: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-turned-${x.id}`,
+        spellId: 'turned',
+        name: 'Turned',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: ['frightened'],
+        mods: { stifled: true },
+        repeatSave: null,
+        endsOnDamage: true,
+        endsAt: c.w.scene.clock + 60,
+        tickOn: who.id,
+      };
+      requestSave(c, x, 'wis', dc, turning.name, who.id, { op: 'turn', effect, destroy });
     }
   },
 

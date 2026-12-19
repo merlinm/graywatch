@@ -18,7 +18,7 @@ import {
 } from './types';
 import { abilityMod } from './rules';
 import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
-import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors } from './grid';
+import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors, withinFt } from './grid';
 
 /**
  * Everything an intent on a scene can read and change: the scene, and the
@@ -487,6 +487,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'wounds.borne':
       break;
     case 'nova.burst':
+    case 'hands.laid':
+    case 'divine.sensed':
+    case 'unholy.turned':
+    case 'divinity.channeled':
     case 'offering.given': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.actionUsed = true;
@@ -854,6 +858,11 @@ export function creatureOf(w: World, id: string): Creature | null {
   const verses = [...new Set((w.scene.zones ?? []).filter((z) => z.verse && zoneHolds(w, z, t, body.sizeFt)).map((z) => z.verse!))];
   if (verses.includes('swiftness') && speedFt > 0) speedFt += 10;
   const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
+  /* A paladin's auras, over its own side within reach, while it is conscious. */
+  const aura = paladinAuras(w, t, body.sizeFt);
+  const wards = [...(mods.some((m) => m.heroism) || aura.courage ? (['frightened'] as const) : []), ...(aura.devotion ? (['charmed'] as const) : [])].filter(
+    (k) => !body.conditionImmune.includes(k),
+  );
   const resolve = verses.includes('resolve');
   const traits =
     advSaves.length || resolve
@@ -893,10 +902,9 @@ export function creatureOf(w: World, id: string): Creature | null {
       : mods.some((m) => m.resize === 'reduce') && body.sizeFt > 5
         ? body.sizeFt / 2
         : body.sizeFt,
-    /* Heroism: no fear. */
-    ...(mods.some((m) => m.heroism) && !body.conditionImmune.includes('frightened')
-      ? { conditionImmune: [...body.conditionImmune, 'frightened' as const] }
-      : {}),
+    /* Heroism, Aura of Courage: no fear. Aura of Devotion: no charm. */
+    ...(wards.length ? { conditionImmune: [...new Set([...body.conditionImmune, ...wards])] } : {}),
+    ...(aura.save ? { auraSave: aura.save } : {}),
     weakened: has('weakened'),
     hasted: has('hasted'),
     lethargic: has('lethargic'),
@@ -905,6 +913,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.ward) ? { warded: true } : {}),
     ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),
     ...(mods.some((m) => m.weaponBonus) ? { weaponBonus: Math.max(...mods.map((m) => m.weaponBonus ?? 0)) } : {}),
+    ...(mods.some((m) => m.weaponToHit) ? { weaponToHit: Math.max(...mods.map((m) => m.weaponToHit ?? 0)) } : {}),
     id,
     kind: t.kind,
     side: t.side,
@@ -926,6 +935,23 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.tumbling) ? { tumbling: true } : {}),
     ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };
+}
+
+/** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
+function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean } {
+  const out = { save: 0, courage: false, devotion: false };
+  if (t.side === 'neutral') return out;
+  for (const id of w.scene.tokenOrder) {
+    const p = w.scene.tokens[id];
+    const ch = p?.kind === 'character' ? w.characters[id] : undefined;
+    const a = ch?.sheet?.traits?.auras;
+    if (!p || !a || !ch?.live || p.side !== t.side || ch.live.hp <= 0 || ch.live.conditions.includes('unconscious')) continue;
+    if (!withinFt({ pos: p.pos, sizeFt: SIZE_FT[ch.sheet!.size] }, { pos: t.pos, sizeFt }, a.rangeFt)) continue;
+    out.save = Math.max(out.save, a.protection ?? 0);
+    out.courage ||= !!a.courage;
+    out.devotion ||= !!a.devotion;
+  }
+  return out;
 }
 
 export function boardOf(w: World): Board {
