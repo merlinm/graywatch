@@ -952,25 +952,36 @@ const ARCANE_SIGNS = [
   'M-0.66 -0.66 L0.66 -0.66 L0.66 0.66 L-0.66 0.66 Z M0 -0.93 L0.93 0 L0 0.93 L-0.93 0 Z M0 0 m-0.3 0 a0.3 0.3 0 1 0 0.6 0 a0.3 0.3 0 1 0 -0.6 0',
 ];
 
+/* A warlock's pentagram: a five-pointed star drawn in one stroke, in a circle (or two). */
+const pentagram = (r: number) =>
+  [0, 2, 4, 1, 3, 0]
+    .map((k, i) => {
+      const a = ((-90 + k * 72) * Math.PI) / 180;
+      return `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(3)} ${(Math.sin(a) * r).toFixed(3)}`;
+    })
+    .join(' ');
+const circle = (r: number) => `M0 0 m-${r} 0 a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const PACT_SIGNS = [`${pentagram(0.9)} ${circle(0.97)}`, `${pentagram(0.82)} ${circle(0.88)} ${circle(1)}`, `${pentagram(0.9)} ${circle(0.97)} ${circle(0.2)}`];
+
 /**
  * A spell going off: a ring of light turns about the caster, marked with rays
- * (a holy spell) or runes (an arcane one), while a sign rises over it; each
+ * (a holy spell) or runes (an arcane one, or a warlock's), while a sign rises over it; each
  * stroke a bright core in a coloured glow, like a neon tube.
  */
 function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX;
   const R = r * 1.3 + 4;
+  const holy = fx.style === 'holy';
   const ticks = useMemo(() => {
     const rand = seeded(fx.seed);
-    const n = fx.divine ? 12 : 10;
+    const n = holy ? 12 : 10;
     let d = '';
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const [cx, cy, ux, uy] = [Math.cos(a) * R * 1.13, Math.sin(a) * R * 1.13, Math.cos(a), Math.sin(a)];
       const k = 4.5;
-      if (fx.divine)
-        d += i % 3 ? `M${cx - ux * 2} ${cy - uy * 2}L${cx + ux * 3} ${cy + uy * 3}` : `M${cx - ux * 3} ${cy - uy * 3}L${cx + ux * 9} ${cy + uy * 9}`;
+      if (holy) d += i % 3 ? `M${cx - ux * 2} ${cy - uy * 2}L${cx + ux * 3} ${cy + uy * 3}` : `M${cx - ux * 3} ${cy - uy * 3}L${cx + ux * 9} ${cy + uy * 9}`;
       else {
         /* A little rune across the band: a stroke and a hook, or a chevron. */
         const [tx, ty] = [-uy, ux];
@@ -985,8 +996,8 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
       }
     }
     return d;
-  }, [fx.seed, fx.divine, R]);
-  const sign = (fx.divine ? HOLY_SIGNS : ARCANE_SIGNS)[fx.glyph % 3]!;
+  }, [fx.seed, holy, R]);
+  const sign = (holy ? HOLY_SIGNS : fx.style === 'pact' ? PACT_SIGNS : ARCANE_SIGNS)[fx.glyph % 3]!;
   const s = Math.max(r * 0.9, 16);
   const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
   const tube = (d: string, key: string) => (
@@ -998,7 +1009,7 @@ function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
   const ringD = `M0 0 m-${R} 0 a${R} ${R} 0 1 0 ${2 * R} 0 a${R} ${R} 0 1 0 ${-2 * R} 0 M0 0 m-${R * 1.26} 0 a${R * 1.26} ${R * 1.26} 0 1 0 ${2.52 * R} 0 a${R * 1.26} ${R * 1.26} 0 1 0 ${-2.52 * R} 0`;
   return (
     <g pointerEvents="none" className="fx-sigil" transform={`translate(${x} ${y})`} style={{ color: fx.color }}>
-      <g className={`sigil-ring${fx.divine ? ' sigil-holy' : ''}`} style={style}>
+      <g className={`sigil-ring${holy ? ' sigil-holy' : ''}`} style={style}>
         {tube(ringD, 'ring')}
         {tube(ticks, 'ticks')}
       </g>

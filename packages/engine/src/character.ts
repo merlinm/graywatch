@@ -210,6 +210,9 @@ export interface FeatureData {
   lantern?: boolean;
   mothFlame?: boolean;
   flare?: boolean;
+  /** Way of the Serpent: CreatureTraits.serpent (Venom Fang, Thousand Fangs). */
+  venomFang?: boolean;
+  thousandFangs?: boolean;
   /** Sunforged: CreatureTraits.noonHeat, sunstrike, dawnbreak and solarFlare. */
   noonHeat?: boolean;
   sunstrike?: boolean;
@@ -2183,6 +2186,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.lantern) traits.lanternMoth = { ...traits.lanternMoth, lantern: true };
     if (f.data?.mothFlame) traits.lanternMoth = { ...traits.lanternMoth, moth: true };
     if (f.data?.flare) traits.lanternMoth = { ...traits.lanternMoth, flare: { uses: f.uses?.max ?? 1 } };
+    if (f.data?.venomFang) traits.serpent = { ...traits.serpent, venom: true };
+    if (f.data?.thousandFangs) traits.serpent = { ...traits.serpent, fangs: { uses: f.uses?.max ?? 1 } };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };
@@ -2384,6 +2389,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       slots: [0, ...row, ...Array(Math.max(0, 9 - row.length)).fill(0)],
       ...(Object.keys(bySpell).length ? { bySpell } : {}),
       ...(pactSlots && slotted.length ? { pactSlots } : {}),
+      ...classOfSpells(spells, spellClass, cls?.spellcasting ? cls.id : null),
     };
   }
 
@@ -2629,4 +2635,14 @@ export function readyWeapon(held: readonly WeaponDef[], w: WeaponDef): WeaponDef
   const last = rest.at(-1);
   if (last && fitsHands([last], w)) return [last, w];
   return [w];
+}
+
+/** The class each spell is cast as (a casting class's, else the main class's when it casts; a racial cantrip on a fighter has none), by its short name. */
+function classOfSpells(spells: string[], spellClass: Map<string, string>, main: string | null): { classOf?: Record<string, string> } {
+  const out: Record<string, string> = {};
+  for (const id of spells) {
+    const k = spellClass.get(id) ?? main;
+    if (k) out[id] = k.replace(/^.*:/, '');
+  }
+  return Object.keys(out).length ? { classOf: out } : {};
 }

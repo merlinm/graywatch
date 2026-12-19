@@ -730,7 +730,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       combat().turns[e.creatureId]!.tolled = true;
       break;
     case 'bell.pealed':
+    case 'fangs.struck':
       if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
+      break;
+    case 'venom.bit':
+      if (!e.free && s.combat?.turns[e.creatureId]) s.combat.turns[e.creatureId]!.venomed = true;
       break;
     case 'bronze.rang':
     case 'moth.darted':

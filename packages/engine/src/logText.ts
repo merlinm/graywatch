@@ -159,6 +159,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} tolls the bell: ${p.targets.map((x: { id: string; rings: number }) => `${name(x.id)} (${x.rings} ring${x.rings === 1 ? '' : 's'})`).join(', ')}`;
     case 'bell.pealed':
       return `${name(p.creatureId)} rings the Great Bell${p.targets.length ? `: ${p.targets.map(name).join(', ')}` : ', and no foe is near'}`;
+    case 'venom.bit':
+      return `${name(p.creatureId)}'s strike carries venom into ${name(p.targetId)} (Venom Fang)`;
+    case 'fangs.struck':
+      return `${name(p.creatureId)} strikes out a thousand ways (Thousand Fangs)${p.targets.length ? `: ${p.targets.map(name).join(', ')}` : ', and no foe is in reach'}`;
     case 'lantern.set':
       return p.open ? `${name(p.creatureId)} opens their inner lantern` : `${name(p.creatureId)} shutters their inner lantern`;
     case 'moth.darted':

@@ -190,9 +190,9 @@ _Night-walking monks who carry an inner lantern and move like moths around its f
 
 _Monks of the jade temple whose long, coiling strikes land from beyond a sword's reach._
 
-- **Level 3.** **Coiling Reach** (auto): Your unarmed strikes reach 5 ft further.
-- **Level 6.** **Serpent Fang** (auto): Your unarmed strikes carry venom: 1d4 extra poison damage. You resist poison. Also: resist poison.
-- **Level 11.** **Strike First** (auto): Add your Wisdom modifier to initiative, and your unarmed strikes crit on a 19 or 20.
+- **Level 3.** **Coiling Reach** (auto): Your unarmed strikes reach 5 ft further. **Strike First** (auto): Add your Wisdom modifier to initiative, and your unarmed strikes crit on a 19 or 20.
+- **Level 6.** **Venom Fang** (auto): Once a turn, when an unarmed strike hits, you can spend 1 ki to poison it: the target takes 2d6 more poison damage and makes a Constitution save against your ki save DC or is poisoned until the end of your next turn. You resist poison. Also: resist poison.
+- **Level 11.** **Thousand Fangs** (auto (1 per short rest)): As an action, for 3 ki, you make one unarmed strike against every foe within your reach. Each hit carries Venom Fang without spending ki. Once per short rest.
 
 ## Paladin
 

@@ -738,6 +738,35 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         intent: { type: 'lantern.flare', creatureId: c.id },
       });
     }
+    /* The Serpent: Venom Fang readied for the next unarmed hit (once a turn), and Thousand Fangs. */
+    const serpent = c.traits?.serpent;
+    if (serpent?.venom) {
+      const readied = c.effects.some((fx) => fx.mods.venomReady);
+      out.push({
+        key: 'venom-fang',
+        name: 'Venom Fang',
+        cost: 'free',
+        title: readied
+          ? `Readied: your next unarmed hit (once a turn) spends 1 ki for 2d6 more poison, and the target makes a DC ${monk.dc} Constitution save or is poisoned until the end of your next turn. Click to stand it down`
+          : `Ready it (${kiLeft} ki left): your next unarmed hit (once a turn) spends 1 ki for 2d6 more poison, and the target makes a DC ${monk.dc} Constitution save or is poisoned until the end of your next turn. A miss spends nothing`,
+        why: readied ? null : noKi,
+        lit: readied,
+        intent: { type: 'venom.ready', creatureId: c.id, on: !readied },
+      });
+    }
+    if (serpent?.fangs) {
+      const left = serpent.fangs.uses - (c.usesSpent?.['thousand-fangs'] ?? 0);
+      const reach = c.attacks.find((a) => a.id === 'unarmed')?.reachFt ?? 5;
+      const near = Object.values(o.creatures ?? {}).filter((x) => x.id !== c.id && isAlive(x) && !x.death.dead && isHostile(c, x) && withinFt(c, x, reach));
+      out.push({
+        key: 'thousand-fangs',
+        name: near.length ? `Thousand Fangs (${near.length})` : 'Thousand Fangs',
+        cost: 'action',
+        title: `Your action and 3 ki (${kiLeft} left; ${left} use left until a short rest): an unarmed strike at every foe within your ${reach} ft reach, each hit carrying Venom Fang for no ki`,
+        why: (inCombat ? action : null) ?? (left < 1 ? 'used until a short rest' : kiLeft < 3 ? 'needs 3 ki' : near.length ? null : 'no foe within reach'),
+        intent: { type: 'fangs', creatureId: c.id },
+      });
+    }
     if (monk.stillness && (c.conditions.includes('charmed') || c.conditions.includes('frightened')))
       out.push({
         key: 'stillness',

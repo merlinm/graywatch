@@ -917,6 +917,12 @@ const HOUSE_RULES: HelpGuide = {
             for a minute.
           </li>
           <li>
+            <b>The Way of the Serpent</b> (monk): unarmed strikes reach 5 ft further and crit on a 19 or 20, and Wisdom adds to initiative. Ready{' '}
+            <i>Venom Fang</i> from the start menu (no action): the next unarmed hit, once a turn, spends 1 ki for 2d6 more poison and a Constitution save
+            against being poisoned until the end of your next turn. A miss spends nothing. <i>Thousand Fangs</i> (an action, 3 ki, once a short rest) strikes at
+            every foe within reach, each hit venomed for no ki.
+          </li>
+          <li>
             <b>Sanctuary</b> (the spell, and Tranquility): a foe that tries to attack the warded creature or cast a spell at it first makes a Wisdom save. On a
             failure nothing is spent, but it cannot target that creature again this turn, so it must pick someone else. Spells that fill an area are not
             stopped. The ward ends when the warded creature attacks or casts at a foe.

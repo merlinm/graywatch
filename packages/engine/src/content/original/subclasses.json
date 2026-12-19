@@ -1414,35 +1414,7 @@
                     "reachFt": 5
                   }
                 }
-              }
-            ]
-          }
-        },
-        "6": {
-          "grants": {
-            "resist": ["poison"],
-            "features": [
-              {
-                "id": "serpent-fang",
-                "name": "Serpent Fang",
-                "summary": "Your unarmed strikes carry venom: 1d4 extra poison damage. You resist poison.",
-                "automated": true,
-                "data": {
-                  "weapon": {
-                    "needs": ["unarmed"],
-                    "extra": {
-                      "dice": "1d4",
-                      "type": "poison"
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        },
-        "11": {
-          "grants": {
-            "features": [
+              },
               {
                 "id": "strike-first",
                 "name": "Strike First",
@@ -1454,6 +1426,41 @@
                     "needs": ["unarmed"],
                     "critOn": 19
                   }
+                }
+              }
+            ]
+          }
+        },
+        "6": {
+          "grants": {
+            "resist": ["poison"],
+            "features": [
+              {
+                "id": "venom-fang",
+                "name": "Venom Fang",
+                "summary": "Once a turn, when an unarmed strike hits, you can spend 1 ki to poison it: the target takes 2d6 more poison damage and makes a Constitution save against your ki save DC or is poisoned until the end of your next turn. You resist poison.",
+                "automated": true,
+                "data": {
+                  "venomFang": true
+                }
+              }
+            ]
+          }
+        },
+        "11": {
+          "grants": {
+            "features": [
+              {
+                "id": "thousand-fangs",
+                "name": "Thousand Fangs",
+                "summary": "As an action, for 3 ki, you make one unarmed strike against every foe within your reach. Each hit carries Venom Fang without spending ki. Once per short rest.",
+                "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "short"
+                },
+                "data": {
+                  "thousandFangs": true
                 }
               }
             ]

@@ -3672,14 +3672,14 @@ function TurnPips({
         ✊<span className="turn-pip-count">{rages}</span>
       </span>
     );
-  /* A monk's ki points (a stunning strike readied glows). */
+  /* A monk's ki points (a stunning strike or a venom fang readied glows). */
   const kiLeft = c.kiMax ? c.kiMax - (c.usesSpent?.ki ?? 0) : null;
-  const stunReady = c.effects.some((fx) => fx.mods.stunningStrike);
+  const stunReady = c.effects.some((fx) => fx.mods.stunningStrike || fx.mods.venomReady);
   const ki =
     kiLeft === null ? null : (
       <span
         className={`turn-pip ki ${kiLeft > 0 ? '' : 'spent'} ${stunReady ? 'stun' : ''}`}
-        title={`Ki: ${kiLeft} of ${c.kiMax} left until a short rest${stunReady ? ' (Stunning Strike readied)' : ''}${c.turn.flurry ? ` · ${c.turn.flurry} flurry strike${c.turn.flurry === 1 ? '' : 's'} left` : ''}`}
+        title={`Ki: ${kiLeft} of ${c.kiMax} left until a short rest${stunReady ? ` (${c.effects.some((fx) => fx.mods.stunningStrike) ? 'Stunning Strike' : 'Venom Fang'} readied)` : ''}${c.turn.flurry ? ` · ${c.turn.flurry} flurry strike${c.turn.flurry === 1 ? '' : 's'} left` : ''}`}
         aria-label={`Ki, ${kiLeft} left`}
       >
         ☯<span className="turn-pip-count">{kiLeft}</span>

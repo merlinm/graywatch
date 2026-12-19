@@ -193,6 +193,8 @@ interface Ctx extends SceneDecideContext {
   castFrom?: { id: string; pos: Cell };
   /** A creature being taken off the scene: what it called up goes quietly (no reflection bursts). */
   leaving?: string;
+  /** Thousand Fangs: the monk striking out, whose unarmed hits carry venom for free. */
+  fangs?: string;
 }
 
 /** Actions the GM can take back (within the current turn). */
@@ -237,6 +239,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'wholeness',
   'bell.toll',
   'bell.great',
+  'venom.ready',
+  'fangs',
   'lantern',
   'lantern.flare',
   'lay.hands',
@@ -300,6 +304,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'wholeness',
   'bell.toll',
   'bell.great',
+  'venom.ready',
+  'fangs',
   'lantern',
   'lantern.flare',
   'lay.hands',
@@ -1781,8 +1787,16 @@ function attackToHit(
       ...(star || shaftDice.length ? { extraDice: [...(star ? [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] : []), ...shaftDice] } : {}),
       ...(nocked ? { shaft: { shots: [...nocked.shots], natural: roll.natural, impact } } : {}),
       ...(how === 'flurry' && attacker.traits?.monk?.openHand ? { technique: attacker.turn.technique ?? 'topple' } : {}),
+      ...(venomOf(c, attacker, ctx.attack, spellId) ? { venom: venomOf(c, attacker, ctx.attack, spellId)! } : {}),
     },
   };
+}
+
+/** Venom Fang on an unarmed hit: free in Thousand Fangs; else readied, once a turn, with 1 ki to spend. */
+function venomOf(c: Ctx, a: Creature, attack: Attack, spellId: string | undefined): 'ki' | 'free' | null {
+  if (spellId || attack.id !== 'unarmed' || !a.traits?.serpent?.venom) return null;
+  if (c.fangs === a.id) return 'free';
+  return a.effects.some((fx) => fx.mods.venomReady) && !a.turn.venomed && kiLeft(a) >= 1 ? 'ki' : null;
 }
 
 /** Eldritch Curse: what more force damage this caster's spells deal, to each creature they damage. */
@@ -1830,6 +1844,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const }] : []),
     /* Guiding Star's light on the hit it made. */
     ...(carry.extraDice ?? []).map((d) => ({ dice: d.dice, bonus: 0, type: d.type })),
+    /* Venom Fang: 2d6 poison on the unarmed hit that carries it. */
+    ...(carry.venom ? [{ dice: '2d6', bonus: 0, type: 'poison' as const }] : []),
     /* Rage: more on a Strength melee weapon hit. */
     ...(!spellId && attacker.raging && ctx.attack.kind === 'melee' && (ctx.attack.ability ?? 'str') === 'str'
       ? [{ dice: '0', bonus: attacker.raging, type: own ?? ('bludgeoning' as const) }]
@@ -1930,6 +1946,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   /* Stunning Strike: a melee weapon hit spends the ki; the target saves or is stunned until the end of the monk's next turn. */
   const stun = !spellId && carry.attack.kind === 'melee' ? attacker.effects.find((fx) => fx.mods.stunningStrike) : undefined;
   if (stun) stunningStrike(c, view(c, attackerId), targetId, stun.id);
+  if (carry.venom) venomFang(c, view(c, attackerId), targetId, carry.venom);
   if (carry.technique) openHand(c, view(c, attackerId), targetId, carry.technique);
   if (!spellId && carry.attack.id === 'unarmed' && attacker.traits?.ironBell?.resonance) ring(c, attackerId, targetId);
   /* Divine Smite: the hit spends the readied slot. */
@@ -3914,6 +3931,32 @@ function stunningStrike(c: Ctx, m: Creature, targetId: string, readyId: string) 
     ...(c.w.scene.combat ? { untilTurnEnd: turnMark(c), untilTurnEndOf: m.id } : {}),
   };
   requestSave(c, t, 'con', m.traits.monk.dc, 'Stunning Strike', m.id, { op: 'spell', damage: [], half: false, effect: stunned });
+}
+
+/** Venom Fang, on an unarmed hit that carried it: the readied 1 ki (Thousand Fangs spends none), then a Con save against the monk's ki DC or poisoned until the end of its next turn. */
+function venomFang(c: Ctx, m: Creature, targetId: string, how: 'ki' | 'free') {
+  if (how === 'ki') {
+    for (const fx of m.effects) if (fx.mods.venomReady) loseEffect(c, m.id, fx.id, 'the fang struck', true);
+    spendKi(c, m, 1, 'Venom Fang');
+  }
+  scene(c, { type: 'venom.bit', creatureId: m.id, targetId, free: how === 'free' });
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || !m.traits?.monk) return;
+  const poisoned: CreatureEffect = {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-venom-${t.id}`,
+    spellId: 'venom-fang',
+    name: 'Venom Fang',
+    caster: refOf(c, m.id),
+    concentration: false,
+    conditions: ['poisoned'],
+    mods: {},
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 12,
+    tickOn: m.id,
+    ...(c.w.scene.combat ? { untilTurnEnd: turnMark(c), untilTurnEndOf: m.id } : {}),
+  };
+  requestSave(c, t, 'con', m.traits.monk.dc, 'Venom Fang', m.id, { op: 'spell', damage: [], half: false, effect: poisoned });
 }
 
 /** Follow-Through: its attacks spent, once a turn, 1 ki for one more attack at a creature it has not attacked this turn. */
@@ -6554,6 +6597,69 @@ const HANDLERS: Handlers = {
         push: { from: m.pos, ft: 10 },
         prone: true,
       });
+  },
+
+  /* Venom Fang: readied for the next unarmed hit, which spends the ki (a miss spends nothing); once a turn. */
+  'venom.ready'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    if (!who.traits?.serpent?.venom) fail('invalid', `${who.name} has no Venom Fang`);
+    const old = who.effects.find((fx) => fx.mods.venomReady);
+    if (!i.on) {
+      const ready = old ?? fail('invalid', `${who.name} has no Venom Fang readied`);
+      loseEffect(c, who.id, ready.id, 'stood down');
+      return;
+    }
+    if (old) fail('invalid', `${who.name} already has Venom Fang readied`);
+    if (kiLeft(who) < 1) fail('no_ki', `${who.name} has no ki points left`);
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-venomready`,
+      spellId: 'venom-fang-ready',
+      name: 'Venom Fang (readied)',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { venomReady: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+    });
+  },
+
+  /* Thousand Fangs: the action and 3 ki, a short rest's uses: an unarmed strike at every foe within reach, each hit venomed for free. */
+  fangs(c, i) {
+    const m = paladinActs(c, i.creatureId);
+    const fangs = m.traits?.serpent?.fangs ?? fail('invalid', `${m.name} has no Thousand Fangs`);
+    if ((m.usesSpent?.['thousand-fangs'] ?? 0) >= fangs.uses) fail('invalid', `${m.name} has struck with Thousand Fangs: it comes back after a short rest`);
+    if (kiLeft(m) < 3) fail('no_ki', `${m.name} needs 3 ki points`);
+    const unarmed = m.attacks.find((a) => a.id === 'unarmed') ?? fail('invalid', `${m.name} has no unarmed strike`);
+    const reach = unarmed.reachFt ?? 5;
+    const b = board(c);
+    const foes = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== m.id && isAlive(x) && !x.death.dead && isHostile(m, x) && withinFt(m, x, reach));
+    if (!foes.length) fail('invalid', `no foe is within ${m.name}'s reach`);
+    spendKi(c, m, 3, 'Thousand Fangs');
+    live(c, m.id, {
+      type: 'uses.spent',
+      targetId: m.id,
+      featureId: 'thousand-fangs',
+      used: (m.usesSpent?.['thousand-fangs'] ?? 0) + 1,
+      reason: 'Thousand Fangs',
+    });
+    scene(c, { type: 'fangs.struck', creatureId: m.id, targets: foes.map((x) => x.id), action: c.w.scene.mode === 'combat' && m.inCombat });
+    c.fangs = m.id;
+    try {
+      for (const f of foes) {
+        const t = creatureOf(c.w, f.id);
+        const me = creatureOf(c.w, m.id);
+        if (!t || !isAlive(t) || t.death.dead || !me || me.hp === 0) continue;
+        resolveAttack(c, m.id, f.id, 'unarmed', false);
+      }
+    } finally {
+      delete c.fangs;
+    }
   },
 
   /* Inner Lantern: opened or shuttered, a bonus action in a fight. Open, it sheds its light and lures the foes in it. */

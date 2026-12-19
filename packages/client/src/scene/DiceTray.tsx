@@ -12,8 +12,11 @@ import type { ShownDie, Throw } from './dice';
 /** How long dice tumble, and how long a throw stays once landed. */
 export const ROLL_MS = 900;
 export const LINGER_MS = 2600;
-/** A player's natural 20: its rise to the middle of the view and the hold there, added to its throw's stay. */
-export const HERO_MS = 1750;
+/**
+ * A player's natural 20: its rise to the middle of the view (400 ms), added to
+ * its throw's stay; it hangs there risen till the throw goes (about 2.5 s).
+ */
+export const HERO_MS = 500;
 
 /** The natural 20 the viewer rolled in a throw, if any (a d20 kept, not dropped): the die that rises, on their screen alone. */
 export function heroOf(t: Throw & { mine?: boolean }): number {

@@ -328,6 +328,8 @@ export interface CreatureTraits {
   ironBell?: { resonance?: boolean; bronze?: { amount: number }; greatBell?: { uses: number } };
   /** Way of the Lantern Moth: the Inner Lantern (open or shut, the lure), Moth to the Flame (a reaction), Flare (uses a short rest). */
   lanternMoth?: { lantern?: boolean; moth?: boolean; flare?: { uses: number } };
+  /** Way of the Serpent: Venom Fang (readied, 1 ki on an unarmed hit, once a turn) and Thousand Fangs (the action and 3 ki, `uses` a short rest). */
+  serpent?: { venom?: boolean; fangs?: { uses: number } };
   /** Untouched by time's hand (Fate Domain): Slow and other slowing effects do not take hold on it. */
   timeless?: boolean;
   /** Can Dash as a bonus action. */
@@ -525,6 +527,8 @@ export interface TurnBudget {
   balked?: string[];
   /** Toll used this turn (Iron Bell). */
   tolled?: boolean;
+  /** Venom Fang spent this turn (Serpent). */
+  venomed?: boolean;
 }
 
 export interface DeathState {
@@ -557,6 +561,8 @@ export interface Spellcasting {
   pactSlots?: { level: number; count: number };
   /** Spell ids it can cast (known or prepared). */
   spells: string[];
+  /** The class each of a character's spells is cast as ("cleric", "warlock"): it picks the sigil shown as it goes off. */
+  classOf?: Record<string, string>;
   slots: number[];
   /** Spells a feature lets it cast its own way (an invocation, Mystic Arcanum), by spell id. */
   grants?: Record<string, SpellGrant>;
@@ -826,6 +832,8 @@ export interface EffectMods {
   divineSmite?: number;
   /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
   stunningStrike?: boolean;
+  /** Venom Fang, readied: the next unarmed hit (once a turn) spends 1 ki for 2d6 poison and a Con save against being poisoned. */
+  venomReady?: boolean;
   /** Resonance: how many rings an Iron Bell monk (the caster) has left on it, 1 to 3. */
   rings?: number;
   /** Inner Lantern (Lantern Moth): open, shedding light; foes in its bright light are lured to its holder. */
@@ -1008,6 +1016,8 @@ export interface HitCarry {
   shaft?: { shots: Shot[]; natural: number; impact: Cell };
   /** Open Hand Technique, on a Flurry of Blows hit. */
   technique?: Technique;
+  /** Venom Fang on an unarmed hit: readied, for 1 ki (`ki`), or free with Thousand Fangs (`free`). */
+  venom?: 'ki' | 'free';
 }
 
 /**
@@ -1883,6 +1893,10 @@ export type SceneIntent =
   | { type: 'bell.toll'; creatureId: string }
   /** Great Bell: the action and 3 ki, a 20-ft peal on its foes. */
   | { type: 'bell.great'; creatureId: string }
+  /** Venom Fang (Serpent): readied for the next unarmed hit, or stood down. */
+  | { type: 'venom.ready'; creatureId: string; on: boolean }
+  /** Thousand Fangs (Serpent): the action and 3 ki, an unarmed strike at every foe in reach. */
+  | { type: 'fangs'; creatureId: string }
   /** Inner Lantern: open it or shutter it (a bonus action in a fight). */
   | { type: 'lantern'; creatureId: string; open: boolean }
   /** Flare (Lantern Moth): the action and 3 ki, a short rest's uses. */
@@ -2393,6 +2407,10 @@ export type SceneEvent =
   | { type: 'bell.tolled'; creatureId: string; targets: { id: string; rings: number }[] }
   /** Great Bell: its action, and the foes in the peal. */
   | { type: 'bell.pealed'; creatureId: string; targets: string[]; action: boolean }
+  /** Venom Fang: the hit on `targetId` carried venom (`free`: by Thousand Fangs, which spends nothing and leaves the turn's use). */
+  | { type: 'venom.bit'; creatureId: string; targetId: string; free: boolean }
+  /** Thousand Fangs: its action, and the foes it strikes at. */
+  | { type: 'fangs.struck'; creatureId: string; targets: string[]; action: boolean }
   /** Bronze Body: `amount` taken off a melee hit and rung back on `attackerId`. */
   | { type: 'bronze.rang'; creatureId: string; attackerId: string; amount: number }
   /** Inner Lantern opened or shuttered; `bonus`: in a fight, the bonus action spent. */

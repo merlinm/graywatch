@@ -341,9 +341,12 @@ sub('monk', 'lantern-moth', 'Way of the Lantern Moth', 'Night-walking monks who 
     '11': G(features=[feat('flare', 'Flare', 'As an action, for 3 ki, your lantern flares. Each foe within 30 ft that can see you makes a Wisdom save against your ki save DC. On a failure it is pulled 15 ft toward you, is blinded until the end of your next turn, and is drawn to you for 1 minute: disadvantage on attack rolls against anyone but you, wherever it is. A drawn foe repeats the save at the end of each of its turns. Once per short rest.', data={'flare': True}, uses={'max': 1, 'per': 'short'})]),
 })
 sub('monk', 'serpent', 'Way of the Serpent', 'Monks of the jade temple whose long, coiling strikes land from beyond a sword\'s reach.', {
-    '3': G(features=[feat('coiling-reach', 'Coiling Reach', 'Your unarmed strikes reach 5 ft further.', data=rider(needs=['unarmed'], reachFt=5))]),
-    '6': G(resist=['poison'], features=[feat('serpent-fang', 'Serpent Fang', 'Your unarmed strikes carry venom: 1d4 extra poison damage. You resist poison.', data=rider(needs=['unarmed'], extra={'dice': '1d4', 'type': 'poison'}))]),
-    '11': G(features=[feat('strike-first', 'Strike First', 'Add your Wisdom modifier to initiative, and your unarmed strikes crit on a 19 or 20.', data={'initiative': 'wis', 'weapon': {'needs': ['unarmed'], 'critOn': 19}})]),
+    '3': G(features=[
+        feat('coiling-reach', 'Coiling Reach', 'Your unarmed strikes reach 5 ft further.', data=rider(needs=['unarmed'], reachFt=5)),
+        feat('strike-first', 'Strike First', 'Add your Wisdom modifier to initiative, and your unarmed strikes crit on a 19 or 20.', data={'initiative': 'wis', 'weapon': {'needs': ['unarmed'], 'critOn': 19}}),
+    ]),
+    '6': G(resist=['poison'], features=[feat('venom-fang', 'Venom Fang', 'Once a turn, when an unarmed strike hits, you can spend 1 ki to poison it: the target takes 2d6 more poison damage and makes a Constitution save against your ki save DC or is poisoned until the end of your next turn. You resist poison.', data={'venomFang': True})]),
+    '11': G(features=[feat('thousand-fangs', 'Thousand Fangs', 'As an action, for 3 ki, you make one unarmed strike against every foe within your reach. Each hit carries Venom Fang without spending ki. Once per short rest.', data={'thousandFangs': True}, uses={'max': 1, 'per': 'short'})]),
 })
 
 # ---------------------------------------------------------------- paladin (3, 7; oath spells 3, 5, 9)

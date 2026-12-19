@@ -505,3 +505,63 @@ describe('The Lantern Moth', () => {
     replays(t);
   });
 });
+
+describe('The Serpent', () => {
+  const serpent = (reachFt = 5, ki = 4) => {
+    const m = monk({}, ki);
+    return {
+      ...m,
+      attacks: [SWORD, { ...UNARMED, reachFt }],
+      sheet: { ...m.sheet, traits: { ...m.sheet.traits, serpent: { venom: true, fangs: { uses: 1 } } } },
+    };
+  };
+
+  it('Venom Fang: readied, the next unarmed hit spends 1 ki for 2d6 poison and a Constitution save against being poisoned; once a turn', () => {
+    const t = new Table();
+    t.hero('mo', 1, 1, serpent());
+    t.monster(mob('goblin', 'g', 40), 2, 1);
+    t.start([20, 1]);
+    t.do({ type: 'venom.ready', creatureId: 'mo', on: true }, [], mo);
+    expect(t.c('mo').effects.some((fx) => fx.mods.venomReady)).toBe(true);
+    /* Hit (15), 1d4 = 2 (+3), 2d6 poison = 3 + 4; the goblin's save is a 5: poisoned. */
+    const r = t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed' }, [15, 2, 3, 4, 5], mo);
+    expect(ev(r, 'venom.bit')).toMatchObject({ creatureId: 'mo', targetId: 'g', free: false });
+    expect(t.c('g').hp).toBe(28);
+    expect(t.c('g').conditions).toContain('poisoned');
+    expect(t.c('mo').usesSpent?.ki).toBe(1);
+    expect(t.c('mo').effects.some((fx) => fx.mods.venomReady)).toBe(false);
+    expect(t.c('mo').turn.venomed).toBe(true);
+    /* Readied again, it waits for the next turn: once a turn. */
+    t.do({ type: 'venom.ready', creatureId: 'mo', on: true }, [], mo);
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('g').conditions).toContain('poisoned');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('g').conditions).not.toContain('poisoned');
+    replays(t);
+  });
+
+  it('Thousand Fangs: the action and 3 ki, an unarmed strike at every foe in reach, each hit venomed for no ki; once a short rest', () => {
+    const t = new Table();
+    t.hero('mo', 1, 1, serpent(10));
+    t.monster(mob('goblin', 'a', 40), 2, 1);
+    t.monster(mob('goblin', 'b', 40), 1, 3);
+    t.monster(mob('goblin', 'c', 40), 5, 3);
+    t.start([20, 1, 1, 1]);
+    const r = t.do({ type: 'fangs', creatureId: 'mo' }, [15, 2, 3, 4, 5, 15, 2, 3, 4, 20], mo);
+    expect(ev(r, 'fangs.struck')).toMatchObject({ targets: ['a', 'b'], action: true });
+    expect(r.filter((e) => e.event.type === 'venom.bit').map((e) => (e.event as { free: boolean }).free)).toEqual([true, true]);
+    expect(t.c('a').hp).toBe(28);
+    expect(t.c('b').hp).toBe(28);
+    expect(t.c('c').hp).toBe(40);
+    expect(t.c('a').conditions).toContain('poisoned');
+    expect(t.c('b').conditions).not.toContain('poisoned');
+    expect(t.c('mo').usesSpent).toMatchObject({ ki: 3, 'thousand-fangs': 1 });
+    expect(t.c('mo').turn.actionUsed).toBe(true);
+    expect(t.c('mo').turn.venomed).toBeFalsy();
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    for (const id of ['a', 'b', 'c']) t.do({ type: 'turn.end', creatureId: id });
+    expect(t.refuse({ type: 'fangs', creatureId: 'mo' }, mo)).toBe('invalid');
+    replays(t);
+  });
+});
