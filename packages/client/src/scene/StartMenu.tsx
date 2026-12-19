@@ -16,6 +16,8 @@ import {
   spellEntry,
   actionUseKey,
   actionUses,
+  weaponEffectKey,
+  weaponEffectsOf,
   type Attack,
   type CharacterState,
   type Creature,
@@ -197,6 +199,48 @@ export function StartMenu({
           on: same({ kind: 'attack', attackId: a.id }),
           go: () => pick({ kind: 'attack', attackId: a.id }),
         };
+  /*
+   * A weapon's effects, once between short rests: an attack one (Overdraw on a bow) is one attack of the Attack action;
+   * a bonus-action one (Parry on a rapier) goes off at once, in a fight on its own turn.
+   */
+  const effectTiles = (a: Attack, cost: 'attack' | 'bonus'): Tile[] =>
+    engineOff
+      ? []
+      : weaponEffectsOf(a.source)
+          .filter((fx) => fx.cost === cost)
+          .map((fx) => {
+            const add = fx.weapons[a.source!.split('#')[0]!]!.damage ?? 0;
+            const spent = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
+            const made = { ...a, damage: a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)) };
+            if (fx.cost === 'bonus')
+              return {
+                key: `${a.id}:${fx.id}`,
+                name: `${fx.name} (${a.name})`,
+                detail: `+${fx.ac ?? 0} AC until your next turn · ${spent ? 'used' : 'once a short rest'}`,
+                why: spent
+                  ? 'used: it comes back after a short rest'
+                  : a.notProficient
+                    ? `not proficient with a ${a.name}`
+                    : !inCombat
+                      ? 'in a fight'
+                      : !isTurn
+                        ? 'on its turn'
+                        : t.bonusUsed
+                          ? 'Bonus action used'
+                          : null,
+                title: fx.summary,
+                go: () => void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id }),
+              };
+            return {
+              key: `${a.id}:${fx.id}`,
+              name: `${fx.name} (${a.name})`,
+              detail: `${fmt(a.toHit + (fx.toHit ?? 0))} to hit · ${damage(made)} · ${spent ? 'used' : 'once a short rest'}`,
+              why: spent ? 'used: it comes back after a short rest' : a.notProficient ? `not proficient with a ${a.name}` : attackGone(a),
+              title: fx.summary,
+              on: same({ kind: 'attack', attackId: a.id, effect: fx.id }),
+              go: () => pick({ kind: 'attack', attackId: a.id, effect: fx.id }),
+            };
+          });
   /* The features the engine runs: Second Wind, Action Surge. */
   const used = (id: string) => character?.live?.usesSpent?.[id] ?? 0;
   /* The engine off, they are ticked by hand on the sheet. */
@@ -321,7 +365,7 @@ export function StartMenu({
           name: 'Action',
           kind: 'action',
           tiles: [
-            ...c.attacks.filter((a) => !a.bonusAction).map(attackTile),
+            ...c.attacks.filter((a) => !a.bonusAction).flatMap((a) => [attackTile(a), ...effectTiles(a, 'attack')]),
             ...known.filter((s) => s.monsterAction && s.castingTime === 'action' && left(s) > 0).map(spellTile),
             ...specialsBy('action'),
             ...specialsBy('free'),
@@ -332,6 +376,7 @@ export function StartMenu({
           kind: 'bonus',
           tiles: [
             ...c.attacks.filter((a) => a.bonusAction).map(attackTile),
+            ...c.attacks.flatMap((a) => effectTiles(a, 'bonus')),
             ...known.filter((s) => s.monsterAction && s.castingTime === 'bonus' && left(s) > 0).map(spellTile),
             ...specialsBy('bonus'),
           ],

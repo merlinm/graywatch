@@ -14,6 +14,8 @@ import {
   spellEntry,
   actionUseKey,
   actionUses,
+  weaponEffectKey,
+  weaponEffectsOf,
   type Ability,
   type Attack,
   toolUse,
@@ -844,6 +846,63 @@ export function Sheet({
                     )}
                   </span>
                 </div>
+                {/* Its weapon effects (Overdraw): each one attack of the Attack action, once between short rests. */}
+                {!engineOff &&
+                  weaponEffectsOf(a.source).map((fx) => {
+                    const add = fx.weapons[a.source!.split('#')[0]!]!.damage ?? 0;
+                    const used = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
+                    const bonus = fx.cost === 'bonus';
+                    const why = used
+                      ? 'used: it comes back after a short rest'
+                      : a.notProficient
+                        ? `not proficient with a ${a.name}`
+                        : bonus
+                          ? !inCombat
+                            ? 'in a fight'
+                            : !isTurn
+                              ? 'on its turn'
+                              : t.bonusUsed
+                                ? 'Bonus action used'
+                                : null
+                          : gone;
+                    const fxOn = !bonus && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
+                    const made = { ...a, damage: a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)) };
+                    return (
+                      <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
+                        <span className="row-name">
+                          {fx.name}
+                          <span className={`fx-use ${used ? 'used' : ''}`} aria-label={used ? 'used' : 'ready'} />
+                        </span>
+                        <span className="atk-acts" role="group" aria-label={`${fx.name} with ${a.name}`}>
+                          <button
+                            className={fxOn ? 'on' : ''}
+                            disabled={!canAct || !!why}
+                            aria-pressed={fxOn}
+                            aria-label={`${fx.name} with ${a.name}`}
+                            title={why ? `${fx.name}: ${why}` : bonus ? fx.summary : `${fx.summary} Then click the target.`}
+                            onClick={() =>
+                              bonus
+                                ? void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id })
+                                : pick({ kind: 'attack', attackId: a.id, effect: fx.id })
+                            }
+                          >
+                            {bonus ? '+' + String(fx.ac ?? 0) : <AtkIcon d={ATK_ICONS.hit} />}
+                          </button>
+                        </span>
+                        <span className="row-sub">
+                          {bonus ? (
+                            <>
+                              <b>+{fx.ac ?? 0} AC</b> until your next turn · bonus action · once a short rest
+                            </>
+                          ) : (
+                            <>
+                              <b>{fmt(a.toHit + (fx.toHit ?? 0))}</b> to hit · {damage(made)} · once a short rest
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
               </li>
             );
           })}

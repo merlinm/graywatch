@@ -79,7 +79,7 @@ export function hero(id: string, o: HeroOptions = {}): CharacterState {
       weaponAttack(weapon('longsword')!, { abilities, profBonus: 2, proficient: true }),
       weaponAttack(weapon('shortbow')!, { abilities, profBonus: 2, proficient: true }),
     ]
-  ).map((a) => ({ ...a, source: 'test' }));
+  ).map((a) => ({ source: 'test', ...a }));
   const maxHp = o.maxHp ?? 20;
   const sheet: CharacterSheet = {
     name: id,

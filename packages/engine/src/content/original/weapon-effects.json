@@ -1,0 +1,26 @@
+[
+  {
+    "id": "overdraw",
+    "name": "Overdraw",
+    "cost": "attack",
+    "toHit": -3,
+    "weapons": {
+      "srd51:weapon:hand-crossbow": {"damage": 3},
+      "srd51:weapon:shortbow": {"damage": 6},
+      "srd51:weapon:light-crossbow": {"damage": 6},
+      "srd51:weapon:longbow": {"damage": 8},
+      "srd51:weapon:heavy-crossbow": {"damage": 12}
+    },
+    "summary": "One attack of your Attack action: haul the string past its limit and loose one shot at -3 to hit. A hit deals extra damage by the weapon: hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12. Once between short rests."
+  },
+  {
+    "id": "parry",
+    "name": "Parry",
+    "cost": "bonus",
+    "ac": 2,
+    "weapons": {
+      "srd51:weapon:rapier": {}
+    },
+    "summary": "Bonus action: you hold the blade point-first between you and every blow. +2 AC until the start of your next turn. Once between short rests."
+  }
+]

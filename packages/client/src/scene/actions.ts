@@ -5,7 +5,8 @@ import type { Cell, Metamagic, RollMode, SceneIntent } from '@graywatch/engine';
 export type Action =
   | { kind: 'move' }
   /** `mode`: the GM's ruling on advantage for it, over the rules'. */
-  | { kind: 'attack'; attackId: string; mode?: RollMode }
+  /** `effect`: a weapon effect made with it (Overdraw), its use spent as it goes. */
+  | { kind: 'attack'; attackId: string; mode?: RollMode; effect?: string }
   /** The Help action: an enemy within 5 ft (an ally's next attack on it) or an ally (its next check). */
   | { kind: 'help' }
   /** `aim`: where an area spell was clicked; it is cast only from the Cast button. */

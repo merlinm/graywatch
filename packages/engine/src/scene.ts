@@ -18,7 +18,7 @@ import {
   type Token,
 } from './types';
 import { abilityMod } from './rules';
-import { monster, otherSpeeds } from './content';
+import { monster, otherSpeeds, weaponEffectsOf } from './content';
 import { MONSTER_ART } from './tokenArt';
 import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors, withinFt } from './grid';
@@ -544,6 +544,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'reckless.struck':
     case 'frenzy.struck':
       break;
+    case 'weapon.effected': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.bonusUsed = true;
+      break;
+    }
     case 'defend.shifted': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'defending'];
@@ -906,7 +911,8 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     saveProfs: sheet.saveProfs,
     initiativeBonus: sheet.initiative,
     attacksPerAction: sheet.attacksPerAction ?? 1,
-    attacks: sheet.attacks.map(({ source: _source, ...a }) => a),
+    /* The weapon an attack is made with stays only where it has weapon effects (Overdraw), which go by it. */
+    attacks: sheet.attacks.map(({ source, ...a }) => (weaponEffectsOf(source).length ? { ...a, source } : a)),
     resist: sheet.resist,
     immune: sheet.immune ?? [],
     vulnerable: [],

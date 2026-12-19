@@ -6672,6 +6672,27 @@ textarea:focus {
 .atk-card .row-sub b {
   color: #2a2116;
 }
+/* A weapon effect (Overdraw) under its weapon's attack: indented, with one pip for its use. */
+.atk-fx {
+  margin: 2px 0 0 14px;
+  border-left: 2px solid rgba(201, 162, 74, 0.6);
+}
+.atk-fx.spent {
+  opacity: 0.6;
+}
+.fx-use {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #c9a24a;
+  border: 1px solid #6b5326;
+  vertical-align: middle;
+}
+.fx-use.used {
+  background: transparent;
+}
 .atk-acts {
   grid-column: 2;
   grid-row: 1 / span 2;

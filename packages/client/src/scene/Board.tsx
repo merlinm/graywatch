@@ -387,6 +387,8 @@ export interface StrikePlan {
   /** A shot from where it stands, with the ranged weapon in hand; `refused`: one that can't be made (out of range, out of sight): no strike, and no move either. */
   shot?: boolean;
   refused?: boolean;
+  /** A weapon effect the shot is made with (Overdraw). */
+  effect?: string;
   /** The attack roll's edge from there: advantage or disadvantage, and why. */
   edge?: Edge | null;
 }

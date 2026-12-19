@@ -1079,6 +1079,15 @@ const HOUSE_RULES: HelpGuide = {
             The crossed-blades switch by your weapons turns that off.
           </li>
           <li>
+            <b>Weapon effects</b> belong to a kind of weapon, so every weapon of that kind has them. <i>Overdraw</i> is on every bow and crossbow: one shot at
+            −3 to hit, and on a hit extra damage of the bow's own type (hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12; a
+            critical hit does not double it). <i>Parry</i> is on every rapier: a bonus action on your turn for +2 AC until the start of your next turn. Each
+            shows under its weapon's attack on your sheet and in the start menu, with a pip for its use. You need the weapon in hand and proficiency with it.
+            Each effect has one use, however many weapons carry it, and it comes back on a short rest. The use is spent only when the shot goes off: backing out
+            spends nothing. <b>House rule:</b> an effect that takes an action counts as one attack of your Attack action, so Extra Attack still gives you the
+            rest.
+          </li>
+          <li>
             <b>Magic weapons and armor</b> are made, not picked from a list: the gear beside an inventory row adjusts one weapon, armor or shield (taken from
             its stack): a bonus to hit and damage, or to AC, a name of its own, and for a weapon its <i>brands</i>. <i>Bane</i>: more damage against up to four
             kinds of creature. <i>Elemental</i>: fire, cold, lightning, acid or thunder on every hit. <i>Holy Avenger</i>: 2d10 radiant against fiends and

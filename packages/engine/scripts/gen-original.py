@@ -715,7 +715,22 @@ bg('scribe', 'Chancery Scribe', 'You copied charters, writs and tax rolls in a l
    [I('ink-1-ounce-bottle'), I('ink-pen'), I('parchment-one-sheet', 10), I('sealing-wax'), I('common-clothes')], 10,
    tools=['calligraphers-supplies'], choices=[pick('language', 'One language', 'language', 'any')])
 
+# ------------------------------------------------------------------ weapon effects: special uses a weapon class gives, once between short rests
+W = lambda n: f'srd51:weapon:{n}'
+WEAPON_EFFECTS = [{
+    'id': 'overdraw', 'name': 'Overdraw', 'cost': 'attack', 'toHit': -3,
+    'weapons': {W('hand-crossbow'): {'damage': 3}, W('shortbow'): {'damage': 6}, W('light-crossbow'): {'damage': 6}, W('longbow'): {'damage': 8},
+                W('heavy-crossbow'): {'damage': 12}},
+    'summary': 'One attack of your Attack action: haul the string past its limit and loose one shot at -3 to hit. A hit deals extra damage by the weapon: '
+               'hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12. Once between short rests.',
+}, {
+    'id': 'parry', 'name': 'Parry', 'cost': 'bonus', 'ac': 2,
+    'weapons': {W('rapier'): {}},
+    'summary': 'Bonus action: you hold the blade point-first between you and every blow. +2 AC until the start of your next turn. Once between short rests.',
+}]
+
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)
+fmt.write(f'{ROOT}/original/weapon-effects.json', WEAPON_EFFECTS)
 fmt.write(f'{ROOT}/original/backgrounds.json', BACKGROUNDS)
 fmt.write(f'{ROOT}/original/feats.json', FEATS)
 fmt.write(f'{ROOT}/original/subclasses.json', SUBCLASSES)

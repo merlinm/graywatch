@@ -72,7 +72,16 @@ import {
   type SpellDef,
   type SpellStep,
 } from './spells';
-import { monster as monsterDef, monsterInit, wildShapeBeasts, type MonsterDef } from './content';
+import {
+  monster as monsterDef,
+  monsterInit,
+  weaponEffect,
+  weaponEffectKey,
+  weaponEffectsOf,
+  wildShapeBeasts,
+  type MonsterDef,
+  type WeaponEffectDef,
+} from './content';
 import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
@@ -2423,6 +2432,41 @@ function sigilTouch(c: Ctx, attackerId: string, targetId: string) {
 /** A shot a marked shaft rides on: a bow or crossbow's, not a thrown weapon's. */
 function shaftWeapon(a: Attack): boolean {
   return a.kind === 'ranged' && /bow/i.test(a.id) && !a.id.endsWith('-thrown');
+}
+
+/**
+ * A weapon effect made with one of the attacker's attacks (WeaponEffectDef): the attack as the effect
+ * changes it, and the effect's use spent, once per character between short rests. Only with a weapon
+ * the attacker is proficient with.
+ */
+function effectAttack(c: Ctx, a: Creature, attackId: string, effectId: string): Attack {
+  const { fx, attack, with_ } = effectReady(c, a, attackId, effectId, 'attack');
+  return {
+    ...attack,
+    name: `${attack.name}: ${fx.name}`,
+    toHit: attack.toHit + (fx.toHit ?? 0),
+    damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + (with_.damage ?? 0) } : d)),
+    weaponFx: fx.id,
+  };
+}
+
+/**
+ * A weapon effect may go off with this attack's weapon (in hand, as every sheet
+ * attack is; proficient; its one use left): spends the use and gives it back.
+ */
+function effectReady(c: Ctx, a: Creature, attackId: string, effectId: string, cost: WeaponEffectDef['cost']) {
+  const fx = weaponEffect(effectId) ?? fail('invalid', `no such weapon effect: ${String(effectId)}`);
+  if (fx.cost !== cost) fail('invalid', fx.cost === 'bonus' ? `${fx.name} is a bonus action, not an attack` : `${fx.name} is made as an attack`);
+  const attack = a.attacks.find((x) => x.id === attackId) ?? fail('unknown_attack', `${a.name} has no attack "${attackId}"`);
+  const with_ = weaponEffectsOf(attack.source).includes(fx)
+    ? fx.weapons[attack.source!.split('#')[0]!]!
+    : fail('invalid', `${fx.name} is not made with a ${attack.name}`);
+  if (attack.notProficient) fail('invalid', `${a.name} is not proficient with a ${attack.name}, so cannot use ${fx.name}`);
+  const key = weaponEffectKey(fx.id);
+  const used = a.usesSpent?.[key] ?? 0;
+  if (used >= 1) fail('invalid', `${a.name} has used ${fx.name}: it comes back after a short rest`);
+  live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: key, used: used + 1, reason: fx.name });
+  return { fx, attack, with_ };
 }
 
 /** Nock and Loose: a bow's (not a crossbow's). */
@@ -6969,6 +7013,30 @@ const HANDLERS: Handlers = {
     });
   },
 
+  /* A bonus-action weapon effect (Parry): on its own turn, with the weapon in hand; AC until the start of its next turn. */
+  'weapon.effect'(c, i) {
+    const who = acting(c, i.creatureId);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const { fx } = effectReady(c, who, i.attackId, i.effect, 'bonus');
+    scene(c, { type: 'weapon.effected', creatureId: who.id, effect: fx.id, name: fx.name });
+    if (fx.ac)
+      gainEffect(c, who.id, {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-wfx-${fx.id}`,
+        spellId: `wfx:${fx.id}`,
+        name: fx.name,
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { acBonus: fx.ac },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: c.w.scene.clock + 6,
+        tickOn: who.id,
+        nextTurn: true,
+      });
+  },
+
   /* Defending: on its own turn, once, some of the weapon's bonus moved to AC until the start of its next turn. */
   'defend.shift'(c, i) {
     const who = acting(c, i.creatureId);
@@ -7786,8 +7854,10 @@ const HANDLERS: Handlers = {
     if (!hasted && a.turn.attacksMade === 0 && a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
     if (!hasted && a.turn.attacksMade >= a.attacksPerAction) fail('no_attacks_left', `${a.name} has no attacks left this action`);
     view(c, i.targetId);
-    if (waitForAttack(c, a, i.targetId, i.attackId, hasted ? 'hasted' : null, mode)) return;
-    resolveAttack(c, a.id, i.targetId, i.attackId, false, undefined, hasted ? 'hasted' : null, mode);
+    /* A weapon effect (Overdraw): one attack of the Attack action, changed as the effect says, its use spent as it goes. */
+    const made: string | Attack = i.effect === undefined ? i.attackId : effectAttack(c, a, i.attackId, i.effect);
+    if (waitForAttack(c, a, i.targetId, made, hasted ? 'hasted' : null, mode)) return;
+    resolveAttack(c, a.id, i.targetId, made, false, undefined, hasted ? 'hasted' : null, mode);
   },
 
   'attack.hit'(c, i) {
@@ -7813,6 +7883,13 @@ const HANDLERS: Handlers = {
     control(c, view(c, w.attackerId));
     if (w.stage !== 'hit') fail('invalid', 'the attack hit: roll its damage');
     scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: 'cancel' });
+    /* A weapon effect called off before it was loosed gives its use back. */
+    const fx = typeof w.attack === 'object' ? w.attack.weaponFx : undefined;
+    if (fx) {
+      const key = weaponEffectKey(fx);
+      const used = view(c, w.attackerId).usesSpent?.[key] ?? 0;
+      if (used > 0) live(c, w.attackerId, { type: 'uses.spent', targetId: w.attackerId, featureId: key, used: used - 1, reason: `${w.name}: called off` });
+    }
   },
 
   'attack.expire'(c) {

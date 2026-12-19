@@ -407,6 +407,13 @@ Taken in place of an ability score improvement, beside the SRD's Grappler. Every
 - **Finish the Wounded** — You smell blood: once a turn, 1d6 more weapon damage to a creature already hurt.
 - **Mending Hands** — Your healing magic runs deeper: spells of 1st level or higher heal 1 + the spell's level more, and +1 Wisdom.
 
+## Weapon effects
+
+A weapon class can carry a special effect that every weapon of that class shares. You must be proficient with the weapon and have it in hand. Each effect has one use per character, however many weapons carry it, and comes back on a short rest (a long rest counts). The use is spent only when the effect goes off. An action-style effect is one attack of the Attack action, so Extra Attack still gives your other attacks.
+
+- **Overdraw** — all bows and crossbows. You haul the string past its limit for one shot at -3 to hit. A hit deals extra damage of the weapon's own type, which a critical hit does not double: hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12.
+- **Parry** — rapiers. A bonus action: you hold the point between you and every blow, +2 AC until the start of your next turn.
+
 ## Spells
 
 On no class list: the subclasses above grant them. Every one is played on the map.

@@ -1,6 +1,7 @@
 import originalMonstersJson from './content/original/monsters.json';
 import monstersJson from './content/srd51/monsters.json';
 import weaponsJson from './content/srd51/weapons.json';
+import weaponEffectsJson from './content/original/weapon-effects.json';
 import { SIZE_FT, type SizeCategory } from './grid';
 import { abilityMod } from './rules';
 import { fromSource } from './sources';
@@ -67,6 +68,35 @@ export interface WeaponDef {
 /** The SRD's monsters, then Graywatch's own: the beast-folk of the Hearth and the Fang. */
 export const MONSTERS: readonly MonsterDef[] = [...(monstersJson as MonsterDef[]), ...(originalMonstersJson as MonsterDef[])];
 export const WEAPONS: readonly WeaponDef[] = fromSource('srd51', weaponsJson as WeaponDef[]);
+
+/**
+ * A weapon effect: a special use a weapon class gives to every weapon made on it
+ * (magic or not), used with that weapon in hand, once between short rests (a
+ * long rest too). What is spent is the effect itself, once per character,
+ * whichever weapon it goes off with (Vitals.usesSpent[`wfx:<id>`]).
+ * cost 'attack': it is one attack of the Attack action, so Extra Attack's other
+ * attacks still follow. This is the rule for every action-style weapon effect.
+ * cost 'bonus': a bonus action on its own turn; ac: that much AC until the start
+ * of its next turn.
+ * weapons: the weapon classes that have it, and what it adds with each.
+ * (Effects a single magic item grants, spent once for the whole party, are to come.)
+ */
+export interface WeaponEffectDef {
+  id: string;
+  name: string;
+  cost: 'attack' | 'bonus';
+  toHit?: number;
+  ac?: number;
+  weapons: Record<string, { damage?: number }>;
+  summary: string;
+}
+export const WEAPON_EFFECTS: readonly WeaponEffectDef[] = weaponEffectsJson as unknown as WeaponEffectDef[];
+export const weaponEffect = (id: string) => WEAPON_EFFECTS.find((e) => e.id === id);
+/** Where a character's use of a weapon effect is counted, in its usesSpent. */
+export const weaponEffectKey = (id: string) => `wfx:${id}`;
+/** The weapon effects an attack made with this weapon has: a one of a kind (`base#n`) has its base's. */
+export const weaponEffectsOf = (source: string | undefined): WeaponEffectDef[] =>
+  source ? WEAPON_EFFECTS.filter((e) => e.weapons[source.split('#')[0]!]) : [];
 
 export const monster = (id: string) => MONSTERS.find((m) => m.id === id || m.id === `srd51:monster:${id}`);
 export const weapon = (id: string) => WEAPONS.find((w) => w.id === id || w.id === `srd51:weapon:${id}`);

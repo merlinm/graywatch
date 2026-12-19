@@ -141,6 +141,10 @@ export interface Attack {
    * then one bolt at a time until an action is spent reloading.
    */
   doubleLoad?: boolean;
+  /** A character's: the weapon it is made with (its id; a one of a kind is `base#n`). */
+  source?: string;
+  /** Made as a weapon effect (WeaponEffectDef): its id, so a cancelled attack gives the use back. */
+  weaponFx?: string;
 }
 
 /** Extra damage an attack deals only when its condition holds (Sneak Attack, Colossus Slayer, Divine Strike). */
@@ -2045,6 +2049,8 @@ export type SceneIntent =
   | { type: 'sacred.weapon'; creatureId: string }
   /** A Defending weapon: this much of its bonus moved to AC until the start of the creature's next turn (free, once a turn). */
   | { type: 'defend.shift'; creatureId: string; amount: number }
+  /** A bonus-action weapon effect (Parry), made with this attack's weapon. */
+  | { type: 'weapon.effect'; creatureId: string; attackId: string; effect: string }
   /** Turn Undead / Turn the Unholy (CreatureTraits.turning). */
   | { type: 'turn.unholy'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
@@ -2126,6 +2132,7 @@ export type SceneIntent =
       /** Martial Arts: an unarmed strike as a bonus action after the Attack action (MonkTraits.martialArts). */ martial?: boolean;
       /** Flurry of Blows: the first spends 1 ki and the bonus action for two unarmed strikes after the Attack action. */ flurry?: boolean;
       /** Open Hand Technique for this flurry strike and those after it. */ technique?: Technique;
+      /** A weapon effect made with this attack (WeaponEffectDef id): one attack of the Attack action, its use spent. */ effect?: string;
     }
   /**
    * A Fletchwarden nocks a marked shaft for its next bow shot this turn (once a
@@ -2485,6 +2492,7 @@ export type SceneEvent =
   /** A channel of divinity used for an effect on itself (Sacred Weapon), as its action. */
   | { type: 'divinity.channeled'; creatureId: string; name: string }
   | { type: 'defend.shifted'; creatureId: string; amount: number }
+  | { type: 'weapon.effected'; creatureId: string; effect: string; name: string }
   /** Wounding: wounds bled at the start of the holder's turn. */
   | { type: 'wounds.bled'; creatureId: string; wounds: number }
   /** Rewind: damage that would have dropped it to 0 HP never landed. */

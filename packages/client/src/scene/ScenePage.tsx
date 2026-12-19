@@ -1583,10 +1583,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         attackId: action.attackId,
         ...(follow ? { followThrough: true } : {}),
         ...(action.mode ? { mode: action.mode } : {}),
+        ...(action.effect ? { effect: action.effect } : {}),
       });
       if (ok && before && !follow) offHandAfter(actor.id, id, before);
       /* A Kengo Disciple may follow through next: keep the attack picked. */
       if (ok && (follow || (actor.attacksPerAction <= 1 && !actor.traits?.kengo?.followThrough))) setAction(null);
+      /* A weapon effect is spent: the attacks after it are the weapon's own. */ else if (ok && action.effect)
+        setAction({ kind: 'attack', attackId: action.attackId });
       return;
     }
     if (action?.kind === 'summon' && actor && world) {
@@ -1757,7 +1760,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const by = edges.current.by;
     if (!by.has(id)) {
       let intent: SceneIntent | null = null;
-      if (action.kind === 'attack') intent = { type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId };
+      if (action.kind === 'attack')
+        intent = { type: 'attack', attackerId: actor.id, targetId: id, attackId: action.attackId, ...(action.effect ? { effect: action.effect } : {}) };
       else if (action.kind === 'cast' && spell(action.spellId)?.steps.some((st) => st.op === 'attack')) intent = castIntent({ ...action, targets: [id] });
       by.set(id, intent ? edgeOf(world, intent) : null);
     }
@@ -1911,10 +1915,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const atk = picked ?? a.attacks.find((x) => x.kind === 'ranged' && !x.bonusAction);
     if (!atk || !world) return null;
     const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
-    const shot: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
+    const effect = picked && action?.kind === 'attack' ? action.effect : undefined;
+    const shot: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id, ...(effect ? { effect } : {}) };
     const tried = decideScene(world, shot, ctx);
     const code = tried.ok ? null : tried.error.code;
-    const base = { to: a.pos, path: [], costFt: 0, attackId: atk.id, attackName: atk.name, shot: true };
+    const base = { to: a.pos, path: [], costFt: 0, attackId: atk.id, attackName: atk.name, shot: true, ...(effect ? { effect } : {}) };
     if (code === null || code === 'reaction_pending' || code === 'save_pending') return { ...base, canAttack: true, reason: null, edge: edgeOf(world, shot) };
     if (code === 'no_action' || code === 'no_attacks_left') return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message };
     if (['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated'].includes(code)) return null;
@@ -1928,7 +1933,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     }
     if (plan.path.length && !(await submit({ type: 'move', creatureId: attackerId, path: plan.path }))) return;
     if (!plan.canAttack) return;
-    strikeNext.current = { intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId }, until: Date.now() + 60_000 };
+    strikeNext.current = {
+      intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId, ...(plan.effect ? { effect: plan.effect } : {}) },
+      until: Date.now() + 60_000,
+    };
+    if (plan.effect) setAction({ kind: 'attack', attackId: plan.attackId });
     strikeWhenFree.current();
   };
 
