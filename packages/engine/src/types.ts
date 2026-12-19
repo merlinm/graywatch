@@ -205,6 +205,20 @@ export interface CreatureTraits {
   forswornStrength?: { tempHp: number };
   /** Aura of Shackles: foes within `rangeFt` can't regain hit points; it and its allies there resist necrotic. */
   shackles?: { rangeFt: number };
+  /** Rage: a bonus action, `uses` a long rest (Vitals.usesSpent.rage); `damage` more on Strength melee weapon hits. `heavy`: it wears heavy armor, and can't rage. */
+  rage?: { damage: number; uses: number; heavy: boolean };
+  /** Reckless Attack: on its first attack of a turn it may strike with advantage, and be struck with advantage until its next turn. */
+  reckless?: boolean;
+  /** Relentless Rage: raging, dropping to 0 hit points asks a Con save (DC 10, 5 more each time until a rest) to stay at 1. */
+  relentless?: boolean;
+  /** Feral Instinct: surprised, it still acts on its first turn by raging at once. */
+  feralInstinct?: boolean;
+  /** Frenzy (Berserker): a rage may be frenzied, a melee weapon attack as a bonus action each turn, and a toll when it ends. */
+  frenzy?: boolean;
+  /** Mindless Rage (Berserker): raging, it can't be charmed or frightened, and such conditions on it wait out the rage. */
+  mindlessRage?: boolean;
+  /** Intimidating Presence (Berserker): an action, a Wisdom save against `dc` or frightened until the end of its next turn. */
+  intimidating?: { dc: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
   divineSmite?: boolean;
   /** Lay on Hands: a pool of `pool` hit points a long rest (Vitals.usesSpent['lay-on-hands']). */
@@ -573,6 +587,16 @@ export interface EffectMods {
   speedTimes?: number;
   /** Advantage on saves of these abilities (Haste: Dex). */
   saveAdvantage?: Ability[];
+  /** Advantage on ability checks with these abilities (Rage: Strength). */
+  checkAdvantage?: Ability[];
+  /** Disadvantage on ability checks (a frenzy's toll). */
+  checkDisadvantage?: boolean;
+  /** Raging: this much more damage on its Strength melee weapon hits; no spells, no concentration. `frenzied`: Frenzy's bonus attack. */
+  rage?: number;
+  frenzied?: boolean;
+  /** Reckless Attack: advantage on its Strength melee attacks (this turn); `exposed`: attacks against it have advantage (until its next turn). */
+  reckless?: boolean;
+  exposed?: boolean;
   /** Outlined in light: attacks against it have advantage, and being unseen does not help it (Faerie Fire). */
   outlined?: boolean;
   /**
@@ -788,6 +812,8 @@ export interface CombatState {
   turns: Record<string, TurnBudget>;
   /** Surprised creatures lose their first turn and cannot react until it has passed. */
   surprised: string[];
+  /** Raging creatures that have attacked a foe or been hurt since their last turn ended: a rage without fury dies at the end of its turn. */
+  fury?: string[];
   /** By creature: the crossbows that fired their two bolts this fight ("<attack id>", "<attack id>:off" for the off hand's), until reloaded. */
   singleLoaded?: Record<string, string[]>;
 }
@@ -896,7 +922,9 @@ export type SaveOutcome =
   /** Reeling in a foul cloud (Stinking Cloud): a failure spends the creature's action this turn. */
   | { op: 'reel' }
   /** Turned (Turn Undead): the effect on a failure, or destroyed outright. */
-  | { op: 'turn'; effect: CreatureEffect; destroy: boolean };
+  | { op: 'turn'; effect: CreatureEffect; destroy: boolean }
+  /** Relentless Rage: a success stands it back up at 1 hit point; a failure ends its rage. */
+  | { op: 'relentless'; effectId: string };
 
 /** Damage dice already rolled, before the target's resistances. */
 export interface RolledDamage {
@@ -1411,6 +1439,12 @@ export interface Creature extends CreatureStats, Vitals {
   rallied?: number;
   /** Sacred Weapon: added to its weapon attack rolls. */
   weaponToHit?: number;
+  /** Raging (EffectMods.rage): more damage on Strength melee weapon hits. */
+  raging?: number;
+  frenzied?: boolean;
+  /** Reckless Attack (EffectMods.reckless and exposed). */
+  reckless?: boolean;
+  exposed?: boolean;
   /** Aura of Protection: a friendly paladin's Charisma modifier, added to its saving throws. */
   auraSave?: number;
   /** Waltz of the Mirror is on it (EffectMods.waltz). */
@@ -1619,6 +1653,11 @@ export type SceneIntent =
   | { type: 'offering.give'; creatureId: string }
   | { type: 'nova'; creatureId: string }
   | { type: 'chain.bind'; creatureId: string; targetId: string }
+  | { type: 'rage'; creatureId: string; frenzy?: boolean }
+  | { type: 'rage.end'; creatureId: string }
+  | { type: 'reckless'; creatureId: string }
+  | { type: 'frenzy.strike'; attackerId: string; targetId: string; attackId: string }
+  | { type: 'intimidate'; creatureId: string; targetId: string }
   | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
   | { type: 'smite.ready'; creatureId: string; level: number | null }
@@ -1985,6 +2024,13 @@ export type SceneEvent =
   /** Nova: starlight bursts from the paladin over `foes`. */
   | { type: 'nova.burst'; creatureId: string; foes: string[] }
   | { type: 'chain.bound'; creatureId: string; targetId: string }
+  /** A rage begins (`cost` bonus: a bonus action spent; `frenzy`: frenzied; `feral`: at once, surprised); `fed`: it has attacked or been hurt since its last turn ended (CombatState.fury). */
+  | { type: 'raged'; creatureId: string; cost: 'bonus' | 'none'; frenzy: boolean; feral?: boolean }
+  | { type: 'rage.fed'; creatureId: string; fed: boolean }
+  | { type: 'rage.stopped'; creatureId: string; cost: 'bonus' | 'none' }
+  | { type: 'reckless.struck'; creatureId: string }
+  | { type: 'frenzy.struck'; creatureId: string }
+  | { type: 'intimidated'; creatureId: string; targetId: string }
   | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
   | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }

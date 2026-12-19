@@ -502,6 +502,30 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'action') turn.actionUsed = true;
       break;
     }
+    case 'raged': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
+    case 'rage.stopped': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
+    case 'rage.fed':
+      if (s.combat) {
+        const rest = (s.combat.fury ?? []).filter((id) => id !== e.creatureId);
+        s.combat.fury = e.fed ? [...rest, e.creatureId] : rest;
+      }
+      break;
+    case 'reckless.struck':
+    case 'frenzy.struck':
+      break;
+    case 'intimidated': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.actionUsed = true;
+      break;
+    }
     case 'chain.bound': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.bonusUsed = true;
@@ -870,11 +894,16 @@ export function creatureOf(w: World, id: string): Creature | null {
     (k) => !body.conditionImmune.includes(k),
   );
   const resolve = verses.includes('resolve');
+  /* Rage: Strength checks with advantage (its saves come with saveAdvantage). Mindless Rage: no charm or fear, and what there is waits. */
+  const advChecks = mods.flatMap((m) => m.checkAdvantage ?? []);
+  const rage = mods.find((m) => m.rage !== undefined)?.rage;
+  const mindless = rage !== undefined && !!body.traits?.mindlessRage;
   if (aura.shackled && !resist.includes('necrotic')) resist = [...resist, 'necrotic'];
   const traits =
-    advSaves.length || resolve
+    advSaves.length || resolve || advChecks.length
       ? {
           ...(body.traits ?? {}),
+          ...(advChecks.length ? { checkAdvantage: [...(body.traits?.checkAdvantage ?? []), { abilities: advChecks, source: 'Rage' }] } : {}),
           saveAdvantage: [
             ...(body.traits?.saveAdvantage ?? []),
             ...(advSaves.length ? [{ abilities: advSaves, source: 'spell' }] : []),
@@ -909,8 +938,15 @@ export function creatureOf(w: World, id: string): Creature | null {
       : mods.some((m) => m.resize === 'reduce') && body.sizeFt > 5
         ? body.sizeFt / 2
         : body.sizeFt,
-    /* Heroism, Aura of Courage: no fear. Aura of Devotion: no charm. */
-    ...(wards.length ? { conditionImmune: [...new Set([...body.conditionImmune, ...wards])] } : {}),
+    /* Heroism, Aura of Courage: no fear. Aura of Devotion: no charm. Mindless Rage: neither, and those it has are held off. */
+    ...(wards.length || mindless
+      ? { conditionImmune: [...new Set([...body.conditionImmune, ...wards, ...(mindless ? (['charmed', 'frightened'] as const) : [])])] }
+      : {}),
+    ...(mindless ? { conditions: body.conditions.filter((k) => k !== 'charmed' && k !== 'frightened') } : {}),
+    ...(rage !== undefined ? { raging: rage } : {}),
+    ...(mods.some((m) => m.frenzied) ? { frenzied: true } : {}),
+    ...(mods.some((m) => m.reckless) ? { reckless: true } : {}),
+    ...(mods.some((m) => m.exposed) ? { exposed: true } : {}),
     ...(aura.save ? { auraSave: aura.save } : {}),
     weakened: has('weakened'),
     hasted: has('hasted'),

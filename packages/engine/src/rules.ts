@@ -124,6 +124,9 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (t.outlined) adv.push('target outlined');
   if (t.guided) adv.push('target lit by Guiding Bolt');
   if (a.edge) adv.push('Shimmery Barbs');
+  /* Reckless Attack: its own Strength melee attacks this turn; attacks on it until its next turn. */
+  if (a.reckless && attack.kind === 'melee' && (attack.ability ?? 'str') === 'str') adv.push('reckless attack');
+  if (t.exposed) adv.push('target attacking recklessly');
   if (t.warded) dis.push('target warded by Shimmery Barbs');
   if (t.waltzing) dis.push('target dancing (Waltz of the Mirror)');
   /* The Help action: an ally of the attacker (not the attacker) helped against this target. */

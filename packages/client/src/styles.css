@@ -811,6 +811,18 @@ html.map-moving * {
 .turn-pip.hands .turn-pip-count {
   background: #fff8ec;
 }
+/* A barbarian's rages: red, glowing while it rages. */
+.turn-pip.rage {
+  font-size: 13px;
+  border-color: #ffb0a0;
+  background: radial-gradient(circle at 35% 30%, #ffc8b8, #b8321e 70%, #3a0a04);
+}
+.turn-pip.rage .turn-pip-count {
+  background: #ffe4dc;
+}
+.turn-pip.rage.raging {
+  box-shadow: 0 0 8px 2px #ff5a3a;
+}
 /* A Channel Weaver's staff: the Charge it holds, crackling violet. */
 .turn-pip.weave {
   font-size: 14px;

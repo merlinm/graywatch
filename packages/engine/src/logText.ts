@@ -311,6 +311,16 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} presents the holy symbol: ${p.name}${p.targets.length ? ` (${p.targets.map(name).join(', ')} must save)` : ', but nothing answers'}`;
     case 'divinity.channeled':
       return `${name(p.creatureId)} channels divinity: ${p.name}`;
+    case 'raged':
+      return `${name(p.creatureId)} ${p.feral ? 'rages at once, surprised or not (Feral Instinct)' : p.frenzy ? 'flies into a frenzied rage' : 'flies into a rage'}`;
+    case 'rage.fed':
+    case 'reckless.struck':
+    case 'frenzy.struck':
+      return p.type === 'reckless.struck' ? `${name(p.creatureId)} attacks recklessly` : null;
+    case 'rage.stopped':
+      return `${name(p.creatureId)} lets the rage go`;
+    case 'intimidated':
+      return `${name(p.creatureId)} glares down ${name(p.targetId)} (Intimidating Presence)`;
     case 'chain.bound':
       return `${name(p.creatureId)} casts a binding chain at ${name(p.targetId)}`;
     case 'healing.denied':

@@ -2051,6 +2051,17 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.bindingChain) traits.bindingChain = true;
     if (f.data?.forswornStrength) traits.forswornStrength = { tempHp: levelFor(f.id) };
     if (f.data?.shackles) traits.shackles = { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 };
+    /* The barbarian's own: Rage and what rides on it. */
+    if (f.id === 'rage') {
+      const lv = levelFor(f.id);
+      traits.rage = { damage: lv >= 16 ? 4 : lv >= 9 ? 3 : 2, uses: f.uses?.max ?? 2, heavy: worn?.category === 'heavy' };
+    }
+    if (f.id === 'reckless-attack') traits.reckless = true;
+    if (f.id === 'relentless-rage') traits.relentless = true;
+    if (f.id === 'feral-instinct') traits.feralInstinct = true;
+    if (f.id === 'frenzy') traits.frenzy = true;
+    if (f.id === 'mindless-rage') traits.mindlessRage = true;
+    if (f.id === 'intimidating-presence') traits.intimidating = { dc: 8 + prof + mods.cha };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

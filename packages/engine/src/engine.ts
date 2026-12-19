@@ -204,6 +204,11 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'nova',
   'chain.bind',
   'forsworn.strength',
+  'rage',
+  'rage.end',
+  'reckless',
+  'frenzy.strike',
+  'intimidate',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -245,6 +250,11 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'nova',
   'chain.bind',
   'forsworn.strength',
+  'rage',
+  'rage.end',
+  'reckless',
+  'frenzy.strike',
+  'intimidate',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -522,6 +532,11 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`, true);
   /* Nor sing. */
   if (INCAPACITATING.includes(condition)) endVerses(c, target.id, `${target.name} is ${condition}`);
+  /* Knocked out cold, a rage ends (at 0 hit points, Relentless Rage has its say first). */
+  if (condition === 'unconscious' && view(c, target.id).hp > 0) {
+    const rage = view(c, target.id).effects.find((fx) => fx.spellId === 'rage');
+    if (rage) loseEffect(c, target.id, rage.id, `${target.name} is unconscious`);
+  }
 }
 
 /** A bard's verses stop (incapacitated, down, gone, or run out: `only` those). */
@@ -597,6 +612,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
   const t = creatureOf(c.w, targetId);
   if (!t) return;
   if (t.traits?.scourgedZeal && isAlive(t) && !t.death.dead) scourge(c, t);
+  if (t.raging !== undefined) rageHurt(c, t, sourceId);
   for (const fx of [...t.effects]) if (fx.endsOnDamage) loseEffect(c, targetId, fx.id, 'took damage');
   if (t.hp === 0 || t.death.dead) endVerses(c, targetId, `${t.name} dropped to 0 HP`);
   /* A summoned weapon at 0 hit points is gone, and its spell with it. */
@@ -1258,6 +1274,10 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       }
       gainEffect(c, targetId, then.effect);
       return;
+    case 'relentless':
+      if (success && isAlive(t) && !t.death.dead && t.hp === 0) heal(c, t, 1, undefined, true);
+      else loseEffect(c, targetId, then.effectId, `${t.name} fell`);
+      return;
     case 'reel': {
       const turn = c.w.scene.combat?.turns[targetId];
       if (!success && turn && !turn.actionUsed && isAlive(t) && !t.death.dead)
@@ -1511,6 +1531,7 @@ function attackToHit(
     outcome = 'hit';
   }
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
+  if (attacker.raging !== undefined && isHostile(attacker, t)) feedRage(c, attacker.id);
   /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
   const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
   const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used));
@@ -1624,6 +1645,10 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const }] : []),
     /* Guiding Star's light on the hit it made. */
     ...(carry.extraDice ?? []).map((d) => ({ dice: d.dice, bonus: 0, type: d.type })),
+    /* Rage: more on a Strength melee weapon hit. */
+    ...(!spellId && attacker.raging && ctx.attack.kind === 'melee' && (ctx.attack.ability ?? 'str') === 'str'
+      ? [{ dice: '0', bonus: attacker.raging, type: own ?? ('bludgeoning' as const) }]
+      : []),
     /* Verse of Valor: 1d4 more thunder on a weapon hit. */
     ...(!spellId && attacker.verses?.includes('valor') ? [{ dice: '1d4', bonus: 0, type: 'thunder' as const }] : []),
     /* Enlarged: 1d4 more on a weapon hit. */
@@ -1777,6 +1802,99 @@ function scourge(c: Ctx, t: Creature) {
     endsAt: inFight ? null : c.w.scene.clock + 12,
     tickOn: null,
     untilTurnEnd: mark,
+  });
+}
+
+/* ---------------- rage (barbarian) ---------------- */
+
+/** Rage uses spent so far; refused when none is left. */
+function rageSpent(who: Creature): number {
+  const spent = who.usesSpent?.rage ?? 0;
+  if (spent >= (who.traits?.rage?.uses ?? 0)) fail('invalid', `${who.name} has no rage left until a long rest`);
+  return spent;
+}
+
+/** A rage begins: a use spent, concentration dropped, a minute of fury (frenzied, with Frenzy's toll waiting). */
+function startRage(c: Ctx, who: Creature, cost: 'bonus' | 'none', frenzy: boolean, feral = false) {
+  const rage = who.traits!.rage!;
+  const spent = rageSpent(who);
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'rage', used: spent + 1, reason: 'Rage' });
+  scene(c, { type: 'raged', creatureId: who.id, cost, frenzy, ...(feral ? { feral: true } : {}) });
+  if (who.concentration) endConcentration(c, who.id, `${who.name} flew into a rage`, true);
+  gainEffect(c, who.id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-rage`,
+    spellId: 'rage',
+    name: frenzy ? 'Rage (frenzied)' : 'Rage',
+    caster: refOf(c, who.id),
+    concentration: false,
+    conditions: [],
+    mods: {
+      rage: rage.damage,
+      resist: ['bludgeoning', 'piercing', 'slashing'],
+      saveAdvantage: ['str'],
+      checkAdvantage: ['str'],
+      ...(frenzy ? { frenzied: true } : {}),
+    },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 60,
+    tickOn: null,
+  });
+}
+
+/** Feral Instinct: a surprised barbarian with a rage left rages as its turn starts, and plays the turn. */
+function feralRage(c: Ctx, id: string): boolean {
+  const who = creatureOf(c.w, id);
+  const rage = who?.traits?.rage;
+  if (!who || !who.traits?.feralInstinct || !rage || rage.heavy || who.raging !== undefined || who.hp === 0 || isIncapacitated(who)) return false;
+  if ((who.usesSpent?.rage ?? 0) >= rage.uses) return false;
+  startRage(c, who, 'bonus', false, true);
+  return true;
+}
+
+/** The rage has fury to go on: it attacked a foe, or it was hurt, since its last turn ended. */
+function feedRage(c: Ctx, id: string) {
+  const cb = c.w.scene.combat;
+  if (!cb || !cb.order.includes(id) || (cb.fury ?? []).includes(id)) return;
+  scene(c, { type: 'rage.fed', creatureId: id, fed: true });
+}
+
+/** Hurt while raging: it feeds the rage; dropped to 0, Relentless Rage asks for a save, or the rage ends. */
+function rageHurt(c: Ctx, t: Creature, sourceId: string | null) {
+  const fx = t.effects.find((x) => x.spellId === 'rage');
+  if (!fx) return;
+  if (t.hp > 0) return feedRage(c, t.id);
+  if (t.death.dead || !t.traits?.relentless) return loseEffect(c, t.id, fx.id, `${t.name} fell`);
+  const times = t.usesSpent?.['relentless-rage'] ?? 0;
+  live(c, t.id, { type: 'uses.spent', targetId: t.id, featureId: 'relentless-rage', used: times + 1, reason: 'Relentless Rage' });
+  requestSave(c, t, 'con', 10 + 5 * times, 'Relentless Rage', sourceId, { op: 'relentless', effectId: fx.id });
+}
+
+/** A rage that went a turn without attacking a foe or being hurt dies down; otherwise its fury is counted afresh. */
+function rageAtTurnEnd(c: Ctx, id: string) {
+  const who = creatureOf(c.w, id);
+  const fx = who?.effects.find((x) => x.spellId === 'rage');
+  if (!who || !fx) return;
+  if ((c.w.scene.combat?.fury ?? []).includes(id)) scene(c, { type: 'rage.fed', creatureId: id, fed: false });
+  else loseEffect(c, id, fx.id, 'its fury cooled');
+}
+
+/** A frenzied rage ending: its toll, disadvantage on ability checks until a long rest (eight hours on the clock). */
+function frenzyToll(c: Ctx, holderId: string, fx: CreatureEffect) {
+  const x = creatureOf(c.w, holderId);
+  if (!x || x.death.dead) return;
+  gainEffect(c, holderId, {
+    id: `${fx.id}-toll`,
+    spellId: 'frenzy-toll',
+    name: "Frenzy's toll",
+    caster: fx.caster,
+    concentration: false,
+    conditions: [],
+    mods: { checkDisadvantage: true },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 8 * 3600,
+    tickOn: null,
   });
 }
 
@@ -1985,8 +2103,11 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     gravityAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
-      i += 1;
-      continue;
+      /* Feral Instinct: surprised, a barbarian who can rage does so at once, and acts. */
+      if (!feralRage(c, id)) {
+        i += 1;
+        continue;
+      }
     }
     /* As it is now: a song may have healed it. */
     const now = creatureOf(c.w, id)!;
@@ -2851,6 +2972,8 @@ function loseEffect(c: Ctx, holderId: string, effectId: string, reason: string, 
   }
   for (const k of fx.conditions) liftCondition(c, holderId, k, effectId);
   if (fx.aftermath) sufferAftermath(c, holderId, fx);
+  if (fx.mods.frenzied) frenzyToll(c, holderId, fx);
+  if (fx.mods.rage !== undefined && c.w.scene.combat?.fury?.includes(holderId)) scene(c, { type: 'rage.fed', creatureId: holderId, fed: false });
   /* The weapon it kept on the map goes with it (Spiritual Weapon); a Mirrorsoul's reflection may burst as it goes. */
   if (fx.mods.summon && fx.spellId === MIRROR_REFLECTION) shatter(c, holderId, fx.mods.summon);
   if (fx.mods.summon && c.w.scene.tokens[fx.mods.summon]) removeToken(c, fx.mods.summon);
@@ -3121,6 +3244,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   let sp: SpellDef = (typeof i.spellId === 'string' && spell(i.spellId)) || fail('unknown_spell', `no spell "${String(i.spellId).slice(0, 64)}"`);
   const who = view(c, i.casterId);
   const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+  if (who.raging !== undefined) fail('invalid', `${who.name} is raging and cannot cast spells`);
   /* A reaction spell (house rule): cast at any moment, on anyone's turn, with the reaction; never in the middle of something waiting. */
   if (inFight && sp.castingTime === 'reaction') {
     noPending(c);
@@ -5373,6 +5497,111 @@ const HANDLERS: Handlers = {
     });
   },
 
+  /* Rage: a bonus action (any time out of a fight); not in heavy armor. Frenzy, if it has it and asks. */
+  rage(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const rage = who.traits?.rage ?? fail('invalid', `${who.name} cannot rage`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (rage.heavy) fail('invalid', `${who.name} cannot rage in heavy armor`);
+    if (who.raging !== undefined) fail('invalid', `${who.name} is already raging`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (i.frenzy && !who.traits?.frenzy) fail('invalid', `${who.name} cannot go into a frenzy`);
+    startRage(c, who, inFight ? 'bonus' : 'none', !!i.frenzy);
+    /* The turn it rages counts as fury: the rage does not die at the end of it. */
+    if (inFight) feedRage(c, who.id);
+  },
+
+  'rage.end'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const fx = who.effects.find((x) => x.spellId === 'rage') ?? fail('invalid', `${who.name} is not raging`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    scene(c, { type: 'rage.stopped', creatureId: who.id, cost: inFight ? 'bonus' : 'none' });
+    loseEffect(c, who.id, fx.id, 'calmed down');
+  },
+
+  /* Reckless Attack: before the first attack of its turn; advantage on its Strength melee attacks this turn, and against it until its next turn. */
+  reckless(c, i) {
+    const who = acting(c, i.creatureId);
+    if (!who.traits?.reckless) fail('invalid', `${who.name} cannot attack recklessly`);
+    if (who.turn.attacksMade > 0 || who.turn.actionUsed) fail('invalid', 'only before the first attack of the turn');
+    if (who.reckless) fail('invalid', `${who.name} is already attacking recklessly`);
+    scene(c, { type: 'reckless.struck', creatureId: who.id });
+    const base = { caster: refOf(c, who.id), concentration: false, conditions: [], repeatSave: null, endsOnDamage: false, endsAt: null };
+    gainEffect(c, who.id, {
+      ...base,
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-reckless`,
+      spellId: 'reckless-attack',
+      name: 'Reckless Attack',
+      mods: { reckless: true },
+      tickOn: null,
+      untilTurnEnd: turnMark(c) - 1,
+    });
+    gainEffect(c, who.id, {
+      ...base,
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-exposed`,
+      spellId: 'reckless-exposed',
+      name: 'Reckless (exposed)',
+      mods: { exposed: true },
+      endsAt: c.w.scene.clock + 6,
+      tickOn: who.id,
+      nextTurn: true,
+    });
+  },
+
+  /* Frenzy: raging in a frenzy, a melee weapon attack as a bonus action. */
+  'frenzy.strike'(c, i) {
+    if (!engineOn(c)) fail('engine_off', 'the rules engine is off: roll to hit and damage instead');
+    const a = acting(c, i.attackerId);
+    if (a.hp === 0 || isIncapacitated(a)) fail('incapacitated', `${a.name} cannot act`);
+    if (!a.frenzied) fail('invalid', `${a.name} is not in a frenzy`);
+    if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+    const attack = a.attacks.find((x) => x.id === i.attackId) ?? fail('unknown_attack', `${a.name} has no attack "${i.attackId}"`);
+    if (attack.kind !== 'melee') fail('invalid', 'a frenzied strike is a melee attack');
+    view(c, i.targetId);
+    if (waitForAttack(c, a, i.targetId, attack.id, 'bonus', null)) return;
+    resolveAttack(c, a.id, i.targetId, attack.id, false, undefined, 'bonus');
+  },
+
+  /* Intimidating Presence: an action; a creature within 30 ft makes a Wisdom save or is frightened until the end of the barbarian's next turn. */
+  intimidate(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const scare = who.traits?.intimidating ?? fail('invalid', `${who.name} has no Intimidating Presence`);
+    const t = view(c, i.targetId);
+    if (t.id === who.id) fail('invalid', 'frighten someone else');
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is down`);
+    if (!withinFt(who, t, 30)) fail('out_of_range', `${t.name} is more than 30 ft away`);
+    scene(c, { type: 'intimidated', creatureId: who.id, targetId: t.id });
+    const inFight = !!c.w.scene.combat && who.inCombat;
+    const effect: CreatureEffect = {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-dread-${t.id}`,
+      spellId: 'intimidating-presence',
+      name: 'Intimidating Presence',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: ['frightened'],
+      mods: {},
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 12,
+      tickOn: inFight ? who.id : null,
+      nextTurn: inFight,
+    };
+    for (const fx of t.effects) if (fx.spellId === 'intimidating-presence' && fx.caster.id === who.id) loseEffect(c, t.id, fx.id, 'frightened anew');
+    requestSave(c, t, 'wis', scare.dc, 'Intimidating Presence', who.id, { op: 'spell', damage: [], half: false, effect });
+  },
+
   /* Binding Chain: a bonus action and a Channel Divinity use; a Strength save or dragged 15 ft closer and restrained until the end of its next turn. */
   'chain.bind'(c, i) {
     const who = paladinActs(c, i.creatureId, 'bonus');
@@ -6071,6 +6300,7 @@ const HANDLERS: Handlers = {
     }
     /* Effects that last until after this creature's next turn (Haste's lethargy). */
     for (const fx of [...who.effects]) if (fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, who.id, fx.id, 'its turn ended');
+    rageAtTurnEnd(c, who.id);
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...who.effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });
@@ -6360,6 +6590,9 @@ const HANDLERS: Handlers = {
       if (i.check.kind !== 'save' && (who.traits?.checkAdvantage ?? []).some((x) => x.abilities.includes(ability)))
         /* Any advantage and any disadvantage cancel; advantage on a double stays double. */
         mode = hindered(mode) ? 'normal' : mode === 'normal' ? 'advantage' : mode;
+      /* A frenzy's toll: ability checks with disadvantage. */
+      if (i.check.kind !== 'save' && who.effects.some((fx) => fx.mods.checkDisadvantage))
+        mode = favoured(mode) ? (mode === 'advantage' ? 'normal' : mode) : mode === 'normal' ? 'disadvantage' : mode;
       const d20 = d20Expr(mode);
       expr = `${d20}${bonus < 0 ? '-' : '+'}${Math.abs(bonus)}`;
       label ??= name;

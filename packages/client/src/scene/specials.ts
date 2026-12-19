@@ -216,6 +216,64 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'offering.give', creatureId: c.id },
     });
   }
+  /* The barbarian's own. Rage: a bonus action; lit while raging, and a click then lets it go. */
+  const rage = c.traits?.rage;
+  if (rage) {
+    const left = rage.uses - (c.usesSpent?.rage ?? 0);
+    const raging = c.raging !== undefined;
+    const why = bonus ?? (raging ? null : rage.heavy ? 'not in heavy armor' : left < 1 ? 'no rage left until a long rest' : null);
+    out.push({
+      key: 'rage',
+      name: raging ? 'End rage' : 'Rage',
+      cost: 'bonus',
+      title: raging
+        ? 'Let the rage go'
+        : `Rage for a minute (${left} left until a long rest): +${rage.damage} damage on Strength melee weapon hits, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves; no spells. It dies down at the end of a turn in which you neither attacked a foe nor took damage`,
+      why,
+      intent: raging ? { type: 'rage.end', creatureId: c.id } : { type: 'rage', creatureId: c.id },
+      lit: raging,
+    });
+    if (c.traits?.frenzy && !raging)
+      out.push({
+        key: 'rage-frenzy',
+        name: 'Frenzied rage',
+        cost: 'bonus',
+        title: `Rage in a frenzy (${left} left): a melee weapon attack as a bonus action on each of your turns while it lasts; when it ends, disadvantage on ability checks until a long rest`,
+        why,
+        intent: { type: 'rage', creatureId: c.id, frenzy: true },
+      });
+  }
+  if (c.traits?.reckless && inCombat)
+    out.push({
+      key: 'reckless',
+      name: 'Reckless Attack',
+      cost: 'free',
+      title:
+        'Before your first attack this turn: advantage on your Strength melee attacks this turn, but attacks against you have advantage until your next turn',
+      why: offTurn ?? (c.reckless ? 'already attacking recklessly' : t.attacksMade > 0 || t.actionUsed ? 'only before your first attack' : null),
+      intent: { type: 'reckless', creatureId: c.id },
+      lit: !!c.reckless,
+    });
+  const frenzyWith = c.attacks.find((a) => a.kind === 'melee' && !a.bonusAction);
+  if (c.frenzied && frenzyWith)
+    out.push({
+      key: 'frenzy-strike',
+      name: 'Frenzied strike',
+      cost: 'bonus',
+      title: `A melee attack with your ${frenzyWith.name} as a bonus action`,
+      why: bonus,
+      pick: { kind: 'target', intent: 'frenzy.strike', name: 'Frenzied strike', send: { type: 'frenzy.strike', attackerId: c.id, attackId: frenzyWith.id } },
+    });
+  const dread = c.traits?.intimidating;
+  if (dread && inCombat)
+    out.push({
+      key: 'intimidate',
+      name: 'Intimidating Presence',
+      cost: 'action',
+      title: `A creature within 30 ft makes a DC ${dread.dc} Wisdom save or is frightened until your next turn`,
+      why: action,
+      pick: { kind: 'target', intent: 'intimidate', name: 'Intimidating Presence', send: { type: 'intimidate', creatureId: c.id } },
+    });
   /* Shackled Knight: a chain cast to drag a creature in and hold it; the broken oath's strength in the knight's weapon. */
   if (c.traits?.bindingChain && inCombat)
     out.push({

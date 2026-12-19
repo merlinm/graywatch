@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { monster, monsterInit, type CharacterEvent, type CreatureTraits, type SceneLogEvent } from '../src';
+import { applyCharacter, replayScene } from '../src';
+import { ev, GM, player, Table, WIZARD } from './helpers';
+
+/* The barbarian's own (SRD): Rage, Reckless Attack, Relentless Rage, Feral Instinct, and the Berserker's Frenzy, Mindless Rage, Intimidating Presence. */
+
+const bar = player('bar');
+const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
+const HALL = [
+  '##########################',
+  '#........................#',
+  '#........................#',
+  '#........................#',
+  '##########################',
+];
+const RAGE: CreatureTraits = { rage: { damage: 2, uses: 2, heavy: false } };
+const barbarian = (t: CreatureTraits = {}, more: object = {}) => ({ sheet: { traits: { ...RAGE, ...t } }, ...more });
+
+function replays(t: Table) {
+  for (const id of Object.keys(t.initial)) {
+    const evs = t.log.filter((r) => r.stream === 'character' && r.id === id).map((r) => r.event as CharacterEvent);
+    expect(evs.reduce((s, e) => applyCharacter(s, e), t.initial[id]!)).toEqual(t.w.characters[id]);
+  }
+  const sceneEvents = t.log.filter((x) => x.stream === 'scene').map((x) => x.event as SceneLogEvent);
+  expect(replayScene(t.w.scene.id, sceneEvents)).toEqual(t.w.scene);
+}
+
+/** Ends turns until it is `id`'s turn again. */
+function roundTo(t: Table, id: string) {
+  do t.do({ type: 'turn.end', creatureId: t.current! }, [], t.current === id ? player(id) : GM);
+  while (t.current !== id);
+}
+
+describe('Rage', () => {
+  it('a bonus action: more Strength melee damage, resistance, and it dies down after a turn with no fury', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian());
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar')).toMatchObject({ raging: 2 });
+    expect(t.c('bar').resist).toEqual(expect.arrayContaining(['bludgeoning', 'piercing', 'slashing']));
+    expect(t.c('bar').turn).toMatchObject({ bonusUsed: true, actionUsed: false });
+    expect(t.c('bar').usesSpent?.rage).toBe(1);
+    expect(t.refuse({ type: 'rage', creatureId: 'bar' }, bar)).toBe('invalid');
+    /* Longsword 4 + 3, the rage 2. */
+    const r = t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [15, 4], bar);
+    expect(ev(r, 'damage.dealt')).toMatchObject({ targetId: 'g', total: 9 });
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    /* Scimitar 5 + 2 slashing, halved. */
+    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'bar', attackId: t.c('g').attacks[0]!.id }, [18, 5]);
+    expect(ev(hit, 'damage.dealt')).toMatchObject({ targetId: 'bar', total: 3 });
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Hurt since its last turn: the rage holds through a turn without an attack. */
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').raging).toBe(2);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Now nothing: it dies down. */
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').raging).toBeUndefined();
+    expect(t.c('bar').resist).not.toContain('slashing');
+    replays(t);
+  });
+
+  it('not in heavy armor, never twice the uses, and no spells while raging', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ rage: { damage: 2, uses: 1, heavy: false } }, { spellcasting: WIZARD }));
+    t.hero('hv', 2, 2, barbarian({ rage: { damage: 2, uses: 2, heavy: true } }));
+    expect(t.refuse({ type: 'rage', creatureId: 'hv' }, player('hv'))).toBe('invalid');
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.refuse({ type: 'cast', casterId: 'bar', spellId: 'srd51:spell:fire-bolt', targets: ['hv'] }, bar)).toBe('invalid');
+    t.do({ type: 'rage.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').raging).toBeUndefined();
+    expect(t.refuse({ type: 'rage', creatureId: 'bar' }, bar)).toBe('invalid');
+  });
+
+  it('Relentless Rage: dropped to 0 while raging, a Con save (DC 10, then 15) to stand at 1; a failure ends the rage', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ relentless: true }, { hp: 5 }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([1, 20]);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    /* 7 slashing, halved to 3: still standing at 2. */
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'bar', attackId: t.c('g').attacks[0]!.id }, [18, 5]);
+    expect(t.c('bar').hp).toBe(2);
+    /* 6 + 2, halved to 4: 0, then a Con save of 9 + 2 against DC 10. */
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [2], bar);
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'bar', attackId: t.c('g').attacks[0]!.id }, [18, 6, 9]);
+    expect(t.c('bar').hp).toBe(1);
+    expect(t.c('bar').conditions).not.toContain('unconscious');
+    expect(t.c('bar').raging).toBe(2);
+    /* Again: DC 15 now, and 9 + 2 fails. (It fell prone at 0, and gets up.) */
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'stand', creatureId: 'bar' }, [], bar);
+    t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [2], bar);
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'bar', attackId: t.c('g').attacks[0]!.id }, [18, 6, 9]);
+    expect(t.c('bar').hp).toBe(0);
+    expect(t.c('bar').raging).toBeUndefined();
+    replays(t);
+  });
+
+  it('Feral Instinct: surprised, it rages at once and plays its turn', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ feralInstinct: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1], ['bar']);
+    expect(t.current).toBe('bar');
+    expect(t.c('bar')).toMatchObject({ raging: 2 });
+    expect(t.c('bar').turn.bonusUsed).toBe(true);
+    t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [15, 4], bar);
+    replays(t);
+  });
+});
+
+describe('Reckless Attack', () => {
+  it('before the first attack: advantage on its own Strength melee attacks, and against it until its next turn', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ reckless: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'reckless', creatureId: 'bar' }, [], bar);
+    const r = t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [2, 15, 4], bar);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'hit' });
+    expect(ev(r, 'attack.rolled').advantage).toContain('reckless attack');
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').reckless).toBeUndefined();
+    const back = t.do({ type: 'attack', attackerId: 'g', targetId: 'bar', attackId: t.c('g').attacks[0]!.id }, [2, 18, 5]);
+    expect(ev(back, 'attack.rolled').advantage).toContain('target attacking recklessly');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('bar').exposed).toBeUndefined();
+    t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [15, 4], bar);
+    expect(t.refuse({ type: 'reckless', creatureId: 'bar' }, bar)).toBe('invalid');
+    replays(t);
+  });
+});
+
+describe('the Berserker', () => {
+  it('Frenzy: a melee attack as a bonus action while the frenzied rage lasts, and its toll after', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ frenzy: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'rage', creatureId: 'bar', frenzy: true }, [], bar);
+    expect(t.refuse({ type: 'frenzy.strike', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, bar)).toBe('no_action');
+    roundTo(t, 'bar');
+    t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [15, 4], bar);
+    const r = t.do({ type: 'frenzy.strike', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [15, 4], bar);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ bonus: true, outcome: 'hit' });
+    expect(t.c('bar').turn.bonusUsed).toBe(true);
+    roundTo(t, 'bar');
+    t.do({ type: 'rage.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').effects.find((fx) => fx.spellId === 'frenzy-toll')?.mods).toEqual({ checkDisadvantage: true });
+    replays(t);
+  });
+
+  it('Mindless Rage holds fear off while it rages; Intimidating Presence frightens on a failed Wisdom save', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ mindlessRage: true, intimidating: { dc: 12 } }, { conditions: ['frightened'] }));
+    t.monster(mob('goblin', 'g', 80), 5, 1);
+    t.start([20, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').conditions).not.toContain('frightened');
+    /* The goblin's Wisdom save: 5 - 1. */
+    t.do({ type: 'intimidate', creatureId: 'bar', targetId: 'g' }, [5], bar);
+    expect(t.c('g').conditions).toContain('frightened');
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('g').conditions).toContain('frightened');
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('g').conditions).not.toContain('frightened');
+    t.do({ type: 'rage.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').conditions).toContain('frightened');
+    replays(t);
+  });
+});

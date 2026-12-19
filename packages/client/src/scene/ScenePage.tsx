@@ -3550,6 +3550,17 @@ function TurnPips({
         ✚<span className="turn-pip-count">{pool}</span>
       </span>
     );
+  const rages = c.traits?.rage ? c.traits.rage.uses - (c.usesSpent?.rage ?? 0) : null;
+  const fury =
+    rages === null ? null : (
+      <span
+        className={`turn-pip rage ${rages > 0 ? '' : 'spent'} ${c.raging !== undefined ? 'raging' : ''}`}
+        title={`Rage: ${rages} of ${c.traits!.rage!.uses} left until a long rest${c.raging !== undefined ? ' (raging now)' : ''}`}
+        aria-label={`Rage, ${rages} left`}
+      >
+        ✊<span className="turn-pip-count">{rages}</span>
+      </span>
+    );
   /* An inspiration die this creature holds: spent on its own. */
   const held = c.effects.find((fx) => fx.mods.inspired);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
@@ -3627,6 +3638,7 @@ function TurnPips({
       {staff}
       {channel}
       {hands}
+      {fury}
       {held && (
         <span
           className="turn-pip inspired"

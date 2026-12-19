@@ -16,8 +16,8 @@
             {
               "id": "rage",
               "name": "Rage",
-              "summary": "Bonus action, 2 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves.",
-              "automated": false,
+              "summary": "Bonus action, 2 per long rest: +2 melee damage with Strength, resistance to bludgeoning, piercing and slashing, advantage on Strength checks and saves. Lasts 1 minute; it ends early at the end of a turn in which you neither attacked a foe nor took damage (the turn you rage counts). No spells or concentration while raging.",
+              "automated": true,
               "uses": { "max": 2, "per": "long" }
             },
             {

@@ -553,6 +553,18 @@ describe("Graywatch's own subclasses", () => {
     expect(autoBuild(C('paladin'), 9, 'shackled-knight').sheet.casting!.always).toEqual(
       expect.arrayContaining(['srd51:spell:command', 'srd51:spell:hold-person', 'srd51:spell:slow']),
     );
+    /* The barbarian: Rage grows with level; the Berserker's features ride on it. */
+    expect(autoBuild(C('barbarian'), 1).sheet.traits?.rage).toMatchObject({ damage: 2, uses: 2, heavy: false });
+    const zerk = autoBuild(C('barbarian'), 11, 'berserker').sheet;
+    expect(zerk.traits).toMatchObject({
+      rage: { damage: 3, uses: 4 },
+      reckless: true,
+      relentless: true,
+      feralInstinct: true,
+      frenzy: true,
+      mindlessRage: true,
+    });
+    expect(zerk.traits?.intimidating?.dc).toBe(8 + 4 + zerk.mods.cha);
     /* A Bone Orchard warlock may learn Inflict Wounds, which no other warlock can. */
     const orchard = autoBuild(C('warlock'), 5, 'bone-orchard');
     expect(orchard.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('srd51:spell:inflict-wounds');

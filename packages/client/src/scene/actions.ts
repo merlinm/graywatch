@@ -41,7 +41,7 @@ export type Action =
    */
   | {
       kind: 'target';
-      intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike' | 'lay.hands' | 'chain.bind';
+      intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike' | 'lay.hands' | 'chain.bind' | 'frenzy.strike' | 'intimidate';
       name: string;
       send?: object;
     };

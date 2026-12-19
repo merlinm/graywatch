@@ -886,6 +886,15 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
+            <b>The barbarian's Rage</b> is a bonus action with its uses as a red gem on the turn bar. While it lasts (a minute) Strength melee weapon hits deal
+            more, bludgeoning, piercing and slashing are resisted, Strength checks and saves have advantage, and no spells are cast. It dies down at the end of
+            a turn in which you neither attacked a foe nor took damage; <i>the turn you start it counts</i>, so it never fizzles at once. <i>Reckless Attack</i>{' '}
+            is a free switch before your first attack of a turn. <i>Relentless Rage</i> asks its Constitution save by itself when you drop to 0 while raging.
+            With <i>Feral Instinct</i>, a surprised barbarian who has a rage left rages at once and plays the turn. The Berserker's <i>Frenzy</i> is picked as
+            you rage; its toll is disadvantage on ability checks until a long rest (eight hours of game time), in place of a level of exhaustion.{' '}
+            <i>Intimidating Presence</i> frightens until your next turn starts; use it again to keep it up.
+          </li>
+          <li>
             <b>The Oath of the Radiant Star</b> (paladin, which replaces the Oath of the Lighthouse) is Graywatch's own. <i>Illuminated Bulwark</i>: while
             conscious you can't be pushed, pulled or knocked prone against your will. Channel Divinity gives <i>Nova</i> (an action: each foe within 10 ft makes
             a Constitution save, 2d8 + your paladin level radiant and blinded until the end of your next turn, half and not blinded on a success) and{' '}
