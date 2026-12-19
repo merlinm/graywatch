@@ -3801,6 +3801,7 @@ export function Board(props: BoardProps) {
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    lastEvent.current = e;
     if (e.button === 2) {
       const r = viewport.current!.getBoundingClientRect();
       gesture.current = {
@@ -3877,7 +3878,20 @@ export function Board(props: BoardProps) {
       .filter((x) => x.d <= 2)
       .sort((a, b) => a.d - b.d)[0]?.o;
 
+  /*
+   * The last pointer event of a gesture under way: if its release is never heard (let go outside the window, the capture
+   * lost, the browser cancelling the pointer), the gesture ends there, as if let go where the pointer was last seen.
+   */
+  const lastEvent = useRef<React.PointerEvent | null>(null);
+  const missedRelease = () => {
+    const last = lastEvent.current;
+    lastEvent.current = null;
+    if (gesture.current && last) onPointerUp(last);
+  };
   const onPointerMove = (e: React.PointerEvent) => {
+    /* A gesture going on with no button held: its release went unheard. */
+    if (gesture.current && e.pointerType === 'mouse' && e.buttons === 0) return missedRelease();
+    if (gesture.current) lastEvent.current = e;
     const g = gesture.current;
     const p = feet(e);
     props.onHover(p);
@@ -3977,6 +3991,7 @@ export function Board(props: BoardProps) {
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    lastEvent.current = null;
     const g = gesture.current;
     gesture.current = null;
     if (striking && !(g?.kind === 'press' && g.strike)) setStriking(null);
@@ -4825,6 +4840,8 @@ export function Board(props: BoardProps) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={missedRelease}
+      onLostPointerCapture={missedRelease}
       onPointerLeave={() => {
         props.onHover(null);
         setPointer(null);
