@@ -21,6 +21,7 @@ import {
   isArea,
   lightCells,
   viewCells,
+  fogCells,
   CONDITIONS,
   LIGHTS,
   PLACED_LIGHTS,
@@ -88,6 +89,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { CampaignGuide, LogContext, ScreenFx, Sigil } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
+import { emptyFogStore, fogFromEvents, fogFromView, fogQuery, fogSnapshot, type FogWire } from './fogStore';
 import { targetIntent, type Action } from './actions';
 import {
   Board,
@@ -663,16 +665,29 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const covered = useRef(new Set<string>());
   /* Intents of ours awaiting an answer: their events may be on the feed first. */
   const submitting = useRef(0);
+  /* The fog's blocks this page holds (see fogStore), and what it draws: those as they stood with the scene last shown. */
+  const fogStore = useRef(emptyFogStore(`${campaignId}.${sceneId}`));
+  if (fogStore.current.streamId !== `${campaignId}.${sceneId}`) fogStore.current = emptyFogStore(`${campaignId}.${sceneId}`);
+  const [fogShown, setFogShown] = useState<ReturnType<typeof fogSnapshot>>(null);
   const reload = useCallback(async () => {
     try {
-      /* The map this page holds: the server leaves it out when it is still the scene's. */
+      /* The map this page holds: the server leaves it out when it is still the scene's. The fog: only blocks it lacks. */
       const held = viewRef.current?.map?.id;
-      let next = await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}${held ? `?map=${encodeURIComponent(held)}` : ''}`);
+      const query = (map: boolean) => {
+        const q = [map && held ? `map=${encodeURIComponent(held)}` : '', fogQuery(fogStore.current)].filter(Boolean).join('&');
+        return `/scenes/${campaignId}/${sceneId}${q ? `?${q}` : ''}`;
+      };
+      let next = await api<SceneView>('GET', query(true));
       if (next.map === undefined) {
         const have = viewRef.current?.map;
-        next = have && have.id === held ? { ...next, map: have } : await api<SceneView>('GET', `/scenes/${campaignId}/${sceneId}`);
+        next = have && have.id === held ? { ...next, map: have } : await api<SceneView>('GET', query(false));
       }
-      present(() => setView((prev) => steady(prev, next)));
+      fogFromView(fogStore.current, next.scene, next.fog);
+      const shown = fogSnapshot(fogStore.current);
+      present(() => {
+        setView((prev) => steady(prev, next));
+        setFogShown(shown);
+      });
       setShut(false);
     } catch (err) {
       /* The GM has closed the campaign: wait, and come back when it opens. */
@@ -718,6 +733,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     };
     feed.current = watchScene(campaignId, sceneId, {
       events(events) {
+        fogFromEvents(fogStore.current, events);
         addLog(events, true);
         later(events.map(eventKey));
       },
@@ -867,16 +883,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     for (const id of Object.keys(board.creatures)) seenEver.current!.add(id);
     if (seenEver.current!.size !== had) localStorage.setItem(seenKey, JSON.stringify([...seenEver.current!]));
   }, [board, seenKey]);
+  /* What the party has revealed, a byte per cell, as last shown. */
+  const revealedCells = useMemo(() => (fogShown ? fogCells(fogShown.bits, fogShown.layout) : null), [fogShown]);
   /* What to shade: fog (unexplored, remembered) and the light (dim, dark). */
   const fog = useMemo(
     () => {
       if (!view || !(sight || lit)) return null;
-      const cells = viewCells(sight, view.scene.fog?.revealed, lit, light);
+      const cells = viewCells(sight, revealedCells, lit, light);
       const t = trail.current;
       if (t) for (let i = 0; i < cells.length; i++) if (!cells[i] && t[i]) cells[i] = 1;
       return { cells, tint: !fogView };
     },
-    [sight, lit, view, light, fogView] /* eslint-disable-line react-hooks/exhaustive-deps */,
+    [sight, lit, view, light, fogView, revealedCells] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
   boardRef.current = board;
   lockRef.current = !!view?.scene.locked && !gm;
@@ -1057,11 +1075,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         if (!r.ok) {
           if (!quiet) setError(r.message);
         } else {
+          fogFromEvents(fogStore.current, r.events);
           addLog(r.events, true);
           /* The view these events leave (or a reload) shows them: the live feed, bringing them too, needn't fetch the scene again. */
           for (const e of r.events) covered.current.add(eventKey(e));
           const after = r.view;
-          if (after) present(() => setView((prev) => (prev ? steady(prev, { ...prev, scene: after.scene, characters: after.characters }) : prev)));
+          const shown = fogSnapshot(fogStore.current);
+          if (after)
+            present(() => {
+              setView((prev) => (prev ? steady(prev, { ...prev, scene: after.scene, characters: after.characters }) : prev));
+              setFogShown(shown);
+            });
           else await reload();
         }
         return r.ok;
@@ -1142,7 +1166,17 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   engineOffRef.current = engineOff;
   walking.current.pathfinding = scene?.pathfinding !== false;
   const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
-  const world: World | null = useMemo(() => (view?.map ? { scene: view.scene, characters: view.characters, map: view.map } : null), [view]);
+  /*
+   * The world the dry runs and previews play in. The fog's revealed cells never come with the view (the fog store keeps them), so
+   * revealing here is paused: else every preview of a move would reveal the whole sight anew against an empty fog. The server reveals.
+   */
+  const world: World | null = useMemo(
+    () =>
+      view?.map
+        ? { scene: view.scene.fog?.on ? { ...view.scene, fog: { ...view.scene.fog, paused: true } } : view.scene, characters: view.characters, map: view.map }
+        : null,
+    [view],
+  );
   /*
    * A strike dragged onto a foe waits for its move: the attack goes once
    * nothing is pending (a reaction the move provoked, a save), within a minute.
@@ -2947,7 +2981,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
                     ? {
                         on: fogOn,
                         paused: !!scene.fog?.paused,
-                        revealed: !!scene.fog?.revealed,
+                        revealed: !!fogShown?.bits.some((w) => w !== 0),
                         light,
                         asPlayers,
                         onFog: (on) => void submit({ type: 'fog.set', on }),

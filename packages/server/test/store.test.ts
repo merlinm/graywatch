@@ -1,4 +1,4 @@
-import { mapFromRows, monster, monsterInit, scriptedRng, type CharacterBuild, type SceneIntent } from '@graywatch/engine';
+import { fogAt, fogBits, fogLayout, mapFromRows, monster, monsterInit, scriptedRng, type CharacterBuild, type SceneIntent } from '@graywatch/engine';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createCampaign,
@@ -17,6 +17,7 @@ import {
   worldAt,
   type StreamKey,
 } from '../src/store';
+import { convertOldFog } from '../src/packScene';
 import { newPool, resetDb, signIn, type Client } from './db';
 
 const pool = newPool();
@@ -435,5 +436,58 @@ describe('fog of war', () => {
     ).rows[0]!;
     expect(raw.h).toEqual({ z: expect.any(String) });
     expect(raw.n).toBeLessThan(5000);
+  });
+
+  it("the fog's revealed cells are stored in blocks: a move writes only those it changed; a reset clears them; older fog moves over", async () => {
+    const pc = await readyCharacter();
+    /* 300 by 100 ft: 8 by 3 blocks of 40 ft; a wall down the middle. */
+    const rows = ['#'.repeat(60), ...Array(18).fill('#' + '.'.repeat(28) + '##' + '.'.repeat(28) + '#'), '#'.repeat(60)];
+    const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Two halls', map: mapFromRows(rows, { scale: 5 }) });
+    const blocks = async () =>
+      (
+        await pool.query<{ block: number; version: number }>('SELECT block, version FROM gw.scene_fog WHERE campaign_id = $1 AND scene_id = $2 ORDER BY block', [
+          campaign,
+          sceneId,
+        ])
+      ).rows;
+    expect((await scene(sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 12, y: 50 } })).ok).toBe(true);
+    const placed = await blocks();
+    /* The west hall only: blocks 0-3 of each row of blocks, all at the placing's version. */
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.every((b) => b.block % 8 < 4)).toBe(true);
+    const v1 = placed[0]!.version;
+    expect(placed.every((b) => b.version === v1)).toBe(true);
+    /* The snapshot holds no cells; read back, the scene has them. */
+    const stored = (await pool.query<{ f: unknown }>("SELECT state->'fog' AS f FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2", [campaign, sceneId]))
+      .rows[0]!.f;
+    expect(stored).toEqual({ on: true, paused: false, revealed: null });
+    const L = fogLayout({ width: 300, height: 100 });
+    expect(fogAt(fogBits((await sceneState(sceneId))!.fog!.revealed, { width: 300, height: 100 }), L, 12, 50)).toBe(true);
+
+    /* A step within the hall reveals nothing new: nothing written. */
+    expect((await scene(sceneId, alice, { type: 'move', creatureId: pc, path: [{ x: 17, y: 50 }] })).ok).toBe(true);
+    expect(await blocks()).toEqual(placed);
+    expect(await verifyStream(pool, sceneKey(sceneId))).toMatchObject({ ok: true });
+
+    /* A reset clears them all, and the party sees again what it sees from where it stands. */
+    expect((await scene(sceneId, gm, { type: 'fog.reset' })).ok).toBe(true);
+    const after = await blocks();
+    expect(after.map((b) => b.block)).toEqual(placed.map((b) => b.block));
+    expect(after.every((b) => b.version > v1)).toBe(true);
+    expect((await sceneState(sceneId))!.fog!.epoch).toBe(1);
+    expect(await verifyStream(pool, sceneKey(sceneId))).toMatchObject({ ok: true });
+
+    /* An older snapshot's fog (a character per cell) moves into blocks at start. */
+    const cells = '0'.repeat(300 * 100).split('');
+    cells[50 * 300 + 250] = '1';
+    await pool.query("UPDATE gw.scene SET state = jsonb_set(state, '{fog,revealed}', to_jsonb($3::TEXT)) WHERE campaign_id = $1 AND scene_id = $2", [
+      campaign,
+      sceneId,
+      cells.join(''),
+    ]);
+    expect(await convertOldFog(pool)).toBeGreaterThanOrEqual(1);
+    const moved = (await sceneState(sceneId))!.fog!.revealed;
+    expect(fogAt(fogBits(moved, { width: 300, height: 100 }), L, 250, 50)).toBe(true);
+    expect((await pool.query("SELECT 1 FROM gw.scene WHERE state->'fog'->'revealed' <> 'null'")).rowCount).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import type { FogWire } from './scene/fogStore';
 /*
  * The server's HTTP API, and this tab's session: each tab opens its own
  * session and numbers its intents 1, 2, 3... A failed request is retried
@@ -85,6 +86,8 @@ export interface SceneView {
   members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
   /** The campaign's chat goes to a Discord channel (and is hidden in the log unless asked for). */
   discordChat?: boolean;
+  /** The fog's blocks this page lacks (see scene/fogStore). */
+  fog?: FogWire | null;
 }
 
 export interface StoredEvent {
