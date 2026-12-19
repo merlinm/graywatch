@@ -12,6 +12,7 @@
  * column; and a scene's characters are found from its tokens' table.
  */
 
+/* drops data: none of its content; a type change, jsonb to json, keeps every value, only the stored form changes. */
 ALTER TABLE gw.scene ALTER COLUMN state TYPE JSON USING state::JSON;
 
 DROP FUNCTION gw.scene_apply(JSONB);
