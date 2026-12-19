@@ -10,6 +10,7 @@ import { monster, MONSTER_ART, monsterInit, ROLL_KINDS, type CampaignRolls, type
 import type pg from 'pg';
 import { DEMO_ENCOUNTER, DEMO_MAP, DEMO_MONSTERS, DEMO_PARTY, DEMO_SCENE, DEMO_TITLE } from './demo';
 import { libraryMap } from './mapLibrary';
+import { rememberMap } from './mapStore';
 import {
   createCampaign,
   createCharacter,
@@ -100,6 +101,8 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
 
   const lib = libraryMap(DEMO_MAP)!;
   const { sceneId } = await createScene(pool, { ...gm(), campaignId, name: DEMO_SCENE, map: lib.map, background: lib.background, steps: lib.steps });
+  /* The map it made is the built-in one, marked so: not listed among the GM's own (each new demo makes another). */
+  await rememberMap(pool, gm().accountId, campaignId, (await loadScene(pool, campaignId, sceneId))!, DEMO_MAP);
   const scene = async (by: () => Actor, intent: SceneIntent) =>
     ok(await submitSceneIntent(pool, { ...by(), campaignId, sceneId, intent }), intent.type + ' ' + JSON.stringify((intent as { pos?: unknown }).pos ?? ''));
 

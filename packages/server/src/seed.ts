@@ -22,6 +22,7 @@ import {
   type Actor,
 } from './store';
 import { CRYPT, OSSUARY } from './demoMaps';
+import { rememberMap } from './mapStore';
 import { buildVillage, VILLAGE } from './village';
 
 const DEMO_CAMPAIGN = 'The Sunken Crypt';
@@ -43,6 +44,11 @@ async function addEncounter(pool: pg.Pool, campaignId: number, sceneId: number, 
   ok(await submitSceneIntent(pool, { ...actor(), campaignId, sceneId, intent }), intent.type);
 }
 
+/** The map a scene just made is a built-in map's copy: the campaign's own, never listed in the map library. */
+async function builtIn(pool: pg.Pool, accountId: number, campaignId: number, sceneId: number, libraryId: string) {
+  await rememberMap(pool, accountId, campaignId, (await loadScene(pool, campaignId, sceneId))!, libraryId);
+}
+
 /* The second map: no party yet, the dead waiting. */
 async function addOssuary(pool: pg.Pool, campaignId: number, actor: () => Actor) {
   const { sceneId } = await createScene(pool, {
@@ -52,6 +58,7 @@ async function addOssuary(pool: pg.Pool, campaignId: number, actor: () => Actor)
     map: mapFromRows(OSSUARY.rows, { scale: 5 }),
     background: `builtin/${OSSUARY.picture}`,
   });
+  await builtIn(pool, actor().accountId, campaignId, sceneId, 'flooded-ossuary');
   const undead: SceneIntent[] = [
     { type: 'token.place', art: artOf('zombie'), monster: mob('zombie', 'z1'), pos: sq(6, 7) },
     { type: 'token.place', art: artOf('zombie'), monster: mob('zombie', 'z2'), pos: sq(13, 9) },
@@ -67,6 +74,7 @@ async function addOssuary(pool: pg.Pool, campaignId: number, actor: () => Actor)
 async function addVillage(pool: pg.Pool, campaignId: number, actor: () => Actor) {
   const village = buildVillage();
   const { sceneId } = await createScene(pool, { campaignId, ...actor(), name: VILLAGE.name, map: village.map, background: `builtin/${VILLAGE.picture}` });
+  await builtIn(pool, actor().accountId, campaignId, sceneId, 'millbrook-village');
   const steps: SceneIntent[] = [
     ...village.heights.map((h): SceneIntent => ({ type: 'scene.height', ...h })),
     { type: 'token.place', art: artOf('bandit'), monster: mob('bandit', 'b1'), pos: { x: 97, y: 143 } },
@@ -547,6 +555,7 @@ export async function seedDemo(pool: pg.Pool): Promise<boolean> {
     map: mapFromRows(CRYPT.rows, { scale: 5 }),
     background: `builtin/${CRYPT.picture}`,
   });
+  await builtIn(pool, gm.actor().accountId, campaignId, sceneId, 'crypt-hall');
   const steps: SceneIntent[] = [
     { type: 'token.place', characterId: brannoc, pos: sq(2, 7) },
     { type: 'token.place', characterId: sylvaine, pos: sq(3, 8) },

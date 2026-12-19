@@ -84,6 +84,13 @@ describe('the demo battle', () => {
     expect(after.campaigns.some((c: { campaignId: number }) => c.campaignId === asPlayer.campaignId)).toBe(false);
     expect(after.campaigns.find((c: { campaignId: number }) => c.campaignId === asGm.campaignId).role).toBe('gm');
     expect(after.characters.map((c: { name: string }) => c.name)).not.toContain('Tansy Longleap');
+    /* The demo's map is the built-in one: however many demos, none is listed among anyone's maps. */
+    const maps = (await bob('GET', '/maps')).body as { mine: { name: string }[]; others: { name: string }[] };
+    expect([...maps.mine, ...maps.others].map((m) => m.name)).not.toContain('The broken lookout');
+    /* And they are recycled: the old demo's copy went with its campaign, only the live demo's is kept. */
+    await bob('POST', '/demo', { side: 'gm' });
+    const copies = (await pool.query("SELECT count(*)::int AS n FROM gw.map WHERE library_id = 'broken-lookout'")).rows[0].n;
+    expect(copies).toBe(1);
 
     /* The bot is nobody to sign in as. */
     const accounts = (await (await fetch(`http://${base}/api/dev/accounts`)).json()) as { displayName: string }[];
