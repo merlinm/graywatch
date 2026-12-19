@@ -58,6 +58,7 @@ import {
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
 import { buildRaised, FACE_BUDGET, groundZ, rampZ, runsPath, WALL_CODES, type Face, type Raised, type RaisedLimit } from './raised';
+import type { PictureDone, PictureJob } from './picture.worker';
 import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
@@ -2220,15 +2221,66 @@ function Clash({ fx }: { fx: Extract<Fx, { kind: 'clash' }> }) {
 function showAsPicture(cv: HTMLCanvasElement, set: (f: (was: string | null) => string | null) => void): () => void {
   let stale = false;
   cv.toBlob((b) => {
-    if (!b || stale) return;
-    const url = URL.createObjectURL(b);
-    set((was) => {
-      if (was) setTimeout(() => URL.revokeObjectURL(was), 2000);
-      return url;
-    });
+    if (!stale) swapPicture(b, set);
   });
   return () => {
     stale = true;
+  };
+}
+function swapPicture(b: Blob | null, set: (f: (was: string | null) => string | null) => void) {
+  if (!b) return;
+  const url = URL.createObjectURL(b);
+  set((was) => {
+    if (was) setTimeout(() => URL.revokeObjectURL(was), 2000);
+    return url;
+  });
+}
+
+/*
+ * The same for a picture that changes often (the fog, as tokens walk): made
+ * a PNG by a worker, since on the page's thread it stalled the board for
+ * up to a sixth of a second each time. Without workers, as above.
+ */
+let encoder: Worker | null | undefined;
+let encodeSeq = 0;
+const encodeWaits = new Map<number, (b: Blob | null) => void>();
+function pictureEncoder(): Worker | null {
+  if (encoder !== undefined) return encoder;
+  try {
+    encoder =
+      typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+        ? new Worker(new URL('./picture.worker.ts', import.meta.url), { type: 'module' })
+        : null;
+  } catch {
+    encoder = null;
+  }
+  if (encoder) {
+    encoder.onmessage = (e: MessageEvent<PictureDone>) => {
+      const f = encodeWaits.get(e.data.seq);
+      encodeWaits.delete(e.data.seq);
+      f?.(e.data.blob);
+    };
+    /* A worker that will not start: the page's own thread from now on. */
+    encoder.onerror = () => {
+      encoder = null;
+      encodeWaits.clear();
+    };
+  }
+  return encoder;
+}
+function showPixels(img: ImageData, cv: HTMLCanvasElement, set: (f: (was: string | null) => string | null) => void): () => void {
+  const w = pictureEncoder();
+  if (!w) return showAsPicture(cv, set);
+  let stale = false;
+  const seq = ++encodeSeq;
+  encodeWaits.set(seq, (b) => {
+    if (!stale) swapPicture(b, set);
+  });
+  const pixels = new Uint8ClampedArray(img.data);
+  w.postMessage({ seq, width: img.width, height: img.height, pixels } satisfies PictureJob, [pixels.buffer]);
+  return () => {
+    stale = true;
+    encodeWaits.delete(seq);
   };
 }
 
@@ -2407,7 +2459,7 @@ export function Board(props: BoardProps) {
       img.data[i * 4 + 3] = alpha[fog.cells[i]!] ?? 0;
     }
     ctx.putImageData(img, 0, 0);
-    return showAsPicture(cv, setFogUrl);
+    return showPixels(img, cv, setFogUrl);
   }, [fog, props.map.width, props.map.height, props.noLight]);
   /* Players see no door where they have never looked. */
   const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);

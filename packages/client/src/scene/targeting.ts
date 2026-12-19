@@ -78,33 +78,35 @@ export function followThroughNow(who: Creature): boolean {
   return !(who.hasted && !t.hasteUsed);
 }
 
-/** The attacks `who` has against `target`, each allowed or not, with why. */
-export function attackOptions(world: World, actor: Actor, board: Board, who: Creature, target: Creature): Option[] {
+/** The attacks `who` has against `target` (or only the one named), each allowed or not, with why. */
+export function attackOptions(world: World, actor: Actor, board: Board, who: Creature, target: Creature, only?: string): Option[] {
   const follow = followThroughNow(who);
-  return who.attacks.map((a) => {
-    const intent: SceneIntent = { type: 'attack', attackerId: who.id, targetId: target.id, attackId: a.id, ...(follow ? { followThrough: true } : {}) };
-    let note = a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
-    try {
-      const ctx = attackContext(board, who.id, target.id, a.id);
-      const bits = [`${ctx.distanceFt} ft`];
-      if (longRange(a, ctx.distanceFt)) bits.push('long range');
-      if (ctx.advantage.length) bits.push(`advantage: ${ctx.advantage.join(', ')}`);
-      const dis = ctx.disadvantage.filter((d) => !/long range/i.test(d) || !longRange(a, ctx.distanceFt));
-      if (dis.length) bits.push(`disadvantage: ${dis.join(', ')}`);
-      note = bits.join(' · ');
-    } catch {
-      /* the dry run below gives the reason */
-    }
-    return { label: follow ? `${a.name} · Follow-Through (1 ki)` : a.name, note, reason: dryRun(world, actor, intent), intent };
-  });
+  return who.attacks
+    .filter((a) => only === undefined || a.id === only)
+    .map((a) => {
+      const intent: SceneIntent = { type: 'attack', attackerId: who.id, targetId: target.id, attackId: a.id, ...(follow ? { followThrough: true } : {}) };
+      let note = a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
+      try {
+        const ctx = attackContext(board, who.id, target.id, a.id);
+        const bits = [`${ctx.distanceFt} ft`];
+        if (longRange(a, ctx.distanceFt)) bits.push('long range');
+        if (ctx.advantage.length) bits.push(`advantage: ${ctx.advantage.join(', ')}`);
+        const dis = ctx.disadvantage.filter((d) => !/long range/i.test(d) || !longRange(a, ctx.distanceFt));
+        if (dis.length) bits.push(`disadvantage: ${dis.join(', ')}`);
+        note = bits.join(' · ');
+      } catch {
+        /* the dry run below gives the reason */
+      }
+      return { label: follow ? `${a.name} · Follow-Through (1 ki)` : a.name, note, reason: dryRun(world, actor, intent), intent };
+    });
 }
 
 /** Everyone `who` can attack with an attack right now, nearest first. */
 export function attackTargets(world: World, actor: Actor, board: Board, who: Creature, attackId: string): { target: Creature; option: Option }[] {
   return Object.values(board.creatures)
     .filter((t) => t.id !== who.id && t.hp > 0)
-    .map((t) => ({ target: t, option: attackOptions(world, actor, board, who, t).find((o) => (o.intent as { attackId: string }).attackId === attackId)! }))
-    .filter((x) => !x.option.reason)
+    .map((t) => ({ target: t, option: attackOptions(world, actor, board, who, t, attackId)[0] }))
+    .filter((x): x is { target: Creature; option: Option } => !!x.option && !x.option.reason)
     .sort((a, b) => Math.hypot(a.target.pos.x - who.pos.x, a.target.pos.y - who.pos.y) - Math.hypot(b.target.pos.x - who.pos.x, b.target.pos.y - who.pos.y));
 }
 

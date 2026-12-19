@@ -370,6 +370,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const boardRef = useRef<RulesBoard | null>(null);
   /* The edges the cursor shows, by creature, for one world and one action (see edgeAt). */
   const edges = useRef<{ world: unknown; action: unknown; by: Map<string, Edge | null> }>({ world: null, action: null, by: new Map() });
+  const targetLists = useRef<{
+    key: unknown[];
+    attackList: { target: Creature; option: Option }[];
+    spellList: Creature[];
+    helpList: Creature[];
+    targetList: Creature[];
+  } | null>(null);
   /* The board whole, fog or no: a creature still out of sight as its move comes is on it (so it walks into view, not pops up). */
   const fullRef = useRef<RulesBoard | null>(null);
   /*
@@ -1879,22 +1886,30 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
   const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: artFor(dragging, monsterArt) } : null;
 
-  /* Who an attack or a single-creature spell can be aimed at now. */
-  const attackList = action?.kind === 'attack' && actor && world ? attackTargets(world, me_, board, actor, action.attackId) : [];
-  const spellList =
-    action?.kind === 'cast' && castSpell && actor && world && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')
-      ? Object.values(board.creatures).filter(
-          (t) => isAlive(t) && !spellOptions(world, me_, actor, { creature: t }).find((o) => o.label === castSpell.name)?.reason,
-        )
-      : [];
-  const helpList =
-    action?.kind === 'help' && actor && world
-      ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, { type: 'help', creatureId: actor.id, targetId: t.id }))
-      : [];
-  const targetList =
-    action?.kind === 'target' && actor && world
-      ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, targetIntent(action, actor.id, t.id)))
-      : [];
+  /*
+   * Who an attack or a single-creature spell can be aimed at now: dry runs, one a creature, so kept until the world, the board or the action
+   * changes (the page draws again at every move of the pointer).
+   */
+  const lk = [world, board, actor, action, castSpell, me_];
+  if (!targetLists.current || lk.some((v, i) => v !== targetLists.current!.key[i])) {
+    const attackList = action?.kind === 'attack' && actor && world ? attackTargets(world, me_, board, actor, action.attackId) : [];
+    const spellList =
+      action?.kind === 'cast' && castSpell && actor && world && (castSpell.target.kind === 'creatures' || castSpell.target.kind === 'darts')
+        ? Object.values(board.creatures).filter(
+            (t) => isAlive(t) && !spellOptions(world, me_, actor, { creature: t }).find((o) => o.label === castSpell.name)?.reason,
+          )
+        : [];
+    const helpList =
+      action?.kind === 'help' && actor && world
+        ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, { type: 'help', creatureId: actor.id, targetId: t.id }))
+        : [];
+    const targetList =
+      action?.kind === 'target' && actor && world
+        ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, targetIntent(action, actor.id, t.id)))
+        : [];
+    targetLists.current = { key: lk, attackList, spellList, helpList, targetList };
+  }
+  const { attackList, spellList, helpList, targetList } = targetLists.current;
   const candidates =
     action?.kind === 'attack'
       ? attackList.map((x) => x.target.id)
