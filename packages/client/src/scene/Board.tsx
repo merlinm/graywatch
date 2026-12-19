@@ -450,16 +450,65 @@ function ShapeMark({ shape: s, selected, label }: { shape: MapShape; selected: b
 /** Dead: died, or a monster at 0 hit points (monsters make no death saves). */
 export const isDead = (cr: Pick<Creature, 'kind' | 'hp' | 'death'>): boolean => cr.death.dead || (cr.kind === 'monster' && cr.hp <= 0);
 
-/** A token's picture, cut to its circle; greyed when it is down. */
-function Art({ href, cx, cy, r, id, down }: { href: string; cx: number; cy: number; r: number; id: string; down: boolean }) {
+/*
+ * A token's drawn (SVG) picture made a bitmap once, at the size it shows: drawn as it is, every token's paths, gradients and
+ * blurs were drawn again at every frame any token walked, which on a board of a dozen stalled the GPU for frames at a time.
+ * A power of two in pixels, so zooming makes few of them; until it is ready (or if it cannot be made), the picture itself.
+ */
+const bitmaps = new Map<string, string | null>();
+const bitmapWaits = new Map<string, Promise<void>>();
+const drawnPicture = (href: string) => /\.svg(\?|#|$)/i.test(href) || href.startsWith('data:image/svg');
+function useBitmap(href: string, px: number): string {
+  const key = `${px} ${href}`;
+  const [, redraw] = useState(0);
+  const made = bitmaps.get(key);
+  useEffect(() => {
+    if (!drawnPicture(href) || bitmaps.has(key)) return;
+    let live = true;
+    let wait = bitmapWaits.get(key);
+    if (!wait) {
+      wait = (async () => {
+        try {
+          const img = new Image();
+          img.src = href;
+          await img.decode();
+          const cv = document.createElement('canvas');
+          cv.width = cv.height = px;
+          const g = cv.getContext('2d')!;
+          /* Cover the square, as the token's own slice does. */
+          const w = img.naturalWidth || px;
+          const h = img.naturalHeight || px;
+          const k = px / Math.min(w, h);
+          g.drawImage(img, (px - w * k) / 2, (px - h * k) / 2, w * k, h * k);
+          const blob = await new Promise<Blob | null>((res) => cv.toBlob(res));
+          bitmaps.set(key, blob ? URL.createObjectURL(blob) : null);
+        } catch {
+          bitmaps.set(key, null);
+        }
+        bitmapWaits.delete(key);
+      })();
+      bitmapWaits.set(key, wait);
+    }
+    void wait.then(() => live && redraw((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, [href, key, px]);
+  return made ?? href;
+}
+
+/** A token's picture, cut to its circle; greyed when it is down. `scale` is screen pixels a board pixel. */
+function Art({ href, cx, cy, r, id, down, scale }: { href: string; cx: number; cy: number; r: number; id: string; down: boolean; scale: number }) {
   const clip = `art-${id.replace(/[^\w-]/g, '_')}`;
+  const px = Math.min(1024, Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, 2 * r * scale)))));
+  const shown = useBitmap(href, px);
   return (
     <>
       <clipPath id={clip}>
         <circle cx={cx} cy={cy} r={r} />
       </clipPath>
       <image
-        href={href}
+        href={shown}
         x={cx - r}
         y={cy - r}
         width={2 * r}
@@ -2655,6 +2704,8 @@ export function Board(props: BoardProps) {
     return () => cancelAnimationFrame(easeFrame.current);
   }, [on3d, goalTilt, goalYaw, map.width, map.height]);
   const tilted = cam.on;
+  /* Screen pixels a board pixel, for the size token pictures are made at. */
+  const artScale = zoom * (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
   /*
    * Held keys move the camera smoothly: W A S D (or the arrow keys) pan the
    * map, Shift pans faster; in the 3D view Q and E turn it about the middle
@@ -3975,7 +4026,7 @@ export function Board(props: BoardProps) {
           stroke="#111"
           strokeWidth={1.5}
         />
-        {cr.art && !tilted && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} />}
+        {cr.art && !tilted && <Art href={props.artUrl(cr.art, cr.id)} cx={cx} cy={cy} r={r} id={cr.id} down={cr.hp <= 0} scale={artScale} />}
         {props.highlightId === cr.id && (
           <circle cx={cx} cy={cy} r={r + 7} fill="none" stroke="#5ec8ff" strokeWidth={4} opacity={0.95} pointerEvents="none" data-testid="token-highlight" />
         )}
@@ -4824,7 +4875,7 @@ export function Board(props: BoardProps) {
                 return (
                   <g key={`group-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none" transform={flatUp(c(to.x), c(to.y))}>
                     <circle cx={c(to.x)} cy={c(to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#7fd3ff" strokeWidth={2} />
-                    {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-gghost`} down={false} />}
+                    {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-gghost`} down={false} scale={artScale} />}
                   </g>
                 );
               })}
@@ -4851,7 +4902,9 @@ export function Board(props: BoardProps) {
                 return (
                   <g className="drag-ghost" opacity={0.55} pointerEvents="none" transform={flatUp(c(drag.to.x), c(drag.to.y))}>
                     <circle cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#111" strokeWidth={1.5} />
-                    {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} />}
+                    {cr.art && (
+                      <Art href={props.artUrl(cr.art, cr.id)} cx={c(drag.to.x)} cy={c(drag.to.y)} r={r} id={`${cr.id}-ghost`} down={false} scale={artScale} />
+                    )}
                     <text
                       className="token-name"
                       x={c(drag.to.x)}
@@ -4880,6 +4933,7 @@ export function Board(props: BoardProps) {
                     cy={c(props.ghost.pos.y)}
                     r={(props.ghost.sizeFt / 2) * PX - 2}
                     id="place-ghost"
+                    scale={artScale}
                     down={false}
                   />
                 )}
