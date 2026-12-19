@@ -1085,9 +1085,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   }, [scene, board, gm, answersFor, mine, activeId, submit]);
 
   const actor = selected && board ? (board.creatures[selected] ?? null) : null;
-  /* The start menu's creature: the player's selected one, else their own (the one whose turn it is first). */
+  /*
+   * The start menu's creature: the player's selected one, else their own (the
+   * one whose turn it is first). The GM's: the one selected, else whoever's turn it is.
+   */
   const menuC = (() => {
-    if (!board || gm) return null;
+    if (!board) return null;
+    if (gm) return actor ?? (activeId ? (board.creatures[activeId] ?? null) : null);
     if (actor && actor.controller === String(me.accountId)) return actor;
     const own = Object.values(board.creatures).filter((c) => c.controller === String(me.accountId) && isAlive(c));
     return own.find((c) => c.id === activeId) ?? own[0] ?? null;
@@ -2334,6 +2338,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     />
   );
 
+  /* A fight on: said small under the map's name. */
+  const sceneState = combat ? <span className="scene-state">Combat · round {combat.round}</span> : null;
   return (
     <div className={`scene-layout${jolt?.kind === 'shake' ? ' shaking' : ''}`}>
       {mapHelp && (
@@ -2385,31 +2391,34 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         {/* Only the GM switches maps; players are on the one the GM puts them on. */}
         {gm ? (
           <>
-            <label className="map-switch" data-help="maps" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
-              <span className="map-switch-face" aria-hidden="true">
-                Map ▾
-              </span>
-              <select
-                aria-label="Switch map"
-                value={sceneId}
-                onChange={(e) => {
-                  const v = e.currentTarget.value;
-                  location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
-                }}
-              >
-                {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
-                  <option key={m.sceneId} value={m.sceneId}>
-                    {/* The bar no longer names the map: the list marks the one on screen. */}
-                    {m.sceneId === sceneId ? '▸ ' : '\u2003'}
-                    {m.name}
-                    {m.mode === 'combat' ? ' (in combat)' : ''}
-                    {m.sceneId === playersAt ? ' · players here' : ''}
-                    {m.sceneId === sceneId ? ' · viewing' : ''}
-                  </option>
-                ))}
-                <option value="all">Add or manage maps…</option>
-              </select>
-            </label>
+            <span className="map-title">
+              <label className="map-switch" data-help="maps" title={`Map: ${scene.name}. Click for the campaign's other maps.`}>
+                <span className="map-switch-face" aria-hidden="true">
+                  Map ▾
+                </span>
+                <select
+                  aria-label="Switch map"
+                  value={sceneId}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    location.hash = v === 'all' ? `#/campaign/${campaignId}` : `#/scene/${campaignId}/${v}`;
+                  }}
+                >
+                  {(maps.some((m) => m.sceneId === sceneId) ? maps : [{ sceneId, name: scene.name, mode: '' }]).map((m) => (
+                    <option key={m.sceneId} value={m.sceneId}>
+                      {/* The bar no longer names the map: the list marks the one on screen. */}
+                      {m.sceneId === sceneId ? '▸ ' : '\u2003'}
+                      {m.name}
+                      {m.mode === 'combat' ? ' (in combat)' : ''}
+                      {m.sceneId === playersAt ? ' · players here' : ''}
+                      {m.sceneId === sceneId ? ' · viewing' : ''}
+                    </option>
+                  ))}
+                  <option value="all">Add or manage maps…</option>
+                </select>
+              </label>
+              {sceneState}
+            </span>
             {/* The GM can look at (and set up) another map while the players stay where they are; opening and closing the campaign is on its page. */}
             {/* Shown while help is open too, so that it can be told of; inert then if the players are already here. */}
             {playersAt !== null && (playersAt !== sceneId || mapHelp) && (
@@ -2431,9 +2440,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             )}
           </>
         ) : (
-          <span className="map-name">{scene.name}</span>
+          <span className="map-title">
+            <span className="map-name">{scene.name}</span>
+            {sceneState}
+          </span>
         )}
-        <span className="muted">{combat ? `Combat · round ${combat.round}` : 'Exploring'}</span>
         {/* The 3D view, each viewer's own choice (also in the map view panel). */}
         <button
           className="view3d"
@@ -3107,9 +3118,10 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
 
           {/*
            * The start menu: with the sheet folded away, what the player's selected creature can do, a click away; with
-           * none of theirs selected, their own (the one whose turn it is first). Players only. With the engine off, a dice roller.
+           * none of theirs selected, their own (the one whose turn it is first); the GM's, the selected creature or whoever's
+           * turn it is. With the engine off, a dice roller.
            */}
-          {!gm && !leftOpen && menuC && (
+          {!leftOpen && menuC && (
             <StartMenu
               creature={menuC}
               character={view.characters[menuC.id] ?? null}
