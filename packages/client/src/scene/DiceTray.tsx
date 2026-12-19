@@ -11,12 +11,11 @@ import type { ShownDie, Throw } from './dice';
 
 /** How long dice tumble, and how long a throw stays once landed. */
 export const ROLL_MS = 900;
-export const LINGER_MS = 2600;
-/**
- * A player's natural 20: its rise to the middle of the view (400 ms), added to
- * its throw's stay; it hangs there risen till the throw goes (about 2.5 s).
- */
+export const LINGER_MS = 3600;
+/** A player's natural 20: its rise to the middle of the view (400 ms in all). */
 export const HERO_MS = 500;
+/** How long a throw stays once landed: one with a natural 20 risen goes a little sooner, the die hanging there about 2.5 s. */
+export const stayMs = (hero: boolean) => (hero ? 3100 : LINGER_MS);
 
 /** The natural 20 the viewer rolled in a throw, if any (a d20 kept, not dropped): the die that rises, on their screen alone. */
 export function heroOf(t: Throw & { mine?: boolean }): number {
@@ -356,7 +355,7 @@ function Throwing({ t, at, dismiss }: { t: Shown; at: Lying; dismiss: (id: numbe
           top: `${at.y}px`,
           transform: `scale(${at.scale})`,
           ['--land' as string]: `${t.delay + ROLL_MS}ms`,
-          ['--life' as string]: `${t.delay + ROLL_MS + LINGER_MS + (heroAt >= 0 ? HERO_MS : 0)}ms`,
+          ['--life' as string]: `${t.delay + ROLL_MS + stayMs(heroAt >= 0)}ms`,
         }}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {

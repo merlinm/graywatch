@@ -115,11 +115,11 @@ export type Fx =
   /** A creature thrown back (Thunderwave's push): its token slides from `from` to `to`, starting at epoch ms `start` + `delay`. */
   | { id: number; kind: 'shove'; creatureId: string; from: Cell; to: Cell; sizeFt: number; start: number; delay: number; duration: number }
   /**
-   * A sigil of light round a caster as any spell goes off: a ring turning
-   * about the caster and a symbol rising over it, drawn like a
+   * A sigil of light over a caster as any spell goes off: its sign over the
+   * caster and smaller ones winking in round it like raindrops, drawn like a
    * neon tube. `holy`: a holy sign (an ankh, a sun cross, an eye in a
-   * triangle), for a cleric's and a paladin's spells; `pact`: a red
-   * pentagram, for a warlock's; `arcane`: a geometric sign for the rest.
+   * triangle), for a cleric's and a paladin's spells; `pact`: a dark red,
+   * nearly purple pentagram, for a warlock's; `arcane`: a geometric sign for the rest.
    * `glyph` picks which sign of its kind.
    */
   | { id: number; kind: 'sigil'; at: Cell; sizeFt: number; style: SigilStyle; glyph: number; seed: number; color: string; delay: number; duration: number }
@@ -168,7 +168,7 @@ export const SIGIL_MS = 1500;
 
 /** The neon a caster's sigil shines in: gold for a holy sign, argon violet for an arcane one unless what the spell deals has a colour of its own. */
 const DIVINE_NEON = '#ffd84a';
-const PACT_NEON = '#ff2a3c';
+const PACT_NEON = '#7d0a3a';
 const ARGON = '#b77cff';
 const NEON: Record<string, string> = {
   acid: '#8dff4a',

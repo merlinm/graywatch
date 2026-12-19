@@ -4468,7 +4468,7 @@ table.pointbuy td.bonus-choice button {
   }
 }
 
-/* A caster's sigil: neon strokes (a white-hot core in a coloured glow), a ring turning about the caster and a sign rising over it. */
+/* A caster's sigil: neon strokes (a white-hot core in a coloured glow), its sign over the caster and smaller signs winking in round it. */
 .fx-sigil {
   filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px currentColor);
 }
@@ -4481,54 +4481,21 @@ table.pointbuy td.bonus-choice button {
 }
 .sigil-glow {
   stroke: currentColor;
-  stroke-width: 4.5;
+  stroke-width: 6.5;
 }
 .sigil-core {
   stroke: #fffdf4;
-  stroke-width: 1.6;
+  stroke-width: 2.4;
 }
-.sigil-ring {
-  opacity: 0;
-  animation: sigil-ring ease-out forwards;
+/* A warlock's: a darker tube, its core burning crimson rather than white. */
+.sigil-pact .sigil-core {
+  stroke: #d23a6a;
 }
-@keyframes sigil-ring {
-  0% {
-    opacity: 0;
-    transform: scale(0.55) rotate(-70deg);
-  }
-  18% {
-    opacity: 1;
-    transform: scale(1) rotate(-25deg);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.02) rotate(10deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.15) rotate(25deg);
-  }
+.sigil-drop .sigil-glow {
+  stroke-width: 3;
 }
-.sigil-holy {
-  animation-name: sigil-holy;
-}
-@keyframes sigil-holy {
-  0% {
-    opacity: 0;
-    transform: scale(0.55);
-  }
-  18% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.04) rotate(8deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.2) rotate(12deg);
-  }
+.sigil-drop .sigil-core {
+  stroke-width: 1.1;
 }
 .sigil-sign {
   opacity: 0;
@@ -4537,19 +4504,38 @@ table.pointbuy td.bonus-choice button {
 @keyframes sigil-sign {
   0% {
     opacity: 0;
-    transform: translateY(0) scale(0.5);
+    transform: scale(0.7);
   }
-  22% {
+  18% {
     opacity: 1;
-    transform: translateY(calc(var(--rise) * 0.55)) scale(1);
+    transform: scale(1);
   }
-  72% {
+  75% {
     opacity: 1;
-    transform: translateY(var(--rise)) scale(1);
+    transform: scale(1.03);
   }
   100% {
     opacity: 0;
-    transform: translateY(calc(var(--rise) * 1.1)) scale(1.1);
+    transform: scale(1.08);
+  }
+}
+/* A drop: it winks in, spreads a little, and fades as it goes. */
+.sigil-drop {
+  opacity: 0;
+  animation: sigil-drop 650ms ease-out forwards;
+}
+@keyframes sigil-drop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
   }
 }
 

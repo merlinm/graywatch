@@ -942,7 +942,7 @@ function ShimmerFx({ fx }: { fx: Extract<Fx, { kind: 'shimmer' }> }) {
  * ones (a six-pointed star, a circle in a triangle, an eight-pointed star).
  */
 const HOLY_SIGNS = [
-  'M0 -0.2 C-0.42 -0.45 -0.3 -0.98 0 -0.98 C0.3 -0.98 0.42 -0.45 0 -0.2 Z M-0.5 -0.12 L0.5 -0.12 M0 -0.2 L0 0.98',
+  'M0 -0.1 C-0.46 -0.3 -0.35 -0.66 0 -0.66 C0.35 -0.66 0.46 -0.3 0 -0.1 Z M-0.51 -0.03 L0.51 -0.03 M0 -0.1 L0 0.61',
   'M0 0 m-0.42 0 a0.42 0.42 0 1 0 0.84 0 a0.42 0.42 0 1 0 -0.84 0 M0 -0.95 L0 0.95 M-0.95 0 L0.95 0 M0.5 -0.5 L0.7 -0.7 M-0.5 -0.5 L-0.7 -0.7 M0.5 0.5 L0.7 0.7 M-0.5 0.5 L-0.7 0.7',
   'M0 -0.92 L0.88 0.62 L-0.88 0.62 Z M-0.44 0.14 Q0 -0.24 0.44 0.14 Q0 0.5 -0.44 0.14 Z M0 0.14 m-0.11 0 a0.11 0.11 0 1 0 0.22 0 a0.11 0.11 0 1 0 -0.22 0',
 ];
@@ -964,57 +964,48 @@ const circle = (r: number) => `M0 0 m-${r} 0 a${r} ${r} 0 1 0 ${2 * r} 0 a${r} $
 const PACT_SIGNS = [`${pentagram(0.9)} ${circle(0.97)}`, `${pentagram(0.82)} ${circle(0.88)} ${circle(1)}`, `${pentagram(0.9)} ${circle(0.97)} ${circle(0.2)}`];
 
 /**
- * A spell going off: a ring of light turns about the caster, marked with rays
- * (a holy spell) or runes (an arcane one, or a warlock's), while a sign rises over it; each
+ * A spell going off: its sign shines over the caster, while smaller signs of
+ * the same kind wink in round it and fade, like raindrops on a pond; each
  * stroke a bright core in a coloured glow, like a neon tube.
  */
 function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX;
-  const R = r * 1.3 + 4;
-  const holy = fx.style === 'holy';
-  const ticks = useMemo(() => {
+  const family = fx.style === 'holy' ? HOLY_SIGNS : fx.style === 'pact' ? PACT_SIGNS : ARCANE_SIGNS;
+  const sign = family[fx.glyph % 3]!;
+  const s = Math.max(r * 1.4, 24);
+  /* The drops: where each winks in (round the caster), how big, which sign, and when. */
+  const drops = useMemo(() => {
     const rand = seeded(fx.seed);
-    const n = holy ? 12 : 10;
-    let d = '';
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const [cx, cy, ux, uy] = [Math.cos(a) * R * 1.13, Math.sin(a) * R * 1.13, Math.cos(a), Math.sin(a)];
-      const k = 4.5;
-      if (holy) d += i % 3 ? `M${cx - ux * 2} ${cy - uy * 2}L${cx + ux * 3} ${cy + uy * 3}` : `M${cx - ux * 3} ${cy - uy * 3}L${cx + ux * 9} ${cy + uy * 9}`;
-      else {
-        /* A little rune across the band: a stroke and a hook, or a chevron. */
-        const [tx, ty] = [-uy, ux];
-        const p = (s: number, t: number) => `${(cx + ux * s * k + tx * t * k).toFixed(1)} ${(cy + uy * s * k + ty * t * k).toFixed(1)}`;
-        const v = Math.floor(rand() * 3);
-        d +=
-          v === 0
-            ? `M${p(-1, -0.6)}L${p(1, -0.6)}L${p(0.2, 0.6)}`
-            : v === 1
-              ? `M${p(-1, 0)}L${p(1, 0)}M${p(0, -0.7)}L${p(0, 0.7)}`
-              : `M${p(-1, -0.7)}L${p(0.4, 0)}L${p(-1, 0.7)}`;
-      }
-    }
-    return d;
-  }, [fx.seed, holy, R]);
-  const sign = (holy ? HOLY_SIGNS : fx.style === 'pact' ? PACT_SIGNS : ARCANE_SIGNS)[fx.glyph % 3]!;
-  const s = Math.max(r * 0.9, 16);
-  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` };
-  const tube = (d: string, key: string) => (
-    <g key={key}>
+    return Array.from({ length: 9 }, (_, i) => {
+      const a = rand() * Math.PI * 2;
+      const d = s * 1.05 + rand() * r * 1.1;
+      return {
+        x: Math.cos(a) * d,
+        y: Math.sin(a) * d,
+        k: Math.max(r, 10) * (0.3 + rand() * 0.18),
+        g: Math.floor(rand() * 3),
+        lag: 120 + Math.round((i / 9) * (fx.duration - 900) + rand() * 120),
+      };
+    });
+  }, [fx.seed, fx.duration, r, s]);
+  const tube = (d: string) => (
+    <>
       <path d={d} className="sigil-glow" />
       <path d={d} className="sigil-core" />
-    </g>
+    </>
   );
-  const ringD = `M0 0 m-${R} 0 a${R} ${R} 0 1 0 ${2 * R} 0 a${R} ${R} 0 1 0 ${-2 * R} 0 M0 0 m-${R * 1.26} 0 a${R * 1.26} ${R * 1.26} 0 1 0 ${2.52 * R} 0 a${R * 1.26} ${R * 1.26} 0 1 0 ${-2.52 * R} 0`;
   return (
-    <g pointerEvents="none" className="fx-sigil" transform={`translate(${x} ${y})`} style={{ color: fx.color }}>
-      <g className={`sigil-ring${holy ? ' sigil-holy' : ''}`} style={style}>
-        {tube(ringD, 'ring')}
-        {tube(ticks, 'ticks')}
-      </g>
-      <g className="sigil-sign" style={{ ...style, '--rise': `${-(r + s * 0.9)}px` } as React.CSSProperties}>
-        <g transform={`scale(${s})`}>{tube(sign, 'sign')}</g>
+    <g pointerEvents="none" className={`fx-sigil sigil-${fx.style}`} transform={`translate(${x} ${y})`} style={{ color: fx.color }}>
+      {drops.map((p, i) => (
+        <g key={i} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}>
+          <g className="sigil-drop" style={{ animationDelay: `${fx.delay + p.lag}ms` }}>
+            <g transform={`scale(${p.k.toFixed(2)})`}>{tube(family[p.g]!)}</g>
+          </g>
+        </g>
+      ))}
+      <g className="sigil-sign" style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${fx.duration}ms` }}>
+        <g transform={`scale(${s})`}>{tube(sign)}</g>
       </g>
     </g>
   );

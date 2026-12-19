@@ -109,7 +109,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { FLOAT_MS, effectsFor, lifetime, type Fx } from './effects';
 import { throwsFor } from './dice';
 import { DEFAULT_MOTION, PACE, motionOf, type Motion } from '../motion';
-import { HEAD, HERO_MS, LINGER_MS, ROLL_MS, heroOf, placeThrows, seatAngles, seatsFor, type Seat, type Shown } from './DiceTray';
+import { HEAD, ROLL_MS, heroOf, placeThrows, seatAngles, seatsFor, stayMs, type Seat, type Shown } from './DiceTray';
 import { Brand, HelpMenu, LibraryMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
@@ -432,8 +432,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       }));
       if (!made.length) return;
       setRolling((r) => [...r, ...made].slice(-5));
-      for (const m of made)
-        setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + LINGER_MS + (heroOf(m) >= 0 ? HERO_MS : 0) + 500);
+      for (const m of made) setTimeout(() => setRolling((r) => r.filter((x) => x.id !== m.id)), m.delay + ROLL_MS + stayMs(heroOf(m) >= 0) + 500);
     }, 90);
   }, []);
   /* The rules engine off (kept up to date below): spell attacks are drawn from their cast. */
