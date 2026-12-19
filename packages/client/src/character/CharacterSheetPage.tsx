@@ -884,6 +884,23 @@ function Sheet({
                               onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
                             />
                           )}
+                          {live && kind !== 'gear' && (
+                            <button
+                              type="button"
+                              className={`cs-adjust${i.mod ? ' on' : ''}`}
+                              aria-label={`Adjust ${i.name}`}
+                              title={
+                                i.mod
+                                  ? `Adjust ${i.name}: its bonus, brands and name`
+                                  : `Adjust ${i.qty > 1 ? `one ${i.name}` : i.name}: a bonus${kind === 'weapon' ? ' to hit and damage' : ' to AC'}, brands and a name of its own`
+                              }
+                              onClick={() => setAdjustFor(i.id)}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" />
+                              </svg>
+                            </button>
+                          )}
                           {live && (
                             <button
                               type="button"
@@ -897,23 +914,6 @@ function Sheet({
                             >
                               <svg viewBox="0 0 10 10" aria-hidden="true">
                                 <path d="M3 3l4 4M7 3l-4 4" />
-                              </svg>
-                            </button>
-                          )}
-                          {live && kind !== 'gear' && (
-                            <button
-                              type="button"
-                              className={`cs-adjust${i.mod ? ' on' : ''}`}
-                              aria-label={`Adjust ${i.name}`}
-                              title={
-                                i.mod
-                                  ? `Adjust ${i.name}: its bonus, brands and name`
-                                  : `Adjust ${i.qty > 1 ? `one ${i.name}` : i.name}: a bonus${kind === 'weapon' ? ' to hit and damage, brands' : ' to AC'} and a name of its own`
-                              }
-                              onClick={() => setAdjustFor(i.id)}
-                            >
-                              <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" />
                               </svg>
                             </button>
                           )}
