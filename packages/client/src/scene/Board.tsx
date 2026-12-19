@@ -3467,7 +3467,7 @@ export function Board(props: BoardProps) {
     const railRight = rail && rail.width && rail.left < left + w / 2 ? Math.max(0, rail.right - left + 8) : 0;
     const e = at({
       clientX: clamp(left + (w * d.sx) / 100, left + Math.max(room, d.nx < -0.5 ? railRight : 0), left + w - room),
-      /* On a side, a little below the seat: clear of the dice, which land just in from it. */
+      /* On a side, a little below the seat. */
       clientY: clamp(top + (h * d.sy) / 100 + (Math.abs(d.nx) > 0.5 ? 46 : 0), top + Math.min(22, h / 2), top + h - Math.min(22, h / 2)),
     });
     const mid = at({ clientX: left + w / 2, clientY: top + h / 2 });

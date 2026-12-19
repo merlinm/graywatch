@@ -23,7 +23,7 @@ export function heroOf(t: Throw & { mine?: boolean }): number {
 export interface Shown extends Throw {
   /** Ms after it appears that its dice start to roll. */
   delay: number;
-  /** Where it lands, in percent of the visible board's width and height: by its thrower's seat, the board keeping it clear of the edge. */
+  /** Where it lands, in percent of the visible board's width and height: halfway in from its thrower's seat to the middle. */
   x: number;
   y: number;
   /** The way out to the thrower's seat (a unit vector): the dice fly in from there. */
@@ -107,7 +107,7 @@ export interface Lying {
   mid: { x: number; y: number };
 }
 
-/** The throws of one batch, all rolled at once, each landing by its thrower's seat; several from one seat side by side. */
+/** The throws of one batch, all rolled at once, each landing halfway in from its thrower's seat; several from one seat side by side. */
 export function placeThrows(throws: Throw[], seatOf: (t: Throw) => Seat): Shown[] {
   const seats = throws.map(seatOf);
   const key = (s: Seat) => `${s.x},${s.y}`;
@@ -118,10 +118,13 @@ export function placeThrows(throws: Throw[], seatOf: (t: Throw) => Seat): Shown[
     const seat = seats[n]!;
     const i = seen.get(key(seat)) ?? 0;
     seen.set(key(seat), i + 1);
-    /* Side by side across the seat's ray, about its point. */
+    /* Side by side across the seat's ray, about the point halfway in from the seat to the middle (a little nearer or further). */
     const along = (i - ((count.get(key(seat)) ?? 1) - 1) / 2) * 16 + rnd(-3, 3);
+    const inward = 0.5 + rnd(-0.06, 0.06);
+    const cx = seat.x + (50 - seat.x) * inward;
+    const cy = seat.y + (50 - seat.y) * inward;
     const clamp = (v: number) => Math.min(100, Math.max(0, v));
-    return { ...t, delay: 0, x: clamp(seat.x - seat.ny * along), y: clamp(seat.y + seat.nx * along), nx: seat.nx, ny: seat.ny, sx: seat.x, sy: seat.y };
+    return { ...t, delay: 0, x: clamp(cx - seat.ny * along), y: clamp(cy + seat.nx * along), nx: seat.nx, ny: seat.ny, sx: seat.x, sy: seat.y };
   });
 }
 
