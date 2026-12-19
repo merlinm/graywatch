@@ -111,6 +111,7 @@ import {
   type DamageType,
   type Sigil,
   SIGILS,
+  SCREEN_FX,
   SHOTS,
   type Shot,
   SIGIL_ELEMENT,
@@ -8450,7 +8451,7 @@ const HANDLERS: Handlers = {
 
   'screen.fx'(c, i) {
     gmOnly(c);
-    if (i.kind !== 'shake' && i.kind !== 'flash') fail('invalid', 'kind is shake or flash');
+    if (!SCREEN_FX.includes(i.kind)) fail('invalid', 'kind is shake, flash, fall or return');
     scene(c, { type: 'screen.fx', kind: i.kind });
   },
 

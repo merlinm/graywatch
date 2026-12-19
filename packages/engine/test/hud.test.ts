@@ -152,6 +152,9 @@ describe('screen effects', () => {
     const before = structuredClone(t.w.scene);
     t.do({ type: 'screen.fx', kind: 'shake' });
     t.do({ type: 'screen.fx', kind: 'flash' });
+    t.do({ type: 'screen.fx', kind: 'fall' });
+    t.do({ type: 'screen.fx', kind: 'return' });
+    expect(t.refuse({ type: 'screen.fx', kind: 'fall' }, ana)).toBe('forbidden');
     expect(t.w.scene.dark).toBeUndefined();
     expect({ ...t.w.scene, version: before.version }).toEqual(before);
   });

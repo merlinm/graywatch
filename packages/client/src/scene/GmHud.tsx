@@ -321,6 +321,14 @@ function GameEffects({ scene, submit }: GmHudProps) {
       <FxCard mark="≋" title="Quake" blurb="The ground shakes: everyone's screen trembles for a couple of seconds.">
         <button onClick={() => void submit({ type: 'screen.fx', kind: 'shake' })}>Shake the screen</button>
       </FxCard>
+      <FxCard
+        mark="◌"
+        title="The world falls away"
+        blurb="Everyone's view draws back from the map, fast and then slowing, until it is a speck in the dark. It stays so until you bring it back."
+      >
+        <button onClick={() => void submit({ type: 'screen.fx', kind: 'fall' })}>Fall away</button>
+        <button onClick={() => void submit({ type: 'screen.fx', kind: 'return' })}>Bring it back</button>
+      </FxCard>
       <FxCard mark="✸" title="Flash" blurb="A blinding white flash that fades out, for a blast or a burst of holy light.">
         <button onClick={() => void submit({ type: 'screen.fx', kind: 'flash' })}>Flash</button>
       </FxCard>

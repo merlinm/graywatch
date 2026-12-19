@@ -287,38 +287,40 @@ function Glints({ f }: { f: PortraitFxDef }) {
 }
 
 /**
- * A ring of rippling light, two layers of it. Each is a glow and a bright core
- * pushed out of round by noise. The noise is still, so each layer is drawn
- * once; only the layers turn (one each way, at different paces) and the top
- * one breathes, which the browser does without drawing again.
+ * A ring of rippling light that does not turn but undulates: three still
+ * rings, each a glow and a bright core pushed out of round by noise of its
+ * own, fade in and out in turn, so the outline seems to swell and shift in
+ * place. Each is drawn once; only their opacity moves, which the browser
+ * does without drawing again.
  */
 function Ring({ f }: { f: PortraitFxDef }) {
   const uid = useId().replace(/:/g, '');
   const freq = f.freq ?? 0.075;
   const warp = f.warp ?? 7;
   const pace = f.pace ?? 1;
+  const cycle = 7.5 / pace;
   return (
     <>
-      {[0, 1].map((k) => (
+      {[0, 1, 2].map((k) => (
         <svg
           key={k}
-          className={`pfx-halo pfx-halo-${k}`}
+          className="pfx-halo"
           viewBox="-72 -72 144 144"
           aria-hidden="true"
-          style={{ animationDuration: `${((k ? 148 : 92) / pace).toFixed(1)}s${k ? `, ${(3.4 / pace).toFixed(1)}s` : ''}` }}
+          style={{ animationDuration: `${cycle.toFixed(1)}s`, animationDelay: `${(-(k * cycle) / 3).toFixed(2)}s` }}
         >
           <defs>
             <filter id={`${uid}-w${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">
-              <feTurbulence type="turbulence" baseFrequency={freq} numOctaves={3} seed={k ? 7 : 2} result="n" />
+              <feTurbulence type="turbulence" baseFrequency={freq} numOctaves={3} seed={[2, 7, 13][k]} result="n" />
               <feDisplacementMap in="SourceGraphic" in2="n" scale={warp} xChannelSelector="R" yChannelSelector="G" />
             </filter>
             <filter id={`${uid}-g${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">
-              <feGaussianBlur stdDeviation="4" />
+              <feGaussianBlur stdDeviation="3" />
             </filter>
           </defs>
           <g filter={`url(#${uid}-w${k})`}>
-            <circle r="50" fill="none" stroke={f.a} strokeWidth="9" opacity={k ? 0.55 : 0.8} filter={`url(#${uid}-g${k})`} />
-            <circle r="50" fill="none" stroke={f.b} strokeWidth={k ? 1.2 : 2.2} opacity={k ? 0.7 : 0.95} />
+            <circle r="50" fill="none" stroke={f.a} strokeWidth="7" opacity="0.8" filter={`url(#${uid}-g${k})`} />
+            <circle r="50" fill="none" stroke={f.b} strokeWidth="1.8" opacity="0.95" />
           </g>
         </svg>
       ))}
@@ -326,7 +328,6 @@ function Ring({ f }: { f: PortraitFxDef }) {
   );
 }
 
-/** The portrait inside its effect; with none (or one no longer known), the portrait as it is. */
 export function PortraitFx({ fx, children }: { fx: string | null | undefined; children: ReactNode }) {
   const f = portraitFx(fx);
   if (!f) return <>{children}</>;

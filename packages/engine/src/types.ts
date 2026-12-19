@@ -1581,8 +1581,13 @@ export interface ScaleBase {
 }
 
 /** A named countdown on the map. */
-/** A passing screen effect: an earthquake's shake, or a flash that blinds and fades. */
-export type ScreenFx = 'shake' | 'flash';
+/**
+ * A passing screen effect: an earthquake's shake, a flash that blinds and fades; the world
+ * falling away (everyone's view drawn back from the map, fast and then slowing, until it is a
+ * speck) and its return.
+ */
+export type ScreenFx = 'shake' | 'flash' | 'fall' | 'return';
+export const SCREEN_FX: readonly ScreenFx[] = ['shake', 'flash', 'fall', 'return'];
 
 export interface SceneTimer {
   name: string;

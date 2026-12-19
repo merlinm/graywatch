@@ -7334,9 +7334,11 @@ html::-webkit-scrollbar-track {
 button.portrait {
   cursor: pointer;
 }
-button.portrait:hover,
+/* Hovering only shows the label: not the buttons' light hover background, nor a brighter ring. */
+button.portrait:hover:not(:disabled),
 button.portrait:focus-visible {
-  border-color: var(--gilt);
+  border-color: var(--gilt-dark);
+  background: radial-gradient(circle at 35% 30%, #5a4a32, #2a2218);
 }
 .portrait.busy {
   opacity: 0.6;
@@ -15168,8 +15170,8 @@ a.hm-name:hover {
   }
 }
 /*
- * Rings: two layers, each drawn once (their noise is still) and then only
- * turned, one each way; the top one breathes. A turn and a fade are the
+ * Rings: three still layers, each drawn once, that fade in and out in turn (a
+ * third of a cycle apart) so the ring undulates in place. A fade is the
  * compositor's work: the ring is not drawn again while it moves.
  */
 .pfx-halo {
@@ -15180,31 +15182,22 @@ a.hm-name:hover {
   z-index: 2;
   pointer-events: none;
   overflow: visible;
-  will-change: transform;
-}
-.pfx-halo-0 {
-  animation-name: pfx-turn;
-  animation-timing-function: linear;
+  opacity: 0;
+  will-change: opacity;
+  animation-name: pfx-undulate;
+  animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
-.pfx-halo-1 {
-  mix-blend-mode: screen;
-  animation-name: pfx-turn-back, pfx-ring-breathe;
-  animation-timing-function: linear, ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: normal, alternate;
-}
-@keyframes pfx-turn-back {
-  to {
-    transform: rotate(-360deg);
+@keyframes pfx-undulate {
+  0%,
+  100% {
+    opacity: 0;
   }
-}
-@keyframes pfx-ring-breathe {
-  from {
-    opacity: 0.35;
-  }
-  to {
+  33% {
     opacity: 1;
+  }
+  66% {
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -18125,5 +18118,16 @@ html.acting .who {
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+  cursor: default;
+}
+
+/* The world falling away (Board): a canvas over the whole map, drawn smaller each frame. */
+.viewport canvas.fall-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 24; /* over the board, under the GM's HUD (25) and its button (26), to bring the view back */
+  background: #07070a;
   cursor: default;
 }

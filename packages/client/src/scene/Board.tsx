@@ -63,6 +63,29 @@ import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
+/*
+ * The world falling away: the map's size on screen at t seconds, from s0 at the start. Fast at
+ * first and slowing, it is 100 px across at 2.5 s and 20 at 5 s, where it stays. A map
+ * smaller than 500 px at the start cannot pass both on one such curve: it falls to 20 px
+ * at 5 s, slowing the same way.
+ */
+export const FALL_S = 5;
+export function fallSize(s0: number, t: number): number {
+  const at = Math.min(t, FALL_S);
+  const end = 20;
+  if (s0 <= end) return s0;
+  if (s0 > 500) {
+    /* ln S = ln s0 - a (1 - e^(-t/tau)), through 100 at 2.5 s and 20 at 5 s: with u = e^(-2.5/tau), 1 + u = ln(s0/20) / ln(s0/100). */
+    const u = Math.log(s0 / end) / Math.log(s0 / 100) - 1;
+    if (u > 0.01 && u < 0.99) {
+      const tau = -2.5 / Math.log(u);
+      const a = Math.log(s0 / 100) / (1 - u);
+      return s0 * Math.exp(-a * (1 - Math.exp(-at / tau)));
+    }
+  }
+  const b = Math.log(s0 / end) / (1 - Math.exp(-FALL_S / 2));
+  return s0 * Math.exp(-b * (1 - Math.exp(-at / 2)));
+}
 /** Zoomed out past this, the moving board is not made a layer of its own (see markMoving). */
 const FAR_ZOOM = 0.3;
 /** The 5 ft grid's lines. */
@@ -145,6 +168,8 @@ export interface BoardProps {
   } | null;
   /** Tokens that must be on screen when the map is first shown (a player's own): if fitting the map leaves any out, the view fits them instead. */
   keepInView?: string[];
+  /** The world falling away (a GM effect): while set, the view draws back from the map until it is a speck; a new value starts it again. */
+  fall?: number | null;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -3374,6 +3399,76 @@ export function Board(props: BoardProps) {
    */
   const sides = useMemo(() => raised?.faces.map(side), [raised, fog, lighting]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
+  /*
+   * The world falling away. Drawing the live board ever smaller would make the graphics card
+   * hold all of it (see markMoving); instead a canvas the size of the window covers it, and
+   * each frame draws on it the map's picture (or its terrain), the fog and the party's own
+   * tokens as dots, at the zoom of that moment, about the middle of the window. The board
+   * under it stays as it was; when the effect ends, the view is back where it was.
+   */
+  const fallCanvas = useRef<HTMLCanvasElement>(null);
+  const falling = useRef<{ zoom: number; offset: { x: number; y: number } } | null>(null);
+  useEffect(() => {
+    const v = viewport.current;
+    const cv = fallCanvas.current;
+    if (props.fall == null || !v || !cv) {
+      if (falling.current) {
+        setZoom(falling.current.zoom);
+        setOffset(falling.current.offset);
+        falling.current = null;
+      }
+      return;
+    }
+    if (!falling.current) falling.current = { zoom: live.current.zoom, offset: live.current.offset };
+    const { zoom: z0, offset: o0 } = falling.current;
+    const dpr = window.devicePixelRatio || 1;
+    const vw = v.clientWidth;
+    const vh = v.clientHeight;
+    cv.width = Math.round(vw * dpr);
+    cv.height = Math.round(vh * dpr);
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    const W = map.width * PX;
+    const H = map.height * PX;
+    const s0 = Math.max(W, H) * z0;
+    const c = { x: vw / 2, y: vh / 2 };
+    let ground: CanvasImageSource | null = picture.current?.complete ? picture.current : null;
+    if (!ground && terrainUrl) {
+      const img = new Image();
+      img.src = terrainUrl;
+      ground = img;
+    }
+    const party = Object.values(board.creatures).filter((cr) => cr.side === 'party');
+    const start = performance.now();
+    let frame = 0;
+    const draw = (now: number) => {
+      const t = (now - start) / 1000;
+      const k = fallSize(s0, t) / s0;
+      const z = z0 * k;
+      const ox = c.x - (c.x - o0.x) * k;
+      const oy = c.y - (c.y - o0.y) * k;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = '#07070a';
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy);
+      if (ground && (!(ground instanceof HTMLImageElement) || ground.complete)) g.drawImage(ground, 0, 0, W, H);
+      else {
+        g.fillStyle = '#8a8574';
+        g.fillRect(0, 0, W, H);
+      }
+      if (fogCanvas.current && fog) g.drawImage(fogCanvas.current, 0, 0, W, H);
+      g.fillStyle = '#ffd36a';
+      for (const cr of party) {
+        g.beginPath();
+        g.arc((cr.pos.x + cr.sizeFt / 2) * PX, (cr.pos.y + cr.sizeFt / 2) * PX, Math.max((cr.sizeFt / 2) * PX, 2.5 / z), 0, Math.PI * 2);
+        g.fill();
+      }
+      if (t < FALL_S + 0.1) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [props.fall]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* The furthest out the view goes: the whole map in the viewport (with a little room), or 0.25 if that is closer. */
   const floorZoom = () => {
     const v = viewport.current;
@@ -3520,6 +3615,7 @@ export function Board(props: BoardProps) {
       if (apply(dy, anchor.x, anchor.y)) frame = requestAnimationFrame(flush);
     };
     const apply = (dy: number, mx: number, my: number) => {
+      if (falling.current) return false;
       const { zoom: z, offset: o } = live.current;
       const nz = Math.min(4, Math.max(floorZoom(), z * Math.exp(-dy * 0.0015)));
       if (nz === z) return false;
@@ -4950,6 +5046,20 @@ export function Board(props: BoardProps) {
         props.onMenu(feet(e), tokenAt(e.target, e), { x: e.clientX - r.left, y: e.clientY - r.top });
       }}
     >
+      {props.fall != null && (
+        <canvas
+          ref={fallCanvas}
+          className="fall-view"
+          aria-hidden="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerMove={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        />
+      )}
       <div
         ref={zoomer}
         className={tilted ? 'zoomer tilted' : 'zoomer'}

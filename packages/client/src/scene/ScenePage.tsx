@@ -390,6 +390,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const [fx, setFx] = useState<Fx[]>([]);
   /* The GM's passing screen effect (a shake, a flash), played as it happens and not on replay. */
   const [jolt, setJolt] = useState<{ kind: ScreenFx; n: number } | null>(null);
+  /* The world falling away (a GM effect): the event's place in the log while it lasts. */
+  const [fall, setFall] = useState<number | null>(null);
   const boardRef = useRef<RulesBoard | null>(null);
   /** The GM has locked movement, and this viewer is a player: no move of theirs goes. */
   const lockRef = useRef(false);
@@ -589,8 +591,12 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (sfx) {
         const kind = (sfx.payload as { kind: ScreenFx }).kind;
         const n = sfx.gpos;
-        setJolt({ kind, n });
-        setTimeout(() => setJolt((j) => (j?.n === n ? null : j)), kind === 'shake' ? SHAKE_MS : FLASH_MS);
+        if (kind === 'fall') setFall(n);
+        else if (kind === 'return') setFall(null);
+        else {
+          setJolt({ kind, n });
+          setTimeout(() => setJolt((j) => (j?.n === n ? null : j)), kind === 'shake' ? SHAKE_MS : FLASH_MS);
+        }
       }
       const made = effectsFor(events, b, { engineOff: engineOffRef.current });
       if (made.length) {
@@ -2886,6 +2892,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             highlightId={initHover}
             centerOn={centerOn}
             keepInView={gm ? undefined : own.map((c) => c.id)}
+            fall={fall}
             highlights={hudAreas}
             targets={action?.kind === 'cast' ? action.targets : []}
             candidates={candidates}
