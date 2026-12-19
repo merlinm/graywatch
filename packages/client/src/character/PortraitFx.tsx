@@ -1,6 +1,6 @@
 /*
- * Effects around a character's portrait: fires, icy shimmers and nature
- * wreaths, kept subtle. Each is a wrapper around the picture. Its glow is
+ * Effects around a character's portrait: fires, icy shimmers, nature
+ * wreaths and rippling rings of light, kept subtle. Each is a wrapper around the picture. Its glow is
  * drawn in CSS (styles.css, .pfx): flames that lick and flicker behind the
  * picture, or a frosted ring with a glint turning over it. Its fine work is
  * an SVG laid over the rim: rising sparks, twinkling glints, or a wreath of
@@ -8,13 +8,13 @@
  * keeps the effect's id in its details.
  */
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { artUrl } from '../art';
 
 export interface PortraitFxDef {
   id: string;
   name: string;
-  kind: 'fire' | 'ice' | 'nature';
+  kind: 'fire' | 'ice' | 'nature' | 'ring';
   /* The main colour and its bright edge (fire and ice). */
   a: string;
   b: string;
@@ -24,6 +24,10 @@ export interface PortraitFxDef {
   /* Every how many leaves a flower sits (1: flowers only). */
   flowerEvery?: number;
   drift?: 'petal' | 'leaf';
+  /* A ring: how fine its ripples are (noise frequency), how far they push the ring out of round, and how fast its two layers turn (1: the usual). */
+  freq?: number;
+  warp?: number;
+  pace?: number;
 }
 
 export const PORTRAIT_FX: PortraitFxDef[] = [
@@ -94,6 +98,14 @@ export const PORTRAIT_FX: PortraitFxDef[] = [
     flowerEvery: 2,
     drift: 'petal',
   },
+  { id: 'ring-fel', name: 'Fel ring', kind: 'ring', a: '#1fe03a', b: '#f2fff2' },
+  { id: 'ring-fire', name: 'Fire ring', kind: 'ring', a: '#ff8a1c', b: '#fff1c2' },
+  { id: 'ring-frost', name: 'Frost ring', kind: 'ring', a: '#4cc3ff', b: '#ffffff', freq: 0.05, warp: 6 },
+  { id: 'ring-arcane', name: 'Arcane ring', kind: 'ring', a: '#9a55ff', b: '#f4e8ff' },
+  { id: 'ring-blood', name: 'Blood ring', kind: 'ring', a: '#d3112b', b: '#ffd0d0', freq: 0.055, warp: 8, pace: 0.7 },
+  { id: 'ring-storm', name: 'Storm ring', kind: 'ring', a: '#3a78ff', b: '#eaf4ff', freq: 0.11, warp: 9, pace: 1.8 },
+  { id: 'ring-radiant', name: 'Radiant ring', kind: 'ring', a: '#ffc93a', b: '#fffbe8', freq: 0.04, warp: 5, pace: 0.6 },
+  { id: 'ring-shadow', name: 'Shadow ring', kind: 'ring', a: '#6a2bb0', b: '#dcc8ff', freq: 0.07, warp: 10, pace: 0.8 },
 ];
 
 export const portraitFx = (id: string | null | undefined) => PORTRAIT_FX.find((f) => f.id === id) ?? null;
@@ -274,6 +286,46 @@ function Glints({ f }: { f: PortraitFxDef }) {
   );
 }
 
+/**
+ * A ring of rippling light, two layers of it. Each is a glow and a bright core
+ * pushed out of round by noise. The noise is still, so each layer is drawn
+ * once; only the layers turn (one each way, at different paces) and the top
+ * one breathes, which the browser does without drawing again.
+ */
+function Ring({ f }: { f: PortraitFxDef }) {
+  const uid = useId().replace(/:/g, '');
+  const freq = f.freq ?? 0.075;
+  const warp = f.warp ?? 7;
+  const pace = f.pace ?? 1;
+  return (
+    <>
+      {[0, 1].map((k) => (
+        <svg
+          key={k}
+          className={`pfx-halo pfx-halo-${k}`}
+          viewBox="-72 -72 144 144"
+          aria-hidden="true"
+          style={{ animationDuration: `${((k ? 37 : 23) / pace).toFixed(1)}s${k ? `, ${(3.4 / pace).toFixed(1)}s` : ''}` }}
+        >
+          <defs>
+            <filter id={`${uid}-w${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">
+              <feTurbulence type="turbulence" baseFrequency={freq} numOctaves={3} seed={k ? 7 : 2} result="n" />
+              <feDisplacementMap in="SourceGraphic" in2="n" scale={warp} xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+            <filter id={`${uid}-g${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+          </defs>
+          <g filter={`url(#${uid}-w${k})`}>
+            <circle r="50" fill="none" stroke={f.a} strokeWidth="9" opacity={k ? 0.55 : 0.8} filter={`url(#${uid}-g${k})`} />
+            <circle r="50" fill="none" stroke={f.b} strokeWidth={k ? 1.2 : 2.2} opacity={k ? 0.7 : 0.95} />
+          </g>
+        </svg>
+      ))}
+    </>
+  );
+}
+
 /** The portrait inside its effect; with none (or one no longer known), the portrait as it is. */
 export function PortraitFx({ fx, children }: { fx: string | null | undefined; children: ReactNode }) {
   const f = portraitFx(fx);
@@ -281,12 +333,16 @@ export function PortraitFx({ fx, children }: { fx: string | null | undefined; ch
   return (
     <span className={`pfx pfx-${f.kind}`} style={{ '--fx-a': f.a, '--fx-b': f.b } as CSSProperties}>
       {children}
-      <svg className="pfx-art" viewBox="-72 -72 144 144" aria-hidden="true">
-        {f.kind === 'fire' && <Flames f={f} />}
-        {f.kind === 'ice' && <Glints f={f} />}
-        {f.kind === 'nature' && <Wreath f={f} />}
-        {f.kind === 'nature' && f.drift && <Drift f={f} />}
-      </svg>
+      {f.kind === 'ring' ? (
+        <Ring f={f} />
+      ) : (
+        <svg className="pfx-art" viewBox="-72 -72 144 144" aria-hidden="true">
+          {f.kind === 'fire' && <Flames f={f} />}
+          {f.kind === 'ice' && <Glints f={f} />}
+          {f.kind === 'nature' && <Wreath f={f} />}
+          {f.kind === 'nature' && f.drift && <Drift f={f} />}
+        </svg>
+      )}
     </span>
   );
 }
@@ -295,6 +351,7 @@ const THEMES: { kind: PortraitFxDef['kind']; name: string }[] = [
   { kind: 'fire', name: 'Fire' },
   { kind: 'ice', name: 'Ice' },
   { kind: 'nature', name: 'Nature' },
+  { kind: 'ring', name: 'Rings' },
 ];
 
 /**

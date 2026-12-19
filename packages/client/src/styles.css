@@ -15162,12 +15162,53 @@ a.hm-name:hover {
     transform: rotate(50deg) scaleX(0.5);
   }
 }
+/*
+ * Rings: two layers, each drawn once (their noise is still) and then only
+ * turned, one each way; the top one breathes. A turn and a fade are the
+ * compositor's work: the ring is not drawn again while it moves.
+ */
+.pfx-halo {
+  position: absolute;
+  inset: -22%;
+  width: 144%;
+  height: 144%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+  will-change: transform;
+}
+.pfx-halo-0 {
+  animation-name: pfx-turn;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.pfx-halo-1 {
+  mix-blend-mode: screen;
+  animation-name: pfx-turn-back, pfx-ring-breathe;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: normal, alternate;
+}
+@keyframes pfx-turn-back {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes pfx-ring-breathe {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .pfx::before,
   .pfx::after,
   .pfx-sway,
   .pfx-tongue,
-  .pfx-tumble {
+  .pfx-tumble,
+  .pfx-halo {
     animation: none;
   }
   .pfx-spark,
@@ -15268,6 +15309,10 @@ a.hm-name:hover {
   background: #dfe9cf;
   color: #3e5a26;
 }
+.pfx-ring-tab {
+  background: #14121c;
+  color: #d9ccff;
+}
 .pfx-theme-tab:hover {
   border-color: var(--gilt-dark);
 }
@@ -15340,6 +15385,10 @@ a.hm-name:hover {
 .pfx-theme-nature {
   background: linear-gradient(180deg, #e7efd9, #cddfb8);
   color: #3e5a26;
+}
+.pfx-theme-ring {
+  background: radial-gradient(ellipse at 50% 40%, #2a2438 0%, #14121c 70%, #0c0b12 100%);
+  color: #d9ccff;
 }
 .pfx-row {
   display: flex;
