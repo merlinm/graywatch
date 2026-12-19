@@ -65,7 +65,8 @@ export type Action =
         | 'shield.bash'
         | 'attack'
         | 'shaft.storm'
-        | 'school';
+        | 'school'
+        | 'crossing';
       name: string;
       send?: object;
       /** The field the creature clicked goes in, when not targetId (Puppet's String's victim). */

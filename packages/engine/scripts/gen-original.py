@@ -241,14 +241,15 @@ sub('cleric', 'hearth', 'Hearth Domain', 'Keepers of the hearth-flame, the guest
     '9': G(spells=sp('mass-cure-wounds', 'hallow')),
 })
 sub('cleric', 'crossroads', 'Crossroads Domain', 'Servants of the god at the fork in the road: travellers, luck, and the right choice made quickly.', {
-    '1': G(spells=sp('wayfarers-boon', 'longstrider'), features=[
-        feat('first-step', 'First Step', 'Add your Wisdom modifier to initiative. You always have Wayfarer\'s Boon and Longstrider prepared.', data={'initiative': 'wis'})]),
-    '2': G(features=[feat('cd-which-way', 'Channel Divinity: Which Way', 'As a reaction when a creature you can see makes an attack roll or save, roll a d6 and add or subtract it.', auto=False)]),
+    '1': G(armorProf=['heavy'], spells=sp('wayfarers-boon', 'longstrider'), features=[
+        feat('first-step', 'First Step', "You train with heavy armor and add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared.", data={'initiative': 'wis'})]),
+    '2': G(features=[feat('cd-wrong-turn', 'Channel Divinity: Wrong Turn', 'As an action, every enemy within 30 ft makes a Wisdom save against your spell save DC. On a failure, it takes 2d8 psychic damage (3d8 from 8th level) and its speed is halved until the end of its next turn; on a success, half the damage and no slowing.', data={'crossroads': 'turn'})]),
     '3': G(spells=sp('misty-step', 'augury')),
     '5': G(spells=sp('haste', 'sending')),
-    '6': G(features=[feat('road-legs', 'Road Legs', '+10 ft speed while not in heavy armor.', data={'speedBonus': 10, 'speedWhen': 'not-heavy'})]),
+    '6': G(features=[feat('road-legs', 'Road Legs', 'Your speed increases by 10 ft.', data={'speedBonus': 10}),
+        feat('crossing', 'Crossing', 'Once per short rest, as a bonus action, you swap places with a willing creature you can see within 30 ft.', uses={'max': 1, 'per': 'short'}, data={'crossroads': 'crossing'})]),
     '7': G(spells=sp('dimension-door', 'freedom-of-movement')),
-    '8': G(features=[feat('signpost-strike', 'Signpost Strike', 'Your weapon attacks land true: 1d8 extra force damage.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'force'}))]),
+    '8': G(features=[feat('paralysis-of-choice', 'Paralysis of Choice', 'Once on each of your turns, a weapon hit deals 1d8 extra force damage, and the target is left standing at the crossroads: its speed is 0 on its next turn.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'force', 'oncePerTurn': True}))]),
     '9': G(spells=sp('teleportation-circle', 'commune')),
 })
 

@@ -427,6 +427,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.targetId)} glows with ${name(p.creatureId)}'s sunlight (Sunstrike)`;
     case 'sun.flared':
       return `${name(p.creatureId)} flares like the noon sun (Solar Flare)`;
+    case 'crossing.taken':
+      return `${name(p.creatureId)} and ${name(p.targetId)} trade places (Crossing)`;
     case 'storm.surged':
       return `${name(p.creatureId)} calls up a storm surge`;
     case 'earth.shaken':

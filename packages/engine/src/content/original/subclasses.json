@@ -593,12 +593,13 @@
       "levels": {
         "1": {
           "grants": {
+            "armorProf": ["heavy"],
             "spells": ["original:spell:wayfarers-boon", "srd51:spell:longstrider"],
             "features": [
               {
                 "id": "first-step",
                 "name": "First Step",
-                "summary": "Add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared.",
+                "summary": "You train with heavy armor and add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared.",
                 "automated": true,
                 "data": {
                   "initiative": "wis"
@@ -611,10 +612,11 @@
           "grants": {
             "features": [
               {
-                "id": "cd-which-way",
-                "name": "Channel Divinity: Which Way",
-                "summary": "As a reaction when a creature you can see makes an attack roll or save, roll a d6 and add or subtract it.",
-                "automated": false
+                "id": "cd-wrong-turn",
+                "name": "Channel Divinity: Wrong Turn",
+                "summary": "As an action, every enemy within 30 ft makes a Wisdom save against your spell save DC. On a failure, it takes 2d8 psychic damage (3d8 from 8th level) and its speed is halved until the end of its next turn; on a success, half the damage and no slowing.",
+                "automated": true,
+                "data": { "crossroads": "turn" }
               }
             ]
           }
@@ -635,12 +637,19 @@
               {
                 "id": "road-legs",
                 "name": "Road Legs",
-                "summary": "+10 ft speed while not in heavy armor.",
+                "summary": "Your speed increases by 10 ft.",
                 "automated": true,
                 "data": {
-                  "speedBonus": 10,
-                  "speedWhen": "not-heavy"
+                  "speedBonus": 10
                 }
+              },
+              {
+                "id": "crossing",
+                "name": "Crossing",
+                "summary": "Once per short rest, as a bonus action, you swap places with a willing creature you can see within 30 ft.",
+                "automated": true,
+                "uses": { "max": 1, "per": "short" },
+                "data": { "crossroads": "crossing" }
               }
             ]
           }
@@ -654,16 +663,17 @@
           "grants": {
             "features": [
               {
-                "id": "signpost-strike",
-                "name": "Signpost Strike",
-                "summary": "Your weapon attacks land true: 1d8 extra force damage.",
+                "id": "paralysis-of-choice",
+                "name": "Paralysis of Choice",
+                "summary": "Once on each of your turns, a weapon hit deals 1d8 extra force damage, and the target is left standing at the crossroads: its speed is 0 on its next turn.",
                 "automated": true,
                 "data": {
                   "weapon": {
                     "needs": ["simple", "martial"],
                     "extra": {
                       "dice": "1d8",
-                      "type": "force"
+                      "type": "force",
+                      "oncePerTurn": true
                     }
                   }
                 }

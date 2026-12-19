@@ -255,6 +255,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'riptide',
   'storm.surge',
   'hearthfire',
+  'wrong.turn',
+  'crossing',
   'sun.flare',
   'stun.ready',
   'stillness',
@@ -328,6 +330,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'riptide',
   'storm.surge',
   'hearthfire',
+  'wrong.turn',
+  'crossing',
   'sun.flare',
   'smite.ready',
   'stun.ready',
@@ -2124,6 +2128,25 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
       if (into && isAlive(into) && !into.death.dead)
         dealDamage(c, attackerId, into.id, rollDamage(c, into, [{ dice: '1d8', bonus: 0, type: 'bludgeoning' }], false), false);
     }
+  }
+  /* Paralysis of Choice (Crossroads Domain): the once-a-turn force hit leaves the target unable to move on its next turn. */
+  const stuck = !spellId && carry.extras.includes('paralysis-of-choice') ? creatureOf(c.w, targetId) : null;
+  if (stuck && isAlive(stuck) && !stuck.death.dead) {
+    const fight = !!c.w.scene.combat && stuck.inCombat;
+    gainEffect(c, targetId, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-choice-${targetId}`,
+      spellId: 'paralysis-of-choice',
+      name: 'Paralysis of Choice',
+      caster: refOf(c, attackerId),
+      concentration: false,
+      conditions: [],
+      mods: { speedTimes: 0 },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: fight ? null : c.w.scene.clock + 6,
+      tickOn: null,
+      untilTurnEnd: fight ? turnMark(c) : null,
+    });
   }
   /* Shared Flame (Hearth Domain): the once-a-turn fire hit warms the striker with 1d8 temporary hit points. */
   if (!spellId && carry.extras.includes('shared-flame')) {
@@ -8099,6 +8122,59 @@ const HANDLERS: Handlers = {
     const r = rollDice(dice, c.rng);
     const damage: RolledDamage[] = [{ type: 'fire', dice, rolls: keptRolls(r), bonus: 0, raw: r.total }];
     for (const x of caught) requestSave(c, x, 'dex', hearth!.dc, 'Hearthfire', who.id, { op: 'spell', damage, half: true, effect: null });
+  },
+
+  /* Wrong Turn (Crossroads Domain): Channel Divinity, an action; every enemy within 30 ft makes a Wisdom save: psychic and half speed until the end of its next turn, or half the damage. */
+  'wrong.turn'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const way = who.traits?.crossroads;
+    const dice = way?.turn ?? fail('invalid', `${who.name} cannot send anyone the wrong way`);
+    const b = board(c);
+    const caught = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isHostile(who, x) && isAlive(x) && !x.death.dead && withinFt(who, x, 30));
+    if (!caught.length) fail('invalid', 'no enemy within 30 ft');
+    const spent = divinitySpent(who);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Wrong Turn' });
+    scene(c, { type: 'divinity.channeled', creatureId: who.id, name: 'Wrong Turn' });
+    const r = rollDice(dice, c.rng);
+    const damage: RolledDamage[] = [{ type: 'psychic', dice, rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of caught) {
+      const fight = !!c.w.scene.combat && x.inCombat;
+      const effect: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-wrong-turn-${x.id}`,
+        spellId: 'wrong-turn',
+        name: 'Wrong Turn',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { speedTimes: 0.5 },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: fight ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: fight ? turnMark(c) : null,
+      };
+      requestSave(c, x, 'wis', way!.dc, 'Wrong Turn', who.id, { op: 'spell', damage, half: true, effect });
+    }
+  },
+
+  /* Crossing (Crossroads Domain): a bonus action, once a short rest; the cleric and a willing creature within 30 ft swap places. */
+  crossing(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    if (!who.traits?.crossroads?.crossing) fail('invalid', `${who.name} cannot make a crossing`);
+    const spent = who.usesSpent?.['crossing'] ?? 0;
+    if (spent >= 1) fail('invalid', `${who.name} has used Crossing: it comes back after a short or long rest`);
+    const other = view(c, i.targetId);
+    if (other.id === who.id || isHostile(who, other) || other.side !== who.side) fail('invalid', 'Crossing swaps places with a willing ally');
+    if (!isAlive(other) || other.death.dead) fail('target_dead', `${other.name} is down`);
+    if (!withinFt(who, other, 30)) fail('out_of_range', `${other.name} is more than 30 ft away`);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'crossing', used: spent + 1, reason: 'Crossing' });
+    scene(c, { type: 'crossing.taken', creatureId: who.id, targetId: other.id, cost: inFight ? 'bonus' : 'none' });
+    const here = { ...who.pos };
+    scene(c, { type: 'teleported', creatureId: who.id, from: here, to: { ...other.pos } });
+    scene(c, { type: 'teleported', creatureId: other.id, from: { ...other.pos }, to: here });
   },
 
   /* Storm Surge (Tide Domain): an action, once a short rest; every creature within 10 ft makes a Strength save: 3d6 bludgeoning and thrown 10 ft back, or half and stays. */

@@ -334,6 +334,28 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'hearthfire', creatureId: c.id },
     });
   }
+  /* The Crossroads Domain: Wrong Turn takes every enemy within 30 ft; Crossing swaps places with an ally clicked. */
+  const way = c.traits?.crossroads;
+  if (way?.turn) {
+    const foes = Object.values(o.creatures ?? {}).filter((x) => x.id !== c.id && isHostile(c, x) && isAlive(x) && !x.death.dead && withinFt(c, x, 30));
+    out.push({
+      key: 'wrong-turn',
+      name: 'Wrong Turn',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): every enemy within 30 ft makes a DC ${way.dc} Wisdom save or takes ${way.turn} psychic and moves at half speed until the end of its next turn (half the damage on a success)`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : !foes.length ? 'no enemy within 30 ft' : null),
+      intent: { type: 'wrong.turn', creatureId: c.id },
+    });
+  }
+  if (way?.crossing && (c.usesSpent?.['crossing'] ?? 0) < 1)
+    out.push({
+      key: 'crossing',
+      name: 'Crossing',
+      cost: 'bonus',
+      title: 'Swap places with a willing ally you can see within 30 ft; once a short rest. Click the ally.',
+      why: bonus,
+      pick: { kind: 'target', intent: 'crossing', name: 'Crossing', send: { type: 'crossing', creatureId: c.id } },
+    });
   const preserve = c.traits?.preserveLife;
   if (preserve)
     out.push({

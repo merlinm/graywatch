@@ -192,3 +192,49 @@ describe('Hearth Domain', () => {
     expect(t.c('cl').tempHp).toBe(6);
   });
 });
+
+/* Crossroads Domain: Wrong Turn, Crossing, Paralysis of Choice. */
+
+describe('Crossroads Domain', () => {
+  const way = (more: object) => ({ sheet: { traits: { crossroads: { dc: 13, ...more } }, features: [DIVINITY] } as never });
+  const gob = (id: string) => monsterInit(monster('goblin')!, { id, hp: 40 });
+
+  it('Wrong Turn: every enemy within 30 ft saves or takes psychic and moves at half speed; half the damage on a success', () => {
+    const t = new Table({ rows: ['##############', '#............#', '#............#', '##############'] });
+    t.hero('cl', 1, 1, way({ turn: '2d8' }));
+    t.monster(gob('g'), 4, 1);
+    t.monster(gob('g2'), 5, 2);
+    const speed = t.c('g').speedFt;
+    /* 2d8 = 8; g fails (2), g2 succeeds (19). */
+    t.do({ type: 'wrong.turn', creatureId: 'cl' }, [4, 4, 2, 19], cl);
+    expect(t.c('g').hp).toBe(32);
+    expect(t.c('g').speedFt).toBe(speed / 2);
+    expect(t.c('g2').hp).toBe(36);
+    expect(t.c('g2').speedFt).toBe(speed);
+    expect(t.c('cl').usesSpent?.['channel-divinity']).toBe(1);
+  });
+
+  it('Crossing: swap places with an ally within 30 ft, once a short rest; never with a foe', () => {
+    const t = new Table({ rows: ['##############', '#............#', '##############'] });
+    t.hero('cl', 1, 1, way({ crossing: true }));
+    t.hero('ally', 6, 1);
+    t.monster(gob('g'), 3, 1);
+    expect(t.refuse({ type: 'crossing', creatureId: 'cl', targetId: 'g' }, cl)).toBe('invalid');
+    t.do({ type: 'crossing', creatureId: 'cl', targetId: 'ally' }, [], cl);
+    expect(t.c('cl').pos).toEqual(sq(6, 1));
+    expect(t.c('ally').pos).toEqual(sq(1, 1));
+    expect(t.refuse({ type: 'crossing', creatureId: 'cl', targetId: 'ally' }, cl)).toBe('invalid');
+  });
+
+  it('Paralysis of Choice: the force hit leaves the target no speed on its next turn', () => {
+    const choice = { id: 'paralysis-of-choice', name: 'Paralysis of Choice', dice: '1d8', type: 'force' as const, oncePerTurn: true };
+    const t = new Table({ rows: ['######', '#....#', '######'] });
+    t.hero('cl', 1, 1);
+    t.w.characters.cl!.sheet!.attacks = t.w.characters.cl!.sheet!.attacks.map((a) => ({ ...a, conditional: [choice] }));
+    t.monster(gob('g'), 2, 1);
+    t.start([15, 10]);
+    const sword = t.c('cl').attacks.find((a) => a.kind === 'melee')!.id;
+    t.do({ type: 'attack', attackerId: 'cl', targetId: 'g', attackId: sword }, [15, 4, 5], cl);
+    expect(t.c('g').speedFt).toBe(0);
+  });
+});

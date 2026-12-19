@@ -87,13 +87,13 @@ _Keepers of the hearth-flame, the guest-right and the home that holds against th
 
 _Servants of the god at the fork in the road: travellers, luck, and the right choice made quickly._
 
-- **Level 1.** **First Step** (auto): Add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared. Spells always ready: Wayfarer's Boon, Longstrider.
-- **Level 2.** **Channel Divinity: Which Way** (*with the GM*): As a reaction when a creature you can see makes an attack roll or save, roll a d6 and add or subtract it.
+- **Level 1.** **First Step** (auto): You train with heavy armor and add your Wisdom modifier to initiative. You always have Wayfarer's Boon and Longstrider prepared. Spells always ready: Wayfarer's Boon, Longstrider. Also: armor: heavy.
+- **Level 2.** **Channel Divinity: Wrong Turn** (auto): As an action, every enemy within 30 ft makes a Wisdom save against your spell save DC. On a failure, it takes 2d8 psychic damage (3d8 from 8th level) and its speed is halved until the end of its next turn; on a success, half the damage and no slowing.
 - **Level 3.** Spells always ready: Misty Step, Augury.
 - **Level 5.** Spells always ready: Haste, Sending.
-- **Level 6.** **Road Legs** (auto): +10 ft speed while not in heavy armor.
+- **Level 6.** **Road Legs** (auto): Your speed increases by 10 ft. **Crossing** (auto, once per short rest): Once per short rest, as a bonus action, you swap places with a willing creature you can see within 30 ft.
 - **Level 7.** Spells always ready: Dimension Door, Freedom of Movement.
-- **Level 8.** **Signpost Strike** (auto): Your weapon attacks land true: 1d8 extra force damage.
+- **Level 8.** **Paralysis of Choice** (auto): Once on each of your turns, a weapon hit deals 1d8 extra force damage, and the target is left standing at the crossroads: its speed is 0 on its next turn.
 - **Level 9.** Spells always ready: Teleportation Circle, Commune.
 
 ### Fate Domain

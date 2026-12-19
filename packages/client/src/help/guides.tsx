@@ -894,6 +894,11 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
+            <b>The Crossroads Domain</b> (cleric). <i>Wrong Turn</i> is in the start menu: every enemy within 30 ft makes the Wisdom save. For <i>Crossing</i>,
+            pick it from the start menu and click the ally to trade places with. <i>Paralysis of Choice</i> works by itself on your first weapon hit of each
+            turn.
+          </li>
+          <li>
             <b>The Hearth Domain</b> (cleric). <i>Hearthfire</i> is in the start menu: every enemy within 15 ft makes the Dexterity save. <i>Banked Coals</i> is
             an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth&apos;s Welcome</i> and <i>Shared Flame</i>{' '}
             work by themselves.

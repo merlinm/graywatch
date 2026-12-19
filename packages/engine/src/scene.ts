@@ -588,6 +588,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'sunstrike'];
       break;
     }
+    case 'crossing.taken':
     case 'sun.flared': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
