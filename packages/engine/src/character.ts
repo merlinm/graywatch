@@ -202,6 +202,10 @@ export interface FeatureData {
   waymarks?: boolean;
   stormOfShafts?: boolean;
   fatedShaft?: boolean;
+  /** Way of the Iron Bell: CreatureTraits.ironBell (Resonance and Toll, Bronze Body, Great Bell). */
+  resonance?: boolean;
+  bronzeBody?: boolean;
+  greatBell?: boolean;
   /** Sunforged: CreatureTraits.noonHeat, sunstrike, dawnbreak and solarFlare. */
   noonHeat?: boolean;
   sunstrike?: boolean;
@@ -2169,6 +2173,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.sunstrike) traits.sunstrike = true;
     if (f.data?.dawnbreak) traits.dawnbreak = { amount: levelFor(f.id) };
     if (f.data?.solarFlare) traits.solarFlare = { dc: 8 + prof + mods.con };
+    if (f.data?.resonance) traits.ironBell = { ...traits.ironBell, resonance: true };
+    if (f.data?.bronzeBody) traits.ironBell = { ...traits.ironBell, bronze: { amount: Math.max(0, mods.wis) } };
+    if (f.data?.greatBell) traits.ironBell = { ...traits.ironBell, greatBell: { uses: f.uses?.max ?? 1 } };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

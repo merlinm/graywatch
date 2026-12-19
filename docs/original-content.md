@@ -174,9 +174,9 @@ _Archers who fletch every arrow for a purpose, and leave the field strung with t
 
 _Monks of the bell-tower monastery, whose every strike rings like a temple bell._
 
-- **Level 3.** **Bell Strike** (auto): Your unarmed strikes ring out: 1d4 extra thunder damage.
-- **Level 6.** **Resonant Body** (auto): Your body hums like bronze: +1 AC without armor, and you resist thunder damage. Also: resist thunder.
-- **Level 11.** **Bell Strike** (auto): Your unarmed strikes ring out: 1d8 extra thunder damage.
+- **Level 3.** **Resonance and Toll** (auto): Each unarmed strike hit leaves the target ringing, up to 3 rings, until the end of your next turn. Toll: once on your turn, for 1 ki and no action, every ringing foe within 30 ft takes 1d8 thunder damage per ring, then makes a Constitution save against your ki save DC or is deafened and can't take reactions until your next turn. The rings clear.
+- **Level 6.** **Bronze Body** (auto): You resist thunder damage. When a melee attack hits you, your reaction and 1 ki take 1d10 + your Wisdom modifier off the damage, and the attacker takes that much thunder damage (automatic, switched off under Reactions). Also: resist thunder.
+- **Level 11.** **Great Bell** (auto (1 per short rest)): As an action, for 3 ki, you ring like a great bell. Each foe within 20 ft makes a Constitution save against your ki save DC: 4d8 thunder damage, driven 10 ft away and knocked prone on a failure; half the damage on a success. Once per short rest.
 
 ### Way of the Lantern Moth
 

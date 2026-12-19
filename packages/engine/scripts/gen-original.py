@@ -330,10 +330,10 @@ sub('fighter', 'fletchwarden', 'Fletchwarden', 'Archers who fletch every arrow f
 # ---------------------------------------------------------------- monk (3, 6, 11)
 
 sub('monk', 'iron-bell', 'Way of the Iron Bell', 'Monks of the bell-tower monastery, whose every strike rings like a temple bell.', {
-    '3': G(features=[feat('bell-strike', 'Bell Strike', 'Your unarmed strikes ring out: 1d4 extra thunder damage.', data=rider(needs=['unarmed'], extra={'dice': '1d4', 'type': 'thunder'}))]),
+    '3': G(features=[feat('resonance', 'Resonance and Toll', "Each unarmed strike hit leaves the target ringing, up to 3 rings, until the end of your next turn. Toll: once on your turn, for 1 ki and no action, every ringing foe within 30 ft takes 1d8 thunder damage per ring, then makes a Constitution save against your ki save DC or is deafened and can't take reactions until your next turn. The rings clear.", data={'resonance': True})]),
     '6': G(resist=['thunder'], features=[
-        feat('resonant-body', 'Resonant Body', 'Your body hums like bronze: +1 AC without armor, and you resist thunder damage.', data={'acBonus': {'value': 1, 'when': 'unarmored'}})]),
-    '11': G(features=[feat('bell-strike', 'Bell Strike', 'Your unarmed strikes ring out: 1d8 extra thunder damage.', data=rider(needs=['unarmed'], extra={'dice': '1d8', 'type': 'thunder'}))]),
+        feat('bronze-body', 'Bronze Body', 'You resist thunder damage. When a melee attack hits you, your reaction and 1 ki take 1d10 + your Wisdom modifier off the damage, and the attacker takes that much thunder damage (automatic, switched off under Reactions).', data={'bronzeBody': True})]),
+    '11': G(features=[feat('great-bell', 'Great Bell', 'As an action, for 3 ki, you ring like a great bell. Each foe within 20 ft makes a Constitution save against your ki save DC: 4d8 thunder damage, driven 10 ft away and knocked prone on a failure; half the damage on a success. Once per short rest.', data={'greatBell': True}, uses={'max': 1, 'per': 'short'})]),
 })
 sub('monk', 'lantern-moth', 'Way of the Lantern Moth', 'Night-walking monks who carry an inner lantern and move like moths around its flame.', {
     '3': G(darkvisionFt=60, features=[

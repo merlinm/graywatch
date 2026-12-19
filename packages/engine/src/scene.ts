@@ -726,6 +726,14 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'missile.deflected':
     case 'fall.slowed':
       break;
+    case 'bell.tolled':
+      combat().turns[e.creatureId]!.tolled = true;
+      break;
+    case 'bell.pealed':
+      if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
+      break;
+    case 'bronze.rang':
+      break;
     case 'technique.set':
       combat().turns[e.creatureId]!.technique = e.technique;
       break;

@@ -9,7 +9,7 @@
 import type { Condition, CreatureEffect, CreatureRef, CreatureTraits, EffectMods, Help, Vitals } from './types';
 
 /** The badge an entry wears: a condition's own, or one for a kind of effect. */
-export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane' | 'tally';
+export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane' | 'tally' | 'ringing';
 
 export interface StatusEntry {
   /** Unique in the list. */
@@ -99,6 +99,7 @@ function modsText(m: EffectMods): string[] {
   if (m.weaponBonus) out.push(`+${m.weaponBonus} to weapon attack and damage rolls`);
   if (m.lastStand) out.push('holds at 1 hit point; foes within 30 ft can attack no one else');
   if (m.pinned) out.push(`speed 0: staked until it pulls free (an action, Strength DC ${m.pinned})`);
+  if (m.rings) out.push(`${m.rings} ring${m.rings === 1 ? '' : 's'}: its monk's Toll deals ${m.rings}d8 thunder`);
   if (m.tally) out.push(`${m.tally} tally mark${m.tally === 1 ? '' : 's'}: its marker's melee weapon hits deal +1d4 a mark`);
   return out;
 }
@@ -116,6 +117,7 @@ const harmful = (fx: CreatureEffect) =>
   !!fx.mods.weakened ||
   !!fx.mods.lethargic ||
   !!fx.mods.tally ||
+  !!fx.mods.rings ||
   !!fx.mods.pinned ||
   (fx.mods.speedTimes ?? 1) < 1;
 
@@ -124,6 +126,7 @@ function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   if (m.hasted) return 'haste';
   if (m.lethargic) return 'lethargic';
   if (m.tally) return 'tally';
+  if (m.rings) return 'ringing';
   if (m.pinned) return 'restrained';
   if (fx.conditions[0]) return fx.conditions[0];
   if (m.outlined || m.glowing) return 'outlined';

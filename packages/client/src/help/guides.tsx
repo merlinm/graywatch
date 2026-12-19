@@ -904,6 +904,12 @@ const HOUSE_RULES: HelpGuide = {
             wards the monk from each long rest until it attacks or casts at a foe.
           </li>
           <li>
+            <b>The Way of the Iron Bell</b> (monk): each unarmed hit leaves a foe ringing, up to 3 rings, shown on its token. <i>Toll</i> in the start menu (1
+            ki, no action, once a turn) strikes every ringing foe within 30 ft for 1d8 thunder a ring, and may deafen it and take its reactions.{' '}
+            <i>Bronze Body</i> is a reaction, on unless you switch it off: a melee hit costs 1 ki, loses 1d10 + Wisdom of its damage, and rings that much back
+            on the attacker. <i>Great Bell</i> is an action for 3 ki, once a short rest.
+          </li>
+          <li>
             <b>Sanctuary</b> (the spell, and Tranquility): a foe that tries to attack the warded creature or cast a spell at it first makes a Wisdom save. On a
             failure nothing is spent, but it cannot target that creature again this turn, so it must pick someone else. Spells that fill an area are not
             stopped. The ward ends when the warded creature attacks or casts at a foe.

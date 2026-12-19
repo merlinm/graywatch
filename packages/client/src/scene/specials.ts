@@ -5,6 +5,8 @@
  */
 import {
   FAMILIAR,
+  isAlive,
+  isHostile,
   MIRROR_REFLECTION,
   SHOT_NAME,
   SHOTS,
@@ -13,6 +15,7 @@ import {
   spell,
   TECHNIQUES,
   weaveCharge,
+  withinFt,
   type Creature,
   type SheetCompanion,
   type Shot,
@@ -678,6 +681,34 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         why: readied ? null : noKi,
         lit: readied,
         intent: { type: 'stun.ready', creatureId: c.id, on: !readied },
+      });
+    }
+    /* The Iron Bell: Toll the foes its strikes left ringing (free, once a turn), and the Great Bell. */
+    const bell = c.traits?.ironBell;
+    if (bell?.resonance && inCombat) {
+      const rung = Object.values(o.creatures ?? {}).flatMap((x) => {
+        const fx = x.effects.find((e) => e.mods.rings && e.caster.id === c.id);
+        return fx && isAlive(x) && !x.death.dead && isHostile(c, x) && withinFt(c, x, 30) ? [fx.mods.rings!] : [];
+      });
+      const rings = rung.reduce((a, b) => a + b, 0);
+      out.push({
+        key: 'bell-toll',
+        name: rung.length ? `Toll (${rung.length} ringing)` : 'Toll',
+        cost: 'free',
+        title: `1 ki (${kiLeft} left), once a turn: each ringing foe within 30 ft takes 1d8 thunder a ring (${rings} in all), then makes a DC ${monk.dc} Constitution save or is deafened and loses its reactions until your next turn`,
+        why: offTurn ?? (t.tolled ? 'once a turn' : null) ?? noKi ?? (rung.length ? null : 'no ringing foe within 30 ft'),
+        intent: { type: 'bell.toll', creatureId: c.id },
+      });
+    }
+    if (bell?.greatBell) {
+      const left = bell.greatBell.uses - (c.usesSpent?.['great-bell'] ?? 0);
+      out.push({
+        key: 'bell-great',
+        name: 'Great Bell',
+        cost: 'action',
+        title: `Your action and 3 ki (${kiLeft} left; ${left} use left until a short rest): each foe within 20 ft takes 4d8 thunder, a DC ${monk.dc} Constitution save for half; failing, it is driven 10 ft and knocked prone`,
+        why: (inCombat ? action : null) ?? (left < 1 ? 'used until a short rest' : kiLeft < 3 ? 'needs 3 ki' : null),
+        intent: { type: 'bell.great', creatureId: c.id },
       });
     }
     if (monk.stillness && (c.conditions.includes('charmed') || c.conditions.includes('frightened')))

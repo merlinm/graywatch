@@ -232,6 +232,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'stun.ready',
   'stillness',
   'wholeness',
+  'bell.toll',
+  'bell.great',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -291,6 +293,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'stun.ready',
   'stillness',
   'wholeness',
+  'bell.toll',
+  'bell.great',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -1858,11 +1862,24 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   /* Ray of Enfeeblement: a weapon attack made with Strength deals half damage. */
   const strength = (ctx.attack.ability ?? (ctx.attack.kind === 'melee' ? 'str' : 'dex')) === 'str';
   const weak = !spellId && attacker.weakened && strength;
+  /* Bronze Body: the target's reaction and 1 ki take 1d10 + Wis off a melee hit, and ring it back on the attacker as thunder. */
+  const bronze =
+    !spellId &&
+    carry.attack.kind === 'melee' &&
+    t.traits?.ironBell?.bronze &&
+    attacker.id !== t.id &&
+    isHostile(t, attacker) &&
+    kiLeft(t) >= 1 &&
+    autoReady(c, t, 'bronze-body');
+  if (bronze) {
+    scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Bronze Body', forId: null });
+    spendKi(c, t, 1, 'Bronze Body');
+  }
   /* Deflect Missiles: the target's reaction takes 1d10 + Dex + monk level off a ranged weapon hit. */
   const deflect = !spellId && carry.attack.kind === 'ranged' && t.traits?.monk?.deflect && attacker.id !== t.id && autoReady(c, t, 'deflect-missiles');
   if (deflect) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Deflect Missiles', forId: null });
   /* Uncanny Dodge: the target's reaction halves the hit. */
-  const dodge = !deflect && t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
+  const dodge = !deflect && !bronze && t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
   if (dodge) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Uncanny Dodge', forId: null });
   const halve = weak || !!dodge;
   if (parts.length) {
@@ -1887,7 +1904,14 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     if (attacker.traits?.monk?.empowered && carry.attack.id === 'unarmed')
       records = records.map((p) => (p.modifier === 'resisted' && p.type === 'bludgeoning' ? { ...p, applied: p.raw, modifier: 'none' as const } : p));
     if (deflect) records = deflectMissile(c, t, records);
+    let rung = 0;
+    if (bronze) {
+      const before = records.reduce((n, p) => n + p.applied, 0);
+      records = cutDamage(records, rollDice('1d10', c.rng).total + t.traits!.ironBell!.bronze!.amount);
+      rung = before - records.reduce((n, p) => n + p.applied, 0);
+    }
     dealDamage(c, attackerId, targetId, records, crit);
+    if (bronze) ringBack(c, targetId, attackerId, rung);
     if (deflect && records.every((p) => p.applied === 0)) throwBack(c, targetId, attackerId, carry.attack);
   }
   if (smite) brand(c, attackerId, targetId, smite);
@@ -1898,6 +1922,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   const stun = !spellId && carry.attack.kind === 'melee' ? attacker.effects.find((fx) => fx.mods.stunningStrike) : undefined;
   if (stun) stunningStrike(c, view(c, attackerId), targetId, stun.id);
   if (carry.technique) openHand(c, view(c, attackerId), targetId, carry.technique);
+  if (!spellId && carry.attack.id === 'unarmed' && attacker.traits?.ironBell?.resonance) ring(c, attackerId, targetId);
   /* Divine Smite: the hit spends the readied slot. */
   if (divine) {
     live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
@@ -3658,16 +3683,20 @@ function spendKi(c: Ctx, who: Creature, n: number, reason: string) {
   live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'ki', used: (who.usesSpent?.ki ?? 0) + n, reason });
 }
 
-/** Deflect Missiles: 1d10 + Dex + monk level off the hit's damage, part by part. */
-function deflectMissile(c: Ctx, t: Creature, records: DamageRecord[]): DamageRecord[] {
-  const r = rollDice('1d10', c.rng);
-  let cut = r.total + t.traits!.monk!.deflect!.amount;
-  const before = records.reduce((n, p) => n + p.applied, 0);
-  const left = records.map((p) => {
+/** Damage less `cut`, taken off part by part. */
+function cutDamage(records: DamageRecord[], cut: number): DamageRecord[] {
+  return records.map((p) => {
     const take = Math.min(p.applied, cut);
     cut -= take;
     return take > 0 ? { ...p, applied: p.applied - take } : p;
   });
+}
+
+/** Deflect Missiles: 1d10 + Dex + monk level off the hit's damage, part by part. */
+function deflectMissile(c: Ctx, t: Creature, records: DamageRecord[]): DamageRecord[] {
+  const r = rollDice('1d10', c.rng);
+  const before = records.reduce((n, p) => n + p.applied, 0);
+  const left = cutDamage(records, r.total + t.traits!.monk!.deflect!.amount);
   const after = left.reduce((n, p) => n + p.applied, 0);
   scene(c, { type: 'missile.deflected', creatureId: t.id, amount: before - after, caught: after === 0 });
   return left;
@@ -3700,6 +3729,50 @@ function throwBack(c: Ctx, monkId: string, attackerId: string, missile: Attack) 
   }
   spendKi(c, m, 1, 'Deflect Missiles');
   resolveAttack(c, monkId, attackerId, back, true);
+}
+
+/** Bronze Body: what the monk's body took off the hit rings back on the attacker as thunder. */
+function ringBack(c: Ctx, monkId: string, attackerId: string, amount: number) {
+  scene(c, { type: 'bronze.rang', creatureId: monkId, attackerId, amount });
+  const a = creatureOf(c.w, attackerId);
+  if (amount <= 0 || !a || !isAlive(a) || a.death.dead) return;
+  const part = { type: 'thunder' as const, dice: '0', bonus: amount };
+  dealDamage(c, monkId, attackerId, [{ ...part, rolls: [], raw: amount, ...adjustDamage(a, part, amount) }], false);
+}
+
+/** Resonance: an unarmed hit adds a ring on the target (up to 3), all lasting until the end of the monk's next turn. */
+function ring(c: Ctx, monkId: string, targetId: string) {
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead) return;
+  const old = t.effects.find((fx) => fx.mods.rings && fx.caster.id === monkId);
+  const rings = Math.min(3, (old?.mods.rings ?? 0) + 1);
+  if (old) loseEffect(c, targetId, old.id, 'rings anew', true);
+  gainEffect(c, targetId, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-rings-${targetId}`,
+    spellId: 'resonance',
+    name: `Ringing (${rings})`,
+    caster: refOf(c, monkId),
+    concentration: false,
+    conditions: [],
+    mods: { rings },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 12,
+    tickOn: monkId,
+    ...(c.w.scene.combat ? { untilTurnEnd: turnMark(c), untilTurnEndOf: monkId } : {}),
+  });
+}
+
+/** The foes within 30 ft that ring with this monk's rings, and how many each. */
+function ringing(c: Ctx, m: Creature): { x: Creature; fx: CreatureEffect }[] {
+  const b = board(c);
+  const out: { x: Creature; fx: CreatureEffect }[] = [];
+  for (const id of c.w.scene.tokenOrder) {
+    const x = b.creatures[id];
+    const fx = x?.effects.find((e) => e.mods.rings && e.caster.id === m.id);
+    if (x && fx && isAlive(x) && !x.death.dead && isHostile(m, x) && withinFt(m, x, 30)) out.push({ x, fx });
+  }
+  return out;
 }
 
 /** Open Hand Technique, on a Flurry of Blows hit: topple (Dex save or prone), push (Str save or 15 ft away), or stifle (no reactions until the end of the monk's next turn). */
@@ -6362,6 +6435,70 @@ const HANDLERS: Handlers = {
       endsAt: null,
       tickOn: null,
     });
+  },
+
+  /* Toll: 1 ki, once a turn, free: each ringing foe within 30 ft takes 1d8 thunder a ring, then saves (Con) or is deafened and loses its reactions until the monk's next turn. */
+  'bell.toll'(c, i) {
+    const m = acting(c, i.creatureId);
+    const monk = (m.traits?.ironBell?.resonance && m.traits.monk) || fail('invalid', `${m.name} cannot toll`);
+    if (m.hp === 0 || isIncapacitated(m)) fail('incapacitated', `${m.name} cannot act`);
+    if (m.turn.tolled) fail('invalid', 'Toll is once a turn');
+    const hit = ringing(c, m);
+    if (!hit.length) fail('invalid', 'no foe within 30 ft is ringing');
+    spendKi(c, m, 1, 'Toll');
+    scene(c, { type: 'bell.tolled', creatureId: m.id, targets: hit.map((h) => ({ id: h.x.id, rings: h.fx.mods.rings! })) });
+    const dc = monk.dc;
+    for (const { x, fx } of hit) {
+      loseEffect(c, x.id, fx.id, 'the bell tolled', true);
+      const n = fx.mods.rings!;
+      dealDamage(c, m.id, x.id, rollDamage(c, x, [{ dice: `${n}d8`, bonus: 0, type: 'thunder' }], false), false);
+      const now = creatureOf(c.w, x.id);
+      if (!now || !isAlive(now) || now.death.dead || now.hp === 0) continue;
+      requestSave(c, now, 'con', dc, 'Toll', m.id, {
+        op: 'spell',
+        damage: [],
+        half: false,
+        effect: {
+          id: `${c.w.scene.id}/${c.w.scene.version + 1}-toll-${x.id}`,
+          spellId: 'toll',
+          name: 'Tolled',
+          caster: refOf(c, m.id),
+          concentration: false,
+          conditions: ['deafened'],
+          mods: { stifled: true },
+          repeatSave: null,
+          endsOnDamage: false,
+          endsAt: c.w.scene.clock + 6,
+          tickOn: m.id,
+        },
+      });
+    }
+  },
+
+  /* Great Bell: the action and 3 ki, a short rest's uses: every foe within 20 ft takes 4d8 thunder (Con half) and, failing, is driven 10 ft and knocked prone. */
+  'bell.great'(c, i) {
+    const m = paladinActs(c, i.creatureId);
+    const great = m.traits?.ironBell?.greatBell ?? fail('invalid', `${m.name} has no Great Bell`);
+    if ((m.usesSpent?.['great-bell'] ?? 0) >= great.uses) fail('invalid', `${m.name} has rung the Great Bell: it comes back after a short rest`);
+    if (kiLeft(m) < 3) fail('no_ki', `${m.name} needs 3 ki points`);
+    const b = board(c);
+    const foes = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== m.id && isAlive(x) && !x.death.dead && isHostile(m, x) && withinFt(m, x, 20));
+    spendKi(c, m, 3, 'Great Bell');
+    live(c, m.id, { type: 'uses.spent', targetId: m.id, featureId: 'great-bell', used: (m.usesSpent?.['great-bell'] ?? 0) + 1, reason: 'Great Bell' });
+    scene(c, { type: 'bell.pealed', creatureId: m.id, targets: foes.map((x) => x.id), action: c.w.scene.mode === 'combat' && m.inCombat });
+    const r = rollDice('4d8', c.rng);
+    const damage: RolledDamage[] = [{ type: 'thunder', dice: '4d8', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of foes)
+      requestSave(c, x, 'con', m.traits!.monk?.dc ?? 10, 'Great Bell', m.id, {
+        op: 'spell',
+        damage,
+        half: true,
+        effect: null,
+        push: { from: m.pos, ft: 10 },
+        prone: true,
+      });
   },
 
   /* Wholeness of Body: the action, once a long rest, for three times its monk level in hit points. */

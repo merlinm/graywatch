@@ -155,6 +155,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'flurry.begun':
     case 'technique.set':
       return null;
+    case 'bell.tolled':
+      return `${name(p.creatureId)} tolls the bell: ${p.targets.map((x: { id: string; rings: number }) => `${name(x.id)} (${x.rings} ring${x.rings === 1 ? '' : 's'})`).join(', ')}`;
+    case 'bell.pealed':
+      return `${name(p.creatureId)} rings the Great Bell${p.targets.length ? `: ${p.targets.map(name).join(', ')}` : ', and no foe is near'}`;
+    case 'bronze.rang':
+      return `${name(p.creatureId)}'s Bronze Body takes ${p.amount} off the blow and rings it back on ${name(p.attackerId)}`;
     case 'sanctuary.balked':
       return `${name(p.creatureId)} cannot bring themselves to harm ${name(p.targetId)} (Sanctuary) and turns aside`;
     case 'body.mended':

@@ -482,6 +482,15 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.ironBell?.bronze
+      ? [
+          {
+            kind: 'bronze-body' as const,
+            name: 'Bronze Body',
+            title: `When a foe's melee attack hits you, your reaction and 1 ki take 1d10 + ${c.traits.ironBell.bronze.amount} off its damage, and the attacker takes that much thunder`,
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

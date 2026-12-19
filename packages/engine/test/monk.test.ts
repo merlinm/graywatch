@@ -348,3 +348,84 @@ describe('Sanctuary and Tranquility', () => {
     replays(t);
   });
 });
+
+describe('The Iron Bell', () => {
+  const bell = (more: object = {}, ki = 3) => {
+    const m = monk({}, ki);
+    return {
+      ...m,
+      sheet: { ...m.sheet, traits: { ...m.sheet.traits, ironBell: { resonance: true, bronze: { amount: 2 }, greatBell: { uses: 1 } } } },
+      ...more,
+    };
+  };
+  const rings = (t: Table, id: string) => t.c(id).effects.find((fx) => fx.mods.rings)?.mods.rings ?? 0;
+
+  it('Resonance: each unarmed hit adds a ring, up to 3; Toll spends 1 ki for 1d8 thunder a ring, then a Con save or deafened and stifled', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, bell());
+    t.monster(mob('goblin', 'g', 60), 3, 1);
+    t.start([20, 1]);
+    expect(t.refuse({ type: 'bell.toll', creatureId: 'mo' }, mo)).toBe('invalid');
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed' }, [15, 2], mo);
+    expect(rings(t, 'g')).toBe(1);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, [15, 2], mo);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, [15, 2], mo);
+    expect(rings(t, 'g')).toBe(3);
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* Still ringing on the monk's next turn; a fourth hit keeps it at 3. */
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed' }, [15, 2], mo);
+    expect(rings(t, 'g')).toBe(3);
+    const hp = t.c('g').hp;
+    /* 3d8 thunder (1 + 2 + 3), then the Con save: 1 fails. */
+    const r = t.do({ type: 'bell.toll', creatureId: 'mo' }, [1, 2, 3, 1], mo);
+    expect(ev(r, 'bell.tolled')).toMatchObject({ targets: [{ id: 'g', rings: 3 }] });
+    expect(t.c('g').hp).toBe(hp - 6);
+    expect(rings(t, 'g')).toBe(0);
+    expect(t.c('g').conditions).toContain('deafened');
+    expect(t.c('g').stifled).toBe(true);
+    expect(t.c('mo').usesSpent?.ki).toBe(2);
+    /* Once a turn. */
+    expect(t.refuse({ type: 'bell.toll', creatureId: 'mo' }, mo)).toBe('invalid');
+    replays(t);
+  });
+
+  it('Bronze Body: a melee hit costs the reaction and 1 ki, takes 1d10 + Wis off, and rings it back as thunder', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, bell());
+    t.monster(mob('goblin', 'g', 30), 3, 1);
+    t.start([1, 20]);
+    const hp = t.c('mo').hp;
+    /* Scimitar 1d6 + 2 = 8; Bronze Body 3 + 2 = 5 off: 3 taken, 5 thunder back. */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'scimitar' }, [19, 6, 3]);
+    expect(ev(r, 'bronze.rang')).toMatchObject({ creatureId: 'mo', attackerId: 'g', amount: 5 });
+    expect(t.c('mo').hp).toBe(hp - 3);
+    expect(t.c('g').hp).toBe(25);
+    expect(t.c('mo').turn.reactionUsed).toBe(true);
+    expect(t.c('mo').usesSpent?.ki).toBe(1);
+    replays(t);
+  });
+
+  it('Great Bell: the action and 3 ki, once a short rest: foes within 20 ft take 4d8 thunder, Con half; failing, driven 10 ft and prone', () => {
+    const t = new Table();
+    t.hero('mo', 5, 1, bell());
+    t.monster(mob('goblin', 'a', 40), 6, 1);
+    t.monster(mob('goblin', 'b', 40), 5, 3);
+    t.monster(mob('goblin', 'far', 40), 1, 4);
+    t.start([20, 1, 1, 1]);
+    const r = t.do({ type: 'bell.great', creatureId: 'mo' }, [2, 2, 2, 2, 1, 20], mo);
+    expect(ev(r, 'bell.pealed')).toMatchObject({ targets: ['a', 'b'], action: true });
+    expect(t.c('a').hp).toBe(32);
+    expect(t.c('a').conditions).toContain('prone');
+    expect(t.c('a').pos).toEqual(sq(8, 1));
+    expect(t.c('b').hp).toBe(36);
+    expect(t.c('b').conditions).not.toContain('prone');
+    expect(t.c('far').hp).toBe(40);
+    expect(t.c('mo').usesSpent).toMatchObject({ ki: 3, 'great-bell': 1 });
+    expect(t.c('mo').turn.actionUsed).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    for (const id of ['a', 'b', 'far']) t.do({ type: 'turn.end', creatureId: id });
+    expect(t.refuse({ type: 'bell.great', creatureId: 'mo' }, mo)).toBe('invalid');
+    replays(t);
+  });
+});

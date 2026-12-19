@@ -319,6 +319,13 @@ export interface CreatureTraits {
   kengo?: KengoTraits;
   /** A monk's ki techniques (MonkTraits). */
   monk?: MonkTraits;
+  /**
+   * Way of the Iron Bell: unarmed hits leave foes ringing (EffectMods.rings, up
+   * to 3) and Toll (1 ki, once a turn) bursts them; Bronze Body, a reaction and
+   * 1 ki against a melee hit for 1d10 + `amount`, sent back as thunder; Great
+   * Bell, the action and 3 ki, `uses` a short rest. The DC is the monk's ki DC.
+   */
+  ironBell?: { resonance?: boolean; bronze?: { amount: number }; greatBell?: { uses: number } };
   /** Untouched by time's hand (Fate Domain): Slow and other slowing effects do not take hold on it. */
   timeless?: boolean;
   /** Can Dash as a bonus action. */
@@ -514,6 +521,8 @@ export interface TurnBudget {
   technique?: Technique;
   /** Sanctuary: the warded creatures it failed to bring itself to target this turn. */
   balked?: string[];
+  /** Toll used this turn (Iron Bell). */
+  tolled?: boolean;
 }
 
 export interface DeathState {
@@ -815,6 +824,8 @@ export interface EffectMods {
   divineSmite?: number;
   /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
   stunningStrike?: boolean;
+  /** Resonance: how many rings an Iron Bell monk (the caster) has left on it, 1 to 3. */
+  rings?: number;
   /** Sanctuary: a foe must make a Wisdom save against this DC to target the holder with an attack or a spell; ends when the holder attacks or casts at a foe. */
   sanctuary?: number;
   /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
@@ -1108,7 +1119,8 @@ export type ReactionKind =
   | 'battering-ram'
   | 'indomitable'
   | 'deflect-missiles'
-  | 'slow-fall';
+  | 'slow-fall'
+  | 'bronze-body';
 export const REACTION_KINDS: readonly ReactionKind[] = [
   'opportunity-attack',
   'auto',
@@ -1122,6 +1134,7 @@ export const REACTION_KINDS: readonly ReactionKind[] = [
   'indomitable',
   'deflect-missiles',
   'slow-fall',
+  'bronze-body',
 ];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
@@ -1850,6 +1863,10 @@ export type SceneIntent =
   | { type: 'stillness'; creatureId: string }
   /** Wholeness of Body: the action, once a long rest. */
   | { type: 'wholeness'; creatureId: string }
+  /** Toll (Iron Bell): 1 ki, once a turn, bursts its rings on every ringing foe within 30 ft. */
+  | { type: 'bell.toll'; creatureId: string }
+  /** Great Bell: the action and 3 ki, a 20-ft peal on its foes. */
+  | { type: 'bell.great'; creatureId: string }
   /** Lay on Hands: heal what `targetId` is missing from the pool, or spend 5 to cure its poison (`cure`). */
   | { type: 'lay.hands'; creatureId: string; targetId: string; cure?: boolean }
   | { type: 'divine.sense'; creatureId: string }
@@ -2352,6 +2369,12 @@ export type SceneEvent =
   | { type: 'technique.set'; creatureId: string; technique: Technique }
   /** Sanctuary: `creatureId` failed its Wisdom save and cannot target the warded `targetId` this turn (nothing spent). */
   | { type: 'sanctuary.balked'; creatureId: string; targetId: string }
+  /** Toll: the foes whose rings burst. */
+  | { type: 'bell.tolled'; creatureId: string; targets: { id: string; rings: number }[] }
+  /** Great Bell: its action, and the foes in the peal. */
+  | { type: 'bell.pealed'; creatureId: string; targets: string[]; action: boolean }
+  /** Bronze Body: `amount` taken off a melee hit and rung back on `attackerId`. */
+  | { type: 'bronze.rang'; creatureId: string; attackerId: string; amount: number }
   /** Wholeness of Body: `amount` hit points back (the healing has its own event); `action`: in a fight, the action spent. */
   | { type: 'body.mended'; creatureId: string; amount: number; action: boolean }
   /** Deflect Missiles: the reaction took `amount` off a ranged hit; `caught`: all of it, the missile in hand. */

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "ringing" status badge (CC0): an Iron Bell monk's rings, a bronze bell in rippling circles. -->
+<defs><radialGradient id="ringing-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#d8b070"/><stop offset=".5" stop-color="#8a6428"/><stop offset="1" stop-color="#2e1e06"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#ringing-disc)" stroke="#1a1004" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M32 14c-7 0-10 6-10 13v8l-4 5h28l-4-5v-8c0-7-3-13-10-13z" fill="#f4e2b8" stroke="#3a2608" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="32" cy="44" r="3.2" fill="#f4e2b8" stroke="#3a2608" stroke-width="1.6"/>
+<path d="M12 22a22 22 0 0 0 0 20M52 22a22 22 0 0 1 0 20" fill="none" stroke="#ffe8a8" stroke-width="2.6" stroke-linecap="round"/>
+</svg>
