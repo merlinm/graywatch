@@ -14604,7 +14604,71 @@ a.hm-name:hover {
   color: var(--crimson);
   font-style: italic;
 }
+/* An inventory row is two lines at most: its name, and one line that is cut short rather than wrapped. */
+.cs-one {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* What the info button spells out: floating over the list, not pushing it down. */
+.cs-info-pop {
+  position: fixed;
+  z-index: 50;
+  width: 340px;
+  padding: 6px 10px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 4px;
+  background: var(--parchment, #f6ecd6);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  font-size: 0.85em;
+  font-style: italic;
+  color: var(--crimson);
+  cursor: pointer;
+}
+.cs-info-pop p {
+  margin: 0;
+}
+.cs-info-pop p + p {
+  margin-top: 4px;
+}
+/* Info: a small gilt ring with an i; open, its brands are spelled out under the row. */
+.cs-info {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  min-width: 0;
+  margin-left: 6px;
+  padding: 0;
+  border: 1.5px solid var(--gilt-dark);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gilt-dark);
+  font:
+    italic bold 9px/1 Georgia,
+    serif;
+  cursor: pointer;
+}
+.cs-info.on,
+.cs-info:hover {
+  background: var(--gilt-dark);
+  color: #fff;
+}
 
+/* The adjust window's steppers: labels of one width, so the buttons and numbers line up. */
+.adj-step .adj-step-label {
+  flex: none;
+  width: 80px;
+}
+.adj-step .rest-dice {
+  flex: none;
+}
+.adj-step .rest-dice b {
+  display: inline-block;
+  min-width: 2.2em;
+  text-align: center;
+}
 /* The adjust window: a name, the bonuses, and each brand with what it is set to. */
 .adj-name {
   display: flex;

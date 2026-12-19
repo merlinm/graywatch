@@ -49,8 +49,8 @@ const fresh = (id: Brand['id']): Brand =>
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange(n: number): void }) {
   return (
-    <label className="hp-amount">
-      {label}
+    <label className="hp-amount adj-step">
+      <span className="adj-step-label">{label}</span>
       <span className="rest-dice" role="group" aria-label={label}>
         <button type="button" aria-label="Less" disabled={value <= -5} onClick={() => onChange(value - 1)}>
           −

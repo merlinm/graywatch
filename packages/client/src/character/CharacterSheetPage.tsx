@@ -158,6 +158,23 @@ function Sheet({
   const [rulesFor, setRulesFor] = useState<GearAlert[] | null>(null);
   /* The inventory row whose gear is open: one weapon, armor or shield to make one of a kind. */
   const [adjustFor, setAdjustFor] = useState<string | null>(null);
+  /* The inventory row whose brands are spelled out (the info button). */
+  const [infoFor, setInfoFor] = useState<string | null>(null);
+  const [infoAt, setInfoAt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  /* It floats over the page: a scroll, or a click elsewhere, puts it away. */
+  useEffect(() => {
+    if (!infoFor) return;
+    const close = (e: Event) => {
+      if (e.type === 'pointerdown' && (e.target as Element | null)?.closest?.('.cs-info, .cs-info-pop')) return;
+      setInfoFor(null);
+    };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('pointerdown', close, true);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('pointerdown', close, true);
+    };
+  }, [infoFor]);
   /* The breakout of what is worn and held, over the inventory. */
   const [eqOpen, setEqOpen] = useState(false);
   /* A click anywhere else closes it, as a modal would: not its own button (that toggles), nor a window opened from it. */
@@ -844,6 +861,8 @@ function Sheet({
                     i.equipped ?? (w ? true : !!a && (sheet.armorWorn === a.id || sheet.armorWorn === a.name || (a.category === 'shield' && sheet.shield)));
                   const wearable = kind !== 'gear' || !!i.slot;
                   const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
+                  /* What the row is too short to say: its brands, its magic, a pack's contents (the info button). */
+                  const info = [...(i.mod?.brands ?? []).map((b) => brandWords(b)), ...(g?.magic ? [g.magic.summary] : [])];
                   return (
                     <li key={i.id}>
                       <div className="cs-row">
@@ -852,6 +871,22 @@ function Sheet({
                           {i.qty > 1 && <span className="cs-qty"> ×{i.qty}</span>}
                           {on && unskilled && <NoProf />}
                         </b>
+                        {info.length > 0 && (
+                          <button
+                            type="button"
+                            className={`cs-info${infoFor === i.id ? ' on' : ''}`}
+                            aria-label={`What ${i.name} does`}
+                            aria-expanded={infoFor === i.id}
+                            title={info.join('\n')}
+                            onClick={(e) => {
+                              const r = e.currentTarget.getBoundingClientRect();
+                              setInfoAt({ x: Math.max(8, Math.min(r.left - 12, window.innerWidth - 348)), y: r.bottom + 6 });
+                              setInfoFor(infoFor === i.id ? null : i.id);
+                            }}
+                          >
+                            i
+                          </button>
+                        )}
                         {on && sheet.armorAlerts?.some((x) => x.item === i.id) && (
                           <ArmorBadge
                             alerts={sheet.armorAlerts.filter((x) => x.item === i.id)}
@@ -936,15 +971,17 @@ function Sheet({
                           {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
                         </div>
                       )}
-                      {i.mod?.brands?.map((b, n) => (
-                        <div key={n} className="cs-sub cs-brand">
-                          {brandWords(b)}
-                        </div>
-                      ))}
-                      {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
+                      {g?.contents && <div className="cs-sub cs-one">{g.contents.join(', ')}</div>}
                       {g?.magic && (
-                        <div className="cs-sub">
-                          <i>{magicLine(g.magic)}</i> · {g.magic.summary}
+                        <div className="cs-sub cs-one">
+                          <i>{magicLine(g.magic)}</i>
+                        </div>
+                      )}
+                      {infoFor === i.id && info.length > 0 && (
+                        <div className="cs-info-pop" role="note" style={{ left: infoAt.x, top: infoAt.y }} onClick={() => setInfoFor(null)}>
+                          {info.map((x, n) => (
+                            <p key={n}>{x}</p>
+                          ))}
                         </div>
                       )}
                     </li>
