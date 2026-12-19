@@ -156,6 +156,14 @@ export interface ConditionalDamage {
   when?: 'advantage-or-ally' | 'wounded';
   /** Only against creatures of these types (a weapon's Bane brand). */
   vs?: string[];
+  /** Never against creatures of these types (Life-stealing: not constructs or undead). */
+  not?: string[];
+  /** Only on a natural 20 (Vicious, Life-stealing). */
+  natural20?: boolean;
+  /** The attacker gains temporary hit points as much as this part dealt (Life-stealing). */
+  lifeSteal?: boolean;
+  /** No damage of its own: it leaves a wound that bleeds at the start of the target's turns (Wounding). */
+  wound?: boolean;
 }
 
 /** The kinds of creature (a creature's type is its first word). */
@@ -182,14 +190,33 @@ export const ELEMENTS = ['fire', 'cold', 'lightning', 'acid', 'thunder'] as cons
 export const BRAND_DICE = ['1d4', '1d6', '1d8', '1d10', '2d6', '2d8', '2d10', '3d6'] as const;
 
 /**
- * What a weapon carries beyond its bonus: Bane (more damage against some kinds of creature), Elemental (more damage of
- * an element on every hit), Holy Avenger (2d10 radiant against fiends and undead, and while drawn an aura of
- * advantage on saves against magic).
+ * What an item carries beyond its bonus. Weapons: Bane (more damage against some kinds of creature), Elemental (more
+ * damage of an element on every hit), Holy Avenger (2d10 radiant against fiends and undead, and while drawn an aura
+ * of advantage on saves against magic), Vicious (7 more on a natural 20), Life-stealing (3d6 necrotic on a natural 20,
+ * and as many temporary hit points), Wounding (once a turn a wound that bleeds 1d4 necrotic at the start of each of
+ * the target's turns, until a DC 15 Constitution save), Swift (an attack with it as a bonus action), Defending (its
+ * bonus moved to AC, a turn at a time). Armor: Adamantine (critical hits on the wearer are normal hits), Mithral (no
+ * Strength needed, no stealth disadvantage), Resistance (to one damage type). Shields: Arrow-catching (+2 AC against
+ * ranged attacks).
  */
 export type Brand =
   | { id: 'bane'; types: string[]; dice: (typeof BRAND_DICE)[number]; type: DamageType }
   | { id: 'elemental'; element: (typeof ELEMENTS)[number]; dice: (typeof BRAND_DICE)[number] }
-  | { id: 'holy-avenger' };
+  | { id: 'holy-avenger' }
+  | { id: 'vicious' }
+  | { id: 'life-stealing' }
+  | { id: 'wounding' }
+  | { id: 'swift' }
+  | { id: 'defending' }
+  | { id: 'adamantine' }
+  | { id: 'mithral' }
+  | { id: 'resistance'; type: DamageType }
+  | { id: 'arrow-catching' };
+
+/** Which brands go on what. */
+export const WEAPON_BRANDS = ['bane', 'elemental', 'holy-avenger', 'vicious', 'life-stealing', 'wounding', 'swift', 'defending'] as const;
+export const ARMOR_BRANDS = ['adamantine', 'mithral', 'resistance'] as const;
+export const SHIELD_BRANDS = ['arrow-catching'] as const;
 
 /** An item made one of a kind: its own name, a bonus to hit and damage (weapons) or to AC (armor, shields), and brands (weapons). */
 export interface ItemMod {
@@ -357,6 +384,12 @@ export interface CreatureTraits {
   auras?: { rangeFt: number; protection?: number; courage?: boolean; devotion?: boolean };
   /** A Holy Avenger drawn: the bearer and its side within `rangeFt` have advantage on saves against magic. */
   holyAura?: { rangeFt: number };
+  /** A Defending weapon in hand: once a turn, up to `bonus` of its bonus moved to AC until the next turn (`defend.shift`); these attacks lose it. */
+  defending?: { bonus: number; attackIds: string[] };
+  /** Adamantine armor: a critical hit on it is a normal hit. */
+  adamantine?: boolean;
+  /** An Arrow-catching shield carried: +2 AC against ranged attacks. */
+  arrowCatching?: boolean;
   /** Sacred Weapon: a Channel Divinity use for `bonus` on weapon attack rolls for a minute. */
   sacredWeapon?: { bonus: number };
   /** Turn Undead or Turn the Unholy: a Channel Divinity use; creatures of `types` within 30 ft save or are turned (destroyed at or under `destroyCr`). */
@@ -908,6 +941,10 @@ export interface EffectMods {
   weaponBonus?: number;
   /** Sacred Weapon: added to its weapon attack rolls only. */
   weaponToHit?: number;
+  /** Defending: this much of the weapon's bonus moved to AC (acBonus has it); its attacks lose it. */
+  defending?: number;
+  /** Wounding: this many wounds, bleeding 1d4 necrotic each at the start of the holder's turns until a DC 15 Constitution save. */
+  wounds?: number;
   /** Divine Smite, readied: the slot level the next melee weapon hit spends. */
   divineSmite?: number;
   /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
@@ -1723,6 +1760,8 @@ export interface Creature extends CreatureStats, Vitals {
   rallied?: number;
   /** Sacred Weapon: added to its weapon attack rolls. */
   weaponToHit?: number;
+  /** Defending: taken off the attacks of its Defending weapon (traits.defending) this turn. */
+  defending?: number;
   /** Raging (EffectMods.rage): more damage on Strength melee weapon hits. */
   raging?: number;
   frenzied?: boolean;
@@ -1990,6 +2029,8 @@ export type SceneIntent =
   | { type: 'lay.hands'; creatureId: string; targetId: string; cure?: boolean }
   | { type: 'divine.sense'; creatureId: string }
   | { type: 'sacred.weapon'; creatureId: string }
+  /** A Defending weapon: this much of its bonus moved to AC until the start of the creature's next turn (free, once a turn). */
+  | { type: 'defend.shift'; creatureId: string; amount: number }
   /** Turn Undead / Turn the Unholy (CreatureTraits.turning). */
   | { type: 'turn.unholy'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
@@ -2427,6 +2468,9 @@ export type SceneEvent =
   | { type: 'unholy.turned'; creatureId: string; name: string; targets: string[] }
   /** A channel of divinity used for an effect on itself (Sacred Weapon), as its action. */
   | { type: 'divinity.channeled'; creatureId: string; name: string }
+  | { type: 'defend.shifted'; creatureId: string; amount: number }
+  /** Wounding: wounds bled at the start of the holder's turn. */
+  | { type: 'wounds.bled'; creatureId: string; wounds: number }
   /** Rewind: damage that would have dropped it to 0 HP never landed. */
   | { type: 'rewound'; creatureId: string; amount: number; source: string }
   /** Shatterpoint: the reflection burst where it stood. */

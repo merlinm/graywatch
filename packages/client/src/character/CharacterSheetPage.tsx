@@ -312,7 +312,7 @@ function Sheet({
           <ItemAdjustModal
             name={i.name}
             plain={plain}
-            kind={i.kind === 'weapon' ? 'weapon' : 'armor'}
+            kind={i.kind}
             mod={i.mod}
             onClose={() => setAdjustFor(null)}
             onSave={async (mod) => {

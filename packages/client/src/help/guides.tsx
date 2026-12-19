@@ -1082,8 +1082,15 @@ const HOUSE_RULES: HelpGuide = {
             <b>Magic weapons and armor</b> are made, not picked from a list: the gear beside an inventory row adjusts one weapon, armor or shield (taken from
             its stack): a bonus to hit and damage, or to AC, a name of its own, and for a weapon its <i>brands</i>. <i>Bane</i>: more damage against up to four
             kinds of creature. <i>Elemental</i>: fire, cold, lightning, acid or thunder on every hit. <i>Holy Avenger</i>: 2d10 radiant against fiends and
-            undead, and while it is in hand you and your side within 10 ft (30 ft for a 17th-level paladin) have advantage on saves against magic. A Holy
-            Avenger is a longsword +3 with that brand. Attunement is left to the GM. Made plain again, the item goes back on its stack.
+            undead, and while it is in hand you and your side within 10 ft (30 ft for a 17th-level paladin) have advantage on saves against magic.{' '}
+            <i>Vicious</i>: 7 more on a natural 20. <i>Life-stealing</i>: on a natural 20, 3d6 necrotic (not on constructs or undead) and as many temporary hit
+            points. <i>Wounding</i>: once a turn a hit leaves a wound; at the start of its turn the target takes 1d4 necrotic for each, then a DC 15
+            Constitution save closes them all. <i>Swift</i>: one more attack with it as a bonus action. <i>Defending</i>: once on your turn (the Defending tile)
+            move some of its bonus from its attacks to your AC until your next turn. Armor brands: <i>Adamantine</i> (critical hits on you are plain hits),{' '}
+            <i>Mithral</i> (no Strength needed, no disadvantage on stealth), <i>Resistance</i> (to one damage type). Shield brand: <i>Arrow-catching</i> (+2 AC
+            against ranged attacks while in use). A Holy Avenger is a longsword +3 with that brand; a scimitar of speed a scimitar +2, Swift. A weapon that
+            comes back when thrown needs no brand: thrown weapons are never used up here. Attunement is left to the GM. Made plain again, the item goes back on
+            its stack.
           </li>
         </ul>
       ),

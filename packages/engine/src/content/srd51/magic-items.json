@@ -1,15 +1,5 @@
 [
   {
-    "id": "srd51:magic:adamantine-armor",
-    "name": "Adamantine armor",
-    "category": "magic",
-    "magic": {
-      "type": "armor (medium or heavy, not hide)",
-      "rarity": "uncommon",
-      "summary": "Critical hits against the wearer become normal hits."
-    }
-  },
-  {
     "id": "srd51:magic:ammunition-plus1",
     "name": "Ammunition, +1",
     "category": "magic",
@@ -108,17 +98,6 @@
     }
   },
   {
-    "id": "srd51:magic:armor-of-resistance",
-    "name": "Armor of resistance",
-    "category": "magic",
-    "magic": {
-      "type": "armor (light, medium or heavy)",
-      "rarity": "rare",
-      "attunement": true,
-      "summary": "Resistance to one damage type, chosen when the armor is made."
-    }
-  },
-  {
     "id": "srd51:magic:armor-of-vulnerability",
     "name": "Armor of vulnerability",
     "category": "magic",
@@ -127,17 +106,6 @@
       "rarity": "rare",
       "attunement": true,
       "summary": "Cursed: resistance to one of bludgeoning, piercing or slashing, vulnerability to the other two."
-    }
-  },
-  {
-    "id": "srd51:magic:arrow-catching-shield",
-    "name": "Arrow-catching shield",
-    "category": "magic",
-    "magic": {
-      "type": "armor (shield)",
-      "rarity": "rare",
-      "attunement": true,
-      "summary": "+2 AC against ranged attacks; can take a ranged attack aimed at someone close by."
     }
   },
   {
@@ -679,17 +647,6 @@
       "type": "wondrous item",
       "rarity": "legendary",
       "summary": "Draw cards for wildly powerful effects, wonderful or ruinous."
-    }
-  },
-  {
-    "id": "srd51:magic:defender",
-    "name": "Defender",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any sword)",
-      "rarity": "legendary",
-      "attunement": true,
-      "summary": "+3 sword; move some of its bonus from attacks to your AC each turn."
     }
   },
   {
@@ -1604,16 +1561,6 @@
     }
   },
   {
-    "id": "srd51:magic:mithral-armor",
-    "name": "Mithral armor",
-    "category": "magic",
-    "magic": {
-      "type": "armor (medium or heavy, not hide)",
-      "rarity": "uncommon",
-      "summary": "No Strength requirement and no disadvantage on Stealth."
-    }
-  },
-  {
     "id": "srd51:magic:necklace-of-adaptation",
     "name": "Necklace of adaptation",
     "category": "magic",
@@ -2443,17 +2390,6 @@
     }
   },
   {
-    "id": "srd51:magic:scimitar-of-speed",
-    "name": "Scimitar of speed",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (scimitar)",
-      "rarity": "very rare",
-      "attunement": true,
-      "summary": "+2 scimitar; an extra attack with it as a bonus action."
-    }
-  },
-  {
     "id": "srd51:magic:sentinel-shield",
     "name": "Sentinel shield",
     "category": "magic",
@@ -2782,17 +2718,6 @@
     }
   },
   {
-    "id": "srd51:magic:sword-of-life-stealing",
-    "name": "Sword of life stealing",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any sword)",
-      "rarity": "rare",
-      "attunement": true,
-      "summary": "On a natural 20, extra necrotic damage and you gain temporary hit points."
-    }
-  },
-  {
     "id": "srd51:magic:sword-of-sharpness",
     "name": "Sword of sharpness",
     "category": "magic",
@@ -2801,17 +2726,6 @@
       "rarity": "very rare",
       "attunement": true,
       "summary": "Maximum damage against objects; a natural 20 can sever a limb."
-    }
-  },
-  {
-    "id": "srd51:magic:sword-of-wounding",
-    "name": "Sword of wounding",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any sword)",
-      "rarity": "rare",
-      "attunement": true,
-      "summary": "Wounds it causes keep bleeding and resist healing."
     }
   },
   {
@@ -2896,16 +2810,6 @@
       "type": "wondrous item",
       "rarity": "legendary",
       "summary": "Dissolves any adhesive, sovereign glue included."
-    }
-  },
-  {
-    "id": "srd51:magic:vicious-weapon",
-    "name": "Vicious weapon",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any)",
-      "rarity": "rare",
-      "summary": "A natural 20 deals 7 extra damage."
     }
   },
   {

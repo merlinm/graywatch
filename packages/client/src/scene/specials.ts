@@ -134,6 +134,25 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
     out.push({ key: 'stand', name: 'Stand up', cost: 'free', title: 'Stand up: half your movement', why: null, intent: { type: 'stand', creatureId: c.id } });
   if (engineOff) return [...out, ...zoneActs(c, o)];
 
+  /* A Defending weapon in hand: once a turn, some of its bonus moved to AC until the next turn. */
+  const defending = c.traits?.defending;
+  if (defending) {
+    const shifted = c.effects.find((fx) => fx.mods.defending);
+    out.push({
+      key: 'defending',
+      name: shifted ? `Defending (+${shifted.mods.defending} AC)` : 'Defending',
+      cost: 'free',
+      title: `Move up to ${defending.bonus} of your weapon's bonus from its attacks to your AC until the start of your next turn`,
+      why: offTurn ?? ((t.usedOnce ?? []).includes('defending') ? 'once a turn' : null),
+      lit: !!shifted,
+      choices: Array.from({ length: defending.bonus }, (_, k) => ({
+        key: `${k + 1}`,
+        name: `+${k + 1} AC`,
+        title: `+${k + 1} AC, -${k + 1} to hit and damage with the weapon`,
+        intent: { type: 'defend.shift', creatureId: c.id, amount: k + 1 },
+      })),
+    });
+  }
   const kengo = c.traits?.kengo;
   if (kengo?.bracingShot && inCombat)
     out.push({

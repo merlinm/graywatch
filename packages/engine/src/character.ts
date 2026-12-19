@@ -27,6 +27,7 @@ import {
   type Attack,
   type Condition,
   type Brand,
+  ARMOR_BRANDS,
   BRAND_DICE,
   type ConditionalDamage,
   CREATURE_TYPES,
@@ -34,6 +35,8 @@ import {
   ELEMENTS,
   type CreatureStats,
   type ItemMod,
+  SHIELD_BRANDS,
+  WEAPON_BRANDS,
   type CreatureTraits,
   type KengoTraits,
   type DamageType,
@@ -622,13 +625,42 @@ const signed = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
 /** The words for a brand, as the sheet shows it. */
 export function brandWords(b: Brand): string {
-  if (b.id === 'bane') return `Bane: +${b.dice} ${b.type} against ${b.types.join(', ')}`;
-  if (b.id === 'elemental') return `${b.element[0]!.toUpperCase()}${b.element.slice(1)}: +${b.dice} ${b.element}`;
-  return 'Holy Avenger: +2d10 radiant against fiends and undead; drawn, its bearer and allies near have advantage on saves against magic';
+  switch (b.id) {
+    case 'bane':
+      return `Bane: +${b.dice} ${b.type} against ${b.types.join(', ')}`;
+    case 'elemental':
+      return `${b.element[0]!.toUpperCase()}${b.element.slice(1)}: +${b.dice} ${b.element}`;
+    case 'holy-avenger':
+      return 'Holy Avenger: +2d10 radiant against fiends and undead; drawn, its bearer and allies near have advantage on saves against magic';
+    case 'vicious':
+      return 'Vicious: 7 more damage on a natural 20';
+    case 'life-stealing':
+      return 'Life-stealing: on a natural 20, 3d6 more necrotic (not on constructs or undead) and as many temporary hit points';
+    case 'wounding':
+      return 'Wounding: once a turn a hit leaves a wound, 1d4 necrotic for each at the start of the target’s turns until a DC 15 Constitution save';
+    case 'swift':
+      return 'Swift: an attack with it as a bonus action';
+    case 'defending':
+      return 'Defending: once a turn, move some of its bonus to your AC until your next turn';
+    case 'adamantine':
+      return 'Adamantine: a critical hit on you is a normal hit';
+    case 'mithral':
+      return 'Mithral: no Strength needed, no disadvantage on stealth';
+    case 'resistance':
+      return `Resistance: ${b.type} damage halved`;
+    case 'arrow-catching':
+      return 'Arrow-catching: +2 AC against ranged attacks';
+  }
 }
 
-/** An adjustment checked and tidied (for a weapon, or armor; either, unsaid): a bonus of -5 to +5, at most four brands, a name of up to 60 letters; or what is wrong with it. */
-export function cleanMod(v: unknown, kind?: 'weapon' | 'armor'): ItemMod | string {
+/** What an item is, for its brands: a weapon, body armor, or a shield. */
+export type GearKind = 'weapon' | 'armor' | 'shield';
+
+/** The brands each kind of item may carry. */
+export const BRANDS_FOR: Record<GearKind, readonly Brand['id'][]> = { weapon: WEAPON_BRANDS, armor: ARMOR_BRANDS, shield: SHIELD_BRANDS };
+
+/** An adjustment checked and tidied (for a weapon, armor or a shield; any, unsaid): a bonus of -5 to +5, at most four brands, a name of up to 60 letters; or what is wrong with it. */
+export function cleanMod(v: unknown, kind?: GearKind): ItemMod | string {
   if (v === null || v === undefined) return {};
   if (typeof v !== 'object' || Array.isArray(v)) return 'an adjustment is an object';
   const x = v as Record<string, unknown>;
@@ -644,33 +676,37 @@ export function cleanMod(v: unknown, kind?: 'weapon' | 'armor'): ItemMod | strin
     out[k] = n as number;
     return null;
   };
-  for (const k of kind === 'weapon' ? (['hit', 'dmg'] as const) : kind === 'armor' ? (['ac'] as const) : (['hit', 'dmg', 'ac'] as const)) {
+  for (const k of kind === 'weapon' ? (['hit', 'dmg'] as const) : kind ? (['ac'] as const) : (['hit', 'dmg', 'ac'] as const)) {
     const bad = bonus(k);
     if (bad) return bad;
   }
-  if (kind && (x[kind === 'weapon' ? 'ac' : 'hit'] || (kind === 'armor' && x.dmg)))
-    return kind === 'weapon' ? 'a weapon has no AC bonus' : 'armor has no bonus to hit or damage';
+  if (kind === 'weapon' && x.ac) return 'a weapon has no AC bonus';
+  if (kind && kind !== 'weapon' && (x.hit || x.dmg)) return 'armor has no bonus to hit or damage';
   if (x.brands !== undefined && x.brands !== null) {
     if (!Array.isArray(x.brands) || x.brands.length > 4) return 'at most four brands';
-    if (x.brands.length && kind === 'armor') return 'brands are for weapons';
     const brands: Brand[] = [];
+    const dice = (d: unknown) => (BRAND_DICE as readonly unknown[]).includes(d);
     for (const b of x.brands as Record<string, unknown>[]) {
-      const dice = (d: unknown) => (BRAND_DICE as readonly unknown[]).includes(d);
-      if (b?.id === 'bane') {
+      const id = b?.id as Brand['id'];
+      const all = [...WEAPON_BRANDS, ...ARMOR_BRANDS, ...SHIELD_BRANDS] as readonly unknown[];
+      if (!all.includes(id)) return `a brand is one of ${all.join(', ')}`;
+      if (kind && !BRANDS_FOR[kind].includes(id)) return `${id} is not a brand for ${kind === 'armor' ? 'armor' : `a ${kind}`}`;
+      if (id !== 'bane' && brands.some((y) => y.id === id)) return `one ${id} brand is enough`;
+      if (id === 'bane') {
         const types = Array.isArray(b.types) ? [...new Set(b.types)] : [];
         if (!types.length || types.length > 4 || !types.every((t) => (CREATURE_TYPES as readonly unknown[]).includes(t)))
           return 'a bane names one to four kinds of creature';
         if (!dice(b.dice)) return `a bane's dice are ${BRAND_DICE.join(', ')}`;
         if (!(DAMAGE_TYPES as readonly unknown[]).includes(b.type)) return `a bane's damage is one of ${DAMAGE_TYPES.join(', ')}`;
-        brands.push({ id: 'bane', types: types as string[], dice: b.dice as (typeof BRAND_DICE)[number], type: b.type as DamageType });
-      } else if (b?.id === 'elemental') {
+        brands.push({ id, types: types as string[], dice: b.dice as (typeof BRAND_DICE)[number], type: b.type as DamageType });
+      } else if (id === 'elemental') {
         if (!(ELEMENTS as readonly unknown[]).includes(b.element)) return `an element is one of ${ELEMENTS.join(', ')}`;
         if (!dice(b.dice)) return `an element's dice are ${BRAND_DICE.join(', ')}`;
-        brands.push({ id: 'elemental', element: b.element as (typeof ELEMENTS)[number], dice: b.dice as (typeof BRAND_DICE)[number] });
-      } else if (b?.id === 'holy-avenger') {
-        if (brands.some((y) => y.id === 'holy-avenger')) return 'one Holy Avenger brand is enough';
-        brands.push({ id: 'holy-avenger' });
-      } else return 'a brand is bane, elemental or holy-avenger';
+        brands.push({ id, element: b.element as (typeof ELEMENTS)[number], dice: b.dice as (typeof BRAND_DICE)[number] });
+      } else if (id === 'resistance') {
+        if (!(DAMAGE_TYPES as readonly unknown[]).includes(b.type)) return `a resistance is to one of ${DAMAGE_TYPES.join(', ')}`;
+        brands.push({ id, type: b.type as DamageType });
+      } else brands.push({ id } as Brand);
     }
     if (brands.length) out.brands = brands;
   }
@@ -698,7 +734,18 @@ export function withGear(content: Content, inventory: { id: string; mod?: ItemMo
     const w = content.weapons.find((y) => y.id === base);
     const a = content.armor.find((y) => y.id === base);
     if (w) weapons.push({ ...w, id: x.id, name: moddedName(w.name, x.mod!), mod: x.mod });
-    else if (a) armor.push({ ...a, id: x.id, name: moddedName(a.name, x.mod!), base: a.base + (x.mod!.ac ?? 0), mod: x.mod });
+    else if (a) {
+      /* Mithral: no Strength needed, no disadvantage on stealth. */
+      const mithral = x.mod!.brands?.some((b) => b.id === 'mithral');
+      armor.push({
+        ...a,
+        id: x.id,
+        name: moddedName(a.name, x.mod!),
+        base: a.base + (x.mod!.ac ?? 0),
+        mod: x.mod,
+        ...(mithral ? { strength: 0, stealthDisadvantage: false } : {}),
+      });
+    }
   }
   return { ...content, weapons, armor };
 }
@@ -2093,14 +2140,26 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (m.dmg) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + m.dmg! } : d));
     for (const [n, b] of (m.brands ?? []).entries()) {
       if (b.id === 'elemental') a.damage = [...a.damage, { dice: b.dice, bonus: 0, type: b.element }];
-      else
-        a.conditional = [
-          ...(a.conditional ?? []),
-          b.id === 'bane'
-            ? { id: `bane-${n}`, name: 'Bane', dice: b.dice, type: b.type, vs: b.types }
-            : { id: 'holy-avenger', name: 'Holy Avenger', dice: '2d10', type: 'radiant', vs: ['fiend', 'undead'] },
-        ];
+      const extra: ConditionalDamage | null =
+        b.id === 'bane'
+          ? { id: `bane-${n}`, name: 'Bane', dice: b.dice, type: b.type, vs: b.types }
+          : b.id === 'holy-avenger'
+            ? { id: 'holy-avenger', name: 'Holy Avenger', dice: '2d10', type: 'radiant', vs: ['fiend', 'undead'] }
+            : b.id === 'vicious'
+              ? { id: 'vicious', name: 'Vicious', dice: '7', natural20: true }
+              : b.id === 'life-stealing'
+                ? { id: 'life-stealing', name: 'Life-stealing', dice: '3d6', type: 'necrotic', natural20: true, lifeSteal: true, not: ['construct', 'undead'] }
+                : b.id === 'wounding'
+                  ? { id: 'wounding', name: 'Wounding', dice: '0', oncePerTurn: true, wound: true }
+                  : null;
+      if (extra) a.conditional = [...(a.conditional ?? []), extra];
     }
+  }
+  /* Swift: the weapon's attack again, as a bonus action (not thrown, nor two-handed: its plain swing or shot). */
+  for (const a of [...attacks]) {
+    const m = content.weapons.find((x) => x.id === a.source)?.mod;
+    if (m?.brands?.some((b) => b.id === 'swift') && !a.id.endsWith('-thrown') && !a.id.endsWith('-2h') && !attacks.some((x) => x.id === `${a.id}-swift`))
+      attacks.push({ ...a, id: `${a.id}-swift`, name: `${a.name} (Swift)`, bonusAction: true });
   }
   /* House rule: unarmed only when wielded so, save for a monk's Martial Arts, whose strikes go with a monk weapon. */
   if (hand === 'unarmed' || martialDie)
@@ -2217,6 +2276,17 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   /* What features do in play: the map applies these (CreatureTraits). */
   const traits: CreatureTraits = {};
+  /* A Defending weapon in hand: how much of its bonus may go to AC, and the attacks that give it up. */
+  for (const w of readied) {
+    if (!w.mod?.brands?.some((b) => b.id === 'defending') || traits.defending) continue;
+    const ids = attacks.filter((a) => a.source === w.id).map((a) => a.id);
+    const bonus = Math.max(0, w.mod.hit ?? 0);
+    if (bonus && ids.length) traits.defending = { bonus, attackIds: ids };
+  }
+  /* Armor's brands while worn, a shield's while in use. */
+  if (worn?.mod?.brands?.some((b) => b.id === 'adamantine')) traits.adamantine = true;
+  for (const b of worn?.mod?.brands ?? []) if (b.id === 'resistance') acc.resist.add(b.type);
+  if (shield && shieldDef?.mod?.brands?.some((b) => b.id === 'arrow-catching')) traits.arrowCatching = true;
   /* A Holy Avenger drawn: its aura, 30 ft for a paladin of 17th level, else 10. */
   if (readied.some((w) => w.mod?.brands?.some((b) => b.id === 'holy-avenger')))
     traits.holyAura = { rangeFt: (classLevels.get('srd51:class:paladin') ?? 0) >= 17 ? 30 : 10 };

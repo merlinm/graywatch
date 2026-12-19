@@ -82,7 +82,12 @@ export function attackContext(board: Board, attackerId: string, targetId: string
       ? { ...own, toHit: own.toHit + a.weaponBonus, damage: own.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + a.weaponBonus! } : d)) }
       : own;
   /* Sacred Weapon: its own attacks (not spells) hit more surely. */
-  const attack = typeof attackId === 'string' && a.weaponToHit ? { ...magic, toHit: magic.toHit + a.weaponToHit } : magic;
+  const sacred = typeof attackId === 'string' && a.weaponToHit ? { ...magic, toHit: magic.toHit + a.weaponToHit } : magic;
+  /* Defending: the bonus moved to AC this turn is gone from the weapon's attacks. */
+  const moved = typeof attackId === 'string' && a.defending && a.traits?.defending?.attackIds.includes(own.id) ? a.defending : 0;
+  const attack = moved
+    ? { ...sacred, toHit: sacred.toHit - moved, damage: sacred.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus - moved } : d)) }
+    : sacred;
   const dist = distanceFt(a, t);
   const near = withinFt(a, t, 5);
   const adv: string[] = [];

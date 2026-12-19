@@ -369,6 +369,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} presents the holy symbol: ${p.name}${p.targets.length ? ` (${p.targets.map(name).join(', ')} must save)` : ', but nothing answers'}`;
     case 'divinity.channeled':
       return `${name(p.creatureId)} channels divinity: ${p.name}`;
+    case 'defend.shifted':
+      return `${name(p.creatureId)} turns ${p.amount} of the weapon's bonus to defence (Defending)`;
+    case 'wounds.bled':
+      return `${name(p.creatureId)}'s ${p.wounds === 1 ? 'wound bleeds' : `${p.wounds} wounds bleed`} (Wounding)`;
     case 'raged':
       return `${name(p.creatureId)} ${p.feral ? 'rages at once, surprised or not (Feral Instinct)' : p.frenzy ? 'flies into a frenzied rage' : 'flies into a rage'}`;
     case 'rage.fed':

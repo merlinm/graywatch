@@ -251,6 +251,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
+  'defend.shift',
   'turn.unholy',
   'familiar.strike',
   'mask.don',
@@ -318,6 +319,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
+  'defend.shift',
   'turn.unholy',
   'pet.call',
   'pet.dismiss',
@@ -1478,9 +1480,11 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
 }
 
 /** Whether a hit earns a feature's conditional damage: once a turn, and its condition. */
-function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creature, mode: RollMode, used: string[]): boolean {
+function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creature, mode: RollMode, used: string[], natural: number): boolean {
   if (x.oncePerTurn && used.includes(x.id)) return false;
   if (x.vs && !x.vs.includes(target.creatureType)) return false;
+  if (x.not?.includes(target.creatureType)) return false;
+  if (x.natural20 && natural !== 20) return false;
   if (x.when === 'wounded') return target.hp < target.maxHp;
   if (x.when === 'advantage-or-ally') {
     if (hindered(mode)) return false;
@@ -1700,7 +1704,8 @@ function attackToHit(
     const natural = rollDice('1d20', c.rng).total;
     mirror = { natural, needed, images, struck: natural >= needed };
   }
-  const targetAc = mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac;
+  /* An Arrow-catching shield: +2 AC against ranged attacks. */
+  const targetAc = (mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac) + (t.traits?.arrowCatching && ctx.attack.kind === 'ranged' ? 2 : 0);
   const roll: D20Roll =
     fixed !== undefined
       ? { mode: 'normal', rolls: [fixed], natural: fixed }
@@ -1757,10 +1762,12 @@ function attackToHit(
     outcome = 'hit';
   }
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
+  /* Adamantine armor: a critical hit on it is a normal hit. */
+  if (outcome === 'crit' && t.traits?.adamantine) outcome = 'hit';
   if (attacker.raging !== undefined && isHostile(attacker, t)) feedRage(c, attacker.id);
   /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
   const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
-  const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used));
+  const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used, roll.natural));
   scene(c, {
     type: 'attack.rolled',
     attackerId,
@@ -1882,7 +1889,7 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   const rally = (attacker.rallied ?? 0) + (carry.bonusDamage ?? 0);
   return [
     ...ctx.attack.damage.map((d, k) => (k === 0 && rally ? { ...d, bonus: d.bonus + rally } : d)),
-    ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
+    ...extras.filter((x) => !x.wound).map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
     ...(tally ? [{ dice: `${tally}d4`, bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
     /* A Sigil Knight's lit sigils: 1d4 of each one's element on a weapon hit. */
@@ -1988,7 +1995,15 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     if (bronze) ringBack(c, targetId, attackerId, rung);
     if (deflect && records.every((p) => p.applied === 0)) throwBack(c, targetId, attackerId, carry.attack);
     mothToFlame(c, attackerId, targetId);
+    /* Life-stealing: as many temporary hit points as its necrotic dealt (they do not add up: the more is kept). */
+    const earned = (carry.attack.conditional ?? []).filter((x) => carry.extras.includes(x.id) && !x.wound);
+    const steal = earned.findIndex((x) => x.lifeSteal);
+    const got = steal >= 0 ? (records[carry.attack.damage.length + steal]?.applied ?? 0) : 0;
+    const me = got ? creatureOf(c.w, attackerId) : undefined;
+    if (me && got > me.tempHp) live(c, attackerId, { type: 'tempHp.gained', targetId: attackerId, before: me.tempHp, after: got, source: 'Life-stealing' });
   }
+  /* Wounding: the hit leaves a wound (once a turn). */
+  if ((carry.attack.conditional ?? []).some((x) => x.wound && carry.extras.includes(x.id))) wound(c, attackerId, targetId);
   if (smite) brand(c, attackerId, targetId, smite);
   /* Weight of the Vow: the hit that earned its necrotic drags the target's feet until the end of its next turn. */
   const weighed = carry.extras.includes('weight-of-the-vow') ? creatureOf(c.w, targetId) : undefined;
@@ -2951,6 +2966,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     recharge(c, who);
     zonesAtTurnStart(c, id);
     heroismAtTurnStart(c, id);
+    woundsAtTurnStart(c, id);
     songsAtTurnStart(c, id);
     weaveAtTurnStart(c, id);
     vigilAtTurnStart(c, id);
@@ -3492,6 +3508,41 @@ function zonesAtTurnStart(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
   if (!x) return;
   for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && z.kind !== 'growth' && z.kind !== 'orb' && inZone(c, z, x)) zoneTouch(c, z, id);
+}
+
+/** Wounding: one more wound on the target, all of them in one effect. */
+function wound(c: Ctx, attackerId: string, targetId: string) {
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead) return;
+  const was = t.effects.find((f) => f.mods.wounds);
+  const n = (was?.mods.wounds ?? 0) + 1;
+  if (was) loseEffect(c, targetId, was.id, 'wounded again');
+  gainEffect(c, targetId, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-wound${n}`,
+    spellId: 'wounding',
+    name: n === 1 ? 'Wounded' : `Wounded (${n})`,
+    caster: refOf(c, attackerId),
+    concentration: false,
+    conditions: [],
+    mods: { wounds: n },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: null,
+    tickOn: null,
+  });
+}
+
+/** Wounding, as the holder's turn starts: 1d4 necrotic for each wound, then a DC 15 Constitution save to close them all. */
+function woundsAtTurnStart(c: Ctx, id: string) {
+  const x = creatureOf(c.w, id);
+  const fx = x?.effects.find((f) => f.mods.wounds);
+  if (!x || !fx || !isAlive(x) || x.death.dead) return;
+  const n = fx.mods.wounds!;
+  scene(c, { type: 'wounds.bled', creatureId: id, wounds: n });
+  dealDamage(c, local(c, fx.caster), id, rollDamage(c, x, [{ dice: `${n}d4`, bonus: 0, type: 'necrotic' }], false), false);
+  const after = creatureOf(c.w, id);
+  if (!after || !isAlive(after) || after.death.dead) return;
+  requestSave(c, view(c, id), 'con', 15, 'Wounding', local(c, fx.caster), { op: 'repeat', effectId: fx.id });
 }
 
 /** Heroism: temporary hit points topped up to the spell's amount as the holder's turn starts. */
@@ -6911,6 +6962,29 @@ const HANDLERS: Handlers = {
       endsOnDamage: false,
       endsAt: c.w.scene.clock + 60,
       tickOn: who.id,
+    });
+  },
+
+  /* Defending: on its own turn, once, some of the weapon's bonus moved to AC until the start of its next turn. */
+  'defend.shift'(c, i) {
+    const who = acting(c, i.creatureId);
+    const d = who.traits?.defending ?? fail('invalid', `${who.name} holds no Defending weapon`);
+    if (!Number.isInteger(i.amount) || i.amount < 1 || i.amount > d.bonus) fail('invalid', `move 1 to ${d.bonus} of the bonus`);
+    if ((who.turn.usedOnce ?? []).includes('defending')) fail('invalid', 'once a turn');
+    scene(c, { type: 'defend.shifted', creatureId: who.id, amount: i.amount });
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-defending`,
+      spellId: 'defending',
+      name: 'Defending',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { acBonus: i.amount, defending: i.amount },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 6,
+      tickOn: who.id,
+      nextTurn: true,
     });
   },
 

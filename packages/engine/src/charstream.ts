@@ -1287,7 +1287,7 @@ function inventoryChange(
     case 'adjust': {
       if (!held) fail('invalid', `${sheet.name} has no ${name}`);
       if (!weapon && !armor) fail('invalid', 'only weapons, armor and shields are adjusted');
-      const mod = cleanMod(i.mod, weapon ? 'weapon' : 'armor');
+      const mod = cleanMod(i.mod, weapon ? 'weapon' : armor?.category === 'shield' ? 'shield' : 'armor');
       if (typeof mod === 'string') fail('invalid', mod);
       const at = inventory.find((x) => x.id === itemId)!;
       const base = baseItem(itemId);

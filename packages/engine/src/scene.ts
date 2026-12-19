@@ -539,6 +539,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'reckless.struck':
     case 'frenzy.struck':
       break;
+    case 'defend.shifted': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'defending'];
+      break;
+    }
+    case 'wounds.bled':
+      break;
     case 'arc.leapt':
     case 'storm.called': {
       const turn = s.combat?.turns[e.creatureId];
@@ -1156,6 +1163,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),
     ...(mods.some((m) => m.weaponBonus) ? { weaponBonus: Math.max(...mods.map((m) => m.weaponBonus ?? 0)) } : {}),
     ...(mods.some((m) => m.weaponToHit) ? { weaponToHit: Math.max(...mods.map((m) => m.weaponToHit ?? 0)) } : {}),
+    ...(mods.some((m) => m.defending) ? { defending: Math.max(...mods.map((m) => m.defending ?? 0)) } : {}),
     id,
     kind: t.kind,
     side: t.side,

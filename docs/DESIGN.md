@@ -1012,10 +1012,25 @@ Settled with the project owner (2026-12-11); colours come later.
   type against up to four creature types: ConditionalDamage `vs`), Elemental
   (an element's dice on every hit), Holy Avenger (2d10 radiant against
   fiends and undead; while in hand, `traits.holyAura`: its side within 10 ft,
-  30 for a 17th-level paladin, saves against magic with advantage). A mod
-  made plain puts the item back on its stack. The SRD magic items these make
-  (+1 to +3 weapons, armor and shields, Holy Avenger, Dragon Slayer) are no
-  longer in the catalogue.
+  30 for a 17th-level paladin, saves against magic with advantage), Vicious
+  (7 more on a natural 20: `natural20`), Life-stealing (3d6 necrotic on a
+  natural 20, not on constructs or undead: `not`; as many temporary hit
+  points: `lifeSteal`), Wounding (a hit, once a turn, adds a wound: one
+  'Wounded' effect with `mods.wounds` n; at the holder's turn start n d4
+  necrotic, `wounds.bled`, then a DC 15 Con save ends them), Swift (a copy of
+  its attack as a bonus action, `-swift`), Defending (`traits.defending`:
+  `defend.shift` moves 1 to the bonus of it to AC until the next turn, the
+  weapon's attacks lose as much). Armor: Adamantine (`traits.adamantine`:
+  crits on the wearer are hits), Mithral (no Strength need, no stealth
+  disadvantage), Resistance (one damage type). Shield: Arrow-catching
+  (`traits.arrowCatching`, in use: +2 AC against ranged attacks). Brands are
+  checked per kind (`BRANDS_FOR`); only Bane may come twice. Returning is
+  not a brand: thrown weapons are never used up. A mod made plain puts the
+  item back on its stack. The SRD magic items these make (+1 to +3 weapons,
+  armor and shields, Holy Avenger, Dragon Slayer, vicious weapon, sword of
+  life stealing, sword of wounding, scimitar of speed, defender, adamantine,
+  mithral and resistance armor, arrow-catching shield) are no longer in the
+  catalogue.
 - **Spells**: every spell the character has is listed, tagged "on the map"
   (the engine plays it) or "with the GM" (cast at the table: its slot is
   ticked by hand; the map refuses to cast it). Domain spells are marked ✦.

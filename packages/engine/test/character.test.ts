@@ -26,6 +26,8 @@ import {
   itemRarity,
   RARITIES,
   MAX_CLASSES,
+  cleanMod,
+  withGear,
 } from '../src';
 import { GM, sq, Table } from './helpers';
 
@@ -897,6 +899,46 @@ describe('character stream', () => {
       [1, true],
     ]);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('turns brands into what the scene uses: Swift, Defending, Vicious, Resistance, Adamantine, Mithral, Arrow-catching', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const sheet = () => c.s.sheet!;
+    const adjust = (item: string, mod: unknown) => c.do({ type: 'character.inventory', op: 'adjust', item, mod } as never);
+    const axe = 'srd51:weapon:battleaxe';
+    /* A +2 vicious, swift, defending battleaxe: a bonus-action copy of its attack, and 2 to move to AC. */
+    adjust(axe, { hit: 2, dmg: 2, brands: [{ id: 'vicious' }, { id: 'swift' }, { id: 'defending' }] });
+    const own = sheet().attacks.find((a) => a.source === `${axe}#1`)!;
+    expect(own.conditional).toContainEqual({ id: 'vicious', name: 'Vicious', dice: '7', natural20: true });
+    expect(sheet().attacks.find((a) => a.id === `${own.id}-swift`)).toMatchObject({ bonusAction: true, toHit: own.toHit });
+    expect(sheet().traits?.defending).toEqual({ bonus: 2, attackIds: expect.arrayContaining([own.id]) });
+    expect(adjust(`${axe}#1`, { brands: [{ id: 'swift' }, { id: 'swift' }] })).toMatch(/one swift brand/);
+    expect(adjust(`${axe}#1`, { brands: [{ id: 'mithral' }] })).toMatch(/not a brand for a weapon/);
+    /* Armor of fire resistance, adamantine. */
+    const armor = sheet().armorWorn!;
+    expect(adjust(armor, { brands: [{ id: 'arrow-catching' }] })).toMatch(/not a brand for armor/);
+    adjust(armor, { brands: [{ id: 'resistance', type: 'fire' }, { id: 'adamantine' }] });
+    expect(sheet().resist).toContain('fire');
+    expect(sheet().traits?.adamantine).toBe(true);
+    /* An arrow-catching shield counts only in use. */
+    const shield = 'srd51:armor:shield';
+    if (!sheet().items.some((x) => x.id === shield)) c.do({ type: 'character.inventory', op: 'add', item: shield });
+    adjust(shield, { brands: [{ id: 'arrow-catching' }] });
+    c.do({ type: 'character.inventory', op: 'wield', hand: 'unarmed' });
+    c.do({ type: 'character.inventory', op: 'equip', item: `${shield}#1`, on: true });
+    expect(sheet().traits?.arrowCatching).toBe(true);
+    c.do({ type: 'character.inventory', op: 'equip', item: `${shield}#1`, on: false });
+    expect(sheet().traits?.arrowCatching).toBeUndefined();
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+    /* Mithral: no Strength needed, no stealth lost. */
+    const plate = withGear(SRD_CONTENT, [{ id: 'srd51:armor:plate#1', mod: { brands: [{ id: 'mithral' }] } }]).armor.find(
+      (a) => a.id === 'srd51:armor:plate#1',
+    );
+    expect(plate).toMatchObject({ strength: 0, stealthDisadvantage: false });
+    expect(cleanMod({ brands: [{ id: 'resistance', type: 'fire' }] }, 'shield')).toMatch(/not a brand for a shield/);
   });
 
   it('keeps a thrown set apart: darts go there, a dagger readied to throw, and slots for wondrous items', () => {
