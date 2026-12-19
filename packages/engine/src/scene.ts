@@ -20,6 +20,7 @@ import {
 import { abilityMod } from './rules';
 import { monster, otherSpeeds, weaponEffectsOf } from './content';
 import { MONSTER_ART } from './tokenArt';
+import { spellEntry } from './spells';
 import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors, withinFt } from './grid';
 
@@ -896,6 +897,14 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
  */
 function withActions(sheet: CharacterSheet): Spellcasting | null {
   const sc = sheet.spellcasting ? structuredClone(sheet.spellcasting) : null;
+  /* Ritual Casting (bard, cleric, druid, wizard): the ritual spells it knows or has prepared; a wizard's, all those in its spellbook. */
+  if (sc) {
+    const rituals = (sheet.castings ?? (sheet.casting ? [sheet.casting] : []))
+      .filter((x) => RITUAL_LISTS.includes(x.list))
+      .flatMap((x) => (x.prepares === 'spellbook' ? x.spellbook : [...x.prepared, ...x.always]))
+      .filter((id) => spellEntry(id)?.ritual);
+    if (rituals.length) sc.rituals = [...new Set(rituals)];
+  }
   const actions = [...new Set(sheet.features.flatMap((f) => (f.data?.action ? [f.data.action] : [])))];
   if (!actions.length) return sc;
   const con = abilityMod(sheet.abilities.con);
@@ -905,6 +914,9 @@ function withActions(sheet: CharacterSheet): Spellcasting | null {
   out.bySpell = { ...out.bySpell, ...Object.fromEntries(actions.map((id) => [id, own])) };
   return out;
 }
+
+/** The class lists that cast rituals (Ritual Casting). */
+const RITUAL_LISTS = ['bard', 'cleric', 'druid', 'wizard'];
 
 /** A character's combat stats, straight from its sheet. */
 export function characterStats(sheet: CharacterSheet): CreatureStats {

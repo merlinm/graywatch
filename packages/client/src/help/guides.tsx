@@ -909,7 +909,14 @@ const HOUSE_RULES: HelpGuide = {
             cleric level, and the GM says how; answered, it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i>{' '}
             (start menu) spends the lowest slot left and tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are
             on the map, not where or how many. With <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and
-            spell-grown plants still do.
+            spell-grown plants still do. <i>Hide in Plain Sight</i> is in the start menu out of a fight: camouflaged, your Stealth checks get +10 until you
+            move. <i>Favored Enemy</i> and <i>Natural Explorer</i> stay with the GM: they are about tracking, lore and travel, not the map.
+          </li>
+          <li>
+            <b>Ritual Casting</b> (bard, cleric, druid, wizard). Out of a fight, a spell with the ritual tag that you know or have prepared (a wizard: any in
+            the spellbook, prepared or not) is cast as a ritual, with no slot: the <i>Ritual</i> chip is lit when you pick it, and a click turns it off to spend
+            a slot instead. A ritual takes ten minutes more; the clock does not move by itself, so the GM moves it if that matters. Most ritual spells are
+            played with the GM: their rows say <i>ritual · with GM</i>, and casting one as a ritual needs no slot ticked.
           </li>
           <li>
             <b>Druid.</b> <i>Wild Shape</i> is in the start menu (a list of the beasts your level allows) and on the sheet: an action and a use. The token

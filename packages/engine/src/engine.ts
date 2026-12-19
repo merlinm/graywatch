@@ -229,6 +229,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'siphon',
   'glass.step',
   'shadows.merge',
+  'camouflage',
   'offering.give',
   'nova',
   'chain.bind',
@@ -296,6 +297,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'siphon',
   'glass.step',
   'shadows.merge',
+  'camouflage',
   'offering.give',
   'nova',
   'chain.bind',
@@ -4568,6 +4570,8 @@ interface CastPlan {
   empower: number;
   /** Crimson Rite: no slot spent, hit points instead. */
   rite: boolean;
+  /** Cast as a ritual: no slot spent. */
+  ritual: boolean;
   /** Granted by a feature: `free`, no slot spent; `limited`, once between long rests. */
   grant: { free: boolean; limited: boolean } | null;
   /** Cast from the Mirrorsoul's reflection: its space; or a touch spell delivered by the caster's familiar (`familiar`). */
@@ -4631,7 +4635,14 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   }
   if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot cast right now`);
   const sc = who.spellcasting;
-  if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
+  /* Ritual Casting: a ritual spell, out of a fight, with no slot; a wizard's from the spellbook, prepared or not. */
+  const ritual = !!i.ritual;
+  if (ritual) {
+    if (!sp.ritual) fail('invalid', `${sp.name} is not a ritual`);
+    if (!sc?.rituals?.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name} as a ritual`);
+    if (inFight) fail('wrong_mode', `a ritual takes ten minutes more to cast: not in the middle of combat`);
+    if (i.rite || (Array.isArray(i.meta) && i.meta.length) || i.ward) fail('invalid', 'a ritual is cast as it is: no Metamagic or Crimson Rite');
+  } else if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
   if (actionUses(sp)) {
     const used = who.usesSpent?.[actionUseKey(sp.id)] ?? 0;
     if (used >= actionUses(sp))
@@ -4666,6 +4677,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     fail('no_slot', `${who.name} has used ${grant!.source}: it comes back after a ${grant!.per === 'short' ? 'short or long' : 'long'} rest`);
   if (free && rite) fail('invalid', `${sp.name} needs no slot: no Crimson Rite for it`);
   if (free) slot = grant!.level ?? sp.level;
+  else if (ritual) slot = sp.level;
   else if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
@@ -4822,6 +4834,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     points,
     ward,
     rite,
+    ritual,
     glass,
     ...spellMeta(c, who, meta, targets, i.heightened),
   };
@@ -4901,11 +4914,12 @@ function castSpell(c: Ctx, asked: CastPlan) {
     ...(plan.meta.length ? { meta: plan.meta } : {}),
     ...(plan.points ? { points: plan.points } : {}),
     ...(plan.rite ? { rite: true } : {}),
+    ...(plan.ritual ? { ritual: true } : {}),
     ...(plan.glass ? { from: { ...plan.glass.pos } } : {}),
     ...(plan.glass?.familiar ? { via: plan.glass.id } : {}),
     ...(keptOff.length ? { warded: keptOff } : {}),
   });
-  if (slot > 0 && !plan.rite && !plan.grant?.free) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (slot > 0 && !plan.rite && !plan.ritual && !plan.grant?.free) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
   if (plan.grant?.limited)
     live(c, caster.id, {
       type: 'uses.spent',
@@ -5316,12 +5330,19 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   const who = view(c, i.casterId);
   control(c, who);
   const sc = who.spellcasting;
-  if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
+  const fighting = c.w.scene.mode === 'combat' && !!c.w.scene.combat?.turns[who.id];
+  /* Ritual Casting by hand too: out of a fight, no slot. */
+  const ritual = !!i.ritual;
+  if (ritual) {
+    if (!sp.ritual || !sc?.rituals?.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name} as a ritual`);
+    if (fighting) fail('wrong_mode', 'a ritual takes ten minutes more to cast: not in the middle of combat');
+  } else if (!sc || !sc.spells.includes(sp.id)) fail('unknown_spell', `${who.name} cannot cast ${sp.name}`);
   const key = actionUseKey(sp.id);
   if (actionUses(sp) && (who.usesSpent?.[key] ?? 0) >= actionUses(sp))
     fail('no_slot', sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} as often as it can before resting`);
   let slot = 0;
-  if (sp.level > 0) {
+  if (ritual) slot = sp.level;
+  else if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
     if ((sc!.slots[slot] ?? 0) - (who.slotsUsed[slot] ?? 0) <= 0) fail('no_slot', `${who.name} has no level ${slot} slots left`);
@@ -5339,10 +5360,20 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
     } catch {
       area = [];
     }
-  const fighting = c.w.scene.mode === 'combat' && !!c.w.scene.combat?.turns[who.id];
   const cost = fighting && sp.castingTime !== 'longer' ? sp.castingTime : 'none';
-  scene(c, { type: 'spell.cast', casterId: who.id, spellId: sp.id, slot, cost, targets: area ? [] : ids, point, toward, area });
-  if (slot > 0) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
+  scene(c, {
+    type: 'spell.cast',
+    casterId: who.id,
+    spellId: sp.id,
+    slot,
+    cost,
+    targets: area ? [] : ids,
+    point,
+    toward,
+    area,
+    ...(ritual ? { ritual: true } : {}),
+  });
+  if (slot > 0 && !ritual) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
   if (actionUses(sp)) live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: (who.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
   if (!sp.concentration) return;
   if (who.concentratingOn) endConcentration(c, who.id, `${who.name} cast ${sp.name}`);
@@ -7826,6 +7857,35 @@ const HANDLERS: Handlers = {
     });
   },
 
+  /* Hide in Plain Sight: a minute's camouflage, so never in a fight; it holds until the ranger moves of its own accord. */
+  camouflage(c, i) {
+    const who = view(c, i.creatureId);
+    noPending(c);
+    control(c, who);
+    if (!who.traits?.camouflage) fail('invalid', `${who.name} has no Hide in Plain Sight`);
+    const on = who.effects.find((fx) => fx.mods.stealthBonus && fx.spellId === 'hide-in-plain-sight');
+    if (on) {
+      loseEffect(c, who.id, on.id, 'stood down');
+      return;
+    }
+    if (c.w.scene.mode === 'combat' && who.inCombat) fail('wrong_mode', 'camouflage takes a minute: not in the middle of a fight');
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-camo`,
+      spellId: 'hide-in-plain-sight',
+      name: 'Camouflaged',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { untilMoves: true, stealthBonus: 10 },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+      untilTurnEnd: null,
+    });
+  },
+
   'mask.don'(c, i) {
     /* An action on its own turn in a fight; out of one, any time. */
     const seen = view(c, i.creatureId);
@@ -8839,7 +8899,12 @@ const HANDLERS: Handlers = {
       const who = view(c, i.check.creatureId);
       control(c, who);
       creatureId = who.id;
-      const { bonus, name, ability } = checkBonus(c, who, i.check.kind, i.check.key);
+      const own = checkBonus(c, who, i.check.kind, i.check.key);
+      const { name, ability } = own;
+      /* Hide in Plain Sight: +10 to Stealth while camouflaged. */
+      const camo = i.check.kind === 'skill' && i.check.key === 'stealth' ? Math.max(0, ...who.effects.map((fx) => fx.mods.stealthBonus ?? 0)) : 0;
+      const bonus = own.bonus + camo;
+      if (camo) label ??= `${name} (camouflaged, +${camo})`;
       /* A feature's advantage on checks with this ability (Stubborn: Charisma) adds to the mode asked for. */
       if (i.check.kind !== 'save' && (who.traits?.checkAdvantage ?? []).some((x) => x.abilities.includes(ability)))
         /* Any advantage and any disadvantage cancel; advantage on a double stays double. */

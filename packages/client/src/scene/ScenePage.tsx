@@ -1699,7 +1699,14 @@ export function ScenePage({
       (engineOff || !metaFor(who, sp, a.slot, !!world && !!reflectionOf(world, who)))
     ) {
       setAction(null);
-      void submit({ type: 'cast', casterId: who.id, spellId: sp.id, slot: a.slot, ...(a.variant ? { variant: a.variant } : {}) });
+      void submit({
+        type: 'cast',
+        casterId: who.id,
+        spellId: sp.id,
+        slot: a.slot,
+        ...(a.variant ? { variant: a.variant } : {}),
+        ...(a.ritual ? { ritual: true } : {}),
+      });
       return;
     }
     setAction(a);
@@ -1762,6 +1769,7 @@ export function ScenePage({
       ...(a.meta?.length ? { meta: a.meta } : {}),
       ...(a.ward ? { ward: true } : {}),
       ...(a.rite ? { rite: true } : {}),
+      ...(a.ritual ? { ritual: true } : {}),
       ...(a.glass ? { glass: true } : {}),
       ...(a.familiar ? { familiar: true } : {}),
     };
@@ -3477,7 +3485,7 @@ export function ScenePage({
                   </span>
                 </span>
               )}
-              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && !actor?.spellcasting?.grants?.[castSpell.id]?.free && (
+              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && !action.ritual && !actor?.spellcasting?.grants?.[castSpell.id]?.free && (
                 <Upcast
                   base={castSpell.level}
                   slot={action.slot}
@@ -3498,23 +3506,32 @@ export function ScenePage({
                   caster={actor}
                   spell={castSpell}
                   slot={action.slot}
-                  pick={{ meta: action.meta ?? [], ward: !!action.ward, rite: !!action.rite, glass: !!action.glass, familiar: !!action.familiar }}
+                  pick={{
+                    meta: action.meta ?? [],
+                    ward: !!action.ward,
+                    rite: !!action.rite,
+                    glass: !!action.glass,
+                    familiar: !!action.familiar,
+                    ritual: !!action.ritual,
+                  }}
                   reflection={!!world && !!reflectionOf(world, actor)}
                   familiar={!!world && petsOf(world, actor.id, FAMILIAR).length > 0}
-                  onChange={({ meta, ward, rite, glass, familiar }) => {
+                  onChange={({ meta, ward, rite, glass, familiar, ritual }) => {
                     /* Twinned no more: the second target goes. */
                     const twin = meta.includes('twinned');
                     const keep = twin ? action.targets : action.targets.slice(0, Math.max(1, targetCount() - (action.meta?.includes('twinned') ? 1 : 0)));
                     /* Crimson Rite takes a level the caster has slots of; without it, one with a slot left. */
                     const rites = riteSlots(actor).filter((l) => l >= castSpell.level);
-                    const slot = rite
-                      ? rites.includes(action.slot)
-                        ? action.slot
-                        : (rites[0] ?? action.slot)
-                      : slotsLeft(action.slot) > 0
-                        ? action.slot
-                        : castStart(actor, castSpell.level, castSpell.id).slot;
-                    setAction({ ...action, meta, ward, rite, glass, familiar, slot, targets: keep });
+                    const slot = ritual
+                      ? castSpell.level
+                      : rite
+                        ? rites.includes(action.slot)
+                          ? action.slot
+                          : (rites[0] ?? action.slot)
+                        : slotsLeft(action.slot) > 0
+                          ? action.slot
+                          : castStart(actor, castSpell.level, castSpell.id).slot;
+                    setAction({ ...action, meta, ward, rite, glass, familiar, ritual, slot, targets: keep });
                   }}
                 />
               )}

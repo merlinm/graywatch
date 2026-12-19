@@ -333,7 +333,7 @@ export function Sheet({
   const sheet = character?.sheet ?? null;
   const t = c.turn;
   /* Every spell, castable here or not: those settled with the GM are listed so their slots can be ticked by hand. */
-  const known = (c.spellcasting?.spells ?? [])
+  const known = [...new Set([...(c.spellcasting?.spells ?? []), ...(c.inCombat ? [] : (c.spellcasting?.rituals ?? []))])]
     .map((id) => spellEntry(id))
     .filter((s): s is SpellEntry => !!s)
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -1096,11 +1096,14 @@ export function Sheet({
                         if (!playable(s))
                           return (
                             <li key={s.id}>
-                              <div className="row gm" title={`Played with the GM: tick its slot off by hand. ${s.summary}`}>
+                              <div
+                                className="row gm"
+                                title={`Played with the GM: tick its slot off by hand${c.spellcasting?.rituals?.includes(s.id) ? ', or cast it as a ritual out of a fight: no slot, ten minutes more' : ''}. ${s.summary}`}
+                              >
                                 <span className="row-name">
                                   {s.name} <ConcBadge spell={s} size={13} />
                                 </span>
-                                <span className="row-num">with GM</span>
+                                <span className="row-num">{c.spellcasting?.rituals?.includes(s.id) ? 'ritual · with GM' : 'with GM'}</span>
                                 <span className="row-sub">{s.summary}</span>
                               </div>
                               <ShareSpell spell={s} onShare={share(s)} />

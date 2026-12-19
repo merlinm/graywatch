@@ -150,7 +150,8 @@ export function StartMenu({
   };
   const cast = (s: SpellEntry) => pick({ kind: 'cast', spellId: s.id, ...castStart(c, s.level, s.id), targets: [] });
 
-  const known = (c.spellcasting?.spells ?? [])
+  /* Out of a fight, a wizard's rituals in the spellbook too, prepared or not (Ritual Casting). */
+  const known = [...new Set([...(c.spellcasting?.spells ?? []), ...(c.inCombat ? [] : (c.spellcasting?.rituals ?? []))])]
     .map((id) => spellEntry(id))
     .filter((s): s is SpellEntry => !!s && playable(s) && castableLevel(s.level, s.id))
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));

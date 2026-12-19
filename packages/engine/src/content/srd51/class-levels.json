@@ -2178,7 +2178,7 @@
             "id": "hide-in-plain-sight",
             "name": "Hide in Plain Sight",
             "summary": "Spend 1 minute camouflaging yourself against natural ground or a wall: while you stay still, Dexterity (Stealth) checks to hide get +10.",
-            "automated": false
+            "automated": true
           }
         ]
       },

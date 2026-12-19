@@ -518,6 +518,8 @@ export interface CreatureTraits {
   dryadSong?: { count: number; wolves: boolean; uses: number };
   /** One with Shadows: as an action in dim light or darkness, invisible until it moves, attacks or casts. */
   shadowMerge?: boolean;
+  /** Hide in Plain Sight (ranger): a minute's camouflage, out of a fight; +10 to Stealth checks until it moves. */
+  camouflage?: boolean;
   /** Dark One's Own Luck: a die it adds to a save it failed and could turn round, `uses` times between rests (Vitals.usesSpent[featureId]). */
   ownLuck?: { featureId: string; name: string; die: string; uses: number };
   /** Indomitable: a failed save rolled again (the new roll stands), `uses` times a long rest (Vitals.usesSpent[featureId]); its switch is reactionOrders['indomitable']. */
@@ -676,6 +678,8 @@ export interface Spellcasting {
   slots: number[];
   /** Spells a feature lets it cast its own way (an invocation, Mystic Arcanum), by spell id. */
   grants?: Record<string, SpellGrant>;
+  /** Ritual Casting: ritual spells it may cast as rituals, with no slot, out of a fight (a wizard's from its spellbook, prepared or not). */
+  rituals?: string[];
 }
 
 /**
@@ -946,6 +950,8 @@ export interface EffectMods {
   untilActs?: boolean;
   /** The effect ends once its holder moves (One with Shadows). */
   untilMoves?: boolean;
+  /** More on its Stealth checks (Hide in Plain Sight: 10). */
+  stealthBonus?: number;
   /** Blurred (Blur): attacks against it have disadvantage. */
   blurred?: boolean;
   /** Illusory duplicates left (Mirror Image): an attack against it may go to one of them instead. */
@@ -2036,6 +2042,8 @@ export type SceneIntent =
   | { type: 'mask.don'; creatureId: string; mask: Mask }
   /** One with Shadows: invisible, in dim light or darkness, until it moves, attacks or casts. */
   | { type: 'shadows.merge'; creatureId: string }
+  /** Hide in Plain Sight: a minute spent camouflaged, out of a fight; +10 to Stealth checks until it moves (again to stand it down). */
+  | { type: 'camouflage'; creatureId: string }
   | { type: 'offering.give'; creatureId: string }
   | { type: 'nova'; creatureId: string }
   | { type: 'chain.bind'; creatureId: string; targetId: string }
@@ -2225,6 +2233,8 @@ export type SceneIntent =
       ward?: boolean;
       /** Crimson Rite (Bloodbound): no slot spent, 5 hit points a slot level instead. */
       rite?: boolean;
+      /** Ritual Casting: cast as a ritual, out of a fight, with no slot (it takes ten minutes more). */
+      ritual?: boolean;
       /** Mirrorsoul: cast from the reflection's space (range, sight and areas measured from it). */
       glass?: boolean;
       /** A touch spell delivered by the caster's familiar (within 100 ft), with its reaction. */
@@ -2764,6 +2774,8 @@ export type SceneEvent =
       points?: number;
       /** Cast by Crimson Rite (no slot); `from`: the Mirrorsoul's reflection's space, where it was cast from. */
       rite?: boolean;
+      /** Cast as a ritual: no slot. */
+      ritual?: boolean;
       from?: Cell;
       /** Delivered by the caster's familiar (its token id): `from` is its space. */
       via?: string;

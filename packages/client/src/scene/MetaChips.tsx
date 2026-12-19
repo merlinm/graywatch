@@ -49,8 +49,17 @@ const WHAT: Record<Metamagic, string> = {
 const dealt = (sp: SpellDef) =>
   sp.steps.flatMap((st) => ((st.op === 'save' || st.op === 'damage' || st.op === 'attack') && st.damage ? st.damage.map((d) => d.type) : []));
 
-/** What a cast at this level starts with: the usual slot, or Crimson Rite's when no slot of that level or higher is left. */
-export function castStart(c: Creature, level: number, spellId?: string): { slot: number; rite?: true } {
+/** Ritual Casting: can it cast this spell as a ritual now (out of a fight, in its own shape)? */
+export function ritualOk(c: Creature, spellId?: string): boolean {
+  return !!spellId && !c.inCombat && !c.form && !!c.spellcasting?.rituals?.includes(spellId);
+}
+
+/**
+ * What a cast at this level starts with: out of a fight, a ritual spell as a ritual (no slot spent); else the usual slot,
+ * or Crimson Rite's when no slot of that level or higher is left.
+ */
+export function castStart(c: Creature, level: number, spellId?: string): { slot: number; rite?: true; ritual?: true } {
+  if (ritualOk(c, spellId)) return { slot: level, ritual: true };
   const slots = c.spellcasting?.slots ?? [];
   /* Granted with no slot (an invocation, Mystic Arcanum): at its own level. */
   const grant = spellId ? c.spellcasting?.grants?.[spellId] : undefined;
@@ -64,6 +73,7 @@ export function castStart(c: Creature, level: number, spellId?: string): { slot:
 export function castable(c: Creature, level: number, spellId?: string): boolean {
   /* In a beast's shape (Wild Shape), none. */
   if (c.form) return false;
+  if (ritualOk(c, spellId)) return true;
   const grant = spellId ? c.spellcasting?.grants?.[spellId] : undefined;
   /* A grant once between long rests, spent: only a slot cast of a spell known besides. */
   const spent = !!grant?.per && (c.usesSpent?.[grantKey(spellId!)] ?? 0) >= 1;
@@ -81,11 +91,12 @@ export function metaFor(c: Creature, sp: SpellDef, slot: number, reflection = fa
     known.length > 0 ||
     (!!c.traits?.affinity && dealt(sp).includes(c.traits.affinity)) ||
     (sp.level > 0 && riteSlots(c).some((l) => l >= sp.level)) ||
-    (reflection && sp.id !== MIRROR_REFLECTION)
+    (reflection && sp.id !== MIRROR_REFLECTION) ||
+    ritualOk(c, sp.id)
   );
 }
 
-export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean; familiar: boolean };
+export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean; familiar: boolean; ritual: boolean };
 
 export function MetaChips({
   caster,
@@ -106,13 +117,31 @@ export function MetaChips({
   familiar: boolean;
   onChange(next: MetaPick): void;
 }) {
-  const { meta, ward, rite, glass, familiar } = pick;
+  const { meta, ward, rite, glass, familiar, ritual } = pick;
+  const rituals = ritualOk(caster, sp.id);
+  const ritualChip = rituals && (
+    <button
+      type="button"
+      className={`meta-chip ritual ${ritual ? 'on' : ''}`}
+      aria-pressed={ritual}
+      title={
+        ritual
+          ? 'Ritual: cast with no slot, taking ten minutes more. Click to spend a slot instead'
+          : 'Ritual: cast it with no slot, taking ten minutes more (out of a fight only)'
+      }
+      onClick={() => onChange(ritual ? { ...pick, ritual: false } : { meta: [], ward: false, rite: false, glass, familiar, ritual: true })}
+    >
+      Ritual
+    </button>
+  );
+  /* As a ritual, no Metamagic or Crimson Rite: the ritual's chip alone, and the glass or the familiar. */
+  if (ritual) return <span className="meta-chips">{ritualChip}</span>;
   const touch = hasFamiliar && sp.rangeFt === 'touch';
   const known = (caster.traits?.metamagic ?? []).filter((m) => m !== 'subtle');
   const affinity = caster.traits?.affinity && dealt(sp).includes(caster.traits.affinity) ? caster.traits.affinity : null;
   const rites = sp.level > 0 ? riteSlots(caster).filter((l) => l >= sp.level) : [];
   const mirror = reflection && sp.id !== MIRROR_REFLECTION;
-  if (!known.length && !affinity && !rites.length && !rite && !mirror && !touch) return null;
+  if (!known.length && !affinity && !rites.length && !rite && !mirror && !touch && !rituals) return null;
   const own = sorceryLeft(caster);
   const riteHp = rite ? RITE_PER_LEVEL * slot : 0;
   /* A Bloodbound pays what it lacks in hit points, 3 a point, never down to 0. */
@@ -153,6 +182,7 @@ export function MetaChips({
           ♥{blood}
         </small>
       )}
+      {ritualChip}
       {chips}
       {affinity && (
         <button

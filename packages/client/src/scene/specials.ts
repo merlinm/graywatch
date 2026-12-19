@@ -625,6 +625,21 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       lit: hidden,
     });
   }
+  /* Hide in Plain Sight: a minute's camouflage out of a fight; +10 to Stealth until it moves. */
+  if (c.traits?.camouflage) {
+    const on = c.effects.some((f) => f.spellId === 'hide-in-plain-sight');
+    out.push({
+      key: 'camouflage',
+      name: on ? 'Camouflaged' : 'Hide in Plain Sight',
+      cost: 'free',
+      title: on
+        ? 'Camouflaged: +10 to Stealth checks until you move. Click to stand it down'
+        : 'Spend a minute camouflaging yourself against the ground or a wall: +10 to Stealth checks until you move',
+      why: on ? null : c.inCombat ? 'takes a minute: not in a fight' : null,
+      intent: { type: 'camouflage', creatureId: c.id },
+      lit: on,
+    });
+  }
   /* The College of Song: a verse is a bonus action and an inspiration die, three rounds, no concentration. */
   const verses = c.traits?.verses;
   if (verses) {

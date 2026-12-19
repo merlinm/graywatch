@@ -23,6 +23,8 @@ export type Action =
       ward?: boolean;
       /** Crimson Rite (Bloodbound): paid in hit points, no slot. */
       rite?: boolean;
+      /** Ritual Casting: no slot, out of a fight (ten minutes more). */
+      ritual?: boolean;
       /** Mirror Spells (Mirrorsoul): cast from the reflection's space. */
       glass?: boolean;
       /** A touch spell delivered by the caster's familiar. */
