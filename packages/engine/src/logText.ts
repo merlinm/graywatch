@@ -163,6 +163,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)}'s strike carries venom into ${name(p.targetId)} (Venom Fang)`;
     case 'fangs.struck':
       return `${name(p.creatureId)} strikes out a thousand ways (Thousand Fangs)${p.targets.length ? `: ${p.targets.map(name).join(', ')}` : ', and no foe is in reach'}`;
+    case 'school.used':
+      return p.note ? `${name(p.creatureId)}'s ${p.name}: ${p.note}` : `${name(p.creatureId)} uses ${p.name}${p.targetId ? ` on ${name(p.targetId)}` : ''}`;
     case 'lantern.set':
       return p.open ? `${name(p.creatureId)} opens their inner lantern` : `${name(p.creatureId)} shutters their inner lantern`;
     case 'moth.darted':
@@ -250,7 +252,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.luck ? ` + ${p.luck.roll} (${p.luck.name})` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}${p.rerolled ? ` (${p.rerolled.name}: rolled again after ${roll(p.rerolled.roll)}+${p.bonus} = ${p.rerolled.total})` : ''}`}`;
     case 'spell.cast':
-      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}${p.rite ? ', by Crimson Rite' : ''}${p.ritual ? ', as a ritual (ten minutes more)' : ''}${p.via ? `, through ${name(p.via)}` : p.from ? ', through the reflection' : ''}${p.warded?.length ? `. A globe keeps it from ${(p.warded as string[]).map(name).join(', ')}` : ''}`;
+      return `${name(p.casterId)} casts ${spellName(p.spellId)}${p.slot ? ` (level ${p.slot})` : ''}${p.targets.length ? ` at ${p.targets.map(name).join(', ')}` : ''}${p.meta?.length ? `, ${(p.meta as Metamagic[]).map((m) => METAMAGIC_NAMES[m]).join(' and ')}` : ''}${p.points ? ` (${p.points} sorcery point${p.points === 1 ? '' : 's'})` : ''}${p.rite ? ', by Crimson Rite' : ''}${p.ritual ? ', as a ritual (ten minutes more)' : ''}${p.swift ? ', by Swift Change (no slot)' : ''}${p.via ? `, through ${name(p.via)}` : p.from ? ', through the reflection' : ''}${p.warded?.length ? `. A globe keeps it from ${(p.warded as string[]).map(name).join(', ')}` : ''}`;
     case 'save.prompted':
       return `${name(p.prompt.creatureId)} must make a ${p.prompt.ability.toUpperCase()} save (${p.prompt.label})`;
     case 'reaction.pending':

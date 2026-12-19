@@ -272,6 +272,8 @@ export interface CreatureTraits {
   potentCantrip?: boolean;
   /** Sculpt Spells: its evocation spells spare 1 + the spell's level of its allies caught in them (they succeed and take nothing). */
   sculptSpells?: boolean;
+  /** An original arcane school's features (a wizard): see WizardSchool. */
+  wizard?: WizardSchool;
   /** The Metamagic options it knows (a sorcerer); paid from its sorcery points. */
   metamagic?: Metamagic[];
   /** Elemental Affinity: the damage type it may spend a sorcery point to resist, casting a spell of it. */
@@ -577,7 +579,50 @@ export interface KengoTraits {
 /** What a save is against, for advantages that only count against some things. */
 /** What a save is against, for features that give advantage on some ('concentration': keeping a spell up after damage). */
 /** `careful`: Careful Spell, the save is made at once; `heightened`: Heightened Spell, it is made with disadvantage. */
-export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concentration' | 'careful' | 'heightened';
+export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concentration' | 'careful' | 'heightened' | 'foreseen';
+
+/** A wizard's school acts: Flicker, Read the Foe, Alchemic Shift, Unravel, Doorstep, Compelled Step, Puppet's String, Decoy, Bone Servant. */
+export type SchoolAct = 'flicker' | 'read' | 'shift' | 'unravel' | 'doorstep' | 'compel' | 'puppet' | 'decoy' | 'bone';
+/** Alchemic Shift's forms: swimming and climbing, eyes for the dark, or quicker legs. */
+export type ShiftForm = 'swim' | 'sight' | 'speed';
+export const SHIFT_FORMS: readonly ShiftForm[] = ['swim', 'sight', 'speed'];
+
+/**
+ * An original arcane school's features, as a wizard has them (each feature
+ * once a rest is kept under its own id in usesSpent). `int`: its
+ * Intelligence modifier (at least 1); `dc`: its spell save DC.
+ */
+export interface WizardSchool {
+  int: number;
+  dc: number;
+  /** Glass. Refraction: a radiant spell attack's hit splits a beam onto another foe within 10 ft of the target. Dazzling Shell: unarmored, a creature that hits it in melee has disadvantage on its next attack. */
+  refraction?: boolean;
+  dazzle?: boolean;
+  /** Abjuration. Warding Glyph: its abjuration spells of 1st level or higher leave a 10-ft glyph (+2 AC and saves for its side) until its next turn. Null Field: its side within 10 ft takes `int` less from each foe's damaging spell. Unravel: an action, once a long rest. */
+  glyph?: boolean;
+  nullField?: boolean;
+  unravel?: boolean;
+  /** Conjuration. Doorstep: a 10-ft teleport after casting a conjuration spell of 1st level or higher. Volatile Summons: what its spells call up hits for `int` more and bursts at 0 hit points. */
+  doorstep?: boolean;
+  volatile?: boolean;
+  /** Divination. Read the Foe: a bonus action, once a short rest. Unblinking: never surprised (+5 passive Perception on the sheet). Seen It Before: one that hits it is read until the end of its next turn. */
+  read?: boolean;
+  unblinking?: boolean;
+  seen?: boolean;
+  /** Enchantment. Compelled Step: a creature failing a save against its enchantment spell may be walked 10 ft. Puppet's String: a bonus action, once a long rest. */
+  compel?: boolean;
+  puppet?: boolean;
+  /** Illusion. Flicker: a bonus action, once a short rest. Decoy: a bonus action, once a short rest. */
+  flicker?: boolean;
+  decoy?: boolean;
+  /** Necromancy. Withering: its necrotic spells halve the healing of those they hurt until its next turn. Bone Servant: a bonus action, once a long rest. */
+  wither?: boolean;
+  bone?: boolean;
+  /** Transmutation. Alchemic Shift: a bonus action, once a short rest. Hardened Skin: +1 AC until its next turn after a transmutation spell of 1st level or higher. Swift Change: once a long rest, a slotless transmutation spell of 1st to 3rd level. */
+  shift?: boolean;
+  hardened?: boolean;
+  swift?: boolean;
+}
 
 export type Side = 'party' | 'foe' | 'neutral';
 
@@ -956,6 +1001,19 @@ export interface EffectMods {
   stealthBonus?: number;
   /** Blurred (Blur): attacks against it have disadvantage. */
   blurred?: boolean;
+  /** Dazzled (Dazzling Shell): disadvantage on its next attack roll, which uses this up. */
+  dazzled?: boolean;
+  /** Read (Read the Foe): disadvantage on attacks against this diviner and creatures within 5 ft of it. Seen (Seen It Before): against this diviner, who saves against it with advantage. */
+  readBy?: string;
+  seenBy?: string;
+  /** Withered (Withering): healing gives it half as much. */
+  withered?: boolean;
+  /** Doorstep: a 10-ft teleport it may still take, this turn. */
+  doorstep?: boolean;
+  /** Compelled Step: it may walk this creature (it failed a save against its enchantment) up to 10 ft, this turn. */
+  compel?: string;
+  /** Alchemic Shift: shallow water costs it nothing more (the climb comes by `climbing`). */
+  swimming?: boolean;
   /** Illusory duplicates left (Mirror Image): an attack against it may go to one of them instead. */
   images?: number;
   /** Its weapon hits deal these dice more, of this type (Divine Favor: 1d4 radiant). */
@@ -1232,6 +1290,8 @@ export type SaveOutcome =
       heightened?: boolean;
       /** Sculpt Spells (evocation): it succeeds, and takes nothing where it would take half. */
       sculpted?: boolean;
+      /** A spell's save (not a feature's): its school, for what a wizard's school does with it (Null Field, Withering, Compelled Step). */
+      school?: string;
     }
   /** Keep concentrating, or lose the effect. */
   | { op: 'concentration'; effectId: string }
@@ -1790,6 +1850,13 @@ export interface Creature extends CreatureStats, Vitals {
   lethargic: boolean;
   /** Blur: attacks against it have disadvantage. */
   blurred?: boolean;
+  /** Alchemic Shift (a Transmuter): shallow water costs it nothing more. */
+  swimming?: boolean;
+  /** Dazzling Shell: disadvantage on its next attack roll. */
+  dazzled?: boolean;
+  /** The diviners reading it (Read the Foe) and those that have seen it before (Seen It Before). */
+  readBy?: string[];
+  seenBy?: string[];
   /** Shimmery Barbs: advantage on its next attack roll. */
   edge?: boolean;
   /** Shimmery Barbs: disadvantage on the next attack roll against it. */
@@ -1890,6 +1957,8 @@ export interface SpellZone {
    * area from outside (a beam, another's aura) stops at its edge.
    */
   globe?: number;
+  /** A Warding Glyph (an Abjurer's): its side standing in it have this much more AC and on saves. It hurts nobody. */
+  glyph?: number;
   /** The slot it was cast with (zones from before this was kept have none, and no globe stops them). */
   slot?: number;
   /** Who it has struck, with the turn mark it happened on: once a turn each. */
@@ -2048,6 +2117,22 @@ export type SceneIntent =
   | { type: 'shadows.merge'; creatureId: string }
   /** Hide in Plain Sight: a minute spent camouflaged, out of a fight; +10 to Stealth checks until it moves (again to stand it down). */
   | { type: 'camouflage'; creatureId: string }
+  /**
+   * An original arcane school's own act (a wizard): `targetId` for Read the
+   * Foe, Unravel, Compelled Step, Puppet's String (with `victimId`, whom the
+   * puppet strikes) and Bone Servant; `point` for Doorstep, Compelled Step
+   * and Decoy; `form` for Alchemic Shift; `effectId` for which spell Unravel ends.
+   */
+  | {
+      type: 'school';
+      creatureId: string;
+      act: SchoolAct;
+      targetId?: string;
+      victimId?: string;
+      point?: Cell;
+      form?: ShiftForm;
+      effectId?: string;
+    }
   | { type: 'offering.give'; creatureId: string }
   | { type: 'nova'; creatureId: string }
   | { type: 'chain.bind'; creatureId: string; targetId: string }
@@ -2239,6 +2324,8 @@ export type SceneIntent =
       rite?: boolean;
       /** Ritual Casting: cast as a ritual, out of a fight, with no slot (it takes ten minutes more). */
       ritual?: boolean;
+      /** Swift Change (a Transmuter): a transmutation spell of 1st to 3rd level with no slot, once a long rest. */
+      swift?: boolean;
       /** Mirrorsoul: cast from the reflection's space (range, sight and areas measured from it). */
       glass?: boolean;
       /** A touch spell delivered by the caster's familiar (within 100 ft), with its reaction. */
@@ -2636,6 +2723,8 @@ export type SceneEvent =
   | { type: 'bronze.rang'; creatureId: string; attackerId: string; amount: number }
   /** Inner Lantern opened or shuttered; `bonus`: in a fight, the bonus action spent. */
   | { type: 'lantern.set'; creatureId: string; open: boolean; bonus: boolean }
+  /** A wizard's school feature at work (`name`), with what it cost in a fight; `note` says what came of it. */
+  | { type: 'school.used'; creatureId: string; name: string; cost: 'action' | 'bonus' | 'none'; targetId?: string; note?: string }
   /** Moth to the Flame: darted at `targetId`, which had hit `forId`. */
   | { type: 'moth.darted'; creatureId: string; targetId: string; forId: string }
   /** Flare: its action, and the foes that saw it. */
@@ -2780,6 +2869,8 @@ export type SceneEvent =
       rite?: boolean;
       /** Cast as a ritual: no slot. */
       ritual?: boolean;
+      /** Cast by Swift Change: no slot. */
+      swift?: boolean;
       from?: Cell;
       /** Delivered by the caster's familiar (its token id): `from` is its space. */
       via?: string;

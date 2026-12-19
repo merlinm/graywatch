@@ -18,6 +18,7 @@ import {
   metamagicWhy,
   riteSlots,
   sorceryLeft,
+  spell,
   type Creature,
   type Metamagic,
   type SpellDef,
@@ -54,11 +55,19 @@ export function ritualOk(c: Creature, spellId?: string): boolean {
   return !!spellId && !c.inCombat && !c.form && !!c.spellcasting?.rituals?.includes(spellId);
 }
 
+/** Swift Change (a Transmuter's): once a long rest, a transmutation of 1st to 3rd level with no slot. */
+export function swiftOk(c: Creature, spellId?: string): boolean {
+  const sp = spellId ? spell(spellId) : undefined;
+  return (
+    !!sp && !!c.traits?.wizard?.swift && !c.form && sp.school === 'transmutation' && sp.level >= 1 && sp.level <= 3 && (c.usesSpent?.['swift-change'] ?? 0) < 1
+  );
+}
+
 /**
  * What a cast at this level starts with: out of a fight, a ritual spell as a ritual (no slot spent); else the usual slot,
  * or Crimson Rite's when no slot of that level or higher is left.
  */
-export function castStart(c: Creature, level: number, spellId?: string): { slot: number; rite?: true; ritual?: true } {
+export function castStart(c: Creature, level: number, spellId?: string): { slot: number; rite?: true; ritual?: true; swift?: true } {
   if (ritualOk(c, spellId)) return { slot: level, ritual: true };
   const slots = c.spellcasting?.slots ?? [];
   /* Granted with no slot (an invocation, Mystic Arcanum): at its own level. */
@@ -66,6 +75,7 @@ export function castStart(c: Creature, level: number, spellId?: string): { slot:
   if (grant?.free) return { slot: grant.level ?? level };
   if (level === 0 || slots.some((n, l) => l >= level && n - (c.slotsUsed[l] ?? 0) > 0)) return { slot: defaultSlot(slots, level) };
   const rite = riteSlots(c).find((l) => l >= level);
+  if (!rite && swiftOk(c, spellId)) return { slot: level, swift: true };
   return rite ? { slot: rite, rite: true } : { slot: defaultSlot(slots, level) };
 }
 
@@ -73,7 +83,7 @@ export function castStart(c: Creature, level: number, spellId?: string): { slot:
 export function castable(c: Creature, level: number, spellId?: string): boolean {
   /* In a beast's shape (Wild Shape), none. */
   if (c.form) return false;
-  if (ritualOk(c, spellId)) return true;
+  if (ritualOk(c, spellId) || swiftOk(c, spellId)) return true;
   const grant = spellId ? c.spellcasting?.grants?.[spellId] : undefined;
   /* A grant once between long rests, spent: only a slot cast of a spell known besides. */
   const spent = !!grant?.per && (c.usesSpent?.[grantKey(spellId!)] ?? 0) >= 1;
@@ -92,11 +102,12 @@ export function metaFor(c: Creature, sp: SpellDef, slot: number, reflection = fa
     (!!c.traits?.affinity && dealt(sp).includes(c.traits.affinity)) ||
     (sp.level > 0 && riteSlots(c).some((l) => l >= sp.level)) ||
     (reflection && sp.id !== MIRROR_REFLECTION) ||
-    ritualOk(c, sp.id)
+    ritualOk(c, sp.id) ||
+    swiftOk(c, sp.id)
   );
 }
 
-export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean; familiar: boolean; ritual: boolean };
+export type MetaPick = { meta: Metamagic[]; ward: boolean; rite: boolean; glass: boolean; familiar: boolean; ritual: boolean; swift: boolean };
 
 export function MetaChips({
   caster,
@@ -117,7 +128,7 @@ export function MetaChips({
   familiar: boolean;
   onChange(next: MetaPick): void;
 }) {
-  const { meta, ward, rite, glass, familiar, ritual } = pick;
+  const { meta, ward, rite, glass, familiar, ritual, swift } = pick;
   const rituals = ritualOk(caster, sp.id);
   const ritualChip = rituals && (
     <button
@@ -129,9 +140,23 @@ export function MetaChips({
           ? 'Ritual: cast with no slot, taking ten minutes more. Click to spend a slot instead'
           : 'Ritual: cast it with no slot, taking ten minutes more (out of a fight only)'
       }
-      onClick={() => onChange(ritual ? { ...pick, ritual: false } : { meta: [], ward: false, rite: false, glass, familiar, ritual: true })}
+      onClick={() => onChange(ritual ? { ...pick, ritual: false } : { meta: [], ward: false, rite: false, glass, familiar, ritual: true, swift: false })}
     >
       Ritual
+    </button>
+  );
+  const swifts = swiftOk(caster, sp.id);
+  const swiftChip = swifts && (
+    <button
+      type="button"
+      className={`meta-chip swift ${swift ? 'on' : ''}`}
+      aria-pressed={swift}
+      title={
+        swift ? 'Swift Change: cast with no slot (once a long rest). Click to spend a slot instead' : 'Swift Change: cast it with no slot (once a long rest)'
+      }
+      onClick={() => onChange({ ...pick, swift: !swift, rite: false, ritual: false })}
+    >
+      Swift
     </button>
   );
   /* As a ritual, no Metamagic or Crimson Rite: the ritual's chip alone, and the glass or the familiar. */
@@ -141,7 +166,7 @@ export function MetaChips({
   const affinity = caster.traits?.affinity && dealt(sp).includes(caster.traits.affinity) ? caster.traits.affinity : null;
   const rites = sp.level > 0 ? riteSlots(caster).filter((l) => l >= sp.level) : [];
   const mirror = reflection && sp.id !== MIRROR_REFLECTION;
-  if (!known.length && !affinity && !rites.length && !rite && !mirror && !touch && !rituals) return null;
+  if (!known.length && !affinity && !rites.length && !rite && !mirror && !touch && !rituals && !swifts) return null;
   const own = sorceryLeft(caster);
   const riteHp = rite ? RITE_PER_LEVEL * slot : 0;
   /* A Bloodbound pays what it lacks in hit points, 3 a point, never down to 0. */
@@ -183,6 +208,7 @@ export function MetaChips({
         </small>
       )}
       {ritualChip}
+      {swiftChip}
       {chips}
       {affinity && (
         <button
@@ -203,7 +229,7 @@ export function MetaChips({
           className={`meta-chip blood ${rite ? 'on' : ''}`}
           aria-pressed={rite}
           title={`Crimson Rite: cast it with no slot, for ${RITE_PER_LEVEL} hit points a slot level (once between rests)`}
-          onClick={() => onChange({ ...pick, rite: !rite })}
+          onClick={() => onChange({ ...pick, rite: !rite, swift: false })}
         >
           Rite
           <small>♥{RITE_PER_LEVEL * slot}</small>

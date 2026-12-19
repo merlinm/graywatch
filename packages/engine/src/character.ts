@@ -39,6 +39,7 @@ import {
   WEAPON_BRANDS,
   type CreatureTraits,
   type KengoTraits,
+  type WizardSchool,
   type DamageType,
   type SaveThreat,
   type Spellcasting,
@@ -148,6 +149,8 @@ export interface FeatureData {
   /** Temporary hit points on dropping a hostile creature: this ability's modifier plus the character's level (at least 1). */
   tempHpOnKill?: Ability;
   noMagicSleep?: boolean;
+  /** An original arcane school's feature (CreatureTraits.wizard): which one. */
+  school?: Exclude<keyof WizardSchool, 'int' | 'dc'>;
   /** CreatureTraits.timeless, bonusDash and timeFlux. */
   timeless?: boolean;
   bonusDash?: boolean;
@@ -2447,6 +2450,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'primeval-awareness') traits.primevalAwareness = true;
     if (f.id === 'hide-in-plain-sight') traits.camouflage = true;
     if (f.id === 'sculpt-spells') traits.sculptSpells = true;
+    /* An original arcane school's features: each a flag; the Intelligence modifier and the save DC they go by. */
+    if (f.data?.school) {
+      const w = (traits.wizard ??= { int: Math.max(1, mods.int), dc: 8 + prof + mods.int });
+      w[f.data.school] = true;
+    }
     /* Wild Shape: the beasts allowed grow with the druid's level; it lasts half that level in hours. */
     const ws = f.data?.wildShape as FeatureData['wildShape'];
     if (ws) {
@@ -2800,7 +2808,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     saveProfs: ABILITIES.filter((a) => acc.saves.has(a)),
     saves,
     skills,
-    passivePerception: 10 + (skills.perception?.bonus ?? mods.wis),
+    /* Unblinking (a Diviner): 5 more. */
+    passivePerception: 10 + (skills.perception?.bonus ?? mods.wis) + (acc.features.some((f) => f.data?.school === 'unblinking') ? 5 : 0),
     initiative: mods.dex + halfProfFor('dex') + acc.features.reduce((t, f) => t + modOrNumber(f.data?.initiative), 0),
     hitDie,
     maxHp,

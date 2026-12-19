@@ -319,16 +319,64 @@ _Your patron is an old red-gold dragon who sleeps on a mountain of coin and drea
 _Wizards of the crystal towers who bend light through lenses and ward themselves in prisms._
 
 - **Level 2.** **Prismatic Ward** (auto): A shell of shifting light surrounds you: without armor, AC 13 + Dexterity. You know glassblowing and always have Shardstorm and Prism Ray prepared. Spells always ready: Shardstorm, Prism Ray. Also: tools: glassblowers tools.
-- **Level 6.** **Refraction** (auto): You resist radiant damage. Also: resist radiant.
-- **Level 10.** **Prismatic Ward** (auto): Your ward deepens: without armor, AC 13 + Dexterity + Intelligence (no shield).
+- **Level 6.** **Refraction** (auto): When your spell attack that deals radiant damage hits, the beam splits: the nearest other foe within 10 ft of the target takes radiant damage equal to your Intelligence modifier (at least 1).
+- **Level 10.** **Dazzling Shell** (auto): While you wear no armor, your ward flares at whoever strikes you: a creature that hits you with a melee attack has disadvantage on its next attack roll (within a minute).
 
-### School of Lexicomancy
+### School of Abjuration
 
-_Scholars of the first language, whose words have weight and whose names have power._
+_Wardwrights who weave protection for themselves and their friends, and turn hostile magic aside._
 
-- **Level 2.** **True Words** (auto): You gain proficiency in History and always have Searing Syllable and Comprehend Languages prepared. Spells always ready: Searing Syllable, Comprehend Languages. Skill: History (another if you have it).
-- **Level 6.** **Quick Tongue** (auto): Add your Intelligence modifier to initiative, and you resist psychic damage. Also: resist psychic.
-- **Level 10.** **Word of Warding** (auto): A single word written on the air shields you: +2 AC.
+- **Level 2.** **Warding Glyph** (auto): When you cast an abjuration spell of 1st level or higher, a glyph 10 ft across lights on the ground within 30 ft (where the spell was aimed, else at your feet) until the start of your next turn. You and your allies standing in it have +2 AC and +2 on saving throws. A new glyph ends the old.
+- **Level 6.** **Null Field** (auto): You and your allies within 10 ft of you take less damage from a foe's spell: each time one deals damage, it deals your Intelligence modifier (at least 1) less.
+- **Level 10.** **Unravel** (auto, once per long rest): As an action, you pick apart one spell of 3rd level or lower on a creature within 30 ft, and it ends there: a foe's blessing, or a friend's curse. Once per long rest.
+
+### School of Conjuration
+
+_Threshold mages who open little doors in the world: to fetch things, to step through, to call helpers that hold fast._
+
+- **Level 2.** **Fetch** (with GM): As a bonus action, an unattended object weighing 5 lb or less that you can see within 30 ft appears in your free hand.
+- **Level 6.** **Doorstep** (auto): When you cast a conjuration spell of 1st level or higher, you may also teleport up to 10 ft to an unoccupied space you can see, before your turn ends.
+- **Level 10.** **Volatile Summons** (auto): What your spells call up (a familiar, a spell's weapon) is charged with your magic: its attacks deal your Intelligence modifier more damage, and when it drops to 0 hit points it bursts. Each of your foes within 5 ft of it makes a Dexterity save against your spell save DC, taking 1d6 force damage per level of the spell that called it, or half on a success.
+
+### School of Divination
+
+_Augurs who read what is about to happen and whisper it to their friends a heartbeat early._
+
+- **Level 2.** **Read the Foe** (auto, once per short rest): As a bonus action, you read a creature you can see within 60 ft and see its next blows coming. Until the start of your next turn it has disadvantage on attack rolls against you and against your allies within 5 ft of you. Once per short rest.
+- **Level 6.** **Unblinking** (auto): You cannot be surprised, and your passive Perception is 5 higher.
+- **Level 10.** **Seen It Before** (auto): A creature that hits you with an attack has shown you its hand: until the end of your next turn it has disadvantage on attack rolls against you, and you have advantage on saving throws against it.
+
+### School of Enchantment
+
+_Silver tongues whose words slip past reason and turn a foe’s will aside._
+
+- **Level 2.** **Beguiling Word** (with GM): You gain proficiency in Persuasion or Deception, and have advantage on Charisma checks against creatures you have charmed.
+- **Level 6.** **Compelled Step** (auto): When a creature fails a saving throw against your enchantment spell, you may walk it up to 10 ft in a straight line to a space it can stand in, before your turn ends. It is Large or smaller, and its walk provokes no attacks.
+- **Level 10.** **Puppet's String** (auto, once per long rest): As a bonus action, a creature charmed by you within 60 ft spends its reaction on one weapon attack against a creature you choose. Once per long rest.
+
+### School of Illusion
+
+_Veilweavers who never stand quite where they seem to, and leave false pictures behind them._
+
+- **Level 2.** **Flicker** (auto, once per short rest): You know the Minor Illusion cantrip. As a bonus action, your outline blurs and shifts: attack rolls against you have disadvantage until the start of your next turn. Once per short rest.
+- **Level 6.** **Lingering Image** (with GM): When your concentration on an illusion spell ends, the illusion stays for up to 1 more minute, unchanging.
+- **Level 10.** **Decoy** (auto, once per short rest): As a bonus action, an illusory copy of you appears in an unoccupied space within 30 ft for 1 minute. It has your look, AC equal to your spell save DC and 1 hit point; any hit ends it. As a bonus action you can move it up to 30 ft. Once per short rest.
+
+### School of Necromancy
+
+_Gravewardens who study the line between life and death, and draw on what crosses it._
+
+- **Level 2.** **Bone-Deep** (auto): You have resistance to necrotic damage, and your Intelligence modifier is added to one necrotic damage roll of each spell you cast. Also: resist necrotic.
+- **Level 6.** **Withering** (auto): A creature that takes necrotic damage from your spell regains only half as many hit points from healing until the start of your next turn.
+- **Level 10.** **Bone Servant** (auto, once per long rest): As a bonus action, a humanoid that has died within 30 ft of you rises as a skeleton that fights at your side for 1 minute, then falls apart. Once per long rest.
+
+### School of Transmutation
+
+_Shapers who change what things are, starting with themselves._
+
+- **Level 2.** **Alchemic Shift** (auto, once per short rest): As a bonus action, you change your own body for 1 minute, in one of three ways: gills and grip (you climb as you walk, and shallow water does not slow you), eyes for the dark (darkvision 60 ft), or quick legs (+10 ft speed). Once per short rest.
+- **Level 6.** **Hardened Skin** (auto): When you cast a transmutation spell of 1st level or higher, your skin hardens: +1 AC until the start of your next turn.
+- **Level 10.** **Swift Change** (auto, once per long rest): Once per long rest, you can cast a transmutation spell of 1st to 3rd level at its own level without spending a spell slot.
 
 ## Subraces and lineages
 

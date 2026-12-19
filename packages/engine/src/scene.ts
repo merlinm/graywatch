@@ -790,6 +790,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'lantern.flared':
       if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
       break;
+    case 'school.used': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'technique.set':
       combat().turns[e.creatureId]!.technique = e.technique;
       break;
@@ -1095,6 +1101,9 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Shieldwall: a Defender beside it (or itself one), +2. */
   const guarded = defenders(w, t, body.sizeFt);
   if (guarded.wall) ac += 2;
+  /* A Warding Glyph (an Abjurer's): its side standing in it, more AC and on saves. */
+  const glyph = Math.max(0, ...(w.scene.zones ?? []).filter((z) => z.glyph && zoneHolds(w, z, t, body.sizeFt)).map((z) => z.glyph!));
+  ac += glyph;
   /* Barkskin: a floor, whatever else it wears. */
   ac = Math.max(ac, ...mods.map((m) => m.acMin ?? 0));
   /* Longstrider adds first, so Haste doubles it too. */
@@ -1184,11 +1193,15 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.frenzied) ? { frenzied: true } : {}),
     ...(mods.some((m) => m.reckless) ? { reckless: true } : {}),
     ...(mods.some((m) => m.exposed) ? { exposed: true } : {}),
-    ...(aura.save ? { auraSave: aura.save } : {}),
+    ...(aura.save || glyph ? { auraSave: aura.save + glyph } : {}),
     weakened: has('weakened'),
     hasted: has('hasted'),
     lethargic: has('lethargic'),
     ...(mods.some((m) => m.blurred) ? { blurred: true } : {}),
+    ...(mods.some((m) => m.swimming) ? { swimming: true } : {}),
+    ...(mods.some((m) => m.dazzled) ? { dazzled: true } : {}),
+    ...(mods.some((m) => m.readBy) ? { readBy: mods.flatMap((m) => (m.readBy ? [m.readBy] : [])) } : {}),
+    ...(mods.some((m) => m.seenBy) ? { seenBy: mods.flatMap((m) => (m.seenBy ? [m.seenBy] : [])) } : {}),
     ...(mods.some((m) => m.edge) ? { edge: true } : {}),
     ...(mods.some((m) => m.ward) ? { warded: true } : {}),
     ...(mods.some((m) => m.rattled) ? { rattled: true } : {}),

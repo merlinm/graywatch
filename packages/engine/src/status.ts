@@ -92,6 +92,13 @@ function modsText(m: EffectMods): string[] {
   if (m.untilActs) out.push('ends if it attacks or casts a spell');
   if (m.sanctuary) out.push(`a foe must make a DC ${m.sanctuary} Wisdom save to attack it or cast at it; ends if it attacks or casts at a foe`);
   if (m.blurred) out.push('attacks against it have disadvantage');
+  if (m.dazzled) out.push('disadvantage on its next attack roll');
+  if (m.readBy) out.push('disadvantage attacking the wizard who read it, or a friend beside that wizard');
+  if (m.seenBy) out.push('disadvantage attacking the wizard who saw it coming; that wizard has advantage on saves against it');
+  if (m.withered) out.push('regains only half from healing');
+  if (m.doorstep) out.push('may step up to 10 ft to a space it can see, this turn');
+  if (m.compel) out.push('may walk the creature that failed against its enchantment up to 10 ft, this turn');
+  if (m.swimming) out.push('swims at its walking speed; water does not slow it');
   if (m.images) out.push(`${m.images} illusory duplicate${m.images === 1 ? '' : 's'}: an attack may strike one instead (AC 10 + Dex)`);
   if (m.hitDice) out.push(`weapon hits +${m.hitDice.dice} ${m.hitDice.type}`);
   if (m.flyFt) out.push(`flies ${m.flyFt} ft; heights and ledges do not stop it`);

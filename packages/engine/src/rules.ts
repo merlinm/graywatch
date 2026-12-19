@@ -31,6 +31,8 @@ export function saveContext(c: Creature, ability: Ability, threats: readonly Sav
     (ability === 'str' && c.resize === 'enlarge') ||
     /* Iron in the Blood (Bloodbound): below half its hit points, concentration holds. */
     (!!c.traits?.bloodbound?.iron && threats.includes('concentration') && c.hp * 2 < c.maxHp) ||
+    /* Seen It Before (a Diviner): against the one it has seen. */
+    threats.includes('foreseen') ||
     (c.traits?.saveAdvantage ?? []).some(
       (x) => (!x.abilities || x.abilities.includes(ability)) && (!x.vs || threats.includes(x.vs)) && (!x.unlessBlinded || senses),
     );
@@ -134,6 +136,13 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (a.reckless && attack.kind === 'melee' && (attack.ability ?? 'str') === 'str') adv.push('reckless attack');
   if (t.exposed) adv.push('target attacking recklessly');
   if (t.warded) dis.push('target warded by Shimmery Barbs');
+  /* A wizard's school: Dazzling Shell's glare on the attacker; Read the Foe and Seen It Before on what it means to hit. */
+  if (a.dazzled) dis.push('dazzled');
+  const reader = (a.readBy ?? [])
+    .map((id) => board.creatures[id])
+    .find((r) => r && (r.id === t.id || (r.id !== a.id && !isHostile(r, t) && withinFt(r, t, 5))));
+  if (reader) dis.push(`read by ${reader.name}`);
+  else if ((a.seenBy ?? []).includes(t.id)) dis.push(`${t.name} has seen it before`);
   if (t.waltzing) dis.push('target dancing (Waltz of the Mirror)');
   /* Inner Lantern: a foe in a Lantern Moth's bright light is lured to it; Flare: one drawn to it, wherever it is. */
   const lure = Object.values(board.creatures).find(

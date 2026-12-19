@@ -25,6 +25,8 @@ export type Action =
       rite?: boolean;
       /** Ritual Casting: no slot, out of a fight (ten minutes more). */
       ritual?: boolean;
+      /** Swift Change (a Transmuter's): no slot, once a long rest. */
+      swift?: boolean;
       /** Mirror Spells (Mirrorsoul): cast from the reflection's space. */
       glass?: boolean;
       /** A touch spell delivered by the caster's familiar. */
@@ -33,7 +35,8 @@ export type Action =
   /** A familiar or companion called: where it comes (`mode`: a companion's form). */
   | { kind: 'pet'; key: string; name: string; mode?: string }
   /** A place to click within `rangeFt` (Ride the Lightning): `send` goes with the square clicked as its point. */
-  | { kind: 'spot'; name: string; rangeFt: number; send: object }
+  /** `from`: where the range is measured from, when not the actor (a creature walked by Compelled Step). */
+  | { kind: 'spot'; name: string; rangeFt: number; send: object; from?: Cell }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
   | { kind: 'zone'; zoneId: string }
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
@@ -61,11 +64,14 @@ export type Action =
         | 'storm.bolt'
         | 'shield.bash'
         | 'attack'
-        | 'shaft.storm';
+        | 'shaft.storm'
+        | 'school';
       name: string;
       send?: object;
+      /** The field the creature clicked goes in, when not targetId (Puppet's String's victim). */
+      as?: string;
     };
 
 /** The intent a target pick sends for the creature clicked. */
 export const targetIntent = (a: Extract<Action, { kind: 'target' }>, actorId: string, targetId: string): SceneIntent =>
-  (a.send ? { ...a.send, targetId } : { type: a.intent, casterId: actorId, targetId }) as SceneIntent;
+  (a.send ? { ...a.send, [a.as ?? 'targetId']: targetId } : { type: a.intent, casterId: actorId, targetId }) as SceneIntent;

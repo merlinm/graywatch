@@ -2433,13 +2433,15 @@
         },
         "6": {
           "grants": {
-            "resist": ["radiant"],
             "features": [
               {
                 "id": "refraction",
                 "name": "Refraction",
-                "summary": "You resist radiant damage.",
-                "automated": true
+                "summary": "When your spell attack that deals radiant damage hits, the beam splits: the nearest other foe within 10 ft of the target takes radiant damage equal to your Intelligence modifier (at least 1).",
+                "automated": true,
+                "data": {
+                  "school": "refraction"
+                }
               }
             ]
           }
@@ -2448,16 +2450,12 @@
           "grants": {
             "features": [
               {
-                "id": "prismatic-ward",
-                "name": "Prismatic Ward",
-                "summary": "Your ward deepens: without armor, AC 13 + Dexterity + Intelligence (no shield).",
+                "id": "dazzling-shell",
+                "name": "Dazzling Shell",
+                "summary": "While you wear no armor, your ward flares at whoever strikes you: a creature that hits you with a melee attack has disadvantage on its next attack roll (within a minute).",
                 "automated": true,
                 "data": {
-                  "acFormula": {
-                    "base": 13,
-                    "add": ["dex", "int"],
-                    "noShield": true
-                  }
+                  "school": "dazzle"
                 }
               }
             ]
@@ -2474,10 +2472,13 @@
           "grants": {
             "features": [
               {
-                "id": "shared-shield",
-                "name": "Shared Shield",
-                "summary": "When you cast an abjuration spell of 1st level or higher, you or a creature you can see within 30 ft gains temporary hit points equal to twice the spell's level plus your Intelligence modifier.",
-                "automated": false
+                "id": "warding-glyph",
+                "name": "Warding Glyph",
+                "summary": "When you cast an abjuration spell of 1st level or higher, a glyph 10 ft across lights on the ground within 30 ft (where the spell was aimed, else at your feet) until the start of your next turn. You and your allies standing in it have +2 AC and +2 on saving throws. A new glyph ends the old.",
+                "automated": true,
+                "data": {
+                  "school": "glyph"
+                }
               }
             ]
           }
@@ -2486,14 +2487,12 @@
           "grants": {
             "features": [
               {
-                "id": "deflect-magic",
-                "name": "Deflect Magic",
-                "summary": "When a creature you can see within 30 ft takes damage from a spell, your reaction reduces it by 1d10 + your Intelligence modifier. You can do this a number of times equal to your Intelligence modifier (at least once) per long rest.",
-                "automated": false,
-                "uses": {
-                  "max": 0,
-                  "per": "long",
-                  "plusMod": "int"
+                "id": "null-field",
+                "name": "Null Field",
+                "summary": "You and your allies within 10 ft of you take less damage from a foe's spell: each time one deals damage, it deals your Intelligence modifier (at least 1) less.",
+                "automated": true,
+                "data": {
+                  "school": "nullField"
                 }
               }
             ]
@@ -2501,13 +2500,19 @@
         },
         "10": {
           "grants": {
-            "resist": ["force"],
             "features": [
               {
-                "id": "steadfast-mind",
-                "name": "Steadfast Mind",
-                "summary": "You have resistance to force damage, and advantage on saving throws to keep concentrating on an abjuration spell.",
-                "automated": false
+                "id": "unravel",
+                "name": "Unravel",
+                "summary": "As an action, you pick apart one spell of 3rd level or lower on a creature within 30 ft, and it ends there: a foe's blessing, or a friend's curse. Once per long rest.",
+                "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                },
+                "data": {
+                  "school": "unravel"
+                }
               }
             ]
           }
@@ -2537,8 +2542,11 @@
               {
                 "id": "doorstep",
                 "name": "Doorstep",
-                "summary": "When you cast a conjuration spell of 1st level or higher, you can also teleport up to 10 ft to an unoccupied space you can see.",
-                "automated": false
+                "summary": "When you cast a conjuration spell of 1st level or higher, you may also teleport up to 10 ft to an unoccupied space you can see, before your turn ends.",
+                "automated": true,
+                "data": {
+                  "school": "doorstep"
+                }
               }
             ]
           }
@@ -2547,10 +2555,13 @@
           "grants": {
             "features": [
               {
-                "id": "sturdy-summons",
-                "name": "Sturdy Summons",
-                "summary": "Creatures you conjure with a spell appear with temporary hit points equal to your wizard level.",
-                "automated": false
+                "id": "volatile-summons",
+                "name": "Volatile Summons",
+                "summary": "What your spells call up (a familiar, a spell's weapon) is charged with your magic: its attacks deal your Intelligence modifier more damage, and when it drops to 0 hit points it bursts. Each of your foes within 5 ft of it makes a Dexterity save against your spell save DC, taking 1d6 force damage per level of the spell that called it, or half on a success.",
+                "automated": true,
+                "data": {
+                  "school": "volatile"
+                }
               }
             ]
           }
@@ -2566,14 +2577,16 @@
           "grants": {
             "features": [
               {
-                "id": "foreknowledge",
-                "name": "Foreknowledge",
-                "summary": "When a creature you can see within 30 ft makes an attack roll, ability check or saving throw, your reaction adds 1d6 to it, after the roll but before its outcome is known. You can do this a number of times equal to your Intelligence modifier (at least once) per long rest.",
-                "automated": false,
+                "id": "read-the-foe",
+                "name": "Read the Foe",
+                "summary": "As a bonus action, you read a creature you can see within 60 ft and see its next blows coming. Until the start of your next turn it has disadvantage on attack rolls against you and against your allies within 5 ft of you. Once per short rest.",
+                "automated": true,
                 "uses": {
-                  "max": 0,
-                  "per": "long",
-                  "plusMod": "int"
+                  "max": 1,
+                  "per": "short"
+                },
+                "data": {
+                  "school": "read"
                 }
               }
             ]
@@ -2586,7 +2599,10 @@
                 "id": "unblinking",
                 "name": "Unblinking",
                 "summary": "You cannot be surprised, and your passive Perception is 5 higher.",
-                "automated": false
+                "automated": true,
+                "data": {
+                  "school": "unblinking"
+                }
               }
             ]
           }
@@ -2595,12 +2611,12 @@
           "grants": {
             "features": [
               {
-                "id": "glimpse-ahead",
-                "name": "Glimpse Ahead",
-                "summary": "You roll initiative with advantage, and on your first turn of a fight your speed is 10 ft higher.",
-                "automated": false,
+                "id": "seen-it-before",
+                "name": "Seen It Before",
+                "summary": "A creature that hits you with an attack has shown you its hand: until the end of your next turn it has disadvantage on attack rolls against you, and you have advantage on saving throws against it.",
+                "automated": true,
                 "data": {
-                  "initiativeAdvantage": true
+                  "school": "seen"
                 }
               }
             ]
@@ -2638,13 +2654,12 @@
           "grants": {
             "features": [
               {
-                "id": "cloud-the-mind",
-                "name": "Cloud the Mind",
-                "summary": "When a creature you can see within 30 ft attacks you, your reaction forces a Wisdom saving throw against your spell save DC; on a failure it must choose a new target, or lose the attack if there is none. Once per short rest.",
-                "automated": false,
-                "uses": {
-                  "max": 1,
-                  "per": "short"
+                "id": "compelled-step",
+                "name": "Compelled Step",
+                "summary": "When a creature fails a saving throw against your enchantment spell, you may walk it up to 10 ft in a straight line to a space it can stand in, before your turn ends. It is Large or smaller, and its walk provokes no attacks.",
+                "automated": true,
+                "data": {
+                  "school": "compel"
                 }
               }
             ]
@@ -2654,10 +2669,17 @@
           "grants": {
             "features": [
               {
-                "id": "twin-charm",
-                "name": "Twin Charm",
-                "summary": "When you cast an enchantment spell of 3rd level or lower that targets only one creature, you can target a second creature within 10 ft of the first.",
-                "automated": false
+                "id": "puppets-string",
+                "name": "Puppet's String",
+                "summary": "As a bonus action, a creature charmed by you within 60 ft spends its reaction on one weapon attack against a creature you choose. Once per long rest.",
+                "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                },
+                "data": {
+                  "school": "puppet"
+                }
               }
             ]
           }
@@ -2677,10 +2699,13 @@
                 "id": "flicker",
                 "name": "Flicker",
                 "summary": "You know the Minor Illusion cantrip. As a bonus action, your outline blurs and shifts: attack rolls against you have disadvantage until the start of your next turn. Once per short rest.",
-                "automated": false,
+                "automated": true,
                 "uses": {
                   "max": 1,
                   "per": "short"
+                },
+                "data": {
+                  "school": "flicker"
                 }
               }
             ]
@@ -2702,13 +2727,16 @@
           "grants": {
             "features": [
               {
-                "id": "double",
-                "name": "Double",
-                "summary": "When an attack hits you, your reaction leaves an illusory double in your place: the attack misses. Once per long rest.",
-                "automated": false,
+                "id": "decoy",
+                "name": "Decoy",
+                "summary": "As a bonus action, an illusory copy of you appears in an unoccupied space within 30 ft for 1 minute. It has your look, AC equal to your spell save DC and 1 hit point; any hit ends it. As a bonus action you can move it up to 30 ft. Once per short rest.",
+                "automated": true,
                 "uses": {
                   "max": 1,
-                  "per": "long"
+                  "per": "short"
+                },
+                "data": {
+                  "school": "decoy"
                 }
               }
             ]
@@ -2744,10 +2772,13 @@
           "grants": {
             "features": [
               {
-                "id": "life-drain",
-                "name": "Life Drain",
-                "summary": "When a necromancy spell of 1st level or higher that you cast deals damage, you regain 2 hit points per level of the spell.",
-                "automated": false
+                "id": "withering",
+                "name": "Withering",
+                "summary": "A creature that takes necrotic damage from your spell regains only half as many hit points from healing until the start of your next turn.",
+                "automated": true,
+                "data": {
+                  "school": "wither"
+                }
               }
             ]
           }
@@ -2756,13 +2787,16 @@
           "grants": {
             "features": [
               {
-                "id": "deathless",
-                "name": "Deathless",
-                "summary": "When you drop to 0 hit points, you drop to 1 instead. Once per long rest.",
-                "automated": false,
+                "id": "bone-servant",
+                "name": "Bone Servant",
+                "summary": "As a bonus action, a humanoid that has died within 30 ft of you rises as a skeleton that fights at your side for 1 minute, then falls apart. Once per long rest.",
+                "automated": true,
                 "uses": {
                   "max": 1,
                   "per": "long"
+                },
+                "data": {
+                  "school": "bone"
                 }
               }
             ]
@@ -2779,14 +2813,16 @@
           "grants": {
             "features": [
               {
-                "id": "quicken",
-                "name": "Quicken",
-                "summary": "As a bonus action, your speed is 10 ft higher until the end of your turn. You can do this a number of times equal to your Intelligence modifier (at least once) per long rest.",
-                "automated": false,
+                "id": "alchemic-shift",
+                "name": "Alchemic Shift",
+                "summary": "As a bonus action, you change your own body for 1 minute, in one of three ways: gills and grip (you climb as you walk, and shallow water does not slow you), eyes for the dark (darkvision 60 ft), or quick legs (+10 ft speed). Once per short rest.",
+                "automated": true,
                 "uses": {
-                  "max": 0,
-                  "per": "long",
-                  "plusMod": "int"
+                  "max": 1,
+                  "per": "short"
+                },
+                "data": {
+                  "school": "shift"
                 }
               }
             ]
@@ -2799,7 +2835,10 @@
                 "id": "hardened-skin",
                 "name": "Hardened Skin",
                 "summary": "When you cast a transmutation spell of 1st level or higher, your skin hardens: +1 AC until the start of your next turn.",
-                "automated": false
+                "automated": true,
+                "data": {
+                  "school": "hardened"
+                }
               }
             ]
           }
@@ -2810,11 +2849,14 @@
               {
                 "id": "swift-change",
                 "name": "Swift Change",
-                "summary": "Once per long rest, you can cast a transmutation spell of 3rd level or lower without spending a spell slot.",
-                "automated": false,
+                "summary": "Once per long rest, you can cast a transmutation spell of 1st to 3rd level at its own level without spending a spell slot.",
+                "automated": true,
                 "uses": {
                   "max": 1,
                   "per": "long"
+                },
+                "data": {
+                  "school": "swift"
                 }
               }
             ]

@@ -168,6 +168,9 @@ import {
   type Dance,
   type ScaleBase,
   type Spellcasting,
+  SHIFT_FORMS,
+  type ShiftForm,
+  type WizardSchool,
 } from './types';
 import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
 import { lightCells, partyEyes, partySight } from './sight';
@@ -230,6 +233,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'glass.step',
   'shadows.merge',
   'camouflage',
+  'school',
   'offering.give',
   'nova',
   'chain.bind',
@@ -298,6 +302,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'glass.step',
   'shadows.merge',
   'camouflage',
+  'school',
   'offering.give',
   'nova',
   'chain.bind',
@@ -735,6 +740,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
   if (t.hp === 0 || t.death.dead) endVerses(c, targetId, `${t.name} dropped to 0 HP`);
   /* A summoned weapon at 0 hit points is gone, and its spell with it. */
   if (t.summon && t.hp === 0) {
+    volatileBurst(c, t, t.summon);
     const caster = local(c, refOf(c, t.summon.casterId));
     if (caster && vitalsOf(c, caster)?.effects.some((x) => x.id === t.summon!.effectId)) loseEffect(c, caster, t.summon.effectId, `${t.name} was destroyed`);
     if (c.w.scene.tokens[t.id]) removeToken(c, t.id);
@@ -742,6 +748,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
   }
   /* A creature a feature called up (a dryad's wolf) is gone at 0 hit points. */
   if (t.bond && t.hp === 0) {
+    volatileBurst(c, t, t.bond);
     const caster = local(c, refOf(c, t.bond.casterId));
     if (caster && vitalsOf(c, caster)?.effects.some((x) => x.id === t.bond!.effectId)) loseEffect(c, caster, t.bond.effectId, `${t.name} fell`);
     if (c.w.scene.tokens[t.id]) removeToken(c, t.id);
@@ -870,6 +877,8 @@ function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; r
     scene(c, { type: 'healing.denied', targetId: target.id, byId: knight.id });
     return;
   }
+  /* Withered (a Necromancer's Withering): half as much. */
+  if (!byGm && target.effects.some((fx) => fx.mods.withered && (fx.endsAt === null || fx.endsAt > c.w.scene.clock))) amount = Math.floor(amount / 2);
   const hpAfter = Math.min(target.maxHp, target.hp + amount);
   live(c, target.id, {
     type: 'hp.healed',
@@ -1341,8 +1350,10 @@ function rollSave(
  * the outcome waits for their roll.
  */
 /** What a save is against, from what failing it would do: some features give advantage against some things. */
-function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
+function threatsOf(c: Ctx, targetId: string, then: SaveOutcome, sourceId: string | null = null): SaveThreat[] {
   const out = new Set<SaveThreat>();
+  /* Seen It Before (a Diviner): against one that hit it, it saves with advantage. */
+  if (sourceId && sourceId !== targetId && creatureOf(c.w, sourceId)?.seenBy?.includes(targetId)) out.add('foreseen');
   const conditions: Condition[] = [];
   if (then.op === 'spell') {
     out.add('magic');
@@ -1368,7 +1379,7 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
 
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
   const mode = rollBy(c.w.scene.settings, target.controller, 'saves', !engineOn(c));
-  const threats = threatsOf(c, target.id, then);
+  const threats = threatsOf(c, target.id, then, sourceId);
   if (
     mode === 'engine' ||
     target.controller === null ||
@@ -1398,7 +1409,7 @@ function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, lab
 function answerPrompt(c: Ctx, p: SavePrompt, by: 'player' | 'entered' | 'timeout' | 'server', natural?: number[]) {
   const target = view(c, p.creatureId);
   scene(c, { type: 'save.closed', promptId: p.id });
-  const success = rollSave(c, target, p.ability, p.dc, p.label, by, natural, threatsOf(c, target.id, p.then));
+  const success = rollSave(c, target, p.ability, p.dc, p.label, by, natural, threatsOf(c, target.id, p.then, p.sourceId));
   saveOutcome(c, target.id, success, p.then, p.sourceId, p.ability);
 }
 
@@ -1414,8 +1425,11 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
           const raw = success || evade ? Math.floor(d.raw / 2) : d.raw;
           return { ...d, raw, ...adjustDamage(t, { dice: d.dice, bonus: d.bonus, type: d.type }, raw) };
         });
-        dealDamage(c, sourceId, targetId, parts, false);
+        if (then.school) spellHurts(c, sourceId, targetId, parts, false);
+        else dealDamage(c, sourceId, targetId, parts, false);
       }
+      /* Compelled Step: failing against an Enchanter's enchantment spell. */
+      if (!success && then.school === 'enchantment' && sourceId) compelOffer(c, sourceId, targetId);
       /* Shoved away (Thunderwave): forced movement, so no cost and no opportunity attacks. Even a creature dropped by the damage goes. */
       if (then.push && !success && creatureOf(c.w, targetId)) {
         const who = view(c, targetId);
@@ -1867,6 +1881,8 @@ function attackToHit(
   spendHalf(c, targetId, 'ward', 'an attack against it used it');
   /* Rattle: spent by the rattled creature's next attack roll. */
   for (const fx of attacker.effects) if (fx.mods.rattled) loseEffect(c, attackerId, fx.id, 'its attack used it');
+  /* Dazzling Shell: so is the glare. */
+  for (const fx of attacker.effects) if (fx.mods.dazzled) loseEffect(c, attackerId, fx.id, 'its attack used it');
   /* Invisibility ends with the attack (a spell's attacks end it once the spell is cast). */
   if (!spellId) for (const fx of attacker.effects) if (fx.mods.untilActs) loseEffect(c, attackerId, fx.id, `${attacker.name} attacked`);
   /* An attack on a duplicate harms no one; a hit destroys the duplicate. */
@@ -2048,7 +2064,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
       records = cutDamage(records, rollDice('1d10', c.rng).total + t.traits!.ironBell!.bronze!.amount);
       rung = before - records.reduce((n, p) => n + p.applied, 0);
     }
-    dealDamage(c, attackerId, targetId, records, crit);
+    if (spellId) spellHurts(c, attackerId, targetId, records, crit);
+    else dealDamage(c, attackerId, targetId, records, crit);
     if (bronze) ringBack(c, targetId, attackerId, rung);
     if (deflect && records.every((p) => p.applied === 0)) throwBack(c, targetId, attackerId, carry.attack);
     mothToFlame(c, attackerId, targetId);
@@ -2124,6 +2141,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   if (!spellId && ctx.attack.kind === 'melee') executionerHit(c, attackerId, targetId, ctx.attack.id, hpBefore, crit, ctx.attack.damage[0]?.type ?? 'slashing');
   /* A Fletchwarden's marked shaft: what its shots do where it struck. */
   if (carry.shaft) shaftsLand(c, attackerId, targetId, ctx.attack.id, carry.shaft.shots, true, carry.shaft.natural, carry.shaft.impact);
+  /* A wizard's school: Refraction, Dazzling Shell, Seen It Before. */
+  schoolOnHit(c, attackerId, targetId, ctx.attack, spellId);
   const rider = ctx.attack.onHit;
   /* A hit that destroyed a summoned or bonded creature took it off the map: no rider to follow. */
   if (!creatureOf(c.w, targetId)) return;
@@ -3554,7 +3573,8 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
     const r = rollDice(d.dice, c.rng);
     return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus, raw: Math.max(0, r.total + d.bonus) };
   });
-  requestSave(c, x, z.save.ability, z.save.dc, z.name, z.casterId, { op: 'spell', damage, half: z.half, effect: null });
+  const school = spellEntry(z.spellId)?.school;
+  requestSave(c, x, z.save.ability, z.save.dc, z.name, z.casterId, { op: 'spell', damage, half: z.half, effect: null, ...(school ? { school } : {}) });
 }
 
 /**
@@ -3564,7 +3584,7 @@ function zoneHurts(c: Ctx, z: SpellZone, x: Creature) {
 function zoneTouch(c: Ctx, z: SpellZone, id: string) {
   if (z.kind === 'storm' || z.kind === 'growth' || (id === z.casterId && z.kind !== 'cloud' && z.kind !== 'orb')) return;
   /* Mask of the Myrmidon and a bard's verses only help, as long as friends stand in them (creatureOf). */
-  if (z.rally || z.verse || z.stifles || z.globe !== undefined) return;
+  if (z.rally || z.verse || z.stifles || z.globe !== undefined || z.glyph) return;
   const x = creatureOf(c.w, id);
   if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
   /* An area reaching in from outside a globe stops at its edge. */
@@ -4447,6 +4467,223 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
   }
 }
 
+/* ---------------- a wizard's arcane school (the original traditions) ---------------- */
+
+/** A school feature at work, for the log; `cost` what it took in a fight. */
+function schoolUsed(c: Ctx, who: Creature, name: string, cost: 'action' | 'bonus' | 'none', more: { targetId?: string; note?: string } = {}) {
+  const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+  scene(c, { type: 'school.used', creatureId: who.id, name, cost: inFight ? cost : 'none', ...more });
+}
+
+/** The wizard acting: on its turn in a fight (the action or bonus action unspent), otherwise its controller. */
+function schoolActor(c: Ctx, id: string, cost: 'action' | 'bonus' | 'none'): Creature {
+  if (cost !== 'none') return paladinActs(c, id, cost);
+  const seen = view(c, id);
+  const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+  const who = inFight ? acting(c, seen.id) : seen;
+  if (!inFight) {
+    noPending(c);
+    control(c, who);
+  }
+  if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+  return who;
+}
+
+/** A once-a-rest school feature: refused when spent, else spent now. */
+function spendSchool(c: Ctx, who: Creature, key: string, name: string, rest: 'short' | 'long') {
+  const used = who.usesSpent?.[key] ?? 0;
+  if (used >= 1) fail('invalid', `${who.name} has used ${name}: it comes back after a ${rest === 'short' ? 'short or long' : 'long'} rest`);
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: used + 1, reason: name });
+}
+
+/** An effect a school feature puts on a creature: until the start of `whose` next turn, or for `secs` out of step with turns. */
+function schoolEffect(c: Ctx, by: Creature, tag: string, name: string, mods: EffectMods, span: 'brief' | 'turn' | number, whose = by.id): CreatureEffect {
+  const fighting = !!c.w.scene.combat;
+  return {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-${tag}`,
+    spellId: `school:${tag.split('-')[0]}`,
+    name,
+    caster: refOf(c, by.id),
+    concentration: false,
+    conditions: [],
+    mods,
+    repeatSave: null,
+    endsOnDamage: false,
+    ...(span === 'brief'
+      ? { endsAt: c.w.scene.clock + 6, tickOn: whose, nextTurn: fighting }
+      : span === 'turn'
+        ? { endsAt: c.w.scene.clock + 6, tickOn: null, ...(fighting ? { untilTurnEnd: turnMark(c) - 1 } : {}) }
+        : { endsAt: c.w.scene.clock + span, tickOn: null }),
+  };
+}
+
+/** Null Field (an Abjurer's): a foe's damaging spell does the Abjurer's Intelligence modifier less to its side within 10 ft of it (itself too). */
+function nullField(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[]): DamageRecord[] {
+  const t = creatureOf(c.w, targetId);
+  const src = sourceId ? creatureOf(c.w, sourceId) : null;
+  if (!t || !src || !isHostile(src, t) || !parts.some((p) => p.applied > 0)) return parts;
+  const b = board(c);
+  const abjurer = c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .find(
+      (x): x is Creature =>
+        !!x?.traits?.wizard?.nullField && x.side === t.side && x.hp > 0 && !isIncapacitated(x) && !x.death.dead && (x.id === t.id || withinFt(x, t, 10)),
+    );
+  if (!abjurer) return parts;
+  const before = parts.reduce((n, p) => n + p.applied, 0);
+  const cut = cutDamage(parts, abjurer.traits!.wizard!.int);
+  const took = before - cut.reduce((n, p) => n + p.applied, 0);
+  schoolUsed(c, abjurer, 'Null Field', 'none', { targetId, note: `${took} less to ${t.name}` });
+  return cut;
+}
+
+/** Withering (a Necromancer's): necrotic from its spell leaves the creature regaining half from healing until the necromancer's next turn. */
+function withering(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[]) {
+  const src = sourceId ? creatureOf(c.w, sourceId) : null;
+  if (!src?.traits?.wizard?.wither || !parts.some((p) => p.type === 'necrotic' && p.applied > 0)) return;
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || t.id === src.id) return;
+  for (const fx of t.effects) if (fx.mods.withered && fx.caster.id === src.id) loseEffect(c, targetId, fx.id, 'withered anew');
+  gainEffect(c, targetId, schoolEffect(c, src, `withered-${targetId}`, 'Withered', { withered: true }, 'brief'));
+}
+
+/** A spell's damage landing: Null Field first, then the damage, then Withering. */
+function spellHurts(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
+  const cut = nullField(c, sourceId, targetId, parts);
+  dealDamage(c, sourceId, targetId, cut, crit);
+  withering(c, sourceId, targetId, cut);
+}
+
+/** Compelled Step (an Enchanter's): a creature that failed a save against its enchantment spell may be walked 10 ft, this turn. */
+function compelOffer(c: Ctx, sourceId: string, targetId: string) {
+  const src = creatureOf(c.w, sourceId);
+  const t = creatureOf(c.w, targetId);
+  if (!src?.traits?.wizard?.compel || !t || t.id === src.id || !isAlive(t) || t.death.dead || t.sizeFt > 10) return;
+  if (src.effects.some((fx) => fx.mods.compel === targetId)) return;
+  gainEffect(c, src.id, schoolEffect(c, src, `compel-${targetId}`, `Compelled Step (${t.name})`, { compel: targetId }, 'turn'));
+}
+
+/**
+ * A hit and the schools: Refraction splits a radiant spell attack's beam
+ * onto another foe; Dazzling Shell glares at a melee attacker; Seen It
+ * Before marks the one that hit a diviner.
+ */
+function schoolOnHit(c: Ctx, attackerId: string, targetId: string, attack: Attack, spellId: string | undefined) {
+  const a = creatureOf(c.w, attackerId);
+  const t = creatureOf(c.w, targetId);
+  if (!a || !t || a.id === t.id) return;
+  const aw = a.traits?.wizard;
+  if (spellId && aw?.refraction && attack.damage.some((d) => d.type === 'radiant')) {
+    const b = board(c);
+    const other = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature => !!x && x.id !== t.id && x.id !== a.id && isAlive(x) && !x.death.dead && !x.ethereal && isHostile(a, x) && withinFt(x, t, 10),
+      )
+      .sort((x, z) => distanceFt(x, t) - distanceFt(z, t) || c.w.scene.tokenOrder.indexOf(x.id) - c.w.scene.tokenOrder.indexOf(z.id))[0];
+    if (other) {
+      schoolUsed(c, a, 'Refraction', 'none', { targetId: other.id, note: `the beam splits onto ${other.name}` });
+      spellHurts(c, a.id, other.id, rollDamage(c, other, [{ dice: '0', bonus: aw.int, type: 'radiant' }], false), false);
+    }
+  }
+  const tw = t.traits?.wizard;
+  const attacker = creatureOf(c.w, attackerId);
+  if (!tw || !attacker || !isAlive(attacker) || attacker.death.dead || !isHostile(t, attacker)) return;
+  if (tw.dazzle && attack.kind === 'melee' && !t.armored && !attacker.dazzled) {
+    schoolUsed(c, t, 'Dazzling Shell', 'none', { targetId: attacker.id, note: `${attacker.name} is dazzled: disadvantage on its next attack` });
+    gainEffect(c, attacker.id, schoolEffect(c, t, `dazzled-${attacker.id}`, 'Dazzled', { dazzled: true }, 60));
+  }
+  if (tw.seen) {
+    for (const fx of attacker.effects) if (fx.mods.seenBy === t.id) loseEffect(c, attacker.id, fx.id, 'seen anew');
+    const fx = schoolEffect(c, t, `seen-${attacker.id}`, `Seen by ${t.name}`, { seenBy: t.id }, 12);
+    gainEffect(c, attacker.id, c.w.scene.combat ? { ...fx, untilTurnEnd: turnMark(c), untilTurnEndOf: t.id } : fx);
+  }
+}
+
+/** After a spell is cast: Warding Glyph (abjuration), Doorstep (conjuration), Hardened Skin (transmutation); each for 1st level or higher. */
+function schoolOnCast(c: Ctx, plan: CastPlan) {
+  const caster = creatureOf(c.w, plan.caster.id);
+  const w = caster?.traits?.wizard;
+  if (!caster || !w || plan.slot < 1 || plan.sp.level < 1 || caster.hp === 0) return;
+  const school = plan.sp.school;
+  if (w.glyph && school === 'abjuration') {
+    const first = plan.targets.map((id) => creatureOf(c.w, id)).find((x) => !!x);
+    const at = plan.point ?? first?.pos ?? caster.pos;
+    const near = withinFt(caster, { pos: at, sizeFt: 5 }, 30) ? at : caster.pos;
+    for (const z of [...(c.w.scene.zones ?? [])]) if (z.glyph && z.casterId === caster.id) scene(c, { type: 'zone.removed', id: z.id, reason: 'a new glyph' });
+    scene(c, {
+      type: 'zone.added',
+      zone: {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-glyph`,
+        spellId: 'warding-glyph',
+        name: 'Warding Glyph',
+        casterId: caster.id,
+        kind: 'aura',
+        at: { x: near.x, y: near.y },
+        radiusFt: 10,
+        reachFt: 0,
+        save: { ability: 'wis', dc: w.dc },
+        damage: [],
+        half: false,
+        enemiesOnly: false,
+        slows: false,
+        glyph: 2,
+        struck: {},
+        endsAt: c.w.scene.clock + 6,
+      },
+    });
+  }
+  if (w.doorstep && school === 'conjuration' && !caster.effects.some((fx) => fx.mods.doorstep))
+    gainEffect(c, caster.id, schoolEffect(c, caster, 'doorstep', 'Doorstep', { doorstep: true }, 'turn'));
+  if (w.hardened && school === 'transmutation') {
+    for (const fx of caster.effects) if (fx.spellId === 'school:hardened') loseEffect(c, caster.id, fx.id, 'hardened anew');
+    gainEffect(c, caster.id, schoolEffect(c, caster, 'hardened', 'Hardened Skin', { acBonus: 1 }, 'brief'));
+  }
+}
+
+/** Volatile Summons (a Conjurer's): what its spell called up bursts as it falls, 1d6 force a spell level on its foes within 5 ft (Dex save, half). */
+function volatileBurst(c: Ctx, t: Creature, link: { casterId: string; effectId: string }) {
+  const caster = creatureOf(c.w, link.casterId);
+  const w = caster?.traits?.wizard;
+  if (!caster || !w?.volatile) return;
+  const spellId = vitalsOf(c, caster.id)?.effects.find((x) => x.id === link.effectId)?.spellId;
+  const level = spellId === 'familiar' ? 1 : spellId ? spellEntry(spellId)?.level : undefined;
+  if (level === undefined) return;
+  const b = board(c);
+  const caught = c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .filter((x): x is Creature => !!x && x.id !== t.id && isAlive(x) && !x.death.dead && !x.ethereal && isHostile(caster, x) && withinFt(x, t, 5));
+  schoolUsed(c, caster, 'Volatile Summons', 'none', { note: `${t.name} bursts${caught.length ? `: ${caught.map((x) => x.name).join(', ')}` : ''}` });
+  const dice = `${Math.max(1, level)}d6`;
+  for (const x of caught) {
+    const r = rollDice(dice, c.rng);
+    requestSave(c, x, 'dex', w.dc, 'Volatile Summons', caster.id, {
+      op: 'spell',
+      damage: [{ type: 'force', dice, rolls: keptRolls(r), bonus: 0, raw: r.total }],
+      half: true,
+      effect: null,
+    });
+  }
+}
+
+/** Unravel's pick: the spell (3rd level or lower) to end on a creature: one its friends cast on a foe of the wizard, one its foes cast on a friend; the highest. */
+function unravelPick(who: Creature, t: Creature, effectId: unknown): CreatureEffect {
+  const spellFx = t.effects.filter((fx) => {
+    const sp = spellEntry(fx.spellId);
+    return !fx.gm && !!sp && sp.level >= 1 && sp.level <= 3;
+  });
+  if (typeof effectId === 'string')
+    return spellFx.find((fx) => fx.id === effectId) ?? fail('invalid', `no spell of 3rd level or lower by that name holds ${t.name}`);
+  const level = (fx: CreatureEffect) => spellEntry(fx.spellId)!.level;
+  /* A curse on a friend, a blessing on a foe. */
+  const harms = (fx: CreatureEffect) => {
+    const d = spell(fx.spellId);
+    return !!d && isHostileSpell(d);
+  };
+  const wanted = spellFx.filter((fx) => (isHostile(who, t) ? !harms(fx) : harms(fx)));
+  return [...(wanted.length ? wanted : spellFx)].sort((a, z) => level(z) - level(a))[0] ?? fail('invalid', `no spell of 3rd level or lower holds ${t.name}`);
+}
+
 /* ---------------- spells ---------------- */
 
 /**
@@ -4572,6 +4809,8 @@ interface CastPlan {
   rite: boolean;
   /** Cast as a ritual: no slot spent. */
   ritual: boolean;
+  /** Cast by Swift Change (a Transmuter): no slot spent, its use instead. */
+  swift: boolean;
   /** Granted by a feature: `free`, no slot spent; `limited`, once between long rests. */
   grant: { free: boolean; limited: boolean } | null;
   /** Cast from the Mirrorsoul's reflection: its space; or a touch spell delivered by the caster's familiar (`familiar`). */
@@ -4676,8 +4915,16 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   if (limited && (who.usesSpent?.[grantKey(sp.id)] ?? 0) >= 1)
     fail('no_slot', `${who.name} has used ${grant!.source}: it comes back after a ${grant!.per === 'short' ? 'short or long' : 'long'} rest`);
   if (free && rite) fail('invalid', `${sp.name} needs no slot: no Crimson Rite for it`);
+  /* Swift Change: a transmutation spell of 1st to 3rd level at its own level, with no slot, once a long rest. */
+  const swift = !!i.swift;
+  if (swift) {
+    if (!who.traits?.wizard?.swift) fail('invalid', `${who.name} has no Swift Change`);
+    if (sp.school !== 'transmutation' || sp.level < 1 || sp.level > 3) fail('invalid', 'Swift Change casts a transmutation spell of 1st to 3rd level');
+    if ((who.usesSpent?.['swift-change'] ?? 0) >= 1) fail('no_slot', `${who.name} has used Swift Change: it comes back after a long rest`);
+    if (ritual || rite || free) fail('invalid', 'Swift Change goes alone: no ritual, Crimson Rite or granted casting with it');
+  }
   if (free) slot = grant!.level ?? sp.level;
-  else if (ritual) slot = sp.level;
+  else if (ritual || swift) slot = sp.level;
   else if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
@@ -4835,6 +5082,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
     ward,
     rite,
     ritual,
+    swift,
     glass,
     ...spellMeta(c, who, meta, targets, i.heightened),
   };
@@ -4915,11 +5163,20 @@ function castSpell(c: Ctx, asked: CastPlan) {
     ...(plan.points ? { points: plan.points } : {}),
     ...(plan.rite ? { rite: true } : {}),
     ...(plan.ritual ? { ritual: true } : {}),
+    ...(plan.swift ? { swift: true } : {}),
     ...(plan.glass ? { from: { ...plan.glass.pos } } : {}),
     ...(plan.glass?.familiar ? { via: plan.glass.id } : {}),
     ...(keptOff.length ? { warded: keptOff } : {}),
   });
-  if (slot > 0 && !plan.rite && !plan.ritual && !plan.grant?.free) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (slot > 0 && !plan.rite && !plan.ritual && !plan.swift && !plan.grant?.free) live(c, caster.id, { type: 'slot.used', targetId: caster.id, level: slot });
+  if (plan.swift)
+    live(c, caster.id, {
+      type: 'uses.spent',
+      targetId: caster.id,
+      featureId: 'swift-change',
+      used: (caster.usesSpent?.['swift-change'] ?? 0) + 1,
+      reason: 'Swift Change',
+    });
   if (plan.grant?.limited)
     live(c, caster.id, {
       type: 'uses.spent',
@@ -5048,7 +5305,7 @@ function castSpell(c: Ctx, asked: CastPlan) {
             ...(plan.heightened === id ? { heightened: true } : {}),
           };
           const cursed = damage.length ? [...damage, ...curseParts(c, caster.id)] : damage;
-          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage: cursed, half, effect: fx, ...push, ...meta });
+          requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage: cursed, half, effect: fx, ...push, ...meta, school: sp.school });
         }
         if (fx?.concentration) settleConcentration(c, caster.id);
         break;
@@ -5057,7 +5314,7 @@ function castSpell(c: Ctx, asked: CastPlan) {
         for (const id of plan.targets) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
-          dealDamage(c, caster.id, id, toRecords(x, [...spellDamage(c, st.damage, sp, slot, caster, plan.empower), ...curseParts(c, caster.id)]), false);
+          spellHurts(c, caster.id, id, toRecords(x, [...spellDamage(c, st.damage, sp, slot, caster, plan.empower), ...curseParts(c, caster.id)]), false);
         }
         break;
       case 'heal':
@@ -5192,7 +5449,8 @@ function castSpell(c: Ctx, asked: CastPlan) {
                   reachFt: 5,
                   damage: st.damage.map((d, k) => ({
                     dice: scaleDice(d.dice, 1, k === 0 ? st.perTwoSlots : undefined, Math.floor(up / 2)),
-                    bonus: (d.bonus ?? 0) + (k === 0 ? mod : 0),
+                    /* Volatile Summons: the Conjurer's Intelligence modifier more. */
+                    bonus: (d.bonus ?? 0) + (k === 0 ? mod + (caster.traits?.wizard?.volatile ? caster.traits.wizard.int : 0) : 0),
                     type: d.type,
                   })),
                 },
@@ -5262,6 +5520,8 @@ function castSpell(c: Ctx, asked: CastPlan) {
   }
   delete c.castFrom;
   for (const id of vanishing) loseEffect(c, caster.id, id, `${caster.name} cast ${sp.name}`);
+  /* A wizard's school: Warding Glyph, Doorstep, Hardened Skin. */
+  schoolOnCast(c, plan);
   /* Discharge empties the staff, and Gather the Weave ends. */
   if (discharge) {
     setCharge(c, view(c, caster.id), 0, 'Discharge');
@@ -5355,8 +5615,15 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
   const key = actionUseKey(sp.id);
   if (actionUses(sp) && (who.usesSpent?.[key] ?? 0) >= actionUses(sp))
     fail('no_slot', sp.recharge ? `${sp.name} has not recharged yet` : `${who.name} has used ${sp.name} as often as it can before resting`);
+  /* Swift Change by hand too: a transmutation of 1st to 3rd level, its use instead of a slot. */
+  const swift = !!i.swift && !ritual;
+  if (swift) {
+    if (!who.traits?.wizard?.swift) fail('invalid', `${who.name} has no Swift Change`);
+    if (sp.school !== 'transmutation' || sp.level < 1 || sp.level > 3) fail('invalid', 'Swift Change casts a transmutation spell of 1st to 3rd level');
+    if ((who.usesSpent?.['swift-change'] ?? 0) >= 1) fail('no_slot', `${who.name} has used Swift Change: it comes back after a long rest`);
+  }
   let slot = 0;
-  if (ritual) slot = sp.level;
+  if (ritual || swift) slot = sp.level;
   else if (sp.level > 0) {
     slot = i.slot ?? defaultSlot(sc!.slots, sp.level);
     if (!Number.isInteger(slot) || slot < sp.level || slot > 9) fail('invalid', `${sp.name} needs a slot of level ${sp.level}-9`);
@@ -5387,8 +5654,10 @@ function castByHand(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>) {
     toward,
     area,
     ...(ritual ? { ritual: true } : {}),
+    ...(swift ? { swift: true } : {}),
   });
-  if (slot > 0 && !ritual) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
+  if (slot > 0 && !ritual && !swift) live(c, who.id, { type: 'slot.used', targetId: who.id, level: slot });
+  if (swift) live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'swift-change', used: 1, reason: 'Swift Change' });
   if (actionUses(sp)) live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: key, used: (who.usesSpent?.[key] ?? 0) + 1, reason: sp.name });
   if (!sp.concentration) return;
   if (who.concentratingOn) endConcentration(c, who.id, `${who.name} cast ${sp.name}`);
@@ -6336,7 +6605,9 @@ const HANDLERS: Handlers = {
     const theirs = (x: Creature) => engineOn(c) && rollBy(c.w.scene.settings, x.controller, 'initiative', !engineOn(c)) !== 'engine';
     const rolls = who.filter((x) => !theirs(x)).map((x) => rollInitiative(c, x));
     const waiting = who.filter(theirs).map((x) => x.id);
-    const wait = { participants: ids, surprised: sortIds(new Set(surprised)), encounterId: enc?.id ?? null, rolls, waiting };
+    /* Unblinking (a Diviner): never surprised. */
+    const wary = (id: string) => !!creatureOf(c.w, id)?.traits?.wizard?.unblinking;
+    const wait = { participants: ids, surprised: sortIds(new Set(surprised.filter((id) => !wary(id)))), encounterId: enc?.id ?? null, rolls, waiting };
     if (!waiting.length) return beginCombat(c, wait);
     const timeout = c.w.scene.settings.reactionTimeoutSec;
     scene(c, { type: 'initiative.prompted', wait: { ...wait, deadline: timeout === null ? null : c.now + timeout * 1000 } });
@@ -7066,6 +7337,212 @@ const HANDLERS: Handlers = {
       }
     } finally {
       delete c.fangs;
+    }
+  },
+
+  /* A wizard's arcane school: what it does by choice (the rest works by itself). */
+  school(c, i) {
+    const seen = view(c, i.creatureId);
+    const w = seen.traits?.wizard ?? fail('invalid', `${seen.name} has no arcane school to draw on`);
+    const has = (k: keyof WizardSchool, name: string) => {
+      if (!w[k]) fail('invalid', `${seen.name} has no ${name}`);
+    };
+    const pointIn = (p: unknown, from: Creature, ft: number, what: string): Cell => {
+      const q = isCell(p) && onMap(c, p) ? { x: p.x, y: p.y } : fail('invalid', 'that point is off the map');
+      if (!withinFt(from, { pos: q, sizeFt: from.sizeFt }, ft)) fail('out_of_range', `${what} goes no more than ${ft} ft`);
+      return q;
+    };
+    switch (i.act) {
+      /* Flicker: a bonus action, once a short rest; attacks against it have disadvantage until its next turn. */
+      case 'flicker': {
+        has('flicker', 'Flicker');
+        const who = schoolActor(c, seen.id, 'bonus');
+        spendSchool(c, who, 'flicker', 'Flicker', 'short');
+        schoolUsed(c, who, 'Flicker', 'bonus');
+        gainEffect(c, who.id, schoolEffect(c, who, 'flicker', 'Flicker', { blurred: true }, 'brief'));
+        return;
+      }
+      /* Read the Foe: a bonus action, once a short rest, on a creature within 60 ft it can see. */
+      case 'read': {
+        has('read', 'Read the Foe');
+        const t = view(c, String(i.targetId));
+        if (t.id === seen.id) fail('invalid', 'read someone else');
+        if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is down`);
+        if (!withinFt(seen, t, 60)) fail('out_of_range', `${t.name} is more than 60 ft away`);
+        if (!lineOfEffect(board(c).map, seen.pos, t.pos)) fail('invalid', `${seen.name} cannot see ${t.name}`);
+        const who = schoolActor(c, seen.id, 'bonus');
+        spendSchool(c, who, 'read-the-foe', 'Read the Foe', 'short');
+        schoolUsed(c, who, 'Read the Foe', 'bonus', { targetId: t.id });
+        gainEffect(c, t.id, schoolEffect(c, who, `read-${t.id}`, `Read by ${who.name}`, { readBy: who.id }, 'brief'));
+        return;
+      }
+      /* Alchemic Shift: a bonus action, once a short rest; one of three changes for a minute. */
+      case 'shift': {
+        has('shift', 'Alchemic Shift');
+        const form = SHIFT_FORMS.includes(i.form as ShiftForm) ? (i.form as ShiftForm) : fail('invalid', 'pick swim, sight or speed');
+        const who = schoolActor(c, seen.id, 'bonus');
+        spendSchool(c, who, 'alchemic-shift', 'Alchemic Shift', 'short');
+        const [label, mods]: [string, EffectMods] =
+          form === 'swim'
+            ? ['gills and grip', { climbing: true, swimming: true }]
+            : form === 'sight'
+              ? ['eyes for the dark', { darkvisionFt: 60 }]
+              : ['quick legs', { speedBonus: 10 }];
+        schoolUsed(c, who, 'Alchemic Shift', 'bonus', { note: `${label}, for a minute` });
+        for (const fx of who.effects) if (fx.spellId === 'school:shift') loseEffect(c, who.id, fx.id, 'shifted anew');
+        gainEffect(c, who.id, schoolEffect(c, who, 'shift', `Alchemic Shift (${label})`, mods, 60));
+        return;
+      }
+      /* Unravel: the action, once a long rest; one spell of 3rd level or lower on a creature within 30 ft ends. */
+      case 'unravel': {
+        has('unravel', 'Unravel');
+        const t = view(c, String(i.targetId));
+        if (!withinFt(seen, t, 30)) fail('out_of_range', `${t.name} is more than 30 ft away`);
+        const fx = unravelPick(seen, t, i.effectId);
+        const who = schoolActor(c, seen.id, 'action');
+        spendSchool(c, who, 'unravel', 'Unravel', 'long');
+        schoolUsed(c, who, 'Unravel', 'action', { targetId: t.id, note: `${fx.name} on ${t.name} comes apart` });
+        loseEffect(c, t.id, fx.id, 'Unravel');
+        return;
+      }
+      /* Doorstep: after a conjuration spell, a free step of up to 10 ft to a space it can see. */
+      case 'doorstep': {
+        has('doorstep', 'Doorstep');
+        const who = schoolActor(c, seen.id, 'none');
+        const step = who.effects.find((fx) => fx.mods.doorstep) ?? fail('invalid', `${who.name} has no Doorstep waiting: cast a conjuration spell first`);
+        const to = pointIn(i.point, who, 10, 'Doorstep');
+        const b = board(c);
+        if (!fits(b.map, to, who.sizeFt)) fail('blocked', `${who.name} cannot stand there`);
+        if (occupantsAt(b, to, who.sizeFt, who.id).length) fail('occupied', 'that space is taken');
+        if (!lineOfEffect(b.map, who.pos, to)) fail('invalid', `${who.name} cannot see that space`);
+        schoolUsed(c, who, 'Doorstep', 'none');
+        scene(c, { type: 'teleported', creatureId: who.id, from: who.pos, to });
+        loseEffect(c, who.id, step.id, 'stepped');
+        return;
+      }
+      /* Compelled Step: walk a creature that failed against its enchantment up to 10 ft (it provokes no attacks). */
+      case 'compel': {
+        has('compel', 'Compelled Step');
+        const who = schoolActor(c, seen.id, 'none');
+        const t = view(c, String(i.targetId));
+        const hold =
+          who.effects.find((fx) => fx.mods.compel === t.id) ?? fail('invalid', `${t.name} has not failed a save against ${who.name}'s enchantment this turn`);
+        const to = pointIn(i.point, t, 10, 'Compelled Step');
+        const b = board(c);
+        if (!fits(b.map, to, t.sizeFt)) fail('blocked', `${t.name} cannot stand there`);
+        if (occupantsAt(b, to, t.sizeFt, t.id).length) fail('occupied', 'that space is taken');
+        if (!lineOfEffect(b.map, t.pos, to)) fail('invalid', `${t.name} cannot walk straight there`);
+        const ft = Math.round(distanceFt(t, { pos: to, sizeFt: t.sizeFt }));
+        schoolUsed(c, who, 'Compelled Step', 'none', { targetId: t.id, note: `${t.name} walks where it is bid` });
+        scene(c, { type: 'pushed', creatureId: t.id, from: { ...t.pos }, to, ft, stoppedBy: null });
+        loseEffect(c, who.id, hold.id, 'walked');
+        return;
+      }
+      /* Puppet's String: a bonus action, once a long rest; a creature it has charmed spends its reaction on a weapon attack it picks. */
+      case 'puppet': {
+        has('puppet', "Puppet's String");
+        if (!c.w.scene.combat) fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
+        const t = view(c, String(i.targetId));
+        if (!charmedBy(t).includes(seen.id)) fail('invalid', `${t.name} is not charmed by ${seen.name}`);
+        if (!withinFt(seen, t, 60)) fail('out_of_range', `${t.name} is more than 60 ft away`);
+        if (c.w.scene.combat?.turns[t.id]?.reactionUsed) fail('no_action', `${t.name} has already used its reaction`);
+        const victim = view(c, String(i.victimId));
+        if (victim.id === t.id) fail('invalid', `${t.name} cannot strike itself`);
+        const attack =
+          t.attacks.find((a) => {
+            try {
+              attackContext(board(c), t.id, victim.id, a.id);
+              return true;
+            } catch {
+              return false;
+            }
+          }) ?? fail('out_of_reach', `${t.name} has no attack that reaches ${victim.name}`);
+        const who = schoolActor(c, seen.id, 'bonus');
+        spendSchool(c, who, 'puppets-string', "Puppet's String", 'long');
+        schoolUsed(c, who, "Puppet's String", 'bonus', { targetId: t.id, note: `${t.name} turns on ${victim.name}` });
+        resolveAttack(c, t.id, victim.id, attack.id, true);
+        return;
+      }
+      /* Decoy: a bonus action, once a short rest; an illusory self within 30 ft for a minute (AC the spell DC, 1 hit point). */
+      case 'decoy': {
+        has('decoy', 'Decoy');
+        const who = schoolActor(c, seen.id, 'bonus');
+        const at = pointIn(i.point, who, 30, 'Decoy');
+        const b = board(c);
+        if (!fits(b.map, at, who.sizeFt)) fail('blocked', 'that space is not open floor');
+        if (occupantsAt(b, at, who.sizeFt).length) fail('occupied', 'that space is taken');
+        spendSchool(c, who, 'decoy', 'Decoy', 'short');
+        for (const old of who.effects.filter((fx) => fx.spellId === 'school:decoy')) loseEffect(c, who.id, old.id, 'a new decoy');
+        const fx = schoolEffect(c, who, 'decoy', 'Decoy', {}, 60);
+        let id = `m${c.w.scene.version + 1}`;
+        while (c.w.scene.tokens[id] || c.w.characters[id]) id += 'd';
+        fx.mods.summon = id;
+        const monster: Monster = {
+          id,
+          sourceRef: null,
+          name: uniqueName(c, `${who.name}'s decoy`),
+          creatureType: 'object',
+          sizeFt: who.sizeFt,
+          ac: w.dc,
+          maxHp: 1,
+          speedFt: 0,
+          abilities: { ...who.abilities },
+          profBonus: who.profBonus,
+          saveProfs: [],
+          initiativeBonus: 0,
+          attacksPerAction: 0,
+          attacks: [],
+          resist: [],
+          immune: ['poison', 'psychic'],
+          vulnerable: [],
+          conditionImmune: [...CONDITIONS],
+          spellcasting: null,
+          controller: who.controller,
+          hp: 1,
+          tempHp: 0,
+          conditions: [],
+          death: freshDeath(),
+          slotsUsed: freshSlots(),
+          effects: [],
+          concentration: null,
+          summon: { casterId: who.id, effectId: fx.id, moveFt: 30 },
+        };
+        schoolUsed(c, who, 'Decoy', 'bonus');
+        scene(c, {
+          type: 'token.placed',
+          token: { id, kind: 'monster', pos: at, side: who.side, hidden: false, art: c.w.scene.tokens[who.id]?.art ?? null },
+          monster,
+        });
+        gainEffect(c, who.id, fx);
+        return;
+      }
+      /* Bone Servant: a bonus action, once a long rest; a humanoid fallen within 30 ft rises as a skeleton for a minute, at its side. */
+      case 'bone': {
+        has('bone', 'Bone Servant');
+        const t = view(c, String(i.targetId));
+        if (t.kind !== 'monster' || isAlive(t)) fail('invalid', `${t.name} is not a fallen creature`);
+        if (t.creatureType !== 'humanoid') fail('invalid', `${t.name} is not humanoid`);
+        if (!withinFt(seen, t, 30)) fail('out_of_range', `${t.name} is more than 30 ft away`);
+        const def = monsterDef('skeleton') ?? fail('invalid', 'no skeleton to raise');
+        const who = schoolActor(c, seen.id, 'bonus');
+        spendSchool(c, who, 'bone-servant', 'Bone Servant', 'long');
+        const at = { ...t.pos };
+        schoolUsed(c, who, 'Bone Servant', 'bonus', { targetId: t.id, note: `${t.name} rises as a skeleton` });
+        removeToken(c, t.id);
+        let id = `m${c.w.scene.version + 1}`;
+        while (c.w.scene.tokens[id] || c.w.characters[id]) id += 'b';
+        const fx = schoolEffect(c, who, 'bone', 'Bone Servant', { summon: id }, 60);
+        gainEffect(c, who.id, fx);
+        scene(c, {
+          type: 'token.placed',
+          token: { id, kind: 'monster', pos: at, side: who.side, hidden: false, art: MONSTER_ART[def.id] ?? null },
+          monster: bondedMonster(c, monsterInit(def, { id, controller: who.controller }), { casterId: who.id, effectId: fx.id }),
+        });
+        if (c.w.scene.mode === 'combat' && view(c, who.id).inCombat) joinAfter(c, who.id, [id]);
+        return;
+      }
+      default:
+        fail('invalid', `no school act "${String(i.act).slice(0, 32)}"`);
     }
   },
 

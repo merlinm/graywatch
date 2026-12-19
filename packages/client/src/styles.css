@@ -18102,6 +18102,11 @@ html.acting .who {
   background: #3d4a2a;
   border-color: #c4dd8a;
 }
+/* Swift Change (a Transmuter's): cast with no slot. */
+.meta-chip.swift.on {
+  background: #5a4a1e;
+  border-color: #f0d27a;
+}
 /* Ritual Casting: cast with no slot, ten minutes longer. */
 .meta-chip.ritual.on {
   background: #4a3a6b;

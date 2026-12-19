@@ -517,14 +517,15 @@ describe("Graywatch's own subclasses", () => {
     expect(dancer.traits?.dances).toEqual({ armored: false });
     /* The Hive circle's guard of bees: +2 AC on the same druid. */
     expect(autoBuild(C('druid'), 10, 'hive').sheet.ac.value).toBe(autoBuild(C('druid'), 10, 'land-forest').sheet.ac.value + 2);
-    /* Wizard schools: a necromancer resists necrotic and adds Intelligence to necrotic spell damage; a diviner's initiative has advantage; an illusionist knows Minor Illusion. */
+    /* Wizard schools: a necromancer resists necrotic and adds Intelligence to necrotic spell damage; a diviner is never surprised; an illusionist knows Minor Illusion. */
     const necro = autoBuild(C('wizard'), 2, 'necromancy');
     expect(necro.sheet.resist).toContain('necrotic');
     expect(necro.sheet.features.find((f) => f.id === 'bone-deep')!.data).toMatchObject({ spellDamage: { types: ['necrotic'], add: 'int' } });
-    expect(autoBuild(C('wizard'), 10, 'divination').sheet.features.find((f) => f.id === 'glimpse-ahead')!.data).toMatchObject({ initiativeAdvantage: true });
+    const seer = autoBuild(C('wizard'), 10, 'divination').sheet;
+    expect(seer.traits?.wizard).toMatchObject({ read: true, unblinking: true, seen: true });
+    expect(seer.passivePerception).toBe(autoBuild(C('wizard'), 10, 'evocation').sheet.passivePerception + 5);
     expect(autoBuild(C('wizard'), 2, 'illusion').sheet.cantrips).toContain('srd51:spell:minor-illusion');
-    /* Uses that follow Intelligence (16 for these wizards: +3). */
-    expect(autoBuild(C('wizard'), 2, 'divination').sheet.features.find((f) => f.id === 'foreknowledge')!.uses!.max).toBeGreaterThanOrEqual(1);
+    expect(autoBuild(C('wizard'), 2, 'divination').sheet.features.find((f) => f.id === 'read-the-foe')!.uses!.max).toBe(1);
     /* Granted spells: a Tide cleric always has Undertow prepared. */
     expect(autoBuild(C('cleric'), 1, 'tide').sheet.casting!.always).toContain('original:spell:undertow');
     /* Fate Domain: untouched by time, a bonus-action Dash, martial weapons; Time Flux; its spells as it reaches their levels; Distortion at 6th. */

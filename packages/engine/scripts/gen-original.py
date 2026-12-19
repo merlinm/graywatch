@@ -500,9 +500,10 @@ sub('wizard', 'glass', 'School of Glass', 'Wizards of the crystal towers who ben
     '2': G(tools=['glassblowers-tools'], spells=sp('shardstorm', 'prism-ray'), features=[
         feat('prismatic-ward', 'Prismatic Ward', 'A shell of shifting light surrounds you: without armor, AC 13 + Dexterity. You know glassblowing and always have Shardstorm and Prism Ray prepared.',
              data={'acFormula': {'base': 13, 'add': ['dex']}})]),
-    '6': G(resist=['radiant'], features=[feat('refraction', 'Refraction', 'You resist radiant damage.')]),
-    '10': G(features=[feat('prismatic-ward', 'Prismatic Ward', 'Your ward deepens: without armor, AC 13 + Dexterity + Intelligence (no shield).',
-                           data={'acFormula': {'base': 13, 'add': ['dex', 'int'], 'noShield': True}})]),
+    '6': G(features=[feat('refraction', 'Refraction', 'When your spell attack that deals radiant damage hits, the beam splits: the nearest other foe within 10 ft of the target takes radiant damage equal to your Intelligence modifier (at least 1).',
+                          data={'school': 'refraction'})]),
+    '10': G(features=[feat('dazzling-shell', 'Dazzling Shell', 'While you wear no armor, your ward flares at whoever strikes you: a creature that hits you with a melee attack has disadvantage on its next attack roll (within a minute).',
+                           data={'school': 'dazzle'})]),
 })
 sub('wizard', 'lexicomancy', 'School of Lexicomancy', 'Scholars of the first language, whose words have weight and whose names have power.', {
     '2': G(skills=['history'], spells=sp('searing-syllable', 'comprehend-languages'), features=[

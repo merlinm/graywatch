@@ -924,6 +924,16 @@ const HOUSE_RULES: HelpGuide = {
             spared.
           </li>
           <li>
+            <b>The other schools</b> (wizard). What needs a choice is in the start menu: <i>Flicker</i>, <i>Read the Foe</i> (click the creature),
+            <i>Alchemic Shift</i> (pick a change), <i>Unravel</i> (click the creature; the highest spell of 3rd level or lower that helps a foe or hurts a
+            friend ends), <i>Decoy</i> (click where), <i>Bone Servant</i> (click a fallen humanoid) and <i>Puppet&apos;s String</i> (one row per creature you
+            have charmed; click the one it attacks). <i>Doorstep</i> shows after your conjuration spell, and <i>Compelled Step</i> after a creature fails a save
+            against your enchantment: click where to step, or where it walks, before your turn ends. <i>Swift Change</i> is a chip when you aim a transmutation
+            of 1st to 3rd level: lit, no slot is spent. The rest works by itself: the abjurer&apos;s glyph (a sea-green ring where the spell was aimed), Null
+            Field, Withering, Hardened Skin, Unblinking, Seen It Before, Refraction, Dazzling Shell and Volatile Summons. Null Field and Withering touch only
+            spells: each time a foe&apos;s spell deals damage (each dart of Magic Missile, say), Null Field takes its bit off.
+          </li>
+          <li>
             <b>Druid.</b> <i>Wild Shape</i> is in the start menu (a list of the beasts your level allows) and on the sheet: an action and a use. The token
             becomes the beast, with its Strength, Dexterity, Constitution, size, AC, speed, attacks and hit points; your own mind, skills and features stay, and
             you cast no spells. Damage comes off the beast&apos;s hit points first; when they run out you are yourself again and the rest falls on you. Changing

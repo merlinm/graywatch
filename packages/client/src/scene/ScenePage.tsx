@@ -1445,7 +1445,7 @@ export function ScenePage({
         : action?.kind === 'pet' && actor
           ? { at: actor.pos, ft: 30 + actor.sizeFt / 2 }
           : action?.kind === 'spot' && actor
-            ? { at: actor.pos, ft: action.rangeFt + actor.sizeFt / 2 }
+            ? { at: action.from ?? actor.pos, ft: action.rangeFt + actor.sizeFt / 2 }
             : null;
 
   const preview = useMemo(() => {
@@ -1706,6 +1706,7 @@ export function ScenePage({
         slot: a.slot,
         ...(a.variant ? { variant: a.variant } : {}),
         ...(a.ritual ? { ritual: true } : {}),
+        ...(a.swift ? { swift: true } : {}),
       });
       return;
     }
@@ -1770,6 +1771,7 @@ export function ScenePage({
       ...(a.ward ? { ward: true } : {}),
       ...(a.rite ? { rite: true } : {}),
       ...(a.ritual ? { ritual: true } : {}),
+      ...(a.swift ? { swift: true } : {}),
       ...(a.glass ? { glass: true } : {}),
       ...(a.familiar ? { familiar: true } : {}),
     };
@@ -3485,22 +3487,27 @@ export function ScenePage({
                   </span>
                 </span>
               )}
-              {action?.kind === 'cast' && castSpell && castSpell.level > 0 && !action.ritual && !actor?.spellcasting?.grants?.[castSpell.id]?.free && (
-                <Upcast
-                  base={castSpell.level}
-                  slot={action.slot}
-                  levels={
-                    action.rite
-                      ? riteSlots(actor!)
-                          .filter((l) => l >= castSpell.level)
-                          .map((l) => ({ level: l, left: slotsLeft(l), note: `♥${5 * l}` }))
-                      : (actor?.spellcasting?.slots ?? []).flatMap((_, l) =>
-                          l >= castSpell.level && slotsLeft(l) > 0 ? [{ level: l, left: slotsLeft(l) }] : [],
-                        )
-                  }
-                  onPick={(slot) => setAction({ ...action, slot })}
-                />
-              )}
+              {action?.kind === 'cast' &&
+                castSpell &&
+                castSpell.level > 0 &&
+                !action.ritual &&
+                !action.swift &&
+                !actor?.spellcasting?.grants?.[castSpell.id]?.free && (
+                  <Upcast
+                    base={castSpell.level}
+                    slot={action.slot}
+                    levels={
+                      action.rite
+                        ? riteSlots(actor!)
+                            .filter((l) => l >= castSpell.level)
+                            .map((l) => ({ level: l, left: slotsLeft(l), note: `♥${5 * l}` }))
+                        : (actor?.spellcasting?.slots ?? []).flatMap((_, l) =>
+                            l >= castSpell.level && slotsLeft(l) > 0 ? [{ level: l, left: slotsLeft(l) }] : [],
+                          )
+                    }
+                    onPick={(slot) => setAction({ ...action, slot })}
+                  />
+                )}
               {action?.kind === 'cast' && actor && castSpell && !engineOff && (
                 <MetaChips
                   caster={actor}
@@ -3513,25 +3520,27 @@ export function ScenePage({
                     glass: !!action.glass,
                     familiar: !!action.familiar,
                     ritual: !!action.ritual,
+                    swift: !!action.swift,
                   }}
                   reflection={!!world && !!reflectionOf(world, actor)}
                   familiar={!!world && petsOf(world, actor.id, FAMILIAR).length > 0}
-                  onChange={({ meta, ward, rite, glass, familiar, ritual }) => {
+                  onChange={({ meta, ward, rite, glass, familiar, ritual, swift }) => {
                     /* Twinned no more: the second target goes. */
                     const twin = meta.includes('twinned');
                     const keep = twin ? action.targets : action.targets.slice(0, Math.max(1, targetCount() - (action.meta?.includes('twinned') ? 1 : 0)));
                     /* Crimson Rite takes a level the caster has slots of; without it, one with a slot left. */
                     const rites = riteSlots(actor).filter((l) => l >= castSpell.level);
-                    const slot = ritual
-                      ? castSpell.level
-                      : rite
-                        ? rites.includes(action.slot)
-                          ? action.slot
-                          : (rites[0] ?? action.slot)
-                        : slotsLeft(action.slot) > 0
-                          ? action.slot
-                          : castStart(actor, castSpell.level, castSpell.id).slot;
-                    setAction({ ...action, meta, ward, rite, glass, familiar, ritual, slot, targets: keep });
+                    const slot =
+                      ritual || swift
+                        ? castSpell.level
+                        : rite
+                          ? rites.includes(action.slot)
+                            ? action.slot
+                            : (rites[0] ?? action.slot)
+                          : slotsLeft(action.slot) > 0
+                            ? action.slot
+                            : castStart(actor, castSpell.level, castSpell.id).slot;
+                    setAction({ ...action, meta, ward, rite, glass, familiar, ritual, swift, slot, targets: keep });
                   }}
                 />
               )}

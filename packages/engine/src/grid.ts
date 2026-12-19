@@ -804,7 +804,7 @@ function strideMap(map: GridMap): GridMap {
  */
 function climbs(board: Board, c: Creature): Board {
   let b = c.climbing && board.heights ? { ...board, heights: null } : board;
-  const map = c.traits?.landsStride ? strideMap(b.map) : c.traits?.monk?.wallRun ? dryMap(b.map) : b.map;
+  const map = c.traits?.landsStride ? strideMap(b.map) : c.traits?.monk?.wallRun || c.swimming ? dryMap(b.map) : b.map;
   if (map !== b.map) b = { ...b, map };
   return b;
 }

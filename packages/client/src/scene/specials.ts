@@ -4,10 +4,12 @@
  * that each new one shows in both.
  */
 import {
+  charmedBy,
   FAMILIAR,
   isAlive,
   isHostile,
   MIRROR_REFLECTION,
+  SHIFT_FORMS,
   SHOT_NAME,
   SHOTS,
   SIGIL_NAME,
@@ -972,6 +974,7 @@ function petActs(c: Creature, o: SpecialContext, action: string | null, bonus: s
       }
     }
   }
+  out.push(...schoolActs(c, o, { action, bonus }));
   for (const comp of o.companions ?? []) {
     const standing = here(comp.id);
     const rec = c.pets?.[comp.id];
@@ -1025,4 +1028,111 @@ function zoneActs(c: Creature, o: SpecialContext): Special[] {
       pick: { kind: 'zone', zoneId: z.id },
     };
   });
+}
+
+/** Alchemic Shift's three changes. */
+const SHIFT_SHOWN: Record<(typeof SHIFT_FORMS)[number], [string, string]> = {
+  swim: ['Gills and grip', 'swim and climb at your walking speed, and breathe water'],
+  sight: ['Eyes for the dark', 'darkvision to 60 ft'],
+  speed: ['Quick legs', '+10 ft of walking speed'],
+};
+
+/** A wizard's arcane school: what it does by its own hand. */
+function schoolActs(c: Creature, o: SpecialContext, busy: { action: string | null; bonus: string | null }): Special[] {
+  const w = c.traits?.wizard;
+  if (!w) return [];
+  const out: Special[] = [];
+  const spent = (key: string, rest: 'short' | 'long') =>
+    (c.usesSpent?.[key] ?? 0) >= 1 ? `used: back after a ${rest === 'short' ? 'short or long' : 'long'} rest` : null;
+  const send = (act: string, more: object = {}) => ({ type: 'school', creatureId: c.id, act, ...more });
+  if (w.flicker)
+    out.push({
+      key: 'school-flicker',
+      name: 'Flicker',
+      cost: 'bonus',
+      title: 'Your outline smears: attacks against you have disadvantage until the start of your next turn (once a short rest)',
+      why: busy.bonus ?? spent('flicker', 'short'),
+      intent: send('flicker'),
+    });
+  if (w.read)
+    out.push({
+      key: 'school-read',
+      name: 'Read the Foe',
+      cost: 'bonus',
+      title:
+        'A creature within 60 ft that you can see: until the start of your next turn its attacks on you, or on a friend within 5 ft of you, have disadvantage (once a short rest). Click it',
+      why: busy.bonus ?? spent('read-the-foe', 'short'),
+      pick: { kind: 'target', intent: 'school', name: 'Read the Foe', send: send('read') },
+    });
+  if (w.shift) {
+    const why = busy.bonus ?? spent('alchemic-shift', 'short');
+    out.push({
+      key: 'school-shift',
+      name: 'Alchemic Shift',
+      cost: 'bonus',
+      title: 'Change your body for a minute (once a short rest): pick one',
+      why,
+      choices: SHIFT_FORMS.map((f) => ({ key: f, name: SHIFT_SHOWN[f][0], title: SHIFT_SHOWN[f][1], intent: send('shift', { form: f }) })),
+    });
+  }
+  if (w.unravel)
+    out.push({
+      key: 'school-unravel',
+      name: 'Unravel',
+      cost: 'action',
+      title:
+        'End one spell of 3rd level or lower on a creature within 30 ft: a blessing on a foe, a curse on a friend, the highest first (once a long rest). Click the creature',
+      why: busy.action ?? spent('unravel', 'long'),
+      pick: { kind: 'target', intent: 'school', name: 'Unravel', send: send('unravel') },
+    });
+  if (w.doorstep && c.effects.some((fx) => fx.mods.doorstep))
+    out.push({
+      key: 'school-doorstep',
+      name: 'Doorstep',
+      cost: 'free',
+      title: 'Your conjuration leaves a door ajar: step up to 10 ft to a space you can see, this turn, provoking nothing',
+      why: o.inCombat && !o.isTurn ? 'on its turn' : null,
+      pick: { kind: 'spot', name: 'Doorstep', rangeFt: 10, send: send('doorstep') },
+    });
+  for (const fx of w.compel ? c.effects.filter((x) => x.mods.compel) : []) {
+    const t = o.creatures?.[fx.mods.compel!];
+    if (!t) continue;
+    out.push({
+      key: `school-compel-${t.id}`,
+      name: `Compelled Step: ${t.name}`,
+      cost: 'free',
+      title: `${t.name} failed against your enchantment: walk it up to 10 ft in a straight line, this turn; it provokes no attacks. Click where`,
+      why: null,
+      pick: { kind: 'spot', name: `Compelled Step (${t.name})`, rangeFt: 10, from: t.pos, send: send('compel', { targetId: t.id }) },
+    });
+  }
+  if (w.puppet && o.inCombat)
+    for (const t of Object.values(o.creatures ?? {}).filter((x) => x.id !== c.id && charmedBy(x).includes(c.id)))
+      out.push({
+        key: `school-puppet-${t.id}`,
+        name: `Puppet's String: ${t.name}`,
+        cost: 'bonus',
+        title: `${t.name}, charmed by you, spends its reaction on an attack against the creature you click (once a long rest)`,
+        why: busy.bonus ?? spent('puppets-string', 'long') ?? (t.turn.reactionUsed ? `${t.name} has used its reaction` : null),
+        pick: { kind: 'target', intent: 'school', name: `Puppet's String (${t.name})`, send: send('puppet', { targetId: t.id }), as: 'victimId' },
+      });
+  if (w.decoy)
+    out.push({
+      key: 'school-decoy',
+      name: 'Decoy',
+      cost: 'bonus',
+      title: `An illusory double of you within 30 ft for a minute: AC ${w.dc}, 1 hit point; it moves 30 ft as you bid (once a short rest). Click where`,
+      why: busy.bonus ?? spent('decoy', 'short'),
+      pick: { kind: 'spot', name: 'Decoy', rangeFt: 30, send: send('decoy') },
+    });
+  if (w.bone)
+    out.push({
+      key: 'school-bone',
+      name: 'Bone Servant',
+      cost: 'bonus',
+      title: 'A humanoid fallen within 30 ft rises as a skeleton that fights at your side for a minute (once a long rest). Click the body',
+      why: busy.bonus ?? spent('bone-servant', 'long'),
+      pick: { kind: 'target', intent: 'school', name: 'Bone Servant', send: send('bone') },
+    });
+  return out;
 }
