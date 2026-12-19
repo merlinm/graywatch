@@ -1843,7 +1843,12 @@ export interface GmSetFields {
 
 export type SceneIntent =
   | { type: 'scene.create'; name: string; mapId: string; /** Start with fog of war: by default as the server says (on). */ fog?: boolean }
-  | { type: 'scene.lock'; locked: boolean }
+  /**
+   * Lock or unlock movement. Locking, `stops`: where the players' tokens still
+   * walking on the GM's screen have got to; they stop there at once (the move
+   * was taken whole, only the walk was still being drawn).
+   */
+  | { type: 'scene.lock'; locked: boolean; stops?: { creatureId: string; pos: Cell }[] }
   | { type: 'scene.pathfinding'; on: boolean }
   /** The campaign's roll rules (GM only), as the campaign now has them. */
   | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
@@ -2282,7 +2287,7 @@ export interface CombatFields {
 export type SceneEvent =
   | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings; clock: number }
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
-  | { type: 'scene.locked'; locked: boolean }
+  | { type: 'scene.locked'; locked: boolean; stops?: { creatureId: string; pos: Cell }[] }
   | { type: 'scene.pathfinding'; on: boolean }
   | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
   | { type: 'rolls.set'; userId: string; rolls: RollPrefs }

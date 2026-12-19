@@ -175,6 +175,30 @@ describe('free movement (outside combat)', () => {
     expect(t.refuse({ type: 'scene.lock', locked: false }, ana)).toBe('forbidden');
   });
 
+  it('locking stops players caught mid-walk where the GM saw them, on open floor only', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.hero('bo', 1, 4);
+    t.monster(goblin('g'), 7, 4);
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(6, 1)] }, [], ana);
+    const r = t.do({
+      type: 'scene.lock',
+      locked: true,
+      stops: [
+        { creatureId: 'ana', pos: sq(3, 1) },
+        /* A wall: left where its move ended. */
+        { creatureId: 'bo', pos: { x: 0, y: 0 } },
+        /* Not a player's: the GM's own tokens are the GM's to stop. */
+        { creatureId: 'g', pos: sq(6, 4) },
+      ],
+    });
+    expect(r.map((x) => x.event).find((e) => e.type === 'scene.locked')).toMatchObject({ locked: true, stops: [{ creatureId: 'ana', pos: sq(3, 1) }] });
+    expect(t.c('ana').pos).toEqual(sq(3, 1));
+    expect(t.c('bo').pos).toEqual(sq(1, 4));
+    expect(t.c('g').pos).toEqual(sq(7, 4));
+    expect(t.refuse({ type: 'scene.lock', locked: false, stops: [] })).toBe('invalid');
+  });
+
   it('the GM lock stops players in a fight too, on their own turn', () => {
     const t = new Table();
     t.hero('ana', 1, 1);

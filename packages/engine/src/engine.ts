@@ -5518,7 +5518,19 @@ const HANDLERS: Handlers = {
   'scene.lock'(c, i) {
     gmOnly(c);
     if (typeof i.locked !== 'boolean') fail('invalid', 'locked is true or false');
-    scene(c, { type: 'scene.locked', locked: i.locked });
+    /* Players' tokens caught mid-walk stop where they are, on open floor; any other is left at the end of its move. */
+    const stops: { creatureId: string; pos: Cell }[] = [];
+    if (i.stops !== undefined) {
+      if (!i.locked || !Array.isArray(i.stops) || i.stops.length > 100) fail('invalid', 'stops are for locking: at most 100 tokens');
+      const b = board(c);
+      for (const x of i.stops) {
+        const who = typeof x?.creatureId === 'string' ? b.creatures[x.creatureId] : undefined;
+        if (!who || who.controller === null || stops.some((y) => y.creatureId === who.id)) continue;
+        if (!isCell(x.pos) || !onMap(c, x.pos) || !fits(b.map, x.pos, who.sizeFt)) continue;
+        if (x.pos.x !== who.pos.x || x.pos.y !== who.pos.y) stops.push({ creatureId: who.id, pos: { x: x.pos.x, y: x.pos.y } });
+      }
+    }
+    scene(c, { type: 'scene.locked', locked: i.locked, ...(stops.length ? { stops } : {}) });
   },
 
   'scene.pathfinding'(c, i) {

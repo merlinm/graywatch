@@ -532,6 +532,16 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const rest = walkRest(was, now);
     return { ...w, cells: [...rest.cells, ...w.cells.slice(1)], start: now, duration: rest.ms + w.duration };
   };
+  /* Players' tokens still walking, and where they have got to: the lock stops them there. */
+  const walkingPlayers = () => {
+    const now = Date.now();
+    return walksRef.current
+      .filter((w) => now < w.start + w.duration && boardRef.current?.creatures[w.creatureId]?.controller != null)
+      .map((w) => {
+        const at = walkAt(w, now);
+        return { creatureId: w.creatureId, pos: { x: Math.round(at.x), y: Math.round(at.y) } };
+      });
+  };
   /* A token of an encounter still on its walk: it is given no other move until the walk is over. */
   const lockedWalking = (id: string) => {
     const now = Date.now();
@@ -601,6 +611,13 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         s.steps.push({ run: () => show(b), at: s.busy });
       };
       for (const e of fresh) {
+        /* The GM's lock: players' tokens still walking stop where it caught them. */
+        const stops = e.type === 'scene.locked' ? (e.payload.stops as { creatureId: string }[] | undefined) : undefined;
+        if (stops?.length) {
+          const ids = new Set(stops.map((x) => x.creatureId));
+          walksRef.current = walksRef.current.filter((x) => !ids.has(x.creatureId));
+          setWalks(walksRef.current);
+        }
         const w = walkOf(e);
         if (!w) {
           batch.push(e);
@@ -2502,7 +2519,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
               aria-label={scene.locked ? 'Unlock movement' : 'Lock movement'}
               aria-pressed={scene.locked}
               title={scene.locked ? 'Movement is locked: players cannot move. Click to unlock.' : 'Lock movement: players cannot move'}
-              onClick={() => void submit({ type: 'scene.lock', locked: !scene.locked })}
+              onClick={() => void submit({ type: 'scene.lock', locked: !scene.locked, ...(scene.locked ? {} : { stops: walkingPlayers() }) })}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d={scene.locked ? 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4' : 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2'} />
@@ -2842,6 +2859,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
             clock={scene.clock}
             canDrag={(id) => (freeHand || mine(id)) && (!action || action.kind === 'attack')}
             moveLocked={lockedWalking}
+            gmLocked={!!scene.locked && !gm}
             planPath={planPath}
             moveRange={moveRange}
             onHover={setHover}

@@ -122,6 +122,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'scene.locked':
       s.locked = e.locked;
+      for (const x of e.stops ?? []) {
+        const t = s.tokens[x.creatureId];
+        if (t) t.pos = { ...x.pos };
+      }
       break;
     case 'scene.pathfinding':
       s.pathfinding = e.on;

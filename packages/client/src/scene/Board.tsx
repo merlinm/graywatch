@@ -162,6 +162,8 @@ export interface BoardProps {
   walkSeen?: (cr: Creature) => boolean;
   /** A token that may not be moved now (on its walk in an encounter): a right click shows it cannot go, and does nothing. */
   moveLocked?: (id: string) => boolean;
+  /** The GM has locked movement and the viewer is a player: a right click that would move shows a red padlock, and does nothing. */
+  gmLocked?: boolean;
   /** Whether a move of this creature now plays as a walk: then a dropped token stays where it stood, to walk from there. */
   walksFor?: (id: string) => boolean;
   /** Objects placed on the map that the viewer may see (lights). */
@@ -2548,7 +2550,12 @@ const edgeCursor = (kind: 'strike' | 'shoot', edge: Edge) =>
 const PEEK_BADGES = { unclear: ASK_BADGE, short: SHORT_BADGE, obstructed: CROSS_BADGE, ledge: LADDER_BADGE } as const;
 /* What a Shift peek shows: a walk (aim: how it falls short), or a cross where a right click would not move. */
 type Peek = { path: Cell[]; aim: keyof typeof PEEK_BADGES | null; warn: Cell | null } | { no: Cell };
+/* A red padlock: the GM has locked movement. */
+const PADLOCK_SVG =
+  "<g transform='translate(29 2)'><path d='M5 11V7.5a5.5 5.5 0 0 1 11 0V11' fill='none' stroke='#111' stroke-width='4.6'/><path d='M5 11V7.5a5.5 5.5 0 0 1 11 0V11' fill='none' stroke='#e03131' stroke-width='2.2'/><rect x='1.5' y='10.5' width='18' height='13' rx='2.2' fill='#e03131' stroke='#111' stroke-width='1.6'/><circle cx='10.5' cy='15.8' r='1.9' fill='#111'/><path d='M10.5 16.5v3.4' stroke='#111' stroke-width='1.9' stroke-linecap='round'/></g>";
 const RIGHT_CURSORS = {
+  /* The GM has locked movement: no move goes. */
+  padlock: cursorOf(54, ARROW_SVG + SLASH_SVG + PADLOCK_SVG, [2, 2], 'not-allowed'),
   move: cursorOf(54, ARROW_SVG + SLASH_SVG + `<g transform='translate(26 0)'>${FEET_SVG}</g>`, [2, 2], 'pointer'),
   strike: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG, [2, 2], 'pointer'),
   spent: cursorOf(54, ARROW_SVG + SLASH_SVG + BLADES_SVG + BLADES_NO, [2, 2], 'pointer'),
@@ -3693,8 +3700,11 @@ export function Board(props: BoardProps) {
     /* On its walk in an encounter: no other move, nor a strike that needs a step first. */
     const locked = !!props.moveLocked?.(rightMover);
     if (foe && now.strike?.plan?.refused) return { kind: 'noShot' as const, near: other };
+    /* The GM's lock: a strike from where it stands still goes; anything that takes a step does not. */
+    const stopped = props.gmLocked ? ('padlock' as const) : ('blocked' as const);
     if (foe && now.strike?.plan)
-      return locked && now.strike.plan.path.length ? { kind: 'blocked' as const, near: other } : { kind: 'strike' as const, foe, plan: now.strike.plan };
+      return locked && now.strike.plan.path.length ? { kind: stopped, near: other } : { kind: 'strike' as const, foe, plan: now.strike.plan };
+    if (props.gmLocked) return { kind: 'padlock' as const, near: other };
     if (!now.move || locked) return { kind: 'blocked' as const, near: other };
     return { kind: 'move' as const, path: now.move.path, aim: now.move.aim, near: other };
   };
@@ -3716,7 +3726,8 @@ export function Board(props: BoardProps) {
                 : t.kind === 'move' && t.aim
                   ? t.aim
                   : t.kind,
-            foe: t.kind === 'strike' ? t.foe : t.kind === 'move' || t.kind === 'blocked' || t.kind === 'noShot' ? (t.near ?? null) : null,
+            foe:
+              t.kind === 'strike' ? t.foe : t.kind === 'move' || t.kind === 'blocked' || t.kind === 'padlock' || t.kind === 'noShot' ? (t.near ?? null) : null,
             ...(t.kind === 'strike' && t.plan.canAttack && t.plan.edge ? { edge: t.plan.edge.mode } : {}),
           }
         : null;
@@ -3748,7 +3759,7 @@ export function Board(props: BoardProps) {
           ? { path: [feet(e!)], aim: 'unclear', warn: null }
           : { path: t.path, aim: t.aim ?? null, warn: rightPlans.current?.move?.warn ?? null };
     else if (t?.kind === 'strike' && t.plan.path.length) next = { path: t.plan.path, aim: null, warn: null };
-    else if (t?.kind === 'blocked') next = { no: feet(e!) };
+    else if (t?.kind === 'blocked' || t?.kind === 'padlock') next = { no: feet(e!) };
     const key = (k: Peek | null) => (!k ? '' : 'no' in k ? `no:${k.no.x},${k.no.y}` : `${k.aim}:${k.path.map((q) => `${q.x},${q.y}`).join(';')}`);
     setPeek((was) => (key(was) === key(next) ? was : next));
   };
@@ -3984,7 +3995,7 @@ export function Board(props: BoardProps) {
         return;
       }
       /* Out of reach: the cursor says so, and nothing happens. */
-      if (t?.kind === 'blocked' || t?.kind === 'noShot') return;
+      if (t?.kind === 'blocked' || t?.kind === 'padlock' || t?.kind === 'noShot') return;
       props.onMenu(g.cell, g.id, g.at);
       return;
     }
