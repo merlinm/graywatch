@@ -82,6 +82,22 @@ describe('weapon riders', () => {
     expect(ev(r, 'damage.dealt').parts).toHaveLength(1);
   });
 
+  it('Dust to Dust: only against a target below half its hit points', () => {
+    const dust = { id: 'dust-to-dust', name: 'Dust to Dust', dice: '1d8', type: 'force' as const, when: 'bloodied' as const };
+    for (const [hp, parts] of [
+      [20, 1],
+      [19, 2],
+    ] as const) {
+      const t = new Table();
+      t.hero('ana', 2, 1, { attacks: [sword({ conditional: [dust] })] });
+      t.monster(mob('goblin', 'g', 40), 3, 1);
+      t.do({ type: 'gm.set', targetId: 'g', set: { hp } });
+      t.start([15, 10]);
+      const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, parts === 2 ? [15, 4, 5] : [15, 4], ana);
+      expect(ev(r, 'damage.dealt').parts).toHaveLength(parts);
+    }
+  });
+
   it('Lucky: a natural 1 is rolled again', () => {
     const t = new Table();
     t.hero('ana', 2, 1, traits({ lucky: true }));

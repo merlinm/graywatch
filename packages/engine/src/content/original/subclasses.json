@@ -719,6 +719,19 @@
             ]
           }
         },
+        "8": {
+          "grants": {
+            "features": [
+              {
+                "id": "dust-to-dust",
+                "name": "Dust to Dust",
+                "summary": "The hour comes for the failing: against a creature below half its hit points, Distortion deals 2d8 force instead of 1d8.",
+                "automated": true,
+                "data": { "weapon": { "kind": "melee", "needs": ["simple", "martial", "unarmed"], "extra": { "dice": "1d8", "type": "force", "when": "bloodied" } } }
+              }
+            ]
+          }
+        },
         "9": { "grants": { "spells": ["srd51:spell:hold-monster"] } },
         "11": { "grants": { "spells": ["srd51:spell:disintegrate"] } }
       }

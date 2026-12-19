@@ -96,6 +96,19 @@ _Servants of the god at the fork in the road: travellers, luck, and the right ch
 - **Level 8.** **Signpost Strike** (auto): Your weapon attacks land true: 1d8 extra force damage.
 - **Level 9.** Spells always ready: Teleportation Circle, Commune.
 
+### Fate Domain
+
+_Keepers of the last hour, who weigh each life on the scales and see that every soul keeps its appointed hour with the grave._
+
+- **Level 1.** **Control Time** (auto): Time slides off you: you cannot be slowed or held (Slow, Hold Person, Hold Monster and the like take no hold), you can Dash as a bonus action, and you can use martial weapons.
+- **Level 2.** **Channel Divinity: Time Flux** (auto): As an action, you twist the hour: every enemy within 60 ft makes a DC 15 Wisdom save or is slowed for a round, and every ally within 60 ft (you too) is hasted for a round.
+- **Level 3.** Spells always ready: Hold Person.
+- **Level 5.** Spells always ready: Slow, Haste.
+- **Level 6.** **Distortion** (auto): Your blows land a heartbeat out of time: melee attacks deal 1d8 extra force damage.
+- **Level 8.** **Dust to Dust** (auto): The hour comes for the failing: against a creature below half its hit points, Distortion deals 2d8 force instead of 1d8.
+- **Level 9.** Spells always ready: Hold Monster.
+- **Level 11.** Spells always ready: Disintegrate.
+
 ## Druid
 
 ### Circle of Ash

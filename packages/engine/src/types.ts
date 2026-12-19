@@ -158,8 +158,8 @@ export interface ConditionalDamage {
   /** Missing: the attack's own damage type. */
   type?: DamageType;
   oncePerTurn?: boolean;
-  /** advantage-or-ally: the attack has advantage, or another foe of the target stands within 5 ft of it (and no disadvantage); wounded: the target is below its hit point maximum. */
-  when?: 'advantage-or-ally' | 'wounded';
+  /** advantage-or-ally: the attack has advantage, or another foe of the target stands within 5 ft of it (and no disadvantage); wounded: the target is below its hit point maximum; bloodied: below half of it. */
+  when?: 'advantage-or-ally' | 'wounded' | 'bloodied';
   /** Only against creatures of these types (a weapon's Bane brand). */
   vs?: string[];
   /** Never against creatures of these types (Life-stealing: not constructs or undead). */

@@ -554,7 +554,12 @@ export function compileClassFile(file: unknown, opts: { accountId: string | numb
               : {}),
             ...(x.oncePerTurn === true ? { oncePerTurn: true } : {}),
             ...(x.when !== undefined
-              ? { when: x.when === 'advantage-or-ally' || x.when === 'wounded' ? x.when : (bad(`${p}.when`, 'advantage-or-ally or wounded'), undefined) }
+              ? {
+                  when:
+                    x.when === 'advantage-or-ally' || x.when === 'wounded' || x.when === 'bloodied'
+                      ? x.when
+                      : (bad(`${p}.when`, 'advantage-or-ally, wounded or bloodied'), undefined),
+                }
               : {}),
           };
       } else if (k === 'critOn') r.critOn = num(x, p, 17, 20);

@@ -1516,6 +1516,7 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
   if (x.not?.includes(target.creatureType)) return false;
   if (x.natural20 && natural !== 20) return false;
   if (x.when === 'wounded') return target.hp < target.maxHp;
+  if (x.when === 'bloodied') return target.hp < target.maxHp / 2;
   if (x.when === 'advantage-or-ally') {
     if (hindered(mode)) return false;
     if (favoured(mode)) return true;
