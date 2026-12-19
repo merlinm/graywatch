@@ -38,7 +38,8 @@ export function fogWrites(events: { event: SceneEvent | { type: string } }[]): {
     if (e.type === 'fog.reset') {
       reset = true;
       blocks.clear();
-    } else if (e.type === 'fog.revealed' && e.z) for (const b of fogPatchBlocks(e.z)) blocks.set(b.block, Buffer.from(fogBlockBytes(b.words)).toString('base64'));
+    } else if (e.type === 'fog.revealed' && e.z)
+      for (const b of fogPatchBlocks(e.z)) blocks.set(b.block, Buffer.from(fogBlockBytes(b.words)).toString('base64'));
   }
   return reset || blocks.size ? { reset, blocks: [...blocks] } : null;
 }
@@ -78,7 +79,14 @@ export function unpackScene<T extends SceneState | null | undefined>(s: T, block
   const rows = fogBlocksOf(blocks);
   /* An older snapshot's cells (a character each, maybe deflated) stand until convertOldFog moves them to blocks. */
   const old = fog.revealed !== null && fog.revealed !== undefined ? (unpack(fog.revealed) as string) : null;
-  const revealed = rows.length ? fogText(fogFromBlocks(rows.map(([block, , b]) => ({ block, bytes: Buffer.from(b, 'base64') })), s.map)) : old;
+  const revealed = rows.length
+    ? fogText(
+        fogFromBlocks(
+          rows.map(([block, , b]) => ({ block, bytes: Buffer.from(b, 'base64') })),
+          s.map,
+        ),
+      )
+    : old;
   return { ...s, ...heights, fog: { ...fog, revealed } };
 }
 

@@ -175,7 +175,11 @@ export function cellsToBits(cells: Uint8Array, L: FogLayout): Uint32Array {
 /* ---------------- revealing: the changed blocks ---------------- */
 
 /** Adds what is seen (a byte per cell) to the revealed bits: the new bits and the blocks that gained a cell (none: null). */
-export function revealSeen(seen: Uint8Array, revealed: string | null | undefined, map: { width: number; height: number }): { bits: Uint32Array; blocks: number[] } | null {
+export function revealSeen(
+  seen: Uint8Array,
+  revealed: string | null | undefined,
+  map: { width: number; height: number },
+): { bits: Uint32Array; blocks: number[] } | null {
   const L = fogLayout(map);
   const add = cellsToBits(seen, L);
   const bits = fogBits(revealed, map).slice();

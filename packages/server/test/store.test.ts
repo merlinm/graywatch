@@ -445,10 +445,10 @@ describe('fog of war', () => {
     const { sceneId } = await createScene(pool, { campaignId: campaign, ...gm.actor(), name: 'Two halls', map: mapFromRows(rows, { scale: 5 }) });
     const blocks = async () =>
       (
-        await pool.query<{ block: number; version: number }>('SELECT block, version FROM gw.scene_fog WHERE campaign_id = $1 AND scene_id = $2 ORDER BY block', [
-          campaign,
-          sceneId,
-        ])
+        await pool.query<{ block: number; version: number }>(
+          'SELECT block, version FROM gw.scene_fog WHERE campaign_id = $1 AND scene_id = $2 ORDER BY block',
+          [campaign, sceneId],
+        )
       ).rows;
     expect((await scene(sceneId, gm, { type: 'token.place', characterId: pc, pos: { x: 12, y: 50 } })).ok).toBe(true);
     const placed = await blocks();
@@ -480,11 +480,10 @@ describe('fog of war', () => {
     /* An older snapshot's fog (a character per cell) moves into blocks at start. */
     const cells = '0'.repeat(300 * 100).split('');
     cells[50 * 300 + 250] = '1';
-    await pool.query("UPDATE gw.scene SET state = jsonb_set(state::JSONB, '{fog,revealed}', to_jsonb($3::TEXT))::JSON WHERE campaign_id = $1 AND scene_id = $2", [
-      campaign,
-      sceneId,
-      cells.join(''),
-    ]);
+    await pool.query(
+      "UPDATE gw.scene SET state = jsonb_set(state::JSONB, '{fog,revealed}', to_jsonb($3::TEXT))::JSON WHERE campaign_id = $1 AND scene_id = $2",
+      [campaign, sceneId, cells.join('')],
+    );
     expect(await convertOldFog(pool)).toBeGreaterThanOrEqual(1);
     const moved = (await sceneState(sceneId))!.fog!.revealed;
     expect(fogAt(fogBits(moved, { width: 300, height: 100 }), L, 250, 50)).toBe(true);
