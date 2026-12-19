@@ -779,9 +779,10 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
   const classes = useMemo(() => withClasses(SRD_CONTENT, s.build.classes).classes, [s.build.classes]);
   const cls = classes.find((c) => c.id === s.levels[0]?.classId);
   const next = s.levels.length + 1;
-  /* The class the next level goes to (multiclassing: any), the first class until another is picked. */
+  /* The class the next level goes to (multiclassing: any): the class of the last level taken, until another is picked. */
+  const lastCls = classes.find((c) => c.id === s.levels[s.levels.length - 1]?.classId) ?? cls;
   const [takeId, setTakeId] = useState<string | null>(null);
-  const lvCls = classes.find((c) => c.id === (takeId ?? cls?.id));
+  const lvCls = classes.find((c) => c.id === (takeId ?? lastCls?.id));
   const at = lvCls ? levelAt([...s.levels, { classId: lvCls.id }], next) : null;
   /* The level's own choices, and the free feat the campaign gives at it. */
   const ofLevel = (k: string) => !!at && (k.startsWith(at.prefix) || k.startsWith(freeFeatPath(next)));
@@ -870,7 +871,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
     return names.length ? `Brings ${names.join(', ')}.` : 'More hit points, and your training deepens.';
   };
   const pickClass = (id: string) => {
-    setTakeId(id === cls?.id ? null : id);
+    setTakeId(id === lastCls?.id ? null : id);
     setSwap(null);
     setLevelChoices({});
     setEntered('');
@@ -1382,7 +1383,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
                           type: 'character.levelUp',
                           choices: levelChoices,
                           hp: hpIntent,
-                          ...(takeId ? { classId: takeId } : {}),
+                          ...(lvCls ? { classId: lvCls.id } : {}),
                           ...(swap?.to ? { swap } : {}),
                         },
                         () => {
