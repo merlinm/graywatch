@@ -1663,6 +1663,12 @@ export interface SceneState {
   timer?: SceneTimer | null;
   /** The GM has darkened the screen: everyone at the table sees black until the GM lifts it or moves the players. Missing: not dark. */
   dark?: boolean;
+  /**
+   * Dark and windy (a GM effect): the players' screens dim and dead leaves blow
+   * across; the light is dim at most while it lasts. was: the light before it
+   * began, which comes back when it ends, if it was bright. Missing: calm.
+   */
+  gloom?: { was: LightLevel };
   /** Lingering spell areas held by concentration (Moonbeam, Spirit Guardians, Call Lightning). Missing: none. */
   zones?: SpellZone[];
   mode: 'free' | 'combat';
@@ -2228,6 +2234,8 @@ export type SceneIntent =
   | { type: 'screen.fx'; kind: ScreenFx }
   /** The GM darkens the screen for everyone (on) or lifts the dark (off). */
   | { type: 'screen.dark'; on: boolean }
+  /** The GM brings on dark and windy weather (on) or ends it (off). */
+  | { type: 'screen.gloom'; on: boolean }
   | { type: 'action.undo' }
   | {
       type: 'roll';
@@ -2517,6 +2525,8 @@ export type SceneEvent =
   | { type: 'timer.cleared' }
   | { type: 'screen.fx'; kind: ScreenFx }
   | { type: 'screen.dark'; on: boolean }
+  /** Dark and windy begins (with the light before it, `was`) or ends. */
+  | { type: 'screen.gloom'; on: boolean; was?: LightLevel }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

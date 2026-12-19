@@ -500,6 +500,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'timer.cleared':
     case 'screen.fx':
     case 'screen.dark':
+    case 'screen.gloom':
       return null;
     default:
       return null;

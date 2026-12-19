@@ -5679,6 +5679,7 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     if (!['bright', 'dim', 'dark'].includes(i.level)) fail('invalid', 'the light is bright, dim or dark');
     if ((c.w.scene.light ?? 'bright') === i.level) fail('invalid', `the map is already ${i.level}`);
+    if (c.w.scene.gloom && i.level === 'bright') fail('invalid', 'while it is dark and windy, the light is dim at most');
     scene(c, { type: 'scene.lit', level: i.level });
   },
 
@@ -8460,6 +8461,22 @@ const HANDLERS: Handlers = {
     if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
     if (!!c.w.scene.dark === i.on) fail('invalid', i.on ? 'the screen is dark already' : 'the screen is not dark');
     scene(c, { type: 'screen.dark', on: i.on });
+  },
+
+  /* Dark and windy: the light falls to dim (if it was bright) for as long as it lasts, and comes back after. */
+  'screen.gloom'(c, i) {
+    gmOnly(c);
+    if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
+    const g = c.w.scene.gloom;
+    if (!!g === i.on) fail('invalid', i.on ? 'it is dark and windy already' : 'it is not dark and windy');
+    const light = c.w.scene.light ?? 'bright';
+    if (i.on) {
+      if (light === 'bright') scene(c, { type: 'scene.lit', level: 'dim' });
+      scene(c, { type: 'screen.gloom', on: true, was: light });
+    } else {
+      scene(c, { type: 'screen.gloom', on: false });
+      if (g!.was === 'bright' && light === 'dim') scene(c, { type: 'scene.lit', level: 'bright' });
+    }
   },
 
   'combat.reorder'(c, i) {

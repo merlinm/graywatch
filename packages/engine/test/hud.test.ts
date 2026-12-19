@@ -159,6 +159,34 @@ describe('screen effects', () => {
     expect({ ...t.w.scene, version: before.version }).toEqual(before);
   });
 
+  it('makes it dark and windy: the light dim at most, and as it was after', () => {
+    const t = room();
+    expect(t.refuse({ type: 'screen.gloom', on: true }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'screen.gloom', on: false })).toBe('invalid');
+    t.do({ type: 'screen.gloom', on: true });
+    expect(t.w.scene.gloom).toEqual({ was: 'bright' });
+    expect(t.w.scene.light).toBe('dim');
+    expect(t.refuse({ type: 'screen.gloom', on: true })).toBe('invalid');
+    expect(t.refuse({ type: 'scene.light', level: 'bright' })).toBe('invalid');
+    t.do({ type: 'screen.gloom', on: false });
+    expect(t.w.scene.gloom).toBeUndefined();
+    expect(t.w.scene.light).toBe('bright');
+  });
+
+  it('leaves dim or dark as it is, and a darkness the GM chose meanwhile', () => {
+    const t = room();
+    t.do({ type: 'scene.light', level: 'dark' });
+    t.do({ type: 'screen.gloom', on: true });
+    expect(t.w.scene.light).toBe('dark');
+    t.do({ type: 'screen.gloom', on: false });
+    expect(t.w.scene.light).toBe('dark');
+    t.do({ type: 'scene.light', level: 'bright' });
+    t.do({ type: 'screen.gloom', on: true });
+    t.do({ type: 'scene.light', level: 'dark' });
+    t.do({ type: 'screen.gloom', on: false });
+    expect(t.w.scene.light).toBe('dark');
+  });
+
   it('darkens the screen until the GM lifts it', () => {
     const t = room();
     expect(t.refuse({ type: 'screen.dark', on: true }, ana)).toBe('forbidden');

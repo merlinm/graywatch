@@ -333,6 +333,16 @@ function GameEffects({ scene, submit }: GmHudProps) {
         <button onClick={() => void submit({ type: 'screen.fx', kind: 'flash' })}>Flash</button>
       </FxCard>
       <FxCard
+        mark="❦"
+        title="Dark and windy"
+        blurb="The players' map dims and dead leaves blow across it on a cold wind, until you end it. Bright light falls to dim for as long as it lasts. You see the map as ever."
+        tone={scene.gloom ? 'dark on' : 'dark'}
+      >
+        <button className={scene.gloom ? 'on' : undefined} aria-pressed={!!scene.gloom} onClick={() => void submit({ type: 'screen.gloom', on: !scene.gloom })}>
+          {scene.gloom ? 'End it' : 'Dark and windy'}
+        </button>
+      </FxCard>
+      <FxCard
         mark="●"
         title="Fade to black"
         blurb="Every player's screen goes black until you lift it or move them to another map. You see the table dimmed."

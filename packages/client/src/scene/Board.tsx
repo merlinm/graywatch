@@ -5,6 +5,7 @@
  * The wheel zooms and the middle button pans whatever the tool.
  */
 
+import { Gloom } from './Gloom';
 import {
   statusOf,
   doorOpen,
@@ -171,6 +172,8 @@ export interface BoardProps {
   keepInView?: string[];
   /** The world falling away (a GM effect): while set, the view draws back from the map until it is a speck; a new value starts it again. */
   fall?: number | null;
+  /** Dark and windy (a GM effect): the map dims and leaves blow across it. */
+  gloom?: boolean;
   targets: string[];
   /** Creatures the chosen action could be aimed at: ringed. */
   candidates: string[];
@@ -5047,6 +5050,7 @@ export function Board(props: BoardProps) {
         props.onMenu(feet(e), tokenAt(e.target, e), { x: e.clientX - r.left, y: e.clientY - r.top });
       }}
     >
+      {props.gloom && <Gloom />}
       {props.fall != null && (
         <canvas
           ref={fallCanvas}

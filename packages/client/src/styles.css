@@ -18129,3 +18129,97 @@ html.acting .who {
   background: #07070a;
   cursor: default;
 }
+
+/*
+ * Dark and windy (Gloom.tsx): over the map, not taking the pointer. The wash
+ * is still once faded in; leaves and mist only move and turn. Their path is
+ * the frame's width, --gw, which Gloom keeps up to date.
+ */
+.gloom {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  overflow: hidden;
+  pointer-events: none;
+  animation: gloom-in 3s ease-out both;
+}
+@keyframes gloom-in {
+  from {
+    opacity: 0;
+  }
+}
+.gloom-wash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(14, 20, 30, 0.4) 0%, rgba(12, 16, 24, 0.5) 55%, rgba(6, 8, 14, 0.72) 100%);
+}
+.gloom-mist {
+  position: absolute;
+  left: 0;
+  width: 60%;
+  height: 46px;
+  background: radial-gradient(ellipse at center, rgba(190, 200, 212, 0.08), transparent 70%);
+  animation-name: gloom-mist;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes gloom-mist {
+  from {
+    transform: translateX(calc(var(--gw, 1000px) * -0.6));
+  }
+  to {
+    transform: translateX(var(--gw, 1000px));
+  }
+}
+.gloom-leaf {
+  position: absolute;
+  left: -30px;
+  opacity: 0.9;
+  animation-name: gloom-blow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.gloom-leaf svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes gloom-blow {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(calc(var(--gw, 1000px) * 0.27), var(--sway)) rotate(calc(var(--spin) * 0.25));
+  }
+  50% {
+    transform: translate(calc(var(--gw, 1000px) * 0.53), var(--lift)) rotate(calc(var(--spin) * 0.5));
+  }
+  75% {
+    transform: translate(calc(var(--gw, 1000px) * 0.79), calc(var(--sway) * -1)) rotate(calc(var(--spin) * 0.75));
+  }
+  100% {
+    transform: translate(calc(var(--gw, 1000px) + 60px), calc(var(--lift) + var(--sway))) rotate(var(--spin));
+  }
+}
+/* A gust: its leaves cross together in the first third of its cycle, then wait off the map for the next. */
+.gloom-leaf.gust {
+  animation-name: gloom-gust;
+  animation-timing-function: ease-in-out;
+}
+@keyframes gloom-gust {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  30%,
+  100% {
+    transform: translate(calc(var(--gw, 1000px) + 60px), var(--lift)) rotate(var(--spin));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gloom-leaf,
+  .gloom-mist {
+    display: none;
+  }
+}
