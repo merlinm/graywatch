@@ -16666,28 +16666,37 @@ button.cast-go.ready {
 .dice-throw .die.hero {
   z-index: 4;
 }
-/* Its fire: a glow behind it, kindled as it rises, then flickering like a flame. */
+/* Its sunburst: a still burst of light behind it, rays round a bright core, kindled as it rises. */
 .die.hero .hero-fire {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 190%;
-  height: 210%;
-  margin: -115% 0 0 -95%;
+  width: 300%;
+  height: 300%;
+  margin: -150% 0 0 -150%;
   z-index: -1;
-  border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
-  background:
-    radial-gradient(ellipse at 50% 62%, rgba(255, 246, 200, 0.95) 0 16%, rgba(255, 176, 40, 0.85) 30%, rgba(240, 82, 10, 0.55) 50%, transparent 70%),
-    radial-gradient(ellipse at 42% 30%, rgba(255, 120, 20, 0.55), transparent 55%),
-    radial-gradient(ellipse at 60% 26%, rgba(255, 90, 10, 0.45), transparent 50%);
-  filter: blur(3px);
-  mix-blend-mode: screen;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 252, 230, 1) 0 14%, rgba(255, 222, 110, 0.85) 24%, rgba(255, 190, 60, 0.35) 38%, transparent 56%);
   pointer-events: none;
   opacity: 0;
-  transform-origin: 50% 70%;
-  animation:
-    hero-kindle 500ms ease-out both,
-    hero-flicker 1710ms ease-in-out infinite alternate;
+  animation: hero-kindle 500ms ease-out both;
+}
+.die.hero .hero-fire::before,
+.die.hero .hero-fire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+/* The long rays, then shorter, finer ones between them. */
+.die.hero .hero-fire::before {
+  inset: -35%;
+  background: repeating-conic-gradient(from -4deg, rgba(255, 228, 130, 0.95) 0deg 8deg, transparent 8deg 30deg);
+  mask: radial-gradient(circle, transparent 14%, #000 22%, rgba(0, 0, 0, 0.6) 45%, transparent 70%);
+}
+.die.hero .hero-fire::after {
+  background: repeating-conic-gradient(from 11deg, rgba(255, 245, 200, 0.9) 0deg 4deg, transparent 4deg 30deg);
+  mask: radial-gradient(circle, transparent 16%, #000 24%, transparent 60%);
 }
 @keyframes hero-kindle {
   from {
@@ -16695,24 +16704,6 @@ button.cast-go.ready {
   }
   to {
     opacity: 1;
-  }
-}
-@keyframes hero-flicker {
-  0% {
-    transform: scale(1, 1) skewX(0deg);
-    filter: blur(3px) brightness(1);
-  }
-  35% {
-    transform: scale(1.06, 1.12) skewX(-3deg);
-    filter: blur(3.5px) brightness(1.15);
-  }
-  70% {
-    transform: scale(0.97, 1.05) skewX(2deg);
-    filter: blur(2.5px) brightness(0.95);
-  }
-  100% {
-    transform: scale(1.03, 1.16) skewX(-1deg);
-    filter: blur(3px) brightness(1.1);
   }
 }
 

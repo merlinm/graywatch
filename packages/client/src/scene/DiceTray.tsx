@@ -291,8 +291,8 @@ function Die({ die, delay, at, from, hero }: { die: ShownDie; delay: number; at:
       title={`d${die.sides}: ${die.value}`}
       style={{ left: `${at.x}px`, top: `${at.y}px` }}
     >
-      {/* Risen, it burns: a flickering fire behind it, kindled as it lifts. */}
-      {hero && <i className="hero-fire" aria-hidden="true" style={{ animationDelay: `${delay + ROLL_MS + 250}ms, ${delay + ROLL_MS + 250}ms` }} />}
+      {/* Risen, it shines: a still sunburst behind it, kindled as it lifts. */}
+      {hero && <i className="hero-fire" aria-hidden="true" style={{ animationDelay: `${delay + ROLL_MS + 250}ms` }} />}
       {die.sides === 6 ? (
         <Cube value={die.value} delay={delay} from={from} />
       ) : (

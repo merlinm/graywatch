@@ -968,22 +968,25 @@ const PACT_SIGNS = [`${pentagram(0.9)} ${circle(0.97)}`, `${pentagram(0.82)} ${c
  * the same kind wink in round it and fade, like raindrops on a pond; each
  * stroke a bright core in a coloured glow, like a neon tube.
  */
+/* How big a casting sign shows against the caster's token. */
+const SIGIL_SCALE = 0.6;
+
 function SigilFx({ fx }: { fx: Extract<Fx, { kind: 'sigil' }> }) {
   const [x, y] = [cpx(fx.at.x), cpx(fx.at.y)];
   const r = (fx.sizeFt / 2) * PX;
   const family = fx.style === 'holy' ? HOLY_SIGNS : fx.style === 'pact' ? PACT_SIGNS : ARCANE_SIGNS;
   const sign = family[fx.glyph % 3]!;
-  const s = Math.max(r * 1.4, 24);
+  const s = Math.max(r * 1.4, 24) * SIGIL_SCALE;
   /* The drops: where each winks in (round the caster), how big, which sign, and when. */
   const drops = useMemo(() => {
     const rand = seeded(fx.seed);
     return Array.from({ length: 9 }, (_, i) => {
       const a = rand() * Math.PI * 2;
-      const d = s * 1.05 + rand() * r * 1.1;
+      const d = s * 1.05 + rand() * r * 1.1 * SIGIL_SCALE;
       return {
         x: Math.cos(a) * d,
         y: Math.sin(a) * d,
-        k: Math.max(r, 10) * (0.3 + rand() * 0.18),
+        k: Math.max(r, 10) * (0.3 + rand() * 0.18) * SIGIL_SCALE,
         g: Math.floor(rand() * 3),
         lag: 120 + Math.round((i / 9) * (fx.duration - 900) + rand() * 120),
       };
