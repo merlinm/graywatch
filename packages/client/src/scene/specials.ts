@@ -143,6 +143,31 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       lit: !!t.braced,
     });
   const divinityLeft = (c.divinityMax ?? 0) - (c.usesSpent?.['channel-divinity'] ?? 0);
+  /* The ranger's sense: a slot spent (the lowest left) to know which uncanny kinds are near. */
+  if (c.traits?.primevalAwareness) {
+    const slots = c.spellcasting?.slots ?? [];
+    const lowest = slots.findIndex((n, k) => k > 0 && n - (c.slotsUsed[k] ?? 0) > 0);
+    out.push({
+      key: 'primeval-awareness',
+      name: 'Primeval Awareness',
+      cost: 'action',
+      title: `Spend a spell slot${lowest > 0 ? ` (level ${lowest})` : ''}: sense whether aberrations, celestials, dragons, elementals, fey, fiends or undead are near, not where or how many`,
+      why: action ?? (lowest < 1 ? 'no spell slot left' : null),
+      intent: { type: 'primeval.awareness', creatureId: c.id },
+    });
+  }
+  /* The cleric's call: percentile dice, answered at or under the cleric's level (the GM says how). */
+  if (c.traits?.divineIntervention) {
+    const called = c.usesSpent?.['divine-intervention'] ?? 0;
+    out.push({
+      key: 'divine-intervention',
+      name: 'Divine Intervention',
+      cost: 'action',
+      title: 'Call on your deity: percentile dice, answered at or under your cleric level, and the GM says how it helps',
+      why: action ?? (called > 1 ? 'answered: seven days before calling again' : called ? 'called already: again after a long rest' : null),
+      intent: { type: 'feature.use', creatureId: c.id, featureId: 'divine-intervention' },
+    });
+  }
   const flux = c.traits?.timeFlux;
   if (flux && inCombat)
     out.push({

@@ -901,6 +901,15 @@ const HOUSE_RULES: HelpGuide = {
             turn and shallow water does not slow you.
           </li>
           <li>
+            <b>Rogue, wizard, cleric and ranger.</b> <i>Reliable Talent</i> works by itself: on a skill you are proficient in, a d20 of 9 or lower counts as 10
+            (the log says so). <i>Arcane Recovery</i> is picked in the rest window: on a short rest, choose spent slots whose levels add up to half your wizard
+            level, once a day. <i>Divine Intervention</i> is in the start menu and on the sheet: an action that rolls percentile dice, answered at or under your
+            cleric level, and the GM says how; answered, it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i>{' '}
+            (start menu) spends the lowest slot left and tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are
+            on the map, not where or how many. With <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and
+            spell-grown plants still do.
+          </li>
+          <li>
             <b>The Way of the Open Hand</b> (monk) shows a Flurry of Blows tile for each technique: <i>Topple</i>, <i>Push</i> or <i>Stifle</i>. The one you
             start with holds for the second strike unless you pick another. <i>Wholeness of Body</i> is in the start menu, once a long rest. <i>Tranquility</i>{' '}
             wards the monk from each long rest until it attacks or casts at a foe.

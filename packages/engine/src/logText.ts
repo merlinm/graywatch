@@ -181,6 +181,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} lands on their feet (Slow Fall): not prone`;
     case 'mind.stilled':
       return `${name(p.creatureId)} stills their mind: no longer ${p.ended.join(' or ')}`;
+    case 'awareness.sensed': {
+      const kinds = (p.types as string[]).map((k) => (k === 'fey' ? 'fey' : k === 'undead' ? 'undead' : `${k}s`));
+      return `${name(p.creatureId)} spends a level ${p.level} slot on Primeval Awareness (${p.level} minute${p.level === 1 ? '' : 's'}): ${kinds.length ? `senses ${kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}` : kinds[0]} nearby` : 'senses none of those kinds nearby'}; the GM adds any further off, within a mile`;
+    }
     case 'wind.caught':
       return `${name(p.creatureId)} catches a Second Wind${p.cost === 'bonus' ? ' (bonus action)' : ''}`;
     case 'action.surged':
@@ -316,7 +320,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(e.streamId)} goes back to level ${p.level}`;
     case 'character.rested': {
       const spent = p.spent as { die: number; rolls: number[]; healed: number } | undefined;
-      return `${name(e.streamId)} takes a ${p.kind} rest${spent ? `, spends ${spent.rolls.length}d${spent.die} (${spent.rolls.join(', ')}) and regains ${spent.healed} hit points` : ''}`;
+      const won = p.recovered as { name: string; levels: number[] } | undefined;
+      return `${name(e.streamId)} takes a ${p.kind} rest${spent ? `, spends ${spent.rolls.length}d${spent.die} (${spent.rolls.join(', ')}) and regains ${spent.healed} hit points` : ''}${won ? `${spent ? ';' : ','} ${won.name} wins back ${won.levels.length === 1 ? 'a' : won.levels.length} spell slot${won.levels.length === 1 ? '' : 's'} (level ${won.levels.join(', ')})` : ''}`;
     }
     case 'effect.gained':
       if (p.effect.mods?.mark) return `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})`;

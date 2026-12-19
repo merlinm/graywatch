@@ -458,7 +458,10 @@
             "id": "divine-intervention",
             "name": "Divine Intervention",
             "summary": "As an action, call on your deity: roll percentile dice, and on a roll of your cleric level or lower the GM chooses how your deity helps. On success, wait 7 days before trying again; otherwise, after a long rest.",
-            "automated": false
+            "automated": true,
+            "uses": { "max": 1, "per": "long" },
+            "gm": { "cost": "action", "roll": { "dice": "1d100", "table": [] } },
+            "data": { "divineIntervention": { "classId": "srd51:class:cleric" } }
           }
         ]
       },
@@ -670,7 +673,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -682,7 +685,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -694,7 +697,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -706,7 +709,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -718,7 +721,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -730,7 +733,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -742,7 +745,7 @@
                 "id": "lands-stride",
                 "name": "Land's Stride",
                 "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -1658,7 +1661,7 @@
             "id": "primeval-awareness",
             "name": "Primeval Awareness",
             "summary": "As an action, spend a spell slot: for 1 minute per slot level you sense whether aberrations, celestials, dragons, elementals, fey, fiends or undead are within 1 mile (6 miles in your favored terrain), but not where or how many.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -2158,7 +2161,7 @@
             "id": "lands-stride",
             "name": "Land's Stride",
             "summary": "Nonmagical difficult terrain costs you no extra movement, and nonmagical plants don't slow or hurt you. You have advantage on saves against magically grown plants that impede movement.",
-            "automated": false
+            "automated": true
           }
         ]
       },
@@ -2496,7 +2499,7 @@
             "id": "reliable-talent",
             "name": "Reliable Talent",
             "summary": "On an ability check that uses a skill you are proficient in, treat a d20 roll of 9 or lower as a 10.",
-            "automated": false
+            "automated": true
           }
         ]
       },

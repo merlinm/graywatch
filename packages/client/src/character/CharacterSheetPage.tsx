@@ -15,6 +15,7 @@ import {
   SRD_CONTENT,
   deriveSheet,
   playable,
+  slotRecoveryOf,
   spellEntry,
   statusOf,
   type Ability,
@@ -307,13 +308,17 @@ function Sheet({
           level={sheet.level}
           hp={live.hp}
           maxHp={maxHp}
+          recovery={(() => {
+            const r = slotRecoveryOf(st);
+            return r ? { name: r.name, budget: r.budget, maxLevel: r.maxLevel, spent: live.slotsUsed ?? [] } : null;
+          })()}
           onClose={() => setRestOpen(false)}
-          onRest={async (kind, hitDice) => {
+          onRest={async (kind, hitDice, recover) => {
             try {
               const r = await session.submit(
                 me.accountId,
                 { characterId },
-                kind === 'short' ? { type: 'character.rest', kind, hitDice } : { type: 'character.rest', kind },
+                kind === 'short' ? { type: 'character.rest', kind, hitDice, ...(recover.length ? { recover } : {}) } : { type: 'character.rest', kind },
               );
               reload();
               return r.ok ? null : r.message;

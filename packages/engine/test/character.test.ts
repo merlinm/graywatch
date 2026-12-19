@@ -10,6 +10,7 @@ import {
   emptyCharacter,
   liveMaxHp,
   resourceMax,
+  slotRecoveryOf,
   replayCharacter,
   scriptedRng,
   type CampaignContext,
@@ -724,6 +725,36 @@ describe('character stream', () => {
     c.do({ type: 'character.hp', op: 'set', amount: 0 });
     expect(c.do({ type: 'character.rest', kind: 'long' })).toMatch(/at least 1 hit point/);
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
+  it('Arcane Recovery: spent slots won back on a short rest, up to half the wizard level, once a day', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    /* A 5th-level wizard's sheet, by hand: slots and the feature. */
+    const sh = c.s.sheet!;
+    sh.classes = [{ classId: 'srd51:class:wizard', level: 5, subclass: null }];
+    sh.spellcasting = { ...(sh.spellcasting ?? {}), slots: [0, 4, 3, 2, 0, 0, 0, 0, 0, 0] } as never;
+    const wizard = SRD_CONTENT.classes.find((k) => k.id === 'srd51:class:wizard')!;
+    const feature = wizard.levels['1']!.grants.features!.find((f) => f.id === 'arcane-recovery')!;
+    sh.features.push({ ...feature, source: 'srd51:class:wizard' });
+    expect(slotRecoveryOf(c.s)).toEqual({ featureId: 'arcane-recovery', name: 'Arcane Recovery', budget: 3, maxLevel: 5 });
+    c.do({ type: 'character.resource', resource: 'slot:1', used: 3 });
+    c.do({ type: 'character.resource', resource: 'slot:2', used: 2 });
+    /* No more than 3 slot levels, and only slots that were spent. */
+    expect(c.do({ type: 'character.rest', kind: 'short', recover: [2, 2] })).toMatch(/adding up to 3 at most/);
+    expect(c.do({ type: 'character.rest', kind: 'short', recover: [3] })).toMatch(/no spent level 3 slot/);
+    const r = c.do({ type: 'character.rest', kind: 'short', recover: [2, 1] });
+    expect(r).toEqual([
+      expect.objectContaining({ type: 'character.rested', recovered: { featureId: 'arcane-recovery', name: 'Arcane Recovery', levels: [2, 1] } }),
+    ]);
+    expect(c.s.live!.slotsUsed!.slice(1, 3)).toEqual([2, 1]);
+    /* Once a day: a long rest gives it back. */
+    expect(slotRecoveryOf(c.s)).toBeNull();
+    expect(c.do({ type: 'character.rest', kind: 'short', recover: [1] })).toMatch(/nothing that wins back/);
+    c.do({ type: 'character.rest', kind: 'long' });
+    expect(slotRecoveryOf(c.s)).not.toBeNull();
   });
 
   it('prepares spells after finalizing: only what the class allows, no more than its limit', () => {

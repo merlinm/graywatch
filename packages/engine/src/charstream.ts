@@ -18,6 +18,7 @@ import {
   type CampaignRules,
   type CharacterBuild,
   type CharacterSheet,
+  type FeatureData,
   type Wield,
   type Content,
   MAX_CLASSES,
@@ -186,7 +187,7 @@ export type CharacterIntent =
    * (each die rolled + Constitution modifier); a long rest gives back hit points,
    * slots, every feature and half the hit dice.
    */
-  | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number }
+  | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number; recover?: number[] }
   /** Inspiration given (by the GM, usually) or spent, by the owner or the GM. */
   | { type: 'character.inspiration'; on: boolean }
   /** A condition taken off by hand, away from the map (or anywhere): the owner or the GM. One an effect imposes goes with the effect. */
@@ -268,6 +269,8 @@ export type CharacterEvent =
       usesSpent: Record<string, number>;
       /** Short rest: the hit dice rolled, and the hit points they gave back. */
       spent?: { die: number; rolls: number[]; healed: number };
+      /** Short rest: the spell slots a feature won back (Arcane Recovery), by level. */
+      recovered?: { featureId: string; name: string; levels: number[] };
     }
   | LiveEvent;
 
@@ -1077,7 +1080,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.rest': {
         hand();
         if (intent.kind !== 'short' && intent.kind !== 'long') fail('invalid', 'a rest is short or long');
-        rest(s, intent.kind, intent.hitDice ?? 0, ctx.rng, emit);
+        rest(s, intent.kind, intent.hitDice ?? 0, ctx.rng, emit, intent.recover);
         break;
       }
       case 'character.hp': {
@@ -1137,7 +1140,24 @@ function spend(s: CharacterState, key: ResourceKey, used: number, emit: (e: Char
   emit({ type: 'uses.set', featureId, used });
 }
 
-function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng, emit: (e: CharacterEvent) => void) {
+/**
+ * The feature that wins back spell slots on a short rest (Arcane Recovery),
+ * if the character has one with a use left: how many slot levels it gives
+ * back, and the highest slot it can.
+ */
+export function slotRecoveryOf(s: Pick<CharacterState, 'sheet' | 'live'>): { featureId: string; name: string; budget: number; maxLevel: number } | null {
+  const sheet = s.sheet;
+  if (!sheet) return null;
+  for (const f of sheet.features) {
+    const r = f.data?.slotRecovery as FeatureData['slotRecovery'];
+    if (!r || !f.uses || (s.live?.usesSpent?.[f.id] ?? 0) >= f.uses.max) continue;
+    const level = sheet.classes?.find((c) => c.classId === r.classId)?.level ?? (sheet.classId === r.classId ? sheet.level : 0);
+    if (level > 0) return { featureId: f.id, name: f.name, budget: Math.ceil(level / 2), maxLevel: r.maxLevel };
+  }
+  return null;
+}
+
+function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng, emit: (e: CharacterEvent) => void, recover?: number[]) {
   const live = s.live!;
   const sheet = s.sheet!;
   if (live.death.dead) fail('invalid', `${sheet.name} is dead`);
@@ -1146,6 +1166,8 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
     const spent = live.usesSpent?.[f.id] ?? 0;
     if (!f.uses || !spent) continue;
     if (kind === 'short' && f.uses.per === 'long') usesSpent[f.id] = spent;
+    /* Divine Intervention answered: seven days, not a rest, give it back (the GM or the owner, by hand). */
+    if (f.data?.divineIntervention && spent > f.uses.max) usesSpent[f.id] = spent;
   }
   /* Spells a feature grants once between long rests (Mystic Arcanum) wait for a long one; those once between short rests come back. */
   const grants = sheet.spellcasting?.grants ?? {};
@@ -1159,7 +1181,22 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
     const pact = sheet.spellcasting?.pactSlots;
     const slotsUsed = sheet.casting?.pact && !pact ? freshSlots() : [...(live.slotsUsed ?? freshSlots())];
     if (pact) slotsUsed[pact.level] = Math.max(0, (slotsUsed[pact.level] ?? 0) - pact.count);
-    if (!dice) return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed, usesSpent });
+    /* Arcane Recovery: spent slots of the levels asked, adding up to no more than the feature allows. */
+    let recovered: { featureId: string; name: string; levels: number[] } | undefined;
+    if (recover !== undefined && recover.length) {
+      if (!Array.isArray(recover) || recover.length > 9 || !recover.every((l) => Number.isInteger(l) && l >= 1 && l <= 9))
+        fail('invalid', 'slots to win back are a short list of slot levels');
+      const r = slotRecoveryOf(s) ?? fail('invalid', `${sheet.name} has nothing that wins back spell slots now`);
+      if (recover.some((l) => l > r.maxLevel)) fail('invalid', `${r.name} wins back slots of level ${r.maxLevel} or lower`);
+      if (recover.reduce((t, l) => t + l, 0) > r.budget) fail('invalid', `${r.name} wins back slot levels adding up to ${r.budget} at most`);
+      for (const l of recover) {
+        if (!slotsUsed[l]) fail('invalid', `${sheet.name} has no spent level ${l} slot to win back`);
+        slotsUsed[l] = slotsUsed[l]! - 1;
+      }
+      usesSpent[r.featureId] = (live.usesSpent?.[r.featureId] ?? 0) + 1;
+      recovered = { featureId: r.featureId, name: r.name, levels: [...recover].sort((a, b) => b - a) };
+    }
+    if (!dice) return emit({ type: 'character.rested', kind, hp: live.hp, hitDice: live.hitDice, slotsUsed, usesSpent, ...(recovered ? { recovered } : {}) });
     /* Each die: its roll + the Constitution modifier, never less than 0. */
     const con = abilityMod(sheet.abilities.con);
     /* Mixed hit dice (multiclassing): the largest are taken as spent first. */
@@ -1176,6 +1213,7 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
       slotsUsed,
       usesSpent,
       spent: { die: dieAt(0), rolls, healed: hp - live.hp },
+      ...(recovered ? { recovered } : {}),
     });
   }
   if (live.hp === 0) fail('invalid', 'a long rest needs at least 1 hit point');

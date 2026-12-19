@@ -789,13 +789,23 @@ function dryMap(map: GridMap): GridMap {
   return dry;
 }
 
-/** The board as a creature's moves meet it: flat, for one that climbs (Spider Climb); dry, for one that runs on water. */
+/** The map with its own difficult ground and shallow water as plain floor, once per map: Land's Stride walks them at no extra cost. */
+const strideCache = new WeakMap<GridMap, GridMap>();
+function strideMap(map: GridMap): GridMap {
+  let open = strideCache.get(map);
+  if (!open) strideCache.set(map, (open = /[,~]/.test(map.terrain) ? { ...map, terrain: map.terrain.replace(/[,~]/g, '.') } : map));
+  return open;
+}
+
+/**
+ * The board as a creature's moves meet it: flat, for one that climbs (Spider
+ * Climb); dry, for one that runs on water; open, for one with Land's Stride
+ * (the map's own rough ground; ice and spell-grown overgrowth still slow it).
+ */
 function climbs(board: Board, c: Creature): Board {
   let b = c.climbing && board.heights ? { ...board, heights: null } : board;
-  if (c.traits?.monk?.wallRun) {
-    const map = dryMap(b.map);
-    if (map !== b.map) b = { ...b, map };
-  }
+  const map = c.traits?.landsStride ? strideMap(b.map) : c.traits?.monk?.wallRun ? dryMap(b.map) : b.map;
+  if (map !== b.map) b = { ...b, map };
   return b;
 }
 

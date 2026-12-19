@@ -108,6 +108,18 @@ export interface FeatureData {
   saveAdvantage?: { abilities?: Ability[]; vs?: SaveThreat; unlessBlinded?: boolean };
   /** Advantage on ability checks (skills and tools too) made with these abilities. */
   checkAdvantage?: Ability[];
+  /**
+   * Spent spell slots won back at the end of a short rest (Arcane Recovery,
+   * Natural Recovery): their levels adding up to half the class's level
+   * (rounded up), none above `maxLevel`; once per the feature's uses.
+   */
+  slotRecovery?: { classId: string; maxLevel: number };
+  /**
+   * Divine Intervention: its d100 succeeds at or under the class's level.
+   * Answered, its use stays spent through long rests (seven days: the GM
+   * or the owner gives it back by hand).
+   */
+  divineIntervention?: { classId: string };
   lucky?: boolean;
   evasion?: boolean;
   initiativeAdvantage?: boolean;
@@ -2190,6 +2202,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.thousandFangs) traits.serpent = { ...traits.serpent, fangs: { uses: f.uses?.max ?? 1 } };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
+    /* The rogue's own: Reliable Talent. */
+    if (f.id === 'reliable-talent') traits.reliableTalent = true;
+    if (f.data?.divineIntervention) traits.divineIntervention = true;
+    if (f.id === 'lands-stride') traits.landsStride = true;
+    if (f.id === 'primeval-awareness') traits.primevalAwareness = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };
     if (f.id === 'divine-sense') traits.divineSense = { uses: Math.max(1, 1 + mods.cha) };
     if (f.id === 'aura-of-protection' || f.id === 'aura-of-courage' || f.id === 'aura-of-devotion') {

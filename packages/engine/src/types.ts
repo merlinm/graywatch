@@ -165,6 +165,14 @@ export interface CreatureTraits {
   saveAdvantage?: { abilities?: Ability[]; vs?: SaveThreat; unlessBlinded?: boolean; source: string }[];
   /** Advantage on ability checks (skills and tools too) made with these abilities. */
   checkAdvantage?: { abilities: Ability[]; source: string }[];
+  /** Reliable Talent: on a check with a skill it is proficient in, a kept d20 of 9 or lower counts as 10. */
+  reliableTalent?: boolean;
+  /** Primeval Awareness: a slot spent to sense aberrations, celestials, dragons, elementals, fey, fiends and undead nearby. */
+  primevalAwareness?: boolean;
+  /** Land's Stride: the map's own difficult ground (not ice, not spell-grown) costs no extra movement. */
+  landsStride?: boolean;
+  /** Divine Intervention (used through feature.use): shown with the creature's other special acts. */
+  divineIntervention?: boolean;
   /** Roll a natural 1 on an attack roll or saving throw again, and use the new roll (Lucky). */
   lucky?: boolean;
   /** Dexterity saves against damage that halves: none on a success, half on a failure. */
@@ -2004,6 +2012,8 @@ export type SceneIntent =
   | { type: 'damage.roll'; creatureId: string; attackId: string; crit?: boolean }
   /** Give up this turn's movement to steady ranged shots (Bracing Shot). */
   | { type: 'brace'; creatureId: string }
+  /** The action and a spell slot (the lowest left, or `level`): which of the creature types the ranger senses nearby (Primeval Awareness). */
+  | { type: 'primeval.awareness'; creatureId: string; level?: number }
   /** The action and 1 ki: two attacks against every enemy within reach (Whirlwind). */
   | { type: 'whirlwind'; creatureId: string; attackId: string }
   /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
@@ -2438,6 +2448,8 @@ export type SceneEvent =
   | { type: 'action.surged'; creatureId: string; source?: string }
   /** Second Wind caught (its healing follows as hp.healed); in a fight, its bonus action spent. */
   | { type: 'wind.caught'; creatureId: string; cost: 'bonus' | 'none' }
+  /** Primeval Awareness: the slot spent, and the kinds of creature sensed nearby (none: none of them). */
+  | { type: 'awareness.sensed'; creatureId: string; level: number; types: string[]; cost: 'action' | 'none' }
   /** Song of the Dryad: the bonus action spent, and who came. */
   | { type: 'dryads.summoned'; creatureId: string; dryads: string[]; wolves: string[] }
   /** A dryad's action spent on a song. */

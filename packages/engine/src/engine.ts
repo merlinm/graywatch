@@ -17,7 +17,7 @@ import {
   type D20Roll,
   type RollMode,
 } from './dice';
-import { SRD_CONTENT } from './character';
+import { SRD_CONTENT, type FeatureData } from './character';
 import {
   checkPath,
   feetInside,
@@ -197,6 +197,9 @@ interface Ctx extends SceneDecideContext {
   fangs?: string;
 }
 
+/** The kinds of creature Primeval Awareness senses. */
+const PRIMEVAL_TYPES = ['aberration', 'celestial', 'dragon', 'elemental', 'fey', 'fiend', 'undead'];
+
 /** Actions the GM can take back (within the current turn). */
 /** What the rules engine plays for the table, refused while the GM has it off. */
 const ENGINE_ONLY = new Set<SceneIntent['type']>([
@@ -239,6 +242,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'wholeness',
   'bell.toll',
   'bell.great',
+  'primeval.awareness',
   'venom.ready',
   'fangs',
   'lantern',
@@ -304,6 +308,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'wholeness',
   'bell.toll',
   'bell.great',
+  'primeval.awareness',
   'venom.ready',
   'fangs',
   'lantern',
@@ -7480,6 +7485,31 @@ const HANDLERS: Handlers = {
     heal(c, view(c, who.id), r.total + wind.level, { dice: '1d10', rolls: keptRolls(r), bonus: wind.level });
   },
 
+  'primeval.awareness'(c, i) {
+    /* The action on its own turn in a fight; out of one, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    control(c, who);
+    if (!who.traits?.primevalAwareness) fail('invalid', `${who.name} has no Primeval Awareness`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const slots = who.spellcasting?.slots ?? [];
+    const free = (k: number) => k > 0 && (slots[k] ?? 0) - (who.slotsUsed[k] ?? 0) > 0;
+    const level = i.level === undefined ? slots.findIndex((_, k) => free(k)) : i.level;
+    if (!Number.isInteger(level) || level < 1 || level > 9)
+      fail(i.level === undefined ? 'no_slot' : 'invalid', i.level === undefined ? `${who.name} has no spell slot left` : 'level is 1 to 9');
+    if (!free(level)) fail('no_slot', `${who.name} has no level ${level} slot left`);
+    live(c, who.id, { type: 'slot.used', targetId: who.id, level });
+    /* The whole map lies well inside the mile it reaches: every living creature of those kinds on it, seen or not. */
+    const types = new Set<string>();
+    for (const x of Object.values(board(c).creatures)) {
+      const kind = String(x.creatureType ?? '').split(' ')[0]!;
+      if (x.id !== who.id && isAlive(x) && PRIMEVAL_TYPES.includes(kind)) types.add(kind);
+    }
+    scene(c, { type: 'awareness.sensed', creatureId: who.id, level, types: PRIMEVAL_TYPES.filter((k) => types.has(k)), cost: inFight ? 'action' : 'none' });
+  },
+
   help(c, i) {
     const fight = c.w.scene.mode === 'combat';
     const who = fight ? acting(c, i.creatureId) : view(c, i.creatureId);
@@ -8334,6 +8364,18 @@ const HANDLERS: Handlers = {
       if (err instanceof DiceError) fail('invalid', err.message);
       throw err;
     }
+    /* Reliable Talent: a skill it is proficient in, and the d20 kept came up 9 or lower: it counts as a 10. */
+    if (i.check?.kind === 'skill' && creatureId) {
+      const who = view(c, creatureId);
+      const d = r.terms[0];
+      if (who.traits?.reliableTalent && c.w.characters[who.id]?.sheet?.skills[i.check.key]?.proficient && d && 'rolls' in d && d.sides === 20) {
+        const kept = d.rolls[d.kept[0]!]!;
+        if (kept < 10) {
+          r.total += 10 - kept;
+          label = `${label} (Reliable Talent: ${kept} counts as 10)`;
+        }
+      }
+    }
     scene(c, {
       type: 'dice.rolled',
       rollId: `r${c.w.scene.version + 1}`,
@@ -8438,6 +8480,18 @@ const HANDLERS: Handlers = {
       const r = rollDice(gm.roll.dice, c.rng);
       const row = gm.roll.table.find((x) => x.from <= r.total && r.total <= x.to);
       rolled = { dice: gm.roll.dice, rolls: keptRolls(r), total: r.total, text: row?.text ?? '' };
+      /* Divine Intervention: answered at or under the cleric's level; then no call again for seven days. */
+      const di = f.data?.divineIntervention as FeatureData['divineIntervention'];
+      if (di) {
+        const sheet = c.w.characters[who.id]!.sheet!;
+        const level = sheet.classes?.find((k) => k.classId === di.classId)?.level ?? (sheet.classId === di.classId ? sheet.level : 0);
+        const answered = r.total <= level;
+        rolled.text = answered
+          ? `the deity answers (${level} or lower): the GM says how. No calling again for seven days.`
+          : `no answer (it needed ${level} or lower). ${who.name} may call again after a long rest.`;
+        if (answered && pool === f)
+          live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: f.id, used: f.uses!.max + 1, reason: `${f.name}: answered` });
+      }
     }
     scene(c, {
       type: 'feature.used',
