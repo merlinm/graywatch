@@ -206,6 +206,10 @@ export interface FeatureData {
   resonance?: boolean;
   bronzeBody?: boolean;
   greatBell?: boolean;
+  /** Way of the Lantern Moth: CreatureTraits.lanternMoth (Inner Lantern, Moth to the Flame, Flare). */
+  lantern?: boolean;
+  mothFlame?: boolean;
+  flare?: boolean;
   /** Sunforged: CreatureTraits.noonHeat, sunstrike, dawnbreak and solarFlare. */
   noonHeat?: boolean;
   sunstrike?: boolean;
@@ -2176,6 +2180,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.resonance) traits.ironBell = { ...traits.ironBell, resonance: true };
     if (f.data?.bronzeBody) traits.ironBell = { ...traits.ironBell, bronze: { amount: Math.max(0, mods.wis) } };
     if (f.data?.greatBell) traits.ironBell = { ...traits.ironBell, greatBell: { uses: f.uses?.max ?? 1 } };
+    if (f.data?.lantern) traits.lanternMoth = { ...traits.lanternMoth, lantern: true };
+    if (f.data?.mothFlame) traits.lanternMoth = { ...traits.lanternMoth, moth: true };
+    if (f.data?.flare) traits.lanternMoth = { ...traits.lanternMoth, flare: { uses: f.uses?.max ?? 1 } };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

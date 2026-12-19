@@ -159,6 +159,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} tolls the bell: ${p.targets.map((x: { id: string; rings: number }) => `${name(x.id)} (${x.rings} ring${x.rings === 1 ? '' : 's'})`).join(', ')}`;
     case 'bell.pealed':
       return `${name(p.creatureId)} rings the Great Bell${p.targets.length ? `: ${p.targets.map(name).join(', ')}` : ', and no foe is near'}`;
+    case 'lantern.set':
+      return p.open ? `${name(p.creatureId)} opens their inner lantern` : `${name(p.creatureId)} shutters their inner lantern`;
+    case 'moth.darted':
+      return `${name(p.creatureId)} darts at ${name(p.targetId)}, drawn by the blow on ${name(p.forId)} (Moth to the Flame)`;
+    case 'lantern.flared':
+      return `${name(p.creatureId)}'s lantern flares${p.targets.length ? `: ${p.targets.map(name).join(', ')}` : ', and no foe sees it'}`;
     case 'bronze.rang':
       return `${name(p.creatureId)}'s Bronze Body takes ${p.amount} off the blow and rings it back on ${name(p.attackerId)}`;
     case 'sanctuary.balked':

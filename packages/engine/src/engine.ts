@@ -29,7 +29,9 @@ import {
   doorOpen,
   doorsOf,
   effectiveSpeed,
+  findPath,
   fits,
+  lineOfEffect,
   heightGrid,
   isAlive,
   isHostile,
@@ -44,6 +46,7 @@ import {
   canReact,
   terrainAt,
   SIZE_FT,
+  walkCosts,
 } from './grid';
 import type { Rng } from './rng';
 import { abilityMod, adjustDamage, attackContext, saveContext } from './rules';
@@ -234,6 +237,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'wholeness',
   'bell.toll',
   'bell.great',
+  'lantern',
+  'lantern.flare',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -295,6 +300,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'wholeness',
   'bell.toll',
   'bell.great',
+  'lantern',
+  'lantern.flare',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -1357,6 +1364,7 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       const down = then.prone && !success ? creatureOf(c.w, targetId) : null;
       if (down && isAlive(down) && !down.death.dead) addCondition(c, down, 'prone', sourceId);
       const fx = then.effect;
+      if (!success && then.also && isAlive(t) && !t.death.dead) for (const more of then.also) gainEffect(c, targetId, more);
       if (fx) {
         if (!success && isAlive(t) && !t.death.dead) gainEffect(c, targetId, fx);
         const caster = fx.concentration ? local(c, fx.caster) : null;
@@ -1913,6 +1921,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     dealDamage(c, attackerId, targetId, records, crit);
     if (bronze) ringBack(c, targetId, attackerId, rung);
     if (deflect && records.every((p) => p.applied === 0)) throwBack(c, targetId, attackerId, carry.attack);
+    mothToFlame(c, attackerId, targetId);
   }
   if (smite) brand(c, attackerId, targetId, smite);
   /* Weight of the Vow: the hit that earned its necrotic drags the target's feet until the end of its next turn. */
@@ -3729,6 +3738,52 @@ function throwBack(c: Ctx, monkId: string, attackerId: string, missile: Attack) 
   }
   spendKi(c, m, 1, 'Deflect Missiles');
   resolveAttack(c, monkId, attackerId, back, true);
+}
+
+/**
+ * Moth to the Flame: a foe in a Lantern Moth's bright light has hit someone else. The monk's reaction and 1 ki carry it up to half
+ * its speed toward the foe, provoking nothing, and an unarmed strike if it ends within reach. Only where it can get within reach.
+ */
+function mothToFlame(c: Ctx, attackerId: string, hitId: string) {
+  const b = board(c);
+  const f = b.creatures[attackerId];
+  if (!f || !isAlive(f) || f.death.dead) return;
+  for (const id of c.w.scene.tokenOrder) {
+    const m = b.creatures[id];
+    if (!m || !m.traits?.lanternMoth?.moth || !m.lanternLit || m.id === hitId || m.id === f.id || !isHostile(m, f) || !withinFt(m, f, 15)) continue;
+    const fist = m.attacks.find((a) => a.id === 'unarmed');
+    if (!fist || kiLeft(m) < 1 || !autoReady(c, m, 'moth-flame')) continue;
+    const reach = fist.reachFt ?? 5;
+    let path: Cell[] = [];
+    if (!withinFt(m, f, reach)) {
+      const half = Math.floor(effectiveSpeed(m) / 2);
+      const walk = walkCosts(b, m.id, half);
+      if (!walk) continue;
+      const { width: w, height: h } = b.map;
+      const r = Math.ceil((m.sizeFt + f.sizeFt) / 2 + reach);
+      let best: { at: Cell; cost: number } | null = null;
+      for (let y = Math.max(0, f.pos.y - r); y <= Math.min(h - 1, f.pos.y + r); y++)
+        for (let x = Math.max(0, f.pos.x - r); x <= Math.min(w - 1, f.pos.x + r); x++) {
+          const cost = walk.costFt[y * w + x]!;
+          if (Number.isFinite(cost) && (!best || cost < best.cost) && withinFt({ pos: { x, y }, sizeFt: m.sizeFt }, f, reach)) best = { at: { x, y }, cost };
+        }
+      const found = best && findPath(b, m.id, best.at, half);
+      if (!found) continue;
+      path = found.path;
+    }
+    scene(c, { type: 'reaction.used', creatureId: m.id, name: 'Moth to the Flame', forId: null });
+    spendKi(c, m, 1, 'Moth to the Flame');
+    scene(c, { type: 'moth.darted', creatureId: m.id, targetId: f.id, forId: hitId });
+    if (path.length) {
+      scene(c, { type: 'moved', creatureId: m.id, from: { ...m.pos }, path: path.map((p) => ({ x: p.x, y: p.y })), costFt: 0 });
+      zonesEntered(c, m.id, m.pos, path);
+    }
+    const now = creatureOf(c.w, m.id);
+    const foe = creatureOf(c.w, f.id);
+    if (now && foe && isAlive(now) && !now.death.dead && now.hp > 0 && !isIncapacitated(now) && isAlive(foe) && !foe.death.dead)
+      resolveAttack(c, m.id, f.id, 'unarmed', true);
+    return;
+  }
 }
 
 /** Bronze Body: what the monk's body took off the hit rings back on the attacker as thunder. */
@@ -5795,7 +5850,7 @@ const HANDLERS: Handlers = {
   'token.light'(c, i) {
     const who = view(c, i.tokenId);
     if (!controls(c, who)) fail('forbidden', `${who.name} is not yours to light`);
-    if (i.light !== null && !LIGHTS[i.light]) fail('invalid', `no such light: ${String(i.light)}`);
+    if (i.light !== null && (!LIGHTS[i.light] || i.light === 'inner-lantern')) fail('invalid', `no such light: ${String(i.light)}`);
     const before = c.w.scene.tokens[who.id]!.light ?? null;
     if (before === i.light) fail('invalid', i.light ? `${who.name} already carries that light` : `${who.name} carries no light`);
     scene(c, { type: 'token.set', targetId: who.id, before: { light: before }, after: { light: i.light }, reason: null });
@@ -6499,6 +6554,95 @@ const HANDLERS: Handlers = {
         push: { from: m.pos, ft: 10 },
         prone: true,
       });
+  },
+
+  /* Inner Lantern: opened or shuttered, a bonus action in a fight. Open, it sheds its light and lures the foes in it. */
+  lantern(c, i) {
+    const seen = view(c, i.creatureId);
+    if (!seen.traits?.lanternMoth?.lantern) fail('invalid', `${seen.name} has no Inner Lantern`);
+    const lit = seen.effects.find((fx) => fx.mods.lantern);
+    if (!!lit === i.open) fail('invalid', `${seen.name}'s lantern is already ${i.open ? 'open' : 'shuttered'}`);
+    const who = paladinActs(c, seen.id, 'bonus');
+    scene(c, { type: 'lantern.set', creatureId: who.id, open: i.open, bonus: c.w.scene.mode === 'combat' && who.inCombat });
+    if (lit) loseEffect(c, who.id, lit.id, 'shuttered', true);
+    else
+      gainEffect(c, who.id, {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-lantern`,
+        spellId: 'inner-lantern',
+        name: 'Inner Lantern',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { lantern: true },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: null,
+        tickOn: null,
+      });
+  },
+
+  /* Flare: the action and 3 ki, a short rest's uses. Each foe within 30 ft that can see the monk saves (Wis) or is pulled 15 ft, blinded briefly, and drawn for a minute. */
+  'lantern.flare'(c, i) {
+    const m = paladinActs(c, i.creatureId);
+    const flare = m.traits?.lanternMoth?.flare ?? fail('invalid', `${m.name} has no Flare`);
+    if ((m.usesSpent?.flare ?? 0) >= flare.uses) fail('invalid', `${m.name} has used Flare: it comes back after a short rest`);
+    if (kiLeft(m) < 3) fail('no_ki', `${m.name} needs 3 ki points`);
+    const b = board(c);
+    const foes = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature =>
+          !!x &&
+          x.id !== m.id &&
+          isAlive(x) &&
+          !x.death.dead &&
+          isHostile(m, x) &&
+          withinFt(m, x, 30) &&
+          !x.conditions.includes('blinded') &&
+          lineOfEffect(b.map, x.pos, m.pos),
+      );
+    spendKi(c, m, 3, 'Flare');
+    live(c, m.id, { type: 'uses.spent', targetId: m.id, featureId: 'flare', used: (m.usesSpent?.flare ?? 0) + 1, reason: 'Flare' });
+    scene(c, { type: 'lantern.flared', creatureId: m.id, targets: foes.map((x) => x.id), action: c.w.scene.mode === 'combat' && m.inCombat });
+    const dc = m.traits!.monk?.dc ?? 10;
+    for (const x of foes) {
+      const base = `${c.w.scene.id}/${c.w.scene.version + 1}`;
+      requestSave(c, x, 'wis', dc, 'Flare', m.id, {
+        op: 'spell',
+        damage: [],
+        half: false,
+        effect: {
+          id: `${base}-drawn-${x.id}`,
+          spellId: 'flare',
+          name: 'Drawn',
+          caster: refOf(c, m.id),
+          concentration: false,
+          conditions: [],
+          mods: { drawnTo: m.id },
+          repeatSave: { ability: 'wis', dc },
+          endsOnDamage: false,
+          endsAt: c.w.scene.clock + 60,
+          tickOn: x.id,
+        },
+        also: [
+          {
+            id: `${base}-dazzled-${x.id}`,
+            spellId: 'flare-blind',
+            name: 'Flare-blinded',
+            caster: refOf(c, m.id),
+            concentration: false,
+            conditions: ['blinded'],
+            mods: {},
+            repeatSave: null,
+            endsOnDamage: false,
+            endsAt: c.w.scene.clock + 12,
+            tickOn: m.id,
+            ...(c.w.scene.combat ? { untilTurnEnd: turnMark(c), untilTurnEndOf: m.id } : {}),
+          },
+        ],
+        push: { from: m.pos, ft: 15, pull: true },
+      });
+    }
   },
 
   /* Wholeness of Body: the action, once a long rest, for three times its monk level in hit points. */

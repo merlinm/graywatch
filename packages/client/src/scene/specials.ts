@@ -711,6 +711,33 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         intent: { type: 'bell.great', creatureId: c.id },
       });
     }
+    /* The Lantern Moth: the Inner Lantern opened or shuttered, and the Flare. */
+    const moth = c.traits?.lanternMoth;
+    if (moth?.lantern) {
+      const open = !!c.lanternLit;
+      out.push({
+        key: 'lantern',
+        name: open ? 'Shutter the lantern' : 'Open the lantern',
+        cost: 'bonus',
+        title: open
+          ? 'Shutter your inner lantern: no light, and no lure'
+          : 'Open your inner lantern: bright light 15 ft, dim 15 ft more; foes in the bright light have disadvantage attacking anyone but you',
+        why: inCombat ? bonus : null,
+        lit: open,
+        intent: { type: 'lantern', creatureId: c.id, open: !open },
+      });
+    }
+    if (moth?.flare) {
+      const left = moth.flare.uses - (c.usesSpent?.flare ?? 0);
+      out.push({
+        key: 'flare',
+        name: 'Flare',
+        cost: 'action',
+        title: `Your action and 3 ki (${kiLeft} left; ${left} use left until a short rest): each foe within 30 ft that can see you makes a DC ${monk.dc} Wisdom save or is pulled 15 ft toward you, blinded until the end of your next turn, and drawn to you for a minute`,
+        why: (inCombat ? action : null) ?? (left < 1 ? 'used until a short rest' : kiLeft < 3 ? 'needs 3 ki' : null),
+        intent: { type: 'lantern.flare', creatureId: c.id },
+      });
+    }
     if (monk.stillness && (c.conditions.includes('charmed') || c.conditions.includes('frightened')))
       out.push({
         key: 'stillness',

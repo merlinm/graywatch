@@ -2130,7 +2130,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (mine(t.id) && !self) items.push({ label: gm ? 'Open its sheet' : 'Switch to it', run: () => onToken(t.id) });
       else if (!self) items.push({ label: 'Inspect', run: () => setInspect(t.id) });
       if (mine(t.id)) {
-        const lightOpts: Option[] = [null, ...(Object.keys(LIGHTS) as LightKind[])].map((k) => {
+        const lightOpts: Option[] = [null, ...(Object.keys(LIGHTS) as LightKind[]).filter((k) => k !== 'inner-lantern')].map((k) => {
           const intent: SceneIntent = { type: 'token.light', tokenId: t.id, light: k };
           const l = k ? LIGHTS[k] : null;
           return {

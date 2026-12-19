@@ -326,6 +326,8 @@ export interface CreatureTraits {
    * Bell, the action and 3 ki, `uses` a short rest. The DC is the monk's ki DC.
    */
   ironBell?: { resonance?: boolean; bronze?: { amount: number }; greatBell?: { uses: number } };
+  /** Way of the Lantern Moth: the Inner Lantern (open or shut, the lure), Moth to the Flame (a reaction), Flare (uses a short rest). */
+  lanternMoth?: { lantern?: boolean; moth?: boolean; flare?: { uses: number } };
   /** Untouched by time's hand (Fate Domain): Slow and other slowing effects do not take hold on it. */
   timeless?: boolean;
   /** Can Dash as a bonus action. */
@@ -826,6 +828,10 @@ export interface EffectMods {
   stunningStrike?: boolean;
   /** Resonance: how many rings an Iron Bell monk (the caster) has left on it, 1 to 3. */
   rings?: number;
+  /** Inner Lantern (Lantern Moth): open, shedding light; foes in its bright light are lured to its holder. */
+  lantern?: boolean;
+  /** Flare (Lantern Moth): drawn to this creature, it has disadvantage on attacks against anyone else. */
+  drawnTo?: string;
   /** Sanctuary: a foe must make a Wisdom save against this DC to target the holder with an attack or a spell; ends when the holder attacks or casts at a foe. */
   sanctuary?: number;
   /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
@@ -1063,6 +1069,8 @@ export type SaveOutcome =
       push?: { from: Cell; ft: number; pull?: boolean };
       /** Knocked prone on a failure (Earthshaker). */
       prone?: boolean;
+      /** More effects taken on a failure, each with its own span (Flare: blinded briefly, drawn for a minute). */
+      also?: CreatureEffect[];
       /** Metamagic on this creature's save: Careful (it succeeds), Heightened (disadvantage). */
       careful?: boolean;
       heightened?: boolean;
@@ -1120,7 +1128,8 @@ export type ReactionKind =
   | 'indomitable'
   | 'deflect-missiles'
   | 'slow-fall'
-  | 'bronze-body';
+  | 'bronze-body'
+  | 'moth-flame';
 export const REACTION_KINDS: readonly ReactionKind[] = [
   'opportunity-attack',
   'auto',
@@ -1135,6 +1144,7 @@ export const REACTION_KINDS: readonly ReactionKind[] = [
   'deflect-missiles',
   'slow-fall',
   'bronze-body',
+  'moth-flame',
 ];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
@@ -1341,13 +1351,15 @@ export type LegacyHeight = 'low' | 'medium' | 'high';
 
 /** A map's light: bright (day), dim (dusk, moonlight) or dark (a dungeon, a moonless night). */
 /** Lights a creature can carry: candle, torch, hooded lantern, the Light cantrip. */
-export type LightKind = 'candle' | 'torch' | 'lantern' | 'light-spell';
+export type LightKind = 'candle' | 'torch' | 'lantern' | 'light-spell' | 'inner-lantern';
 /** Each light's reach: bright out to `brightFt`, then dim for `dimFt` more. */
 export const LIGHTS: Record<LightKind, { name: string; brightFt: number; dimFt: number }> = {
   candle: { name: 'Candle', brightFt: 5, dimFt: 5 },
   torch: { name: 'Torch', brightFt: 20, dimFt: 20 },
   lantern: { name: 'Lantern', brightFt: 30, dimFt: 30 },
   'light-spell': { name: 'Light (cantrip)', brightFt: 20, dimFt: 20 },
+  /* A Lantern Moth's own, open (not carried: it comes and goes with the lantern). */
+  'inner-lantern': { name: 'Inner Lantern', brightFt: 15, dimFt: 15 },
 };
 export type LightLevel = 'bright' | 'dim' | 'dark';
 
@@ -1631,6 +1643,10 @@ export interface Creature extends CreatureStats, Vitals {
   auraSave?: number;
   /** Waltz of the Mirror is on it (EffectMods.waltz). */
   waltzing?: boolean;
+  /** Its Inner Lantern is open (EffectMods.lantern): it sheds the lantern's light, and lures the foes in its bright light. */
+  lanternLit?: boolean;
+  /** Drawn by a Flare (EffectMods.drawnTo): disadvantage on attacks against anyone but that creature. */
+  drawnTo?: string;
   /** Tarantella is on it: it moves through enemies' spaces. */
   tumbling?: boolean;
   /** The verses it stands in (College of Song): Valor's thunder on weapon hits; Swiftness and Resolve are already in its speed and save advantages. */
@@ -1867,6 +1883,10 @@ export type SceneIntent =
   | { type: 'bell.toll'; creatureId: string }
   /** Great Bell: the action and 3 ki, a 20-ft peal on its foes. */
   | { type: 'bell.great'; creatureId: string }
+  /** Inner Lantern: open it or shutter it (a bonus action in a fight). */
+  | { type: 'lantern'; creatureId: string; open: boolean }
+  /** Flare (Lantern Moth): the action and 3 ki, a short rest's uses. */
+  | { type: 'lantern.flare'; creatureId: string }
   /** Lay on Hands: heal what `targetId` is missing from the pool, or spend 5 to cure its poison (`cure`). */
   | { type: 'lay.hands'; creatureId: string; targetId: string; cure?: boolean }
   | { type: 'divine.sense'; creatureId: string }
@@ -2375,6 +2395,12 @@ export type SceneEvent =
   | { type: 'bell.pealed'; creatureId: string; targets: string[]; action: boolean }
   /** Bronze Body: `amount` taken off a melee hit and rung back on `attackerId`. */
   | { type: 'bronze.rang'; creatureId: string; attackerId: string; amount: number }
+  /** Inner Lantern opened or shuttered; `bonus`: in a fight, the bonus action spent. */
+  | { type: 'lantern.set'; creatureId: string; open: boolean; bonus: boolean }
+  /** Moth to the Flame: darted at `targetId`, which had hit `forId`. */
+  | { type: 'moth.darted'; creatureId: string; targetId: string; forId: string }
+  /** Flare: its action, and the foes that saw it. */
+  | { type: 'lantern.flared'; creatureId: string; targets: string[]; action: boolean }
   /** Wholeness of Body: `amount` hit points back (the healing has its own event); `action`: in a fight, the action spent. */
   | { type: 'body.mended'; creatureId: string; amount: number; action: boolean }
   /** Deflect Missiles: the reaction took `amount` off a ranged hit; `caught`: all of it, the missile in hand. */

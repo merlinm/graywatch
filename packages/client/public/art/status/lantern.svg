@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "lantern" status badge (CC0): a Lantern Moth's inner lantern, open and glowing. -->
+<defs><radialGradient id="lantern-disc" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fff2b0"/><stop offset=".45" stop-color="#e0a030"/><stop offset="1" stop-color="#3a2004"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#lantern-disc)" stroke="#1e1002" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
+<path d="M26 12h12M32 12v4" stroke="#3a2406" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M24 18h16l2 5v16l-2 5H24l-2-5V23z" fill="#fff8d8" stroke="#3a2406" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M32 24c3 4 4 7 0 12c-4-5-3-8 0-12z" fill="#f2a020" stroke="#a05a08" stroke-width="1.2"/>
+<path d="M22 49h20" stroke="#3a2406" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

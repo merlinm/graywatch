@@ -336,11 +336,9 @@ sub('monk', 'iron-bell', 'Way of the Iron Bell', 'Monks of the bell-tower monast
     '11': G(features=[feat('great-bell', 'Great Bell', 'As an action, for 3 ki, you ring like a great bell. Each foe within 20 ft makes a Constitution save against your ki save DC: 4d8 thunder damage, driven 10 ft away and knocked prone on a failure; half the damage on a success. Once per short rest.', data={'greatBell': True}, uses={'max': 1, 'per': 'short'})]),
 })
 sub('monk', 'lantern-moth', 'Way of the Lantern Moth', 'Night-walking monks who carry an inner lantern and move like moths around its flame.', {
-    '3': G(darkvisionFt=60, features=[
-        feat('inner-lantern', 'Inner Lantern', 'Your unarmed strikes glow: 1d4 extra radiant damage. You see in darkness within 60 ft.', data=rider(needs=['unarmed'], extra={'dice': '1d4', 'type': 'radiant'}))]),
-    '6': G(features=[feat('moth-wing', 'Moth Wing', 'You flutter rather than step: +5 ft speed without armor and +1 AC without armor.', data={'speedBonus': 5, 'speedWhen': 'unarmored', 'acBonus': {'value': 1, 'when': 'unarmored'}})]),
-    '11': G(resist=['radiant', 'necrotic'], features=[
-        feat('lantern-unshuttered', 'Lantern Unshuttered', 'Your strikes burn bright: 1d8 extra radiant damage. You resist radiant and necrotic damage.', data=rider(needs=['unarmed'], extra={'dice': '1d8', 'type': 'radiant'}))]),
+    '3': G(darkvisionFt=60, features=[feat('inner-lantern', 'Inner Lantern', "As a bonus action, you open or shutter the lantern inside you. While it is open you shed bright light for 15 ft and dim light for 15 ft beyond, and you can't hide. A foe in your bright light has disadvantage on attack rolls against anyone but you. You see in darkness within 60 ft.", data={'lantern': True})]),
+    '6': G(features=[feat('moth-to-the-flame', 'Moth to the Flame', 'When a foe in your bright light hits a creature other than you, your reaction and 1 ki carry you up to half your speed toward it without provoking opportunity attacks; if you end within reach, you make one unarmed strike against it (automatic, switched off under Reactions).', data={'mothFlame': True})]),
+    '11': G(features=[feat('flare', 'Flare', 'As an action, for 3 ki, your lantern flares. Each foe within 30 ft that can see you makes a Wisdom save against your ki save DC. On a failure it is pulled 15 ft toward you, is blinded until the end of your next turn, and is drawn to you for 1 minute: disadvantage on attack rolls against anyone but you, wherever it is. A drawn foe repeats the save at the end of each of its turns. Once per short rest.', data={'flare': True}, uses={'max': 1, 'per': 'short'})]),
 })
 sub('monk', 'serpent', 'Way of the Serpent', 'Monks of the jade temple whose long, coiling strikes land from beyond a sword\'s reach.', {
     '3': G(features=[feat('coiling-reach', 'Coiling Reach', 'Your unarmed strikes reach 5 ft further.', data=rider(needs=['unarmed'], reachFt=5))]),

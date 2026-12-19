@@ -733,6 +733,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
       break;
     case 'bronze.rang':
+    case 'moth.darted':
+      break;
+    case 'lantern.set':
+      if (e.bonus) combat().turns[e.creatureId]!.bonusUsed = true;
+      break;
+    case 'lantern.flared':
+      if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
       break;
     case 'technique.set':
       combat().turns[e.creatureId]!.technique = e.technique;
@@ -1098,7 +1105,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     /* A character's token shows the character's own picture, whatever map it is on. */
     art: (t.kind === 'character' ? w.characters[id]?.portrait : t.art) ?? null,
     /* Noon Heat: raging, it blazes like a torch. */
-    light: t.light ?? (rage !== undefined && body.traits?.noonHeat ? 'torch' : null),
+    light: t.light ?? (rage !== undefined && body.traits?.noonHeat ? 'torch' : null) ?? (mods.some((m) => m.lantern) ? 'inner-lantern' : null),
     inCombat,
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,
@@ -1109,6 +1116,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(rallies.length ? { rallied: Math.max(...rallies.map((z) => z.rally!)) } : {}),
     ...(verses.length ? { verses } : {}),
     ...(mods.some((m) => m.waltz) ? { waltzing: true } : {}),
+    ...(mods.some((m) => m.lantern) ? { lanternLit: true } : {}),
+    ...(mods.some((m) => m.drawnTo) ? { drawnTo: mods.find((m) => m.drawnTo)!.drawnTo } : {}),
     ...(mods.some((m) => m.tumbling) ? { tumbling: true } : {}),
     ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };

@@ -236,6 +236,7 @@ export function StartMenu({
           ...(c.traits?.monk?.deflect ? [{ kind: 'deflect-missiles', name: 'Deflect Missiles' }] : []),
           ...(c.traits?.monk?.slowFall ? [{ kind: 'slow-fall', name: 'Slow Fall' }] : []),
           ...(c.traits?.ironBell?.bronze ? [{ kind: 'bronze-body', name: 'Bronze Body' }] : []),
+          ...(c.traits?.lanternMoth?.moth ? [{ kind: 'moth-flame', name: 'Moth to the Flame' }] : []),
         ]
   ).map((r): Tile => ({
     key: r.kind,

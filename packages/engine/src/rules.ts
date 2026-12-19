@@ -129,6 +129,12 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (t.exposed) adv.push('target attacking recklessly');
   if (t.warded) dis.push('target warded by Shimmery Barbs');
   if (t.waltzing) dis.push('target dancing (Waltz of the Mirror)');
+  /* Inner Lantern: a foe in a Lantern Moth's bright light is lured to it; Flare: one drawn to it, wherever it is. */
+  const lure = Object.values(board.creatures).find(
+    (l) => l.lanternLit && l.id !== t.id && l.id !== a.id && isAlive(l) && !l.death.dead && isHostile(a, l) && withinFt(l, a, 15),
+  );
+  if (lure) dis.push(`lured by ${lure.name}'s lantern`);
+  else if (a.drawnTo && a.drawnTo !== t.id && board.creatures[a.drawnTo]) dis.push(`drawn to ${board.creatures[a.drawnTo]!.name}`);
   /* The Help action: an ally of the attacker (not the attacker) helped against this target. */
   const help =
     (t.helps ?? []).find((h) => h.kind === 'attack' && h.helperId !== a.id && board.creatures[h.helperId]?.side === a.side && a.side !== 'neutral') ?? null;

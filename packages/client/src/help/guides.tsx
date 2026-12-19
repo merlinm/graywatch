@@ -910,6 +910,13 @@ const HOUSE_RULES: HelpGuide = {
             on the attacker. <i>Great Bell</i> is an action for 3 ki, once a short rest.
           </li>
           <li>
+            <b>The Way of the Lantern Moth</b> (monk): open or shutter the <i>Inner Lantern</i> from the start menu (a bonus action in a fight). While it is
+            open it lights 15 ft around you, and a foe in that bright light has disadvantage attacking anyone but you. <i>Moth to the Flame</i> is a reaction,
+            on unless you switch it off: when a foe in your light hits someone else, 1 ki darts you up to half your speed at it, with no opportunity attacks,
+            and strikes it if you get within reach. <i>Flare</i> (an action, 3 ki, once a short rest) can pull foes in, blind them briefly and draw them to you
+            for a minute.
+          </li>
+          <li>
             <b>Sanctuary</b> (the spell, and Tranquility): a foe that tries to attack the warded creature or cast a spell at it first makes a Wisdom save. On a
             failure nothing is spent, but it cannot target that creature again this turn, so it must pick someone else. Spells that fill an area are not
             stopped. The ward ends when the warded creature attacks or casts at a foe.

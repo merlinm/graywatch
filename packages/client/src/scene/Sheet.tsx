@@ -482,6 +482,16 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.lanternMoth?.moth
+      ? [
+          {
+            kind: 'moth-flame' as const,
+            name: 'Moth to the Flame',
+            title:
+              'When a foe in your bright light hits someone else, your reaction and 1 ki dart you up to half your speed at it, provoking nothing, and strike it if you get within reach',
+          },
+        ]
+      : []),
     ...(c.traits?.ironBell?.bronze
       ? [
           {

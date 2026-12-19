@@ -182,9 +182,9 @@ _Monks of the bell-tower monastery, whose every strike rings like a temple bell.
 
 _Night-walking monks who carry an inner lantern and move like moths around its flame._
 
-- **Level 3.** **Inner Lantern** (auto): Your unarmed strikes glow: 1d4 extra radiant damage. You see in darkness within 60 ft. Also: darkvision 60 ft.
-- **Level 6.** **Moth Wing** (auto): You flutter rather than step: +5 ft speed without armor and +1 AC without armor.
-- **Level 11.** **Lantern Unshuttered** (auto): Your strikes burn bright: 1d8 extra radiant damage. You resist radiant and necrotic damage. Also: resist radiant, necrotic.
+- **Level 3.** **Inner Lantern** (auto): As a bonus action, you open or shutter the lantern inside you. While it is open you shed bright light for 15 ft and dim light for 15 ft beyond, and you can't hide. A foe in your bright light has disadvantage on attack rolls against anyone but you. You see in darkness within 60 ft. Also: darkvision 60 ft.
+- **Level 6.** **Moth to the Flame** (auto): When a foe in your bright light hits a creature other than you, your reaction and 1 ki carry you up to half your speed toward it without provoking opportunity attacks; if you end within reach, you make one unarmed strike against it (automatic, switched off under Reactions).
+- **Level 11.** **Flare** (auto (1 per short rest)): As an action, for 3 ki, your lantern flares. Each foe within 30 ft that can see you makes a Wisdom save against your ki save DC. On a failure it is pulled 15 ft toward you, is blinded until the end of your next turn, and is drawn to you for 1 minute: disadvantage on attack rolls against anyone but you, wherever it is. A drawn foe repeats the save at the end of each of its turns. Once per short rest.
 
 ### Way of the Serpent
 

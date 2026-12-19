@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { boardOf, checkPath, monster, monsterInit, weapon, weaponAttack, type Attack, type CharacterEvent, type MonkTraits, type SceneLogEvent } from '../src';
+import {
+  boardOf,
+  checkPath,
+  monster,
+  withinFt,
+  monsterInit,
+  weapon,
+  weaponAttack,
+  type Attack,
+  type CharacterEvent,
+  type MonkTraits,
+  type SceneLogEvent,
+} from '../src';
 import { applyCharacter, replayScene } from '../src';
 import { CLERIC, ev, GM, player, sq, Table } from './helpers';
 
@@ -426,6 +438,70 @@ describe('The Iron Bell', () => {
     t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
     for (const id of ['a', 'b', 'far']) t.do({ type: 'turn.end', creatureId: id });
     expect(t.refuse({ type: 'bell.great', creatureId: 'mo' }, mo)).toBe('invalid');
+    replays(t);
+  });
+});
+
+describe('The Lantern Moth', () => {
+  const moth = (ki = 3) => {
+    const m = monk({}, ki);
+    return { ...m, sheet: { ...m.sheet, traits: { ...m.sheet.traits, lanternMoth: { lantern: true, moth: true, flare: { uses: 1 } } } } };
+  };
+
+  it('Inner Lantern: a bonus action opens it (light, and the lure); Moth to the Flame darts at a foe that hits another and strikes', () => {
+    const t = new Table();
+    t.hero('mo', 1, 1, moth());
+    t.hero('al', 5, 1);
+    t.monster(mob('goblin', 'g', 30), 4, 1);
+    t.start([20, 10, 1]);
+    const r = t.do({ type: 'lantern', creatureId: 'mo', open: true }, [], mo);
+    expect(ev(r, 'lantern.set')).toMatchObject({ open: true, bonus: true });
+    expect(t.c('mo').lanternLit).toBe(true);
+    expect(t.c('mo').light).toBe('inner-lantern');
+    expect(t.c('mo').turn.bonusUsed).toBe(true);
+    expect(t.refuse({ type: 'lantern', creatureId: 'mo', open: true }, mo)).toBe('invalid');
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    t.do({ type: 'turn.end', creatureId: 'al' }, [], player('al'));
+    /* The goblin, 15 ft from the monk, attacks the ally: lured (two dice, the lower); it hits for 3; the monk darts 10 ft and strikes for 5. */
+    const hit = t.do({ type: 'attack', attackerId: 'g', targetId: 'al', attackId: 'scimitar' }, [19, 18, 1, 15, 2]);
+    const rolls = hit.filter((e) => e.event.type === 'attack.rolled').map((e) => e.event as { attackerId: string; disadvantage: string[]; reaction: boolean });
+    expect(rolls[0]).toMatchObject({ attackerId: 'g' });
+    expect(rolls[0]!.disadvantage.join()).toMatch(/lantern/);
+    expect(ev(hit, 'moth.darted')).toMatchObject({ creatureId: 'mo', targetId: 'g', forId: 'al' });
+    expect(rolls[1]).toMatchObject({ attackerId: 'mo', reaction: true });
+    expect(t.c('mo').pos).not.toEqual(sq(1, 1));
+    expect(withinFt(t.c('mo'), t.c('g'), 5)).toBe(true);
+    expect(t.c('g').hp).toBe(25);
+    expect(t.c('mo').turn.reactionUsed).toBe(true);
+    expect(t.c('mo').usesSpent?.ki).toBe(1);
+    replays(t);
+  });
+
+  it('Flare: the action and 3 ki; a failed Wisdom save pulls 15 ft, blinds until the end of the monk’s next turn, and draws for a minute', () => {
+    const t = new Table();
+    t.hero('mo', 1, 1, moth());
+    t.monster(mob('goblin', 'a', 40), 5, 1);
+    t.monster(mob('goblin', 'b', 40), 1, 4);
+    t.start([20, 1, 1]);
+    const r = t.do({ type: 'lantern.flare', creatureId: 'mo' }, [1, 20], mo);
+    expect(ev(r, 'lantern.flared')).toMatchObject({ targets: ['a', 'b'], action: true });
+    expect(t.c('a').pos).toEqual(sq(2, 1));
+    expect(t.c('a').conditions).toContain('blinded');
+    expect(t.c('a').drawnTo).toBe('mo');
+    expect(t.c('b').drawnTo).toBeUndefined();
+    expect(t.c('b').pos).toEqual(sq(1, 4));
+    expect(t.c('mo').usesSpent).toMatchObject({ ki: 3, flare: 1 });
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    /* Its own turn ends: the Wisdom save again (20) shakes the draw; the blindness lasts to the end of the monk's next turn. */
+    t.do({ type: 'turn.end', creatureId: 'a' }, [20]);
+    expect(t.c('a').drawnTo).toBeUndefined();
+    expect(t.c('a').conditions).toContain('blinded');
+    t.do({ type: 'turn.end', creatureId: 'b' });
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('a').conditions).not.toContain('blinded');
+    t.do({ type: 'turn.end', creatureId: 'a' });
+    t.do({ type: 'turn.end', creatureId: 'b' });
+    expect(t.refuse({ type: 'lantern.flare', creatureId: 'mo' }, mo)).toBe('invalid');
     replays(t);
   });
 });

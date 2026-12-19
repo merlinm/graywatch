@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "drawn" status badge (CC0): a moth drawn to a flame (Flare, Lantern Moth). -->
+<defs><radialGradient id="drawn-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#c8a6e0"/><stop offset=".5" stop-color="#5e3a86"/><stop offset="1" stop-color="#1c0e2c"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#drawn-disc)" stroke="#120820" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<path d="M32 12c3 4 4 7 0 11c-4-4-3-7 0-11z" fill="#ffc640" stroke="#a05a08" stroke-width="1.2"/>
+<path d="M32 30c-4-4-13-6-15-1s5 9 13 9c-6 2-10 7-7 10s8-3 9-9M32 30c4-4 13-6 15-1s-5 9-13 9c6 2 10 7 7 10s-8-3-9-9" fill="#efe2c8" stroke="#3a2a14" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M32 29v18" stroke="#3a2a14" stroke-width="3" stroke-linecap="round"/>
+</svg>
