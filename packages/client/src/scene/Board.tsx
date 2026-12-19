@@ -2674,14 +2674,14 @@ export function Board(props: BoardProps) {
    * The zoom the moving layer was drawn at. The browser keeps drawing it at
    * that size however far out the view goes, so zooming far out of a big
    * map would want more of the graphics card than it has (and the page
-   * flashes white where it gives tiles up). Once the zoom is half that, the
+   * flashes white where it gives tiles up). Once the zoom is two thirds of that, the
    * layer is let go for two frames, and the browser draws it again small.
    */
   const layerZoom = useRef(1);
   const relayering = useRef(false);
   const markMoving = (el: HTMLElement, z: number, nz: number, zooming = false) => {
     if (relayering.current) return;
-    if (el.classList.contains('moving') && nz < layerZoom.current / 2) {
+    if (el.classList.contains('moving') && nz < layerZoom.current / 1.5) {
       relayering.current = true;
       el.classList.remove('moving', 'zooming');
       requestAnimationFrame(() =>

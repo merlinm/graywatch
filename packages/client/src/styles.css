@@ -5231,8 +5231,13 @@ button.token-row .row-sub {
   top: 0;
   object-fit: fill;
   pointer-events: none;
-  /* Its own layer, as the fog: not drawn again under every step a token takes. */
-  will-change: transform;
+  /*
+   * No layer of its own: the browser never draws such a layer smaller once
+   * it has drawn it large, and a 200 by 200 map's picture, zoomed in once
+   * and then right out, wanted more of the graphics card than there was
+   * (the page flashed white). Drawn with the board, it is drawn at the size
+   * it shows.
+   */
 }
 /* Sits above the zoom buttons (36px tall, 10px from the bottom), not on them. */
 .mapview {
