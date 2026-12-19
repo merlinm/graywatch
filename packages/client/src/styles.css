@@ -845,6 +845,16 @@ html.map-moving * {
   font-size: 15px;
   cursor: pointer;
   border-color: #ffc61a;
+}
+/* The glow drawn once and faded in and out (opacity only): a glow that changes is the page painted again at every frame. */
+.turn-pip.surge-ready::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  box-shadow: 0 0 9px 2px rgba(255, 198, 26, 0.75);
+  opacity: 0;
+  pointer-events: none;
   animation: surge-glow 1.6s ease-in-out infinite;
 }
 .turn-pip.surge-ready::after {
@@ -861,7 +871,7 @@ html.map-moving * {
 }
 @keyframes surge-glow {
   50% {
-    box-shadow: 0 0 9px 2px rgba(255, 198, 26, 0.75);
+    opacity: 1;
   }
 }
 .map-endturn button {
@@ -5084,6 +5094,8 @@ button.token-row .row-sub {
   top: 0;
   object-fit: fill;
   pointer-events: none;
+  /* Its own layer, as the fog: not drawn again under every step a token takes. */
+  will-change: transform;
 }
 /* Sits above the zoom buttons (36px tall, 10px from the bottom), not on them. */
 .mapview {
@@ -9528,11 +9540,17 @@ button.primary.ignite:not(:disabled) {
 .spells-page .card {
   padding: 14px 18px;
 }
+/*
+ * Its own layer: the browser scales the small fog picture itself, so a new
+ * one (as tokens walk) is not the whole board drawn again, nor a token's
+ * step the fog under it.
+ */
 .zoomer img.fog {
   position: absolute;
   left: 0;
   top: 0;
   pointer-events: none;
+  will-change: transform;
 }
 .fogpanel {
   display: flex;
