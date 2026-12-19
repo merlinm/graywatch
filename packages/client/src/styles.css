@@ -9595,11 +9595,11 @@ button.primary.ignite:not(:disabled) {
   padding: 14px 18px;
 }
 /*
- * Its own layer: the browser scales the small fog picture itself, so a new
- * one (as tokens walk) is not the whole board drawn again, nor a token's
+ * A small canvas, a layer of its own: the browser scales it itself, so new
+ * fog (as tokens walk) is not the whole board drawn again, nor a token's
  * step the fog under it.
  */
-.zoomer img.fog {
+.zoomer canvas.fog {
   position: absolute;
   left: 0;
   top: 0;

@@ -59,7 +59,6 @@ import {
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
 import { buildRaised, FACE_BUDGET, groundZ, rampZ, runsPath, WALL_CODES, type Face, type Raised, type RaisedLimit } from './raised';
-import type { PictureDone, PictureJob } from './picture.worker';
 import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
@@ -2361,54 +2360,6 @@ function swapPicture(b: Blob | null, set: (f: (was: string | null) => string | n
   });
 }
 
-/*
- * The same for a picture that changes often (the fog, as tokens walk): made
- * a PNG by a worker, since on the page's thread it stalled the board for
- * up to a sixth of a second each time. Without workers, as above.
- */
-let encoder: Worker | null | undefined;
-let encodeSeq = 0;
-const encodeWaits = new Map<number, (b: Blob | null) => void>();
-function pictureEncoder(): Worker | null {
-  if (encoder !== undefined) return encoder;
-  try {
-    encoder =
-      typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
-        ? new Worker(new URL('./picture.worker.ts', import.meta.url), { type: 'module' })
-        : null;
-  } catch {
-    encoder = null;
-  }
-  if (encoder) {
-    encoder.onmessage = (e: MessageEvent<PictureDone>) => {
-      const f = encodeWaits.get(e.data.seq);
-      encodeWaits.delete(e.data.seq);
-      f?.(e.data.blob);
-    };
-    /* A worker that will not start: the page's own thread from now on. */
-    encoder.onerror = () => {
-      encoder = null;
-      encodeWaits.clear();
-    };
-  }
-  return encoder;
-}
-function showPixels(img: ImageData, cv: HTMLCanvasElement, set: (f: (was: string | null) => string | null) => void): () => void {
-  const w = pictureEncoder();
-  if (!w) return showAsPicture(cv, set);
-  let stale = false;
-  const seq = ++encodeSeq;
-  encodeWaits.set(seq, (b) => {
-    if (!stale) swapPicture(b, set);
-  });
-  const pixels = new Uint8ClampedArray(img.data);
-  w.postMessage({ seq, width: img.width, height: img.height, pixels } satisfies PictureJob, [pixels.buffer]);
-  return () => {
-    stale = true;
-    encodeWaits.delete(seq);
-  };
-}
-
 /** A number rising from a creature: damage, healing or a miss. */
 function Floater({ fx, turn }: { fx: Extract<Fx, { kind: 'float' }>; turn?: string }) {
   /* The rise is a CSS transform on the text, so the turn goes on a group round it. */
@@ -2554,14 +2505,20 @@ export function Board(props: BoardProps) {
   const rampCanvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const uid = useId().replace(/:/g, '');
 
-  /* Fog: one canvas pixel per 1 ft cell, stretched (smoothly, so its edges are soft) over the map. */
+  /*
+   * Fog: one canvas pixel per 1 ft cell, stretched (smoothly, so its edges
+   * are soft) over the map by the browser. Drawn straight into the small
+   * canvas as tokens walk: the graphics card only takes up the few new
+   * pixels and scales them (as a picture, every change was made a PNG, read
+   * back, and the whole map's worth of fog drawn again, which held a walk to
+   * a few frames a second).
+   */
   const fog = props.fog ?? null;
-  const [fogUrl, setFogUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!fog) return;
-    const cv = (fogCanvas.current ??= document.createElement('canvas'));
-    cv.width = props.map.width;
-    cv.height = props.map.height;
+    const cv = fogCanvas.current;
+    if (!fog || !cv) return;
+    if (cv.width !== props.map.width) cv.width = props.map.width;
+    if (cv.height !== props.map.height) cv.height = props.map.height;
     const ctx = cv.getContext('2d')!;
     const img = ctx.createImageData(props.map.width, props.map.height);
     /* Alpha by what the viewer makes of each cell (never seen, remembered, bright, dim, dark); the GM's is a lighter blue-grey wash. */
@@ -2584,7 +2541,6 @@ export function Board(props: BoardProps) {
       img.data[i * 4 + 3] = alpha[fog.cells[i]!] ?? 0;
     }
     ctx.putImageData(img, 0, 0);
-    return showPixels(img, cv, setFogUrl);
   }, [fog, props.map.width, props.map.height, props.noLight]);
   /* Players see no door where they have never looked. */
   const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);
@@ -4843,7 +4799,7 @@ export function Board(props: BoardProps) {
             <img className="heights" src={heightUrl} alt="" draggable={false} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
           )}
           <div className="grid-lines" style={{ width: w, height: h, backgroundSize: `${5 * PX}px ${5 * PX}px` }} />
-          {fog && fogUrl && <img className="fog" src={fogUrl} alt="" draggable={false} width={w} height={h} />}
+          {fog && <canvas ref={fogCanvas} className="fog" style={{ width: w, height: h }} />}
           <svg
             ref={svg}
             width={w}
