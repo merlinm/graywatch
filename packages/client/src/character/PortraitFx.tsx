@@ -287,31 +287,33 @@ function Glints({ f }: { f: PortraitFxDef }) {
 }
 
 /**
- * A ring of rippling light that does not turn but undulates: three still
+ * A ring of rippling light that does not turn but undulates: four still
  * rings, each a glow and a bright core pushed out of round by noise of its
- * own, fade in and out in turn, so the outline seems to swell and shift in
- * place. Each is drawn once; only their opacity moves, which the browser
- * does without drawing again.
+ * own, each swelling and fading smoothly at a pace of its own (none ever
+ * quite gone), so the outline drifts from one shape to the next and never
+ * repeats in step. Each is drawn once; only their opacity moves, which the
+ * browser does without drawing again.
  */
 function Ring({ f }: { f: PortraitFxDef }) {
   const uid = useId().replace(/:/g, '');
   const freq = f.freq ?? 0.075;
   const warp = f.warp ?? 7;
   const pace = f.pace ?? 1;
-  const cycle = 7.5 / pace;
+  /* Each ring's full swell-and-fade, in seconds: no two in step, the quickest half the old 7.5 s cycle and more. */
+  const cycles = [7.5, 9.4, 11.7, 5.6];
   return (
     <>
-      {[0, 1, 2].map((k) => (
+      {cycles.map((c, k) => (
         <svg
           key={k}
           className="pfx-halo"
           viewBox="-72 -72 144 144"
           aria-hidden="true"
-          style={{ animationDuration: `${cycle.toFixed(1)}s`, animationDelay: `${(-(k * cycle) / 3).toFixed(2)}s` }}
+          style={{ animationDuration: `${(c / 2 / pace).toFixed(2)}s`, animationDelay: `${(-(c * (0.13 + 0.29 * k)) / pace).toFixed(2)}s` }}
         >
           <defs>
             <filter id={`${uid}-w${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">
-              <feTurbulence type="turbulence" baseFrequency={freq} numOctaves={3} seed={[2, 7, 13][k]} result="n" />
+              <feTurbulence type="turbulence" baseFrequency={freq} numOctaves={3} seed={[2, 7, 13, 21][k]} result="n" />
               <feDisplacementMap in="SourceGraphic" in2="n" scale={warp} xChannelSelector="R" yChannelSelector="G" />
             </filter>
             <filter id={`${uid}-g${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">

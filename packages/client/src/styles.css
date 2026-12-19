@@ -15170,9 +15170,10 @@ a.hm-name:hover {
   }
 }
 /*
- * Rings: three still layers, each drawn once, that fade in and out in turn (a
- * third of a cycle apart) so the ring undulates in place. A fade is the
- * compositor's work: the ring is not drawn again while it moves.
+ * Rings: four still layers, each drawn once, each swelling and fading
+ * smoothly at a pace of its own (half its cycle one way, half back), never
+ * quite gone, so the ring undulates in place rather than flickering. A fade
+ * is the compositor's work: the ring is not drawn again while it moves.
  */
 .pfx-halo {
   position: absolute;
@@ -15182,22 +15183,19 @@ a.hm-name:hover {
   z-index: 2;
   pointer-events: none;
   overflow: visible;
-  opacity: 0;
+  opacity: 0.2;
   will-change: opacity;
   animation-name: pfx-undulate;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+  animation-direction: alternate;
 }
 @keyframes pfx-undulate {
-  0%,
-  100% {
-    opacity: 0;
+  from {
+    opacity: 0.15;
   }
-  33% {
-    opacity: 1;
-  }
-  66% {
-    opacity: 0;
+  to {
+    opacity: 0.85;
   }
 }
 @media (prefers-reduced-motion: reduce) {
